@@ -177,11 +177,70 @@ it("syncs a shared saved view with hashes only, then clears it after a cross-cha
   }
 });
 
+it.each(["same", "different"] as const)("recovers a committed claim with a %s key after its lease expires", async (key) => {
+  ads.audienceMinimum = 1;
+  const eligible = await person("Crash recovery", `crash-recovery-${key}@example.invalid`);
+  await marketing(eligible, "granted");
+  const saved = await createView(f.db, p.owner, p.tenant, { objectType: "person", name: "Recovery", shared: true, state: fullState({}) });
+  const { audienceId } = await createCustomerAudience(f.db, p.owner, p.tenant, {
+    adAccountId: acct, savedViewId: saved.id, name: "Recovery", idempotencyKey: randomUUID(),
+  }, on);
+  const idempotencyKey = randomUUID();
+  const request = { adAccountId: acct, audienceId, idempotencyKey, confirm: true };
+  const replacementKey = key === "same" ? idempotencyKey : randomUUID();
+  const send = (requestKey = idempotencyKey) => uploadCrmAudience(f.db, p.owner, p.tenant, { ...request, idempotencyKey: requestKey }, on);
+  const upload = ads.uploadAudienceMembers.bind(ads);
+  let remoteAccepted = false;
+  ads.allowSends = true;
+  const fake = vi.spyOn(ads, "uploadAudienceMembers").mockImplementation(async (credential, spec) => {
+    expect((await q("select status, attempt_id from ads_audience_uploads where audience_id=$1 and status='pending'", [audienceId])).rows)
+      .toEqual([{ status: "pending", attempt_id: spec.idempotencyKey }]);
+    await q("select id from contacts where tenant_id=$1 and id=$2 for update nowait", [p.tenant, eligible]);
+    const result = await upload(credential, spec);
+    remoteAccepted = true;
+    return result;
+  });
+  try {
+    await q(`create function test_reject_audience_result() returns trigger language plpgsql as $$
+      begin raise exception 'synthetic finalization failure'; end $$;
+      create trigger test_reject_audience_result before update of status on ads_audience_uploads
+        for each row when (new.status = 'sent') execute function test_reject_audience_result()`);
+    try {
+      await expect(send()).rejects.toThrow();
+      expect(remoteAccepted).toBe(true);
+      await expect(send()).rejects.toMatchObject({ details: { code: "AUDIENCE_UPLOAD_PENDING" } });
+      await expect(send(replacementKey)).rejects.toMatchObject({ details: { code: "AUDIENCE_UPLOAD_PENDING" } });
+      expect(fake).toHaveBeenCalledTimes(1);
+    } finally {
+      await q("drop trigger test_reject_audience_result on ads_audience_uploads; drop function test_reject_audience_result()");
+    }
+    const [pending] = (await q("select id, status, attempt_id from ads_audience_uploads where idempotency_key=$1", [idempotencyKey])).rows;
+    expect(pending.status).toBe("pending");
+    await q("update ads_audience_uploads set updated_at=now()-interval '2 minutes' where id=$1", [pending.id]);
+    await expect(send(replacementKey)).resolves.toMatchObject({ upload: { status: "sent" } });
+    const [finished] = (await q("select id, status, attempt_id from ads_audience_uploads where idempotency_key=$1", [replacementKey])).rows;
+    expect(finished.status).toBe("sent");
+    if (key === "same") {
+      expect(finished.id).toBe(pending.id);
+    } else {
+      expect(finished.id).not.toBe(pending.id);
+      expect((await q("select status, attempt_id, error_code from ads_audience_uploads where id=$1", [pending.id])).rows)
+        .toEqual([{ status: "ambiguous", attempt_id: pending.attempt_id, error_code: "UNAVAILABLE" }]);
+    }
+    expect(finished.attempt_id).not.toBe(pending.attempt_id);
+    await expect(send(replacementKey)).resolves.toMatchObject({ replayed: true });
+    expect(fake).toHaveBeenCalledTimes(2);
+  } finally {
+    fake.mockRestore();
+    ads.allowSends = false;
+  }
+});
+
 it("lets only owners and admins build or sync a CRM audience; a collaborator with Social access gets the neutral 404 in the server and the database", async () => {
   // Founder decision 28 Nov 2026.
   ads.audienceMinimum = 1;
   const collaborator = "ac-collaborator";
-  await f.db.insert(users).values({ id: collaborator, name: collaborator, email: `${collaborator}@example.test`, emailVerified: true });
+  await f.db.insert(users).values({ id: collaborator, name: collaborator, email: `${collaborator}@example.invalid`, emailVerified: true });
   await q("insert into workspace_members (tenant_id,user_id,role_id) values ($1,$2,'viewer')", [p.tenant, collaborator]);
   const shared = await createView(f.db, p.owner, p.tenant, { objectType: "person", name: "Staff only", shared: true,
     state: fullState({ filters: [{ field: "email", op: "is_not_empty", value: null }] }) });
