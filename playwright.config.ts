@@ -6,7 +6,7 @@ process.env.HARVEST_E2E_MAILBOX = mailbox;
 const productionBuild = process.env.E2E_SERVER === "production";
 const port = process.env.E2E_PORT ?? "3100";
 export default defineConfig({
-  testDir: "./tests/e2e", fullyParallel: false, workers: 1, retries: process.env.CI ? 1 : 0,
+  testDir: "./tests/e2e", fullyParallel: false, workers: 1, retries: 0,
   // The dev server compiles each route on its first request; a slower runner needs more than the 5 s default before an assertion is judged.
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   reporter: [["list"], ["html", { open: "never" }]],
