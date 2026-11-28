@@ -130,6 +130,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   const email = await signIn(other);
   expect((await other.request.get(`${api}/contacts`)).status()).toBe(403);
   expect((await other.request.get(`${api}/crm/export?entity=person`)).status()).toBe(403);
+  expect((await page.request.put(`${api}/members`, { data: { email, role: "viewer" }, headers: { origin } })).status()).toBe(200);
   expect((await page.request.put(`${api}/members`, { data: { email, role: "collaborator", grants: { crm: "view" } }, headers: { origin } })).status()).toBe(200);
   await other.goto(`${root}/crm/people`);
   await other.getByRole("button", { name: "Filters", exact: true }).click();

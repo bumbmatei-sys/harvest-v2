@@ -160,6 +160,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await expect(page.getByRole("list", { name: "Tasks" }).getByText("Synthetic prepare the welcome pack")).toBeVisible();
 
   // Viewer: reads tasks and timelines; cannot add, complete or write notes.
+  expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/tasks?assignee=any&status=all`);
   await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or complete tasks.")).toBeVisible();

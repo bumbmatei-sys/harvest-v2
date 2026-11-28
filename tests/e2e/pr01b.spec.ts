@@ -343,6 +343,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   const viewer = await viewerContext.newPage();
   viewer.on("pageerror", (error) => pageErrors.push(error.message));
   await signIn(viewer, viewerEmail);
+  expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "viewer" } })).status()).toBe(200);
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "collaborator", grants: { crm: "view" } } })).status()).toBe(200);
   await viewer.goto(base);
   await expect(viewer.getByText("You have view-only access.", { exact: false })).toBeVisible();

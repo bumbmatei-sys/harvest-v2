@@ -90,6 +90,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await other.keyboard.press("Escape"); await other.keyboard.press("Escape");
 
   // Viewer: state is visible, no recording controls.
+  expect((await api(page, "put", `${apiRoot}/members`, { email, role: "viewer" })).status).toBe(200);
   expect((await api(page, "put", `${apiRoot}/members`, { email, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/people/${person}`);
   await expect(other.getByRole("list", { name: "Contact permissions" }).getByText("Withdrawn", { exact: true })).toBeVisible();
@@ -97,7 +98,8 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await expect(optIn(other)).toHaveCount(0);
   await other.getByRole("tab", { name: "Consent history" }).click();
   await expect(recordConsent(other)).toHaveCount(0);
-  await expect(other.getByText("Synthetic opt-out reply", { exact: true })).toBeVisible();
+  // Source and evidence are owner/admin only (before-real-data); a CRM view grant sees the state, not the text.
+  await expect(other.getByText("Synthetic opt-out reply", { exact: true })).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) { await setMode(other, mode); await audit(other, `viewer-${mode}`); }
   expect((await api(other, "post", `${apiRoot}/contacts/${person}/consents`, grant)).status).toBe(403);
   await otherContext.close();
