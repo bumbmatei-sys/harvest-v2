@@ -1051,6 +1051,41 @@
       "when": 1795837869990,
       "tag": "0152_community_forum_post_details",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1795845234486,
+      "tag": "0153_c20_recommendations",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1795852640836,
+      "tag": "0154_product_landing",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1795881293116,
+      "tag": "0155_contact_key_envelopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1795884467146,
+      "tag": "0156_saved_crm_ad_audiences",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1795888206283,
+      "tag": "0157_activation_hardening",
+      "breakpoints": true
     }
   ]
 }
