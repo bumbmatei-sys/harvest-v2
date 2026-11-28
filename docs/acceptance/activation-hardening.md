@@ -1,6 +1,6 @@
 # Activation hardening
 
-Working migration 0210. This branch starts from current main and incorporates the open work from PR 342 (contact encryption) and PR 343 (CRM ad audiences).
+Migration 0157 (0157_activation_hardening). Builds on PR 342 (0155, contact encryption) and PR 343 (0156, CRM ad audiences), both merged.
 
 The contact-encryption capabilities commit a scoped audit row before releasing ciphertext to the opener. Rows include ministry, record, purpose and authenticated user or worker identity. Guest invitation requests record that the receipt capability was used, with no account identity or receipt secret. Historical unscoped events remain unavailable through the owner/admin API. New rows contain no ciphertext, key material or plaintext. The API is `GET /api/workspaces/{tenantId}/connect/contact-decrypt-audit`.
 
