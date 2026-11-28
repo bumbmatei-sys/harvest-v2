@@ -177,6 +177,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await thread.getByTestId("read-toggle").click();
   expect((await markedUnread).ok()).toBe(true);
   await expect(rows.first()).toHaveAttribute("data-unread", "true");
+  await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { marker: { read: boolean } }[] } }).data.items[0].marker.read).toBe(false);
   await page.reload();
   await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
