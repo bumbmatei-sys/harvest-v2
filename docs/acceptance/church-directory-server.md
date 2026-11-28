@@ -1,6 +1,6 @@
 # Church directory server
 
-Working migration 0212. `GET /api/public/churches` searches published ministry profiles by name and public city or region. It returns up to 50 ministries with a continuation cursor. The projection includes public profile fields and public location summaries. `PUT /api/workspaces/{tenantId}/church-directory` lets the ministry owner opt in or out. Listings also require verification. The application has no path to set the verification timestamp.
+Migration 0162 (0162_church_directory). `GET /api/public/churches` searches published ministry profiles by name and public city or region. It returns up to 50 ministries with a continuation cursor. The projection includes public profile fields and public location summaries. `PUT /api/workspaces/{tenantId}/church-directory` lets the ministry owner opt in or out. Listings also require verification. The application has no path to set the verification timestamp.
 
 ## Founder decisions for the next slice
 
