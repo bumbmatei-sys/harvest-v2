@@ -147,3 +147,7 @@ Before real provider rollout: define provider ordering and remote idempotency co
 ## Rights-request retention
 
 Run `npx tsx scripts/rights-retention.ts run` with the dedicated worker database login and `HARVEST_RIGHTS_RETENTION_ENABLED=1` in development or test. Run the same script with `check` to check whether the last run succeeded within 26 hours. The job purges rights requests closed more than three years ago. Its logs contain counts and run status. Audit-log retention is not part of this job; it belongs to the consolidated retention runner (PR 348).
+
+## Link in bio gallery cleanup
+
+Run `npx tsx scripts/bio-gallery-cleanup.ts run` with the dedicated worker database login and disposable storage. Pass `check` to check the latest run without accessing storage. Both commands require `HARVEST_BIO_GALLERY_CLEANUP_ENABLED=1` in development or test. A sweep starts deleting files seven days after they stop appearing in both the saved draft and the published version. Hidden galleries still count as references. Each run records deletion and failure counts.
