@@ -1,6 +1,6 @@
 {
-  "id": "f07efe37-8243-42ec-a101-36edac5e20fb",
-  "prevId": "30a611aa-94eb-4e37-9d13-1952099b09f7",
+  "id": "877567d4-32f0-400e-bcd4-45b0ba2e514b",
+  "prevId": "7d3db7f9-e9c1-4840-b3e1-d39d93f19f16",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1219,6 +1219,12 @@
           "notNull": true,
           "default": 0
         },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "error_code": {
           "name": "error_code",
           "type": "text",
@@ -1362,6 +1368,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "crm_saved_view_id": {
+          "name": "crm_saved_view_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "crm_managed": {
+          "name": "crm_managed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -1444,6 +1463,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "ads_audiences_crm_view_fk": {
+          "name": "ads_audiences_crm_view_fk",
+          "tableFrom": "ads_audiences",
+          "tableTo": "crm_saved_views",
+          "columnsFrom": [
+            "tenant_id",
+            "crm_saved_view_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1458,6 +1492,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "ads_audiences_crm_view_kind": {
+          "name": "ads_audiences_crm_view_kind",
+          "value": "(not \"ads_audiences\".\"crm_managed\" or \"ads_audiences\".\"kind\" = 'customer_list') and (\"ads_audiences\".\"crm_saved_view_id\" is null or \"ads_audiences\".\"crm_managed\")"
+        },
         "ads_audiences_shape": {
           "name": "ads_audiences_shape",
           "value": "\"ads_audiences\".\"kind\" in ('custom','lookalike','saved_targeting','website','engagement','customer_list') and length(\"ads_audiences\".\"name\") between 1 and 200 and (\"ads_audiences\".\"spec\" is null or pg_column_size(\"ads_audiences\".\"spec\") <= 16384)"
@@ -3867,6 +3905,13 @@
           "notNull": true,
           "default": "'pending'"
         },
+        "gallery_unused_since": {
+          "name": "gallery_unused_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
         "retired_at": {
           "name": "retired_at",
           "type": "timestamp with time zone",
@@ -3899,6 +3944,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bio_gallery_cleanup_due": {
+          "name": "bio_gallery_cleanup_due",
+          "columns": [
+            {
+              "expression": "gallery_unused_since",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"bio_files\".\"kind\" = 'gallery'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3973,6 +4040,54 @@
         "bio_file_key": {
           "name": "bio_file_key",
           "value": "\"bio_files\".\"key\" = 'workspaces/' || \"bio_files\".\"tenant_id\"::text || '/bio/' || \"bio_files\".\"page_id\"::text || '/files/' || \"bio_files\".\"id\"::text"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bio_gallery_cleanup_runs": {
+      "name": "bio_gallery_cleanup_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failed": {
+          "name": "failed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bio_gallery_cleanup_runs_deleted_check": {
+          "name": "bio_gallery_cleanup_runs_deleted_check",
+          "value": "\"bio_gallery_cleanup_runs\".\"deleted\" between 0 and 50"
+        },
+        "bio_gallery_cleanup_runs_failed_check": {
+          "name": "bio_gallery_cleanup_runs_failed_check",
+          "value": "\"bio_gallery_cleanup_runs\".\"failed\" between 0 and 50"
         }
       },
       "isRLSEnabled": false
@@ -9720,6 +9835,181 @@
       },
       "isRLSEnabled": false
     },
+    "public.catalog_landings": {
+      "name": "catalog_landings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subtitle": {
+          "name": "subtitle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "body": {
+          "name": "body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "included": {
+          "name": "included",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::text[]"
+        },
+        "about_heading": {
+          "name": "about_heading",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "about_body": {
+          "name": "about_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "about_photo_id": {
+          "name": "about_photo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "faq": {
+          "name": "faq",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "cta_quote": {
+          "name": "cta_quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "cta_label": {
+          "name": "cta_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "price_cents": {
+          "name": "price_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sale_cents": {
+          "name": "sale_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sale_starts_at": {
+          "name": "sale_starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sale_ends_at": {
+          "name": "sale_ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
+          "name": "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk",
+          "tableFrom": "catalog_landings",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalog_landings_tenant_id_item_id_pk": {
+          "name": "catalog_landings_tenant_id_item_id_pk",
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_landing_text": {
+          "name": "catalog_landing_text",
+          "value": "length(\"catalog_landings\".\"subtitle\") <= 160 and length(\"catalog_landings\".\"about_heading\") <= 120 and length(\"catalog_landings\".\"about_body\") <= 1500\n    and length(\"catalog_landings\".\"cta_quote\") <= 280 and length(\"catalog_landings\".\"cta_label\") <= 40 and cardinality(\"catalog_landings\".\"included\") <= 12"
+        },
+        "catalog_landing_lists": {
+          "name": "catalog_landing_lists",
+          "value": "jsonb_typeof(\"catalog_landings\".\"faq\") = 'array' and jsonb_array_length(\"catalog_landings\".\"faq\") <= 12\n    and (\"catalog_landings\".\"body\" is null or (jsonb_typeof(\"catalog_landings\".\"body\") = 'object' and octet_length(\"catalog_landings\".\"body\"::text) <= 65536))"
+        },
+        "catalog_landing_price": {
+          "name": "catalog_landing_price",
+          "value": "(\"catalog_landings\".\"price_cents\" is null and \"catalog_landings\".\"currency\" is null and \"catalog_landings\".\"sale_cents\" is null)\n    or (\"catalog_landings\".\"price_cents\" between 100 and 10000000 and \"catalog_landings\".\"currency\" in ('USD','EUR','GBP'))"
+        },
+        "catalog_landing_sale": {
+          "name": "catalog_landing_sale",
+          "value": "(\"catalog_landings\".\"sale_cents\" is null and \"catalog_landings\".\"sale_starts_at\" is null and \"catalog_landings\".\"sale_ends_at\" is null)\n    or (\"catalog_landings\".\"sale_cents\" > 0 and \"catalog_landings\".\"sale_cents\" < \"catalog_landings\".\"price_cents\" and \"catalog_landings\".\"sale_starts_at\" is not null and \"catalog_landings\".\"sale_ends_at\" > \"catalog_landings\".\"sale_starts_at\")"
+        },
+        "catalog_landing_version": {
+          "name": "catalog_landing_version",
+          "value": "\"catalog_landings\".\"version\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.catalog_lesson_attachments": {
       "name": "catalog_lesson_attachments",
       "schema": "",
@@ -10311,6 +10601,164 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.catalog_reviews": {
+      "name": "catalog_reviews",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rating": {
+          "name": "rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "hidden_at": {
+          "name": "hidden_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hidden_by": {
+          "name": "hidden_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "catalog_reviews_item_idx": {
+          "name": "catalog_reviews_item_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_reviews_user_id_users_id_fk": {
+          "name": "catalog_reviews_user_id_users_id_fk",
+          "tableFrom": "catalog_reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_reviews_hidden_by_users_id_fk": {
+          "name": "catalog_reviews_hidden_by_users_id_fk",
+          "tableFrom": "catalog_reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "hidden_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "catalog_reviews_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
+          "name": "catalog_reviews_tenant_id_item_id_catalog_items_tenant_id_id_fk",
+          "tableFrom": "catalog_reviews",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalog_reviews_tenant_id_item_id_user_id_pk": {
+          "name": "catalog_reviews_tenant_id_item_id_user_id_pk",
+          "columns": [
+            "tenant_id",
+            "item_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_review_rating": {
+          "name": "catalog_review_rating",
+          "value": "\"catalog_reviews\".\"rating\" between 1 and 5"
+        },
+        "catalog_review_body": {
+          "name": "catalog_review_body",
+          "value": "length(\"catalog_reviews\".\"body\") <= 1000 and translate(\"catalog_reviews\".\"body\", E'\\n\\r\\t', '') !~ '[[:cntrl:]]'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.catalog_sections": {
       "name": "catalog_sections",
       "schema": "",
@@ -10434,52 +10882,6 @@
           "value": "length(\"catalog_sections\".\"title\") <= 120 and \"catalog_sections\".\"title\" = trim(\"catalog_sections\".\"title\")"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.church_directory_entries": {
-      "name": "church_directory_entries",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "opted_in": {
-          "name": "opted_in",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "church_directory_entries_tenant_id_workspaces_tenant_id_fk": {
-          "name": "church_directory_entries_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "church_directory_entries",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.communities": {
@@ -15212,7 +15614,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false
@@ -17909,6 +18311,100 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connect_contact_decrypt_audit": {
+      "name": "connect_contact_decrypt_audit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_kind": {
+          "name": "actor_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "connect_contact_decrypt_audit_tenant_recent": {
+          "name": "connect_contact_decrypt_audit_tenant_recent",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "connect_contact_decrypt_audit_purpose_check": {
+          "name": "connect_contact_decrypt_audit_purpose_check",
+          "value": "\"connect_contact_decrypt_audit\".\"purpose\" in ('invitation_request', 'invitation_claim', 'invitation_dispatch', 'legacy_rotation')"
+        },
+        "connect_contact_decrypt_audit_scope": {
+          "name": "connect_contact_decrypt_audit_scope",
+          "value": "\"connect_contact_decrypt_audit\".\"tenant_id\" IS NOT NULL AND \"connect_contact_decrypt_audit\".\"record_id\" IS NOT NULL AND\n    CASE \"connect_contact_decrypt_audit\".\"purpose\"\n      WHEN 'invitation_request' THEN \"connect_contact_decrypt_audit\".\"actor_kind\" IS NOT DISTINCT FROM 'receipt' AND \"connect_contact_decrypt_audit\".\"actor_id\" IS NULL\n      WHEN 'invitation_claim' THEN \"connect_contact_decrypt_audit\".\"actor_kind\" IS NOT DISTINCT FROM 'user' AND \"connect_contact_decrypt_audit\".\"actor_id\" IS NOT NULL\n      ELSE \"connect_contact_decrypt_audit\".\"actor_kind\" IS NOT DISTINCT FROM 'worker' AND \"connect_contact_decrypt_audit\".\"actor_id\" IS NOT NULL\n    END"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.connect_intake_events": {
@@ -43829,339 +44325,6 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.catalog_landings": {
-      "name": "catalog_landings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subtitle": {
-          "name": "subtitle",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "body": {
-          "name": "body",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "included": {
-          "name": "included",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "ARRAY[]::text[]"
-        },
-        "about_heading": {
-          "name": "about_heading",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "about_body": {
-          "name": "about_body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "about_photo_id": {
-          "name": "about_photo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "faq": {
-          "name": "faq",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "cta_quote": {
-          "name": "cta_quote",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "cta_label": {
-          "name": "cta_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "price_cents": {
-          "name": "price_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sale_cents": {
-          "name": "sale_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sale_starts_at": {
-          "name": "sale_starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sale_ends_at": {
-          "name": "sale_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
-          "name": "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk",
-          "tableFrom": "catalog_landings",
-          "tableTo": "catalog_items",
-          "columnsFrom": [
-            "tenant_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "catalog_landings_tenant_id_item_id_pk": {
-          "name": "catalog_landings_tenant_id_item_id_pk",
-          "columns": [
-            "tenant_id",
-            "item_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "catalog_landing_text": {
-          "name": "catalog_landing_text",
-          "value": "length(\"catalog_landings\".\"subtitle\") <= 160 and length(\"catalog_landings\".\"about_heading\") <= 120 and length(\"catalog_landings\".\"about_body\") <= 1500\n    and length(\"catalog_landings\".\"cta_quote\") <= 280 and length(\"catalog_landings\".\"cta_label\") <= 40 and cardinality(\"catalog_landings\".\"included\") <= 12"
-        },
-        "catalog_landing_lists": {
-          "name": "catalog_landing_lists",
-          "value": "jsonb_typeof(\"catalog_landings\".\"faq\") = 'array' and jsonb_array_length(\"catalog_landings\".\"faq\") <= 12\n    and (\"catalog_landings\".\"body\" is null or (jsonb_typeof(\"catalog_landings\".\"body\") = 'object' and octet_length(\"catalog_landings\".\"body\"::text) <= 65536))"
-        },
-        "catalog_landing_price": {
-          "name": "catalog_landing_price",
-          "value": "(\"catalog_landings\".\"price_cents\" is null and \"catalog_landings\".\"currency\" is null and \"catalog_landings\".\"sale_cents\" is null)\n    or (\"catalog_landings\".\"price_cents\" between 100 and 10000000 and \"catalog_landings\".\"currency\" in ('USD','EUR','GBP'))"
-        },
-        "catalog_landing_sale": {
-          "name": "catalog_landing_sale",
-          "value": "(\"catalog_landings\".\"sale_cents\" is null and \"catalog_landings\".\"sale_starts_at\" is null and \"catalog_landings\".\"sale_ends_at\" is null)\n    or (\"catalog_landings\".\"sale_cents\" > 0 and \"catalog_landings\".\"sale_cents\" < \"catalog_landings\".\"price_cents\" and \"catalog_landings\".\"sale_starts_at\" is not null and \"catalog_landings\".\"sale_ends_at\" > \"catalog_landings\".\"sale_starts_at\")"
-        },
-        "catalog_landing_version": {
-          "name": "catalog_landing_version",
-          "value": "\"catalog_landings\".\"version\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.catalog_reviews": {
-      "name": "catalog_reviews",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rating": {
-          "name": "rating",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "hidden_at": {
-          "name": "hidden_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hidden_by": {
-          "name": "hidden_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "catalog_reviews_item_idx": {
-          "name": "catalog_reviews_item_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "catalog_reviews_user_id_users_id_fk": {
-          "name": "catalog_reviews_user_id_users_id_fk",
-          "tableFrom": "catalog_reviews",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "catalog_reviews_hidden_by_users_id_fk": {
-          "name": "catalog_reviews_hidden_by_users_id_fk",
-          "tableFrom": "catalog_reviews",
-          "tableTo": "users",
-          "columnsFrom": [
-            "hidden_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "catalog_reviews_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
-          "name": "catalog_reviews_tenant_id_item_id_catalog_items_tenant_id_id_fk",
-          "tableFrom": "catalog_reviews",
-          "tableTo": "catalog_items",
-          "columnsFrom": [
-            "tenant_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "catalog_reviews_tenant_id_item_id_user_id_pk": {
-          "name": "catalog_reviews_tenant_id_item_id_user_id_pk",
-          "columns": [
-            "tenant_id",
-            "item_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "catalog_review_rating": {
-          "name": "catalog_review_rating",
-          "value": "\"catalog_reviews\".\"rating\" between 1 and 5"
-        },
-        "catalog_review_body": {
-          "name": "catalog_review_body",
-          "value": "length(\"catalog_reviews\".\"body\") <= 1000 and translate(\"catalog_reviews\".\"body\", E'\\n\\r\\t', '') !~ '[[:cntrl:]]'"
         }
       },
       "isRLSEnabled": false
