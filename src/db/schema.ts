@@ -4717,6 +4717,14 @@ export const churchNetworkLinks = pgTable("church_network_links", {
   check("church_network_distinct_ministries", sql`${t.parentId} <> ${t.childId}`),
   check("church_network_audit_pairs", sql`(${t.acceptedBy} IS NULL) = (${t.acceptedAt} IS NULL)
     AND (${t.unlinkedBy} IS NULL) = (${t.unlinkedAt} IS NULL)`),
+]);
+
+// Directory publication and verification are separate from profile publication.
+export const churchDirectoryEntries = pgTable("church_directory_entries", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  optedIn: boolean("opted_in").notNull().default(false),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+});
 
 // Retention state and evidence are worker-definer-only. The marker stores no contact content.
 export const retentionRuleStatus = pgTable("retention_rule_status", {

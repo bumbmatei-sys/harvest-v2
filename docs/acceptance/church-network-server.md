@@ -1,6 +1,6 @@
 # Multi-church server foundation
 
-Working migration 0213 implements a direct link between two ministries. The parent owner requests the link, the child owner explicitly accepts it, and either owner can unlink. Requests, acceptance and unlinking record the actor and time in the link row. The endpoint only returns ministry and link IDs, status and the active local outreach campaign count. The count disappears from the first request after unlinking. Links grant no access to contacts.
+Migration 0163 (0163_church_network) implements a direct link between two ministries. The parent owner requests the link, the child owner explicitly accepts it, and either owner can unlink. Requests, acceptance and unlinking record the actor and time in the link row. The endpoint only returns ministry and link IDs, status and the active local outreach campaign count. The count disappears from the first request after unlinking. Links grant no access to contacts.
 
 | Endpoint | Caller and action |
 | --- | --- |

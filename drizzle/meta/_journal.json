@@ -1114,6 +1114,20 @@
       "when": 1795904654808,
       "tag": "0161_server_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1795906611664,
+      "tag": "0162_church_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1795908408085,
+      "tag": "0163_church_network",
+      "breakpoints": true
     }
   ]
 }
