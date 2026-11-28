@@ -109,7 +109,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --trace off --reporter=list,html,json --shard=${{ matrix.shard }}/6
+      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json --shard=${{ matrix.shard }}/6
+        env:
+          FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
       - name: Publish browser counts and failing specs
         if: always()
         run: |

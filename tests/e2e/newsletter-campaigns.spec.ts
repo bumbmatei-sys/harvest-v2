@@ -140,7 +140,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await expect(page.locator("[data-recipient-count]")).toContainText("people will receive it.");
   await expect(page.locator("[data-recipient-count]")).toContainText("Unsubscribed and bounced people are skipped automatically.");
   await page.getByRole("radio", { name: "Pick a time" }).check();
-  await expect(page.getByLabel("Date and time")).toBeVisible();
+  await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
   await expect(page.locator('[data-check="address"]')).toHaveAttribute("data-level", "pass");
   await expect(page.locator('[data-check="links"]')).toHaveAttribute("data-level", "fail");
   await expect(page.locator("[data-time-zone]")).toContainText("UTC");
@@ -152,7 +152,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await expect(page.locator("[data-schedule-button]")).toBeDisabled();
   await expect(page.locator('[data-test-result="sent"]')).toBeVisible();
   await page.locator('[data-fix="time"]').click();
-  await expect(page.getByLabel("Date and time")).toBeVisible();
+  await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
   await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
   await shoot(page, "send");
 
