@@ -138,7 +138,11 @@ export async function syncAdAccount(db: Database, user: string, workspace: strin
       return { synced: false, code: failure };
     }
     await applyTree(tx, tenant, id, campaigns);
-    for (const a of audiences.slice(0, 500)) await tx.insert(adsAudiences).values({ tenantId: tenant, adAccountId: id, externalRef: a.ref, kind: a.kind, name: a.name.slice(0, 200) || a.ref, sizeEstimate: a.sizeEstimate, spec: a.spec && JSON.stringify(a.spec).length <= 16_000 ? a.spec : null, syncedAt: sql`now()` })
+    // A collaborator with Social access syncs the account but leaves CRM-based audiences to owners and admins.
+    // Skipped before the upsert: the database checks the update policy before any ON CONFLICT condition.
+    const reserved = new Set((await tx.execute(sql`select external_ref from public.ads_audiences where tenant_id = ${tenant}::uuid and ad_account_id = ${id}::uuid
+      and crm_managed and not public.ads_crm_audience_staff(tenant_id)`)).rows.map(row => String(row.external_ref)));
+    for (const a of audiences.slice(0, 500)) if (!reserved.has(a.ref)) await tx.insert(adsAudiences).values({ tenantId: tenant, adAccountId: id, externalRef: a.ref, kind: a.kind, name: a.name.slice(0, 200) || a.ref, sizeEstimate: a.sizeEstimate, spec: a.spec && JSON.stringify(a.spec).length <= 16_000 ? a.spec : null, syncedAt: sql`now()` })
       .onConflictDoUpdate({ target: [adsAudiences.tenantId, adsAudiences.adAccountId, adsAudiences.externalRef], set: { kind: a.kind, name: a.name.slice(0, 200) || a.ref, sizeEstimate: a.sizeEstimate, syncedAt: sql`now()` } });
     for (const f of forms.slice(0, 200)) await tx.insert(adsLeadForms).values({ tenantId: tenant, adAccountId: id, externalRef: f.ref, name: f.name.slice(0, 120) || f.ref, status: f.status, consentText: f.consentText.slice(0, 1000) || "-", privacyUrl: "", questions: f.questions.slice(0, 15) })
       .onConflictDoUpdate({ target: [adsLeadForms.tenantId, adsLeadForms.adAccountId, adsLeadForms.externalRef], set: { name: f.name.slice(0, 120) || f.ref, status: f.status, questions: f.questions.slice(0, 15) } });
