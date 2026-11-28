@@ -1,6 +1,6 @@
 {
-  "id": "3b51ee36-ed34-4217-93bb-5ae9871cfa33",
-  "prevId": "82b73d33-8fb6-4787-ac88-4419ef6a512a",
+  "id": "f2bf85e0-7dc0-4436-b7ff-07636a20b11a",
+  "prevId": "7db00220-a3c6-45a0-8b0b-78d67267159c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3713,50 +3713,6 @@
         "audit_system_actor": {
           "name": "audit_system_actor",
           "value": "\"audit_logs\".\"actor_id\" is not null or \"audit_logs\".\"action\" in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.crm_rights_retention_runs": {
-      "name": "crm_rights_retention_runs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "succeeded": {
-          "name": "succeeded",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rights_deleted": {
-          "name": "rights_deleted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "crm_rights_retention_runs_rights_deleted_check": {
-          "name": "crm_rights_retention_runs_rights_deleted_check",
-          "value": "\"crm_rights_retention_runs\".\"rights_deleted\" between 0 and 1000"
         }
       },
       "isRLSEnabled": false
@@ -10791,6 +10747,205 @@
       },
       "isRLSEnabled": false
     },
+    "public.community_challenge_members": {
+      "name": "community_challenge_members",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "challenge_id": {
+          "name": "challenge_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "challenge_members_challenge_fk": {
+          "name": "challenge_members_challenge_fk",
+          "tableFrom": "community_challenge_members",
+          "tableTo": "community_challenges",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "challenge_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "challenge_members_member_fk": {
+          "name": "challenge_members_member_fk",
+          "tableFrom": "community_challenge_members",
+          "tableTo": "community_memberships",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "challenge_members_pk": {
+          "name": "challenge_members_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "challenge_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.community_challenges": {
+      "name": "community_challenges",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "community_challenges_community_fk": {
+          "name": "community_challenges_community_fk",
+          "tableFrom": "community_challenges",
+          "tableTo": "communities",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_challenges_tenant_id_community_id_id_pk": {
+          "name": "community_challenges_tenant_id_community_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_challenges_title_check": {
+          "name": "community_challenges_title_check",
+          "value": "length(btrim(\"community_challenges\".\"title\")) BETWEEN 1 AND 120 AND \"community_challenges\".\"title\" !~ '[[:cntrl:]]'"
+        },
+        "community_challenges_ends_at_check": {
+          "name": "community_challenges_ends_at_check",
+          "value": "\"community_challenges\".\"ends_at\" > \"community_challenges\".\"starts_at\""
+        },
+        "community_challenges_goal_check": {
+          "name": "community_challenges_goal_check",
+          "value": "\"community_challenges\".\"goal\" IN ('post', 'reply', 'lesson', 'event')"
+        },
+        "community_challenges_target_check": {
+          "name": "community_challenges_target_check",
+          "value": "\"community_challenges\".\"target\" BETWEEN 1 AND 10000"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.community_channel_members": {
       "name": "community_channel_members",
       "schema": "",
@@ -15094,6 +15249,254 @@
           "value": "\"community_notifications\".\"actor_count\" >= 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.community_point_attendance": {
+      "name": "community_point_attendance",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "point_attendance_event_link_fk": {
+          "name": "point_attendance_event_link_fk",
+          "tableFrom": "community_point_attendance",
+          "tableTo": "community_event_links",
+          "columnsFrom": [
+            "tenant_id",
+            "event_id",
+            "community_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "event_id",
+            "community_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "point_attendance_member_fk": {
+          "name": "point_attendance_member_fk",
+          "tableFrom": "community_point_attendance",
+          "tableTo": "community_memberships",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "point_attendance_pk": {
+          "name": "point_attendance_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "event_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.community_point_settings": {
+      "name": "community_point_settings",
+      "schema": "",
+      "columns": {
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "post_points": {
+          "name": "post_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "reply_points": {
+          "name": "reply_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
+        "lesson_points": {
+          "name": "lesson_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "event_points": {
+          "name": "event_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
+        },
+        "thresholds": {
+          "name": "thresholds",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[25, 100, 250]"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "point_settings_community_fk": {
+          "name": "point_settings_community_fk",
+          "tableFrom": "community_point_settings",
+          "tableTo": "communities",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_point_settings_tenant_id_community_id_pk": {
+          "name": "community_point_settings_tenant_id_community_id_pk",
+          "columns": [
+            "tenant_id",
+            "community_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_point_settings_post_points_check": {
+          "name": "community_point_settings_post_points_check",
+          "value": "\"community_point_settings\".\"post_points\" BETWEEN 0 AND 1000"
+        },
+        "community_point_settings_reply_points_check": {
+          "name": "community_point_settings_reply_points_check",
+          "value": "\"community_point_settings\".\"reply_points\" BETWEEN 0 AND 1000"
+        },
+        "community_point_settings_lesson_points_check": {
+          "name": "community_point_settings_lesson_points_check",
+          "value": "\"community_point_settings\".\"lesson_points\" BETWEEN 0 AND 1000"
+        },
+        "community_point_settings_event_points_check": {
+          "name": "community_point_settings_event_points_check",
+          "value": "\"community_point_settings\".\"event_points\" BETWEEN 0 AND 1000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_points_hidden_members": {
+      "name": "community_points_hidden_members",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "point_hidden_member_fk": {
+          "name": "point_hidden_member_fk",
+          "tableFrom": "community_points_hidden_members",
+          "tableTo": "community_memberships",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "point_hidden_member_pk": {
+          "name": "point_hidden_member_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.community_post_revisions": {
@@ -21848,146 +22251,6 @@
           "value": "\"crm_pipelines\".\"version\" >= 1"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.crm_rights_requests": {
-      "name": "crm_rights_requests",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "handler_id": {
-          "name": "handler_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verification": {
-          "name": "verification",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "received_at": {
-          "name": "received_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deadline": {
-          "name": "deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {
-        "crm_rights_retention_due": {
-          "name": "crm_rights_retention_due",
-          "columns": [
-            {
-              "expression": "closed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"crm_rights_requests\".\"closed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "crm_rights_requests_tenant_id_workspaces_tenant_id_fk": {
-          "name": "crm_rights_requests_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "crm_rights_requests",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "crm_rights_requests_handler_id_users_id_fk": {
-          "name": "crm_rights_requests_handler_id_users_id_fk",
-          "tableFrom": "crm_rights_requests",
-          "tableTo": "users",
-          "columnsFrom": [
-            "handler_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "crm_rights_requests_tenant_id_id_pk": {
-          "name": "crm_rights_requests_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.crm_saved_views": {
@@ -29733,6 +29996,1162 @@
         "jobs_error": {
           "name": "jobs_error",
           "value": "\"jobs\".\"last_error\" is null or \"jobs\".\"last_error\" in ('HANDLER_FAILED', 'INVALID_JOB_PAYLOAD', 'UNSUPPORTED_JOB_KIND', 'LEASE_EXPIRED')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_donation_receipts": {
+      "name": "ministry_donation_receipts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "ledger_id": {
+          "name": "ledger_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intent_id": {
+          "name": "intent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "donor_id": {
+          "name": "donor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paid_at": {
+          "name": "paid_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "personal_support": {
+          "name": "personal_support",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cadence": {
+          "name": "cadence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ministry_donation_receipt_donor": {
+          "name": "ministry_donation_receipt_donor",
+          "columns": [
+            {
+              "expression": "donor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "paid_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ministry_donation_receipts_donor_id_users_id_fk": {
+          "name": "ministry_donation_receipts_donor_id_users_id_fk",
+          "tableFrom": "ministry_donation_receipts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "donor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ministry_donation_receipts_tenant_id_ledger_id_ministry_payment_ledger_tenant_id_id_fk": {
+          "name": "ministry_donation_receipts_tenant_id_ledger_id_ministry_payment_ledger_tenant_id_id_fk",
+          "tableFrom": "ministry_donation_receipts",
+          "tableTo": "ministry_payment_ledger",
+          "columnsFrom": [
+            "tenant_id",
+            "ledger_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ministry_donation_receipts_tenant_id_intent_id_ministry_payment_intents_tenant_id_id_fk": {
+          "name": "ministry_donation_receipts_tenant_id_intent_id_ministry_payment_intents_tenant_id_id_fk",
+          "tableFrom": "ministry_donation_receipts",
+          "tableTo": "ministry_payment_intents",
+          "columnsFrom": [
+            "tenant_id",
+            "intent_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_donation_receipts_tenant_id_id_pk": {
+          "name": "ministry_donation_receipts_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ministry_donation_receipt_charge": {
+          "name": "ministry_donation_receipt_charge",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "ledger_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ministry_locations": {
+      "name": "ministry_locations",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address1": {
+          "name": "address1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address2": {
+          "name": "address2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "service_times": {
+          "name": "service_times",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "is_primary": {
+          "name": "is_primary",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'staff'"
+        }
+      },
+      "indexes": {
+        "ministry_locations_one_primary": {
+          "name": "ministry_locations_one_primary",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"ministry_locations\".\"is_primary\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ministry_locations_tenant_id_ministry_profiles_tenant_id_fk": {
+          "name": "ministry_locations_tenant_id_ministry_profiles_tenant_id_fk",
+          "tableFrom": "ministry_locations",
+          "tableTo": "ministry_profiles",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_locations_tenant_id_id_pk": {
+          "name": "ministry_locations_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_location_visibility": {
+          "name": "ministry_location_visibility",
+          "value": "\"ministry_locations\".\"visibility\" in ('public','members','staff')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_accounts": {
+      "name": "ministry_payment_accounts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charges_enabled": {
+          "name": "charges_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "payouts_enabled": {
+          "name": "payouts_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "requirements_due": {
+          "name": "requirements_due",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::text[]"
+        },
+        "disconnected_at": {
+          "name": "disconnected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_reported_at": {
+          "name": "status_reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_payment_accounts_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_payment_accounts_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_payment_accounts",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ministry_payment_accounts_account_id_unique": {
+          "name": "ministry_payment_accounts_account_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "account_id"
+          ]
+        },
+        "ministry_payment_account_tenant_identity": {
+          "name": "ministry_payment_account_tenant_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "account_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ministry_payment_account_name": {
+          "name": "ministry_payment_account_name",
+          "value": "length(btrim(\"ministry_payment_accounts\".\"legal_name\")) between 1 and 200"
+        },
+        "ministry_payment_account_geo": {
+          "name": "ministry_payment_account_geo",
+          "value": "\"ministry_payment_accounts\".\"currency\" ~ '^[A-Z]{3}$' and \"ministry_payment_accounts\".\"country\" ~ '^[A-Z]{2}$'"
+        },
+        "ministry_payment_account_provider": {
+          "name": "ministry_payment_account_provider",
+          "value": "\"ministry_payment_accounts\".\"provider\" in ('fake','stripe_connect')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_events": {
+      "name": "ministry_payment_events",
+      "schema": "",
+      "columns": {
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "ministry_payment_events_provider_event_id_pk": {
+          "name": "ministry_payment_events_provider_event_id_pk",
+          "columns": [
+            "provider",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_payment_event_outcome": {
+          "name": "ministry_payment_event_outcome",
+          "value": "\"ministry_payment_events\".\"outcome\" in ('recorded','ignored')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_grants": {
+      "name": "ministry_payment_grants",
+      "schema": "",
+      "columns": {
+        "backend": {
+          "name": "backend",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "transaction": {
+          "name": "transaction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_intents": {
+      "name": "ministry_payment_intents",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "payer_id": {
+          "name": "payer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cadence": {
+          "name": "cadence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "personal_support": {
+          "name": "personal_support",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subscription_ended_at": {
+          "name": "subscription_ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_payment_intents_payer_id_users_id_fk": {
+          "name": "ministry_payment_intents_payer_id_users_id_fk",
+          "tableFrom": "ministry_payment_intents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "payer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ministry_payment_intents_tenant_id_account_id_ministry_payment_accounts_tenant_id_account_id_fk": {
+          "name": "ministry_payment_intents_tenant_id_account_id_ministry_payment_accounts_tenant_id_account_id_fk",
+          "tableFrom": "ministry_payment_intents",
+          "tableTo": "ministry_payment_accounts",
+          "columnsFrom": [
+            "tenant_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "account_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ministry_payment_intents_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
+          "name": "ministry_payment_intents_tenant_id_item_id_catalog_items_tenant_id_id_fk",
+          "tableFrom": "ministry_payment_intents",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_payment_intents_tenant_id_id_pk": {
+          "name": "ministry_payment_intents_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ministry_payment_intent_request": {
+          "name": "ministry_payment_intent_request",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "payer_id",
+            "request_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ministry_payment_intent_money": {
+          "name": "ministry_payment_intent_money",
+          "value": "\"ministry_payment_intents\".\"currency\" ~ '^[A-Z]{3}$' and \"ministry_payment_intents\".\"amount_minor\" between 1 and 1000000000000"
+        },
+        "ministry_payment_intent_kind": {
+          "name": "ministry_payment_intent_kind",
+          "value": "(\"ministry_payment_intents\".\"kind\" = 'donation' and \"ministry_payment_intents\".\"item_id\" is null and \"ministry_payment_intents\".\"cadence\" in ('once','monthly'))\n    or (\"ministry_payment_intents\".\"kind\" = 'sale' and \"ministry_payment_intents\".\"item_id\" is not null and \"ministry_payment_intents\".\"cadence\" = 'once')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_ledger": {
+      "name": "ministry_payment_ledger",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intent_id": {
+          "name": "intent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payment_ref": {
+          "name": "payment_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "object_ref": {
+          "name": "object_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ministry_payment_ledger_tenant_date": {
+          "name": "ministry_payment_ledger_tenant_date",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ministry_payment_ledger_related_charge": {
+          "name": "ministry_payment_ledger_related_charge",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "payment_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ministry_payment_ledger_tenant_id_account_id_ministry_payment_accounts_tenant_id_account_id_fk": {
+          "name": "ministry_payment_ledger_tenant_id_account_id_ministry_payment_accounts_tenant_id_account_id_fk",
+          "tableFrom": "ministry_payment_ledger",
+          "tableTo": "ministry_payment_accounts",
+          "columnsFrom": [
+            "tenant_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "account_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ministry_payment_ledger_tenant_id_intent_id_ministry_payment_intents_tenant_id_id_fk": {
+          "name": "ministry_payment_ledger_tenant_id_intent_id_ministry_payment_intents_tenant_id_id_fk",
+          "tableFrom": "ministry_payment_ledger",
+          "tableTo": "ministry_payment_intents",
+          "columnsFrom": [
+            "tenant_id",
+            "intent_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_payment_ledger_tenant_id_id_pk": {
+          "name": "ministry_payment_ledger_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ministry_payment_ledger_provider_object": {
+          "name": "ministry_payment_ledger_provider_object",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "account_id",
+            "kind",
+            "object_ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ministry_payment_ledger_money": {
+          "name": "ministry_payment_ledger_money",
+          "value": "\"ministry_payment_ledger\".\"currency\" ~ '^[A-Z]{3}$' and \"ministry_payment_ledger\".\"amount_minor\" between 0 and 1000000000000"
+        },
+        "ministry_payment_ledger_kind": {
+          "name": "ministry_payment_ledger_kind",
+          "value": "\"ministry_payment_ledger\".\"kind\" in ('charge','application_fee','refund','dispute_opened','dispute_won','dispute_lost','payout')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_onboarding": {
+      "name": "ministry_payment_onboarding",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_payment_onboarding_tenant_id_ministry_payment_accounts_tenant_id_fk": {
+          "name": "ministry_payment_onboarding_tenant_id_ministry_payment_accounts_tenant_id_fk",
+          "tableFrom": "ministry_payment_onboarding",
+          "tableTo": "ministry_payment_accounts",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_payment_onboarding_tenant_id_request_key_pk": {
+          "name": "ministry_payment_onboarding_tenant_id_request_key_pk",
+          "columns": [
+            "tenant_id",
+            "request_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ministry_payment_prices": {
+      "name": "ministry_payment_prices",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_payment_prices_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
+          "name": "ministry_payment_prices_tenant_id_item_id_catalog_items_tenant_id_id_fk",
+          "tableFrom": "ministry_payment_prices",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_payment_prices_tenant_id_item_id_pk": {
+          "name": "ministry_payment_prices_tenant_id_item_id_pk",
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_payment_price_money": {
+          "name": "ministry_payment_price_money",
+          "value": "\"ministry_payment_prices\".\"currency\" ~ '^[A-Z]{3}$' and \"ministry_payment_prices\".\"amount_minor\" between 1 and 1000000000000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_profile_fields": {
+      "name": "ministry_profile_fields",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'staff'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_profile_fields_tenant_id_ministry_profiles_tenant_id_fk": {
+          "name": "ministry_profile_fields_tenant_id_ministry_profiles_tenant_id_fk",
+          "tableFrom": "ministry_profile_fields",
+          "tableTo": "ministry_profiles",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_profile_fields_tenant_id_field_pk": {
+          "name": "ministry_profile_fields_tenant_id_field_pk",
+          "columns": [
+            "tenant_id",
+            "field"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_profile_field_name": {
+          "name": "ministry_profile_field_name",
+          "value": "\"ministry_profile_fields\".\"field\" in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes')"
+        },
+        "ministry_profile_field_visibility": {
+          "name": "ministry_profile_field_visibility",
+          "value": "\"ministry_profile_fields\".\"visibility\" in ('public','members','staff')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_profile_read_grants": {
+      "name": "ministry_profile_read_grants",
+      "schema": "",
+      "columns": {
+        "backend": {
+          "name": "backend",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "transaction": {
+          "name": "transaction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ministry_profiles": {
+      "name": "ministry_profiles",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_profiles_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_profiles_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_profiles",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_profile_version": {
+          "name": "ministry_profile_version",
+          "value": "\"ministry_profiles\".\"version\" > 0"
         }
       },
       "isRLSEnabled": false
