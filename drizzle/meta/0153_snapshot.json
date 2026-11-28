@@ -1,5 +1,5 @@
 {
-  "id": "dc086a9b-846a-48a3-9be4-ff282f463e52",
+  "id": "eedf1cdf-70e9-4dee-bbd5-3f80ca6b8c75",
   "prevId": "355e4cf2-cca8-4444-bbb8-119be156806f",
   "version": "7",
   "dialect": "postgresql",
@@ -15166,7 +15166,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false
@@ -17623,6 +17623,89 @@
         "connect_completion_hash": {
           "name": "connect_completion_hash",
           "value": "\"connect_claim_completions\".\"flow_hash\" ~ '^[a-f0-9]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.connect_community_join_counts": {
+      "name": "connect_community_join_counts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "joins": {
+          "name": "joins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connect_community_join_counts_link_fk": {
+          "name": "connect_community_join_counts_link_fk",
+          "tableFrom": "connect_community_join_counts",
+          "tableTo": "campaign_response_links",
+          "columnsFrom": [
+            "tenant_id",
+            "link_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connect_community_join_counts_community_fk": {
+          "name": "connect_community_join_counts_community_fk",
+          "tableFrom": "connect_community_join_counts",
+          "tableTo": "communities",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "connect_community_join_counts_tenant_id_link_id_community_id_pk": {
+          "name": "connect_community_join_counts_tenant_id_link_id_community_id_pk",
+          "columns": [
+            "tenant_id",
+            "link_id",
+            "community_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "connect_community_join_counts_joins": {
+          "name": "connect_community_join_counts_joins",
+          "value": "\"connect_community_join_counts\".\"joins\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -43304,7 +43387,7 @@
       "checkConstraints": {
         "workspace_member_access_area": {
           "name": "workspace_member_access_area",
-          "value": "\"workspace_member_access\".\"area\" in ('crm','giving','campaigns','communities','catalog','social','newsletter','website','office','connect','settings','volunteers')"
+          "value": "\"workspace_member_access\".\"area\" in ('crm','giving','campaigns','communities','catalog','social','newsletter','website','office','connect','settings')"
         },
         "workspace_member_access_level": {
           "name": "workspace_member_access_level",

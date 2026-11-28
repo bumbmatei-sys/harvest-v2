@@ -136,6 +136,28 @@ export const auditLogs = pgTable("audit_logs", {
 }, (t) => [index("audit_logs_tenant_created_idx").on(t.tenantId, t.createdAt), foreignKey({ columns: [t.tenantId], foreignColumns: [workspaces.tenantId] }),
   index("community_chat_mutations_idx").on(t.actorId,t.action,t.createdAt),
   check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome')`)]);
+export const crmRightsRequests = pgTable("crm_rights_requests", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  handlerId: text("handler_id").references(() => users.id, { onDelete: "set null" }),
+  kind: text("kind").$type<"access" | "erasure" | "correction">().notNull(),
+  verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+  outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`)]);
+
+export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  succeeded: boolean("succeeded").notNull(),
+  rightsDeleted: integer("rights_deleted").notNull(),
+}, (t) => [
+  check("crm_rights_retention_runs_rights_deleted_check", sql`${t.rightsDeleted} between 0 and 1000`),
+]);
 export const authSchema = { user: users, session: sessions, account: accounts, verification: verifications, rateLimit: rateLimits };
 
 // A campaign belongs to its parent workspace; it never creates another tenant.
@@ -1177,6 +1199,24 @@ export const connectIntakeReceipts = pgTable("connect_intake_receipts", {
   uniqueIndex("connect_intake_receipt_hash_idx").on(t.receiptHash),
   check("connect_intake_receipt_hash", sql`${t.receiptHash} ~ '^[a-f0-9]{64}$' and ${t.fingerprint} ~ '^[a-f0-9]{64}$'`),
   check("connect_intake_sealed", sql`jsonb_typeof(${t.sealedData}) = 'object' and octet_length(${t.sealedData}::text) <= 4096`)]);
+export const connectContactDecryptAudit = pgTable("connect_contact_decrypt_audit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  purpose: text("purpose").notNull(),
+  tenantId: uuid("tenant_id"),
+  recordId: uuid("record_id"),
+  actorKind: text("actor_kind"),
+  actorId: text("actor_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, t => [
+  check("connect_contact_decrypt_audit_purpose_check", sql`${t.purpose} in ('invitation_request', 'invitation_claim', 'invitation_dispatch', 'legacy_rotation')`),
+  index("connect_contact_decrypt_audit_tenant_recent").on(t.tenantId, t.createdAt, t.id),
+  check("connect_contact_decrypt_audit_scope", sql`${t.tenantId} IS NOT NULL AND ${t.recordId} IS NOT NULL AND
+    CASE ${t.purpose}
+      WHEN 'invitation_request' THEN ${t.actorKind} IS NOT DISTINCT FROM 'receipt' AND ${t.actorId} IS NULL
+      WHEN 'invitation_claim' THEN ${t.actorKind} IS NOT DISTINCT FROM 'user' AND ${t.actorId} IS NOT NULL
+      ELSE ${t.actorKind} IS NOT DISTINCT FROM 'worker' AND ${t.actorId} IS NOT NULL
+    END`),
+]);
 // Opaque, short-lived SOURCE/receipt quotas; no IP address or contact value is stored.
 export const connectIntakeLimits = pgTable("connect_intake_limits", {
   key: text("key").primaryKey(), count: integer("count").notNull(),
@@ -1479,6 +1519,16 @@ export const communities = pgTable("communities", {
   check("community_banned_words", sql`cardinality(${t.bannedWords}) <= 100`),
   check("community_welcome_message", sql`${t.welcomeMessage} is null or length(${t.welcomeMessage}) between 1 and 1000`),
   check("community_rules_version", sql`${t.rulesVersion} >= 0`)]);
+
+// C20: joins that started from a QR page's recommended community. A count per QR link and community and nothing else: no person, membership,
+// response or time is stored. Written only by public.connect_count_community_join in the transaction that created the membership.
+export const connectCommunityJoinCounts = pgTable("connect_community_join_counts", {
+  tenantId: uuid("tenant_id").notNull(), linkId: uuid("link_id").notNull(), communityId: uuid("community_id").notNull(),
+  joins: integer("joins").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.linkId, t.communityId] }),
+  foreignKey({ name: "connect_community_join_counts_link_fk", columns: [t.tenantId, t.linkId], foreignColumns: [campaignResponseLinks.tenantId, campaignResponseLinks.id] }).onDelete("cascade"),
+  foreignKey({ name: "connect_community_join_counts_community_fk", columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
+  check("connect_community_join_counts_joins", sql`${t.joins} >= 0`)]);
 
 export const communityMemberships = pgTable("community_memberships", {
   eventAccessEpoch: uuid("event_access_epoch").notNull().defaultRandom(),
@@ -2698,6 +2748,58 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
   foreignKey({ columns: [t.tenantId, t.itemId], foreignColumns: [catalogItems.tenantId, catalogItems.id] }),
 ]);
 
+// 0154 product and course landing page ("Sales page"). One row per course or download, public only while the item is published and visible
+// (public.catalog_landing). The price is shown only: checkout stays off until the ministry can take payments, and a priced item cannot be
+// enrolled through the free flow (catalog_access refuses it).
+export const catalogLandings = pgTable("catalog_landings", {
+  tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(),
+  subtitle: text("subtitle").notNull().default(""),
+  body: jsonb("body").$type<import("../lib/docs").DocContent>(),
+  included: text("included").array().notNull().default(sql`ARRAY[]::text[]`),
+  aboutHeading: text("about_heading").notNull().default(""),
+  aboutBody: text("about_body").notNull().default(""),
+  aboutPhotoId: uuid("about_photo_id"),
+  faq: jsonb("faq").$type<{ question: string; answer: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  ctaQuote: text("cta_quote").notNull().default(""),
+  ctaLabel: text("cta_label").notNull().default(""),
+  priceCents: integer("price_cents"), currency: text("currency"),
+  saleCents: integer("sale_cents"),
+  saleStartsAt: timestamp("sale_starts_at", { withTimezone: true }), saleEndsAt: timestamp("sale_ends_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.itemId] }),
+  foreignKey({ columns: [t.tenantId, t.itemId], foreignColumns: [catalogItems.tenantId, catalogItems.id] }).onDelete("cascade"),
+  check("catalog_landing_text", sql`length(${t.subtitle}) <= 160 and length(${t.aboutHeading}) <= 120 and length(${t.aboutBody}) <= 1500
+    and length(${t.ctaQuote}) <= 280 and length(${t.ctaLabel}) <= 40 and cardinality(${t.included}) <= 12`),
+  check("catalog_landing_lists", sql`jsonb_typeof(${t.faq}) = 'array' and jsonb_array_length(${t.faq}) <= 12
+    and (${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= 65536))`),
+  check("catalog_landing_price", sql`(${t.priceCents} is null and ${t.currency} is null and ${t.saleCents} is null)
+    or (${t.priceCents} between 100 and 10000000 and ${t.currency} in ('USD','EUR','GBP'))`),
+  check("catalog_landing_sale", sql`(${t.saleCents} is null and ${t.saleStartsAt} is null and ${t.saleEndsAt} is null)
+    or (${t.saleCents} > 0 and ${t.saleCents} < ${t.priceCents} and ${t.saleStartsAt} is not null and ${t.saleEndsAt} > ${t.saleStartsAt})`),
+  check("catalog_landing_version", sql`${t.version} > 0`),
+]);
+
+// 0154 reviews of a course or download: one per person and item, editable, written only through public.catalog_review_save by someone with an
+// active entitlement. Owners and admins can hide one (audited). Account deletion removes the person's reviews (account_delete).
+export const catalogReviews = pgTable("catalog_reviews", {
+  tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull(),
+  body: text("body").notNull().default(""),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  hiddenBy: text("hidden_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.itemId, t.userId] }),
+  foreignKey({ columns: [t.tenantId, t.itemId], foreignColumns: [catalogItems.tenantId, catalogItems.id] }).onDelete("cascade"),
+  index("catalog_reviews_item_idx").on(t.tenantId, t.itemId, t.updatedAt),
+  check("catalog_review_rating", sql`${t.rating} between 1 and 5`),
+  check("catalog_review_body", sql`length(${t.body}) <= 1000 and translate(${t.body}, E'\\n\\r\\t', '') !~ '[[:cntrl:]]'`),
+]);
+
 export const communityProductLinks = pgTable("community_product_links", {
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), itemId: uuid("item_id").notNull(),
   position: integer("position").notNull().default(0),
@@ -3541,12 +3643,25 @@ export const bioFiles = pgTable("bio_files", {
   uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
   key: text("key").notNull().unique(), kind: text("kind").notNull().default("photo"), name: text("name").notNull(), mime: text("mime").notNull(), size: integer("size").notNull(),
   checksum: text("checksum").notNull(), status: text("status").$type<"pending" | "uploaded" | "quarantined" | "ready">().notNull().default("pending"),
+  galleryUnusedSince: timestamp("gallery_unused_since", { withTimezone: true }).defaultNow(),
   retiredAt: timestamp("retired_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("bio_files_page").on(t.tenantId, t.pageId), foreignKey({ columns: [t.tenantId, t.pageId], foreignColumns: [bioPages.tenantId, bioPages.id] }).onDelete("cascade"),
   check("bio_file_kind", sql`${t.kind} in ('photo','cover','gallery')`), check("bio_file_mime", sql`${t.mime} in ('image/jpeg','image/png','image/webp')`),
   check("bio_file_name", sql`length(btrim(${t.name})) between 1 and 200`), check("bio_file_size", sql`${t.size} between 1 and 10485760`),
   check("bio_file_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`), check("bio_file_status", sql`${t.status} in ('pending','uploaded','quarantined','ready')`),
-  check("bio_file_key", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/bio/' || ${t.pageId}::text || '/files/' || ${t.id}::text`)]);
+  check("bio_file_key", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/bio/' || ${t.pageId}::text || '/files/' || ${t.id}::text`),
+  index("bio_gallery_cleanup_due").on(t.galleryUnusedSince, t.id).where(sql`${t.kind} = 'gallery'`),
+]);
+export const bioGalleryCleanupRuns = pgTable("bio_gallery_cleanup_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  deleted: integer("deleted").notNull(),
+  failed: integer("failed").notNull(),
+}, (t) => [
+  check("bio_gallery_cleanup_runs_deleted_check", sql`${t.deleted} between 0 and 50`),
+  check("bio_gallery_cleanup_runs_failed_check", sql`${t.failed} between 0 and 50`),
+]);
+
 // Aggregate clicks only: a block, a day and a count. No visitor, address, agent or referrer is kept.
 export const bioClicks = pgTable("bio_clicks", {
   tenantId: uuid("tenant_id").notNull(), pageId: uuid("page_id").notNull(), blockId: text("block_id").notNull(), day: date("day").notNull(), clicks: integer("clicks").notNull(),
@@ -3712,11 +3827,14 @@ export const adsFormPublications = pgTable("ads_form_publications", {
 ]);
 export const adsAudiences = pgTable("ads_audiences", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), adAccountId: uuid("ad_account_id").notNull(), externalRef: text("external_ref").notNull(),
+  crmSavedViewId: uuid("crm_saved_view_id"), crmManaged: boolean("crm_managed").notNull().default(false),
   kind: text("kind").notNull(), name: text("name").notNull(), sizeEstimate: bigint("size_estimate", { mode: "number" }), status: text("status").notNull().default("ready"),
   spec: jsonb("spec").$type<Record<string, unknown> | null>(), syncedAt: timestamp("synced_at", { withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ name: "ads_audiences_account_fk", columns: [t.tenantId, t.adAccountId], foreignColumns: [adsAccounts.tenantId, adsAccounts.id] }),
+  foreignKey({ name: "ads_audiences_crm_view_fk", columns: [t.tenantId, t.crmSavedViewId], foreignColumns: [crmSavedViews.tenantId, crmSavedViews.id] }),
   uniqueIndex("ads_audiences_ref_idx").on(t.tenantId, t.adAccountId, t.externalRef),
+  check("ads_audiences_crm_view_kind", sql`(not ${t.crmManaged} or ${t.kind} = 'customer_list') and (${t.crmSavedViewId} is null or ${t.crmManaged})`),
   check("ads_audiences_shape", sql`${t.kind} in ('custom','lookalike','saved_targeting','website','engagement','customer_list') and length(${t.name}) between 1 and 200 and (${t.spec} is null or pg_column_size(${t.spec}) <= 16384)`),
 ]);
 export const adsRules = pgTable("ads_rules", {
@@ -3826,7 +3944,7 @@ export const discoverReviewEvents = pgTable("discover_review_events", {
 export const adsAudienceUploads = pgTable("ads_audience_uploads", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), adAccountId: uuid("ad_account_id").notNull(), audienceId: uuid("audience_id").notNull(), idempotencyKey: uuid("idempotency_key").notNull(),
   status: text("status").notNull().default("pending"), eligible: integer("eligible").notNull().default(0), excluded: jsonb("excluded").$type<Record<string, number>>().notNull().default({}), sent: integer("sent").notNull().default(0),
-  errorCode: text("error_code"), requestedBy: text("requested_by").notNull().references(() => users.id), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  attemptId: uuid("attempt_id"), errorCode: text("error_code"), requestedBy: text("requested_by").notNull().references(() => users.id), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ name: "ads_audience_uploads_account_fk", columns: [t.tenantId, t.adAccountId], foreignColumns: [adsAccounts.tenantId, adsAccounts.id] }),
   foreignKey({ name: "ads_audience_uploads_audience_fk", columns: [t.tenantId, t.audienceId], foreignColumns: [adsAudiences.tenantId, adsAudiences.id] }),
