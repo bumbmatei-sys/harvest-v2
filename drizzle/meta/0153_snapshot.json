@@ -1,5 +1,5 @@
 {
-  "id": "49c66dd7-df99-4c90-ab28-0122ebbf94df",
+  "id": "eedf1cdf-70e9-4dee-bbd5-3f80ca6b8c75",
   "prevId": "355e4cf2-cca8-4444-bbb8-119be156806f",
   "version": "7",
   "dialect": "postgresql",
@@ -3640,27 +3640,6 @@
             },
             {
               "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "retention_audit_expiry": {
-          "name": "retention_audit_expiry",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -17648,6 +17627,89 @@
       },
       "isRLSEnabled": false
     },
+    "public.connect_community_join_counts": {
+      "name": "connect_community_join_counts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "joins": {
+          "name": "joins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connect_community_join_counts_link_fk": {
+          "name": "connect_community_join_counts_link_fk",
+          "tableFrom": "connect_community_join_counts",
+          "tableTo": "campaign_response_links",
+          "columnsFrom": [
+            "tenant_id",
+            "link_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "connect_community_join_counts_community_fk": {
+          "name": "connect_community_join_counts_community_fk",
+          "tableFrom": "connect_community_join_counts",
+          "tableTo": "communities",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "connect_community_join_counts_tenant_id_link_id_community_id_pk": {
+          "name": "connect_community_join_counts_tenant_id_link_id_community_id_pk",
+          "columns": [
+            "tenant_id",
+            "link_id",
+            "community_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "connect_community_join_counts_joins": {
+          "name": "connect_community_join_counts_joins",
+          "value": "\"connect_community_join_counts\".\"joins\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.connect_consent_origins": {
       "name": "connect_consent_origins",
       "schema": "",
@@ -28234,34 +28296,6 @@
           "method": "btree",
           "with": {}
         },
-        "retention_followup_closed": {
-          "name": "retention_followup_closed",
-          "columns": [
-            {
-              "expression": "state_changed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"followup_cases\".\"state\" = 'closed'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "followup_cases_contact_idx": {
           "name": "followup_cases_contact_idx",
           "columns": [
@@ -37662,27 +37696,6 @@
         }
       },
       "indexes": {
-        "retention_platform_audit_expiry": {
-          "name": "retention_platform_audit_expiry",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "platform_staff_audit_actor_idx": {
           "name": "platform_staff_audit_actor_idx",
           "columns": [
@@ -38059,236 +38072,6 @@
         "response_account_claim_expiry": {
           "name": "response_account_claim_expiry",
           "value": "\"response_account_claims\".\"expires_at\">\"response_account_claims\".\"verified_at\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.retention_contact_reviews": {
-      "name": "retention_contact_reviews",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "review_due": {
-          "name": "review_due",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "retention_contact_reviews_tenant_id_contact_id_fkey": {
-          "name": "retention_contact_reviews_tenant_id_contact_id_fkey",
-          "tableFrom": "retention_contact_reviews",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "tenant_id",
-            "contact_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "retention_contact_reviews_tenant_id_contact_id_pk": {
-          "name": "retention_contact_reviews_tenant_id_contact_id_pk",
-          "columns": [
-            "tenant_id",
-            "contact_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.retention_rule_runs": {
-      "name": "retention_rule_runs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "rule": {
-          "name": "rule",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deleted": {
-          "name": "deleted",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "anonymised": {
-          "name": "anonymised",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "flagged": {
-          "name": "flagged",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "retention_rule_runs_expiry": {
-          "name": "retention_rule_runs_expiry",
-          "columns": [
-            {
-              "expression": "finished_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "retention_rule_runs_rule_retention_rule_status_rule_fk": {
-          "name": "retention_rule_runs_rule_retention_rule_status_rule_fk",
-          "tableFrom": "retention_rule_runs",
-          "tableTo": "retention_rule_status",
-          "columnsFrom": [
-            "rule"
-          ],
-          "columnsTo": [
-            "rule"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "retention_rule_runs_duration_ms_check": {
-          "name": "retention_rule_runs_duration_ms_check",
-          "value": "\"retention_rule_runs\".\"duration_ms\" >= 0"
-        },
-        "retention_rule_runs_deleted_check": {
-          "name": "retention_rule_runs_deleted_check",
-          "value": "\"retention_rule_runs\".\"deleted\" >= 0"
-        },
-        "retention_rule_runs_anonymised_check": {
-          "name": "retention_rule_runs_anonymised_check",
-          "value": "\"retention_rule_runs\".\"anonymised\" >= 0"
-        },
-        "retention_rule_runs_flagged_check": {
-          "name": "retention_rule_runs_flagged_check",
-          "value": "\"retention_rule_runs\".\"flagged\" >= 0"
-        },
-        "retention_rule_runs_error_code_check": {
-          "name": "retention_rule_runs_error_code_check",
-          "value": "\"retention_rule_runs\".\"error_code\" in ('row_failed','batch_limit','database_error')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.retention_rule_status": {
-      "name": "retention_rule_status",
-      "schema": "",
-      "columns": {
-        "rule": {
-          "name": "rule",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "interval_hours": {
-          "name": "interval_hours",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_run_at": {
-          "name": "last_run_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error_code": {
-          "name": "last_error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "incident_claimed_at": {
-          "name": "incident_claimed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "retention_rule_status_interval_hours_check": {
-          "name": "retention_rule_status_interval_hours_check",
-          "value": "\"retention_rule_status\".\"interval_hours\" > 0"
         }
       },
       "isRLSEnabled": false

@@ -581,7 +581,7 @@ Variants used: `select14` (searchable category dropdown with icons, chosen by th
 
 | Registry item | Free/premium | Retrieved | Approved (founder) | Files | Local changes |
 | --- | --- | --- | --- | --- | --- |
-| `product-card1` | premium | 2026-11-25 | 2026-11-25 | `src/components/discover/listing-card.tsx` | Token-coloured category mark instead of a photo, type badge, name, summary, host, free badge, first joining route, Quick look, View and Report. Reused (26 Nov, C13/C16) by the community Classroom and Products tabs (`src/components/communities/community-shelf.tsx`): Quick look and Report are optional, an empty host line is left out, and an `action` slot replaces View with the free enrol, Continue or Open step. No new kit item. |
+| `product-card1` | premium | 2026-11-25 | 2026-11-25 | `src/components/discover/listing-card.tsx` (**superseded 27 Nov 2026 by `product-cards8`**, see Discover redesign) | Token-coloured category mark instead of a photo, type badge, name, summary, host, free badge, first joining route, Quick look, View and Report. Reused (26 Nov, C13/C16) by the community Classroom and Products tabs (`src/components/communities/community-shelf.tsx`): Quick look and Report are optional, an empty host line is left out, and an `action` slot replaces View with the free enrol, Continue or Open step. No new kit item. |
 | `product-quickview2` | premium | 2026-11-25 | 2026-11-25 | `src/components/discover/quick-look.tsx` | Compact dialog with the public fields as a definition list, Report and Open page. |
 | `select14` | free (corrected 2026-11-26, see the tier check) | 2026-11-25 | 2026-11-25 | `src/components/searchable-select.tsx` | Shared searchable select with icons and an all row; Discover category filter. 26% identical lines (imports, trigger). |
 | `product-list7` (second file) | premium | 2026-11-25 | 2026-11-25 | `src/components/discover/discover-browser.tsx` | Result count, type tabs with facet counts, search and grid on the server's approved listings. |
@@ -589,6 +589,34 @@ Variants used: `select14` (searchable category dropdown with icons, chosen by th
 | `switch-card1` (second file) | premium | 2026-11-25 | 2026-11-25 | `src/components/discover/list-in-discover.tsx` | Label, one line of text and a switch, with review status, category and language beneath; used in the community editor and My listings. |
 
 The shared filter popover is Harvest's CRM pattern (an icon-only filter button with a popover), reimplemented in `src/components/discover/filter-popover.tsx` for three fields because the CRM filter builder is bound to CRM fields (`src/components/crm/filter-builder.tsx`); exception recorded here, not a kit item.
+
+### Product and course landing page (27 Nov 2026)
+
+Founder rule 27 Nov 2026: start from the REAL kit code. The approved items' registry JSON (`https://shadcnuikit.com/r/<name>.json`) was fetched into a scratch folder outside the repository; `files[].content` was copied into the Harvest file and converted (catalogue text, theme tokens, 44px phone targets, real props instead of demo data, no remote images or vendor logos, no centred max-width wrappers). Layout and section order follow the founder's Eden screenshots; style stays Studio Admin. Every file carries the "Derived from Shadcn UI Kit item" header and a `kitProvenance` row.
+
+| Registry item | Tier | Harvest file | Identical lines | Main changes |
+| --- | --- | --- | --- | --- |
+| `hero12` | premium | `src/components/catalog/landing/landing-hero.tsx` | 26 of 86 (30%) | Shop nav, drawer, avatar group, video dialog and partner logos removed (vendor logos and remote images); creator bar with Sign in; meta line, sale pill with countdown, cover art. |
+| `pricing17` | premium | `src/components/catalog/landing/landing-buy-box.tsx` | 43 of 113 (38%) | Plan tabs and demo plans removed; the featured card is the buy box; paid: disabled fields and button with "Checkout opens soon"; free: existing enrol step; featured review, numbered included list, Sold by. |
+| `feature13` | premium | `src/components/catalog/landing/landing-included.tsx` | 12 of 33 (36%) | Demo features become the owner's list; no description line; left-aligned header. |
+| `customer-reviews5` | premium | `src/components/catalog/landing/landing-review-card.tsx` | 39 of 64 (60%) | Tokens for stars and the verified mark; initial instead of photo; no title, photos, votes, menu or Report. |
+| `testimonial11` | premium | `src/components/catalog/landing/landing-reviews.tsx` (second file of the item) | 13 of 34 (38%) | Header and two-column grid kept; cards are the review cards above; average line, empty state, review form. |
+| `feature9` | premium | `src/components/catalog/landing/landing-about.tsx` | 17 of 38 (44%) | First row only; creator photo through `/api/catalog/:slug/photo` or a token fallback; no buttons. |
+| `faq7` | premium | `src/components/catalog/landing/landing-faq.tsx` | 35 of 48 (72%) | Harvest type instead of serif italic uppercase; owner's questions. |
+| `cta2` | premium | `src/components/catalog/landing/landing-cta.tsx` | 60 of 78 (76%) | Owner's quote, price line and label; scrolls to the buy box; hex mask colour replaced by the keyword. |
+
+Why the hero and buy box are lower: their kit sources are mostly demo navigation, plan data, partner logo SVGs and a video dialog, all removed (no vendor logos, remote images or sample data). Reused, not kit: the long sales text renders with the native blog renderer (`RichTextView format="doc"`, Docs sanitiser) and is edited with the blog's block editor (`DocEditorSurface`); the footer is the shared `PublicFrame` footer row (which gains optional `header` and `footer` slots). Stock primitive: `src/components/ui/accordion.tsx`, the stock shadcn accordion API written by hand on `radix-ui` (stock registry unreachable from agent sessions), 44px rows. The Sales page step of the editor is Harvest code on `FormSection`, `Field` and the shared inputs; no kit item.
+
+### Discover redesign (27 Nov 2026, PR #338)
+
+Founder rule 27 Nov 2026: start from the REAL kit code. The approved items' registry JSON (`https://shadcnuikit.com/r/<name>.json`) was fetched into a scratch folder outside the repository; `files[].content` was copied into the Harvest file and converted (catalogue text, theme tokens, 44px phone targets, real props instead of demo data, no remote images, no centred max-width wrapper). Layout and section order follow the founder's Eden Explore screenshot; style stays Studio Admin. No raw kit source is committed.
+
+| Registry item | Tier | Retrieved | Approved | Harvest file | Identical lines | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `product-cards8` | premium | 2026-11-27 | 2026-11-27 | `src/components/discover/listing-card.tsx` | 30 of 134 (22%) | Supersedes `product-card1` (25 Nov) for the shared card. Demo property data, remote photo and the three-figure footer replaced by real fields, token fallback cover, menu (Quick look, Report), content tags, host and price, optional action and sale rows. |
+| `product-list4` | premium | 2026-11-27 | 2026-11-27 | `src/components/discover/discover-shelf.tsx` | 55 of 93 (59%) | Header, carousel options, `basis-70` items and arrows kept; demo products and star rating replaced by the shared card; wrapper width removed; 44px arrows with labels naming the shelf. |
+| `product-list5` | premium | 2026-11-27 | 2026-11-27 | `src/components/discover/discover-chips.tsx` | 10 of 44 (22%) | Rounded-full chip nav kept; became a reusable `ChipRow` (links for type, toggles for category and price). Its grid classes are used for the All grid in `discover-browser.tsx`. |
+| `carousel1` | free | 2026-11-27 | 2026-11-27 | none (see note) | n/a | The item is the demo of the stock carousel primitive only. `src/components/ui/carousel.tsx` is the stock shadcn carousel API written by hand (stock registry unreachable from agent sessions) on `embla-carousel-react` 8.6.0 (already approved); Harvest changes: catalogue arrow labels, 44px arrows below 1024px, instant scroll under reduced motion. |
 
 ### Campaign wizard steps 4 and 5 (25 Nov)
 
@@ -627,6 +655,24 @@ The founder approved eleven kit items for the Giving screens on **27 Nov 2026** 
 | `product-details1` | `src/components/fundraising/give-page-view.tsx` | 13 of 62 (20%) | The kit file is mostly sample product copy, rating and cart; the right column holds the progress card and Ways to give. |
 
 Harvest-owned, no kit item: the fundraiser header and its lifecycle actions (open, close, archive, each through `ConfirmDialog`) in `fundraising-detail.tsx`; small-group suppression and owner-only totals (server); no checkout or donation item (payment providers undecided). Copy says "ministry"; no vendor names in the interface beyond the ministry's own method types.
+
+### Account and newsletter screens (Your data, delete account, newsletter Review, consent wording, public subscribe; approved 27 Nov 2026)
+
+The founder approved nine kit items for these screens on **27 Nov 2026** (`src/lib/ui-provenance.ts`, `kitApprovals`, "Account and newsletter screens") under the 27 Nov rule: start from the real kit code. Each item's `files[].content` was fetched from `https://shadcnuikit.com/r/<name>.json` on 28 Nov 2026 into a scratch directory outside the repository (no registry file is committed), put into the Harvest component, and changed only for: catalogue copy (next-intl), theme tokens, 44px phone targets, real props and data, no vendor names or remote images, and full width where the page needs it. The kit's two dialogs (`dashboard-modal13`, `dashboard-modal24`) are shown in place, not as modals, so the delete lists and the consent wording stay readable on the page. No dependency was added. The registry entries state no tier; each is recorded as premium. Every file below starts with the "Derived from Shadcn UI Kit item" header.
+
+| Kit item | Harvest file | Identical lines (`scripts/ui-identical.sh` against the item's `index.tsx`) | Why the rest differs |
+| --- | --- | --- | --- |
+| `profile-block11` | `src/components/your-data.tsx` | 26 of 39 (66%) | Only the card and the Security tab's delete row are used; the download row is its own item. |
+| `list-block13` | `src/components/download-my-data.tsx` | 31 of 69 (44%) | One document row; the download logic (POST, 429 message, file save) is unchanged Harvest code. |
+| `dashboard-modal13` | `src/components/delete-account-form.tsx` | 19 of 85 (22%) | A 51-line demo against the full delete flow (lists, sole-owner alert, re-sign-in, typed DELETE), all kept. |
+| `list-block4` | `src/components/newsletter/review-summary.tsx` | 29 of 43 (67%) | Campaign rows instead of order rows; no copy buttons. |
+| `list-block30` | `src/components/newsletter/review-checklist.tsx` | 54 of 90 (60%) | Every failing check is highlighted with its fix; no line-through or reset link. |
+| `stat-card12` | `src/components/newsletter/review-status.tsx` | 83 of 144 (57%) | Scheduled date, time and zone as the figures; recipients bar; Change time, Cancel schedule, Duplicate. |
+| `date-picker-example1` | `src/components/newsletter/schedule-time-picker.tsx` | 8 of 49 (16%) | A 14-line demo; a time field, the ministry's zone and the 60-day limit are added. |
+| `dashboard-modal24` | `src/components/newsletter/consent-wording-panel.tsx` | 33 of 53 (62%) | No dialog shell, copy input or footer; the wording version badge stays. |
+| `newsletter2` | `src/components/newsletter/hosted-signup.tsx` | 14 of 88 (15%) | The form box is the shared `PublicForm` with the consent box; Harvest's load, submit and 409 wording reload are kept. |
+
+Harvest-owned, no kit item: "Sending is off", the test send row and the ConfirmDialog steps on Review (`review-step.tsx`), and the 409 wording reload on the public page. The consent wording panel is used only by newsletter sign-up forms: CRM forms do not show a frozen wording panel (their consent block is edited in the builder). `PublicForm` gains two opt-in props (`header`, `frameClassName`) so the public page can show the title beside the form, and the cover band becomes a small exported `FormCover` component used by both; its other callers are unchanged. Copy says "ministry"; no vendor names.
 
 ## Community forum redesign (27 Nov 2026)
 

@@ -1,6 +1,6 @@
 # Retention jobs: audit retention classes
 
-Runner: `retention_rule_batch('audit_logs')` in `drizzle/0200_retention_jobs.sql` (renumbered at merge). Operations: `docs/runbooks/retention-jobs.md`. `RETENTION_JOBS_ENABLED` stays off; nothing here schedules or activates a sweep.
+Runner: `retention_rule_batch('audit_logs')` in `drizzle/0160_retention_jobs.sql`. Operations: `docs/runbooks/retention-jobs.md`. `RETENTION_JOBS_ENABLED` stays off; nothing here schedules or activates a sweep.
 
 ## Founder decision 28 Nov 2026
 

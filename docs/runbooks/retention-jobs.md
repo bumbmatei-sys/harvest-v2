@@ -4,7 +4,7 @@ The founder approved the durations in [HC-02 policy pack §§4–5](../decisions
 
 ## Go-live entry points
 
-After approved migration and worker-role provisioning, set `RETENTION_JOBS_ENABLED=1` on the retention worker and schedule `npm run retention:jobs -- run` daily. Run the first sweep before enabling an hourly `npm run retention:jobs -- check` monitor. Use `WORKER_DATABASE_URL` for the dedicated worker login. If the role was provisioned after migration 0200, apply its final execute-grant block as the migration owner. Remove overlapping legacy schedules when switching to this runner.
+After approved migration and worker-role provisioning, set `RETENTION_JOBS_ENABLED=1` on the retention worker and schedule `npm run retention:jobs -- run` daily. Run the first sweep before enabling an hourly `npm run retention:jobs -- check` monitor. Use `WORKER_DATABASE_URL` for the dedicated worker login. If the role was provisioned after migration 0160, apply its final execute-grant block as the migration owner. Remove overlapping legacy schedules when switching to this runner.
 
 Each executed policy writes counts, duration and a fixed error code. A health check fails for an errored last run, a run older than 48 hours, or a rule that has never run. The alert interface takes a rule and reason only. It claims an incident atomically before invoking a configured hook. An incident can alert again after a successful sweep. A hook failure returns an unhealthy command exit and is not retried for that incident. The CLI has no alert destination configured.
 
