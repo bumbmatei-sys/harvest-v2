@@ -418,6 +418,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await capture(page, "contact-erasure-dialog-studio-dark");
   await page.getByRole("button", { name: "Erase personal data", exact: true }).click();
   await expect(page).toHaveURL(`${origin}${base}`);
+  await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Synthetic Ada Rivers", exact: true })).toHaveCount(0);
   expect((await page.request.get(`${api}/${contactId}`)).status()).toBe(404);
   await capture(page, "contacts-after-erasure-studio-dark");
