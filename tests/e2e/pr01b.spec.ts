@@ -54,6 +54,8 @@ async function theme(page: Page, brand: "harvest" | "studio", mode: "light" | "d
 async function capture(page: Page, name: string) {
   const shell = page.locator('[data-slot="sidebar-wrapper"]');
   if (await shell.count()) await expect(shell).toHaveAttribute("data-hydrated", "true");
+  // The document title can stream in after the screen itself is visible.
+  await expect(page).toHaveTitle(/\S/);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true, animations: "disabled" });
   const result = await new AxeBuilder({ page }).analyze();

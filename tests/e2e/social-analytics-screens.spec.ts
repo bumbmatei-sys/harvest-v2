@@ -225,8 +225,8 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
   // Tap targets on a phone.
   await page.setViewportSize({ width: 390, height: 800 });
   for (const selector of ['[data-testid="range-trigger"]', '[data-testid="scope-select"]', '[data-testid="series-published"]', '[data-testid="posts-top"]', '[data-testid="heatmap-observed"]', '[data-testid="post-row"][data-linked="true"] >> nth=0']) {
-    const box = await page.locator(selector).first().boundingBox();
-    expect(box?.height, selector).toBeGreaterThanOrEqual(43.5);
+    const target = page.locator(selector).first();
+    await expect.poll(async () => (await target.boundingBox())?.height ?? 0, { message: selector }).toBeGreaterThanOrEqual(43.5);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
