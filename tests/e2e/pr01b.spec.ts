@@ -167,11 +167,17 @@ async function shellMatrix(page: Page) {
     await expect(sidebar).toHaveAttribute("data-collapsible", "icon");
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
+    // The shell can render before the streamed People page replaces its loading skeleton.
+    await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await expect(logo).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
-    if (brand === "studio" && mode === "dark") { await footer.getByRole("button", { name: "Account menu" }).click(); await capture(page, "shell-account-switcher-studio-dark"); }
+    if (brand === "studio" && mode === "dark") {
+      await footer.getByRole("button", { name: "Account menu" }).click();
+      await expect(current).toBeVisible();
+      await capture(page, "shell-account-switcher-studio-dark");
+    }
     await page.keyboard.press("Escape");
     await page.mouse.move(1000, 0, { steps: 5 });
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);

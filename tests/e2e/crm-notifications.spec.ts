@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
 
 // CRM due and overdue notifications: bell list, once-only items, per-kind preference toggle,
 // axe and overflow at 360, 768 and 1280 in light and dark. Run with and without HARVEST_SHELL_MODES=disabled.
@@ -47,6 +48,7 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
       await expect(popover.getByText("is due")).toBeVisible();
       await expect(popover.getByText("is overdue")).toBeVisible();
       await expect(popover.getByRole("switch", { name: "Task due" })).toBeChecked();
+      await settleForAxe(page);
       const box = await popover.getByRole("switch", { name: "Task due" }).locator("xpath=ancestor::label").boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `${evidence}/bell-${width}-${mode}.png`, animations: "disabled" });
