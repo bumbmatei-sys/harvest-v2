@@ -90,7 +90,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await other.keyboard.press("Escape"); await other.keyboard.press("Escape");
 
   // Viewer: state is visible, no recording controls.
-  expect((await api(page, "put", `${apiRoot}/members`, { email, role: "viewer" })).status).toBe(200);
+  expect((await api(page, "put", `${apiRoot}/members`, { email, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/people/${person}`);
   await expect(other.getByRole("list", { name: "Contact permissions" }).getByText("Withdrawn", { exact: true })).toBeVisible();
   await expect(withdrawal(other)).toHaveCount(0);
