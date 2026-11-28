@@ -2362,6 +2362,8 @@
     "expires": "Expires {date}",
     "noExpiry": "No expiry",
     "rotations": "{count, plural, =0 {Original code} one {Rotated once} other {Rotated # times}}",
+    "communityJoins": "{count, plural, one {# joined from this QR page} other {# joined from this QR page}}",
+    "communityJoinsFew": "Fewer than 5 joined from this QR page",
     "preview": "Preview",
     "present": "Present",
     "download": "Download",
@@ -2593,6 +2595,11 @@
     "formSeparation": "Response and account choices",
     "previewForm": "Preview only — submissions are disabled.",
     "publicationHelp": "Publishing updates the page at your existing QR code and short link. A paused or expired QR code stays unavailable.",
+    "recommendedCommunity": "Recommended community",
+    "noCommunity": "None",
+    "communityUnavailable": "No longer available",
+    "communityBadge": "Optional community",
+    "viewCommunity": "View community",
     "headingPlaceholder": "We’re glad you’re here",
     "messagePlaceholder": "Take a moment to explore these resources and choose your next step.",
     "cardsHelp": "Choose free Harvest guides or add a link to your community, course, or product. Visitors decide what to open.",
@@ -3127,6 +3134,11 @@
       "questions": "Join questions",
       "admission": "How people join",
       "welcome": "Welcome message"
+    },
+    "forumPosting": "Who can create forum posts",
+    "forumPostingValues": {
+      "everyone": "Everyone",
+      "hosts": "Only hosts"
     }
   },
   "CommunityPage": {
@@ -3294,6 +3306,8 @@
     "decline": "Decline"
   },
   "CommunityForum": {
+    "linkUnavailable": "No longer available",
+    "formerMember": "Former member",
     "defaultCategory": "General",
     "videoTitle": "Video: {title}",
     "uploadErrors": {
@@ -3322,7 +3336,7 @@
     "commentsOff": "Turn off replies",
     "likesOff": "Turn off likes",
     "save": "Save",
-    "publish": "Publish",
+    "publish": "Post",
     "likeNamed": "Like {name}",
     "unlikeNamed": "Unlike {name}",
     "unpin": "Unpin",
@@ -3360,7 +3374,6 @@
     "older": "Older posts",
     "awaitingReview": "Awaiting review",
     "mutedUntil": "You can't post until {date}.",
-    "formerMember": "Former member",
     "moreActions": "More actions for {name}",
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
@@ -3378,7 +3391,76 @@
     "shortcuts": "Add to your post",
     "shortcutPhoto": "Photo",
     "shortcutAttach": "Attach",
-    "dot": "·"
+    "dot": "·",
+    "close": "Close",
+    "toolbar": "Add to your post",
+    "toolPhoto": "Photo",
+    "toolLocation": "Location",
+    "toolFeeling": "Feeling",
+    "toolPeople": "Tag people",
+    "toolAttach": "Attach",
+    "shortcutEvent": "Event",
+    "photos": "Photos",
+    "addPhotos": "Add photos",
+    "removePhoto": "Remove photo {n}",
+    "photoLimit": "Up to 10 photos.",
+    "location": "Location",
+    "locationPlaceholder": "Add an address or place",
+    "openInMaps": "Open in maps",
+    "removeLocation": "Remove location",
+    "feeling": "Feeling",
+    "removeFeeling": "Remove feeling",
+    "feelings": {
+      "grateful": "grateful",
+      "hopeful": "hopeful",
+      "joyful": "joyful",
+      "encouraged": "encouraged",
+      "thoughtful": "thoughtful",
+      "sad": "sad",
+      "praying": "praying",
+      "celebrating": "celebrating",
+      "learning": "learning",
+      "serving": "serving"
+    },
+    "feelingLine": "feeling {feeling}",
+    "withPeople": "with <people></people>",
+    "people": "Tag people",
+    "searchPeople": "Search members",
+    "noPeople": "No members found",
+    "mentionLimit": "Up to 10 people.",
+    "removeMention": "Remove {name}",
+    "attachTitle": "Attach",
+    "attachKinds": {
+      "photo": "Photo",
+      "video": "Video link",
+      "file": "File",
+      "article": "Article",
+      "product": "Product",
+      "course": "Course",
+      "event": "Event",
+      "form": "Form"
+    },
+    "pickerTitle": "Choose {kind}",
+    "pickerKinds": {
+      "article": "article",
+      "product": "product",
+      "course": "course",
+      "event": "event",
+      "form": "form"
+    },
+    "pickerSearch": "Search",
+    "pickerEmpty": "Nothing to show",
+    "pickerMore": "Load more",
+    "pickerLoading": "Loading…",
+    "pickerDone": "Done",
+    "pickerBack": "Back",
+    "itemLimit": "Up to 5 linked items.",
+    "linkedItems": "Linked items",
+    "removeLinked": "Remove {name}",
+    "priceFree": "Free",
+    "unavailableItem": "Unavailable item",
+    "morePhotos": "+{count}",
+    "photoAlt": "Photo {n} of {total}"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -8729,7 +8811,8 @@
         "lessons": "Lessons",
         "files": "Files",
         "access": "Access",
-        "publish": "Publish"
+        "publish": "Publish",
+        "sales": "Sales page"
       },
       "problems": {
         "title": "Add a title.",
@@ -8794,6 +8877,59 @@
         "lesson": "Lesson",
         "none": "No lessons yet",
         "note": "Counts under {minimum} are hidden to protect learners' privacy."
+      },
+      "sales": {
+        "title": "Sales page",
+        "subtitle": "Subtitle",
+        "body": "Long description",
+        "included": "What's included",
+        "includedItem": "Item {number}",
+        "addItem": "Add item",
+        "removeItem": "Remove item {number}",
+        "aboutTitle": "About the creator",
+        "aboutHeading": "Heading",
+        "aboutBody": "Bio",
+        "photo": "Photo",
+        "noPhoto": "No photo",
+        "photoHint": "Ready images from Files.",
+        "faqTitle": "Questions",
+        "question": "Question {number}",
+        "answer": "Answer {number}",
+        "addQuestion": "Add question",
+        "removeQuestion": "Remove question {number}",
+        "ctaTitle": "Final call to action",
+        "ctaQuote": "Quote",
+        "ctaLabel": "Button label",
+        "priceTitle": "Price",
+        "price": "Price",
+        "currency": "Currency",
+        "free": "Leave empty for free.",
+        "checkoutOff": "Checkout opens soon. Visitors see the price with the button turned off.",
+        "sale": "Sale price",
+        "saleStarts": "Sale starts",
+        "saleEnds": "Sale ends",
+        "saleProblems": {
+          "needsPrice": "Set a price before a sale.",
+          "notLower": "The sale price must be lower than the price.",
+          "endBeforeStart": "The sale must end after it starts.",
+          "ended": "The sale end must be in the future.",
+          "amount": "Enter an amount like 29 or 12.50."
+        },
+        "save": "Save sales page",
+        "saving": "Saving",
+        "saved": "Sales page saved.",
+        "needsItem": "Save the draft first.",
+        "photoInvalid": "Choose a ready image.",
+        "bodyInvalid": "The long description is too long.",
+        "reviewsTitle": "Reviews",
+        "noReviews": "No reviews yet.",
+        "hide": "Hide",
+        "show": "Show",
+        "hideNamed": "Hide review by {name}",
+        "showNamed": "Show review by {name}",
+        "hidden": "Hidden",
+        "visible": "Visible",
+        "learner": "Learner"
       }
     },
     "lessons": {
@@ -9741,6 +9877,7 @@
     "reset": "Reset",
     "resetFilters": "Reset filters",
     "sortLabel": "Sort by",
+    "recommended": "Recommended",
     "sorts": {
       "relevance": "Relevance",
       "newest": "Newest",
@@ -10002,7 +10139,31 @@
     "freeOnly": "Free only",
     "allCategories": "All categories",
     "searchCategories": "Search categories",
-    "noCategoryMatch": "No category found."
+    "noCategoryMatch": "No category found.",
+    "anyPrice": "Any price",
+    "moreNamed": "More options for {name}",
+    "includes": "What is inside",
+    "contents": {
+      "course": "Lessons",
+      "product": "Files",
+      "community": "Discussions"
+    },
+    "byLabel": "By",
+    "oldPrice": "Was",
+    "saleEndsDays": "Sale ends in {days}d {hours}h",
+    "saleEndsHours": "Sale ends in {hours}h {minutes}m",
+    "seeAll": "See all",
+    "seeAllNamed": "See all: {name}",
+    "scrollPrev": "Previous in {name}",
+    "scrollNext": "Next in {name}",
+    "shelves": {
+      "picks": "Picks",
+      "picksPersonal": "Based on what you joined",
+      "picksBody": "Approved listings to start with",
+      "newest": "New this week",
+      "free": "Free to start",
+      "all": "All"
+    }
   },
   "CatalogPublic": {
     "free": "Free",
@@ -10283,7 +10444,6 @@
     }
   },
   "WaysToGive": {
-    "group": "Giving",
     "title": "Ways to give",
     "description": "Your ministry's own giving accounts, shown on your public pages.",
     "add": "Add method",
@@ -10295,10 +10455,6 @@
     "shown": "Shown",
     "hidden": "Hidden",
     "showLabel": "Show {label} on public pages",
-    "moveUp": "Move {label} up",
-    "moveDown": "Move {label} down",
-    "edit": "Edit {label}",
-    "remove": "Remove {label}",
     "removeTitle": "Remove this way to give?",
     "removeBody": "{label} will no longer appear on your public pages.",
     "removeConfirm": "Remove",
@@ -10409,7 +10565,8 @@
         "patreon": "Patreon",
         "ko_fi": "Ko-fi",
         "buy_me_a_coffee": "Buy Me a Coffee"
-      }
+      },
+      "methodName": "{platform}, {label}"
     },
     "rowSummary": "{kind} · {detail}",
     "hiddenByStaff": "Hidden by Harvest staff",
@@ -10433,7 +10590,8 @@
         "wrong_details": "Wrong or outdated details",
         "inappropriate": "Inappropriate content",
         "other": "Something else"
-      }
+      },
+      "question": "What is wrong with these giving details?"
     },
     "staff": {
       "title": "Ways to give reports",
@@ -10483,7 +10641,14 @@
       "reauth": "Sign in again to continue.",
       "signInAgain": "Sign in again",
       "openBadge": "{count, plural, one {# open report} other {# open reports}}"
-    }
+    },
+    "liveCount": "{live} of {total} shown on your public pages.",
+    "actionsFor": "Actions for {label}",
+    "editItem": "Edit",
+    "moveUpItem": "Move up",
+    "moveDownItem": "Move down",
+    "removeItem": "Remove",
+    "dialogDescription": "Shown on your public pages."
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -10520,7 +10685,6 @@
       "status": "Status",
       "goal": "Goal",
       "raised": "Raised",
-      "progress": "Progress",
       "actions": "Actions"
     },
     "statuses": {
@@ -10573,7 +10737,12 @@
       "gifts": "{count, plural, one {# gift} other {# gifts}}",
       "pledges": "{count, plural, one {# pledge} other {# pledges}}",
       "raisedHidden": "Owners and admins see giving records.",
-      "ofGoal": "{percent}% of goal"
+      "ofGoal": "{percent}% of goal",
+      "ofLimit": "of {limit}",
+      "goalReached": "Goal reached",
+      "toGo": "{amount} to go",
+      "giftsLabel": "Gifts",
+      "raisedOfGoal": "{raised} · {percent}%"
     },
     "tabs": {
       "gifts": "Gifts",
@@ -10597,7 +10766,6 @@
       "date": "Date",
       "supporter": "Supporter",
       "amount": "Amount",
-      "method": "Method",
       "recorded": "Recorded",
       "actions": "Actions"
     },
@@ -10646,7 +10814,34 @@
     },
     "amountPlaceholder": "0.00",
     "reversalLabel": "Reversal · {reason}",
-    "pledgeOption": "{name} · {amount}"
+    "pledgeOption": "{name} · {amount}",
+    "actionsFor": "Actions for {title}",
+    "summary": {
+      "published": "Open",
+      "draft": "Drafts",
+      "closed": "Closed"
+    },
+    "filterByStatus": "Filter by status",
+    "clearFilter": "Clear filter",
+    "resetFilters": "Reset filters",
+    "noMatchesDescription": "Try another status or search term.",
+    "optional": "(optional)",
+    "pickDate": "Pick a date",
+    "sections": {
+      "details": "Details",
+      "goal": "Goal and currency",
+      "pledge": "Pledge",
+      "supporter": "Supporter",
+      "gift": "Gift",
+      "method": "Method and reference",
+      "correction": "Correction"
+    },
+    "showing": "Showing <strong>{first}-{last}</strong> of <strong>{total}</strong>",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "notSet": "Not set",
+    "recordsSummary": "{gifts}, {pledges}",
+    "characterCount": "{count}/{max}"
   },
   "CampaignEvents": {
     "title": "Events",
@@ -10684,7 +10879,16 @@
       "previewTitle": "Public page preview",
       "invalidSlug": "Use 3–48 lowercase letters, numbers or hyphens.",
       "reservedSlug": "That address is reserved. Choose another.",
-      "tooLong": "Use at most {max} characters."
+      "tooLong": "Use at most {max} characters.",
+      "coverPreview": "Cover image preview",
+      "intro": "Save the page to get its address.",
+      "liveHint": "Visitors can see this page now.",
+      "link": "Link",
+      "charactersLeft": "{count, plural, one {# character} other {# characters}} left",
+      "amount": "Amount raised",
+      "cover": "Cover",
+      "unsaved": "You have unsaved changes.",
+      "allSaved": "Everything is saved."
     },
     "public": {
       "by": "By {ministry}",
@@ -10692,12 +10896,14 @@
       "goal": "Goal",
       "ofGoal": "{percent}% of goal",
       "progressLabel": "Progress toward the goal",
-      "raisedOf": "{raised} of {goal}",
       "suppressed": "Progress shows once more gifts are recorded.",
       "recorded": "Gifts recorded by the ministry.",
       "notice": "Gifts go directly to {ministry}. Harvest doesn't process payments.",
       "theMinistry": "the ministry",
-      "coverAlt": "Cover image for {title}"
+      "coverAlt": "Cover image for {title}",
+      "ofGoalAmount": "of {goal}",
+      "toGo": "{amount} to go",
+      "goalReached": "Goal reached"
     },
     "cover": {
       "label": "Cover image",
@@ -10905,7 +11111,52 @@
     "pending": "…",
     "addCover": "Add cover",
     "changeCover": "Change cover",
-    "removeCover": "Remove cover"
+    "removeCover": "Remove cover",
+    "harvestPage": "Harvest blog page",
+    "external": {
+      "title": "Also publish to",
+      "empty": "No blogs connected",
+      "connect": "Connect a blog",
+      "timing": "Timing",
+      "at": "Date and time",
+      "on": "on {blog}",
+      "modes": {
+        "draft": "Draft",
+        "same_time": "Same time",
+        "own_time": "Own time"
+      },
+      "send": "Send",
+      "update": "Update on {blog}",
+      "check": "Check status",
+      "open": "Open copy",
+      "reconnect": "Reconnect needed",
+      "pickTime": "Choose a date and time",
+      "queued": "Queued for {blog}",
+      "checking": "Checking {blog}",
+      "status": {
+        "none": "Not sent",
+        "queued": "Queued",
+        "scheduled_on_blog": "Scheduled",
+        "published": "Published",
+        "draft_on_blog": "Draft",
+        "failed": "Failed",
+        "changed_on_blog": "Changed on blog"
+      },
+      "warnings": "Not carried over to {blog}",
+      "warning": {
+        "video_link": "Videos become links",
+        "code_block": "Code blocks become plain text",
+        "nested_image": "Pictures in lists and quotes are left out",
+        "image_unavailable": "A picture can't be sent",
+        "editor_block": "Some blocks are simplified",
+        "inline_style": "Some text styles are left out",
+        "wix_block_limit": "Very long blocks are left out",
+        "seo_unsupported": "Search title and description aren't sent",
+        "excerpt_optional": "The excerpt isn't sent",
+        "featured_image_preserved": "The blog keeps its current cover"
+      },
+      "planner": "{platform} copy"
+    }
   },
   "MyNotes": {
     "title": "My notes",
@@ -10951,5 +11202,88 @@
     "signInAgain": "Sign in again",
     "removedConnections": "Your connected mail and calendar accounts (disconnected)",
     "disconnectFailed": "Could not disconnect your mail and calendar. Try again."
+  },
+  "CatalogLanding": {
+    "signIn": "Sign in",
+    "byHost": "By {host}",
+    "creatorLabel": "Creator",
+    "meta": {
+      "modules": "{count, plural, one {# module} other {# modules}}",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "files": "{count, plural, one {# file} other {# files}}",
+      "people": "{count, plural, other {# people have it}}",
+      "fewPeople": "Fewer than 5 have it",
+      "rating": "{average} out of 5",
+      "reviews": "{count, plural, one {# review} other {# reviews}}",
+      "ratingLine": "{average} out of 5 · {count, plural, one {# review} other {# reviews}}"
+    },
+    "starsLabel": "{value} out of 5 stars",
+    "saleEndsDays": "Sale ends in {days}d {hours}h {minutes}m",
+    "saleEndsHours": "Sale ends in {hours}h {minutes}m",
+    "salePill": "Sale",
+    "getIt": "Get it now",
+    "seeOptions": "See price and access",
+    "coverLabel": "Cover",
+    "salesText": "About this {kind, select, course {course} other {product}}",
+    "buy": {
+      "label": "Buy",
+      "free": "Free",
+      "oneTime": "One-time purchase",
+      "was": "Was",
+      "firstName": "First name",
+      "email": "Email",
+      "buy": "Buy now",
+      "checkoutSoon": "Checkout opens soon.",
+      "discount": "Have a discount code?",
+      "secure": "Secure checkout",
+      "included": "What's included",
+      "soldBy": "Sold by {host}",
+      "featured": "From a review"
+    },
+    "included": {
+      "title": "What's included",
+      "badge": "Inside"
+    },
+    "reviews": {
+      "title": "Reviews",
+      "badge": "From people who have it",
+      "empty": "No reviews yet.",
+      "verified": "Has this",
+      "edited": "{date}",
+      "write": "Write a review",
+      "edit": "Edit your review",
+      "rating": "Rating",
+      "ratingOption": "{value, plural, one {# star} other {# stars}}",
+      "body": "Review (optional)",
+      "save": "Save review",
+      "saved": "Review saved.",
+      "hiddenNote": "Your review is hidden by the ministry.",
+      "failed": "Could not save your review. Try again.",
+      "notEligible": "Only people who have it can review it.",
+      "signIn": "Sign in to review",
+      "learner": "Learner"
+    },
+    "about": {
+      "eyebrow": "About the creator",
+      "photo": "Photo of the creator"
+    },
+    "faq": {
+      "title": "Questions",
+      "lead": "Questions people ask before they start."
+    },
+    "cta": {
+      "price": "{price}",
+      "free": "Free",
+      "button": "Get it now",
+      "sale": "{price}, was {old}"
+    },
+    "footer": {
+      "creator": "{host}",
+      "soldBy": "Sold by {host}"
+    }
+  },
+  "Carousel": {
+    "previous": "Previous slide",
+    "next": "Next slide"
   }
 }
