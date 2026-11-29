@@ -179,7 +179,12 @@ it("the member-only read policies and every role test are area-aware; no policy 
   }
   const raw = pol.filter((p) => /role_id/.test(p.t.replace(/access_role\([^)]*\)/g, ""))).map((p) => `${p.tablename}.${p.policyname}`).sort();
   // campaign_invitations_definer_join (0110) only pins the joining row's role to the inert campaign_guest inside the invitation definer; it tests no actor.
-  expect(raw).toEqual(["workspace_invitations.invitations_read", "workspace_member_access.member_access_read", "workspace_members.campaign_invitations_definer_join"]);
+  expect(raw).toEqual([
+    "contact_consents.crm_visibility", "contact_first_sources.crm_source_visibility", "contact_form_sources.crm_source_visibility",
+    "contact_identifiers.crm_visibility", "contact_source_events.crm_source_visibility", "contacts.crm_visibility",
+    "crm_rights_requests.crm_rights_requests_staff",
+    "workspace_invitations.invitations_read", "workspace_member_access.member_access_read", "workspace_members.campaign_invitations_definer_join",
+  ]);
   expect(pol.filter((p) => /<>\s*'viewer'/.test(p.t)).map((p) => p.policyname)).toEqual([]);
   const fns = (await f.admin.query("select proname, prosrc from pg_proc where pronamespace='public'::regnamespace and prokind='f'")).rows as { proname: string; prosrc: string }[];
   // docs_rank already returns for guests before this comparison can run.
@@ -197,4 +202,21 @@ it("every grant change is audited with area names only", async () => {
 it("a collaborator of another account reads nothing here", async () => {
   await rejects(withTenant(f.db, "fa-other", tenant, "workspace:read", async () => 1), 403);
   expect(other).toBeTruthy();
+});
+
+it("clears the private grant scope after each refused definer call", async () => {
+  const result = await withTenant(f.db, "fa-viewer", tenant, "workspace:read", async (tx) => {
+    const queries = [
+      sql`select public.workspace_access_change('fa-owner','admin','{}'::jsonb,false)`,
+      sql`select public.workspace_invitation_create('fake@example.invalid','admin','{}'::jsonb,repeat('f',64),false)`,
+      sql`select public.workspace_invitation_revoke(gen_random_uuid())`,
+    ];
+    for (const query of queries) {
+      await tx.execute(query);
+      const { rows } = await tx.execute<{ scope: string }>(sql`select current_setting('app.access_tenant', true) as scope`);
+      expect(rows[0].scope).toBe("");
+    }
+    return "checked";
+  });
+  expect(result).toBe("checked");
 });

@@ -1,5 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
-import { expect as baseExpect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -19,7 +19,10 @@ async function openStep(page: Page, name: string) {
   if (page.viewportSize()!.width < 1024) {
     await page.getByRole("button", { name: /Show all steps/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
-  } else await page.getByRole("button", { name: new RegExp(`^(Step \\d+ )?${name}`) }).first().click();
+  } else {
+    const steps = page.getByRole("navigation", { name: "Steps", exact: true });
+    await steps.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+  }
 }
 async function check(page: Page, name: string, width: number, scheme: string) {
   await page.mouse.move(0, 0);
@@ -105,9 +108,15 @@ test("owner names and builds levels and sections with a video lesson; the learne
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await openStep(page, "Publish");
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Before you publish" })).toBeVisible();
   // The first publish compiles the state route on the dev server.
-  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible({ timeout: 90_000 });
+  const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Discipleship path", level: 1 }) });
+  const [published] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === `/api/workspaces/${tenant}/catalog/${id}/state` && response.request().method() === "PUT", { timeout: 90_000 }),
+    header.getByRole("button", { name: "Publish", exact: true }).click(),
+  ]);
+  expect(published.status()).toBe(200);
+  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
 
   // The learner: the structure in the side list, and no request to a video host until play.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), learner = await context.newPage();

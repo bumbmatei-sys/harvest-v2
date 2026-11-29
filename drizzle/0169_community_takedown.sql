@@ -104,139 +104,63 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.community_harvest_hidden(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.community_harvest_hidden(uuid) TO harvest_app;--> statement-breakpoint
--- A community Harvest paused reads nothing in the member area (every member-readable table goes through this predicate), and stops notifications.
-CREATE OR REPLACE FUNCTION public.community_can_read(p_tenant uuid, p_community uuid) RETURNS boolean
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.community_memberships m
-    WHERE m.tenant_id = p_tenant AND m.community_id = p_community AND m.user_id = nullif(current_setting('app.user_id', true), '') AND m.status = 'active'
-      AND (m.role IN ('owner', 'admin', 'moderator', 'contributor') OR EXISTS (SELECT 1 FROM public.entitlements e
-        WHERE e.tenant_id = p_tenant AND e.user_id = m.user_id AND e.resource_type = 'community' AND e.resource_id = p_community
-          AND e.revoked_at IS NULL AND e.valid_from <= now() AND (e.valid_until IS NULL OR e.valid_until > now()))))
-    AND NOT public.community_harvest_hidden(p_community)
-$$;--> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.community_user_can_read(p_tenant uuid, p_community uuid, p_user text) RETURNS boolean
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT EXISTS (SELECT 1 FROM public.community_memberships m
-    WHERE m.tenant_id = p_tenant AND m.community_id = p_community AND m.user_id = p_user AND m.status = 'active'
-      AND (m.role IN ('owner', 'admin', 'moderator', 'contributor') OR EXISTS (SELECT 1 FROM public.entitlements e
-        WHERE e.tenant_id = p_tenant AND e.user_id = m.user_id AND e.resource_type = 'community' AND e.resource_id = p_community
-          AND e.revoked_at IS NULL AND e.valid_from <= now() AND (e.valid_until IS NULL OR e.valid_until > now()))))
-    AND NOT public.community_harvest_hidden(p_community)
-$$;--> statement-breakpoint
--- Public page, Discover: a paused community answers as a missing one.
-CREATE OR REPLACE FUNCTION public.community_public(p_slug text, p_invite_hash text) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE c record; host text; invited boolean := false;
+-- A community Harvest paused reads nothing in the member area (every member-readable table goes through community_can_read), answers as a missing
+-- one on its public page, in Discover (lists, search and recommendations) and on a Connect landing page, and its entry resets blank this
+-- migration's flag. Each function is patched on its live definition so the changes later migrations made to it are kept; every anchor must
+-- appear exactly once or the migration fails.
+DO $$
+DECLARE patch record; def text; updated text;
 BEGIN
-  PERFORM set_config('app.community_resolve_slug', coalesce(p_slug, ''), true);
-  SELECT * INTO c FROM public.communities WHERE communities.slug = p_slug AND communities.status = 'published';
-  -- Harvest staff paused it: the same neutral answer as a missing community (0137).
-  IF NOT FOUND OR public.community_harvest_hidden(c.id) THEN PERFORM public.community_definer_reset(); RETURN NULL; END IF;
-  IF p_invite_hash IS NOT NULL THEN
-    PERFORM set_config('app.community_resolve_invite', p_invite_hash, true);
-    invited := EXISTS (SELECT 1 FROM public.community_invites i WHERE i.token_hash = p_invite_hash AND i.community_id = c.id AND i.tenant_id = c.tenant_id
-      AND i.redeemed_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now());
-  END IF;
-  IF c.visibility = 'hidden' AND NOT invited THEN PERFORM public.community_definer_reset(); RETURN NULL; END IF;
-  PERFORM set_config('app.community_definer_tenant', c.tenant_id::text, true);
-  SELECT w.name INTO host FROM public.workspaces w WHERE w.tenant_id = c.tenant_id;
-  PERFORM public.community_definer_reset();
-  RETURN jsonb_build_object('id', c.id, 'slug', c.slug, 'name', c.name, 'tagline', c.tagline, 'description', c.description, 'hostName', host,
-    'pricing', c.pricing, 'visibility', c.visibility, 'allowOpen', c.allow_open, 'allowApply', c.allow_apply, 'allowInvite', c.allow_invite,
-    'rulesList', to_jsonb(c.rules_list), 'rulesVersion', c.rules_version, 'joinQuestions', c.join_questions, 'questionsVersion', c.questions_version,
-    'invited', invited);
+  FOR patch IN SELECT * FROM (VALUES
+    (1, 'public.community_can_read(uuid,uuid)', $a$AND (e.valid_until IS NULL OR e.valid_until > now()))))$a$,
+      $a$AND (e.valid_until IS NULL OR e.valid_until > now()))))$a$ || E'\n    AND NOT public.community_harvest_hidden(p_community)'),
+    (2, 'public.community_user_can_read(uuid,uuid,text)', $a$AND (e.valid_until IS NULL OR e.valid_until > now()))))$a$,
+      $a$AND (e.valid_until IS NULL OR e.valid_until > now()))))$a$ || E'\n    AND NOT public.community_harvest_hidden(p_community)'),
+    (3, 'public.community_public(text,text)', $a$IF NOT FOUND THEN PERFORM public.community_definer_reset(); RETURN NULL; END IF;$a$,
+      $a$IF NOT FOUND OR public.community_harvest_hidden(c.id) THEN PERFORM public.community_definer_reset(); RETURN NULL; END IF;$a$),
+    (4, 'public.discover_communities(text,boolean,timestamptz,uuid,integer)', $a$WHERE d.resource_type = 'community'$a$,
+      $a$WHERE d.resource_type = 'community' AND NOT public.community_harvest_hidden(d.resource_id)$a$),
+    (5, 'public.discover_communities_approved(text,boolean,timestamptz,uuid,integer)', $a$WHERE d.resource_type = 'community'$a$,
+      $a$WHERE d.resource_type = 'community' AND NOT public.community_harvest_hidden(d.resource_id)$a$),
+    (6, 'public.discover_search(text,text,text,text,text,boolean,text,integer,integer)',
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$,
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$
+        || E'\n      AND (d.resource_type <> ''community'' OR NOT public.community_harvest_hidden(d.resource_id))'),
+    -- Discover recommendations (0153) follow the same rule as Discover search.
+    (7, 'public.discover_recommend(text,uuid[],integer)',
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$,
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$
+        || E'\n      AND (d.resource_type <> ''community'' OR NOT public.community_harvest_hidden(d.resource_id))'),
+    -- A Connect landing page (0153) offers a paused community as it offers a suspended one: not at all.
+    (8, 'public.resolve_connect_landing_community(text,text)', $a$blocked := EXISTS ($a$, $a$blocked := public.community_harvest_hidden(c.id) OR EXISTS ($a$),
+    -- Forum post details (0152): photos, place, tagged people and linked items of a post Harvest hid only for its author and the hosts, like the post.
+    (9, 'public.community_forum_read_details(text,uuid[])', $a$AND (p.held_at IS NULL OR p.author_id=actor OR ctx.o_role IN ('owner','admin','moderator'));$a$,
+      $a$AND (p.held_at IS NULL OR p.author_id=actor OR ctx.o_role IN ('owner','admin','moderator'))$a$
+        || E'\n      AND (NOT public.community_harvest_hidden(p.id) OR p.author_id=actor OR ctx.o_role IN (''owner'',''admin'',''moderator''));'),
+    -- Points (0148): a post or reply Harvest hid earns nothing (nor do replies under a hidden post), and a paused community takes no points
+    -- writes (settings, challenges, joins, attendance, hiding members); the owners' read still answers.
+    (10, 'public.community_point_activity(uuid,uuid,text)',
+      $a$WHERE p.tenant_id = p_tenant AND p.community_id = p_community AND p.removed_at IS NULL AND p.held_at IS NULL$a$,
+      $a$WHERE p.tenant_id = p_tenant AND p.community_id = p_community AND p.removed_at IS NULL AND p.held_at IS NULL AND NOT public.community_harvest_hidden(p.id)$a$),
+    (11, 'public.community_point_activity(uuid,uuid,text)',
+      $a$WHERE r.tenant_id = p_tenant AND r.community_id = p_community AND r.removed_at IS NULL AND r.held_at IS NULL$a$,
+      $a$WHERE r.tenant_id = p_tenant AND r.community_id = p_community AND r.removed_at IS NULL AND r.held_at IS NULL$a$
+        || ' AND NOT public.community_harvest_hidden(r.id) AND NOT public.community_harvest_hidden(p.id)'),
+    (12, 'public.community_points_scoped(uuid,uuid,text,text,jsonb)', $a$AND c.status = 'published') THEN RETURN missing; END IF;$a$,
+      $a$AND c.status = 'published' AND (p_action = 'read' OR NOT public.community_harvest_hidden(p_community))) THEN RETURN missing; END IF;$a$),
+    -- Entry resets blank this migration's flag too.
+    (13, 'public.community_definer_reset()', $a$'app.account_erase']$a$, $a$'app.account_erase','app.community_takedown']$a$),
+    (14, 'public.account_self_reset()', $a$'app.community_email_worker',$a$, $a$'app.community_email_worker','app.community_takedown',$a$)
+  ) AS p(n, signature, anchor, replacement) ORDER BY n
+  LOOP
+    def := pg_catalog.pg_get_functiondef(patch.signature::regprocedure);
+    updated := pg_catalog.replace(def, patch.anchor, patch.replacement);
+    IF pg_catalog.length(updated) - pg_catalog.length(def) <> pg_catalog.length(patch.replacement) - pg_catalog.length(patch.anchor) THEN
+      RAISE EXCEPTION '0169: expected one takedown anchor in %', patch.signature;
+    END IF;
+    EXECUTE updated;
+  END LOOP;
 END $$;--> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.discover_communities(p_query text, p_open_only boolean, p_after timestamptz, p_after_id uuid, p_limit integer) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-  PERFORM set_config('app.discover_read', 'on', true);
-  RETURN QUERY SELECT jsonb_build_object('id', d.resource_id, 'slug', d.slug, 'name', d.name, 'tagline', d.tagline, 'hostName', d.host_name,
-      'pricing', d.pricing, 'admission', to_jsonb(d.admission), 'updatedAt', d.updated_at)
-    FROM public.discover_listings d
-    WHERE d.resource_type = 'community' AND NOT public.community_harvest_hidden(d.resource_id)
-      AND (coalesce(p_query, '') = '' OR d.search_text LIKE '%' || replace(replace(replace(lower(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%')
-      AND (NOT coalesce(p_open_only, false) OR 'open' = ANY (d.admission))
-      AND (p_after IS NULL OR (d.updated_at, d.resource_id) < (p_after, p_after_id))
-    ORDER BY d.updated_at DESC, d.resource_id DESC
-    LIMIT least(greatest(coalesce(p_limit, 24), 1), 48);
-  PERFORM public.community_definer_reset();
-END $$;--> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.discover_communities_approved(p_query text, p_open_only boolean, p_after timestamptz, p_after_id uuid, p_limit integer) RETURNS SETOF jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-  PERFORM set_config('app.discover_read', 'on', true);
-  RETURN QUERY SELECT jsonb_build_object('id', d.resource_id, 'slug', d.slug, 'name', d.name, 'tagline', d.tagline, 'hostName', d.host_name,
-      'pricing', d.pricing, 'admission', to_jsonb(d.admission), 'updatedAt', d.updated_at)
-    FROM public.discover_listings d
-      JOIN public.discover_controls c ON (c.tenant_id, c.resource_type, c.resource_id) = (d.tenant_id, d.resource_type, d.resource_id)
-      LEFT JOIN public.discover_ministry_standing s ON s.tenant_id = d.tenant_id
-    WHERE d.resource_type = 'community' AND NOT public.community_harvest_hidden(d.resource_id) AND c.review_state = 'approved' AND c.reviewed_hash IS NOT NULL AND c.reviewed_hash = d.content_hash AND coalesce(s.suspended, false) = false
-      AND (coalesce(p_query, '') = '' OR d.search_text LIKE '%' || replace(replace(replace(lower(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%')
-      AND (NOT coalesce(p_open_only, false) OR 'open' = ANY (d.admission))
-      AND (p_after IS NULL OR (d.updated_at, d.resource_id) < (p_after, p_after_id))
-    ORDER BY d.updated_at DESC, d.resource_id DESC
-    LIMIT least(greatest(coalesce(p_limit, 24), 1), 48);
-  PERFORM public.community_definer_reset();
-END $$;--> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.discover_search(p_q text, p_type text, p_category text, p_language text, p_audience text, p_free boolean, p_sort text, p_offset integer, p_limit integer) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE q text := lower(btrim(coalesce(p_q, ''))); pat text; lim integer := least(greatest(coalesce(p_limit, 24), 1), 48); off integer := least(greatest(coalesce(p_offset, 0), 0), 960); result jsonb;
-BEGIN
-  IF p_sort IS NULL OR p_sort NOT IN ('relevance','newest','name') THEN RAISE EXCEPTION 'invalid sort'; END IF;
-  pat := replace(replace(replace(q, '\', '\\'), '%', '\%'), '_', '\_');
-  PERFORM set_config('app.discover_read', 'on', true);
-  WITH visible AS (
-    SELECT d.* FROM public.discover_listings d
-      JOIN public.discover_controls c ON (c.tenant_id, c.resource_type, c.resource_id) = (d.tenant_id, d.resource_type, d.resource_id)
-      LEFT JOIN public.discover_ministry_standing s ON s.tenant_id = d.tenant_id
-    WHERE c.review_state = 'approved' AND c.reviewed_hash IS NOT NULL AND c.reviewed_hash = d.content_hash AND coalesce(s.suspended, false) = false
-      AND (d.resource_type <> 'community' OR NOT public.community_harvest_hidden(d.resource_id))
-      AND (q = '' OR d.search_text LIKE '%' || pat || '%')
-      AND (p_category IS NULL OR d.category = p_category) AND (p_language IS NULL OR d.language = p_language) AND (p_audience IS NULL OR d.audience = p_audience)
-      AND (p_free IS NULL OR d.is_free = p_free)
-  ), facets AS (SELECT resource_type, count(*)::int AS n FROM visible GROUP BY resource_type),
-  ranked AS (
-    SELECT v.*, row_number() OVER (ORDER BY
-      CASE WHEN p_sort = 'relevance' THEN CASE WHEN q <> '' AND lower(v.name) LIKE pat || '%' THEN 2 WHEN q <> '' AND lower(v.name) LIKE '%' || pat || '%' THEN 1 ELSE 0 END END DESC NULLS LAST,
-      CASE WHEN p_sort = 'name' THEN lower(v.name) END ASC NULLS LAST, v.updated_at DESC, v.resource_id DESC) AS rn
-    FROM visible v WHERE p_type IS NULL OR v.resource_type = p_type
-  ), page AS (SELECT * FROM ranked ORDER BY rn OFFSET off LIMIT lim + 1)
-  SELECT jsonb_build_object(
-    'items', coalesce((SELECT jsonb_agg(jsonb_build_object('type', x.resource_type, 'id', x.resource_id, 'slug', x.slug, 'name', x.name, 'summary', coalesce(x.summary, x.tagline), 'hostName', x.host_name,
-      'category', x.category, 'language', x.language, 'audience', x.audience, 'free', x.is_free, 'pricing', x.pricing, 'admission', CASE WHEN x.resource_type = 'community' THEN to_jsonb(x.admission) ELSE NULL END,
-      'updatedAt', x.updated_at) ORDER BY x.rn) FROM (SELECT * FROM page ORDER BY rn LIMIT lim) x), '[]'::jsonb),
-    'hasMore', (SELECT count(*) FROM page) > lim,
-    'facets', coalesce((SELECT jsonb_object_agg(resource_type, n) FROM facets), '{}'::jsonb)) INTO result;
-  PERFORM public.community_definer_reset();
-  RETURN result;
-END $$;--> statement-breakpoint
--- Entry reset: the 0134 list plus this migration's flag.
-CREATE OR REPLACE FUNCTION public.community_definer_reset() RETURNS void LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
-  SELECT set_config(name, '', true) FROM unnest(ARRAY['app.community_resolve_slug','app.community_definer_tenant','app.community_resolve_ids',
-    'app.community_resolve_invite','app.community_resolve_email','app.discover_read','app.community_resolve_user','app.community_purge',
-    'app.community_email_worker','app.giving_definer','app.giving_definer_tenant','app.giving_public_tenant',
-    'app.give_public_slug','app.give_public_tenant','app.give_public_fundraising',
-    'app.catalog_tenant','app.chat_purge','app.chat_settings','app.community_stats_write','app.discover_platform',
-    'app.dm_evidence_report','app.dm_purge','app.events_tenant','app.live_community',
-    'app.account_export','app.account_erase','app.community_takedown']) AS name;
-$$;--> statement-breakpoint
--- The account export and erasure definers' reset (0134) blanks this migration's flag too.
-CREATE OR REPLACE FUNCTION public.account_self_reset() RETURNS void LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
-  SELECT pg_catalog.set_config(name, '', true) FROM pg_catalog.unnest(ARRAY['app.account_export','app.account_erase',
-    'app.access_tenant','app.access_token','app.ads_definer','app.blog_public_file','app.blog_public_handle','app.blog_public_tenant','app.blog_publish','app.bio_handle','app.bio_tenant','app.campaign_budget_tenant','app.campaign_invite_tenant',
-    'app.campaign_invite_token','app.catalog_learner_tenant','app.catalog_my_notes','app.catalog_progress_tenant','app.catalog_slug','app.catalog_tenant',
-    'app.chat_purge','app.chat_settings','app.community_definer_tenant','app.community_email_worker','app.community_takedown','app.community_purge','app.community_resolve_email',
-    'app.community_resolve_ids','app.community_resolve_invite','app.community_resolve_slug','app.community_resolve_user','app.community_stats_write',
-    'app.connect_campaign','app.connect_flow','app.connect_intake_mode','app.connect_invite_id','app.connect_invite_token','app.connect_invite_worker',
-    'app.connect_landing_link','app.connect_metrics','app.connect_purge','app.connect_receipt','app.connect_resolve_code','app.connect_resolve_tenant',
-    'app.connect_retention','app.connect_version','app.crm_forms_slug','app.crm_forms_tenant','app.discover_platform','app.discover_read',
-    'app.dm_evidence_report','app.dm_purge','app.docs_purge','app.event_cover_cleanup','app.events_tenant','app.give_public_fundraising',
-    'app.give_public_slug','app.give_public_tenant','app.giving_definer','app.giving_definer_tenant','app.giving_public_tenant','app.live_community',
-    'app.newsletter_erasure_contact','app.newsletter_erasure_tenant','app.nl02_private','app.nl02_tenant','app.nl_auto_private','app.nl_forms_tenant','app.nl_growth_scan',
-    'app.nl_send_insight','app.nl_send_tenant','app.nl_send_worker','app.office_erasure_contact','app.platform_staff','app.social_analytics_worker',
-    'app.social_approval_definer','app.social_auto_dm_worker','app.social_definer','app.social_inbox_worker','app.social_media_tenant',
-    'app.social_upload_cleanup','app.tenant_id']) AS name;
-$$;--> statement-breakpoint
 -- A post or reply Harvest hid is invisible to everyone through the application role except its author and the community's staff (hosts and
 -- moderators in the member area, ministry staff through the tenant path), who see a "Hidden by Harvest" marker. Restrictive: it narrows every
 -- existing read policy and adds nothing.
@@ -586,7 +510,7 @@ GRANT EXECUTE ON FUNCTION public.community_harvest_delete_own(text, text, uuid) 
 DO $$ DECLARE def text; patched text; BEGIN
   def := pg_get_functiondef('public.community_chat_role(uuid,uuid,text)'::regprocedure);
   patched := regexp_replace(def, '\mBEGIN\M', E'BEGIN\n IF public.community_harvest_hidden(p_community) THEN RETURN NULL; END IF;');
-  IF patched = def OR position('p_community uuid' in def) = 0 THEN RAISE EXCEPTION '0137: community_chat_role has an unexpected shape'; END IF;
+  IF patched = def OR position('p_community uuid' in def) = 0 THEN RAISE EXCEPTION '0169: community_chat_role has an unexpected shape'; END IF;
   EXECUTE patched;
 END $$;--> statement-breakpoint
 -- Reviewer (#324): owner-role readers bypass the application's row policies, so the email digest leaves out the titles of posts Harvest hid, and link
@@ -595,21 +519,21 @@ DO $$ DECLARE def text; patched text; fn regprocedure; n integer := 0; BEGIN
   def := pg_get_functiondef('public.community_email_claim(integer)'::regprocedure);
   patched := replace(def, 'CASE WHEN p.removed_at IS NULL AND p.held_at IS NULL THEN p.title END',
     'CASE WHEN p.removed_at IS NULL AND p.held_at IS NULL AND NOT public.community_harvest_hidden(p.id) THEN p.title END');
-  IF (length(patched) - length(def)) <> 2 * length(' AND NOT public.community_harvest_hidden(p.id)') THEN RAISE EXCEPTION '0137: community_email_claim has an unexpected shape'; END IF;
+  IF (length(patched) - length(def)) <> 2 * length(' AND NOT public.community_harvest_hidden(p.id)') THEN RAISE EXCEPTION '0169: community_email_claim has an unexpected shape'; END IF;
   EXECUTE patched;
   FOR fn IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'bio_public_page_scoped' LOOP
     def := pg_get_functiondef(fn);
     patched := replace(def, $s$c.status = 'published' AND c.visibility <> 'hidden'$s$, $s$c.status = 'published' AND c.visibility <> 'hidden' AND NOT public.community_harvest_hidden(c.id)$s$);
-    IF patched = def THEN RAISE EXCEPTION '0137: bio_public_page_scoped has an unexpected shape'; END IF;
+    IF patched = def THEN RAISE EXCEPTION '0169: bio_public_page_scoped has an unexpected shape'; END IF;
     EXECUTE patched; n := n + 1;
   END LOOP;
-  IF n = 0 THEN RAISE EXCEPTION '0137: bio_public_page_scoped not found'; END IF;
+  IF n = 0 THEN RAISE EXCEPTION '0169: bio_public_page_scoped not found'; END IF;
 END $$;
 --> statement-breakpoint
 -- The blog definers' entry reset (0135) blanks this migration's flag too. Patched on the live definition; it must apply exactly once.
 DO $$ DECLARE def text; patched text; BEGIN
   def := pg_get_functiondef('public.blog_scope_clear()'::regprocedure);
   patched := replace(def, $s$'app.community_purge',$s$, $s$'app.community_purge','app.community_takedown',$s$);
-  IF (length(patched) - length(def)) <> length($s$'app.community_takedown',$s$) THEN RAISE EXCEPTION '0137: blog_scope_clear has an unexpected shape'; END IF;
+  IF (length(patched) - length(def)) <> length($s$'app.community_takedown',$s$) THEN RAISE EXCEPTION '0169: blog_scope_clear has an unexpected shape'; END IF;
   EXECUTE patched;
 END $$;

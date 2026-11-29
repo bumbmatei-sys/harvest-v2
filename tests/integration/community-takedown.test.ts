@@ -21,8 +21,13 @@ import { requestHarvestReview, staffDeclineAppeal } from "../../src/server/commu
 import { decideApplication } from "../../src/server/community-applications";
 import { getBioPage, getPublicBio, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
+import { createCampaign } from "../../src/server/campaigns";
+import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
+import { getLanding, resolvePublishedLanding, writeLanding } from "../../src/server/connect-landing";
+import { readCommunityPoints, writeCommunityPoints } from "../../src/server/community-points";
+import type { LandingDefinition } from "../../src/lib/connect-landing";
 
-// Harvest staff takedown for communities, posts and replies (0137): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
+// Harvest staff takedown for communities, posts and replies (0169): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
 // restore, audit and ministry isolation. The migrations run as a non-bypass owner, so every owner policy is exercised as in production.
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let a: string, b: string, clubA: string, clubB: string, generalA: string, generalB: string;
@@ -337,7 +342,12 @@ describe("founder answers (27 Nov): review requests, read-only while paused, no 
     const page = await getBioPage(f.db, "t-owner", a);
     const saved = await saveBioDraft(f.db, "t-owner", a, { version: page.version, handle: "grace-takedown",
       definition: { ...emptyBioDefinition("Grace Church"), blocks: [{ type: "community", id: "cccccccc", hidden: false, tab: "home", communityId: clubA }] } });
-    await transitionBioPage(f.db, "t-owner", a, { action: "publish", version: saved.version });
+    // A ready profile photo is required to publish (founder decision 25 Nov), set through the owner's definer as the editor does.
+    const file = randomUUID();
+    await f.admin.query("insert into bio_files(id,tenant_id,page_id,key,kind,name,mime,size,checksum,status) values($1,$2,$3,$4,'photo','p.png','image/png',10,$5,'ready')",
+      [file, a, saved.id, `workspaces/${a}/bio/${saved.id}/files/${file}`, "c".repeat(64)]);
+    expect(await withUser(f.db, "t-owner", async (tx) => (await tx.execute<{ r: { outcome: string } }>(sql`select public.bio_photo_operate(${a}::uuid, 'set', ${file}::uuid, ${JSON.stringify({ version: saved.version, kind: "photo" })}::jsonb) r`)).rows[0].r.outcome)).toBe("ok");
+    await transitionBioPage(f.db, "t-owner", a, { action: "publish", version: (await getBioPage(f.db, "t-owner", a)).version });
     const view = async () => JSON.stringify(await getPublicBio(f.db, "grace-takedown"));
     expect(await view()).toContain("Grace prayer");
     await pause(true);
@@ -428,5 +438,94 @@ describe("round 3: account deletion and own deletes while paused", () => {
     const results = await Promise.all([1, 2].map((n) => status(requestHarvestReview(f.db, n === 1 ? "t-owner" : "t-admin", a, chatClub, { message: `Request ${n}` }))));
     expect(results.sort()).toEqual([200, 409]);
     await pauseChat(false);
+  });
+});
+
+describe("reads added after this pull request was written (Discover recommendations, Connect landing, post details, points)", () => {
+  let club: string, general: string;
+  const slug = "grace-later";
+  const pauseLater = (hidden: boolean) => staffCommunityTakedown(f.db, "t-staff", { targetType: "community", targetId: club, hidden, ...(hidden ? { reason: "Review" } : {}) });
+  const hide = (targetType: "post" | "comment", targetId: string, hidden: boolean) => staffCommunityTakedown(f.db, "t-staff", { targetType, targetId, hidden, ...(hidden ? { reason: "Spam" } : {}) });
+  const recommended = async () => ((await f.db.transaction((tx) => tx.execute<{ v: { slug: string }[] }>(sql`select public.discover_recommend(null, '{}'::uuid[], 12) as v`))).rows[0].v).map((i) => i.slug);
+  const leaderboard = async () => Object.fromEntries((await readCommunityPoints(f.db, "t-owner", a, club, "all")).leaderboard.map((r) => [r.userId, r.points]));
+  const detailIds = (user: string, ids: string[]) => withUser(f.db, user, async (tx) => (await tx.execute<{ post_id: string }>(
+    sql`select post_id from public.community_forum_read_details(${slug}, ${"{" + ids.join(",") + "}"}::uuid[])`)).rows.map((r) => r.post_id).sort());
+
+  beforeAll(async () => {
+    club = await community("t-owner", a, "Grace later", slug);
+    for (const user of ["t-host", "t-one", "t-two"]) await enterCommunity(f.db, user, slug, { rulesVersion: 0, adult: true });
+    await f.admin.query("update community_memberships set role = 'moderator' where user_id = 't-host' and community_id = $1", [club]);
+    general = (await listCategories(f.db, "t-owner", a, club))[0].id;
+    expect((await visitorReport(slug, { reason: "other" }, "203.0.113.200")).status).toBe(200);
+  });
+
+  it("leaves a paused community out of Discover recommendations and off a Connect landing page, and brings it back on restore", async () => {
+    const campaign = (await createCampaign(f.db, "t-owner", a, { name: "Synthetic outreach", type: "conference" }, "takedown-outreach")).id;
+    const l = await createConnectLink(f.db, "t-owner", a, campaign, {});
+    await transitionConnectLink(f.db, "t-owner", a, campaign, l.id, { action: "publish" });
+    const definition: LandingDefinition = { heading: "Welcome", message: "Free resources first.", cards: [{ kind: "resource", resourceId: "first-reading" }], communityId: club };
+    const current = await getLanding(f.db, "t-owner", a, campaign, l.id);
+    const saved = await writeLanding(f.db, "t-owner", a, campaign, l.id, { definition, expectedRevision: current.revision, expectedCode: l.publicCode });
+    await writeLanding(f.db, "t-owner", a, campaign, l.id, { expectedRevision: saved.revision, expectedCode: l.publicCode }, true);
+    const card = async () => (await resolvePublishedLanding(f.db, "qr", l.publicCode))?.community?.slug;
+
+    expect(await recommended()).toContain(slug);
+    expect(await card()).toBe(slug);
+    await pauseLater(true);
+    expect(await recommended()).not.toContain(slug);
+    expect(await recommended()).toContain("hope-circle");
+    expect(await card()).toBeUndefined();
+    // The rest of the landing page still answers.
+    expect((await resolvePublishedLanding(f.db, "qr", l.publicCode))?.definition?.heading).toBe("Welcome");
+    await pauseLater(false);
+    expect(await recommended()).toContain(slug);
+    expect(await card()).toBe(slug);
+  });
+
+  it("returns a hidden post's details only to its author and the community's hosts", async () => {
+    const post = await savePost(f.db, "t-one", slug, { categoryId: general, title: "Details", body: body("With a place"), postDetails: { location: "Synthetic hall" } });
+    const other = await savePost(f.db, "t-two", slug, { categoryId: general, title: "Other", body: body("Fine") });
+    const both = [post.id!, other.id!].sort();
+    expect(await detailIds("t-two", both)).toEqual(both);
+    expect(await submitContentHarvestReport(f.db, "t-two", slug, { targetType: "post", targetId: post.id, reason: "spam" })).toBe("ok");
+    await hide("post", post.id!, true);
+    expect(await detailIds("t-two", both)).toEqual([other.id]);
+    for (const user of ["t-one", "t-host", "t-owner"]) expect(await detailIds(user, both), user).toEqual(both);
+    await hide("post", post.id!, false);
+    expect(await detailIds("t-two", both)).toEqual(both);
+  });
+
+  it("counts no points for hidden posts or replies (nor replies under a hidden post), and refuses points writes while paused", async () => {
+    await writeCommunityPoints(f.db, "t-owner", a, club, { action: "settings", input: { enabled: true, post: 5, reply: 2, lesson: 10, event: 15, thresholds: [25] } });
+    await f.admin.query("update community_posts set removed_at = now(), removed_by = author_id where community_id = $1", [club]);
+    const post = await savePost(f.db, "t-one", slug, { categoryId: general, title: "Points", body: body("Earns") });
+    const reply = await saveComment(f.db, "t-two", slug, post.id!, { body: "Reply earns" });
+    const own = await saveComment(f.db, "t-host", slug, post.id!, { body: "Host reply" });
+    expect(await leaderboard()).toEqual({ "t-one": 5, "t-two": 2, "t-host": 2 });
+    expect(await submitContentHarvestReport(f.db, "t-two", slug, { targetType: "post", targetId: post.id, reason: "spam" })).toBe("ok");
+    expect(await submitContentHarvestReport(f.db, "t-one", slug, { targetType: "comment", targetId: reply.id, reason: "spam" })).toBe("ok");
+    // A hidden post earns nothing, and neither do the replies under it.
+    await hide("post", post.id!, true);
+    expect(await leaderboard()).toEqual({});
+    // A hidden reply earns nothing; the other reply and the post count again once the post is restored.
+    await hide("post", post.id!, false);
+    await hide("comment", reply.id!, true);
+    expect(await leaderboard()).toEqual({ "t-one": 5, "t-host": 2 });
+    await hide("comment", reply.id!, false);
+    expect(await leaderboard()).toEqual({ "t-one": 5, "t-two": 2, "t-host": 2 });
+    expect(own.id).toBeTruthy();
+
+    // Paused: settings, challenges and joins are refused with the missing-community answer; the owners' read still answers.
+    const challenge = { action: "create", input: { title: "Post twice", startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString(), goal: "post", target: 2 } };
+    const { id: challengeId } = await writeCommunityPoints(f.db, "t-owner", a, club, challenge);
+    await pauseLater(true);
+    expect(await status(writeCommunityPoints(f.db, "t-owner", a, club, { action: "settings", input: { enabled: true, post: 50, reply: 2, lesson: 10, event: 15, thresholds: [25] } }))).toBe(404);
+    expect(await status(writeCommunityPoints(f.db, "t-owner", a, club, challenge))).toBe(404);
+    expect(await status(writeCommunityPoints(f.db, "t-one", a, club, { action: "join", input: { challengeId } }))).toBe(404);
+    expect(await status(writeCommunityPoints(f.db, "t-owner", a, club, { action: "hide", input: { userId: "t-one", hidden: true } }))).toBe(404);
+    expect((await readCommunityPoints(f.db, "t-owner", a, club, "all")).settings.post).toBe(5);
+    expect((await f.admin.query("select count(*)::int n from community_challenges where community_id = $1", [club])).rows[0].n).toBe(1);
+    await pauseLater(false);
+    expect(await writeCommunityPoints(f.db, "t-one", a, club, { action: "join", input: { challengeId } })).toMatchObject({ outcome: "ok" });
   });
 });

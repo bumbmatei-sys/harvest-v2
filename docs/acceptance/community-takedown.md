@@ -5,7 +5,7 @@ takedown: a report button, staff admins hide and restore, in-app badge, reversib
 "Reports and Harvest staff takedown") and the Harvest staff role (`docs/acceptance/platform-staff-discover.md`). It is separate from the community's own
 moderation (C12a/C12b): reports to Harvest never reach the hosts' queue, and hosts cannot lift a Harvest takedown.
 
-Migration `0137_community_takedown` (tentative; the final number is assigned at merge). Nothing here approves a merge, deployment, production migration or HC-02 gate.
+Migration `0169_community_takedown` (re-chained after main's `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
 
 ## Delivered
 - **Tables** (FORCE RLS, no app or worker grant; one owner policy keyed on `app.community_takedown`):
@@ -64,8 +64,24 @@ Migration `0137_community_takedown` (tentative; the final number is assigned at 
   merge first, this migration must still find the `c.status = 'published' AND c.visibility <> 'hidden'` text, or it fails loudly. No other owner-role
   reader hands post or reply text to non-staff (checked against `pg_proc`; account export returns only the person's own content).
 
+- **Re-chained on main at 0168 (29 Nov).** Every function this migration changes that already existed (`community_can_read`,
+  `community_user_can_read`, `community_public`, `discover_communities`, `discover_communities_approved`, `discover_search`, `community_definer_reset`,
+  `account_self_reset`, `blog_scope_clear`, `community_chat_role`, `community_email_claim`, `bio_public_page_scoped`) is patched on its live definition
+  with an anchor that must appear exactly once; none is redefined in full, so later migrations' changes (for example 0144's Discover opt-in rule and
+  the reset flags added up to 0168) are kept. Checked on a real database: after migrating, each function's definition differs from main's only by
+  the takedown additions.
+- **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card
+  (`resolve_connect_landing_community`, 0153) leave out a paused community. Forum post details (`community_forum_read_details`, 0152) are returned for
+  a hidden post only to its author and the hosts. Points (0148): `community_point_activity` counts no hidden post or reply, nor replies under a hidden
+  post, and `community_points_scoped` refuses every points write (settings, challenges, joins, attendance, hiding members) for a paused community; the
+  owners' read still answers. Reviewed and left unchanged: `catalog_shelf_counts`, `catalog_access` and `catalog_staff_card_prices` (gated by
+  `community_can_read`, already closed for a paused community), `connect_count_community_join` (counts only joins, which the join guard refuses),
+  `account_export` and `account_export_points` (the person's own data), `community_forum_items` / `community_forum_picker` (list catalogue items,
+  events, forms and articles, not communities or posts), and the dashboard and church directory functions (no community content).
+
 ## Reuse
-- Extracted and shared with Ways to give: `PublicReportDialog`, `StaffHideDialog`, `StaffPageFrame`, `staffAreaResponse` / `asStaff` (`src/server/platform/staff-area.ts`).
+- Extracted and shared with Ways to give: `StaffHideDialog`, `StaffPageFrame`, `staffAreaResponse` / `asStaff` (`src/server/platform/staff-area.ts`). `PublicReportDialog`
+  serves the public community page; Ways to give keeps main's kit-derived report dialog (`ways-to-give-report.tsx`, rebuilt on main after this PR was written).
 - Reused: DataTable, StatusBadge, ConfirmDialog, EmptyState, Alert, Badge, RadioGroup, the community `ReportDialog`, `communityRoute`, `bioVisitorKey`,
   `platform_staff_role` and `platform_staff_log`. No new kit items and no new dependencies.
 
@@ -83,7 +99,9 @@ Migration `0137_community_takedown` (tentative; the final number is assigned at 
   private message in a paused community can be deleted (their references become NULL; a reassignment is refused); members delete their own post,
   reply, chat message and private message while paused but nobody else's, and cannot edit or restore; two concurrent review requests give one
   request and one "already open". `tests/integration/community-email-db.test.ts`: the digest leaves out a hidden post's
-  title and shows it again after a restore.
+  title and shows it again after a restore. Re-chain (same integration file): Discover recommendations and the Connect landing card leave out a paused
+  community and bring it back on restore; a hidden post's details reach only its author and the hosts; points count no hidden post or reply (nor
+  replies under a hidden post) and every points write is refused while paused. These three tests fail when the 0152/0153/0148 patches are left out.
 - `tests/unit/community-takedown.test.ts`: input rules and reasons identical in code, migration and copy. C23 hardening (unit and database) updated.
 - `tests/e2e/community-takedown.spec.ts`: report, staff pause, public 404 and Discover, member notice, owner reason, restore, hide and restore a post;
   axe and no horizontal scroll at 1280 and 360, light and dark.

@@ -19,7 +19,11 @@ beforeAll(async () => { f = await testDatabase(); });
 afterAll(async () => { await f?.close(); });
 
 const communityTables = `select c.oid, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind in ('r', 'p') and (c.relname ~ '^(communit|discover_)'
+  where n.nspname = 'public' and c.relkind in ('r', 'p') and (c.relname ~ '^(communit|discover_)' or c.relname = 'connect_course_settings'
+    or c.relname = 'church_network_links'
+    or c.relname = 'church_directory_entries'
+    or c.relname in ('retention_rule_status', 'retention_rule_runs', 'retention_contact_reviews')
+    or c.relname = 'connect_contact_decrypt_audit'
     or exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'community_id' and not a.attisdropped))`;
 const communityFunctions = `select p.oid, p.oid::regprocedure::text as sig, p.proname, p.prosecdef, p.proconfig, p.prosrc,
     p.prorettype = 'trigger'::regtype as is_trigger, pg_get_userbyid(p.proowner) as owner,
@@ -31,14 +35,18 @@ const isCommunity = (name: string) => /communit|^discover_|^dm_|^chat_/.test(nam
 
 // Application privileges per table (S select, I insert, U update, D delete). A change here is a reviewed decision.
 const appGrants: Record<string, string> = {
-  communities: "SIU", community_appeals: "S", community_applications: "SIU", community_categories: "SIUD", community_channel_members: "S",
+  church_directory_entries: "", church_network_links: "", connect_contact_decrypt_audit: "S", communities: "SIU", community_appeals: "S", community_applications: "SIU", community_categories: "SIUD", community_channel_members: "S",
   community_channel_reads: "S", community_channels: "S", community_chat_purge_runs: "", community_chat_state: "S", community_comment_revisions: "S",
   community_comments: "SIU", community_daily_counts: "S", community_dm_blocks: "S", community_dm_conversations: "S", community_dm_messages: "S",
-  community_dm_participants: "S", community_dm_report_evidence: "", community_email_deliveries: "", community_event_links: "", community_exits: "S",
+  community_dm_participants: "S", community_dm_report_evidence: "", community_email_deliveries: "", community_email_feedback: "", community_email_feedback_grants: "", community_email_suppressions: "", community_event_links: "", community_exits: "S",
   community_files: "SIU", community_harvest_report_quotas: "", community_harvest_reports: "", community_invites: "SIU", community_likes: "SIU", community_live_events: "S", community_member_profiles: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
-  community_notifications: "SI", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
-  community_warnings: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "",
+  community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
+  community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
+  community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
+  community_points_hidden_members: "",
+  retention_rule_status: "", retention_rule_runs: "", retention_contact_reviews: "",
+  connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "",
 };
 
 // Reviewed definers that do not clear every app.* flag on entry. Each sets only its own single-purpose flag, keys every read on
@@ -48,7 +56,7 @@ const scopedFlagDefiners: Record<string, string> = {
   community_dm_participant_allowed: "app.community_definer_tenant", community_chat_purge_channels: "app.chat_purge",
   community_chat_purge_health: "app.chat_purge", community_chat_purge_record_failure: "app.chat_purge", discover_platform_reports: "app.discover_platform",
   discover_platform_resolve_report: "app.discover_platform", community_exit_record: "app.community_stats_write",
-  // 0137: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
+  // 0169: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
   community_harvest_hidden: "app.community_takedown",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
@@ -57,7 +65,7 @@ const scopedFlagDefiners: Record<string, string> = {
 
 // Worker-only definers (harvest_worker, 0044 and later). A new one is a reviewed decision.
 const workerDefiners = ["community_chat_purge_channels", "community_chat_purge_dm", "community_chat_purge_health", "community_chat_purge_record_failure",
-  "community_email_claim", "community_email_complete", "community_email_enqueue", "community_purge_applications", "community_purge_notifications",
+  "community_email_apply_feedback", "community_email_check_suppression", "community_email_claim", "community_email_complete", "community_email_enqueue", "community_purge_applications", "community_purge_notifications",
   "discover_platform_decide", "discover_platform_queue", "discover_platform_reports", "discover_platform_resolve_report", "discover_platform_standing"];
 
 describe("catalog", () => {
@@ -120,16 +128,16 @@ describe("catalog", () => {
       expect(fns.length, name).toBeGreaterThan(0);
       for (const fn of fns) {
         expect(fn.prosecdef, name).toBe(true);
-        const set = [...fn.prosrc.matchAll(/set_config\(\s*'(app\.[a-z_]+)'/g)].map((m) => m[1]);
+        const set = [...fn.prosrc.matchAll(/set_config\(\s*'(app\.[a-z0-9_]+)'/g)].map((m) => m[1]);
         expect(new Set(set), name).toEqual(new Set(flag ? [flag] : []));
-        expect(/set_config\(\s*'app\.[a-z_]+'\s*,\s*(coalesce\(previous|'')/.test(fn.prosrc), `${name} blanks or restores its flag`).toBe(true);
+        expect(/set_config\(\s*'app\.[a-z0-9_]+'\s*,\s*(coalesce\(previous|'')/.test(fn.prosrc), `${name} blanks or restores its flag`).toBe(true);
         if (fn.is_trigger) expect(fn.app_exec || fn.worker_exec, name).toBe(false);
       }
     }
     // community_definer_reset itself blanks every flag that an owner-role policy on a community table reads (0129 added nine).
     const policyFlags = new Set((await f.admin.query(`select coalesce(qual, '') || coalesce(with_check, '') as expr from pg_policies p
       where p.schemaname = 'public' and not ('harvest_app' = any (p.roles)) and (p.tablename ~ '^(communit|discover_)')`)).rows
-      .flatMap((r) => [...(r.expr as string).matchAll(/app\.[a-z_]+/g)].map((m) => m[0])));
+      .flatMap((r) => [...(r.expr as string).matchAll(/app\.[a-z0-9_]+/g)].map((m) => m[0])));
     expect(policyFlags.size).toBeGreaterThan(15);
     const reset = byName.get("community_definer_reset")![0].prosrc;
     expect([...policyFlags].filter((flag) => !reset.includes(`'${flag}'`) && flag !== "app.tenant_id" && flag !== "app.user_id").sort()).toEqual([]);
@@ -155,8 +163,13 @@ describe("catalog", () => {
 
   it("never reads Harvest Connect responses, consents or follow-up cases from a community function (PRD edge case 16)", async () => {
     const fns = (await f.admin.query<Fn>(communityFunctions)).rows.filter((fn) => isCommunity(fn.proname));
-    const pastoral = /\b(campaign_responses|campaign_response_[a-z_]+|connect_[a-z_]+|response_account_claims|followup_cases|campaign_followup_team|crm_form_responses|fundraising_pledges)\b/;
-    expect(fns.filter((fn) => pastoral.test(fn.prosrc)).map((fn) => `${fn.proname}: ${fn.prosrc.match(pastoral)![0]}`)).toEqual([]);
+    // The founder's rule protects responses, consents and follow-up cases. Excluded exactly: campaign_response_links, which holds the public QR/short code,
+    // its status and expiry (C20 resolves the recommended community from it), and C20's published landing definition (connect_landing_states/versions,
+    // public guest page content) and its count-only connect_community_join_counts (no person column). app.connect_* flag names are settings, not reads.
+    const allowed = new Set(["campaign_response_links", "connect_landing_states", "connect_landing_versions", "connect_community_join_counts"]);
+    const pastoral = /(?<!\bapp\.)\b(campaign_responses|campaign_response_[a-z_]+|connect_[a-z_]+|response_account_claims|followup_cases|campaign_followup_team|crm_form_responses|fundraising_pledges)\b/g;
+    const reads = (src: string) => [...src.matchAll(pastoral)].map((m) => m[1]).filter((name) => !allowed.has(name));
+    expect(fns.filter((fn) => reads(fn.prosrc).length > 0).map((fn) => `${fn.proname}: ${reads(fn.prosrc)[0]}`)).toEqual([]);
     // Nor does any community policy.
     const { rows } = await f.admin.query(`select tablename, policyname from pg_policies where schemaname = 'public' and tablename ~ '^(communit|discover_)'
       and (coalesce(qual, '') || coalesce(with_check, '')) ~ '(campaign_respon|connect_|followup_cases|crm_form_responses)'`);

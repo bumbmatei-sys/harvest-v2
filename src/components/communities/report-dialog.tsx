@@ -14,17 +14,19 @@ import { harvestReportReasons } from "@/lib/community-takedown";
 
 /**
  * Report a post, reply or member to the community's hosts. The reported person never sees who reported them. With `harvest` (posts and replies) the
- * reporter may send it to Harvest staff instead (0137): a separate queue the hosts never see, with Harvest's own reasons.
+ * reporter may send it to Harvest staff instead (0169): a separate queue the hosts never see, with Harvest's own reasons.
  */
-export function ReportDialog({ slug, targetType, targetId, name, compact = false, dm, afterReport, harvest = false }: {
+export function ReportDialog({ slug, targetType, targetId, name, compact = false, dm, afterReport, defaultOpen = false, onClose, harvest = false }: {
   slug: string; targetType: ReportTarget; targetId: string; name: string; compact?: boolean; harvest?: boolean;
   /** A private message: the report goes with its conversation, and the dialog says who will see what. */
   dm?: { conversationId: string };
   /** Shown with the thanks, for example an offer to block. Receives a function that closes the dialog. */
   afterReport?: (close: () => void) => React.ReactNode;
+  /** Opened from elsewhere (a post's actions menu): mounts open with no trigger of its own and calls onClose once closed. */
+  defaultOpen?: boolean; onClose?: () => void;
 }) {
   const t = useTranslations("Report"), th = useTranslations("CommunityTakedown"), request = useCrmRequest();
-  const [open, setOpen] = useState(false), [reason, setReason] = useState<string>(""), [note, setNote] = useState(""), [to, setTo] = useState<"hosts" | "harvest">("hosts");
+  const [open, setOpenState] = useState(defaultOpen), [reason, setReason] = useState<string>(""), [note, setNote] = useState(""), [to, setTo] = useState<"hosts" | "harvest">("hosts");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState(false);
   async function submit() {
     setBusy(true); setError("");
@@ -37,11 +39,12 @@ export function ReportDialog({ slug, targetType, targetId, name, compact = false
     setBusy(false);
     if (result.ok) setDone(true); else setError(result.status === 429 && toHarvest ? th("report.rateLimited") : result.error);
   }
+  const setOpen = (next: boolean) => { setOpenState(next); if (!next) onClose?.(); };
   const label = t(`open.${targetType}`, { name });
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) { setReason(""); setNote(""); setError(""); setDone(false); setTo("hosts"); } }}>
-    <DialogTrigger asChild>{compact
+    {!onClose && <DialogTrigger asChild>{compact
       ? <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={label}><Flag aria-hidden="true" /></Button>
-      : <Button variant="outline" className="min-h-11" aria-label={label}><Flag aria-hidden="true" />{t("action")}</Button>}</DialogTrigger>
+      : <Button variant="outline" className="min-h-11" aria-label={label}><Flag aria-hidden="true" />{t("action")}</Button>}</DialogTrigger>}
     <DialogContent className="sm:max-w-md">
       <DialogHeader><DialogTitle>{t(`title.${targetType}`)}</DialogTitle></DialogHeader>
       {done ? <div className="space-y-3"><p role="status" className="text-sm">{harvest && to === "harvest" ? th("report.sent") : t("thanks")}</p>{afterReport?.(() => setOpen(false))}</div> : <div className="space-y-4">
