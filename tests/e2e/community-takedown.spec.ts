@@ -116,7 +116,8 @@ test("report, staff pause and restore a community, hide and restore a post", asy
     const post = (await (await author.page.request.post(`/api/communities/${slug}/posts`, { headers: { origin },
       data: { categoryId: general, title: "Cheap watches", body: doc("Buy now"), videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).json()) as { id: string };
     await go(member.page, `/communities/${slug}/posts/${post.id}`);
-    await member.page.getByRole("button", { name: "Report post Cheap watches" }).click();
+    await member.page.getByRole("button", { name: "More actions for Cheap watches" }).click();
+    await member.page.getByRole("menuitem", { name: "Report", exact: true }).click();
     const report = member.page.getByRole("dialog", { name: "Report post" });
     await report.getByLabel("Harvest", { exact: true }).click();
     await report.getByLabel("Spam or advertising").click();
