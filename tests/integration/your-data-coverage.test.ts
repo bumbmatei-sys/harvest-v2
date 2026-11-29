@@ -165,6 +165,7 @@ const reviewedNotExported = {
     crm_notifications: "actor_user_id recipient_user_id",
     crm_pipeline_stages: "created_by",
     crm_pipelines: "created_by",
+    crm_rights_requests: "handler_id",
     crm_saved_views: "created_by owner_user_id",
     crm_tasks: "assignee_user_id created_by",
     crm_webhook_endpoints: "created_by",
