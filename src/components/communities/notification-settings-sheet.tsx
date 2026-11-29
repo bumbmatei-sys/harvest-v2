@@ -79,7 +79,7 @@ export function NotificationSettingsSheet({ slug, prefs, open, onOpenChange }: {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
+            <ItemGroup role="group" className="gap-0 has-data-[size=sm]:gap-0">
               {channels.map((channel) => (
                 <Item
                   key={channel.id}

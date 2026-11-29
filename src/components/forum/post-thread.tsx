@@ -45,7 +45,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
                 <span className="font-semibold">{author}</span>
                 {category && <>
                   <span className="text-muted-foreground">{t("inCategory")}</span>
-                  {category.id ? <Link href={`/communities/${slug}/forum?category=${category.id}`} prefetch={false} className="text-primary hover:underline">
+                  {category.id ? <Link href={`/communities/${slug}/forum?category=${category.id}`} prefetch={false} className="text-primary -my-3 inline-flex min-h-11 items-center hover:underline">
                     {category.emoji ? `${category.emoji} ` : ""}{category.name}
                   </Link> : <span>{category.emoji ? `${category.emoji} ` : ""}{category.name}</span>}
                 </>}
