@@ -1,4 +1,4 @@
-import { hasFeatureGrant, permissionAreaOf, type AccessLevel } from "../lib/access-areas";
+import { hasFeatureGrant, permissionAreaOf, roleToken, type AccessLevel } from "../lib/access-areas";
 import { can, type Permission } from "../lib/permissions";
 import type { NavEntry } from "../lib/navigation";
 
@@ -18,7 +18,8 @@ export function featureAccessFor(permission: Permission): { key: Feature; level:
     case "communities":
     case "newsletter":
     case "social":
-      return { key, level: can("viewer", permission) ? "view" : "manage" };
+      // The level a view grant answers, not the viewer role: viewers no longer read CRM people, but a CRM view grant does.
+      return { key, level: can(roleToken("collaborator", { [key]: "view" }), permission) ? "view" : "manage" };
     default:
       return null;
   }

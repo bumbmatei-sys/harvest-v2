@@ -39,7 +39,7 @@ it("runs the case lifecycle, hooks and erasure as a restricted owner", async () 
     expect(await ctx.caseRow(ca)).toBeDefined();
     const sweep = (await ctx.f.admin.query("select count(*)::int as n from followup_cases")).rows[0].n;
     expect(sweep).toBe(1);
-    expect((await ctx.f.admin.query("select polname from pg_policy p join pg_class k on k.oid = p.polrelid where k.relname = 'followup_cases' order by 1")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant"]);
+    expect((await ctx.f.admin.query("select polname from pg_policy p join pg_class k on k.oid = p.polrelid where k.relname = 'followup_cases' order by 1")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant", "retention_delete", "retention_lock", "retention_read"]);
   } finally { await ctx.f.close(); }
 });
 

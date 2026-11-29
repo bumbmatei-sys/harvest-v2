@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { expect as baseExpect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
@@ -100,9 +100,14 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
 
   // A note on the deal, typed and saved from the keyboard (Ctrl+Enter).
   await gotoHydrated(page, `${root}/crm/deals/${deal}`);
-  await page.getByLabel("New note").focus();
-  await page.keyboard.type("Synthetic: board approved the match.");
-  await page.keyboard.press("Control+Enter");
+  const note = page.getByLabel("New note");
+  await note.fill("Synthetic: board approved the match.");
+  await expect(page.getByRole("button", { name: "Add note" })).toBeEnabled();
+  const [savedNote] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === `${apiRoot}/crm/notes` && response.request().method() === "POST"),
+    note.press("Control+Enter"),
+  ]);
+  expect(savedNote.status()).toBe(201);
   const timeline = page.getByRole("list", { name: "Timeline" });
   await expect(timeline.getByText("Synthetic: board approved the match.")).toBeVisible();
   await expect(timeline.getByText(/completed Synthetic follow-up call/)).toBeVisible();
@@ -161,6 +166,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
 
   // Viewer: reads tasks and timelines; cannot add, complete or write notes.
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
+  expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/tasks?assignee=any&status=all`);
   await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or complete tasks.")).toBeVisible();
   await expect(other.getByRole("button", { name: "Add task" })).toHaveCount(0);
