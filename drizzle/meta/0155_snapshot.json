@@ -1,5 +1,5 @@
 {
-  "id": "cdc80fb9-8522-4bf3-b988-ffe454804461",
+  "id": "7bce0862-e50b-4975-b918-1e92f70031a5",
   "prevId": "30a611aa-94eb-4e37-9d13-1952099b09f7",
   "version": "7",
   "dialect": "postgresql",
@@ -18196,6 +18196,54 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connect_contact_decrypt_audit": {
+      "name": "connect_contact_decrypt_audit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "connect_contact_decrypt_audit_purpose_check": {
+          "name": "connect_contact_decrypt_audit_purpose_check",
+          "value": "\"connect_contact_decrypt_audit\".\"purpose\" in ('invitation_request', 'invitation_claim', 'invitation_dispatch', 'legacy_rotation')"
+        },
+        "connect_contact_decrypt_audit_key_version_check": {
+          "name": "connect_contact_decrypt_audit_key_version_check",
+          "value": "\"connect_contact_decrypt_audit\".\"key_version\" in ('legacy', 'v1', 'v2')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.connect_intake_events": {

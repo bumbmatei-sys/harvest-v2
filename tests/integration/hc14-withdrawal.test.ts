@@ -121,6 +121,6 @@ for (const migrationOwner of [false, true]) describe(`HC-14 withdrawal (restrict
     const hardened = (await ctx.f.admin.query("select proconfig from pg_proc where proname in ('withdraw_followup_cases','followup_consent_withdrawn','followup_member_revoked','followup_case_response_moved','followup_case_response_erased')")).rows;
     expect(hardened).toHaveLength(5);
     for (const row of hardened) expect(row.proconfig).toContain("search_path=pg_catalog, pg_temp");
-    expect((await ctx.f.admin.query("select polname from pg_policy where polrelid='followup_cases'::regclass order by polname")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant"]);
+    expect((await ctx.f.admin.query("select polname from pg_policy where polrelid='followup_cases'::regclass order by polname")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant", "retention_delete", "retention_lock", "retention_read"]);
   });
 });
