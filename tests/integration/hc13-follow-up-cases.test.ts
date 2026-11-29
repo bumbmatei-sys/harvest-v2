@@ -66,7 +66,7 @@ describe("schema, privileges and the transition table", () => {
 
   it("forces RLS, grants only minimal columns and no writes, and hides campaign and response ids", async () => {
     expect((await ctx.f.admin.query("select relrowsecurity, relforcerowsecurity from pg_class where relname = 'followup_cases'")).rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-    expect((await ctx.f.admin.query("select polname from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'followup_cases' order by 1")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant"]);
+    expect((await ctx.f.admin.query("select polname from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'followup_cases' order by 1")).rows.map((row) => row.polname)).toEqual(["followup_cases_read", "followup_definer_tenant", "retention_delete", "retention_lock", "retention_read"]);
     const columns = (await ctx.f.admin.query("select column_name from information_schema.column_privileges where table_name = 'followup_cases' and grantee = 'harvest_app' and privilege_type = 'SELECT' order by 1")).rows.map((row) => row.column_name);
     expect(columns).toEqual(["assigned_at", "assignee_id", "contact_id", "created_at", "id", "state", "state_changed_at", "tenant_id", "updated_at", "version"]);
     const seeded = await ctx.seedCase();
