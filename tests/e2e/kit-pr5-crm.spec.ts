@@ -140,6 +140,7 @@ test("copy, composer and note actions work, and roles without write access see n
   const other = await otherContext.newPage();
   const email = await signIn(other);
   expect((await api(page, "put", `${apiRoot}/members`, { email, role: "viewer" })).status).toBe(200);
+  expect((await api(page, "put", `${apiRoot}/members`, { email, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/people/${person}`);
   await expect(other.getByRole("list", { name: "Contact actions" })).toBeVisible();
   await expect(other.getByText("Synthetic note for viewer", { exact: true })).toBeVisible();
