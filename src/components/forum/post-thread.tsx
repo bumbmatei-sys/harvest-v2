@@ -15,6 +15,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { PostEngagement } from "@/components/forum/forum-actions";
 import { forumAuthorName, type PostCardData } from "@/components/forum/post-card";
+import { LinkedItemCards, PostDetailsByline, PostLocation, PostPhotos } from "@/components/forum/post-details";
 import { memberInitials } from "@/lib/community-members";
 
 /**
@@ -30,7 +31,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
   /** The reply box, or why replying is closed. */ footer?: ReactNode;
   /** The replies (PostComments). */ children?: ReactNode }) {
   const t = useTranslations("CommunityForum"), format = useFormatter();
-  const author = forumAuthorName(t, post.authorId, post.authorName);
+  const author = forumAuthorName(t, post.authorId, post.authorName), details = post.postDetails;
   return (
     <article aria-label={post.title} className="min-w-0">
       <Card className="w-full shadow-none">
@@ -49,6 +50,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
                   </Link> : <span>{category.emoji ? `${category.emoji} ` : ""}{category.name}</span>}
                 </>}
               </div>
+              {details && <div className="text-muted-foreground text-xs"><PostDetailsByline slug={slug} details={details} /></div>}
               <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
                 <span>{format.dateTime(post.createdAt, { dateStyle: "full", timeStyle: "short" })}</span>
                 {post.pinned && <Badge variant="secondary" className="px-1.5 py-0"><PinIcon className="size-3" aria-hidden="true" />{t("pinned")}</Badge>}
@@ -76,6 +78,9 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
               />
             </div>
           </div>}
+          {details && details.photos.length > 0 && <PostPhotos slug={slug} photos={details.photos} />}
+          {details?.location && <PostLocation location={details.location} />}
+          {details && <LinkedItemCards items={details.linkedItems} />}
 
           {!post.likesOff && <div className="flex items-center justify-between">
             <div className="flex items-center gap-1">
