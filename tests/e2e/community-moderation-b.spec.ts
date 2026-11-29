@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { waitForCommunityResponse } from "./helpers/community";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -178,7 +179,10 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     const second = page.getByRole("dialog", { name: "Review appeal" });
     await expect(second.getByText("Second chance, please.")).toBeVisible();
     await second.getByLabel("Reply").fill("Welcome back.");
-    await second.getByRole("button", { name: "Approve and unban" }).click();
+    await Promise.all([
+      waitForCommunityResponse(page, "POST", `/api/communities/${slug}/moderation/appeals`),
+      second.getByRole("button", { name: "Approve and unban" }).click(),
+    ]);
     await n.goto("/account/communities");
     await expect(n.getByText("Appeal approved", { exact: true })).toBeVisible();
     await expect(n.getByText("Welcome back.")).toBeVisible();

@@ -1149,6 +1149,13 @@
       "when": 1795914367416,
       "tag": "0166_connect_beginner_course",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1795916153811,
+      "tag": "0167_qa_newsletter_seed",
+      "breakpoints": true
     }
   ]
 }
