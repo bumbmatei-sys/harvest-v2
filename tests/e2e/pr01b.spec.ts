@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
-import { expect as playwrightExpect, test, type Page } from "@playwright/test";
+import { expect as playwrightExpect, test, type Page } from "./helpers/test";
 import { contrastRatio } from "../../src/lib/theme";
 import AxeBuilder from "@axe-core/playwright";
 // First navigation can include development route compilation in the shared browser harness.
@@ -54,6 +54,8 @@ async function theme(page: Page, brand: "harvest" | "studio", mode: "light" | "d
 async function capture(page: Page, name: string) {
   const shell = page.locator('[data-slot="sidebar-wrapper"]');
   if (await shell.count()) await expect(shell).toHaveAttribute("data-hydrated", "true");
+  // The document title can stream in after the screen itself is visible.
+  await expect(page).toHaveTitle(/\S/);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true, animations: "disabled" });
   const result = await new AxeBuilder({ page }).analyze();
@@ -167,11 +169,17 @@ async function shellMatrix(page: Page) {
     await expect(sidebar).toHaveAttribute("data-collapsible", "icon");
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
+    // The shell can render before the streamed People page replaces its loading skeleton.
+    await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await expect(logo).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
-    if (brand === "studio" && mode === "dark") { await footer.getByRole("button", { name: "Account menu" }).click(); await capture(page, "shell-account-switcher-studio-dark"); }
+    if (brand === "studio" && mode === "dark") {
+      await footer.getByRole("button", { name: "Account menu" }).click();
+      await expect(current).toBeVisible();
+      await capture(page, "shell-account-switcher-studio-dark");
+    }
     await page.keyboard.press("Escape");
     await page.mouse.move(1000, 0, { steps: 5 });
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
@@ -413,6 +421,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await capture(page, "contact-erasure-dialog-studio-dark");
   await page.getByRole("button", { name: "Erase personal data", exact: true }).click();
   await expect(page).toHaveURL(`${origin}${base}`);
+  await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Synthetic Ada Rivers", exact: true })).toHaveCount(0);
   expect((await page.request.get(`${api}/${contactId}`)).status()).toBe(404);
   await capture(page, "contacts-after-erasure-studio-dark");
