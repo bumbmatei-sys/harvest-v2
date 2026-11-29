@@ -1156,6 +1156,13 @@
       "when": 1795916153811,
       "tag": "0167_qa_newsletter_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1795918060778,
+      "tag": "0168_catalog_followups",
+      "breakpoints": true
     }
   ]
 }
