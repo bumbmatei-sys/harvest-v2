@@ -8,6 +8,6 @@ Supply the target app's synthetic `HARVEST_CONNECT_TEST_KEY` to seed the in-memo
 
 Rerunning the command preserves the fixture records and their original dates. The existing account bootstrap is still the only direct insert because accounts normally come from the Better Auth sign-in flow.
 
-Set `QA_PREVIEW_NEWSLETTER_WORKER_URL` to the `harvest_worker` connection on the same database and provide the target app's `HARVEST_NEWSLETTER_SUPPRESSION_KEYS` to populate campaign statistics. The July newsletter sends to six synthetic subscribers via the in-memory provider, and the volunteer update stays editable as a draft. The worker claims only the seeded campaign. Without the worker connection, both campaigns stay drafts. Migration 0230 allows the reserved `example.invalid` domain through the synthetic sender checks.
+Set `QA_PREVIEW_NEWSLETTER_WORKER_URL` to the `harvest_worker` connection on the same database and provide the target app's `HARVEST_NEWSLETTER_SUPPRESSION_KEYS` to populate campaign statistics. The July newsletter sends to six synthetic subscribers via the in-memory provider, and the volunteer update stays editable as a draft. The worker claims only the seeded campaign. Without the worker connection, both campaigns stay drafts. Migration 0167 allows the reserved `example.invalid` domain through the synthetic sender checks.
 
 Church directory and staff-assisted Connect fixtures depend on PR 351 and PR 357. Their services and tables are still pending on main.
