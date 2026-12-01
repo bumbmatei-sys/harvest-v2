@@ -1070,8 +1070,19 @@ export const aiRuns = pgTable("ai_runs", {
   unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
   unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
   check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
-  // Supports the per-person hourly submission limit.
-  index("ai_run_owner_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
+]);
+
+/** Content-free submission timestamps for the hourly limit. Rooted in the membership, so deleting a conversation does not reset the count. */
+export const aiSubmissionUsage = pgTable("ai_submission_usage", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_submission_usage_pk", columns: [t.tenantId, t.ownerId, t.id] }),
+  foreignKey({ name: "ai_submission_usage_membership_fk", columns: [t.tenantId, t.ownerId],
+    foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  index("ai_submission_usage_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
 ]);
 
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)

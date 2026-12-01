@@ -195,8 +195,14 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     const limited = await submit(scope, alex, randomUUID(), "One too many");
     expect(limited.status).toBe(429);
     expect(limited.headers.get("cache-control")).toBe("private, no-store");
-    await fixture.admin.query("update ai_runs set created_at = now() - interval '61 minutes' where tenant_id = $1 and owner_id = $2", [ministryB, alex.id]);
-    expect((await submit(scope, alex, randomUUID(), "After the hour")).status).toBe(200);
+    // Deleting the conversation does not reset the hourly count.
+    expect((await call(thread.DELETE, scope, alex, { method: "DELETE" })).status).toBe(200);
+    const fresh = await create(alex, ministryB);
+    expect((await submit(fresh, alex, randomUUID(), "After deleting")).status).toBe(429);
+    await expect(withSqlScope(alex.id, ministryB, tx => tx.execute(sql`delete from ai_submission_usage`)))
+      .rejects.toMatchObject({ cause: { code: "42501" } });
+    await fixture.admin.query("update ai_submission_usage set created_at = now() - interval '61 minutes' where tenant_id = $1 and owner_id = $2", [ministryB, alex.id]);
+    expect((await submit(fresh, alex, randomUUID(), "After the hour")).status).toBe(200);
 
     const existing = (await fixture.admin.query("select count(*)::int as n from ai_conversations where tenant_id = $1 and owner_id = $2", [ministryB, alex.id])).rows[0].n;
     await fixture.admin.query("insert into ai_conversations (tenant_id, owner_id, title) select $1, $2, 'Bulk ' || g from generate_series(1, $3::int) g",
@@ -304,6 +310,10 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
       "has_table_privilege('harvest_worker', oid, 'SELECT') as worker_can_read " +
       "from pg_class where relname = any($1) order by relname", [tables]);
     expect(result.rows).toHaveLength(tables.length);
+    const usage = await fixture.admin.query("select relrowsecurity, relforcerowsecurity, has_table_privilege('harvest_worker', oid, 'SELECT') as worker_can_read, " +
+      "has_table_privilege('harvest_app', oid, 'DELETE') as app_can_delete from pg_class where relname = 'ai_submission_usage'");
+    expect(usage.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true, worker_can_read: false, app_can_delete: false }]);
+    expect((await withSqlScope(sam.id, ministryA, tx => tx.execute(sql`select 1 from ai_submission_usage where owner_id = ${alex.id}`))).rowCount).toBe(0);
     expect(result.rows).toEqual(expect.arrayContaining(tables.map(relname =>
       ({ relname, relrowsecurity: true, relforcerowsecurity: true, worker_can_read: false }))));
     for (const table of tables) {

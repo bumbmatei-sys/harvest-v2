@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { aiConversations, aiMessageParts, aiMessages, aiRuns } from "../../db/schema";
+import { aiConversations, aiMessageParts, aiMessages, aiRuns, aiSubmissionUsage } from "../../db/schema";
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
@@ -181,10 +181,12 @@ export function submitConversationMessage(db: Database, actor: string, workspace
       return { messageId: existing.messageId, run: existing.run };
     }
 
-    // A retried submission returns above without counting. New ones count against the rolling hour.
-    const [{ recent }] = await tx.select({ recent: count() }).from(aiRuns).where(and(eq(aiRuns.tenantId, tenantId),
-      eq(aiRuns.ownerId, actor), gt(aiRuns.createdAt, sql`now() - interval '1 hour'`)));
+    // A retried submission returns above without counting. New ones count against the rolling hour in a
+    // content-free ledger rooted in the membership, so deleting a conversation does not reset the count.
+    const [{ recent }] = await tx.select({ recent: count() }).from(aiSubmissionUsage).where(and(eq(aiSubmissionUsage.tenantId, tenantId),
+      eq(aiSubmissionUsage.ownerId, actor), gt(aiSubmissionUsage.createdAt, sql`now() - interval '1 hour'`)));
     if (recent >= ASSISTANT_LIMITS.submissionsPerHour) throw limitReached();
+    await tx.execute(sql`insert into ${aiSubmissionUsage} (tenant_id, owner_id) values (${tenantId}, ${actor})`);
 
     const [latest] = await tx.select({ position: aiMessages.position }).from(aiMessages)
       .where(and(eq(aiMessages.tenantId, tenantId), eq(aiMessages.ownerId, actor), eq(aiMessages.conversationId, conversationId)))
