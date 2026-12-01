@@ -6,15 +6,21 @@ const maxColumns = 8;
 const maxSeries = 2;
 
 const stableId = z.string().max(48).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
-const plainCharacters = /^[\p{L}\p{M}\p{N} .,!?:"'’–—%-]+$/u;
-const urlLike = /\b[a-z][a-z0-9+.-]*:[^\s]|[\p{L}\p{N}]\.[\p{L}\p{N}]/iu;
+const plainCharacters = /^[\p{L}\p{M}\p{N} .,!?:"'’–—%()&/+#-]+$/u;
+const multilineCharacters = /^[\p{L}\p{M}\p{N} .,!?:"'’–—%()&/+#\n-]+$/u;
+// Letter-dot-letter and number-dot-letter look like hosts; number-dot-number is ordinary decimal text.
+const urlLike = /\b[a-z][a-z0-9+.-]*:[^\s]|\p{L}\.[\p{L}\p{N}]|\p{N}\.\p{L}/iu;
 const scriptLike = /\b(?:import\s+.+\s+from|export\s+(?:default|const|function))\b|^(?:const|let|var|throw|debugger|await|new|return)\b/;
-const sqlLike = /\b(?:(?:select|delete)\s+.+?\s+from|select\s+(?:\d+|null|true|false)|insert\s+into|update\s+.+?\s+set|(?:create|alter|drop|truncate)\s+(?:table|view|database|schema|role|index|extension)|(?:grant|revoke)\s+.+?\s+on|copy\s+.+?\s+(?:to|from))\b/i;
+// Statement keywords count only in the upper-case form SQL is usually written in, so ordinary
+// sentences such as "Select 3 people from the list" stay valid. Schema keywords match in any case.
+const sqlLike = /\b(?:(?:SELECT|DELETE)\s+.+?\s+FROM|SELECT\s+(?:\d+|NULL|TRUE|FALSE)|INSERT\s+INTO|UPDATE\s+.+?\s+SET|(?:GRANT|REVOKE)\s+.+?\s+ON|COPY\s+.+?\s+(?:TO|FROM))\b/;
+const ddlLike = /\b(?:create|alter|drop|truncate)\s+(?:table|view|database|schema|role|index|extension)\b/i;
 
-function plainText(max: number) {
+function plainText(max: number, multiline = false) {
   return z.string().max(max).trim().min(1).refine((value) => {
     const normalized = value.normalize("NFKC");
-    return plainCharacters.test(normalized) && !urlLike.test(normalized) && !scriptLike.test(normalized) && !sqlLike.test(normalized);
+    return (multiline ? multilineCharacters : plainCharacters).test(normalized) && !urlLike.test(normalized)
+      && !scriptLike.test(normalized) && !sqlLike.test(normalized) && !ddlLike.test(normalized);
   }, "Expected plain display text");
 }
 
@@ -42,8 +48,8 @@ const block = z.discriminatedUnion("kind", [
   z.strictObject({ id: stableId, kind: z.literal("recordTable"), label, source: recordSource, columns: z.array(column).min(1).max(maxColumns) }),
   z.strictObject({ id: stableId, kind: z.literal("recordList"), label, source: recordSource }),
   z.strictObject({ id: stableId, kind: z.literal("barChart"), label, source: taskPrioritySource, series: z.array(series).min(1).max(maxSeries) }),
-  z.strictObject({ id: stableId, kind: z.literal("text"), text: plainText(1_000) }),
-  z.strictObject({ id: stableId, kind: z.literal("emptyState"), text: plainText(240) }),
+  z.strictObject({ id: stableId, kind: z.literal("text"), text: plainText(1_000, true) }),
+  z.strictObject({ id: stableId, kind: z.literal("emptyState"), text: plainText(240, true) }),
 ]);
 
 const layout = z.discriminatedUnion("kind", [

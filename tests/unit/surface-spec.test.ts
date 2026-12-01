@@ -56,6 +56,21 @@ describe("surface specification v1", () => {
     expect(succeeds({ ...fixture, title: text })).toBe(false);
   });
 
+  it.each([
+    "Completion is 1.5 percent.", "Select 3 people from the list to call this week.", "Delete old drafts from your list first.",
+    "Update the team and set a date.", "Open tasks (mine)", "Q&A follow ups", "Tasks / week", "Return visits", "New people",
+  ])("accepts ordinary display text %s", (text) => {
+    expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "text", text }] })).toBe(true);
+    expect(succeeds({ ...fixture, title: text })).toBe(true);
+  });
+
+  it("allows line breaks in text and empty states but not in titles or labels", () => {
+    expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "text", text: "Line one.\nLine two." }] })).toBe(true);
+    expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "emptyState", text: "Nothing yet.\nCheck back later." }] })).toBe(true);
+    expect(succeeds({ ...fixture, title: "Line one.\nLine two." })).toBe(false);
+    expect(succeeds({ ...fixture, blocks: [{ ...fixture.blocks[0], label: "Line one.\nLine two." }] })).toBe(false);
+  });
+
   it("validates source keys, descriptor fields and the entire reference shape", () => {
     const table = fixture.blocks[1];
     if (table.kind !== "recordTable") throw new Error("Missing table fixture");
