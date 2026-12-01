@@ -296,6 +296,7 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     expect((await call(thread.GET, scope, revoked)).status).toBe(404);
     const next = await create(revoked, ministryA);
     expect((await submit(next, revoked, randomUUID(), "Synthetic text")).status).toBe(200);
+    expect((await fixture.admin.query("select count(*)::int as n from ai_submission_usage where owner_id = $1", [revoked.id])).rows[0].n).toBeGreaterThan(0);
     await expect(deleteMyAccount(db, revoked.id, revoked.signedInAt, { confirm: "DELETE" }, null))
       .resolves.toHaveProperty("reference");
     expect((await call(thread.GET, next, revoked)).status).toBe(401);
