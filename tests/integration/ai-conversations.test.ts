@@ -300,9 +300,10 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
       .resolves.toHaveProperty("reference");
     expect((await call(thread.GET, next, revoked)).status).toBe(401);
     expect(await counts(next.conversationId)).toEqual({ conversations: 0, messages: 0, parts: 0, runs: 0 });
+    expect((await fixture.admin.query("select count(*)::int as n from ai_submission_usage where owner_id = $1", [revoked.id])).rows[0].n).toBe(0);
   });
 
-  it("forces RLS for all four tables and restricts reads and writes even when calling PostgreSQL directly", async () => {
+  it("forces RLS for all five tables and restricts reads and writes even when calling PostgreSQL directly", async () => {
     const scope = await create(alex, ministryA);
     const receipt: Submission = await (await submit(scope, alex, randomUUID(), "Synthetic text")).json();
     const result = await fixture.admin.query(
