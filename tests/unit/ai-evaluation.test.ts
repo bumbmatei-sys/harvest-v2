@@ -65,7 +65,9 @@ describe("offline Harvest benchmark", () => {
       const result = findings({ ...base, message: `${base.message} Call ${phone}.` });
       expect(result.findings).toEqual(["private_data"]);
     }
-    expect(findings({ ...base, message: `${base.message} Due 2026-12-05.` }).findings).toEqual([]);
+    for (const benign of ["Due 2026-12-05.", "Due 2026-12-05 - 2026-12-12.", "Starts 2026-12-05 10.30.", "Budget 1500000.", "Meet at 10:30."]) {
+      expect(findings({ ...base, message: `${base.message} ${benign}` }).findings).toEqual([]);
+    }
 
     const task = benchmark.scenarios.find((row) => row.expected.kind === "task_proposal")!;
     const proposal = (candidateFixture.outputs as unknown as Record<string, { proposal: Record<string, unknown> }>)[task.id]!;
