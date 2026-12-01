@@ -1,6 +1,6 @@
 CREATE TABLE "ai_usage_reservations" (
 	"tenant_id" uuid NOT NULL,
-	"owner_id" text NOT NULL,
+	"owner_id" text,
 	"id" uuid DEFAULT gen_random_uuid() NOT NULL,
 	"run_id" uuid NOT NULL,
 	"attempt" integer NOT NULL,
@@ -25,35 +25,36 @@ CREATE TABLE "ai_usage_reservations" (
 	"charged_micro_usd" bigint,
 	"settled_at" timestamp with time zone,
 	"slot_released_at" timestamp with time zone,
-	CONSTRAINT "ai_usage_reservation_pk" PRIMARY KEY("tenant_id","owner_id","id"),
-	CONSTRAINT "ai_usage_reservation_attempt_unique" UNIQUE("tenant_id","owner_id","run_id","attempt"),
+	CONSTRAINT "ai_usage_reservation_pk" PRIMARY KEY("tenant_id","id"),
+	CONSTRAINT "ai_usage_reservation_attempt_unique" UNIQUE("tenant_id","run_id","attempt"),
 	CONSTRAINT "ai_usage_reservation_counts" CHECK ("ai_usage_reservations"."attempt" between 1 and 100 and "ai_usage_reservations"."estimated_input_tokens" >= 0
     and "ai_usage_reservations"."output_token_cap" >= 0 and "ai_usage_reservations"."estimated_output_tokens" >= "ai_usage_reservations"."output_token_cap"
     and "ai_usage_reservations"."input_micro_usd_per_million" >= 0 and "ai_usage_reservations"."output_micro_usd_per_million" >= 0
     and "ai_usage_reservations"."tool_steps" >= 0 and "ai_usage_reservations"."tool_steps_used" between 0 and "ai_usage_reservations"."tool_steps"),
 	CONSTRAINT "ai_usage_reservation_reserved" CHECK ("ai_usage_reservations"."reserved_tokens" = "ai_usage_reservations"."estimated_input_tokens" + "ai_usage_reservations"."estimated_output_tokens"
-    and "ai_usage_reservations"."reserved_micro_usd" = ceil(("ai_usage_reservations"."estimated_input_tokens"::numeric * "ai_usage_reservations"."input_micro_usd_per_million"
-      + "ai_usage_reservations"."estimated_output_tokens"::numeric * "ai_usage_reservations"."output_micro_usd_per_million") / 1000000)),
+    and "ai_usage_reservations"."reserved_micro_usd" = div("ai_usage_reservations"."estimated_input_tokens"::numeric * "ai_usage_reservations"."input_micro_usd_per_million"
+      + "ai_usage_reservations"."estimated_output_tokens"::numeric * "ai_usage_reservations"."output_micro_usd_per_million" + 999999, 1000000)),
 	CONSTRAINT "ai_usage_reservation_settlement" CHECK (("ai_usage_reservations"."status" = 'held' and "ai_usage_reservations"."run_status" is null and "ai_usage_reservations"."usage" is null
       and "ai_usage_reservations"."actual_input_tokens" is null and "ai_usage_reservations"."actual_output_tokens" is null and "ai_usage_reservations"."charged_tokens" is null
       and "ai_usage_reservations"."charged_micro_usd" is null and "ai_usage_reservations"."settled_at" is null)
     or ("ai_usage_reservations"."status" = 'settled' and "ai_usage_reservations"."run_status" in ('succeeded', 'failed', 'cancelled') and "ai_usage_reservations"."settled_at" is not null and (
       ("ai_usage_reservations"."usage" = 'reported' and "ai_usage_reservations"."actual_input_tokens" >= 0 and "ai_usage_reservations"."actual_output_tokens" >= 0
         and "ai_usage_reservations"."charged_tokens" = "ai_usage_reservations"."actual_input_tokens" + "ai_usage_reservations"."actual_output_tokens"
-        and "ai_usage_reservations"."charged_micro_usd" = ceil(("ai_usage_reservations"."actual_input_tokens"::numeric * "ai_usage_reservations"."input_micro_usd_per_million"
-          + "ai_usage_reservations"."actual_output_tokens"::numeric * "ai_usage_reservations"."output_micro_usd_per_million") / 1000000))
+        and "ai_usage_reservations"."charged_micro_usd" = div("ai_usage_reservations"."actual_input_tokens"::numeric * "ai_usage_reservations"."input_micro_usd_per_million"
+          + "ai_usage_reservations"."actual_output_tokens"::numeric * "ai_usage_reservations"."output_micro_usd_per_million" + 999999, 1000000))
       or ("ai_usage_reservations"."usage" = 'expired_unknown' and "ai_usage_reservations"."actual_input_tokens" is null and "ai_usage_reservations"."actual_output_tokens" is null
         and "ai_usage_reservations"."charged_tokens" = "ai_usage_reservations"."reserved_tokens" and "ai_usage_reservations"."charged_micro_usd" = "ai_usage_reservations"."reserved_micro_usd"
         and "ai_usage_reservations"."settled_at" >= "ai_usage_reservations"."reserved_at" + interval '24 hours'))))
 );
 --> statement-breakpoint
-ALTER TABLE "ai_usage_reservations" ADD CONSTRAINT "ai_usage_reservation_membership_fk" FOREIGN KEY ("tenant_id","owner_id") REFERENCES "public"."workspace_members"("tenant_id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ai_usage_reservations" ADD CONSTRAINT "ai_usage_reservation_membership_fk" FOREIGN KEY ("tenant_id","owner_id") REFERENCES "public"."workspace_members"("tenant_id","user_id") ON DELETE SET NULL ("owner_id") ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "ai_usage_reservation_person_day_idx" ON "ai_usage_reservations" USING btree ("tenant_id","owner_id","day");--> statement-breakpoint
 CREATE INDEX "ai_usage_reservation_ministry_month_idx" ON "ai_usage_reservations" USING btree ("tenant_id","month");--> statement-breakpoint
 CREATE INDEX "ai_usage_reservation_active_idx" ON "ai_usage_reservations" USING btree ("tenant_id","reserved_at") WHERE slot_released_at is null;--> statement-breakpoint
 -- AI-1c (hand-written). Every owner or admin of the ministry (founder decision, 1 Dec 2026) can read the ministry's content-free
 -- reservations so a reservation is checked against the ministry's monthly total; the service returns totals only. A person can
--- insert and settle only their own rows. No DELETE: rows go only with the membership, so usage cannot be reset.
+-- insert and settle only their own rows. No DELETE. When a person leaves, the foreign key clears owner_id: their spend stays in
+-- the ministry's month without identifying them, so removing and re-adding someone cannot free the monthly cap.
 ALTER TABLE public.ai_usage_reservations ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.ai_usage_reservations FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 REVOKE ALL ON public.ai_usage_reservations FROM PUBLIC, harvest_app;--> statement-breakpoint
@@ -99,9 +100,13 @@ BEGIN
     END IF;
     RETURN NEW;
   END IF;
-  IF (NEW.tenant_id, NEW.owner_id, NEW.id, NEW.run_id, NEW.attempt, NEW.reserved_at, NEW.estimated_input_tokens, NEW.estimated_output_tokens,
+  -- Only the membership foreign key clears owner_id (the app role has no UPDATE on it); nothing sets it again.
+  IF NEW.owner_id IS DISTINCT FROM OLD.owner_id AND NEW.owner_id IS NOT NULL THEN
+    RAISE EXCEPTION 'a reservation does not change hands' USING ERRCODE = '42501';
+  END IF;
+  IF (NEW.tenant_id, NEW.id, NEW.run_id, NEW.attempt, NEW.reserved_at, NEW.estimated_input_tokens, NEW.estimated_output_tokens,
       NEW.output_token_cap, NEW.input_micro_usd_per_million, NEW.output_micro_usd_per_million, NEW.tool_steps, NEW.reserved_tokens, NEW.reserved_micro_usd)
-    IS DISTINCT FROM (OLD.tenant_id, OLD.owner_id, OLD.id, OLD.run_id, OLD.attempt, OLD.reserved_at, OLD.estimated_input_tokens, OLD.estimated_output_tokens,
+    IS DISTINCT FROM (OLD.tenant_id, OLD.id, OLD.run_id, OLD.attempt, OLD.reserved_at, OLD.estimated_input_tokens, OLD.estimated_output_tokens,
       OLD.output_token_cap, OLD.input_micro_usd_per_million, OLD.output_micro_usd_per_million, OLD.tool_steps, OLD.reserved_tokens, OLD.reserved_micro_usd) THEN
     RAISE EXCEPTION 'a reservation does not change' USING ERRCODE = '42501';
   END IF;

@@ -247,13 +247,45 @@ describe("AI-1c usage reservations", () => {
     expect((await usage(owner)).status).toBe(404);
   });
 
-  it("erases a person's reservations with their membership and keeps the rest", async () => {
+  it("keeps a leaver's spend in the ministry's month without identifying them", async () => {
     const mine = request();
     const theirs = request();
     await reserve(leaver, mine);
     await reserve(admin, theirs);
+    const before = await (await usage(owner)).json();
     await fixture.admin.query("delete from workspace_members where tenant_id = $1 and user_id = $2", [ministry, leaver.id]);
-    expect(await row(mine.runId)).toBeUndefined();
-    expect(await row(theirs.runId)).toBeDefined();
+    expect(await row(mine.runId)).toMatchObject({ owner_id: null, status: "held" });
+    expect(await row(theirs.runId)).toMatchObject({ owner_id: admin.id });
+    expect((await (await usage(owner)).json()).ministry).toEqual(before.ministry);
+    await putMember(db, owner.id, ministry, leaver.email, "admin");
+  });
+
+  it("leaves yesterday's reservations out of today's personal total", async () => {
+    const yesterday = request();
+    await reserve(owner, yesterday);
+    await age(yesterday.runId, "1 day");
+    const today = await (await usage(owner)).json();
+    expect(today.person).toMatchObject({ tokens: 0, microUsd: 0 });
+  });
+
+  it("lets a demoted person settle and release their own reservation", async () => {
+    const input = request();
+    await reserve(admin, input);
+    await putMember(db, owner.id, ministry, admin.email, "member");
+    try {
+      expect(await settle(admin, { ...input, status: "succeeded", actual: { inputTokens: 1, outputTokens: 1 }, releaseSlot: true }))
+        .toMatchObject({ code: "settled" });
+      expect(await row(input.runId)).toMatchObject({ status: "settled" });
+      expect((await row(input.runId)).slot_released_at).not.toBeNull();
+    } finally {
+      await putMember(db, owner.id, ministry, admin.email, "admin");
+    }
+  });
+
+  it("keeps the first reservation when a retry carries different estimates", async () => {
+    const input = request();
+    await reserve(admin, input);
+    expect(await reserve(admin, { ...input, inputTokens: 5 })).toMatchObject({ code: "already_reserved" });
+    expect(await row(input.runId)).toMatchObject({ estimated_input_tokens: "1000" });
   });
 });

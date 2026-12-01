@@ -13,7 +13,9 @@ import { withAssistantMember } from "./conversations";
  * - Totals are sums over content-free reservation rows (reserved while held, charged once settled). There is no counter to reset.
  * - Every reservation and settlement in a ministry serializes on one transaction-scoped advisory lock, so concurrent runs cannot
  *   both pass a cap. The database clock supplies every time; callers never pass one.
- * - A run attempt reserves once: a retry with the same run and attempt returns the existing reservation and counts nothing again.
+ * - A run attempt reserves once: a retry with the same run and attempt returns the existing reservation and counts nothing again,
+ *   even if it carries different estimates (the first reservation stands).
+ * - Lock order: the ministry lock first, then a reservation row. Callers take their conversation and run locks before calling.
  * - A slot that is never released stops counting after ASSISTANT_SLOT_MINUTES, so a crashed run cannot block the ministry.
  */
 export const ASSISTANT_SLOT_MINUTES = 15;
@@ -53,17 +55,19 @@ async function windowTotals(tx: Transaction, { tenantId, ownerId }: UsageScope) 
   const { rows: [person] } = await tx.execute<{ tokens: string; micro_usd: string }>(sql`
     select ${spent("tokens")} as tokens, ${spent("micro_usd")} as micro_usd from ${aiUsageReservations}
     where tenant_id = ${tenantId} and owner_id = ${ownerId} and day = (timezone('UTC', now()))::date`);
-  const { rows: [ministry] } = await tx.execute<{ tokens: string; micro_usd: string; active: string }>(sql`
-    select ${spent("tokens")} as tokens, ${spent("micro_usd")} as micro_usd,
-      (count(*) filter (where slot_released_at is null
-        and reserved_at > now() - ${ASSISTANT_SLOT_MINUTES} * interval '1 minute'))::text as active
-    from ${aiUsageReservations}
+  const { rows: [ministry] } = await tx.execute<{ tokens: string; micro_usd: string }>(sql`
+    select ${spent("tokens")} as tokens, ${spent("micro_usd")} as micro_usd from ${aiUsageReservations}
     where tenant_id = ${tenantId} and month = (date_trunc('month', timezone('UTC', now())))::date`);
+  // Not limited to this month: runs reserved just before a month boundary still hold their slots after it.
+  const { rows: [slots] } = await tx.execute<{ active: string }>(sql`
+    select count(*)::text as active from ${aiUsageReservations}
+    where tenant_id = ${tenantId} and slot_released_at is null
+      and reserved_at > now() - ${ASSISTANT_SLOT_MINUTES} * interval '1 minute'`);
   return {
     now: clock.now, day: clock.day, month: clock.month,
     person: { tokens: Number(person.tokens), microUsd: Number(person.micro_usd) },
     ministry: { tokens: Number(ministry.tokens), microUsd: Number(ministry.micro_usd) },
-    activeRuns: Number(ministry.active),
+    activeRuns: Number(slots.active),
   };
 }
 
@@ -114,7 +118,9 @@ const reservationFields = {
   toolStepsUsed: aiUsageReservations.toolStepsUsed, outputTokenCap: aiUsageReservations.outputTokenCap,
   estimatedInputTokens: aiUsageReservations.estimatedInputTokens, estimatedOutputTokens: aiUsageReservations.estimatedOutputTokens,
   inputPrice: aiUsageReservations.inputMicroUsdPerMillion, outputPrice: aiUsageReservations.outputMicroUsdPerMillion,
-  reservedAt: sql<string>`to_char(${aiUsageReservations.reservedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  // Rounded up to the millisecond, so the library's millisecond comparison never declares unknown usage expired before the
+  // database's exact 24-hour check would accept it.
+  reservedAt: sql<string>`to_char(date_trunc('milliseconds', ${aiUsageReservations.reservedAt} + interval '999 microseconds') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
 };
 type ReservationRow = {
   id: string; status: string; toolSteps: number; toolStepsUsed: number; outputTokenCap: number; estimatedInputTokens: number;
@@ -137,6 +143,7 @@ async function lockReservation(tx: Transaction, scope: UsageScope, attempt: Usag
 
 /** Takes the next tool step against the reservation's accepted allowance, one step at a time. */
 export async function allocateAssistantToolStep(tx: Transaction, scope: UsageScope, attempt: UsageAttempt) {
+  await ministryLock(tx, scope.tenantId);
   const row = await lockReservation(tx, scope, attempt);
   if (!row || row.status !== "held") return { code: "tool_step_limit_reached" as const };
   const outcome = evaluateAiToolStep({ reservation: libraryReservation(row), completed: row.toolStepsUsed });
@@ -183,6 +190,7 @@ async function releaseSlot(tx: Transaction, scope: UsageScope, attempt: UsageAtt
 
 /** A terminal run frees its concurrency slot even while its usage is still pending. Idempotent. */
 export async function releaseAssistantSlot(tx: Transaction, scope: UsageScope, attempt: UsageAttempt) {
+  await ministryLock(tx, scope.tenantId);
   await releaseSlot(tx, scope, attempt);
 }
 
