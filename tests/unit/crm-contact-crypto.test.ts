@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sourceFiles } from "../../scripts/source-guards";
 import {
   crmContactKeyVersion, identifierBinding, identifierHashes, lookupHashFormat, lookupHashes, normalizeIdentifier,
-  openIdentifierEnvelope, rewrapIdentifier, sealIdentifier, searchHashes, searchPart,
+  openIdentifierEnvelope, rewrapIdentifier, sealIdentifier, searchHashes, searchPart, sqlLookupKeys,
 } from "../../src/server/crm-contact-crypto";
 import { CRM_DECRYPT_ACTION, openIdentifiers } from "../../src/server/crm-contact-decrypt";
 import { readWorkerSettings } from "../../src/server/worker-settings";
@@ -14,7 +14,8 @@ const both = { CRM_CONTACT_KEK_V1: k1, CRM_CONTACT_KEK_V2: k2, CRM_LOOKUP_KEY_V1
 const currentLookupHash = async (t: string, kind: "email" | "phone" | "social", value: string, env = v1) => (await identifierHashes(t, kind, value, env)).lookupHash;
 const tenant = "00000000-0000-4000-8000-000000000001", other = "00000000-0000-4000-8000-000000000002";
 const rowId = "00000000-0000-4000-8000-0000000000aa";
-const binding = identifierBinding(tenant, rowId, "email");
+const binding = identifierBinding(rowId, "email");
+const otherRow = "00000000-0000-4000-8000-0000000000bb";
 
 describe("CRM contact-detail envelopes", () => {
   it("seals and opens a value bound to its ministry, row and kind", async () => {
@@ -25,8 +26,8 @@ describe("CRM contact-detail envelopes", () => {
   });
   it("refuses another binding, a tampered value and a missing key", async () => {
     const envelope = await sealIdentifier("+40 700 000 000", binding, v1);
-    await expect(openIdentifierEnvelope(envelope, identifierBinding(other, rowId, "email"), v1)).rejects.toThrow();
-    await expect(openIdentifierEnvelope({ ...envelope, binding: identifierBinding(tenant, rowId, "phone") }, identifierBinding(tenant, rowId, "phone"), v1)).rejects.toThrow();
+    await expect(openIdentifierEnvelope(envelope, identifierBinding(otherRow, "email"), v1)).rejects.toThrow();
+    await expect(openIdentifierEnvelope({ ...envelope, binding: identifierBinding(rowId, "phone") }, identifierBinding(rowId, "phone"), v1)).rejects.toThrow();
     const flipped = Buffer.from(envelope.ciphertext, "base64"); flipped[0] ^= 1;
     await expect(openIdentifierEnvelope({ ...envelope, ciphertext: flipped.toString("base64") }, binding, v1)).rejects.toThrow();
     await expect(openIdentifierEnvelope(envelope, binding, { CRM_CONTACT_KEK_V2: k2, CRM_LOOKUP_KEY_V1: l1 })).rejects.toThrow("CRM_CONTACT_KEY_UNAVAILABLE");
@@ -91,6 +92,20 @@ describe("CRM lookup hashes", () => {
     expect((await identifierHashes(tenant, "social", "harvest", v1)).searchHash).toBeNull();
     await expect(searchHashes(tenant, "phone", "123", v1)).rejects.toThrow("CRM_CONTACT_SEARCH_INVALID");
     await expect(searchHashes(tenant, "email", "example", v1)).rejects.toThrow("CRM_CONTACT_SEARCH_INVALID");
+  });
+});
+
+describe("database fingerprint keys", () => {
+  it("hand the database derived keys only, current version first", async () => {
+    const keys = JSON.parse(await sqlLookupKeys(both)) as Record<string, [string, string][]>;
+    expect(Object.keys(keys)).toEqual(["lookup", "domain", "last4"]);
+    expect(keys.lookup.map(([version]) => version)).toEqual(["v2", "v1"]);
+    const all = Object.values(keys).flat().map(([, hex]) => hex);
+    expect(new Set(all).size).toBe(6);
+    for (const secret of [k1, k2, l1, l2]) expect(all).not.toContain(secret);
+    const { createHmac } = await import("node:crypto");
+    const expected = createHmac("sha256", Buffer.from(keys.lookup[1][1], "hex")).update(`${tenant}:email:ana@example.org`).digest("hex");
+    expect(await currentLookupHash(tenant, "email", "ana@example.org")).toBe(`v1:${expected}`);
   });
 });
 

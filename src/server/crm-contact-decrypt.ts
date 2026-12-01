@@ -29,6 +29,6 @@ export async function openIdentifiers<T extends SealedIdentifier>(
     metadata: { purpose, count: String(rows.length) },
   });
   return Promise.all(rows.map(async ({ valueEnvelope, ...row }) => ({
-    ...row, value: await openIdentifierEnvelope(valueEnvelope, identifierBinding(row.tenantId, row.id, row.kind), env),
+    ...row, value: await openIdentifierEnvelope(valueEnvelope, identifierBinding(row.id, row.kind), env),
   })));
 }

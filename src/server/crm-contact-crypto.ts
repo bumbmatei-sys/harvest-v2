@@ -48,9 +48,13 @@ export function normalizeIdentifier(kind: IdentifierKind, value: string) {
   return trimmed.replace(/[\s().-]/g, "").replace(/^00/, "+");
 }
 
-/** Binds an envelope to its ministry, its identifier row and its kind. A copied envelope cannot be opened under another row. */
-export function identifierBinding(tenantId: string, identifierId: string, kind: IdentifierKind) {
-  return `crm-identifier:${uuid.parse(tenantId)}:${uuid.parse(identifierId)}:${z.enum(identifierKinds).parse(kind)}`;
+/**
+ * Binds an envelope to its identifier row (a random id the application chooses before sealing) and its kind, so a copied
+ * envelope cannot be opened under another row. The ministry is not part of the binding: public sign-up paths seal before the
+ * database has resolved the ministry. The audited opener still refuses rows from another ministry.
+ */
+export function identifierBinding(identifierId: string, kind: IdentifierKind) {
+  return `crm-identifier:${uuid.parse(identifierId)}:${z.enum(identifierKinds).parse(kind)}`;
 }
 
 type Family = "CRM_CONTACT_KEK" | "CRM_LOOKUP_KEY";
@@ -101,9 +105,17 @@ async function wrappingKey(config: KeyConfig, version: CrmKeyVersion) {
   return crypto.subtle.deriveKey(hkdf(`crm-identifier-wrap:${version}`), await baseKey(config.sealing, version),
     { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]);
 }
+async function baseBits(config: FamilyConfig, version: CrmKeyVersion) {
+  const secret = config.keys[version];
+  if (!secret) throw new Error("CRM_CONTACT_KEY_UNAVAILABLE");
+  return crypto.subtle.importKey("raw", Uint8Array.from(Buffer.from(secret, "hex")), "HKDF", false, ["deriveBits"]);
+}
+/** The derived HMAC key bytes for one use and version. The root fingerprint key never leaves this module. */
+async function lookupKeyBytes(config: KeyConfig, version: CrmKeyVersion, use: Fingerprint) {
+  return new Uint8Array(await crypto.subtle.deriveBits(hkdf(`crm-identifier-${use}:${version}`), await baseBits(config.lookup, version), 256));
+}
 async function lookupKey(config: KeyConfig, version: CrmKeyVersion, use: Fingerprint) {
-  return crypto.subtle.deriveKey(hkdf(`crm-identifier-${use}:${version}`), await baseKey(config.lookup, version),
-    { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+  return crypto.subtle.importKey("raw", await lookupKeyBytes(config, version, use), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 const dataParameters = (binding: string, iv: Uint8Array<ArrayBuffer>) =>
   ({ name: "AES-GCM", iv, additionalData: text.encode(JSON.stringify(["crm-identifier-data", binding])) });
@@ -158,7 +170,8 @@ export async function rewrapIdentifier(value: unknown, env?: CrmKeyEnvironment):
 type Fingerprint = "lookup" | "domain" | "last4";
 export const fingerprintFormat = lookupHashFormat;
 async function hashUnder(config: KeyConfig, version: CrmKeyVersion, use: Fingerprint, tenantId: string, kind: IdentifierKind, input: string) {
-  const mac = await crypto.subtle.sign("HMAC", await lookupKey(config, version, use), text.encode(JSON.stringify([uuid.parse(tenantId), kind, input])));
+  // Same input as public.crm_identifier_hashes in SQL: "<ministry id>:<kind>:<value>" (the id and kind contain no colon).
+  const mac = await crypto.subtle.sign("HMAC", await lookupKey(config, version, use), text.encode(`${uuid.parse(tenantId)}:${kind}:${input}`));
   return `${version}:${Buffer.from(mac).toString("hex")}`;
 }
 const versionOrder = (config: KeyConfig) => [config.lookup.current, ...versions.filter((version) => version !== config.lookup.current && config.lookup.keys[version])];
@@ -191,4 +204,16 @@ export async function searchHashes(tenantId: string, kind: "email" | "phone", pa
   if (kind === "phone" && input.length !== 4) throw new Error("CRM_CONTACT_SEARCH_INVALID");
   if (kind === "email" && !/^[^@\s]+\.[^@\s]+$/.test(input)) throw new Error("CRM_CONTACT_SEARCH_INVALID");
   return Promise.all(versionOrder(config).map((version) => hashUnder(config, version, partUse(kind), tenantId, kind, input)));
+}
+
+/**
+ * The derived fingerprint keys (never the root key or an encryption key) for the database's own lookups, as the
+ * transaction-local setting app.crm_lookup_keys (same pattern as the newsletter suppression keys). Current version first.
+ */
+export async function sqlLookupKeys(env?: CrmKeyEnvironment) {
+  const config = requiredKeys(env);
+  const uses: Fingerprint[] = ["lookup", "domain", "last4"];
+  const entries = await Promise.all(uses.map(async (use) => [use, await Promise.all(versionOrder(config).map(async (version) =>
+    [version, Buffer.from(await lookupKeyBytes(config, version, use)).toString("hex")]))] as const));
+  return JSON.stringify(Object.fromEntries(entries));
 }
