@@ -75,7 +75,7 @@ describe("CRM lookup hashes", () => {
   it("normalize the same way for storage and lookups", () => {
     expect(normalizeIdentifier("email", " Ana@Example.ORG ")).toBe("ana@example.org");
     expect(normalizeIdentifier("social", "@Harvest")).toBe("harvest");
-    expect(normalizeIdentifier("phone", " (0040) 700-000.000 ")).toBe("+40700000000");
+    expect(normalizeIdentifier("phone", " +40 (700) 000-000.000 ")).toBe("+40700000000000");
     expect(normalizeIdentifier("phone", "+40 700 000 000")).toBe("+40700000000");
   });
   it("store partial-search fingerprints for the email domain and the last four phone digits only", async () => {

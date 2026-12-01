@@ -43,9 +43,9 @@ export const lookupHashFormat = /^v[12]:[a-f0-9]{64}$/;
 export function normalizeIdentifier(kind: IdentifierKind, value: string) {
   const trimmed = value.trim();
   if (kind === "email") return trimmed.toLowerCase();
-  if (kind === "social") return trimmed.replace(/^@/, "").toLowerCase();
-  // E.164 as the CRM input stores it: separators removed, an international 00 prefix becomes +.
-  return trimmed.replace(/[\s().-]/g, "").replace(/^00/, "+");
+  if (kind === "social") return trimmed.replace(/^@+/, "").toLowerCase();
+  // E.164 as the CRM input stores it: separators removed, no country guessed. Same rule as public.crm_identifier_normalize.
+  return trimmed.replace(/[\s().-]/g, "");
 }
 
 /**
