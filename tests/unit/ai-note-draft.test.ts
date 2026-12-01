@@ -95,7 +95,7 @@ describe("private AI note drafts", () => {
     expect(validateNoteDraft(withText(String.fromCharCode(0xdc00), ""))).toBeNull();
   });
 
-  it.each(["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<!-- comment -->", "</script>"])(
+  it.each(["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<!-- comment -->", "</script>", "<svg/onload=alert(1)>", "<a/href=x>", "<br/>"])(
     "rejects raw markup in a model proposal %s", (value) => {
       expect(validateNoteDraftProposal({ changes: [{ field: "content", value }] })).toBeNull();
     },
