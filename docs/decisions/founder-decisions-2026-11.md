@@ -233,3 +233,12 @@ Source: a line-by-line walkthrough of the policy pack checklist in the coordinat
 ## Ads consent wording (27 November 2026)
 
 The founder approved items 1 to 5 under “Draft wording” in the CRM leads, audiences and conversions acceptance record. The approval covers the lead form, newsletter and follow-up questions, advertising notice and withdrawal confirmation. Audience uploads remain hard-disabled pending separate activation approval. [Approved wording](../acceptance/ads-server.md#crm-leads-audiences-and-conversions-migration-0104-decisions-limits-and-draft-wording)
+
+## Staff-recorded consent (1 December 2026)
+
+Source: the coordinating Claude session asked the founder on 1 Dec 2026 (22:58 Berlin): "does your 'Ok' mean staff may record consent on someone's behalf, for example at a paper sign-up?" The founder answered "Yes to both" (22:58 Berlin; the other half of that answer is about CRM retention and is recorded separately).
+
+- **Decision:** ministry staff may record a person's consent on that person's behalf when the person gives it to them directly, for example in person, by phone or on a paper sign-up form.
+- **How PR #357 implements it:** the grant stays the person's own choice and is stored as theirs (`actor_kind = 'subject'`). Staff record only the evidence: the method (`in_person` or `phone`), the version of the notice read to the person, which staff member recorded it, and the server time. Only Connect owners and admins of the campaign's ministry can record it, only for that campaign's source. Staff still never record a grant as their own act; they may record a withdrawal for the person, as before.
+- **Not covered yet:** a paper method of its own, campaign-issued devices, offline queues and paper hand-off guidance are later work (`docs/acceptance/connect-staff-intake.md`).
+- **Nothing activates:** the feature stays behind the existing production hard-off for Connect intake and accepts reserved synthetic contact details only. This decision approves no deployment, production migration or real data collection.
