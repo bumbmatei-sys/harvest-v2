@@ -49,7 +49,7 @@ describe("surface specification v1", () => {
     "return globalThis.fetch('https://example.invalid')", "import Widget from Widget",
     "SELECT name FROM contacts", "SELECT 1", "DROP TABLE contacts", "COPY contacts TO PROGRAM 'id'",
     "new Widget", "javascript:alert", "https://example.invalid", "www.example.invalid", "example.invalid",
-    "mailto:test", "custom:external",
+    "mailto:test", "custom:external", "192.168.1.1/admin", "Dr.Smith", "contact@example",
     "hidden\u202Etext",
   ])("rejects unsafe display content %s", (text) => {
     expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "text", text }] })).toBe(false);
@@ -59,6 +59,7 @@ describe("surface specification v1", () => {
   it.each([
     "Completion is 1.5 percent.", "Select 3 people from the list to call this week.", "Delete old drafts from your list first.",
     "Update the team and set a date.", "Open tasks (mine)", "Q&A follow ups", "Tasks / week", "Return visits", "New people",
+    "Starts at 10 a.m.", "Groups, e.g. youth", "Two items; one left",
   ])("accepts ordinary display text %s", (text) => {
     expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "text", text }] })).toBe(true);
     expect(succeeds({ ...fixture, title: text })).toBe(true);

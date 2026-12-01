@@ -6,21 +6,24 @@ const maxColumns = 8;
 const maxSeries = 2;
 
 const stableId = z.string().max(48).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
-const plainCharacters = /^[\p{L}\p{M}\p{N} .,!?:"'’–—%()&/+#-]+$/u;
-const multilineCharacters = /^[\p{L}\p{M}\p{N} .,!?:"'’–—%()&/+#\n-]+$/u;
-// Letter-dot-letter and number-dot-letter look like hosts; number-dot-number is ordinary decimal text.
-const urlLike = /\b[a-z][a-z0-9+.-]*:[^\s]|\p{L}\.[\p{L}\p{N}]|\p{N}\.\p{L}/iu;
+const plainCharacters = /^[\p{L}\p{M}\p{N} .,;!?:"'’–—%()&/+#-]+$/u;
+const multilineCharacters = /^[\p{L}\p{M}\p{N} .,;!?:"'’–—%()&/+#\n-]+$/u;
+// Host-shaped text (a letter, a dot, then two or more letters or digits; a number, a dot, then a letter;
+// or a dotted IP address) is rejected. Decimals and abbreviations such as "1.5", "e.g." and "10 a.m." are not.
+const urlLike = /\b[a-z][a-z0-9+.-]*:[^\s]|\p{L}\.[\p{L}\p{N}]{2,}|\p{N}\.\p{L}|\d+\.\d+\.\d+\.\d+/iu;
 const scriptLike = /\b(?:import\s+.+\s+from|export\s+(?:default|const|function))\b|^(?:const|let|var|throw|debugger|await|new|return)\b/;
 // Statement keywords count only in the upper-case form SQL is usually written in, so ordinary
 // sentences such as "Select 3 people from the list" stay valid. Schema keywords match in any case.
 const sqlLike = /\b(?:(?:SELECT|DELETE)\s+.+?\s+FROM|SELECT\s+(?:\d+|NULL|TRUE|FALSE)|INSERT\s+INTO|UPDATE\s+.+?\s+SET|(?:GRANT|REVOKE)\s+.+?\s+ON|COPY\s+.+?\s+(?:TO|FROM))\b/;
+// HTML character references are not plain text, even though ; and & are allowed separately.
+const entityLike = /&(?:[a-z][a-z0-9]*|#\d+|#x[0-9a-f]+);/i;
 const ddlLike = /\b(?:create|alter|drop|truncate)\s+(?:table|view|database|schema|role|index|extension)\b/i;
 
 function plainText(max: number, multiline = false) {
   return z.string().max(max).trim().min(1).refine((value) => {
     const normalized = value.normalize("NFKC");
     return (multiline ? multilineCharacters : plainCharacters).test(normalized) && !urlLike.test(normalized)
-      && !scriptLike.test(normalized) && !sqlLike.test(normalized) && !ddlLike.test(normalized);
+      && !scriptLike.test(normalized) && !sqlLike.test(normalized) && !ddlLike.test(normalized) && !entityLike.test(normalized);
   }, "Expected plain display text");
 }
 
