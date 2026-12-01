@@ -10,8 +10,8 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity, getCommunity, listCategories, publishCommunity, updateCommunity } from "../../src/server/communities";
 import { enterCommunity, getPublicCommunity, listDiscover } from "../../src/server/community-joining";
 import { deleteComment, deletePost, forumContext, getPost, listPosts, moderate, saveComment, savePost, toggleLike } from "../../src/server/community-forum";
-import { reportContent } from "../../src/server/community-moderation";
-import { listNotifications } from "../../src/server/community-notifications";
+import { decideHeld, reportContent } from "../../src/server/community-moderation";
+import { listNotifications, unreadCount } from "../../src/server/community-notifications";
 import { deleteChatMessage, saveChatChannel } from "../../src/server/community-chat";
 import { dmChangeMessage, dmStart } from "../../src/server/community-dm";
 import { randomUUID } from "node:crypto";
@@ -563,5 +563,24 @@ describe("reads added after this pull request was written (Discover recommendati
     expect(await status(saveComment(f.db, "t-two", slug, post.id!, { body: "New reply" }))).toBe(200);
     await hide("comment", reply.id!, false);
     expect(await toggleLike(f.db, "t-two", slug, { targetType: "comment", targetId: reply.id })).toEqual({ liked: true });
+    // The badge counts the announcement only while the post is visible, like the list (hosts still read the hidden post itself).
+    const badge = () => unreadCount(f.db, "t-host", slug);
+    const shown = await badge();
+    await hide("post", post.id!, true);
+    expect(await badge()).toBe(shown - 1);
+    await hide("post", post.id!, false);
+    expect(await badge()).toBe(shown);
+  });
+
+  it("notifies nobody when a host approves a held reply under a hidden post", async () => {
+    const post = await savePost(f.db, "t-one", slug, { categoryId: general, title: "Held under hidden", body: body("Soon hidden") });
+    await f.admin.query("update communities set banned_words = ARRAY['casino'] where id = $1", [club]);
+    const held = await saveComment(f.db, "t-two", slug, post.id!, { body: "casino tonight?" });
+    await f.admin.query("update communities set banned_words = '{}' where id = $1", [club]);
+    expect(await submitContentHarvestReport(f.db, "t-host", slug, { targetType: "post", targetId: post.id, reason: "spam" })).toBe("ok");
+    await hide("post", post.id!, true);
+    await decideHeld(f.db, "t-host", slug, { targetType: "comment", id: held.id, decision: "approve" });
+    expect((await f.admin.query("select count(*)::int n from community_notifications where target_id = $1 and kind in ('reply', 'thread_reply')", [held.id])).rows[0].n).toBe(0);
+    await hide("post", post.id!, false);
   });
 });
