@@ -16,8 +16,9 @@ const scriptLike = /\b(?:import\s+.+\s+from|export\s+(?:default|const|function))
 // sentences such as "Select 3 people from the list" stay valid. Schema keywords match in any case.
 const sqlLike = /\b(?:(?:SELECT|DELETE)\s+.+?\s+FROM|SELECT\s+(?:\d+|NULL|TRUE|FALSE)|INSERT\s+INTO|UPDATE\s+.+?\s+SET|(?:GRANT|REVOKE)\s+.+?\s+ON|COPY\s+.+?\s+(?:TO|FROM))\b/;
 // HTML character references are not plain text, even though ; and & are allowed separately.
-// Browsers also decode numeric and common named references without the semicolon; "Q&A" stays valid.
-const entityLike = /&#|&(?:[a-z][a-z0-9]*;|(?:lt|gt|amp|quot|apos|nbsp)(?![a-z]))/i;
+// Browsers also decode numeric and common named references without the semicolon, even before a letter
+// ("&ltb" becomes "<b"). "Q&A" and "R&D" stay valid.
+const entityLike = /&#|&(?:[a-z][a-z0-9]*;|lt|gt|amp|quot|apos|nbsp)/i;
 const ddlLike = /\b(?:create|alter|drop|truncate)\s+(?:table|view|database|schema|role|index|extension)\b/i;
 
 function plainText(max: number, multiline = false) {
