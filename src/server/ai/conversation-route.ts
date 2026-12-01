@@ -8,6 +8,7 @@ import { assistantFeatures } from "./config";
 
 const headers = { "Cache-Control": "private, no-store" };
 const maxJsonBytes = 64 * 1024;
+class PayloadTooLarge extends Error {}
 
 async function readJson(request: Request): Promise<unknown> {
   const invalid = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -27,11 +28,11 @@ async function readJson(request: Request): Promise<unknown> {
         return JSON.parse(text + decoder.decode());
       }
       size += chunk.value.byteLength;
-      if (size > maxJsonBytes) throw new AccessError(413, message("Errors.checkTheSuppliedDetails"));
+      if (size > maxJsonBytes) throw new PayloadTooLarge();
       text += decoder.decode(chunk.value, { stream: true });
     }
   } catch (error) {
-    if (error instanceof AccessError) throw error;
+    if (error instanceof PayloadTooLarge) throw error;
     throw invalid();
   } finally {
     if (!ended) void input.cancel().catch(() => undefined);
@@ -52,6 +53,9 @@ export function conversationRoute<P>(run: (args: {
       const result = await run({ db: getDb(), actor, params, request, body });
       return Response.json(result, { headers });
     } catch (error) {
+      if (error instanceof PayloadTooLarge) {
+        return Response.json({ error: message("Errors.checkTheSuppliedDetails") }, { status: 413, headers });
+      }
       // The shared response mapper emits generic reasons and never logs database bindings or request bodies.
       const response = errorResponse(error);
       response.headers.set("Cache-Control", headers["Cache-Control"]);
