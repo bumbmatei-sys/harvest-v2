@@ -6,6 +6,8 @@ The server-only `model-safe-crm.ts` profile accepts five strict CRM-08 inputs an
 - Organizations return a typed record reference and a display name when permitted. The profile does not expose linked people through Organization reads, including for viewers who lack People access.
 - Tasks return a typed record reference, status, priority and due time. Assignment always comes from the authenticated actor. Titles, bodies, linked records and assignee details stay out of the result.
 - Searches match display names only. Contact identifiers, Organization domains and related Organization names do not affect counts or which People match.
+- A name the label policy hides has no effect on search results, counts, pages or order: the search reads at most 500 name matches in list order, removes hidden names, then counts and pages in memory. More than 500 raw matches returns a neutral "use a more specific search" error instead of a partial result.
+- `describeModelSafeCrmTools` is the model-facing registry. Its descriptions, input schemas and permission filter match `readModelSafeCrm`, which is the only dispatcher. The legacy CRM-08 `describeCrmTools`/`executeCrmTool` keep their existing callers and must not be offered to a model.
 
 The record reference is canonical within the authorized ministry and consists of the resource kind and record ID. A later trusted caller can resolve it to the existing Harvest record using the active ministry. If an absolute address is needed, use `src/lib/site-address.ts`. Recheck access on dereference. The profile carries no route, origin or authorization token.
 

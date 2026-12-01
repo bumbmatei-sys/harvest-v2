@@ -35,7 +35,7 @@ export type ListRow = typeof contacts.$inferSelect & {
   extra?: Record<string, unknown>;
 };
 /** A lens over the same People list: extra predicate and extra columns, never a second query path. */
-export type ListExtension = { where?: (tx: Transaction, tenantId: string) => Promise<SQL | undefined>; columns?: (tenantId: string) => Record<string, SQL>; searchByNameOnly?: boolean };
+export type ListExtension = { where?: (tx: Transaction, tenantId: string) => Promise<SQL | undefined>; columns?: (tenantId: string) => Record<string, SQL> };
 
 /**
  * People list. The URL-style parameters are parsed, then validated against the
@@ -58,7 +58,7 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
       if (locked) return { rows: [] as ListRow[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
-    const { where: baseWhere, order } = peopleQuery(tx, tenantId, state, definitions, sourceAccess, extension.searchByNameOnly);
+    const { where: baseWhere, order } = peopleQuery(tx, tenantId, state, definitions, sourceAccess);
     const lens = await extension.where?.(tx, tenantId), where = lens ? and(baseWhere, lens) : baseWhere;
     const extraColumns = extension.columns?.(tenantId) ?? {}, extraKeys = Object.keys(extraColumns);
     const [{ total }] = await tx.select({ total: count() }).from(contacts).where(where);
@@ -79,6 +79,29 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     const filterNames = await relatedFilterNames(tx, tenantId, "person", state.filters, definitions);
     const listRows: ListRow[] = rows.map(({ ...row }) => ({ ...(extraKeys.length ? { extra: Object.fromEntries(extraKeys.map((key) => [key, (row as Record<string, unknown>)[key]])) } : {}), ...row, identifiers: identifiers.filter((item) => item.contactId === row.id), companies: links.filter((link) => link.contactId === row.id), custom: values.get(row.id) ?? {}, ...(sourceAccess ? { sourceKinds: sourceKinds.filter(event => event.contactId === row.id).map(event => event.kind) } : {}) }));
     return { rows: listRows, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
+  });
+}
+
+/**
+ * Name-only People search for trusted server callers that apply their own display policy
+ * (the model-facing CRM profile). Returns at most `cap` rows in list order, plus whether more
+ * matched, so the caller can filter and page in memory without letting hidden rows affect counts.
+ */
+export function searchContactsByName(db: Database, userId: string, workspace: string, q: string, cap: number) {
+  const parsed = paramsToState("person", { q });
+  if (!parsed) throw invalidView();
+  return withTenant(db, userId, uuidInput.parse(workspace), "contacts:read", async (tx, tenantId, _role, access) => {
+    const definitions = await loadDefinitions(tx, tenantId, "person");
+    const state = resolveState("person", parsed.state, definitions);
+    const { where, order } = peopleQuery(tx, tenantId, state, definitions, can(access, "contacts:sources_read"), true);
+    const rows = await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(where).orderBy(...order).limit(cap + 1);
+    const page = rows.slice(0, cap), ids = page.map((row) => row.id);
+    const primaries = ids.length ? await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks)
+      .where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids), eq(contactCompanyLinks.isPrimary, true))) : [];
+    return {
+      rows: page.map((row) => ({ ...row, companies: primaries.filter((link) => link.contactId === row.id).map((link) => ({ companyId: link.companyId, isPrimary: true })) })),
+      truncated: rows.length > cap,
+    };
   });
 }
 

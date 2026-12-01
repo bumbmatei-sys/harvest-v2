@@ -26,14 +26,14 @@ async function domainConflict<T>(db: Database, userId: string, tenantHint: strin
 }
 
 /** Companies list on the same validated view-state model as People. */
-export function listCompanies(db: Database, userId: string, workspace: string, params: RawParams = {}, options: { searchByNameOnly?: boolean } = {}) {
+export function listCompanies(db: Database, userId: string, workspace: string, params: RawParams = {}) {
   const parsed = paramsToState("company", params);
   if (!parsed) throw invalidView();
   return withTenant(db, userId, uuidInput.parse(workspace), "companies:read", async (tx, tenantId) => {
     const definitions = await loadDefinitions(tx, tenantId, "company");
     const state = resolveState("company", parsed.state, definitions), page = parsed.page;
     const peopleCount = peopleCountExpr(tenantId);
-    const { where, order } = companiesQuery(tenantId, state, definitions, options.searchByNameOnly);
+    const { where, order } = companiesQuery(tenantId, state, definitions);
     const [{ total }] = await tx.select({ total: count() }).from(companies).where(where);
     const rows = await tx.select({ id: companies.id, name: companies.name, domain: companies.domain, description: companies.description, createdAt: companies.createdAt, updatedAt: companies.updatedAt, version: companies.version, peopleCount })
       .from(companies).where(where).orderBy(...order).limit(CRM_PAGE_SIZE).offset((page - 1) * CRM_PAGE_SIZE);
@@ -41,6 +41,19 @@ export function listCompanies(db: Database, userId: string, workspace: string, p
     const { values, related } = await loadRecordValues(tx, tenantId, "company", rows.map((row) => row.id), active);
     const filterNames = await relatedFilterNames(tx, tenantId, "company", state.filters, definitions);
     return { rows: rows.map((row) => ({ ...row, custom: values.get(row.id) ?? {} })), total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames]) };
+  });
+}
+
+/** Name-only Organization search for trusted callers that apply their own display policy. See searchContactsByName. */
+export function searchCompaniesByName(db: Database, userId: string, workspace: string, q: string, cap: number) {
+  const parsed = paramsToState("company", { q });
+  if (!parsed) throw invalidView();
+  return withTenant(db, userId, uuidInput.parse(workspace), "companies:read", async (tx, tenantId) => {
+    const definitions = await loadDefinitions(tx, tenantId, "company");
+    const state = resolveState("company", parsed.state, definitions);
+    const { where, order } = companiesQuery(tenantId, state, definitions, true);
+    const rows = await tx.select({ id: companies.id, name: companies.name }).from(companies).where(where).orderBy(...order).limit(cap + 1);
+    return { rows: rows.slice(0, cap), truncated: rows.length > cap };
   });
 }
 

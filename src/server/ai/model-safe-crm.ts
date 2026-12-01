@@ -1,13 +1,16 @@
 import "server-only";
 
-import type { z } from "zod";
+import { z } from "zod";
 import type { Database } from "../../db/client";
 import { message } from "../../i18n/messages";
+import { uuidInput } from "../../lib/contact-input";
+import { CRM_PAGE_SIZE } from "../../lib/crm-input";
 import { parseTaskQuery } from "../../lib/crm-tasks";
-import { getCompany, listCompanies } from "../companies";
-import { getContact, listContacts } from "../contacts";
+import { getCompany, searchCompaniesByName } from "../companies";
+import { getContact, searchContactsByName } from "../contacts";
 import { listTasks } from "../crm-tasks";
-import { AccessError } from "../permissions";
+import { AccessError, can } from "../permissions";
+import { withTenant } from "../tenancy";
 import { crmTools } from "./crm-tools";
 
 /** Input allow-list for the model-facing profile. CRM-08 keeps its existing contract. */
@@ -20,6 +23,36 @@ export const modelSafeCrmInputs = {
 } as const;
 
 type Tool = keyof typeof modelSafeCrmInputs;
+
+/**
+ * The model-facing registry. Discovery, validation and dispatch all resolve to this profile, never to the
+ * legacy CRM-08 projections in crm-tools.ts, which return contact identifiers for their existing callers.
+ */
+export const modelSafeCrmDescriptions: Record<Tool, string> = {
+  crm_search_people: "Search People in this ministry by display name. Returns record references, permitted display names and the primary Organization reference, 20 per page.",
+  crm_get_person: "Read one person's record reference, permitted display name and primary Organization reference.",
+  crm_search_organizations: "Search Organizations in this ministry by display name. Returns record references and permitted display names, 20 per page.",
+  crm_get_organization: "Read one Organization's record reference and permitted display name.",
+  crm_list_my_tasks: "List the caller's own tasks as record references with status, priority and due time. Titles and bodies are not included.",
+};
+
+/** Tool definitions for a model, limited to what this caller's role may read in this ministry. */
+export async function describeModelSafeCrmTools(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "workspace:read", async (_tx, _tenant, _role, access) =>
+    (Object.keys(modelSafeCrmInputs) as Tool[]).filter((name) => can(access, crmTools[name].permission)).map((name) => ({
+      name, description: modelSafeCrmDescriptions[name], mode: "read" as const, requiresApproval: false,
+      inputSchema: z.toJSONSchema(modelSafeCrmInputs[name], { io: "input" }),
+    })));
+}
+
+/** Searches read at most this many name matches before applying the display policy, then page in memory. */
+export const MODEL_SAFE_SEARCH_CAP = 500;
+function pageOf<T>(rows: T[], page: number) {
+  return { total: rows.length, page, items: rows.slice((page - 1) * CRM_PAGE_SIZE, page * CRM_PAGE_SIZE) };
+}
+function tooBroad(truncated: boolean) {
+  if (truncated) throw new AccessError(400, message("Errors.assistantSearchTooBroad"));
+}
 type Scope = { db: Database; userId: string; workspaceId: string };
 
 function recordRef<Kind extends "person" | "organization" | "task">(kind: Kind, id: string) {
@@ -61,8 +94,11 @@ export async function readModelSafeCrm({ db, userId, workspaceId }: Scope, name:
   switch (name as Tool) {
     case "crm_search_people": {
       const input = parseArgs(modelSafeCrmInputs.crm_search_people, raw);
-      const result = await listContacts(db, userId, workspaceId, { q: input.query, page: input.page }, { searchByNameOnly: true });
-      return { total: result.total, page: result.page, people: result.rows.map(person) };
+      // Hidden names are removed before counting and paging, so they cannot affect any model-visible result.
+      const result = await searchContactsByName(db, userId, workspaceId, input.query, MODEL_SAFE_SEARCH_CAP);
+      tooBroad(result.truncated);
+      const { total, page, items } = pageOf(result.rows.filter((row) => displayName(row.name) !== null), input.page);
+      return { total, page, people: items.map(person) };
     }
     case "crm_get_person": {
       const input = parseArgs(modelSafeCrmInputs.crm_get_person, raw);
@@ -70,8 +106,10 @@ export async function readModelSafeCrm({ db, userId, workspaceId }: Scope, name:
     }
     case "crm_search_organizations": {
       const input = parseArgs(modelSafeCrmInputs.crm_search_organizations, raw);
-      const result = await listCompanies(db, userId, workspaceId, { q: input.query, page: input.page }, { searchByNameOnly: true });
-      return { total: result.total, page: result.page, organizations: result.rows.map(organization) };
+      const result = await searchCompaniesByName(db, userId, workspaceId, input.query, MODEL_SAFE_SEARCH_CAP);
+      tooBroad(result.truncated);
+      const { total, page, items } = pageOf(result.rows.filter((row) => displayName(row.name) !== null), input.page);
+      return { total, page, organizations: items.map(organization) };
     }
     case "crm_get_organization": {
       const input = parseArgs(modelSafeCrmInputs.crm_get_organization, raw);

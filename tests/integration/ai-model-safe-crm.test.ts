@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { users } from "../../src/db/schema";
-import { readModelSafeCrm } from "../../src/server/ai/model-safe-crm";
+import { describeModelSafeCrmTools, MODEL_SAFE_SEARCH_CAP, readModelSafeCrm } from "../../src/server/ai/model-safe-crm";
 import { createCompany } from "../../src/server/companies";
 import { createContact, eraseContact, linkCompany, recordConsent } from "../../src/server/contacts";
 import { recordAssociation } from "../../src/server/crm-associations";
@@ -91,6 +91,45 @@ describe("model-safe CRM profile", () => {
     expect(await read(member, "crm_get_person", { personId: pasted.id })).toEqual({
       record: { kind: "person", id: pasted.id }, displayName: null, primaryOrganization: null,
     });
+  });
+
+  it("gives hidden names no effect on matches, counts or order", async () => {
+    const hidden = await createContact(fixture.db, owner, ministry, { name: "Zed 0712345678" });
+    await createContact(fixture.db, owner, ministry, { name: "Zed Visible" });
+    const hiddenOrg = await createCompany(fixture.db, owner, ministry, { name: "Zed 0712345678 Org" });
+    // Every prefix of the hidden value behaves as if the record had no name at all.
+    for (const query of ["Zed 0", "Zed 07", "0712345678", "Zed 0712345678"]) {
+      expect(await read(member, "crm_search_people", { query })).toEqual({ total: 0, page: 1, people: [] });
+      expect(await read(member, "crm_search_organizations", { query })).toEqual({ total: 0, page: 1, organizations: [] });
+    }
+    const zed = await read(member, "crm_search_people", { query: "Zed" });
+    expect(zed).toMatchObject({ total: 1, people: [{ displayName: "Zed Visible" }] });
+    expect(JSON.stringify(zed)).not.toContain(hidden.id);
+    expect(JSON.stringify(await read(member, "crm_search_organizations", { query: "Zed" }))).not.toContain(hiddenOrg.id);
+  });
+
+  it("pages filtered results and refuses searches broader than the cap", async () => {
+    for (let n = 0; n < 25; n++) await createCompany(fixture.db, owner, ministry, { name: `Paging Synthetic ${String(n).padStart(2, "0")}` });
+    await createCompany(fixture.db, owner, ministry, { name: "Paging Synthetic 0712345678" });
+    const first = await read(member, "crm_search_organizations", { query: "Paging Synthetic" });
+    const second = await read(member, "crm_search_organizations", { query: "Paging Synthetic", page: 2 });
+    expect(first).toMatchObject({ total: 25, page: 1 });
+    expect((first as { organizations: unknown[] }).organizations).toHaveLength(20);
+    expect(second).toMatchObject({ total: 25, page: 2, organizations: [{ displayName: "Paging Synthetic 20" }, {}, {}, {}, {}] });
+    for (let n = 0; n <= MODEL_SAFE_SEARCH_CAP; n += 50) {
+      await Promise.all(Array.from({ length: Math.min(50, MODEL_SAFE_SEARCH_CAP + 1 - n) }, (_, i) =>
+        createCompany(fixture.db, owner, ministry, { name: `Broad Synthetic ${n + i}` })));
+    }
+    await expect(read(member, "crm_search_organizations", { query: "Broad Synthetic" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("describes exactly the profile it dispatches, filtered by role", async () => {
+    const names = (tools: { name: string }[]) => tools.map((tool) => tool.name).sort();
+    const all = await describeModelSafeCrmTools(fixture.db, member, ministry);
+    expect(names(all)).toEqual(["crm_get_organization", "crm_get_person", "crm_list_my_tasks", "crm_search_organizations", "crm_search_people"]);
+    expect(names(await describeModelSafeCrmTools(fixture.db, viewer, ministry))).toEqual(["crm_get_organization", "crm_list_my_tasks", "crm_search_organizations"]);
+    expect(JSON.stringify(all)).not.toMatch(/email|phone|handle|domain|crm_create_task|crm_get_timeline/i);
+    for (const tool of all) expect(tool).toMatchObject({ mode: "read", requiresApproval: false });
   });
 
   it("isolates ministries and excludes an erased person", async () => {
