@@ -25,7 +25,7 @@ CREATE FUNCTION public.crm_identifier_search_part(p_kind text, p_normalized text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
   -- Same rule as searchPart in crm-contact-crypto.ts: the email domain, or the last four phone digits.
   SELECT CASE
-    WHEN p_kind = 'email' AND p_normalized ~ '^.+@.+$' THEN pg_catalog.substring(p_normalized FROM '@([^@]+)$')
+    WHEN p_kind = 'email' AND p_normalized ~ '^.+@[^@]+[.][^@]+$' THEN pg_catalog.substring(p_normalized, '@([^@]+)$')
     WHEN p_kind = 'phone' AND pg_catalog.length(pg_catalog.regexp_replace(p_normalized, '[^0-9]', '', 'g')) >= 4
       THEN pg_catalog.right(pg_catalog.regexp_replace(p_normalized, '[^0-9]', '', 'g'), 4)
   END
@@ -40,7 +40,7 @@ BEGIN
   IF keys IS NULL OR pg_catalog.jsonb_typeof(keys) <> 'array' OR pg_catalog.jsonb_array_length(keys) NOT BETWEEN 1 AND 2
     OR p_kind NOT IN ('email', 'phone', 'social') OR p_use NOT IN ('lookup', 'domain', 'last4') OR EXISTS (
       SELECT FROM pg_catalog.jsonb_array_elements(keys) e(entry)
-      WHERE pg_catalog.jsonb_typeof(entry) <> 'array' OR coalesce(entry->>0, '') !~ '^v[12]$' OR coalesce(entry->>1, '') !~ '^[a-f0-9]{64}$')
+      WHERE pg_catalog.jsonb_typeof(entry) <> 'array' OR coalesce(entry->>0, '') !~ '^v[1-9]$' OR coalesce(entry->>1, '') !~ '^[a-f0-9]{64}$')
     THEN RAISE insufficient_privilege; END IF;
   SELECT pg_catalog.array_agg((entry->>0) || ':' || pg_catalog.encode(public.hmac(
       pg_catalog.convert_to(p_tenant::text || ':' || p_kind || ':' || p_input, 'UTF8'), pg_catalog.decode(entry->>1, 'hex'), 'sha256'), 'hex')
@@ -87,8 +87,20 @@ ALTER TABLE public.contact_identifiers
     AND value_envelope->>'purpose' = 'crm-identifier' AND value_envelope->>'version' = '1'
     AND value_envelope->>'binding' = 'crm-identifier:' || id::text || ':' || kind
     AND pg_catalog.octet_length(value_envelope::text) <= 4000),
-  ADD CONSTRAINT identifier_fingerprints CHECK (lookup_hash ~ '^v[12]:[a-f0-9]{64}$'
-    AND (search_hash IS NULL OR search_hash ~ '^v[12]:[a-f0-9]{64}$') AND (kind <> 'social' OR search_hash IS NULL));
+  ADD CONSTRAINT identifier_fingerprints CHECK (lookup_hash ~ '^v[1-9]:[a-f0-9]{64}$'
+    AND (search_hash IS NULL OR search_hash ~ '^v[1-9]:[a-f0-9]{64}$') AND (kind <> 'social' OR search_hash IS NULL));
+-- The envelope binds the row id and kind, not the ministry: a row never changes ministry, id or kind.
+CREATE FUNCTION public.crm_identifier_immutable() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id OR NEW.id IS DISTINCT FROM OLD.id OR NEW.kind IS DISTINCT FROM OLD.kind
+    OR NEW.value_envelope->>'binding' IS DISTINCT FROM OLD.value_envelope->>'binding' THEN
+    RAISE EXCEPTION 'crm identifier ministry, id and kind are immutable' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_identifier_immutable() FROM PUBLIC;
+CREATE TRIGGER crm_identifier_immutable BEFORE UPDATE ON public.contact_identifiers FOR EACH ROW EXECUTE FUNCTION public.crm_identifier_immutable();
 CREATE UNIQUE INDEX identifiers_tenant_kind_lookup_idx ON public.contact_identifiers (tenant_id, kind, lookup_hash);
 CREATE INDEX identifiers_tenant_kind_search_idx ON public.contact_identifiers (tenant_id, kind, search_hash) WHERE search_hash IS NOT NULL;
 DO $$ BEGIN
@@ -188,8 +200,10 @@ BEGIN
 END $$;
 
 --> statement-breakpoint
--- Readers and writers of contact_identifiers: matching by fingerprint, inserting from sealed bundles,
--- and scrubbing with values the application opened (audited) and the database verified.
+-- Readers and writers of contact_identifiers: matching by fingerprint, inserting from sealed bundles, and using
+-- values the application opened (audited) and the database verified. Preference links prove the identifier row and keep
+-- the suppression fingerprint, so one-click unsubscribe needs no plain address. Also the Codex v22 review finding 2:
+-- the dispatch decrypt audit records the response id, like request, claim and rotation.
 SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
   'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_contact) i', '3']);
 SELECT pg_temp.crm_patch('public.merge_contacts_before_nl02(uuid,uuid,uuid)'::regprocedure, ARRAY[
@@ -231,3 +245,126 @@ SELECT pg_temp.crm_patch('public.nl02_accept_form_signup(text,text)'::regprocedu
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)
         VALUES (pending.tenant_id, contact, ''email'', p_email, p_email);', 'PERFORM public.crm_identifier_insert(pending.tenant_id, contact, ''email'', p_email);', '1',
   'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND normalized_value = p_email', 'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND lookup_hash = ANY(public.crm_identifier_lookup(pending.tenant_id, ''email'', p_email))', '1']);
+SELECT pg_temp.crm_patch('public.newsletter_delivery_authorize(uuid,uuid,uuid,text)'::regprocedure, ARRAY[
+  '    SELECT i.id,i.normalized_value INTO address FROM public.contact_identifiers i
+      WHERE i.tenant_id=p_tenant AND i.contact_id=contact.id AND i.kind=''email'' FOR SHARE;', '    PERFORM 1 FROM public.contact_identifiers i
+      WHERE i.tenant_id=p_tenant AND i.contact_id=contact.id AND i.kind=''email'' FOR SHARE;
+    SELECT i.id,i.normalized_value INTO address FROM public.crm_opened_identifiers(p_tenant,contact.id,''email'') i;', '1',
+  '  INSERT INTO public.newsletter_preference_tokens(token_hash,tenant_id,subscriber_id,list_id,scope,email_proof,expires_at)
+    VALUES(public.nl02_hash(p_nonce),p_tenant,subscriber.id,d.list_id,''list'',
+      public.nl02_hash(p_nonce||'':''||address.normalized_value),clock_timestamp()+interval ''30 days'');', '  INSERT INTO public.newsletter_preference_tokens(token_hash,tenant_id,subscriber_id,list_id,scope,email_proof,expires_at,suppression_hash,suppression_key_version)
+    SELECT public.nl02_hash(p_nonce),p_tenant,subscriber.id,d.list_id,''list'',
+      public.nl02_hash(p_nonce||'':identifier:''||address.id::text),clock_timestamp()+interval ''30 days'',k.address_hash,k.key_version
+      FROM public.newsletter_suppression_digests(p_tenant,address.normalized_value) k WHERE k.write_key;', '1']);
+SELECT pg_temp.crm_patch('public.newsletter_automation_authorize(uuid,uuid,uuid,text)'::regprocedure, ARRAY[
+  'consent uuid; address text;', 'consent uuid; address text; address_id uuid;', '1',
+  '    SELECT normalized_value INTO address FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = person.id AND kind = ''email'' ORDER BY id LIMIT 1;', '    SELECT i.id, i.normalized_value INTO address_id, address FROM public.crm_opened_identifiers(p_tenant, person.id, ''email'') i LIMIT 1;', '1',
+  '  INSERT INTO public.newsletter_preference_tokens(token_hash, tenant_id, subscriber_id, list_id, scope, email_proof, expires_at)
+    VALUES (public.nl02_hash(p_nonce), p_tenant, subscriber.id, r.list_id, ''list'', public.nl02_hash(p_nonce || '':'' || address), clock_timestamp() + interval ''30 days'');', '  INSERT INTO public.newsletter_preference_tokens(token_hash, tenant_id, subscriber_id, list_id, scope, email_proof, expires_at, suppression_hash, suppression_key_version)
+    SELECT public.nl02_hash(p_nonce), p_tenant, subscriber.id, r.list_id, ''list'', public.nl02_hash(p_nonce || '':identifier:'' || address_id::text), clock_timestamp() + interval ''30 days'', k.address_hash, k.key_version
+      FROM public.newsletter_suppression_digests(p_tenant, address) k WHERE k.write_key;', '1']);
+SELECT pg_temp.crm_patch('public.newsletter_preference_issue(uuid,uuid,uuid,text,text)'::regprocedure, ARRAY[
+  '  email text;
+', '  email text; email_id uuid;
+', '1',
+  '  SELECT i.normalized_value INTO email FROM public.newsletter_subscribers s JOIN public.contact_identifiers i
+    ON i.tenant_id=s.tenant_id AND i.contact_id=s.contact_id AND i.kind=''email''', '  SELECT i.id,i.normalized_value INTO email_id,email FROM public.newsletter_subscribers s
+    CROSS JOIN LATERAL public.crm_opened_identifiers(s.tenant_id,s.contact_id,''email'') i', '1',
+  '  INSERT INTO public.newsletter_preference_tokens(token_hash,tenant_id,subscriber_id,list_id,scope,email_proof,expires_at)
+    VALUES(public.nl02_hash(p_nonce),p_tenant,p_subscriber,p_list,p_scope,
+      public.nl02_hash(p_nonce||'':''||email),clock_timestamp()+interval ''30 days'');', '  INSERT INTO public.newsletter_preference_tokens(token_hash,tenant_id,subscriber_id,list_id,scope,email_proof,expires_at,suppression_hash,suppression_key_version)
+    SELECT public.nl02_hash(p_nonce),p_tenant,p_subscriber,p_list,p_scope,
+      public.nl02_hash(p_nonce||'':identifier:''||email_id::text),clock_timestamp()+interval ''30 days'',k.address_hash,k.key_version
+      FROM public.newsletter_suppression_digests(p_tenant,email) k WHERE k.write_key;', '1']);
+SELECT pg_temp.crm_patch('public.nl02_apply_unsubscribe(text,text)'::regprocedure, ARRAY[
+  '  SELECT normalized_value INTO email FROM public.contact_identifiers
+    WHERE tenant_id=token.tenant_id AND contact_id=contact AND kind=''email'';
+  IF public.nl02_hash(p_nonce||'':''||email) IS DISTINCT FROM token.email_proof THEN RETURN; END IF;', '  SELECT id::text INTO email FROM public.contact_identifiers
+    WHERE tenant_id=token.tenant_id AND contact_id=contact AND kind=''email'';
+  IF public.nl02_hash(p_nonce||'':identifier:''||email) IS DISTINCT FROM token.email_proof OR token.suppression_hash IS NULL THEN RETURN; END IF;', '1',
+  '  SELECT * INTO STRICT fingerprint FROM public.newsletter_suppression_digests(token.tenant_id,email) WHERE write_key;
+  PERFORM public.newsletter_record_suppression(token.tenant_id,token.list_id,
+    fingerprint.address_hash,fingerprint.key_version,''unsubscribe'',clock_timestamp());', '  PERFORM public.newsletter_record_suppression(token.tenant_id,token.list_id,
+    token.suppression_hash,token.suppression_key_version,''unsubscribe'',clock_timestamp());', '1']);
+SELECT pg_temp.crm_patch('public.newsletter_current_eligibility(uuid,uuid,date,date)'::regprocedure, ARRAY[
+  'AND i.id IS NOT NULL AND public.newsletter_address_block(d.tenant_id,i.normalized_value,d.list_id) IS NULL', 'AND i.id IS NOT NULL AND NOT EXISTS (SELECT FROM public.newsletter_suppressions sp WHERE sp.tenant_id=d.tenant_id
+        AND sp.scope IN (''00000000-0000-0000-0000-000000000000'',d.list_id) AND sp.key_version=d.attempted_key_version AND sp.address_hash=d.attempted_address_hash)', '1']);
+SELECT pg_temp.crm_patch('public.connect_invitation_reserve_scoped(uuid)'::regprocedure, ARRAY[
+  '''attempt'',i.attempts+1);', '''attempt'',i.attempts+1,''responseId'',i.response_id);', '1']);
+SELECT pg_temp.crm_patch('public.connect_invitation_reserve(uuid)'::regprocedure, ARRAY[
+  'PERFORM public.connect_audit_contact_open((answer->>''tenant'')::uuid, (answer->>''id'')::uuid,', 'PERFORM public.connect_audit_contact_open((answer->>''tenant'')::uuid, (answer->>''responseId'')::uuid,', '1',
+  '  RETURN answer;', '  RETURN answer - ''responseId'';', '1']);
+
+--> statement-breakpoint
+-- Worker sends: the database releases the ciphertext of the one address a leased delivery or automation step needs, and
+-- commits a counts-only decrypt audit row first. The worker opens it and passes the value back through app.crm_opened.
+DO $$ BEGIN
+  EXECUTE pg_catalog.format($p$CREATE POLICY crm_release_audit ON public.audit_logs FOR INSERT TO %I WITH CHECK (
+    session_user = 'harvest_worker' AND current_setting('app.crm_release', true) = 'on' AND actor_id IS NULL AND target_id IS NULL
+    AND action = 'privacy.contact_decrypt' AND metadata->>'count' = '1'
+    AND metadata->>'purpose' IN ('newsletter-delivery', 'newsletter-automation'))$p$, current_user);
+END $$;
+
+CREATE FUNCTION public.crm_release_identifier(p_tenant uuid, p_contact uuid, p_purpose text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE identifier record;
+BEGIN
+  SELECT i.id, i.value_envelope INTO identifier FROM public.contact_identifiers i
+    WHERE i.tenant_id = p_tenant AND i.contact_id = p_contact AND i.kind = 'email';
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  PERFORM pg_catalog.set_config('app.crm_release', 'on', true);
+  INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id, metadata)
+    VALUES (p_tenant, NULL, 'privacy.contact_decrypt', NULL, pg_catalog.jsonb_build_object('purpose', p_purpose, 'count', '1'));
+  PERFORM pg_catalog.set_config('app.crm_release', '', true);
+  RETURN pg_catalog.jsonb_build_object('id', identifier.id, 'envelope', identifier.value_envelope);
+END $$;
+REVOKE ALL ON FUNCTION public.crm_release_identifier(uuid, uuid, text) FROM PUBLIC;
+
+CREATE FUNCTION public.newsletter_delivery_address(p_tenant uuid, p_key uuid, p_lease uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE person uuid; result jsonb;
+BEGIN
+  IF session_user <> 'harvest_worker' THEN RAISE insufficient_privilege; END IF;
+  PERFORM pg_catalog.set_config('app.nl_send_worker', 'on', true);
+  PERFORM pg_catalog.set_config('app.nl02_private', 'on', true);
+  PERFORM pg_catalog.set_config('app.nl_send_tenant', p_tenant::text, true);
+  SELECT s.contact_id INTO person FROM public.newsletter_deliveries d
+    JOIN public.newsletter_subscribers s ON s.tenant_id = d.tenant_id AND s.id = d.subscriber_id
+    WHERE d.tenant_id = p_tenant AND d.id = p_key AND d.lease = p_lease AND d.lease_until > pg_catalog.clock_timestamp() AND d.state = 'queued';
+  IF person IS NOT NULL THEN result := public.crm_release_identifier(p_tenant, person, 'newsletter-delivery'); END IF;
+  PERFORM pg_catalog.set_config('app.nl_send_tenant', '', true);
+  PERFORM pg_catalog.set_config('app.nl02_private', '', true);
+  PERFORM pg_catalog.set_config('app.nl_send_worker', '', true);
+  RETURN result;
+END $$;
+
+CREATE FUNCTION public.newsletter_automation_address(p_tenant uuid, p_run uuid, p_lease uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE person uuid; result jsonb;
+BEGIN
+  IF session_user <> 'harvest_worker' THEN RAISE insufficient_privilege; END IF;
+  PERFORM pg_catalog.set_config('app.nl_auto_private', 'on', true);
+  PERFORM pg_catalog.set_config('app.nl_send_worker', 'on', true);
+  PERFORM pg_catalog.set_config('app.nl_send_tenant', p_tenant::text, true);
+  PERFORM pg_catalog.set_config('app.nl02_private', 'on', true);
+  PERFORM pg_catalog.set_config('app.nl02_tenant', p_tenant::text, true);
+  SELECT r.contact_id INTO person FROM public.newsletter_automation_runs r
+    WHERE r.tenant_id = p_tenant AND r.id = p_run AND r.lease = p_lease AND r.lease_until > pg_catalog.clock_timestamp()
+      AND r.state = 'active' AND r.attempt_id IS NULL;
+  IF person IS NOT NULL THEN result := public.crm_release_identifier(p_tenant, person, 'newsletter-automation'); END IF;
+  PERFORM pg_catalog.set_config('app.nl02_tenant', '', true);
+  PERFORM pg_catalog.set_config('app.nl02_private', '', true);
+  PERFORM pg_catalog.set_config('app.nl_send_tenant', '', true);
+  PERFORM pg_catalog.set_config('app.nl_send_worker', '', true);
+  PERFORM pg_catalog.set_config('app.nl_auto_private', '', true);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.newsletter_delivery_address(uuid, uuid, uuid), public.newsletter_automation_address(uuid, uuid, uuid) FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'harvest_app') THEN
+    REVOKE ALL ON FUNCTION public.newsletter_delivery_address(uuid, uuid, uuid), public.newsletter_automation_address(uuid, uuid, uuid) FROM harvest_app;
+  END IF;
+  IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'harvest_worker') THEN
+    GRANT EXECUTE ON FUNCTION public.newsletter_delivery_address(uuid, uuid, uuid), public.newsletter_automation_address(uuid, uuid, uuid) TO harvest_worker;
+  END IF;
+END $$;
