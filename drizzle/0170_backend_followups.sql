@@ -60,3 +60,17 @@ BEGIN
   PERFORM set_config('app.retention_contact_move', '', true);
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.retention_move_verified_contact(uuid, uuid, uuid) FROM PUBLIC, harvest_app;
+--> statement-breakpoint
+-- The scope reset helpers clear the new flag too, like every other app.* flag an owner policy reads (0160 did the same for app.retention_jobs).
+DO $$
+DECLARE signature text; def text; updated text;
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    def := pg_get_functiondef(signature::regprocedure);
+    updated := replace(def, '''app.retention_jobs'',', '''app.retention_jobs'',''app.retention_contact_move'',');
+    IF length(updated) - length(def) <> length('''app.retention_contact_move'',') THEN
+      RAISE EXCEPTION 'Expected one retention scope anchor in %', signature;
+    END IF;
+    EXECUTE updated;
+  END LOOP;
+END $$;
