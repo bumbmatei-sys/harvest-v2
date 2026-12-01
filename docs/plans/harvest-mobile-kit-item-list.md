@@ -35,7 +35,7 @@ Method: item names, descriptions and dependencies come from the kit registry ind
 
 ## Kit item list
 
-Rows 1 to 8 are the phone menu (M1, M2) and are needed first. Rows 9 onward are each area's first pick, confirmed again with previews in that area's own PR.
+Rows 1 to 8 are the phone menu (M1, M2) and are needed first; M1 starts after the Studio Admin audit's small-fixes PR merges, because both change the app shell. Rows 9 and 10 (Home) are shared with the audit task's Home dashboard kit list, so Home gets one list, not two. Rows 9 onward are each area's first pick, confirmed again with previews in that area's own PR.
 
 | # | Area | Kit item (registry name) | Preview | Tier | What it is used for | Alternatives | Harvest component reused |
 | --- | --- | --- | --- | --- | --- | --- | --- |
