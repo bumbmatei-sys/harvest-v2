@@ -1,0 +1,9 @@
+# Assistant workspace schema v1
+
+The framework-independent contract in `src/lib/ai/surface-spec.ts` covers the first six read-oriented block types proposed in PR 363. The proposal remains under review. Existing Harvest feature interfaces keep their current routes and domain services. The same assistant can later present a surface in its universal workspace or in the context of an existing feature.
+
+A future Surface Renderer can map the six validated kinds to registered Harvest components. It must treat labels and text as plain text. The schema accepts no rich text, URLs, component names, imports or action handlers. The flat block array defines display order and bounds nesting. A grid uses two or three columns. A split divides that array into two nonempty panes. Block IDs remain stable across a revision. The serializer preserves array order and reconstructs object fields in schema order.
+
+A `source` selects from a small vocabulary of server-owned view keys and contains no business rows or filter expressions. Before serving the source or a canonical record link, the eventual resolver must use the current authenticated actor, active ministry and relevant permission-checked domain service. Access must be freshly resolved when loading a saved layout. A well-formed spec supplies no authorization. Fake-data consumers can supply fixed synthetic values for these same source keys. Any future wire boundary must cap raw UTF-8 input before JSON parsing as well as validating the canonical 8 KiB spec.
+
+Founder review still covers capability registration and naming, whether any source should carry a record or saved-view identifier, saved workspace ownership and retention details, typed runtime message parts and renderer component selection. Until those decisions, v1 uses a closed view vocabulary and carries layout and presentation only. The schema has no dependency on PR 364 or PR 365.
