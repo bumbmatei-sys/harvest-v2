@@ -179,6 +179,15 @@ describe("Harvest model runtime", () => {
     ]);
     const afterText = model("primary", fakeModel([{ type: "text", text: "committed" }, { type: "fail" }]));
     expect(await run(fallback(afterText))).toEqual([{ type: "text", text: "committed", sequence: 0 }, error("provider_error", 1)]);
+    // Media stays with the selected provider even when the fallback declares the modality.
+    const media = { messages: [{ role: "user", parts: [{ kind: "image", mediaType: "image/png", bytes: new Uint8Array([1]) }] }] } as const satisfies ModelRequest;
+    const imageCapable = (entry: typeof adapter) => ({ ...entry, capabilities: { ...entry.capabilities, inputModalities: ["text", "image"] as const } });
+    const mediaSecondary = vi.fn(fakeModel().generate);
+    const mediaFallback = { ...config(imageCapable(model("primary", fakeModel([{ type: "fail" }]))), imageCapable(model("secondary", { generate: mediaSecondary }))), fallbackModel: "secondary" };
+    expect(await run(mediaFallback, media)).toEqual([error("provider_error")]);
+    expect(await run({ ...mediaFallback, models: new Map([...mediaFallback.models].map(([name, entry]) => [name, name === "primary" ? { ...entry, capabilities: fakeModelCapabilities as ModelCapabilities } : entry])) }, media))
+      .toEqual([error("unsupported_capability")]);
+    expect(mediaSecondary).not.toHaveBeenCalled();
   });
 
   it("fails closed by default and cannot dispatch to live transport", async () => {
