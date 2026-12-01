@@ -307,8 +307,12 @@ export function listDeals(db: Database, userId: string, workspace: string, pipel
   });
 }
 
+function dealById(tx: Transaction, tenantId: string, id: string) {
+  return tx.select(dealColumns).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.id, id)));
+}
+
 async function lockDeal(tx: Transaction, tenantId: string, id: string) {
-  const [row] = await tx.select(dealColumns).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.id, id))).for("update");
+  const [row] = await dealById(tx, tenantId, id).for("update");
   if (!row) throw missingDeal();
   return row;
 }
@@ -416,11 +420,7 @@ export function moveDeal(db: Database, userId: string, workspace: string, deal: 
   const id = uuidInput.parse(deal), input = dealMove.parse(data);
   return withTenant(db, userId, uuidInput.parse(workspace), "opportunities:write", async (tx, tenantId) => {
     const current = await lockDeal(tx, tenantId, id);
-    if (current.archivedAt) throw missingDeal();
-    if (current.version !== input.version) throw stale();
-    const [target] = await tx.select().from(crmPipelineStages).where(and(eq(crmPipelineStages.tenantId, tenantId), eq(crmPipelineStages.id, input.stageId)));
-    if (!target || target.archivedAt) throw missingStage();
-    if (target.pipelineId !== current.pipelineId) throw new AccessError(400, message("Errors.aDealCanOnlyMoveWithinItsPipeline"));
+    const target = await loadMoveTarget(tx, tenantId, current, input);
     if (target.id === current.stageId) return { id, version: current.version, stageId: current.stageId };
     const closedReason = target.kind === "open" ? null : input.closedReason ?? null;
     const [row] = await tx.update(opportunities).set({
@@ -436,13 +436,48 @@ export function moveDeal(db: Database, userId: string, workspace: string, deal: 
   });
 }
 
+function stageById(tx: Transaction, tenantId: string, id: string) {
+  return tx.select().from(crmPipelineStages).where(and(eq(crmPipelineStages.tenantId, tenantId), eq(crmPipelineStages.id, id)));
+}
+
+async function loadMoveTarget(tx: Transaction, tenantId: string, current: Awaited<ReturnType<typeof lockDeal>>, input: DealMove) {
+  if (current.archivedAt) throw missingDeal();
+  if (current.version !== input.version) throw stale();
+  const [target] = await stageById(tx, tenantId, input.stageId);
+  if (!target || target.archivedAt) throw missingStage();
+  if (target.pipelineId !== current.pipelineId) throw new AccessError(400, message("Errors.aDealCanOnlyMoveWithinItsPipeline"));
+  return target;
+}
+
+/** Checks a proposed move against current deal state using the same rules as the write. */
+export function inspectDealMove(db: Database, userId: string, workspace: string, deal: string, data: DealMove) {
+  const id = uuidInput.parse(deal), input = dealMove.parse(data);
+  return withTenant(db, userId, uuidInput.parse(workspace), "opportunities:write", async (tx, tenantId) => {
+    const [current] = await dealById(tx, tenantId, id);
+    if (!current) throw missingDeal();
+    const target = await loadMoveTarget(tx, tenantId, current, input);
+    const willMove = current.stageId !== target.id;
+    const [source] = willMove ? await stageById(tx, tenantId, current.stageId) : [target];
+    if (!source) throw missingStage();
+    return {
+      workspaceId: tenantId,
+      deal: { id: current.id, label: current.name },
+      expectedVersion: current.version,
+      fromStage: { id: source.id, label: source.name, kind: source.kind },
+      toStage: { id: target.id, label: target.name, kind: target.kind },
+      willMove,
+      clearsClosedReason: willMove && current.closedReason !== null,
+    };
+  });
+}
+
 export type DealActivity = { id: string; action: string; createdAt: Date; actor: { id: string | null; name: string | null; isMember: boolean }; fields: string[]; fromStage: string | null; toStage: string | null };
 
 /** A deal with its pipeline (live stages plus its own stage, even if archived), owners and ledger activity. */
 export function getDeal(db: Database, userId: string, workspace: string, deal: string) {
   const id = uuidInput.parse(deal);
   return withTenant(db, userId, uuidInput.parse(workspace), "opportunities:read", async (tx, tenantId) => {
-    const [row] = await tx.select(dealColumns).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.id, id)));
+    const [row] = await dealById(tx, tenantId, id);
     if (!row) throw missingDeal();
     const [named] = await attachNames(tx, tenantId, [row]);
     const pipeline = (await loadPipelines(tx, tenantId, true)).find((item) => item.id === row.pipelineId)!;
