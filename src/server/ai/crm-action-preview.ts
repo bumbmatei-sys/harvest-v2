@@ -9,6 +9,7 @@ import { inspectDealMove } from "../crm-deals";
 import { readTaskRelations } from "../crm-tasks";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
+import { workFingerprint } from "../jobs/primitives";
 import { crmTools, toolArgsHash } from "./crm-tools";
 
 const createTaskTool = crmTools.crm_create_task;
@@ -33,30 +34,39 @@ export async function previewCrmAction({ db, userId, workspaceId }: Scope, raw: 
 
   if (proposal.tool === "crm_create_task") {
     const { title, priority, dueAt, personId, organizationId, dealId } = proposal.args;
-    // The task service also checks that the due instant is representable.
+    // The same storage-compatible validator as the task write, so an accepted preview is exactly what would be stored.
     const input = taskInput.safeParse({ title, priority, dueAt });
-    if (!input.success || title.includes("\u0000")) throw new AccessError(400, message("Errors.checkTheTaskDetails"));
+    if (!input.success) throw new AccessError(400, message("Errors.checkTheTaskDetails"));
     return withTenant(db, userId, uuidInput.parse(workspaceId), createTaskTool.permission, async (tx, tenantId) => {
       const links = await readTaskRelations(tx, tenantId, { contactId: personId, companyId: organizationId, opportunityId: dealId });
-      return {
+      return withReviewHash({
         ...binding,
         action: "crm_create_task" as const,
         workspaceId: tenantId,
         target: { kind: "newOwnTask" as const, links },
         changes: { title: input.data.title, priority: input.data.priority, dueAt: input.data.dueAt?.toISOString() ?? null, status: "open" as const },
         expectedVersion: null,
-      };
+      });
     });
   }
 
   const { dealId, stageId, version } = proposal.args;
   const move = await inspectDealMove(db, userId, workspaceId, dealId, { stageId, version });
-  return {
+  return withReviewHash({
     ...binding,
     action: "crm_move_deal" as const,
     workspaceId: move.workspaceId,
     target: { kind: "deal" as const, ...move.deal },
     changes: { fromStage: move.fromStage, toStage: move.toStage, willMove: move.willMove, clearsClosedReason: move.clearsClosedReason },
     expectedVersion: move.expectedVersion,
-  };
+  });
+}
+
+/**
+ * Binds the exact summary a person reviews, including labels such as stage and record names. A future
+ * confirmation must recompute the preview and compare this hash before accepting a decision, because the
+ * argument hash alone stays valid when a stage or record is renamed.
+ */
+function withReviewHash<T extends Record<string, unknown>>(summary: T) {
+  return { ...summary, reviewHash: workFingerprint("ai-review", { summary: summary as never }) };
 }

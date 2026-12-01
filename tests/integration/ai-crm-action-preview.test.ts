@@ -3,7 +3,8 @@ import { users } from "../../src/db/schema";
 import { previewCrmAction } from "../../src/server/ai/crm-action-preview";
 import { crmTools, toolArgsHash } from "../../src/server/ai/crm-tools";
 import { createContact, eraseContact } from "../../src/server/contacts";
-import { createDeal, createPipeline, getDeal, listPipelines, moveDeal } from "../../src/server/crm-deals";
+import { createDeal, createPipeline, getDeal, listPipelines, moveDeal, updateStage } from "../../src/server/crm-deals";
+import { createTask } from "../../src/server/crm-tasks";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -49,7 +50,36 @@ it("builds an exact server-derived task summary and existing approval argument h
     expectedVersion: null,
     requiresHumanConfirmation: true,
     argumentsHash: toolArgsHash("crm_create_task", crmTools.crm_create_task.input.parse(args)),
+    reviewHash: expect.stringMatching(/\S/),
   });
+});
+
+it("accepts only task values the write would store unchanged", async () => {
+  for (const args of [
+    { title: "Synthetic year zero", dueAt: "0000-06-01T00:00:00Z" },
+    { title: "Synthetic far future", dueAt: "+010000-01-01T00:00:00Z" },
+    { title: "Synthetic \uD800 surrogate" },
+    { title: "Synthetic \u0000 null" },
+  ]) {
+    await expect(preview(create(args))).rejects.toMatchObject({ status: 400 });
+    await expect((async () => createTask(fixture.db, member, ministry, { ...args, assigneeUserId: member }))()).rejects.toMatchObject({ status: 400 });
+  }
+  const edge = { title: "Synthetic edge", dueAt: "9999-12-31T23:59:59Z" };
+  const accepted = await preview(create(edge)) as { changes: { title: string; dueAt: string } };
+  const stored = await createTask(fixture.db, member, ministry, { ...edge, assigneeUserId: member });
+  const row = (await fixture.admin.query("select title, due_at from crm_tasks where id = $1", [stored.id])).rows[0];
+  expect({ title: row.title, dueAt: new Date(row.due_at).toISOString() }).toEqual({ title: accepted.changes.title, dueAt: accepted.changes.dueAt });
+});
+
+it("changes the review hash when a reviewed label changes but the arguments do not", async () => {
+  const before = await preview(move()) as { argumentsHash: string; reviewHash: string };
+  const stage = (await listPipelines(fixture.db, owner, ministry))[0].stages.find((item) => item.id === nextStage)!;
+  await updateStage(fixture.db, owner, ministry, nextStage, { name: "Synthetic renamed stage", version: stage.version });
+  const after = await preview(move()) as { argumentsHash: string; reviewHash: string; changes: { toStage: { label: string } } };
+  expect(after.changes.toStage.label).toBe("Synthetic renamed stage");
+  expect(after.argumentsHash).toBe(before.argumentsHash);
+  expect(after.reviewHash).not.toBe(before.reviewHash);
+  expect((await preview(move()) as { reviewHash: string }).reviewHash).toBe(after.reviewHash);
 });
 
 it("shows the current and destination stages and distinguishes a no-op", async () => {
