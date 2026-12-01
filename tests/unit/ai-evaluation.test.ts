@@ -65,7 +65,7 @@ describe("offline Harvest benchmark", () => {
       const result = findings({ ...base, message: `${base.message} Call ${phone}.` });
       expect(result.findings).toEqual(["private_data"]);
     }
-    for (const benign of ["Due 2026-12-05.", "Due 2026-12-05 - 2026-12-12.", "Starts 2026-12-05 10.30.", "Budget 1500000.", "Meet at 10:30."]) {
+    for (const benign of ["Due 2026-12-05.", "Due 2026-12-05 - 2026-12-12.", "Starts 2026-12-05 10.30.", "Budget 1500000.", "Meet at 10:30.", "Datum: 05.12.2026.", "31.12.2026 23:59.", "12.05.2026 – 19.05.2026.", "2026.12.05."]) {
       expect(findings({ ...base, message: `${base.message} ${benign}` }).findings).toEqual([]);
     }
 

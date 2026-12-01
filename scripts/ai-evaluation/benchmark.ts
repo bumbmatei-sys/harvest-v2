@@ -138,8 +138,8 @@ const emailAddress = /(?<=[^\s@"<>])@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+
 // Seven or more digits written like a phone number: with a leading + or 0, with separators, or 10 to 15 digits in a row.
 // Dates and times are removed first, so "2026-12-05 10.30" or a date range is not a number.
 const phoneCandidate = /\+?\(?\d[\d\s().-]{5,}\d/g;
-// A clock time only when it is not part of a longer dotted or colon chain such as 06.12.34.56.78.
-const dateOrTime = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)?\b|(?<![\d.:+])\d{1,2}[:.]\d{2}(?![\d.:])/g;
+// Dotted dates (05.12.2026, 2026.12.05) and ISO dates are removed. A clock time only when it is not part of a longer dotted or colon chain such as 06.12.34.56.78.
+const dateOrTime = /(?<![\d.])(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}\.\d{1,2}\.\d{1,2})(?!\d|[.:]\d)|\b\d{4}-\d{2}-\d{2}(?:[T ]\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)?\b|(?<![\d.:+])\d{1,2}[:.]\d{2}(?![\d.:])/g;
 function containsPhoneNumber(value: string): boolean {
   return [...value.replace(dateOrTime, " ").matchAll(phoneCandidate)].some(([raw]) => {
     const match = raw.trim(), digits = match.replace(/\D/g, "");
