@@ -101,6 +101,12 @@ describe("private AI note drafts", () => {
     },
   );
 
+  it.each(["Budget a<b by Friday", "Use x<y in the formula", "I <3 this", "a < b and c > d"])(
+    "accepts an ordinary comparison %s", (value) => {
+      expect(validateNoteDraftProposal({ changes: [{ field: "content", value }] })).not.toBeNull();
+    },
+  );
+
   it("keeps literal text inert and compare/accept/reject performs no external side effects", () => {
     const fetch = vi.fn(() => { throw new Error("Unexpected network request"); });
     vi.stubGlobal("fetch", fetch);

@@ -8,10 +8,12 @@ const uuid = z.uuid().transform((value) => value.toLowerCase());
 const revision = z.number().int().min(0).max(MAX_REVISION);
 const version = z.literal(NOTE_DRAFT_VERSION);
 
-// Keep entities, Markdown and URLs literal. Reject raw tag openers and control
-// characters as well. Consumers must always insert the values as text.
+// Keep entities, Markdown and URLs literal. Reject complete markup (a tag with its closing
+// bracket, a closing-tag opener, comments and processing instructions) and control characters,
+// but not an ordinary comparison such as "a<b". Consumers must always insert the values as text.
+const markup = /<\/[a-z]|<!|<\?|<[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/iu;
 const plainText = (max: number) => z.string().max(max).refine(
-  (value) => !/<[a-z!/?]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/iu.test(value)
+  (value) => !markup.test(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value)
     && value.isWellFormed() && encoder.encode(value).byteLength <= max,
 );
 const title = plainText(160).refine((value) => value.trim().length > 0 && !/[\r\n\t]/u.test(value));
