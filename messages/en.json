@@ -675,6 +675,7 @@
     "webhookDestinationInvalid": "Use a public https:// address on the standard port, without a username, password or fragment.",
     "webhooksAreNotConfigured": "Webhooks are not set up for this deployment yet.",
     "webhookEndpointLimitReached": "This ministry already has the maximum of 10 webhook endpoints. Remove one to add another.",
+    "assistantConversationUnavailable": "This conversation is not available.",
     "assistantToolUnavailable": "This assistant action is not available.",
     "assistantActionNeedsApproval": "This action needs your approval before it can run.",
     "assistantApprovalInvalid": "This approval does not match the action, its details or your account.",

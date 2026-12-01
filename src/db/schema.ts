@@ -1002,6 +1002,76 @@ export const aiToolApprovals = pgTable("ai_tool_approvals", {
   check("ai_tool_approval_status", sql`${t.status} in ('pending', 'approved', 'rejected', 'consumed')`),
   check("ai_tool_approval_expiry", sql`${t.expiresAt} > ${t.createdAt} and ${t.expiresAt} <= ${t.createdAt} + interval '10 minutes'`)]);
 
+export const aiConversations = pgTable("ai_conversations", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  title: text("title").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_conversation_pk", columns: [t.tenantId, t.ownerId, t.id] }),
+  foreignKey({ name: "ai_conversation_membership_fk", columns: [t.tenantId, t.ownerId],
+    foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  index("ai_conversation_history_idx").on(t.tenantId, t.ownerId, t.updatedAt, t.id),
+  check("ai_conversation_title", sql`length(trim(${t.title})) between 1 and 120`),
+]);
+
+export const aiMessages = pgTable("ai_messages", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  position: integer("position").notNull(),
+  role: text("role").$type<"user" | "assistant">().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_message_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.id] }),
+  foreignKey({ name: "ai_message_conversation_fk", columns: [t.tenantId, t.ownerId, t.conversationId],
+    foreignColumns: [aiConversations.tenantId, aiConversations.ownerId, aiConversations.id] }).onDelete("cascade"),
+  unique("ai_message_position_unique").on(t.tenantId, t.ownerId, t.conversationId, t.position),
+  check("ai_message_position", sql`${t.position} > 0`),
+  check("ai_message_role", sql`${t.role} in ('user', 'assistant')`),
+]);
+
+export const aiMessageParts = pgTable("ai_message_parts", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  messageId: uuid("message_id").notNull(),
+  position: integer("position").notNull(),
+  kind: text("kind").$type<"text">().notNull(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_message_part_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId, t.position] }),
+  foreignKey({ name: "ai_message_part_message_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId],
+    foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
+  check("ai_message_part_position", sql`${t.position} > 0`),
+  check("ai_message_part_kind", sql`${t.kind} = 'text'`),
+  check("ai_message_part_text", sql`octet_length(${t.text}) between 1 and 8192`),
+]);
+
+export const aiRunStatuses = ["queued", "running", "succeeded", "failed", "cancelled"] as const;
+export const aiRuns = pgTable("ai_runs", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  messageId: uuid("message_id").notNull(),
+  submissionId: uuid("submission_id").notNull(),
+  status: text("status").$type<typeof aiRunStatuses[number]>().notNull().default("queued"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_run_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.id] }),
+  foreignKey({ name: "ai_run_message_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId],
+    foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
+  unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
+  unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
+  check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
+]);
+
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)
 // and immutable privacy notice versions. Notice copy is supplied and published by the workspace;
 // Harvest stores exactly what was presented and its SHA-256, never generated legal text.

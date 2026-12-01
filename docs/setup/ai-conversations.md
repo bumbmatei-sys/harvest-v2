@@ -1,0 +1,36 @@
+# Private assistant conversations
+
+This branch is stacked on `codex/v25-ai-runtime` for the shared, default-off `HARVEST_ASSISTANT` gate. The runtime adapter and conversation stores have separate entry points. A submission persists one message and one queued run. A later orchestration slice will decide if and when to claim it.
+
+## API and ownership
+
+All endpoints are under `/api/workspaces/:tenantId/assistant/conversations`. The workspace segment locates a membership. The verified Better Auth session supplies the actor, and `withTenant` checks the current database membership and `workspace:read` permission, then holds a shared lock on the membership for the transaction.
+
+| Method and suffix | Input and behavior |
+| --- | --- |
+| `GET` | Lists up to 25 conversation summaries by recent activity. Optional `cursor` takes the previous page's `nextCursor`. |
+| `POST` | Creates a conversation from `{ "title": "..." }`. |
+| `GET /:conversationId` | Returns the conversation and up to 25 ordered messages with their parts and source run summaries. Optional `after` takes the previous page's `nextAfter` message position. |
+| `PATCH /:conversationId` | Renames from `{ "title": "..." }`. |
+| `DELETE /:conversationId` | Erases the conversation and its dependent rows in one transaction. |
+| `POST /:conversationId/messages` | Takes `{ "submissionId": "<uuid>", "text": "..." }` and returns the message ID and run summary. |
+
+Routes return a neutral 404 while the assistant gate is closed, before authentication or validation. A valid session without workspace access or with a foreign conversation ID gets a neutral 404. Writes check the origin with the shared site-address helper. Responses are private and non-cacheable. JSON requests are capped at 64 KiB before parsing. Titles are capped at 120 characters and submitted text at 8,192 UTF-8 bytes. Bodies accept only the documented fields. The server supplies role, tenant, ownership, order and timestamps.
+
+Submission identifiers are unique within each conversation and owner scope. The service locks the conversation during submission, checks for a retry, then inserts the message, part and run atomically. An identical retry returns the original IDs and current run status. A reused identifier with different text gets a 409. Message positions and scoped foreign keys are enforced by PostgreSQL.
+
+## Migration and erasure
+
+The starting main journal ended at `0168_catalog_followups`. Open PR 324 carries `0169`; the staff-intake branch for PR 357 carries `0221`. This branch uses working number `0230_ai_conversation_storage`. Recheck current `main` and active migration branches and reconcile the SQL, journal entry and snapshot chain before a merge is considered.
+
+The migration adds four empty tables. `ai_conversations` is rooted in the ministry membership. `ai_messages`, `ai_message_parts` and `ai_runs` link to that root through composite tenant, owner, conversation and message keys. All four tables enable and force RLS. Their `ai_owner` policies require the transaction-local ministry, session actor and current membership for reads and writes. The restricted `harvest_app` role can select and insert through narrow grants, and can update the title and timestamp and delete at the conversation root. The worker and public roles have no data grants. The migration adds no definer functions or changes to existing approvals or audit grants.
+
+Explicit deletion cascades from the root to messages, parts and runs. Membership deletion also erases that person's history in the affected ministry. A person who rejoins starts with an empty history there. Existing account deletion removes memberships and therefore covers these rows in the same database transaction. Other memberships and people retain their own history. No scheduled retention job is enabled. The founder must approve expiration periods, any retention exceptions, and the account export representation before use with real conversation data. Future durable events, artifacts or caches must join the erasure contract.
+
+## Follow-on contracts
+
+- AI-1c can reserve and reconcile against a stable run ID, person and ministry. The run store currently records status and timestamps. Usage and audit stay separate from transcript content.
+- AI-1d can claim a queued run, append assistant messages, add state transitions and bind replay to the same person and ministry. It must recheck membership on every resume. This branch holds no global active conversation, page context, tool state or provider thread ID.
+- The ordered message/part model can add allow-listed typed parts and references to separately authorized surfaces, artifacts and action proposals. The first stored kind is text. AI-OS-00 owns the versioned schemas, resolution rules and storage lifecycle for later kinds. Tool results and proposed operations do not enter telemetry, and CRM approvals remain in their existing ledger.
+
+The integration suite exercises actual Better Auth session cookies, six pooled app connections for concurrent submissions, the restricted app and worker roles, and PostgreSQL migration application and reapplication under a restricted migration owner. The sign-in code uses an in-memory sink and synthetic `@example.invalid` addresses.
