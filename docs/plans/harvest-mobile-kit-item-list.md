@@ -68,10 +68,15 @@ Appearance (12 themes, Day, Night, System) needs no kit item: they are colour to
 - `@ui-sdk/core` and `@ui-sdk/react`: needed by the kit's free `repeater`, `sortable` and `time-picker` items (rows 9, 14, 15). Without them, the same screens use Harvest's existing `@dnd-kit` and time fields.
 - No drawer library: bottom sheets stay on the existing `Sheet` (vaul is not approved).
 
+## Approval
+
+- **Rows 1 to 8 (phone menu) approved by the founder on 1 Dec 2026** ("Yes I do", in reply to "Do you approve rows 1 to 8?"). Approving row 3 chooses the prototype's bottom tabs for the phone menu.
+- Rows 9 to 21: not yet approved; each is confirmed with previews in its area's own PR.
+
 ## Open decisions for the founder
 
-1. Approve, swap or replace rows 1 to 8 (the phone menu) so M1 can start.
-2. Phone layout: the 28 Nov roadmap note (no top header, sidebar button left, 3-dot menu right) conflicts with the prototype's bottom tabs. Which one wins?
+1. Whether the 28 Nov roadmap note (no top header, sidebar button left, 3-dot menu right) still applies anywhere, now that the bottom tabs are approved.
+2. (moved) Phone menu items: approved, see above.
 3. Bible as an addition to the six launch systems, and its translation.
 4. `@ui-sdk/core` yes or no.
 
