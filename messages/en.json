@@ -698,6 +698,8 @@
     "thisFieldIsRequired": "This field is required and cannot be cleared.",
     "anOptionIsStillInUse": "An option you removed is still used by some records. Change those records first.",
     "thisViewIsNotAvailable": "This view is not available. The default view is shown instead.",
+    "churchLinkNeedsYourPublicName": "Publish your ministry profile with a public name before asking another church to link.",
+    "churchLinkRequesterHasNoPublicName": "This request can't be accepted because the requesting ministry has no published public name.",
     "docNotFound": "This doc is not available.",
     "pageNotFound": "This page is not available.",
     "folderNotFound": "This folder is not available.",
