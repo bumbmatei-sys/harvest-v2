@@ -197,7 +197,7 @@ Dependencies: AI-1a to AI-1d runtime, identity, quota and replay work.
 Dependencies: AI-3a's approved narrow CRM projections and privacy gates.
 
 - Prompt: "Show my tasks and people that need follow-up."
-- The assistant uses the model-facing `crm_list_my_tasks` and redacted People search from `describeModelSafeCrmTools`; hidden names never affect search results or counts, and there is no model access to email/phone/contact notes without a separate approved scope.
+- The assistant uses the model-facing `crm_list_my_tasks` and redacted People search from `describeModelSafeCrmTools`; hidden names never affect search results or counts (the one exception is the "too broad" error past 500 raw matches), and there is no model access to email/phone/contact notes without a separate approved scope.
 - Render KPI summary, permission-filtered record table, working filters and links to canonical People/Task screens.
 - Do not use fabricated metrics when the data source is unavailable. Render "No access" or "Not connected" where appropriate.
 
