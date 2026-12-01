@@ -15,11 +15,12 @@ Do not restart the application, create a second backend, replace Neon/PostgreSQL
 
 ### Alignment with existing documents
 
-- `docs/superpowers/specs/2026-11-19-assistant-product-plan.md`: retain its approved design direction (same conversation in full Assistant mode and contextual right pane, explicit Include this page, permissions, approvals, private artifacts and scoped connector policy). It is a design document, not evidence that the runtime ships.
+- `docs/superpowers/specs/2026-11-19-assistant-product-plan.md`: retain its proposed design direction (it is a founder-review draft, not an approval record; same conversation in full Assistant mode and contextual right pane, explicit Include this page, permissions, approvals, private artifacts and scoped connector policy). It is a design document, not evidence that the runtime ships.
 - `docs/prd/AI-assistant-architecture.md`: keep the provider-agnostic Vercel AI SDK architecture; the model is replaceable.
 - `src/lib/navigation.ts`: preserve Operations / Public / Assistant and its permissions, audience and feature gates. Assistant navigation must derive availability from this registry; do not hardcode a duplicate authorizing menu.
 - `src/components/app-shell.tsx` and `src/components/editor/editor-context.tsx`: reuse the current shell, editor sidebar integration and contextual preview behavior rather than introducing a competing page shell.
-- `src/server/ai/crm-tools.ts`: reuse `crmTools`, `describeCrmTools`, `requestToolApproval`, `decideToolApproval`, and `executeCrmTool`; complete the pending independent human approval UI and model-safe CRM projections before exposing writes.
+- `src/server/ai/crm-tools.ts` and `src/server/ai/model-safe-crm.ts`: a model discovers and calls CRM reads only through the model-facing registry (`describeModelSafeCrmTools` and its single dispatcher `readModelSafeCrm`), never through the legacy `describeCrmTools`/`executeCrmTool` read projections, which return contact identifiers for their existing callers. Writes keep CRM-08's `requestToolApproval`, `decideToolApproval` and `executeCrmTool`; complete the independent person-only approval, bound to the preview's review hash, before exposing writes.
+- Access: only ministry owners and admins use the assistant (founder decision, 1 Dec 2026). Members, viewers, collaborators and guests do not, in the app or in the database policies.
 - `docs/component-registry.md`, `src/components/ui/`, `docs/plans/shadcnuikit-adoption.md` and `docs/plans/shadcnuikit-catalog-map.md`: reuse shared UI and the founder's purchased Shadcn UI Kit library. The kit is a preferred source of visual blocks and components, not an unrestricted runtime code source. Ask for an exact founder-approved kit-item list before any new visual implementation, as required by `CLAUDE.md`.
 - `src/server/jobs/*`: existing event and job architecture remains the starting point for future asynchronous work. Do not introduce a second scheduler or workflow engine for simple chat requests.
 
@@ -196,7 +197,7 @@ Dependencies: AI-1a to AI-1d runtime, identity, quota and replay work.
 Dependencies: AI-3a's approved narrow CRM projections and privacy gates.
 
 - Prompt: "Show my tasks and people that need follow-up."
-- The assistant uses existing `crm_list_my_tasks` and eligible redacted People search; no model access to email/phone/contact notes without a separate approved scope.
+- The assistant uses the model-facing `crm_list_my_tasks` and redacted People search from `describeModelSafeCrmTools`; hidden names never affect search results or counts, and there is no model access to email/phone/contact notes without a separate approved scope.
 - Render KPI summary, permission-filtered record table, working filters and links to canonical People/Task screens.
 - Do not use fabricated metrics when the data source is unavailable. Render "No access" or "Not connected" where appropriate.
 
