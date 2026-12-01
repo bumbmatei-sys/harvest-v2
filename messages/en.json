@@ -677,6 +677,7 @@
     "webhookEndpointLimitReached": "This ministry already has the maximum of 10 webhook endpoints. Remove one to add another.",
     "assistantConversationUnavailable": "This conversation is not available.",
     "assistantLimitReached": "You have reached the assistant limit for now. Try again later.",
+    "assistantRunBusy": "Another answer in this conversation is still being written. Try again when it finishes.",
     "assistantToolUnavailable": "This assistant action is not available.",
     "assistantSearchTooBroad": "Too many records match. Use a more specific search.",
     "assistantActionNeedsApproval": "This action needs your approval before it can run.",
