@@ -3,7 +3,7 @@
 **Status:** Proposed architecture and implementation plan; not authorization to code, merge, deploy, turn on providers, or process live user data.
 **Prepared:** 2026-12-01
 **Target:** `bumbmatei-sys/harvest-v2`, branch `main`
-**Intent:** Keep the existing Operations/Public experience and add a first-class assistant-operated experience using the same domain services and authorization.
+**Intent:** Keep the existing Operations/Public feature interfaces and add a universal Assistant mode (conversations and saved workspaces) plus contextual AI assistance inside those existing features, all using the same domain services and authorization.
 
 ## 0. What this adds to the existing roadmap
 
@@ -31,14 +31,29 @@ Do not restart the application, create a second backend, replace Neon/PostgreSQL
 
 The assistant is not a second application and it does not own parallel business data.
 
+### Navigation and ownership decision — one universal Assistant, existing intelligent features
+
+**Assistant mode is horizontal across Harvest; feature pages remain vertical, domain-specific tools.** This distinction prevents duplicating the product.
+
+- **Assistant mode = universal command center.** Its navigation is New chat, personal Conversations/History and Saved workspaces (plus a future Automations entry only when built and approved). A user can ask questions spanning People, Office, Campaigns, Communities, Social, Newsletter and other authorized modules, and receive interactive, cross-module results. The chat is not a replacement CRM screen and should not default to a duplicate People dashboard.
+- **Operations mode = existing feature interfaces.** People keeps the classic CRM (records, organizations, pipelines, reports, filters, forms, imports and follow-up workflows); Office, Campaigns, Giving and other features keep their established pages and editors. AI can enhance these screens through suggestions, contextual actions, natural-language filtering and results, but must not replace them with a second full AI-only implementation.
+- **Public mode = existing publishing and public-product interfaces.** Social, Newsletter, Communities, Courses and other public modules remain their canonical screens and workflows, with contextual AI enhancements where authorized.
+- **One conversation engine.** The same Assistant thread may be opened from full Assistant mode or the right-hand pane in an existing feature. Do not create a separate assistant identity, thread store, orchestrator, model adapter or approval system per feature. Per-turn "Include this page" remains OFF by default and the server independently re-authorizes any context.
+- **One saved surface, optional domain entry points.** Generated dashboards and working surfaces live in the Assistant's Saved workspaces. When relevant, a conventional feature may expose a shortcut to an authorized saved workspace (for example People → a pinned follow-up dashboard), but it must open the *same* saved surface, not duplicate its underlying data, authorization or UI lifecycle. Domain saved filters/views remain normal domain features; decide their interoperability explicitly rather than quietly conflating them.
+- **One source of truth.** Every action from chat, a generated surface or a conventional feature calls the same approved domain services, permissions, privacy thresholds, audit and human-approval mechanisms.
+
+**Example — People:** Asking the universal Assistant to "show everyone needing follow-up and propose tasks" creates a permission-filtered interactive People/Tasks surface that may be pinned. Opening Operations → People still opens the established CRM immediately, without requiring a chat. "Ask the assistant" in that CRM opens the *same* assistant in the side pane, optionally with user-authorized page context. A link from People to the pinned surface is optional; no second AI CRM is introduced.
+
+**Implication for current backend builds:** AI-0b/AI-1a (provider-neutral runtime) and AI-1b (private conversations/runs) proceed unchanged. Their shared actor/ministry identity, conversation storage, model transport and idempotent run contracts are prerequisites for *both* full Assistant mode and contextual feature help. This navigation decision requires no new per-module assistant database tables, no parallel capability registry and no changes to the first backend PR scopes.
+
 ### UX states
 
-1. **Landing:** conversation composer, personal recent sessions and optional read-only suggested requests. Never fabricate current metrics.
+1. **Assistant landing:** universal conversation composer, personal recent sessions and optional read-only suggested requests. Never fabricate current metrics or show a duplicate CRM/Office module landing screen.
 2. **Conversation:** streamed text, tool progress, source links and interactive surface cards.
 3. **Expanded workspace:** a surface opens in the main content area with responsive tables, charts, cards, filters and draft editors; the conversation remains accessible.
 4. **Contextual assistant pane:** same thread and stream, compact presentations, linked to the active editor/page only with explicit user consent; full tables and editing open in the main area.
 5. **Approval:** a trusted, server-generated summary of the exact change with explicit Approve or Deny. Not a model-provided button that runs an arbitrary action.
-6. **Saved view:** a personal pinned surface that can refresh authorized live data, independent of the conversation transcript. Retain the layout, not unbounded copied private records.
+6. **Saved workspace:** a personal pinned surface in Assistant mode that can refresh authorized live data, independent of the conversation transcript; an existing feature may link to it without making a copy. Retain the layout, not unbounded copied private records.
 
 One session should work after reload and across pane/full-view transitions. A change of ministry must clear active context, pending actions and visible data from the previous ministry.
 
@@ -111,7 +126,7 @@ The same interface can therefore display read-only data, a draft editor and a pr
 
 ### 2.4 Persistence
 
-Extend AI-1b and AI-4 rather than creating duplicate storage. Design normalized storage for chats, messages/parts, runs, surface specifications and revisions, saved layouts, artifact drafts, action proposals and receipts. Reuse existing approval and audit tables where they fit; do not create a second approval ledger.
+Extend AI-1b and AI-4 rather than creating duplicate storage. Design normalized storage for chats, messages/parts, runs, surface specifications and revisions, saved layouts, artifact drafts, action proposals and receipts. Reuse existing approval and audit tables where they fit; do not create a second approval ledger. Store one person/ministry-scoped conversation and saved workspace regardless of whether it is opened from Assistant mode, a contextual pane, or a feature shortcut; do not create per-feature AI chat histories.
 
 Store private surface ownership by both person and ministry. Rehydrate server-backed blocks from currently permitted data when reopened. Recheck access after role changes, disconnection, deletion, consent withdrawal, feature shutdown and ministry switching. Add optimistic versioning for edits and a clear stale/partial-data state. Define a retention and erasure contract before persisting sensitive content.
 
@@ -153,16 +168,17 @@ The registry must use each module's **existing** services and server-side author
 
 **Exit:** a safe interactive dashboard appears without a model or live data; arbitrary markup/code is rejected.
 
-### AI-OS-02 - Shared full Assistant mode and right pane
+### AI-OS-02 - Universal Assistant mode and one shared contextual pane
 
 Dependencies: existing S6 and AI-2a/2b plus approved kit items.
 
-- Reuse the `AppShell` mode and contextual pane infrastructure. Assistant full mode gets New chat, Search history, Conversations, Saved views and permission-filtered Harvest sections.
-- The pane and main view share one assistant thread, one run, one composer and one state controller. Do not spawn a new AI run when moving the same conversation between them.
+- Reuse the `AppShell` mode and contextual pane infrastructure. The **Assistant sidebar contains New chat, Search/history, Conversations and Saved workspaces** (and later Automations if delivered). Do not duplicate People, Office, Campaigns, Social or other feature sections under Assistant mode.
+- The existing Operations and Public navigation remains the canonical entry point for their domain-specific pages, records, editors and workflows. AI adds a shared entry point and contextual assistance, not a second frontend for each module.
+- The pane and main view share one assistant thread, one run, one composer and one state controller. Do not spawn a new AI run when moving the same conversation between them or entering from People, Docs or another feature.
 - Resolve sidebar, preview, editor and assistant panel collisions by one shell-level panel owner; respect the existing under-1600px arbitration in the assistant product spec.
-- Responsive compact cards on phones, full-sized tables in the main view; preserve the roadmap's separate decision to redesign *all* native-phone page shells later.
+- Responsive compact cards on phones, full-sized generated workspaces in the main view; preserve the roadmap's separate decision to redesign *all* native-phone page shells later.
 
-**Exit:** same fake conversation and rendered surface survive pane/full mode/reload and workspace switches without showing the wrong ministry's data.
+**Exit:** same fake conversation and rendered surface survive pane/full mode/reload and workspace switches without showing the wrong ministry's data; existing feature navigation is unchanged and no duplicate AI feature screen or separate chat store is introduced.
 
 ### AI-OS-03 - Streaming, runs and surface persistence
 
@@ -208,22 +224,24 @@ Dependencies: AI-4a/b, AI-F0b and domain draft APIs.
 
 **Exit:** same draft is visible in assistant and its conventional editor; accepted changes persist correctly; no outbound action can happen from a draft preview.
 
-### AI-OS-07 - Cross-module compositions and saved dashboards
+### AI-OS-07 - Cross-module compositions and saved workspaces
 
 - First combine two safe, implemented reads: People/Tasks plus one available analytics source.
-- The assistant can assemble a layout but must use only authorized registered resources; each block is independently checked, bounded and refreshable.
-- Add per-user pinned views, rename/delete, readable source stamps, safe fallback when a module is disabled and explicit sharing only after a permission model exists.
+- The universal Assistant can assemble a layout spanning multiple modules, but only from authorized registered resources; each block is independently checked, bounded and refreshable.
+- Add per-user Saved workspaces in Assistant mode: pin, rename, delete, refresh, readable source stamps and safe fallbacks when a module is disabled. Sharing is explicitly out of scope until there is an approved permission model.
+- Conventional People, Office or other relevant modules **may surface a permission-checked shortcut to the same pinned workspace**, if approved for those pages. Do not clone the generated workspace, add per-module AI workspace stores or replace the module's normal saved views/filters.
 - Reuse `StatCard`, shared charts, lists, tables, statuses and empty states instead of building AI-only copies.
 
-**Exit:** switching a workspace/role or disabling a module removes access immediately; no private data is embedded in an old saved layout.
+**Exit:** a pinned workspace is accessible through one canonical identity from Assistant and any approved feature shortcut; switching ministry/role or disabling a module removes access immediately; no private data is embedded in an old saved layout.
 
-### AI-OS-08 - Context-aware assistant in editors
+### AI-OS-08 - Context-aware *same* Assistant within existing features
 
-- Implement AI-F0b's explicit "Ask the assistant" per current editor step; "Include this page" is OFF by default.
+- Implement AI-F0b's explicit "Ask the assistant" within existing domain pages/editors, using the *same* conversation controller as full Assistant mode and the right pane; never create a new feature-specific AI chatbot or alternative People/Office/etc. application.
+- "Include this page" is OFF by default **for every turn**, including when the assistant is launched from a domain editor.
 - Pass typed resource/step/selection IDs; the server rereads allowed fields and never trusts a client-supplied record payload as authorization.
-- Suggestions change draft content only after the user accepts. Start with Docs, then Campaigns, Social and Newsletter according to actual implemented draft APIs.
+- Suggestions change drafts or fields only after the user accepts; preserve the traditional editor's controls, versioning, navigation and permissions. Start with Docs, then Campaigns, Social and Newsletter according to actual implemented draft APIs.
 
-**Exit:** context permissions, changed resource versions, cancel/undo, mobile keyboard/focus and ministry switch are correct.
+**Exit:** one assistant thread works across full Assistant mode and existing feature pages; context permissions, changed resource versions, cancel/undo, mobile keyboard/focus and ministry switch are correct; no parallel assistant or duplicate domain screen ships.
 
 ### AI-OS-09 - Reliability, QA and opt-in rollout
 
@@ -261,7 +279,7 @@ This journey proves the new concept: natural language, generated interface, inte
 
 - **No arbitrary AI-authored JavaScript/JSX/HTML** in the production authenticated application. Allow-list components and props, strict schema/version validation, bounded nesting/data and safe rich text.
 - **No raw SQL tool**, model-chosen tenancy, browser role trust, plugin credential exposure or direct frontend-to-provider API calls.
-- **No new parallel business state.** The conventional screen and assistant use the same domain service, workflow lifecycle, validation and audit.
+- **No new parallel business state or module UI.** The conventional screen and assistant use the same domain service, workflow lifecycle, validation and audit. Assistant mode has universal chat and saved workspaces, not duplicate AI-native People/Office/etc. tabs; each domain's classic page gets contextual AI enhancements.
 - **No unrestricted knowledge retrieval.** Explicit per-source selection, document-level permissions, erase propagation and consent gates must precede document ingestion.
 - **No fabricated or cached sensitive metrics.** Cross-module screens only display authorized, time-stamped data; no real data behind an unenabled module.
 - **Explicit approvals for consequential actions**, using server-derived summaries and exact args; one-time challenge, expiry, version checks, audit, idempotency and reliable receipts.
@@ -285,7 +303,7 @@ Then implement the approval-driven task write (AI-OS-05) and draft handoff (AI-O
 
 ## 7. Claude Code handoff prompt (planning only)
 
-> You are working in `bumbmatei-sys/harvest-v2`. We are keeping the existing conventional Operations and Public interfaces, and adding an assistant-operated experience within the existing AppShell. Do not redesign or rewrite conventional modules.
+> You are working in `bumbmatei-sys/harvest-v2`. We are keeping the existing conventional Operations and Public interfaces, and adding a **universal Assistant mode with Conversations and Saved workspaces** within the existing AppShell. The People CRM, Office, Campaigns, Social, Newsletter and all other features retain their own canonical pages with contextual help from that **same** Assistant. Do not create separate AI versions of each feature, feature-specific chat runtimes or a second sidebar listing duplicate feature sections. Do not redesign or rewrite conventional modules.
 >
 > First inspect current `main`, active PRs, `CLAUDE.md`, `AGENTS.md`, `docs/prd/AI-assistant-architecture.md`, `docs/superpowers/specs/2026-11-19-assistant-product-plan.md`, `docs/design-system.md`, `docs/component-registry.md`, `src/lib/navigation.ts`, `src/components/app-shell.tsx`, `src/components/editor/editor-context.tsx`, `src/server/ai/crm-tools.ts` and relevant acceptance records. Compare actual code with the existing Harvest v2 roadmap and this proposed addendum. Roadmap checkmarks are not proof of implementation.
 >
@@ -305,6 +323,7 @@ The new architecture should demonstrate all of the following together:
 - A draft or action is reflected in the existing conventional Harvest module.
 - The assistant cannot bypass permissions, privacy rules, approval gates, domain activation or consent.
 - The chat/pane/full-view experience behaves as one product on desktop and phone.
+- Assistant mode is the universal cross-module command center; People and other tabs remain their existing complete domain interfaces with optional help from that same assistant. No duplicate module screens, chat stores or business services.
 - Removing the AI feature leaves the conventional Harvest app operational and its data intact.
 
 **Decision recommended:** preserve the original roadmap, add this as an AI UI/surfaces track, prioritize documentation plus a fake-data rendering proof, then prove one read-only CRM vertical slice before any cross-module automation or live writes.
