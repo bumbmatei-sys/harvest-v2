@@ -243,4 +243,7 @@ it("prices a whole shelf in one call with the same rule as the item metadata", a
   // Empty and oversized lists answer nothing.
   await expect(withUser(f.db, member, async (tx) => (await tx.execute<{ prices: unknown }>(sql`
     select public.catalog_shelf_prices(${tenant}::uuid, ${quiet}::uuid, array[]::uuid[]) as prices`)).rows[0].prices)).resolves.toEqual({});
+  const oversized = [...priced, ...Array.from({ length: 201 - priced.length }, () => randomUUID())];
+  await expect(withUser(f.db, member, async (tx) => (await tx.execute<{ prices: unknown }>(sql`
+    select public.catalog_shelf_prices(${tenant}::uuid, ${quiet}::uuid, ${sql.param(oversized)}::uuid[]) as prices`)).rows[0].prices)).resolves.toEqual({});
 });

@@ -113,6 +113,10 @@ it("moves a review marker on merge with its own narrow flag and leaves the reten
       await client.query(`set local role ${f.migrationOwner}`);
       await client.query("select set_config('app.retention_jobs', $1, true)", [caller]);
       await client.query("select public.retention_move_verified_contact($1,$2,$3)", [tenant, target, source]);
+      // The restricted owner really moved the marker through the narrow policy (a missing policy would silently copy nothing).
+      await client.query("select set_config('app.retention_contact_move', 'on', true)");
+      expect((await client.query("select contact_id from retention_contact_reviews where tenant_id = $1 and contact_id = $2", [tenant, target])).rows).toHaveLength(1);
+      await client.query("select set_config('app.retention_contact_move', '', true)");
       // The caller's retention flag is unchanged and the move flag is closed again.
       expect((await client.query("select current_setting('app.retention_jobs', true) as jobs, current_setting('app.retention_contact_move', true) as move")).rows[0])
         .toEqual({ jobs: caller, move: "" });
