@@ -76,8 +76,7 @@ Appearance (12 themes, Day, Night, System) needs no kit item: they are colour to
 ## Open decisions for the founder
 
 1. Whether the 28 Nov roadmap note (no top header, sidebar button left, 3-dot menu right) still applies anywhere, now that the bottom tabs are approved.
-2. (moved) Phone menu items: approved, see above.
-3. Bible as an addition to the six launch systems, and its translation.
-4. `@ui-sdk/core` yes or no.
+2. Bible as an addition to the six launch systems, and its translation.
+3. `@ui-sdk/core` yes or no.
 
 Recorded after approval: chosen items and approval date in `src/lib/ui-provenance.ts` and `docs/ui-sources.md`, per `shadcnuikit-adoption.md`.
