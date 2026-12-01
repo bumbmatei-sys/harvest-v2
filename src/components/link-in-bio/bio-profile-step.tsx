@@ -14,6 +14,7 @@ import { FormSection } from "@/components/form-section";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
+import { tapArea } from "@/lib/tap-area";
 
 /** A label-left row (stacked on a phone): the name of the setting, then its control. */
 function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: string; children: ReactNode }) {
@@ -41,7 +42,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
     <FormSection title={<span className="sr-only">{t("steps.profile")}</span>}>
       <div className="divide-y" data-bio-profile>
         <ProfileRow title={t("profile.cover")}>
-          <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
+          <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
           {definition.cover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
         </ProfileRow>
         <ProfileRow title={t("profile.photoRow")}>
@@ -49,7 +50,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
           {photoMissing && <p className="text-sm text-destructive" role="alert">{t("publishing.checkPhoto")}</p>}
           <RadioGroup value={definition.photoAlign} onValueChange={(value) => setDefinition({ photoAlign: value as BioDefinition["photoAlign"] })} className="grid grid-cols-2 gap-2" aria-label={t("profile.photoAlign")}>
             {bioPhotoAligns.map((value) => <Label key={value} htmlFor={`bio-align-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
-              <RadioGroupItem id={`bio-align-${value}`} value={value} />{t(`profile.aligns.${value}`)}</Label>)}
+              <RadioGroupItem id={`bio-align-${value}`} value={value} className={tapArea.box} />{t(`profile.aligns.${value}`)}</Label>)}
           </RadioGroup>
         </ProfileRow>
         <ProfileRow title={t("profile.name")} htmlFor="bio-name">
@@ -66,7 +67,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
     <FormSection title={<span className="text-base font-semibold">{t("links.socials")}</span>}>
       <RadioGroup value={definition.iconStyle} onValueChange={(value) => setDefinition({ iconStyle: value as BioDefinition["iconStyle"] })} className="grid grid-cols-2 gap-2" aria-label={t("profile.iconStyle")}>
         {bioIconStyles.map((value) => <Label key={value} htmlFor={`bio-icons-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
-          <RadioGroupItem id={`bio-icons-${value}`} value={value} /><NetworkMark network="instagram" colored={value === "color"} />{t(`profile.iconStyles.${value}`)}</Label>)}
+          <RadioGroupItem id={`bio-icons-${value}`} value={value} className={tapArea.box} /><NetworkMark network="instagram" colored={value === "color"} />{t(`profile.iconStyles.${value}`)}</Label>)}
       </RadioGroup>
       <ul className="space-y-3">{definition.socials.map((social, index) => { const bad = touched && issues[`social:${social.network}`]; return <li key={social.network} className="grid items-end gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto]" data-bio-social={social.network}>
         <Field><FieldLabel htmlFor={`sn-${index}`}>{t("links.network")}</FieldLabel>
