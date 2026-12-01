@@ -1,5 +1,5 @@
 {
-  "id": "f178eef1-8fa4-4c9a-8038-a77094859071",
+  "id": "7bce0862-e50b-4975-b918-1e92f70031a5",
   "prevId": "30a611aa-94eb-4e37-9d13-1952099b09f7",
   "version": "7",
   "dialect": "postgresql",
@@ -7594,12 +7594,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "assisted_evidence": {
-          "name": "assisted_evidence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -7759,10 +7753,6 @@
         "campaign_response_consent_redaction": {
           "name": "campaign_response_consent_redaction",
           "value": "\"campaign_response_consents\".\"redacted_at\" is null or (\"campaign_response_consents\".\"channel\" is null and \"campaign_response_consents\".\"recorded_by\" is null)"
-        },
-        "campaign_response_consent_assisted": {
-          "name": "campaign_response_consent_assisted",
-          "value": "assisted_evidence IS NULL OR (status = 'granted' AND actor_kind = 'subject' AND redacted_at IS NULL\n    AND jsonb_typeof(assisted_evidence) = 'object'\n    AND coalesce(assisted_evidence->>'method' IN ('in_person','phone'), false)\n    AND coalesce(assisted_evidence->>'wordingVersion' ~ '^[a-f0-9]{64}$', false)\n    AND coalesce(length(assisted_evidence->>'recordedBy') BETWEEN 1 AND 200, false)\n    AND assisted_evidence - ARRAY['method','wordingVersion','recordedBy'] = '{}'::jsonb)"
         }
       },
       "isRLSEnabled": false
@@ -18206,6 +18196,54 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connect_contact_decrypt_audit": {
+      "name": "connect_contact_decrypt_audit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "connect_contact_decrypt_audit_purpose_check": {
+          "name": "connect_contact_decrypt_audit_purpose_check",
+          "value": "\"connect_contact_decrypt_audit\".\"purpose\" in ('invitation_request', 'invitation_claim', 'invitation_dispatch', 'legacy_rotation')"
+        },
+        "connect_contact_decrypt_audit_key_version_check": {
+          "name": "connect_contact_decrypt_audit_key_version_check",
+          "value": "\"connect_contact_decrypt_audit\".\"key_version\" in ('legacy', 'v1', 'v2')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.connect_intake_events": {

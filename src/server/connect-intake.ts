@@ -9,6 +9,7 @@ import { normalizeShortCode, publicCodePattern } from "../lib/connect-links";
 import { message } from "../i18n/messages";
 import { syntheticIntakeEnabled } from "./connect-intake-mode";
 import { intakeFingerprint, receiptHash, sealIntakeV1, issueIntakeCapability, verifyIntakeCapability } from "./connect-intake-crypto";
+import { contactKeyVersion, sealContactEnvelope } from "./contact-envelope";
 import { AccessError } from "./permissions";
 import { enqueueInvitation } from "./connect-invitations";
 import { withTenant } from "./tenancy";
@@ -62,16 +63,17 @@ async function submit(db: Database, kind: string, code: string, raw: unknown, as
   const emailNeeded = input.purposes.includes("account_communications") || input.purposes.includes("newsletter") || (input.purposes.includes("outreach_follow_up") && manifest.definition.followUpChannel === "email");
   const phoneNeeded = input.purposes.includes("outreach_follow_up") && manifest.definition.followUpChannel === "phone";
   // Reserved synthetic contacts only. There is deliberately no path accepting real addresses.
-  const validEmail = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@example\.(test|invalid)$/i.test(input.email);
-  const requiredDomain = assisted ? "@example.invalid" : "@example.test";
-  if ((emailNeeded ? !validEmail || !input.email.toLowerCase().endsWith(requiredDomain) : Boolean(input.email))
+  const validEmail = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@example\.(?:invalid|test)$/i.test(input.email);
+  // Main accepts either reserved domain on the public path; a staff-assisted record takes only @example.invalid.
+  if ((emailNeeded ? !validEmail || (assisted !== undefined && !input.email.toLowerCase().endsWith("@example.invalid")) : Boolean(input.email))
     || (phoneNeeded ? !/^\+155555501\d{2}$/.test(input.phone) : Boolean(input.phone))
     || (!manifest.definition.preferredName && input.preferredName)
     || input.purposes.some(p => !manifest.purposes.includes(p))) throw new AccessError(400, message("Intake.checkDetails"));
   const data = { stamp: input.stamp, purposes: [...input.purposes].sort(), preferredName: input.preferredName,
     email: input.email.toLowerCase(), phone: input.phone };
   const fingerprint = intakeFingerprint(assisted ? { ...data, assisted } : data), hash = receiptHash(input.receiptToken);
-  const sealed = sealIntakeV1(data, `${publicSource.kind}:${publicSource.code}:${input.submissionId}:${hash}`);
+  const binding = `${publicSource.kind}:${publicSource.code}:${input.submissionId}:${hash}`;
+  const sealed = contactKeyVersion() ? await sealContactEnvelope(data, binding) : sealIntakeV1(data, binding);
   const argumentsSql = sql`${publicSource.kind},${publicSource.code},${input.submissionId}::uuid,${input.stamp},${hash},${fingerprint},${sql.param(data.purposes)}::text[],${emailNeeded},${phoneNeeded},${JSON.stringify(sealed)}::jsonb,${replayUntil}::timestamptz`;
   const run = async (tx: Transaction) => {
     const query = assisted

@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { joinAndWaitForForum, waitForCommunityResponse } from "./helpers/community";
 import { origin, signIn } from "./helpers/session";
@@ -89,12 +89,18 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
   await page.getByLabel("New category name", { exact: true }).fill("Announcements");
   await page.getByRole("button", { name: "Add category", exact: true }).click();
   await expect(categories.getByRole("listitem")).toHaveCount(2);
+  // Community screens (27 Nov): each category row has a menu (Edit, Move up, Move down, Delete); Edit opens the emoji and name fields.
+  await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByLabel("Emoji for Announcements", { exact: true }).fill("📣");
-  await page.getByLabel("Emoji for Announcements", { exact: true }).blur();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(categories.getByRole("listitem").nth(1)).toContainText("📣");
   await categories.getByRole("listitem").nth(1).getByRole("switch").click();
   await expect(categories.getByRole("listitem").nth(1).getByRole("switch")).toBeChecked();
-  await page.getByRole("button", { name: "Move Announcements up", exact: true }).click();
-  await expect(page.getByLabel("Category 1 name", { exact: true })).toHaveValue("Announcements");
+  await expect(categories.getByRole("listitem").nth(1).getByText("Hosts only", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move Announcements up", exact: true }).click();
+  await expect(categories.getByRole("listitem").first()).toContainText("Announcements");
   await shoot(page, "editor-channels", async () => { await steps.getByRole("button", { name: /Channels/ }).click(); await expect(categories.getByRole("listitem")).toHaveCount(2); });
 
   const author = await person(browser, errors), reader = await person(browser, errors);
@@ -122,9 +128,15 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(composer.getByText("plan.pdf", { exact: true })).toBeVisible();
     const body = composer.getByRole("textbox", { name: "Post", exact: true });
     await body.click();
-    await composer.getByRole("button", { name: "Heading", exact: true }).click();
+    const heading = composer.getByRole("button", { name: "Heading", exact: true });
+    await heading.click();
+    await expect(heading).toHaveAttribute("aria-pressed", "true");
+    await expect(body).toBeFocused();
     await a.keyboard.type("Week one"); await a.keyboard.press("Enter");
-    await composer.getByRole("button", { name: "Bulleted list", exact: true }).click();
+    const bullets = composer.getByRole("button", { name: "Bulleted list", exact: true });
+    await bullets.click();
+    await expect(bullets).toHaveAttribute("aria-pressed", "true");
+    await expect(body).toBeFocused();
     await a.keyboard.type("Chapters 1-4"); await a.keyboard.press("Enter"); await a.keyboard.type("Chapters 5-8");
     const [published] = await Promise.all([
       waitForCommunityResponse(a, "POST", `/api/communities/${slug}/posts`),

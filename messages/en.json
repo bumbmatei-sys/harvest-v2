@@ -675,7 +675,10 @@
     "webhookDestinationInvalid": "Use a public https:// address on the standard port, without a username, password or fragment.",
     "webhooksAreNotConfigured": "Webhooks are not set up for this deployment yet.",
     "webhookEndpointLimitReached": "This ministry already has the maximum of 10 webhook endpoints. Remove one to add another.",
+    "assistantConversationUnavailable": "This conversation is not available.",
+    "assistantLimitReached": "You have reached the assistant limit for now. Try again later.",
     "assistantToolUnavailable": "This assistant action is not available.",
+    "assistantSearchTooBroad": "Too many records match. Use a more specific search.",
     "assistantActionNeedsApproval": "This action needs your approval before it can run.",
     "assistantApprovalInvalid": "This approval does not match the action, its details or your account.",
     "assistantApprovalExpired": "This approval has expired. Ask for the action again.",
@@ -3392,6 +3395,7 @@
     "shortcutPhoto": "Photo",
     "shortcutAttach": "Attach",
     "dot": "·",
+    "inCategory": "in",
     "close": "Close",
     "toolbar": "Add to your post",
     "toolPhoto": "Photo",
@@ -3523,7 +3527,22 @@
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
     "featureNamed": "Feature {name}",
-    "unfeatureNamed": "Stop featuring {name}"
+    "unfeatureNamed": "Stop featuring {name}",
+    "enrolledSummary": "Enrolled in {enrolled} of {count, plural, one {# course} other {# courses}}",
+    "sortCourses": "Sort courses",
+    "sortBy": "Sort by",
+    "sorts": {
+      "shelf": "Featured first",
+      "name": "Name"
+    },
+    "filterCourses": "Filter courses",
+    "filters": {
+      "all": "All",
+      "enrolled": "Enrolled",
+      "available": "Not enrolled"
+    },
+    "noMatches": "No courses here",
+    "free": "Free"
   },
   "ForumCategories": {
     "list": "Forum categories",
@@ -3535,7 +3554,13 @@
     "delete": "Delete {name}",
     "newName": "New category name",
     "newPlaceholder": "New category",
-    "add": "Add category"
+    "add": "Add category",
+    "summary": "{count, plural, one {# category} other {# categories}}, {hosts} for hosts only",
+    "posts": "{count, plural, one {# post} other {# posts}}",
+    "hostsOnlyFor": "Hosts only: {name}",
+    "actionsFor": "Actions for {name}",
+    "edit": "Edit",
+    "done": "Done"
   },
   "EditHistory": {
     "open": "Edit history",
@@ -3946,7 +3971,11 @@
       "daily": "Daily summary",
       "dailyHint": "Important email and one summary a day",
       "weekly": "Weekly summary",
-      "weeklyHint": "Important email and one summary a week"
+      "weeklyHint": "Important email and one summary a week",
+      "change": "Change email frequency",
+      "changeShort": "Change",
+      "dialogTitle": "Email frequency",
+      "dialogDescription": "How often this community may email you."
     },
     "prefs": {
       "replies": "Replies",
@@ -3975,7 +4004,10 @@
       "chatMention": "{name} mentioned you in chat",
       "chatReply": "{name} replied in a chat thread",
       "dm": "You have private messages"
-    }
+    },
+    "inApp": "In the app",
+    "activeSummary": "{active} of {count} are on",
+    "cancel": "Cancel"
   },
   "WelcomeCard": {
     "title": "Welcome",
@@ -6119,7 +6151,8 @@
       "firstLabel": "First name",
       "lastLabel": "Last name",
       "consent": "Consent wording",
-      "countedWording": "While link clicks are counted, sign-ups record {version}, which adds: {line}"
+      "countedWording": "While link clicks are counted, sign-ups record {version}, which adds: {line}",
+      "wordingShown": "Shown on the form"
     },
     "adForm": {
       "title": "Ad lead form",
@@ -7242,7 +7275,8 @@
       "openSender": "Open Sender",
       "setUpSender": "Set up a sender",
       "zone": "Times are in the ministry's time zone: {zone}.",
-      "continue": "Continue to review"
+      "continue": "Continue to review",
+      "timeOfDay": "Time"
     },
     "checks": {
       "subject": {
@@ -7455,7 +7489,18 @@
         "REVIEW_REQUIRED": "The review expired. Schedule again.",
         "NOT_RESCHEDULABLE": "This email can no longer be moved.",
         "notSaved": "Save the email before scheduling."
-      }
+      },
+      "newTimeOfDay": "New time",
+      "moreActions": "More actions",
+      "statusDate": "Date",
+      "statusTime": "Time",
+      "statusZone": "Time zone",
+      "statusOf": "{eligible} of {selected}",
+      "recipientsProgress": "Share of selected people who will receive it",
+      "checklistProgress": "Checks passed",
+      "ready": "Ready",
+      "notReady": "Not ready",
+      "statusPercent": "{percent}%"
     }
   },
   "NewsletterAudience": {
@@ -7803,7 +7848,8 @@
       "pageTitle": "Newsletter sign-up",
       "loading": "Loading",
       "busyTitle": "Too many requests. Try again in a minute.",
-      "unavailableTitle": "This sign-up form is not available."
+      "unavailableTitle": "This sign-up form is not available.",
+      "badge": "Newsletter"
     },
     "confirm": {
       "pageTitle": "Confirm sign-up",
@@ -11201,7 +11247,9 @@
     "reauth": "For your security, sign in again before deleting your account.",
     "signInAgain": "Sign in again",
     "removedConnections": "Your connected mail and calendar accounts (disconnected)",
-    "disconnectFailed": "Could not disconnect your mail and calendar. Try again."
+    "disconnectFailed": "Could not disconnect your mail and calendar. Try again.",
+    "fileTitle": "Your data file",
+    "fileFormat": "JSON"
   },
   "CatalogLanding": {
     "signIn": "Sign in",

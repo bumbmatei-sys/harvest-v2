@@ -194,7 +194,7 @@ describe("durable first source", () => {
   });
   it("is readable by owners and admins of the same ministry only", async () => {
     const person = await born("Synthetic visible");
-    const read = (user: string, ministry: string) => withTenant(f.db, user, ministry, "contacts:read", async (tx) => (await tx.execute(`select contact_id from public.contact_first_sources where contact_id = '${person.id}'` as never)).rows.length);
+    const read = (user: string, ministry: string) => withTenant(f.db, user, ministry, "workspace:read", async (tx) => (await tx.execute(`select contact_id from public.contact_first_sources where contact_id = '${person.id}'` as never)).rows.length);
     expect(await read("owner", tenant)).toBe(1);
     expect(await read("admin", tenant)).toBe(1);
     expect(await read("member", tenant)).toBe(0);
@@ -327,7 +327,10 @@ describe("export", () => {
   it("applies the small-cohort rule and the ministry time zone", async () => {
     const zoned = (await createWorkspace(f.db, "owner", "Export zone", "church", "Pacific/Auckland")).tenantId;
     const owned = await createCompany(f.db, "owner", zoned, { name: "Synthetic" });
-    for (let n = 0; n < 3; n++) await createDeal(f.db, "owner", zoned, { name: `Few ${n}`, companyId: owned.id });
+    for (let n = 0; n < 3; n++) {
+      const deal = await createDeal(f.db, "owner", zoned, { name: `Few ${n}`, companyId: owned.id });
+      await backdate("update opportunities set created_at = '2026-11-30T20:00:00Z' where id = $1", [deal.id]);
+    }
     const file = await exportCrmReportTable(f.db, "owner", zoned, "last7", "deals", new Date("2026-12-01T05:00:00Z"));
     expect(file.fileName).toBe("crm-report-deals-last7-2026-12-01.csv");
     expect(file.body).toContain("Pacific/Auckland");

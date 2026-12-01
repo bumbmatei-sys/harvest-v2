@@ -20,3 +20,5 @@ hard-off gate.
 
 Campaign-issued device sessions, offline queues, and paper hand-off
 guidance are outside this server slice.
+
+Migration `0171_staff_intake` (first written as `0221_staff_intake` at journal position 155 against main at 0154; re-chained after main's `0169_ai_conversation_storage` on 1 Dec, with `0170` left for the community takedown draft #324). It patches `submit_connect_intake` and `guard_campaign_response_consent()` on their live definitions, so main's 0155 contact-key envelope changes are kept.

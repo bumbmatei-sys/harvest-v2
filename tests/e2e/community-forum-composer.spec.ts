@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { joinAndWaitForForum, waitForCommunityResponse } from "./helpers/community";
@@ -363,6 +363,14 @@ test("screens: feed, composer, pickers and a detailed post at 1280 and 360, ligh
       { kind: "course", id: items.course }, { kind: "product", id: items.product }, { kind: "form", id: items.form }] });
     expect(hostPost.ok(), await hostPost.text()).toBe(true);
     const detailed = (await hostPost.json()).id as string, photoPost = (await memberPost.json()).id as string;
+    // The post page shows every detail (PostThread), not only the feed card.
+    await retrying(() => m.goto(`/communities/${slug}/posts/${photoPost}`));
+    const photoArticle = m.getByRole("article").first();
+    await expect(photoArticle.getByText("feeling grateful", { exact: true })).toBeVisible();
+    await expect(photoArticle.getByRole("link", { name: "Open in maps" })).toBeVisible();
+    await expect(photoArticle.getByRole("img", { name: "Photo 1 of 1" })).toBeVisible();
+    await retrying(() => m.goto(`/communities/${slug}/posts/${detailed}`));
+    await expect(m.getByRole("article").first().getByRole("list", { name: "Linked items" }).getByRole("listitem")).toHaveCount(5);
 
     type Scene = [string, Page, string, ((p: Page) => Promise<Locator | undefined>)?];
     const open = async (p: Page, start: string) => {

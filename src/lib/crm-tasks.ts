@@ -53,13 +53,17 @@ export function dueBucket(status: TaskStatus, dueAt: Date | string | null, now =
   return zonedDay(new Date(dueAt)) === zonedDay(now) ? "today" : "upcoming";
 }
 
-const title = z.string().trim().min(1).max(200);
+// Storage-compatible: PostgreSQL text rejects NUL and would replace an unpaired surrogate.
+const title = z.string().trim().min(1).max(200).refine((value) => value.isWellFormed() && !value.includes("\0"));
 const body = z.string().max(TASK_BODY_MAX).transform((value) => value.replace(/\s+$/u, ""));
 /** Due input: a Berlin wall-clock datetime-local value, an ISO instant, or "" to clear. */
 const due = z.union([z.literal(""), z.null(), z.string().max(40)]).transform((value, context) => {
   if (!value) return null;
   const instant = /Z|[+-]\d{2}:\d{2}$/.test(value) ? new Date(value) : zonedToInstant(value);
-  if (!instant || Number.isNaN(instant.getTime())) { context.addIssue({ code: "custom", message: "DUE" }); return z.NEVER; }
+  // Years 1 to 9999 round-trip through ISO text and PostgreSQL timestamptz; year 0 and expanded years do not.
+  if (!instant || Number.isNaN(instant.getTime()) || instant.getUTCFullYear() < 1 || instant.getUTCFullYear() > 9999) {
+    context.addIssue({ code: "custom", message: "DUE" }); return z.NEVER;
+  }
   return instant;
 });
 const optionalId = z.union([z.uuid(), z.literal(""), z.null()]).transform((value) => (value ? value : null));
