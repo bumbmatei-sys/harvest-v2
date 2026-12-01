@@ -76,7 +76,8 @@ Migration `0170_community_takedown` (re-chained after main's `0169_ai_conversati
 - **Re-chain review (1 Dec).** A post or reply Harvest hid takes no new likes, replies or host reports, from anyone (a reply under a hidden post
   neither), with the same "not found" answer as a removed post: `community_like_toggle`, `community_comment_save` and `community_report` are patched on
   their live definitions. The bell's announcements (`community_notifications_list`) and its badge count leave out a hidden pinned or hosts-only
-  post, and a held reply a host approves under a hidden post notifies nobody (`community_notify_reply`). Restore brings all of it back. Known
+  post, and a held reply a host approves under a hidden post, or that Harvest hid itself, notifies nobody (`community_notify_reply`). Restore
+  brings the content back; reply notices skipped while it was hidden are not sent afterwards. Known
   limits: while hidden, nobody can remove an earlier like or edit a reply under the post ("not found"); the author can still edit the hidden post
   itself and a hidden reply under a visible post.
 - **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card

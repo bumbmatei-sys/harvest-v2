@@ -582,5 +582,17 @@ describe("reads added after this pull request was written (Discover recommendati
     await decideHeld(f.db, "t-host", slug, { targetType: "comment", id: held.id, decision: "approve" });
     expect((await f.admin.query("select count(*)::int n from community_notifications where target_id = $1 and kind in ('reply', 'thread_reply')", [held.id])).rows[0].n).toBe(0);
     await hide("post", post.id!, false);
+    // A reply Harvest hid under a visible post, edited by its author into a held one and then approved: no notices either.
+    const own = await saveComment(f.db, "t-two", slug, post.id!, { body: "Fine at first" });
+    expect(await submitContentHarvestReport(f.db, "t-host", slug, { targetType: "comment", targetId: own.id, reason: "spam" })).toBe("ok");
+    await hide("comment", own.id!, true);
+    await f.admin.query("update communities set banned_words = ARRAY['casino'] where id = $1", [club]);
+    expect((await saveComment(f.db, "t-two", slug, post.id!, { body: "casino now" }, own.id!)).outcome).toBe("ok");
+    expect((await f.admin.query("select held_reason from community_comments where id = $1", [own.id])).rows[0].held_reason).toBe("banned_word");
+    await f.admin.query("update communities set banned_words = '{}' where id = $1", [club]);
+    await f.admin.query("delete from community_notifications where target_id = $1 and kind in ('reply', 'thread_reply')", [own.id]);
+    await decideHeld(f.db, "t-host", slug, { targetType: "comment", id: own.id, decision: "approve" });
+    expect((await f.admin.query("select count(*)::int n from community_notifications where target_id = $1 and kind in ('reply', 'thread_reply')", [own.id])).rows[0].n).toBe(0);
+    await hide("comment", own.id!, false);
   });
 });

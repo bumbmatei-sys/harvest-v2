@@ -165,11 +165,11 @@ BEGIN
       $a$AND c.id::text = p_target_id AND c.removed_at IS NULL AND c.held_at IS NULL AND NOT public.community_harvest_hidden(c.id) AND NOT public.community_harvest_hidden(c.post_id);$a$),
     (19, 'public.community_notifications_list(text,integer,boolean)', $a$AND (c.hosts_only OR p.pinned) AND p.created_at > v_since$a$,
       $a$AND (c.hosts_only OR p.pinned) AND p.created_at > v_since AND NOT public.community_harvest_hidden(p.id)$a$),
-    -- A held reply a host approves under a hidden post notifies nobody (the reply itself stays hidden with the post until a restore).
+    -- A held reply a host approves under a hidden post, or that Harvest hid itself, notifies nobody (the reply itself stays hidden with the post until a restore).
     (20, 'public.community_notify_reply(uuid,uuid,uuid,uuid,text)', $a$AND id = p_post_id AND removed_at IS NULL AND held_at IS NULL;
   IF NOT FOUND THEN RETURN; END IF;$a$,
       $a$AND id = p_post_id AND removed_at IS NULL AND held_at IS NULL;
-  IF NOT FOUND OR public.community_harvest_hidden(p_post_id) THEN RETURN; END IF;$a$)
+  IF NOT FOUND OR public.community_harvest_hidden(p_post_id) OR public.community_harvest_hidden(p_comment_id) THEN RETURN; END IF;$a$)
   ) AS p(n, signature, anchor, replacement) ORDER BY n
   LOOP
     def := pg_catalog.pg_get_functiondef(patch.signature::regprocedure);
