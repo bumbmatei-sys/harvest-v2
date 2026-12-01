@@ -44,9 +44,10 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
           {typeFilters.map((kind) => <NativeSelectOption key={kind} value={kind}>{kind === "all" ? t("type.all") : t(`type.${kind}`)}</NativeSelectOption>)}
         </NativeSelect>
       </div>
-      <div role="group" aria-label={t("tabs.label")} className="inline-flex w-full flex-wrap rounded-lg bg-muted p-[3px]">
+      {/* Quick folders only while the folder list is out of view (it sits in the sidebar or filter pane from md or xl up). */}
+      <div role="group" aria-label={t("tabs.label")} className={cn("flex w-full overflow-x-auto rounded-lg bg-muted p-[3px] [scrollbar-width:none]", hosted ? "md:hidden" : "xl:hidden")}>
         {tabFolders.map((folder) => <button key={folder} type="button" aria-pressed={filters.folder === folder} onClick={() => onFilters({ ...filters, folder })}
-          className={cn("inline-flex min-h-11 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8", filters.folder === folder ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(`tabs.${folder}`)}</button>)}
+          className={cn("inline-flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8", filters.folder === folder ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(`tabs.${folder}`)}</button>)}
       </div>
       <form role="search" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()); }}>
         <InputGroup className="min-h-11 lg:min-h-9">
