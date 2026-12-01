@@ -80,7 +80,7 @@ BEGIN
         AND EXISTS (
           SELECT 1 FROM public.workspace_members m
           WHERE m.tenant_id = %1$I.tenant_id AND m.user_id = %1$I.owner_id
-            AND m.role_id IN ('owner', 'admin')
+            AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')
         )
       $policy$, target);
     EXECUTE format('CREATE POLICY ai_owner ON public.%I TO harvest_app USING (%s) WITH CHECK (%s)',
