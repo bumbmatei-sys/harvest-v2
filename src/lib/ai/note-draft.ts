@@ -11,10 +11,17 @@ const version = z.literal(NOTE_DRAFT_VERSION);
 // Keep entities, Markdown and URLs literal. Reject complete markup (a tag with its closing
 // bracket, a closing-tag opener, comments and processing instructions) and control characters,
 // but not an ordinary comparison such as "a<b". Consumers must always insert the values as text.
-const markup = /<\/[a-z]|<!|<\?|<[a-z][a-z0-9-]*(?:[\s/][^>]*)?>/iu;
+// Linear-time checks: a tag name followed by whitespace or "/" is markup when any ">" follows it.
+const markupStart = /<\/[a-z]|<!|<\?|<[a-z][a-z0-9-]*>/iu;
+const tagWithAttributes = /<[a-z][a-z0-9-]*[\s/]/iu;
+function hasMarkup(value: string) {
+  if (markupStart.test(value)) return true;
+  const index = value.search(tagWithAttributes);
+  return index >= 0 && value.includes(">", index);
+}
 const plainText = (max: number) => z.string().max(max).refine(
-  (value) => !markup.test(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value)
-    && value.isWellFormed() && encoder.encode(value).byteLength <= max,
+  (value) => encoder.encode(value).byteLength <= max && !hasMarkup(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value)
+    && value.isWellFormed(),
 );
 const title = plainText(160).refine((value) => value.trim().length > 0 && !/[\r\n\t]/u.test(value));
 const content = plainText(32 * 1024);

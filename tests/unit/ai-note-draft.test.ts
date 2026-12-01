@@ -101,6 +101,13 @@ describe("private AI note drafts", () => {
     },
   );
 
+  it("checks markup in linear time on large unterminated input", () => {
+    const started = performance.now();
+    expect(validateNoteDraftProposal({ changes: [{ field: "content", value: "<a ".repeat(40_000) }] })).toBeNull();
+    expect(validateNoteDraftProposal({ changes: [{ field: "content", value: "<a ".repeat(10_000) }] })).not.toBeNull();
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it.each(["Budget a<b by Friday", "Use x<y in the formula", "I <3 this", "a < b and c > d"])(
     "accepts an ordinary comparison %s", (value) => {
       expect(validateNoteDraftProposal({ changes: [{ field: "content", value }] })).not.toBeNull();
