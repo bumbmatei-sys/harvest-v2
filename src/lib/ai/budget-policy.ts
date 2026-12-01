@@ -26,12 +26,18 @@ const reservationDetails = {
   estimated: usage,
   price,
   toolSteps: counter,
+  // The attempt's maximum output tokens. The output estimate must cover it, so output cannot overrun the reservation.
+  outputTokenCap: counter,
 };
+/** Unknown usage older than this settles at the reserved amount instead of staying held. */
+export const PENDING_USAGE_TTL_MS = 24 * 60 * 60 * 1000;
 const reservationSchema = z.strictObject({
   ...reservationDetails,
+  reservedAt: utcInstant,
   day: dayKey,
   month: monthKey,
-}).refine((value) => value.day.slice(0, 7) === value.month);
+}).refine((value) => value.day.slice(0, 7) === value.month && value.reservedAt.slice(0, 10) === value.day
+  && value.estimated.outputTokens >= value.outputTokenCap);
 
 const reservationInput = z.strictObject({
   now: utcInstant,
@@ -50,9 +56,13 @@ const settlementInput = z.strictObject({
   status: z.enum(["succeeded", "failed", "cancelled"]),
   // Null means the authoritative usage is still unknown. Zero usage is explicit.
   actual: usage.nullable(),
+  // The trusted clock. With unknown usage past PENDING_USAGE_TTL_MS, the reservation is charged in full.
+  now: utcInstant.optional(),
 });
 
 type Totals = z.infer<typeof totals>;
+/** Charged minus reserved. Negative when the reservation was larger than the charge. */
+type SignedTotals = { tokens: number; microUsd: number };
 type Reservation = z.infer<typeof reservationSchema>;
 type InvalidUsage = { code: "invalid_usage_input" };
 type ReservationOutcome =
@@ -65,7 +75,8 @@ type ReservationOutcome =
 type SettlementOutcome =
   | { code: "usage_pending" }
   | { code: "settled"; status: "succeeded" | "failed" | "cancelled"; day: string; month: string;
-      reserved: Totals; charged: Totals; delta: Totals;
+      usage: "reported" | "expired_unknown";
+      reserved: Totals; charged: Totals; delta: SignedTotals;
       overruns: { inputTokens: boolean; outputTokens: boolean; cost: boolean } }
   | InvalidUsage;
 
@@ -98,7 +109,8 @@ export function evaluateAiReservation(input: unknown): ReservationOutcome {
   const { now, policy: limits, proposed, counters } = parsed.data;
   const day = now.slice(0, 10);
   const month = now.slice(0, 7);
-  if (counters.personDay.day !== day || counters.ministryMonth.month !== month) {
+  if (counters.personDay.day !== day || counters.ministryMonth.month !== month
+    || proposed.estimated.outputTokens < proposed.outputTokenCap) {
     return { code: "invalid_usage_input" };
   }
 
@@ -142,7 +154,7 @@ export function evaluateAiReservation(input: unknown): ReservationOutcome {
   if (exceeds(proposed.toolSteps, limits.maxToolSteps)) {
     return { code: "tool_step_limit_reached" };
   }
-  return { code: "allowed", reservation: { ...proposed, day, month }, reserved };
+  return { code: "allowed", reservation: { ...proposed, reservedAt: now, day, month }, reserved };
 }
 
 const toolStepInput = z.strictObject({
@@ -162,24 +174,29 @@ export function evaluateAiToolStep(input: unknown):
 export function settleAiReservation(input: unknown): SettlementOutcome {
   const parsed = settlementInput.safeParse(input);
   if (!parsed.success) return { code: "invalid_usage_input" };
-  const { reservation, status, actual } = parsed.data;
+  const { reservation, status, actual, now } = parsed.data;
   const reserved = calculateTotals(reservation.estimated, reservation.price);
   if (!reserved) return { code: "invalid_usage_input" };
-  if (actual === null) return { code: "usage_pending" };
-  const charged = calculateTotals(actual, reservation.price);
+  if (now !== undefined && Date.parse(now) < Date.parse(reservation.reservedAt)) return { code: "invalid_usage_input" };
+  const expired = actual === null && now !== undefined
+    && Date.parse(now) - Date.parse(reservation.reservedAt) >= PENDING_USAGE_TTL_MS;
+  if (actual === null && !expired) return { code: "usage_pending" };
+  const charged = actual === null ? reserved : calculateTotals(actual, reservation.price);
   if (!charged) return { code: "invalid_usage_input" };
+  const reported = actual ?? reservation.estimated;
 
   return {
     code: "settled",
     status,
     day: reservation.day,
     month: reservation.month,
+    usage: actual === null ? "expired_unknown" : "reported",
     reserved,
     charged,
     delta: { tokens: charged.tokens - reserved.tokens, microUsd: charged.microUsd - reserved.microUsd },
     overruns: {
-      inputTokens: actual.inputTokens > reservation.estimated.inputTokens,
-      outputTokens: actual.outputTokens > reservation.estimated.outputTokens,
+      inputTokens: reported.inputTokens > reservation.estimated.inputTokens,
+      outputTokens: reported.outputTokens > reservation.estimated.outputTokens,
       cost: charged.microUsd > reserved.microUsd,
     },
   };

@@ -8,6 +8,7 @@ function request() {
       estimated: { inputTokens: 10, outputTokens: 5 },
       price: { inputMicroUsdPerMillion: 1_000_000, outputMicroUsdPerMillion: 2_000_000 },
       toolSteps: 2,
+      outputTokenCap: 5,
     },
     policy: {
       maxInputTokens: 10, maxOutputTokens: 5, maxEstimatedMicroUsd: 20,
@@ -111,6 +112,7 @@ describe("AI usage reservations", () => {
   it("enforces explicit zero and rounds combined prices up once", () => {
     const input = request();
     input.proposed.estimated = { inputTokens: 1, outputTokens: 1 };
+    input.proposed.outputTokenCap = 1;
     input.proposed.price = { inputMicroUsdPerMillion: 1, outputMicroUsdPerMillion: 999_999 };
     expect(evaluateAiReservation(input)).toMatchObject({ code: "allowed", reserved: { microUsd: 1 } });
     input.proposed.price.inputMicroUsdPerMillion = 2;
@@ -118,6 +120,7 @@ describe("AI usage reservations", () => {
     expect(evaluateAiReservation({ ...input, policy: { maxEstimatedMicroUsd: 0 } }))
       .toEqual({ code: "request_too_large", limit: "estimated_cost" });
     input.proposed.estimated = { inputTokens: 0, outputTokens: 0 };
+    input.proposed.outputTokenCap = 0;
     expect(evaluateAiReservation({ ...input, policy: { maxEstimatedMicroUsd: 0 } }))
       .toMatchObject({ code: "allowed", reserved: { microUsd: 0 } });
   });
@@ -138,7 +141,7 @@ describe("AI usage settlement", () => {
     expect(settleAiReservation({
       reservation: reservedRequest(), status: "succeeded", actual: { inputTokens: 6, outputTokens: 2 },
     })).toEqual({
-      code: "settled", status: "succeeded", day: "2026-12-01", month: "2026-12",
+      code: "settled", status: "succeeded", day: "2026-12-01", month: "2026-12", usage: "reported",
       reserved: { tokens: 15, microUsd: 20 }, charged: { tokens: 8, microUsd: 10 },
       delta: { tokens: -7, microUsd: -10 }, overruns: { inputTokens: false, outputTokens: false, cost: false },
     });
@@ -151,6 +154,26 @@ describe("AI usage settlement", () => {
       code: "settled", status, charged: { tokens: 16, microUsd: 22 },
       delta: { tokens: 1, microUsd: 2 }, overruns: { inputTokens: false, outputTokens: true, cost: true },
     });
+  });
+
+  it("requires the reservation to cover the attempt's maximum output", () => {
+    const input = request();
+    input.proposed.outputTokenCap = 6;
+    expect(evaluateAiReservation(input)).toEqual({ code: "invalid_usage_input" });
+    const reservation = reservedRequest();
+    expect(settleAiReservation({ reservation: { ...reservation, outputTokenCap: 6 }, status: "succeeded",
+      actual: { inputTokens: 1, outputTokens: 1 } })).toEqual({ code: "invalid_usage_input" });
+  });
+
+  it("charges the full reservation once unknown usage has been pending for a day", () => {
+    const reservation = reservedRequest();
+    const settle = (now: string) => settleAiReservation({ reservation, status: "failed", actual: null, now });
+    expect(settle("2026-12-01T23:59:59.999Z")).toEqual({ code: "usage_pending" });
+    expect(settle("2026-12-02T00:00:00.000Z")).toMatchObject({
+      code: "settled", usage: "expired_unknown", day: "2026-12-01", charged: { tokens: 15, microUsd: 20 },
+      delta: { tokens: 0, microUsd: 0 }, overruns: { inputTokens: false, outputTokens: false, cost: false },
+    });
+    expect(settle("2026-11-30T00:00:00.000Z")).toEqual({ code: "invalid_usage_input" });
   });
 
   it.each(["failed", "cancelled"])("distinguishes known zero from unknown for %s", (status) => {
