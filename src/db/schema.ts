@@ -1070,6 +1070,8 @@ export const aiRuns = pgTable("ai_runs", {
   unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
   unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
   check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
+  // Supports the per-person hourly submission limit.
+  index("ai_run_owner_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
 ]);
 
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)

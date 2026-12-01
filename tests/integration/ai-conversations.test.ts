@@ -7,6 +7,8 @@ import * as schema from "../../src/db/schema";
 import { makeAuth } from "../../src/server/auth";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { changeMemberAccess } from "../../src/server/access";
+import { ASSISTANT_LIMITS } from "../../src/server/ai/conversations";
 import * as collection from "../../src/app/api/workspaces/[tenantId]/assistant/conversations/route";
 import * as thread from "../../src/app/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/route";
 import * as messages from "../../src/app/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/messages/route";
@@ -28,7 +30,7 @@ let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let pool: Pool;
 let db: ReturnType<typeof drizzle<typeof schema>>;
 let auth: ReturnType<typeof makeAuth>;
-let alex: Person, sam: Person, revoked: Person;
+let alex: Person, sam: Person, revoked: Person, member: Person, viewer: Person, guest: Person, collaborator: Person;
 let ministryA: string, ministryB: string;
 
 async function signIn(email: string): Promise<Person> {
@@ -53,11 +55,20 @@ beforeAll(async () => {
   alex = await signIn("ai-alex@example.invalid");
   sam = await signIn("ai-sam@example.invalid");
   revoked = await signIn("ai-revoked@example.invalid");
+  member = await signIn("ai-member@example.invalid");
+  viewer = await signIn("ai-viewer@example.invalid");
+  guest = await signIn("ai-guest@example.invalid");
+  collaborator = await signIn("ai-collaborator@example.invalid");
   ministryA = (await createWorkspace(db, alex.id, "Synthetic ministry A")).tenantId;
   ministryB = (await createWorkspace(db, sam.id, "Synthetic ministry B")).tenantId;
-  await putMember(db, alex.id, ministryA, sam.email, "viewer");
-  await putMember(db, sam.id, ministryB, alex.email, "member");
-  await putMember(db, alex.id, ministryA, revoked.email, "member");
+  await putMember(db, alex.id, ministryA, sam.email, "admin");
+  await putMember(db, sam.id, ministryB, alex.email, "admin");
+  await putMember(db, alex.id, ministryA, revoked.email, "admin");
+  await putMember(db, alex.id, ministryA, member.email, "member");
+  await putMember(db, alex.id, ministryA, viewer.email, "viewer");
+  for (const person of [guest, collaborator]) await putMember(db, alex.id, ministryA, person.email, "member");
+  await changeMemberAccess(db, alex.id, ministryA, { userId: guest.id, role: "guest" });
+  await changeMemberAccess(db, alex.id, ministryA, { userId: collaborator.id, role: "collaborator", grants: { crm: "manage" } });
 });
 
 beforeEach(() => {
@@ -154,6 +165,47 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     expect((await submit(scope, alex, submission, text)).status).toBe(404);
   });
 
+  it("limits the assistant to owners and admins in the app and in PostgreSQL", async () => {
+    const scope = await create(alex, ministryA);
+    for (const person of [member, viewer, guest, collaborator]) {
+      expect((await call(collection.GET, { tenantId: ministryA }, person)).status).toBe(404);
+      expect((await call(collection.POST, { tenantId: ministryA }, person, { method: "POST", body: { title: "Blocked" } })).status).toBe(404);
+      expect((await submit(scope, person, randomUUID(), "Blocked")).status).toBe(404);
+      await expect(withSqlScope(person.id, ministryA, tx => tx.execute(sql`
+        insert into ai_conversations (tenant_id, owner_id, title) values (${ministryA}, ${person.id}, 'Blocked')
+      `))).rejects.toMatchObject({ cause: { code: "42501" } });
+    }
+    // A demoted admin loses access to their own history until promoted again.
+    const demoted = await create(sam, ministryA);
+    await putMember(db, alex.id, ministryA, sam.email, "member");
+    expect((await call(thread.GET, demoted, sam)).status).toBe(404);
+    expect((await withSqlScope(sam.id, ministryA, tx => tx.execute(sql`select 1 from ai_conversations where id = ${demoted.conversationId}`))).rowCount).toBe(0);
+    await putMember(db, alex.id, ministryA, sam.email, "admin");
+    expect((await call(thread.GET, demoted, sam)).status).toBe(200);
+  });
+
+  it("caps conversations and hourly submissions per person, without counting retries", async () => {
+    const scope = await create(alex, ministryB);
+    const retry = randomUUID();
+    for (let turn = 0; turn < ASSISTANT_LIMITS.submissionsPerHour; turn += 1) {
+      const id = turn === 0 ? retry : randomUUID();
+      expect((await submit(scope, alex, id, "Synthetic limit " + turn)).status).toBe(200);
+    }
+    expect((await submit(scope, alex, retry, "Synthetic limit 0")).status).toBe(200);
+    const limited = await submit(scope, alex, randomUUID(), "One too many");
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("cache-control")).toBe("private, no-store");
+    await fixture.admin.query("update ai_runs set created_at = now() - interval '61 minutes' where tenant_id = $1 and owner_id = $2", [ministryB, alex.id]);
+    expect((await submit(scope, alex, randomUUID(), "After the hour")).status).toBe(200);
+
+    const existing = (await fixture.admin.query("select count(*)::int as n from ai_conversations where tenant_id = $1 and owner_id = $2", [ministryB, alex.id])).rows[0].n;
+    await fixture.admin.query("insert into ai_conversations (tenant_id, owner_id, title) select $1, $2, 'Bulk ' || g from generate_series(1, $3::int) g",
+      [ministryB, alex.id, ASSISTANT_LIMITS.conversations - existing - 1]);
+    const results = await Promise.all([0, 1, 2].map(() => call(collection.POST, { tenantId: ministryB }, alex, { method: "POST", body: { title: "Race" } })));
+    expect(results.map(response => response.status).sort()).toEqual([200, 429, 429]);
+    await fixture.admin.query("delete from ai_conversations where tenant_id = $1 and owner_id = $2", [ministryB, alex.id]);
+  });
+
   it("serializes concurrent submissions with one turn and one run per key, and detects changed text", async () => {
     const scope = await create(alex, ministryA);
     const first = randomUUID();
@@ -234,7 +286,7 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     expect((await call(thread.GET, scope, revoked)).status).toBe(404);
     expect((await call(collection.GET, { tenantId: ministryA }, revoked)).status).toBe(404);
     expect(await counts(scope.conversationId)).toEqual({ conversations: 0, messages: 0, parts: 0, runs: 0 });
-    await putMember(db, alex.id, ministryA, revoked.email, "member");
+    await putMember(db, alex.id, ministryA, revoked.email, "admin");
     expect((await call(thread.GET, scope, revoked)).status).toBe(404);
     const next = await create(revoked, ministryA);
     expect((await submit(next, revoked, randomUUID(), "Synthetic text")).status).toBe(200);

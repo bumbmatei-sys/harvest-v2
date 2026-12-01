@@ -58,9 +58,10 @@ ALTER TABLE "ai_conversations" ADD CONSTRAINT "ai_conversation_membership_fk" FO
 ALTER TABLE "ai_message_parts" ADD CONSTRAINT "ai_message_part_message_fk" FOREIGN KEY ("tenant_id","owner_id","conversation_id","message_id") REFERENCES "public"."ai_messages"("tenant_id","owner_id","conversation_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ai_messages" ADD CONSTRAINT "ai_message_conversation_fk" FOREIGN KEY ("tenant_id","owner_id","conversation_id") REFERENCES "public"."ai_conversations"("tenant_id","owner_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ai_runs" ADD CONSTRAINT "ai_run_message_fk" FOREIGN KEY ("tenant_id","owner_id","conversation_id","message_id") REFERENCES "public"."ai_messages"("tenant_id","owner_id","conversation_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "ai_conversation_history_idx" ON "ai_conversations" USING btree ("tenant_id","owner_id","updated_at","id");
+CREATE INDEX "ai_conversation_history_idx" ON "ai_conversations" USING btree ("tenant_id","owner_id","updated_at","id");--> statement-breakpoint
+CREATE INDEX "ai_run_owner_recent_idx" ON "ai_runs" USING btree ("tenant_id","owner_id","created_at");
 --> statement-breakpoint
--- Each table checks live membership and both request scopes. Column grants below keep identity,
+-- Each table checks a live owner or admin membership (founder decision, 1 Dec 2026) and both request scopes. Column grants below keep identity,
 -- message order, and queued run status immutable to the restricted app role after insertion.
 DO $$
 DECLARE
@@ -79,6 +80,7 @@ BEGIN
         AND EXISTS (
           SELECT 1 FROM public.workspace_members m
           WHERE m.tenant_id = %1$I.tenant_id AND m.user_id = %1$I.owner_id
+            AND m.role_id IN ('owner', 'admin')
         )
       $policy$, target);
     EXECUTE format('CREATE POLICY ai_owner ON public.%I TO harvest_app USING (%s) WITH CHECK (%s)',

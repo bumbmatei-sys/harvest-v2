@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { aiConversations, aiMessageParts, aiMessages, aiRuns } from "../../db/schema";
@@ -43,17 +43,29 @@ function mapTimestamps<T extends { createdAt: string; updatedAt: string }>(row: 
   };
 }
 const notFound = () => new AccessError(404, message("Errors.assistantConversationUnavailable"));
+const limitReached = () => new AccessError(429, message("Errors.assistantLimitReached"));
+/** Per person and ministry. Bounds stored history and queued work until quotas (AI-1c) are wired. */
+export const ASSISTANT_LIMITS = { conversations: 200, submissionsPerHour: 60 } as const;
+// Founder decision (1 Dec 2026): only owners and admins use the assistant. Collaborator tokens, members, viewers and guests do not.
+const assistantRoles: readonly string[] = ["owner", "admin"];
 
 type OwnerScope = { tenantId: string; ownerId: string };
 async function withConversationOwner<T>(db: Database, actor: string, workspace: string,
   work: Parameters<typeof withTenant<T>>[4]) {
   if (!assistantFeatures().assistant) throw notFound();
   try {
-    return await withTenant(db, actor, z.uuid().parse(workspace), "workspace:read", work);
+    return await withTenant(db, actor, z.uuid().parse(workspace), "workspace:read", (tx, tenantId, effective, access) => {
+      if (!assistantRoles.includes(access)) throw notFound();
+      return work(tx, tenantId, effective, access);
+    });
   } catch (error) {
     if (error instanceof AccessError && error.status === 403) throw notFound();
     throw error;
   }
+}
+// Serializes one person's creations and submissions in a ministry so the limits hold under concurrency.
+async function lockOwner(tx: Parameters<Parameters<typeof withTenant>[4]>[0], tenantId: string, ownerId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(["assistant", tenantId, ownerId])}, 0))`);
 }
 function ownedConversation({ tenantId, ownerId }: OwnerScope, id?: string) {
   return and(eq(aiConversations.tenantId, tenantId), eq(aiConversations.ownerId, ownerId),
@@ -84,6 +96,9 @@ export function listConversations(db: Database, actor: string, workspace: string
 export function createConversation(db: Database, actor: string, workspace: string, body: unknown) {
   return withConversationOwner(db, actor, workspace, async (tx, tenantId) => {
     const { title } = titleInput.parse(body);
+    await lockOwner(tx, tenantId, actor);
+    const [{ total }] = await tx.select({ total: count() }).from(aiConversations).where(ownedConversation({ tenantId, ownerId: actor }));
+    if (total >= ASSISTANT_LIMITS.conversations) throw limitReached();
     // Explicit column lists keep database-generated IDs and timestamps outside app INSERT grants.
     const { rows: [conversation] } = await tx.execute<RawTimestamps<ConversationSummary>>(sql`
       insert into ${aiConversations} (tenant_id, owner_id, title)
@@ -148,6 +163,7 @@ export function submitConversationMessage(db: Database, actor: string, workspace
   return withConversationOwner(db, actor, workspace, async (tx, tenantId) => {
     const conversationId = z.uuid().parse(id);
     const { submissionId, text } = submissionInput.parse(body);
+    await lockOwner(tx, tenantId, actor);
     const conversation = ownedConversation({ tenantId, ownerId: actor }, conversationId);
     // Each writer serializes on the parent. The membership is already locked by withTenant.
     const [locked] = await tx.select({ id: aiConversations.id }).from(aiConversations)
@@ -164,6 +180,11 @@ export function submitConversationMessage(db: Database, actor: string, workspace
       if (existing.text !== text) throw new AccessError(409, message("Errors.jobIdempotencyConflict"));
       return { messageId: existing.messageId, run: existing.run };
     }
+
+    // A retried submission returns above without counting. New ones count against the rolling hour.
+    const [{ recent }] = await tx.select({ recent: count() }).from(aiRuns).where(and(eq(aiRuns.tenantId, tenantId),
+      eq(aiRuns.ownerId, actor), gt(aiRuns.createdAt, sql`now() - interval '1 hour'`)));
+    if (recent >= ASSISTANT_LIMITS.submissionsPerHour) throw limitReached();
 
     const [latest] = await tx.select({ position: aiMessages.position }).from(aiMessages)
       .where(and(eq(aiMessages.tenantId, tenantId), eq(aiMessages.ownerId, actor), eq(aiMessages.conversationId, conversationId)))
