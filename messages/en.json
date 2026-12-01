@@ -11337,5 +11337,9 @@
   "Carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "SocialCalendarFeed": {
+    "untitled": "{platform} post",
+    "calendarName": "{ministry} social posts"
   }
 }
