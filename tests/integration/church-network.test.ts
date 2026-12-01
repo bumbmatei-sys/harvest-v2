@@ -72,17 +72,17 @@ it("requires the requesting ministry to have a published public name, when askin
   await expect(requestChurchLink(f.db, otherOwner, other, { childId: child })).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select count(*)::int as n from church_network_links where parent_id = $1", [other])).rows).toEqual([{ n: 0 }]);
 
-  await saveMinistryProfile(f.db, otherOwner, other, { ...publicName("Other Public Name"), version: 1 });
+  await saveMinistryProfile(f.db, otherOwner, other, { ...publicName("Other Public Name"), version: 2 });
   const link = await requestChurchLink(f.db, otherOwner, other, { childId: child });
   expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual({ ...link, counterpartName: "Other Public Name" });
 
   // The requester unpublishes after asking: the child sees no name and can't accept.
-  await saveMinistryProfile(f.db, otherOwner, other, { version: 2, published: false });
+  await saveMinistryProfile(f.db, otherOwner, other, { version: 3, published: false });
   expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual({ ...link, counterpartName: null });
   await expect(acceptChurchLink(f.db, childOwner, child, link.id, { accept: true })).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select accepted_at from church_network_links where id = $1", [link.id])).rows).toEqual([{ accepted_at: null }]);
 
-  await saveMinistryProfile(f.db, otherOwner, other, { version: 3, published: true });
+  await saveMinistryProfile(f.db, otherOwner, other, { version: 4, published: true });
   await expect(acceptChurchLink(f.db, childOwner, child, link.id, { accept: true })).resolves.toMatchObject({ status: "linked" });
   await unlinkChurch(f.db, childOwner, child, link.id);
 });
