@@ -4,9 +4,9 @@ import { Fragment, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { Toolbar as ToolbarPrimitive } from "radix-ui";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
+import { AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
@@ -31,7 +31,8 @@ const Sep = () => <ToolbarPrimitive.Separator className="mx-1 h-6 w-px shrink-0 
 
 /**
  * The fixed formatting toolbar. Radix Toolbar gives one tab stop and arrow-key movement; every button is a shared Toggle, Button or DropdownMenu and names its action
- * (tooltip and accessible name). It scrolls sideways on a narrow screen; targets are 44px below 1024px.
+ * (tooltip and accessible name). Controls sit in groups that wrap instead of running off the screen; below 1024px only the everyday group shows and the
+ * rest moves into a More menu. Targets are 44px below 1024px.
  */
 /** `extras`: actions another editor adds near the start of the bar, after undo and redo, so they stay in view (the blog's in-body picture), with the same look, tooltip and 44px targets. */
 export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => void };
@@ -57,17 +58,20 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
     <Tool label={label} shortcut={shortcut}><Toggle size="sm" pressed={pressed} onPressedChange={action} aria-label={label}><Icon aria-hidden="true" /></Toggle></Tool>;
   const button = (label: string, Icon: typeof Bold, action: () => void, disabled = false, shortcut?: string) =>
     <Tool label={label} shortcut={shortcut}><Button type="button" variant="ghost" size="icon" className={target} aria-label={label} disabled={disabled} onClick={action}><Icon aria-hidden="true" /></Button></Tool>;
-  const swatches = (kind: "color" | "highlight") => {
+  const check = (label: string, checked: boolean, Icon: typeof Bold, action: () => void) =>
+    <DropdownMenuCheckboxItem className="min-h-11 gap-2" checked={checked} onSelect={action}><Icon aria-hidden="true" />{label}</DropdownMenuCheckboxItem>;
+  const swatches = (kind: "color" | "highlight") => <DropdownMenuContent align="start" className="w-48">{swatchItems(kind)}</DropdownMenuContent>;
+  function swatchItems(kind: "color" | "highlight") {
     const list = kind === "color" ? docColors : docHighlights, current = kind === "color" ? s.color : s.highlight;
-    return <DropdownMenuContent align="start" className="w-48">
+    return <>
       {list.map((hex, i) => <DropdownMenuItem key={hex} className="min-h-11 gap-2" aria-current={current === hex || undefined} onSelect={() => kind === "color" ? run().setColor(hex).run() : run().setHighlight({ color: hex }).run()}>
         <span className="size-4 shrink-0 rounded-full border" style={{ background: hex }} aria-hidden="true" />{c(`colorName.${colorKeys[i]}` as "colorName.red")}</DropdownMenuItem>)}
       <DropdownMenuSeparator />
       <DropdownMenuItem className="min-h-11" onSelect={() => kind === "color" ? run().unsetColor().run() : run().unsetHighlight().run()}>{t(kind === "color" ? "noColor" : "noHighlight")}</DropdownMenuItem>
-    </DropdownMenuContent>;
-  };
+    </>;
+  }
   return <TooltipProvider delayDuration={400}>
-    <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar className="flex items-center gap-0.5 overflow-x-auto px-2 py-1 [scrollbar-width:thin]"
+    <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar className="flex flex-wrap items-center gap-0.5 px-2 py-1"
       onMouseDown={(e) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); }}>
       {button(t("undo"), Undo2, () => run().undo().run(), !s.undo, "Ctrl+Z")}
       {button(t("redo"), Redo2, () => run().redo().run(), !s.redo, "Ctrl+Shift+Z")}
@@ -81,6 +85,7 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
       <Sep />
       {toggle(t("bold"), s.bold, Bold, () => run().toggleBold().run(), "Ctrl+B")}
       {toggle(t("italic"), s.italic, Italic, () => run().toggleItalic().run(), "Ctrl+I")}
+      <div className="hidden lg:contents">
       {toggle(t("underline"), s.underline, Underline, () => run().toggleUnderline().run(), "Ctrl+U")}
       {toggle(t("strike"), s.strike, Strikethrough, () => run().toggleStrike().run())}
       {toggle(t("inlineCode"), s.code, Code, () => run().toggleCode().run(), "Ctrl+E")}
@@ -90,11 +95,14 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
         {s.highlight && <span className="absolute inset-x-2 bottom-1 h-0.5 rounded" style={{ background: s.highlight }} aria-hidden="true" />}</Button></DropdownMenuTrigger></Tool>{swatches("highlight")}</DropdownMenu>
       <DropdownMenu><Tool label={t("alignment")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("alignment")}><AlignIcon aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
         <DropdownMenuContent align="start">{aligns.map((a) => <DropdownMenuItem key={a.id} className="min-h-11 gap-2" aria-current={s.align === a.id || undefined} onSelect={() => run().setTextAlign(a.id).run()}><a.icon aria-hidden="true" />{t(`align-${a.id}` as "align-left")}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+      </div>
       <Sep />
       {toggle(t("bulletList"), s.bullet, List, () => run().toggleBulletList().run())}
+      <div className="hidden lg:contents">
       {toggle(t("numberedList"), s.ordered, ListOrdered, () => run().toggleOrderedList().run())}
       {toggle(t("checklist"), s.task, ListChecks, () => run().toggleTaskList().run())}
       {toggle(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
+      </div>
       <Sep />
       {s.link
         ? <Tool label={t("unlink")}><Toggle size="sm" pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
@@ -102,6 +110,7 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
           <PopoverContent className="w-80 space-y-2" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
             <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
             <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>}
+      <div className="hidden lg:contents">
       {toggle(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
       {toggle(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
       {button(t("divider"), Minus, () => run().setHorizontalRule().run())}
@@ -118,6 +127,28 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
         </DropdownMenuContent></DropdownMenu>
       {button(t("columns"), Columns2, () => run().insertContent({ type: "columns", content: [{ type: "column", content: [{ type: "paragraph" }] }, { type: "column", content: [{ type: "paragraph" }] }] }).run())}
       {button(t("clearFormatting"), RemoveFormatting, () => run().unsetAllMarks().clearNodes().run())}
+      </div>
+      {/* Phones: the formatting the row above leaves out, in one menu (the same commands as the desktop buttons). */}
+      <DropdownMenu><Tool label={t("more")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={cn(target, "lg:hidden")} aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
+        <DropdownMenuContent align="end" className="w-56">
+          {check(t("underline"), s.underline, Underline, () => run().toggleUnderline().run())}
+          {check(t("strike"), s.strike, Strikethrough, () => run().toggleStrike().run())}
+          {check(t("inlineCode"), s.code, Code, () => run().toggleCode().run())}
+          <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><Palette aria-hidden="true" />{t("textColor")}</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-48">{swatchItems("color")}</DropdownMenuSubContent></DropdownMenuSub>
+          <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><Highlighter aria-hidden="true" />{t("highlight")}</DropdownMenuSubTrigger><DropdownMenuSubContent className="w-48">{swatchItems("highlight")}</DropdownMenuSubContent></DropdownMenuSub>
+          <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><AlignIcon aria-hidden="true" />{t("alignment")}</DropdownMenuSubTrigger><DropdownMenuSubContent>{aligns.map((a) => <DropdownMenuItem key={a.id} className="min-h-11 gap-2" aria-current={s.align === a.id || undefined} onSelect={() => run().setTextAlign(a.id).run()}><a.icon aria-hidden="true" />{t(`align-${a.id}` as "align-left")}</DropdownMenuItem>)}</DropdownMenuSubContent></DropdownMenuSub>
+          <DropdownMenuSeparator />
+          {check(t("numberedList"), s.ordered, ListOrdered, () => run().toggleOrderedList().run())}
+          {check(t("checklist"), s.task, ListChecks, () => run().toggleTaskList().run())}
+          {check(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
+          {check(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
+          {check(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().setHorizontalRule().run()}><Minus aria-hidden="true" />{t("divider")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table aria-hidden="true" />{t("insertTable")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().insertContent({ type: "columns", content: [{ type: "column", content: [{ type: "paragraph" }] }, { type: "column", content: [{ type: "paragraph" }] }] }).run()}><Columns2 aria-hidden="true" />{t("columns")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().unsetAllMarks().clearNodes().run()}><RemoveFormatting aria-hidden="true" />{t("clearFormatting")}</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
     </ToolbarPrimitive.Root>
   </TooltipProvider>;
 }

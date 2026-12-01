@@ -96,9 +96,9 @@ async function matrix(page: Page, screen: string) {
     await theme(page, brand, mode);
     if (screen === "contact-detail") await surfaces(page, `${brand}-${mode}`);
     if (screen === "appearance") {
-      const colors = await page.getByRole("radio", { name: "Studio Admin", exact: true }).evaluate((radio) => ({
+      const colors = await page.getByRole("radio", { name: "Harvest", exact: true }).evaluate((radio) => ({
         border: getComputedStyle(radio).borderTopColor,
-        background: getComputedStyle(radio.closest('[data-slot="card"]')!).backgroundColor,
+        background: getComputedStyle(radio.closest("label")!).backgroundColor,
       }));
       const luminance = (color: string) => {
         const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((value) => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
@@ -319,19 +319,21 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await capture(page, "contacts-no-results-studio-dark");
   await page.getByRole("link", { name: "Reset view" }).click();
   await page.goto(`/workspaces/${tenantId}/appearance`);
-  const harvestRadio = page.getByRole("radio", { name: "Studio Admin", exact: true });
+  const harvestRadio = page.getByRole("radio", { name: "Harvest", exact: true });
   await expect(harvestRadio).toBeEnabled();
   await harvestRadio.focus();
   await expect(harvestRadio).toBeChecked();
-  // One approved visual baseline; preserve the existing API preference contract.
-  await expect(page.getByRole("radio")).toHaveCount(1);
+  // Both palettes are offered, each with its own preview.
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expect(page.locator('[data-preview-brand="harvest"]')).toBeVisible();
+  await expect(page.locator('[data-preview-brand="studio"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Save appearance" })).toBeDisabled();
   expect((await page.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "studio" } })).status()).toBe(200);
   await selectBrand(page, "Harvest");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "harvest");
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "studio");
-  await expect(page.getByRole("radio", { name: "Studio Admin", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Studio", exact: true })).toBeChecked();
   await selectBrand(page, "Ministry default");
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "studio");
   await page.reload();

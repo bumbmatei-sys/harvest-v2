@@ -4,6 +4,7 @@
 import "@/components/docs/docs-prose.css";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useFormatter, useTranslations } from "next-intl";
 import { CalendarClock, ExternalLink, ImageIcon, ImagePlus, Send, Undo2, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -53,6 +54,8 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
+  const titleField = useRef<HTMLTextAreaElement>(null);
+  useAutoGrow(titleField, fields.title);
   const [body, setBody] = useState<DocContent>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | "unpublish" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
@@ -117,7 +120,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const canPublish = missing.length === 0 && !slugProblem;
   const actions = <>
     {post.status === "published" && post.harvestPage && <Button asChild variant="outline" size="sm" className="min-h-11 max-sm:min-w-11 max-sm:px-0 lg:min-h-8"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" /><span className="max-sm:sr-only">{t("openArticle")}</span></Link></Button>}
-    {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 max-sm:min-w-11 max-sm:px-0 lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" /><span className="max-sm:sr-only">{t("publishNow")}</span></Button>}
+    {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</Button>}
   </>;
   const done = { write: Boolean(fields.title.trim()) && !missing.includes("body"), settings: !slugProblem, publish: post.status !== "draft" };
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: id === "settings" && Boolean(slugProblem) }));
@@ -143,9 +146,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         extraExtensions={extensions} slashExclude={slashExclude} mentions={false} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
-          <textarea id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
+          <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }}
-            className="field-sizing-content block min-h-11 w-full resize-none bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-0 sm:text-4xl" />
+            className="field-sizing-content block min-h-11 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-0 sm:text-4xl" />
           {fields.coverFileId && cover.url && <div className="relative overflow-hidden rounded-lg border" data-blog-cover-preview>
             <img src={cover.url} alt="" className="aspect-[16/9] max-h-64 w-full object-cover" /></div>}
           <div className="flex flex-wrap gap-2">
