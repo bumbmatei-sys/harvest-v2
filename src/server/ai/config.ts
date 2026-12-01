@@ -1,7 +1,7 @@
 import "server-only";
 
 /** Explicit opt-in in every environment. The two subordinate gates also require the assistant. */
-export function assistantFeatures(env: NodeJS.ProcessEnv = process.env) {
+export function assistantFeatures(env: Readonly<Record<string, string | undefined>> = process.env) {
   const assistant = env.HARVEST_ASSISTANT === "enabled";
   return {
     assistant,

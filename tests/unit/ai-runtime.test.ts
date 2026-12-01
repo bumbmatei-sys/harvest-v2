@@ -3,7 +3,7 @@ import { z } from "zod";
 import { assistantFeatures } from "../../src/server/ai/config";
 import { crmTools } from "../../src/server/ai/crm-tools";
 import { fakeModel, fakeModelCapabilities } from "../../src/server/ai/fake-model";
-import { runModel, type ModelAdapter, type ModelConfiguration, type ModelRequest } from "../../src/server/ai/runtime";
+import { runModel, type ModelAdapter, type ModelCapabilities, type ModelConfiguration, type ModelRequest } from "../../src/server/ai/runtime";
 
 vi.mock("server-only", () => ({}));
 
@@ -11,7 +11,7 @@ const request = {
   messages: [{ role: "user", parts: [{ kind: "text", text: "Synthetic private message" }] }],
 } as const satisfies ModelRequest;
 const model = (provider: string, adapter: ModelAdapter = fakeModel()) => ({
-  provider, model: "synthetic", transport: "fake" as const, capabilities: fakeModelCapabilities, adapter,
+  provider, model: "synthetic", transport: "fake" as const, capabilities: fakeModelCapabilities as ModelCapabilities, adapter,
 });
 const config = (...entries: ReturnType<typeof model>[]): ModelConfiguration => ({
   models: new Map(entries.map(entry => [entry.provider, entry])),
