@@ -54,8 +54,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
-  const titleField = useRef<HTMLTextAreaElement>(null);
-  useAutoGrow(titleField, fields.title);
+  const titleField = useAutoGrow(fields.title);
   const [body, setBody] = useState<DocContent>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | "unpublish" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);

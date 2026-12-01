@@ -75,7 +75,7 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeVisible();
   await expect(toolbar.getByRole("button", { name: "Underline", exact: true })).toBeHidden();
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  expect(await page.getByLabel("Page title").evaluate((el) => (el as HTMLTextAreaElement).scrollHeight <= (el as HTMLTextAreaElement).clientHeight + 1)).toBe(true);
+  await expect.poll(() => page.getByLabel("Page title").evaluate((el) => (el as HTMLTextAreaElement).scrollHeight <= (el as HTMLTextAreaElement).clientHeight + 1)).toBe(true);
   await toolbar.getByRole("button", { name: "More formatting" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Underline" }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -96,7 +96,8 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 900 });
   const control = page.locator("#bio-cover-on");
-  if (await control.isVisible()) {
+  await expect(control).toBeVisible();
+  {
     const hit = await control.evaluate((el) => { const after = getComputedStyle(el, "::after"); return { width: el.getBoundingClientRect().width - 2 * parseFloat(after.left), height: el.getBoundingClientRect().height - 2 * parseFloat(after.top) }; });
     expect(hit.width).toBeGreaterThanOrEqual(44); expect(hit.height).toBeGreaterThanOrEqual(44);
   }

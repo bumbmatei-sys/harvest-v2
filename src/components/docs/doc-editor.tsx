@@ -86,7 +86,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   const pendingStyle = useRef<PageStyle | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), queue = useRef<Promise<unknown>>(Promise.resolve()), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
-  useAutoGrow(titleInput, title);
+  const growTitle = useAutoGrow(title);
+  const titleField = useCallback((node: HTMLTextAreaElement | null) => { titleInput.current = node; growTitle(node); }, [growTitle]);
 
   const newPage = useRef<(child: boolean) => void>(() => {});
   const surface = useRef<SurfaceHandle | null>(null);
@@ -322,7 +323,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
                 <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await patch(() => ({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
                   {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await patch(() => ({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
               : icon ? <span className="text-3xl" aria-hidden="true">{icon}</span> : null)}
-            <textarea ref={titleInput} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
+            <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"
               onChange={(e) => { const next = e.target.value.replace(/\n/g, " "); setTitle(next); titleRef.current = next; schedule(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }} />
           </div>
