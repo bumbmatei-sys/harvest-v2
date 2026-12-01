@@ -145,7 +145,16 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
           {check(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
           <DropdownMenuSeparator />
           <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().setHorizontalRule().run()}><Minus aria-hidden="true" />{t("divider")}</DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table aria-hidden="true" />{t("insertTable")}</DropdownMenuItem>
+          {s.table
+            ? <DropdownMenuSub><DropdownMenuSubTrigger className="min-h-11 gap-2"><Table aria-hidden="true" />{t("table")}</DropdownMenuSubTrigger><DropdownMenuSubContent>
+              <DropdownMenuItem className="min-h-11" onSelect={() => run().addRowAfter().run()}>{t("addRow")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => run().addColumnAfter().run()}>{t("addColumn")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => run().toggleHeaderRow().run()}>{t("headerRow")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => run().deleteRow().run()}>{t("deleteRow")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => run().deleteColumn().run()}>{t("deleteColumn")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => run().deleteTable().run()}>{t("deleteTable")}</DropdownMenuItem>
+            </DropdownMenuSubContent></DropdownMenuSub>
+            : <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table aria-hidden="true" />{t("insertTable")}</DropdownMenuItem>}
           <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().insertContent({ type: "columns", content: [{ type: "column", content: [{ type: "paragraph" }] }, { type: "column", content: [{ type: "paragraph" }] }] }).run()}><Columns2 aria-hidden="true" />{t("columns")}</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => run().unsetAllMarks().clearNodes().run()}><RemoveFormatting aria-hidden="true" />{t("clearFormatting")}</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu>

@@ -95,8 +95,8 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await page.goto(`${base}/link-in-bio`);
   await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 900 });
-  const control = page.locator('[data-slot="switch"], [data-slot="checkbox"], [data-slot="radio-group-item"]').first();
-  if (await control.count()) {
+  const control = page.locator("#bio-cover-on");
+  if (await control.isVisible()) {
     const hit = await control.evaluate((el) => { const after = getComputedStyle(el, "::after"); return { width: el.getBoundingClientRect().width - 2 * parseFloat(after.left), height: el.getBoundingClientRect().height - 2 * parseFloat(after.top) }; });
     expect(hit.width).toBeGreaterThanOrEqual(44); expect(hit.height).toBeGreaterThanOrEqual(44);
   }

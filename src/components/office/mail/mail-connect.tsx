@@ -11,7 +11,7 @@ import { useConnectAttempt } from "@/components/office/use-connect-attempt";
 import { mailboxLabel, platformName, type MailApi, type OfficeConnection, type OfficePlatform } from "@/lib/office/mail";
 
 /**
- * Connect, reconnect and attention states for the signed-in person's own mailbox. The privacy notice is always on screen (beneath the choices) before the person chooses a
+ * Connect, reconnect and attention states for the signed-in person's own mailbox. The privacy notice is always on screen before the person chooses a
  * provider; choosing one is the affirmative action. A hosted authorisation URL opens in a new tab and is held in memory only; this page polls the same
  * signed-in account until the handoff finishes.
  */
@@ -42,6 +42,7 @@ export function MailConnect({ api, notice, noticeVersion, connection, onConnecte
       <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background"><Mail className="size-6" aria-hidden="true" /></span>
       <h2 id="mail-connect-title" className="text-lg font-semibold">{title}</h2>
     </div>
+    <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
 
     {attention
       ? <div className="w-full max-w-md space-y-3 text-left">
@@ -69,6 +70,5 @@ export function MailConnect({ api, notice, noticeVersion, connection, onConnecte
         {phase.name === "refused" && <Alert variant="destructive" role="alert" data-testid="connect-refused"><AlertDescription>{c("refused")}</AlertDescription></Alert>}
         {disconnect && reconnect && <div>{disconnect}</div>}
       </div>}
-    <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
   </section>;
 }

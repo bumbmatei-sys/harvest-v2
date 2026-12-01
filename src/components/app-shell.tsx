@@ -58,7 +58,7 @@ function NavigationGroup({ label, icon, children }: { label: string; icon?: Reac
 }
 /** Up to two initials from a display name (or the first letter of an email). */
 function initials(name: string) {
-  const words = name.split("@")[0].split(/\s+/u).filter(Boolean);
+  const words = (/\s/u.test(name.trim()) ? name : name.split("@")[0]).split(/\s+/u).filter(Boolean);
   return words.length > 1 ? `${[...words[0]][0]}${[...words[words.length - 1]][0]}` : [...(words[0] ?? name)][0] ?? "";
 }
 /** The profile-picture menu: ministry switcher first, then profile, appearance and sign out. */
@@ -77,7 +77,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
       </Button>
     </DropdownMenuTrigger><DropdownMenuContent container={container} side="top" align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
       onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
-      <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{name !== email && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
+      <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
       <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
       <DropdownMenuSeparator />
       <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => { settingsPending.current = true; closeSidebar(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" />{t("settings")}</DropdownMenuItem>
@@ -178,7 +178,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   /** Shell slice 2 flag: three-mode switcher and per-mode sidebar. Off renders the single sidebar exactly as before. */
   modeSwitcher?: boolean;
   children: React.ReactNode; workspaces: Workspace[]; selected?: string; email: string;
-  /** The person's display name; the account row falls back to the email when it is blank. */
+  /** The person's display name; the account row falls back to the part of the email before the @ when it is blank. */
   name?: string; brandTheme?: BrandTheme; defaultOpen?: boolean;
 }) {
   const t = useTranslations("ComponentsAppShell");
@@ -189,7 +189,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [busy, setBusy] = useState(false);
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const workspace = workspaces.find((item) => item.tenantId === selected);
-  const displayName = name?.trim() || email;
+  // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
+  const displayName = name?.trim() || email.split("@")[0];
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
   const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/workspaces";

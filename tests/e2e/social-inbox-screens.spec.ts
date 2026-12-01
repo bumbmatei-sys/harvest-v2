@@ -144,7 +144,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await expect(page.getByTestId("thread")).toContainText("Assigned to you");
   await page.getByLabel("Assign to").selectOption("");
   await page.getByRole("button", { name: "Mark done" }).click(); await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
-  await page.getByTestId("folder-unread").click(); await expect(row("Maria Santos")).toHaveCount(0);
+  await page.getByTestId("folder-open").click(); await expect(row("Maria Santos")).toHaveCount(0);
   await page.getByTestId("folder-all").click(); await listReady();
   await row("Maria Santos").click(); await page.getByRole("button", { name: "Reopen" }).click();
   await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();

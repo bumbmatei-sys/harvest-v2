@@ -12,7 +12,7 @@ import { calendarLabel, platformName, type CalendarApi } from "@/lib/office/cale
 import type { OfficeConnection, OfficePlatform } from "@/lib/office/mail";
 
 /**
- * Connect, reconnect and attention states for the signed-in person's own calendar. The privacy notice is always on screen (beneath the choices) before the person chooses a
+ * Connect, reconnect and attention states for the signed-in person's own calendar. The privacy notice is always on screen before the person chooses a
  * provider; choosing one is the affirmative action. The hosted handoff is the shared `useConnectAttempt` hook, the same one Email and Files use.
  */
 export function CalendarConnect({ api, notice, noticeVersion, connection, onConnected, onRefresh, disconnect }: {
@@ -42,6 +42,7 @@ export function CalendarConnect({ api, notice, noticeVersion, connection, onConn
       <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background"><CalendarDays className="size-6" aria-hidden="true" /></span>
       <h2 id="calendar-connect-title" className="text-lg font-semibold">{title}</h2>
     </div>
+    <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
 
     {attention
       ? <div className="w-full max-w-md space-y-3 text-left">
@@ -69,6 +70,5 @@ export function CalendarConnect({ api, notice, noticeVersion, connection, onConn
         {phase.name === "refused" && <Alert variant="destructive" role="alert" data-testid="connect-refused"><AlertDescription>{c("refused")}</AlertDescription></Alert>}
         {disconnect && reconnect && <div>{disconnect}</div>}
       </div>}
-    <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
   </section>;
 }
