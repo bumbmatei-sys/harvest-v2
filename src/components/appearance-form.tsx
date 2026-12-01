@@ -4,14 +4,13 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useRouter } from "next/navigation";
-import { applyTheme, BRAND_THEMES, type BrandTheme } from "@/lib/theme";
+import { applyTheme, BRAND_THEMES, themeRegistry, type BrandTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 export function AppearanceForm({ tenantId, current, writable }: { tenantId: string; current: BrandTheme; writable: boolean }) {
   const t = useTranslations("ComponentsAppearanceForm");
   const router = useRouter(), hydrated = useHydrated();
@@ -29,14 +28,29 @@ export function AppearanceForm({ tenantId, current, writable }: { tenantId: stri
   return <form onSubmit={save} className="space-y-4">
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="space-y-1"><p id="workspace-brand-label" className="text-sm font-medium">{t("defaultBrandTheme")}</p><p id="workspace-brand-help" className="text-xs text-muted-foreground">{t("usedWhenAPersonHasNoAppearanceOverride")}</p></div>
-    <RadioGroup orientation="horizontal" value={theme} onValueChange={(value) => setTheme(value as BrandTheme)} disabled={!hydrated || !writable || busy} aria-labelledby="workspace-brand-label" aria-describedby="workspace-brand-help" className="grid grid-cols-2 gap-3">
-      {BRAND_THEMES.filter(brand => brand === current).map((brand) => <Card key={brand} className={`gap-0 py-0 ${theme === brand ? "border-ring" : ""}`}><CardContent className="p-3">
-        <div aria-hidden="true" data-preview-brand={brand} className="theme-preview mb-3 flex h-24 gap-2 rounded-md bg-background p-2"><Skeleton className="h-full w-1/4 rounded-sm" /><div className="flex flex-1 flex-col justify-center gap-2"><Card className="h-9 gap-0 rounded-md py-0" /><Skeleton className="h-2 w-1/2" /></div></div>
-        <div className="flex items-center gap-2"><RadioGroupItem id={`brand-${brand}`} value={brand} /><Label htmlFor={`brand-${brand}`} className="flex-1">{t("studioAdmin")}</Label></div>
-      </CardContent></Card>)}
+    <RadioGroup orientation="horizontal" value={theme} onValueChange={(value) => setTheme(value as BrandTheme)} disabled={!hydrated || !writable || busy} aria-labelledby="workspace-brand-label" aria-describedby="workspace-brand-help" className="grid gap-3 sm:grid-cols-2">
+      {BRAND_THEMES.map((brand) => <Label key={brand} htmlFor={`brand-${brand}`} className={cn("flex cursor-pointer flex-col items-stretch gap-3 rounded-xl border bg-card p-3 font-normal has-disabled:cursor-default", theme === brand && "border-ring ring-1 ring-ring")}>
+        <ThemePreview brand={brand} />
+        <span className="flex min-h-11 items-center gap-2 lg:min-h-0"><RadioGroupItem id={`brand-${brand}`} value={brand} /><span className="flex-1 text-sm font-medium">{t(themeRegistry[brand].labelKey)}</span></span>
+      </Label>)}
     </RadioGroup>
-    <p className="text-xs leading-relaxed text-muted-foreground">{t("harvestBringsWarmNeutralsAndSofterCardsStudio")}</p>
     {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
     {writable ? <div className="space-y-4"><Separator /><div className="flex justify-end"><Button size="sm" disabled={busy || theme === current}>{busy ? t("saving") : t("saveAppearance")}</Button></div></div> : <Alert><AlertDescription>{t("onlyOwnersAndAdminsCanChangeTheWorkspace")}</AlertDescription></Alert>}
   </form>;
+}
+
+/** A small, non-interactive picture of the app drawn in one palette (the tokens come from `.theme-preview[data-preview-brand]` in theme-registry). */
+function ThemePreview({ brand }: { brand: BrandTheme }) {
+  return <div aria-hidden="true" data-preview-brand={brand} className="theme-preview flex h-28 overflow-hidden rounded-lg border bg-shell-canvas text-foreground">
+    <div className="flex w-1/4 flex-col gap-1.5 border-r bg-sidebar p-2">
+      <span className="h-2 w-3/4 rounded-full bg-sidebar-foreground/40" /><span className="h-2 w-full rounded-full bg-sidebar-accent" /><span className="h-2 w-2/3 rounded-full bg-sidebar-foreground/25" /><span className="h-2 w-3/4 rounded-full bg-sidebar-foreground/25" />
+    </div>
+    <div className="flex flex-1 flex-col gap-2 bg-background p-2.5">
+      <span className="h-2.5 w-1/2 rounded-full bg-foreground/80" />
+      <div className="flex flex-1 flex-col justify-between rounded-md border bg-card p-2 shadow-xs">
+        <span className="h-1.5 w-3/4 rounded-full bg-muted-foreground/40" />
+        <span className="flex items-center gap-1.5"><span className="h-4 w-12 rounded-sm bg-action" /><span className="h-4 w-9 rounded-sm border bg-background" /><span className="ml-auto h-3 w-8 rounded-full bg-(--accent-primary-soft)" /></span>
+      </div>
+    </div>
+  </div>;
 }
