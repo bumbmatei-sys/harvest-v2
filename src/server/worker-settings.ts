@@ -4,19 +4,15 @@ import { runtimeConnectionString } from "../db/request";
 import type { FileBucket } from "./storage/r2";
 import { hasQaSignInBindings, type QaSignInBindings } from "./qa-sign-in-gate";
 import { qaPreviewTokenBinding } from "./qa-preview-gate";
+import { crmKeyNames, type CrmKeyEnvironment } from "../lib/crm-key-names";
 
-export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment {
+/** HC-DEC5: CRM_CONTACT_KEK_V<n> and CRM_LOOKUP_KEY_V<n>, a separate key purpose from CONTACT_KEK_* (crm-contact-crypto.ts). */
+export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment, CrmKeyEnvironment {
   HARVEST_ENV?: string;
   BETTER_AUTH_SECRET?: string;
   FILE_GRANT_SECRET?: string;
   CONTACT_KEK_V1?: string;
   CONTACT_KEK_V2?: string;
-  /** HC-DEC5: CRM contact-detail keys, a separate key purpose from CONTACT_KEK_* (crm-contact-crypto.ts). */
-  CRM_CONTACT_KEK_V1?: string;
-  CRM_CONTACT_KEK_V2?: string;
-  /** Separate fingerprint keys for CRM lookup hashes and partial-search fingerprints. */
-  CRM_LOOKUP_KEY_V1?: string;
-  CRM_LOOKUP_KEY_V2?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   APP_DATABASE_NAME?: string;
@@ -41,11 +37,12 @@ export function readWorkerSettings(env: WorkerBindings) {
 
   let addresses: ReturnType<typeof readWorkerSiteAddresses>;
   try { addresses = readWorkerSiteAddresses(env, stage); } catch { throw invalid(); }
+  const crmKeys = crmKeyNames.map((name) => env[name]).filter((value): value is string => Boolean(value));
   let qaPreviewToken: string | null;
-  try { qaPreviewToken = qaPreviewTokenBinding(stage, env, [BETTER_AUTH_SECRET, FILE_GRANT_SECRET, RESEND_API_KEY, env.CONTACT_KEK_V1, env.CONTACT_KEK_V2, env.CRM_CONTACT_KEK_V1, env.CRM_CONTACT_KEK_V2, env.CRM_LOOKUP_KEY_V1, env.CRM_LOOKUP_KEY_V2].filter((value): value is string => Boolean(value))); } catch { throw invalid(); }
+  try { qaPreviewToken = qaPreviewTokenBinding(stage, env, [BETTER_AUTH_SECRET, FILE_GRANT_SECRET, RESEND_API_KEY, env.CONTACT_KEK_V1, env.CONTACT_KEK_V2, ...crmKeys].filter((value): value is string => Boolean(value))); } catch { throw invalid(); }
   // Separate key purposes: a CRM key may never repeat a Connect staging key.
   const connectKeys = [env.CONTACT_KEK_V1, env.CONTACT_KEK_V2].filter(Boolean).map((value) => value!.toLowerCase());
-  if ([env.CRM_CONTACT_KEK_V1, env.CRM_CONTACT_KEK_V2, env.CRM_LOOKUP_KEY_V1, env.CRM_LOOKUP_KEY_V2].some((value) => value && connectKeys.includes(value.toLowerCase()))) throw invalid();
+  if (crmKeys.some((value) => value && connectKeys.includes(value.toLowerCase()))) throw invalid();
   // The binding URL names a generated database; withDb checks APP_DATABASE_NAME against current_database() on every connection.
   try { runtimeConnectionString(APP_HYPERDRIVE.connectionString, "app", "hyperdrive"); } catch { throw invalid(); }
 
@@ -54,10 +51,7 @@ export function readWorkerSettings(env: WorkerBindings) {
     hyperdrive: APP_HYPERDRIVE, databaseName: env.APP_DATABASE_NAME, bucket: FILES, mailKey: RESEND_API_KEY, mailFrom: EMAIL_FROM,
     contactKeys: stage === "production" ? {} : { CONTACT_KEK_V1: env.CONTACT_KEK_V1, CONTACT_KEK_V2: env.CONTACT_KEK_V2 },
     // Hard-off in production until the Gate 5 activation (security review, recovery rehearsal) is approved.
-    crmContactKeys: stage === "production" ? {} : {
-      CRM_CONTACT_KEK_V1: env.CRM_CONTACT_KEK_V1, CRM_CONTACT_KEK_V2: env.CRM_CONTACT_KEK_V2,
-      CRM_LOOKUP_KEY_V1: env.CRM_LOOKUP_KEY_V1, CRM_LOOKUP_KEY_V2: env.CRM_LOOKUP_KEY_V2,
-    },
+    crmContactKeys: (stage === "production" ? {} : Object.fromEntries(crmKeyNames.map((name) => [name, env[name]]))) as CrmKeyEnvironment,
     features: { NODE_ENV: stage === "production" ? "production" : "development", HARVEST_COMMUNITIES: env.HARVEST_COMMUNITIES },
     requirePrivateScan: stage === "production" || (env.FILES_REQUIRE_SCAN_PRIVATE !== undefined && env.FILES_REQUIRE_SCAN_PRIVATE !== "false"),
   };

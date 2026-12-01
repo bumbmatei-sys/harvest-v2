@@ -18,7 +18,7 @@ const binding = identifierBinding(rowId, "email");
 const otherRow = "00000000-0000-4000-8000-0000000000bb";
 
 describe("CRM contact-detail envelopes", () => {
-  it("seals and opens a value bound to its ministry, row and kind", async () => {
+  it("seals and opens a value bound to its row and kind", async () => {
     const envelope = await sealIdentifier("Ana@Example.org", binding, v1);
     expect(envelope).toMatchObject({ version: 1, purpose: "crm-identifier", keyVersion: "v1", binding });
     expect(JSON.stringify(envelope)).not.toContain("Ana");
@@ -33,6 +33,19 @@ describe("CRM contact-detail envelopes", () => {
     await expect(openIdentifierEnvelope(envelope, binding, { CRM_CONTACT_KEK_V2: k2, CRM_LOOKUP_KEY_V1: l1 })).rejects.toThrow("CRM_CONTACT_KEY_UNAVAILABLE");
     await expect(sealIdentifier("a@b.c", binding, {})).rejects.toThrow("CRM_CONTACT_KEY_UNAVAILABLE");
   });
+  it("refuses a swapped data key, a changed IV and a relabelled key version", async () => {
+    const [a, b] = await Promise.all([sealIdentifier("a@example.org", binding, both), sealIdentifier("b@example.org", binding, both)]);
+    await expect(openIdentifierEnvelope({ ...a, wrappedKey: b.wrappedKey, wrapIv: b.wrapIv }, binding, both)).rejects.toThrow();
+    await expect(openIdentifierEnvelope({ ...a, iv: b.iv }, binding, both)).rejects.toThrow();
+    await expect(openIdentifierEnvelope({ ...a, keyVersion: "v1" }, binding, both)).rejects.toThrow();
+  });
+  it("never writes an envelope the opener would refuse", async () => {
+    await expect(sealIdentifier("\u0001".repeat(254), binding, v1)).rejects.toThrow("CRM_CONTACT_VALUE_INVALID");
+    await expect(sealIdentifier("a@b.c", "crm-identifier:x:email", v1)).rejects.toThrow("CRM_CONTACT_ENVELOPE_INVALID");
+    const longest = await sealIdentifier("é".repeat(254), binding, v1);
+    expect(await openIdentifierEnvelope(longest, binding, v1)).toBe("é".repeat(254));
+    expect(identifierBinding(rowId.toUpperCase(), "email")).toBe(binding);
+  });
   it("uses a fresh data key and IV for every value", async () => {
     const [a, b] = await Promise.all([sealIdentifier("same@example.org", binding, v1), sealIdentifier("same@example.org", binding, v1)]);
     expect(a.ciphertext).not.toBe(b.ciphertext);
@@ -46,6 +59,14 @@ describe("CRM contact-detail envelopes", () => {
     await expect(sealIdentifier("a@b.c", binding, { CRM_CONTACT_KEK_V1: k1, CRM_LOOKUP_KEY_V1: k1 })).rejects.toThrow("CRM_CONTACT_KEY_CONFIGURATION_INVALID");
     expect(crmContactKeyVersion({})).toBeUndefined();
     expect(crmContactKeyVersion(both)).toBe("v2");
+  });
+  it("rotates to ever higher versions, with the two families independent", async () => {
+    const next = { CRM_CONTACT_KEK_V2: k2, CRM_CONTACT_KEK_V3: "5".repeat(64), CRM_LOOKUP_KEY_V1: l1 };
+    const sealed = await sealIdentifier("ana@example.org", binding, next);
+    expect(sealed.keyVersion).toBe("v3");
+    expect((await rewrapIdentifier(await sealIdentifier("ana@example.org", binding, both), next)).keyVersion).toBe("v3");
+    expect((await identifierHashes(tenant, "email", "ana@example.org", next)).lookupHash.startsWith("v1:")).toBe(true);
+    await expect(sealIdentifier("a@b.c", binding, { ...next, CRM_CONTACT_KEK_V1: k1 })).rejects.toThrow("CRM_CONTACT_KEY_CONFIGURATION_INVALID");
   });
   it("rotation re-wraps the data key without changing the value, and refuses to downgrade", async () => {
     const old = await sealIdentifier("ana@example.org", binding, v1);
@@ -82,6 +103,8 @@ describe("CRM lookup hashes", () => {
     expect(searchPart("email", "ana@mail.example.org")).toBe("mail.example.org");
     expect(searchPart("phone", "+40700001234")).toBe("1234");
     expect(searchPart("social", "harvest")).toBeNull();
+    expect(searchPart("email", "ana@localhost")).toBeNull();
+    expect(await identifierHashes(tenant, "email", " Ana@Example.org ", v1)).toEqual(await identifierHashes(tenant, "email", "ana@example.org", v1));
     const ana = await identifierHashes(tenant, "email", "ana@example.org", v1), bo = await identifierHashes(tenant, "email", "bo@example.org", v1);
     expect(ana.searchHash).toBe(bo.searchHash);
     expect(ana.searchHash).not.toBe(ana.lookupHash);
@@ -127,7 +150,10 @@ describe("audited opener", () => {
     const valueEnvelope = await sealIdentifier("ana@example.org", binding, v1);
     const row = { id: rowId, tenantId: tenant, kind: "email" as const, valueEnvelope };
     await expect(openIdentifiers(fakeTx(true).tx, { tenantId: tenant, userId: "u1" }, "crm-view", [row], v1)).rejects.toThrow("audit down");
-    await expect(openIdentifiers(fakeTx().tx, { tenantId: other, userId: "u1" }, "crm-view", [row], v1)).rejects.toThrow("CRM_DECRYPT_SCOPE_INVALID");
+    const foreign = fakeTx();
+    await expect(openIdentifiers(foreign.tx, { tenantId: other, userId: "u1" }, "crm-view", [row], v1)).rejects.toThrow("CRM_DECRYPT_SCOPE_INVALID");
+    expect(foreign.inserted).toEqual([]);
+    await expect(openIdentifiers(fakeTx().tx, { tenantId: tenant, userId: "" }, "crm-view", [row], v1)).rejects.toThrow("CRM_DECRYPT_ACTOR_REQUIRED");
     const { tx, inserted } = fakeTx();
     expect(await openIdentifiers(tx, { tenantId: tenant, userId: "u1" }, "crm-view", [], v1)).toEqual([]);
     expect(inserted).toEqual([]);
@@ -136,6 +162,18 @@ describe("audited opener", () => {
     const offenders = sourceFiles("src").filter((file) => /\.tsx?$/.test(file) && file !== "src/server/crm-contact-crypto.ts" && file !== "src/server/crm-contact-decrypt.ts")
       .filter((file) => /\bopenIdentifierEnvelope\b/.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("production hard-off", () => {
+  it("a production process seals nothing even with keys in its environment", async () => {
+    for (const [name, value] of Object.entries(both)) vi.stubEnv(name, value);
+    try {
+      expect(crmContactKeyVersion()).toBe("v2");
+      vi.stubEnv("HARVEST_ENV", "production");
+      expect(crmContactKeyVersion()).toBeUndefined();
+      await expect(sealIdentifier("a@b.c", binding)).rejects.toThrow("CRM_CONTACT_KEY_UNAVAILABLE");
+    } finally { vi.unstubAllEnvs(); }
   });
 });
 
@@ -149,8 +187,8 @@ describe("worker settings", () => {
   });
   it("passes CRM keys outside production, keeps them off in production and refuses reusing a Connect key", () => {
     expect(readWorkerSettings({ ...env("staging"), CRM_CONTACT_KEK_V1: k1, CRM_LOOKUP_KEY_V1: l1 } as never).crmContactKeys)
-      .toEqual({ CRM_CONTACT_KEK_V1: k1, CRM_CONTACT_KEK_V2: undefined, CRM_LOOKUP_KEY_V1: l1, CRM_LOOKUP_KEY_V2: undefined });
-    expect(readWorkerSettings({ ...env("production"), CRM_CONTACT_KEK_V1: k1 } as never).crmContactKeys).toEqual({});
+      .toMatchObject({ CRM_CONTACT_KEK_V1: k1, CRM_CONTACT_KEK_V2: undefined, CRM_LOOKUP_KEY_V1: l1, CRM_LOOKUP_KEY_V2: undefined });
+    expect(readWorkerSettings({ ...env("production"), ...both } as never).crmContactKeys).toEqual({});
     expect(() => readWorkerSettings({ ...env("staging"), CRM_CONTACT_KEK_V1: k1, CONTACT_KEK_V2: k1.toUpperCase() } as never)).toThrow("WORKER_CONFIGURATION_INVALID");
   });
 });

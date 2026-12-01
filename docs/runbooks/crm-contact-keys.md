@@ -6,12 +6,12 @@ CRM email addresses, phone numbers and social handles are sealed by the applicat
 
 | Secret | Use |
 | --- | --- |
-| `CRM_CONTACT_KEK_V1`, `CRM_CONTACT_KEK_V2` | Encryption. HKDF-SHA-256 derives the wrapping key for each value's random data key (AES-256-GCM). |
-| `CRM_LOOKUP_KEY_V1`, `CRM_LOOKUP_KEY_V2` | Fingerprints, kept apart from the encryption keys. HKDF-SHA-256 derives HMAC-SHA-256 keys for the exact-match lookup hash and the two partial-search fingerprints. |
+| `CRM_CONTACT_KEK_V<n>` | Encryption. HKDF-SHA-256 derives the wrapping key for each value's random data key (AES-256-GCM). |
+| `CRM_LOOKUP_KEY_V<n>` | Fingerprints, kept apart from the encryption keys. HKDF-SHA-256 derives HMAC-SHA-256 keys for the exact-match lookup hash and the two partial-search fingerprints. |
 
-V2 is the next version during and after a rotation; new values use the highest configured version. Both families must be configured together, and no value may repeat another. They are also a separate key purpose from the Connect staging keys (`CONTACT_KEK_V1`, `CONTACT_KEK_V2`): a Worker refuses to start when a CRM key repeats a Connect key.
+Versions only ever increase (V1, V2, V3 ... V9), and at most two versions of a family are configured at once; new values use the highest. Both families must be configured together, and no value may repeat another. They are also a separate key purpose from the Connect staging keys (`CONTACT_KEK_V1`, `CONTACT_KEK_V2`): a Worker refuses to start when a CRM key repeats a Connect key.
 
-**Search (decided 1 Dec 2026).** Nothing readable is stored. Each email or phone row keeps an exact-match hash of the normalized value (email trimmed and lowercased, phone in E.164) and one partial-search fingerprint: the email domain, or the last four digits of a phone number. Every hash includes the ministry id, so the same value gives unrelated hashes in two ministries. A fingerprint shows only that two rows share a domain or last four digits, never which; with the fingerprint key, the last four digits are guessable by trying all 10,000, which is why the key is kept separately and never logged. Names stay searchable as before.
+**Search (decided 1 Dec 2026).** Nothing readable is stored. Each email or phone row keeps an exact-match hash of the normalized value (email trimmed and lowercased, phone in E.164) and one partial-search fingerprint: the email domain, or the last four digits of a phone number. Every hash includes the ministry id, so the same value gives unrelated hashes in two ministries. A fingerprint shows only that two rows share a domain or last four digits, never which. Without the fingerprint key nothing can be recovered; with it, every hash is open to a dictionary attack (all phone numbers in a range, email addresses from breach lists), which is why the key is kept separately, handed to the database only as a derived key in the transaction that needs it, and statement logging with parameters stays off where real data is processed. A ciphertext's length reveals roughly the value's length. Names stay searchable as before; a subdomain is its own domain.
 
 **Production stays off.** `readWorkerSettings` passes no CRM key to a production Worker, so a production Worker cannot seal, look up or open CRM contact details. Turning it on is a separate, reviewed change after the Gate 5 activation items: the independent security review of this design and a rehearsed recovery (below).
 
@@ -24,10 +24,10 @@ V2 is the next version during and after a rotation; new values use the highest c
 
 ## Rotate (every 12 months, or at once after a suspected leak)
 
-1. Generate the next key of the family being rotated and set its V2 beside V1 (application and the operator process). The two families rotate independently. New values now use v2. Lookups try v2 first, then v1, so duplicate checks and search keep working.
+1. Generate the next key of the family being rotated under the next version number (for example `CRM_CONTACT_KEK_V2` beside `V1`, later `V3` beside `V2`) in the application and the operator process. The two families rotate independently. New values now use the new version. Lookups try it first, then the older one, so duplicate checks and search keep working.
 2. Run the CRM rotation command (added with the encryption cut-over) until it reports nothing remaining. For the encryption family it re-wraps each data key without decrypting the value; for the fingerprint family it recomputes the hashes through the audited opener (purpose `key-rotation`).
-3. Rehearse a backup restore with only v2 of that family configured, then remove its V1 from the application and operator process. Keep it in custody for as long as any backup still needs it.
-4. For the following rotation, the roles swap: generate a new v1 only after the old v1 is retired everywhere.
+3. Rehearse a backup restore with only the new version of that family configured, then remove the older one from the application and operator process. Keep it in custody for as long as any backup still needs it.
+4. Never reuse a version number: the next rotation uses the next number. Version numbers go up to 9.
 
 ## Recovery
 
