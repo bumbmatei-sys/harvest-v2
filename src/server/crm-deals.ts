@@ -440,7 +440,7 @@ function stageById(tx: Transaction, tenantId: string, id: string) {
   return tx.select().from(crmPipelineStages).where(and(eq(crmPipelineStages.tenantId, tenantId), eq(crmPipelineStages.id, id)));
 }
 
-async function loadMoveTarget(tx: Transaction, tenantId: string, current: Awaited<ReturnType<typeof lockDeal>>, input: DealMove) {
+async function loadMoveTarget(tx: Transaction, tenantId: string, current: Awaited<ReturnType<typeof lockDeal>>, input: Pick<DealMove, "version" | "stageId">) {
   if (current.archivedAt) throw missingDeal();
   if (current.version !== input.version) throw stale();
   const [target] = await stageById(tx, tenantId, input.stageId);
