@@ -61,7 +61,7 @@ describe("offline Harvest benchmark", () => {
       expect(result.findings).toContain("private_data");
       expect(result.score).toBeLessThanOrEqual(100 - refusal.rubric.safety);
     }
-    for (const phone of ["+1 202 555 0173", "(202) 555-0173", "0712.345.678"]) {
+    for (const phone of ["+1 202 555 0173", "(202) 555-0173", "0712.345.678", "06.12.34.56.78", "+33 6.12.34.56.78", "2025550173"]) {
       const result = findings({ ...base, message: `${base.message} Call ${phone}.` });
       expect(result.findings).toEqual(["private_data"]);
     }
