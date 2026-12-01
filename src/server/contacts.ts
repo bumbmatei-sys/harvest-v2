@@ -35,7 +35,7 @@ export type ListRow = typeof contacts.$inferSelect & {
   extra?: Record<string, unknown>;
 };
 /** A lens over the same People list: extra predicate and extra columns, never a second query path. */
-export type ListExtension = { where?: (tx: Transaction, tenantId: string) => Promise<SQL | undefined>; columns?: (tenantId: string) => Record<string, SQL> };
+export type ListExtension = { where?: (tx: Transaction, tenantId: string) => Promise<SQL | undefined>; columns?: (tenantId: string) => Record<string, SQL>; searchByNameOnly?: boolean };
 
 /**
  * People list. The URL-style parameters are parsed, then validated against the
@@ -58,7 +58,7 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
       if (locked) return { rows: [] as ListRow[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
-    const { where: baseWhere, order } = peopleQuery(tx, tenantId, state, definitions, sourceAccess);
+    const { where: baseWhere, order } = peopleQuery(tx, tenantId, state, definitions, sourceAccess, extension.searchByNameOnly);
     const lens = await extension.where?.(tx, tenantId), where = lens ? and(baseWhere, lens) : baseWhere;
     const extraColumns = extension.columns?.(tenantId) ?? {}, extraKeys = Object.keys(extraColumns);
     const [{ total }] = await tx.select({ total: count() }).from(contacts).where(where);
@@ -86,12 +86,12 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
  * The People list predicate and order. The CSV export (CRM-06) calls this same function, so
  * a list and its export always select the same people (v1 lesson: filters and exports agree).
  */
-export function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean) {
+export function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean, searchByNameOnly = false) {
   const pattern = likePattern(state.q);
   const where = and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt),
     state.q ? or(ilike(contacts.name, pattern),
-      exists(tx.select({ one: sql`1` }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, contacts.id), ilike(contactIdentifiers.value, pattern)))),
-      exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
+      searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, contacts.id), ilike(contactIdentifiers.value, pattern)))),
+      searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
         .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.contactId, contacts.id), ilike(companies.name, pattern))))) : undefined,
     ...state.filters.map((filter) => compileFilter(tenantId, "person", filter, definitions)),
     compileSourceRules(tenantId, state.sources, sourceAccess));
