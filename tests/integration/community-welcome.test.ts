@@ -81,15 +81,30 @@ it("offers the featured course as the starter course without enrolling anyone", 
   await setCatalogState(f.db, owner, tenant, starter, { version: 3, state: "published" });
 });
 
-it("lists the next three published events in start order, never drafts", async () => {
+it("lists only this community's next three published events, never drafts, other communities' or unlinked events", async () => {
   await event("Fourth", 9, circle);
   await event("First", 1, circle);
   await event("Draft", 2, circle, false);
   await event("Third", 5, circle);
   await event("Second", 3, quiet);
+  const unlinked = randomUUID();
+  await saveEvent(f.db, owner, tenant, unlinked, { version: 0, title: "Unlinked", description: "", timeZone: "Europe/Berlin", startsAt: later(0.5), endsAt: later(0.6) });
+  await transitionEvent(f.db, owner, tenant, unlinked, { action: "publish", version: 1 });
+  const titles = async (user: string, slug: string) => (await communityWelcome(f.db, user, slug))?.upcomingEvents.map((e) => e.title);
+  expect(await titles(member, "welcome-circle")).toEqual(["First", "Third", "Fourth"]);
   const welcome = await communityWelcome(f.db, member, "welcome-circle");
-  expect(welcome?.upcomingEvents.map((e) => e.title)).toEqual(["First", "Third", "Fourth"]);
   expect(Object.keys(welcome!.upcomingEvents[0]).sort()).toEqual(["endsAt", "id", "location", "startsAt", "timeZone", "title"]);
+  // A member of two communities still sees only the asked community's events in each welcome.
+  await enterCommunity(f.db, member, "quiet-welcome", { rulesVersion: 0, adult: true });
+  expect(await titles(member, "welcome-circle")).toEqual(["First", "Third", "Fourth"]);
+  expect(await titles(member, "quiet-welcome")).toEqual(["Second"]);
+  // The ministry owner (who sees every event in the Events list) also gets only the community's own.
+  expect(await titles(owner, "quiet-welcome")).toEqual(["Second"]);
+  expect(await titles(owner, "welcome-circle")).toEqual(["First", "Third", "Fourth"]);
+  // The definer leaves no scope behind and answers nothing for a non-member.
+  const { rows } = await f.pool.query(`select public.community_welcome_events($1,$2,now(),3) as events,
+    current_setting('app.events_tenant',true) as e, current_setting('app.community_definer_tenant',true) as c`, [tenant, circle]);
+  expect(rows[0]).toEqual({ events: null, e: "", c: "" });
 });
 
 it("stops answering once the member leaves", async () => {

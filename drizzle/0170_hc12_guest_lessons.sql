@@ -31,7 +31,9 @@ BEGIN
   ) THEN
     guest := coalesce(p_guest, guest, false);
     INSERT INTO public.connect_course_settings(tenant_id,beginner_course_id,guest_lessons) VALUES(p_tenant,p_item,guest)
-      ON CONFLICT(tenant_id) DO UPDATE SET beginner_course_id=excluded.beginner_course_id, guest_lessons=excluded.guest_lessons;
+      ON CONFLICT(tenant_id) DO UPDATE SET beginner_course_id=excluded.beginner_course_id,
+        guest_lessons=coalesce(p_guest, public.connect_course_settings.guest_lessons)
+      RETURNING public.connect_course_settings.guest_lessons INTO guest;
   ELSE
     PERFORM set_config('app.catalog_tenant','',true);
     RETURN NULL;
@@ -95,3 +97,36 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.connect_beginner_course(text,text,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.connect_beginner_course(text,text,text,text,text) TO harvest_app;
+--> statement-breakpoint
+
+-- HC-12 welcome journey: the next published events of ONE community, for one of its active members. The Events list
+-- (events_operate 'list') spans the whole ministry, so the welcome needs this narrow read: only events linked to this
+-- community, published, not yet ended, that the caller is admitted to through the community (events_sources), at most 10.
+-- Returns only id, title, start, end, time zone and location. Resets the community definer scope on entry and exit.
+CREATE FUNCTION public.community_welcome_events(p_tenant uuid, p_community uuid, p_from timestamptz, p_limit integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id',true),'');
+  moment timestamptz := now(); result jsonb;
+BEGIN
+  PERFORM public.community_definer_reset();
+  PERFORM set_config('app.events_tenant','',true);
+  IF actor IS NULL OR p_tenant IS NULL OR p_community IS NULL OR p_from IS NULL OR p_limit IS NULL OR p_limit < 1 THEN RETURN NULL; END IF;
+  PERFORM set_config('app.events_tenant',p_tenant::text,true);
+  PERFORM set_config('app.community_definer_tenant',p_tenant::text,true);
+  IF EXISTS (SELECT FROM public.community_memberships m JOIN public.communities c ON c.tenant_id=m.tenant_id AND c.id=m.community_id
+      WHERE m.tenant_id=p_tenant AND m.community_id=p_community AND m.user_id=actor AND m.status='active' AND c.status='published') THEN
+    SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'title',q.title,'startsAt',q.starts_at,'endsAt',q.ends_at,
+        'timeZone',q.time_zone,'location',q.location) ORDER BY q.starts_at,q.id),'[]'::jsonb) INTO result
+    FROM (SELECT e.id,e.title,e.starts_at,e.ends_at,e.time_zone,e.location FROM public.events e
+      JOIN public.community_event_links l ON l.tenant_id=e.tenant_id AND l.event_id=e.id AND l.community_id=p_community
+      WHERE e.tenant_id=p_tenant AND e.status='published' AND e.published_at IS NOT NULL
+        AND e.ends_at>p_from AND e.starts_at<p_from+interval '100 days'
+        AND public.events_sources(p_tenant,e.id,actor,moment)<>'{}'::jsonb
+      ORDER BY e.starts_at,e.id LIMIT least(p_limit,10)) q;
+  END IF;
+  PERFORM public.community_definer_reset();
+  PERFORM set_config('app.events_tenant','',true);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.community_welcome_events(uuid,uuid,timestamptz,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.community_welcome_events(uuid,uuid,timestamptz,integer) TO harvest_app;
