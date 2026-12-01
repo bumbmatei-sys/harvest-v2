@@ -4,7 +4,10 @@ export const AI_TELEMETRY_VERSION = 1;
 
 const counter = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const identifier = z.string().regex(/^[a-z][a-z0-9._-]{0,47}$/);
-const modelIdentity = z.strictObject({ provider: identifier, model: identifier });
+// Provider model IDs often contain upper case, slashes or colons (gateway-style "provider/model",
+// versioned "...-v1:0"). "@" stays excluded so an address cannot pass as an alias.
+const modelId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$/);
+const modelIdentity = z.strictObject({ provider: identifier, model: modelId });
 type ModelIdentity = Readonly<z.infer<typeof modelIdentity>>;
 
 const runRef = z.uuidv4();
@@ -33,7 +36,10 @@ const telemetryEvent = z.discriminatedUnion("type", [
     ...attempt,
     type: z.literal("model_attempt_failed"),
     durationMs: counter,
-    outcome: z.enum(["timeout", "cancelled", "transport_error", "invalid_output", "unavailable"]),
+    // Mirrors the runtime's attempt-ending codes (PR 364): provider_error maps to transport_error,
+    // invalid_model_output to invalid_output and model_unavailable or live_models_disabled to unavailable.
+    outcome: z.enum(["timeout", "cancelled", "transport_error", "invalid_output", "unavailable",
+      "unknown_tool", "unsupported_capability", "invalid_configuration"]),
   }),
   z.strictObject({
     ...fallback,

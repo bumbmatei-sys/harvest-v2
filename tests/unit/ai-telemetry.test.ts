@@ -27,6 +27,13 @@ describe("AI operational telemetry", () => {
     expect(JSON.parse(serializeAiTelemetryEvent(event)!)).toEqual(event);
   });
 
+  it("records every attempt-ending runtime code", () => {
+    for (const outcome of ["unknown_tool", "unsupported_capability", "invalid_configuration", "transport_error"]) {
+      expect(validateAiTelemetryEvent({ ...attempt, type: "model_attempt_failed", durationMs: 1, outcome })).not.toBeNull();
+    }
+    expect(validateAiTelemetryEvent({ ...attempt, type: "model_attempt_failed", durationMs: 1, outcome: "provider said no" })).toBeNull();
+  });
+
   it("only allows exact reviewed model/provider pairs on eligible events", () => {
     const event = { ...attempt, type: "model_attempt_started", modelIdentity };
     expect(serializeAiTelemetryEvent({ ...event, modelIdentity: undefined }))
@@ -40,7 +47,11 @@ describe("AI operational telemetry", () => {
       .toBeNull();
     expect(validateAiTelemetryEvent({ ...event, modelIdentity: { ...modelIdentity, extra: "hidden" } }, [modelIdentity]))
       .toBeNull();
-    const oversized = { ...modelIdentity, model: "x".repeat(49) };
+    for (const model of ["Synthetic-Model", "synthetic-provider/synthetic-model", "synthetic.model-v1:0"]) {
+      const real = { ...modelIdentity, model };
+      expect(validateAiTelemetryEvent({ ...event, modelIdentity: real }, [real])).toEqual({ ...event, modelIdentity: real });
+    }
+    const oversized = { ...modelIdentity, model: "x".repeat(129) };
     expect(validateAiTelemetryEvent({ ...event, modelIdentity: oversized }, [oversized])).toBeNull();
     const emailAlias = { ...modelIdentity, model: "fixture@example.invalid" };
     expect(validateAiTelemetryEvent({ ...event, modelIdentity: emailAlias }, [emailAlias])).toBeNull();
