@@ -66,7 +66,7 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
 export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
-  /** 0169: Harvest staff paused this community; owners and admins see the staff reason. */
+  /** 0170: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */

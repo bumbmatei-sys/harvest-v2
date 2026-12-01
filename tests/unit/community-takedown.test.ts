@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import messages from "../../messages/en.json";
 import { communityHarvestReportSchema, contentHarvestReportSchema, harvestReportReasons, takedownSchema } from "../../src/lib/community-takedown";
 
-// Harvest staff takedown for communities, posts and replies (0169): input rules and the copy every reason needs.
+// Harvest staff takedown for communities, posts and replies (0170): input rules and the copy every reason needs.
 const id = "3f0b6c52-7f6e-4d43-9d1c-1f3c1a2b3c4d";
 it("validates visitor and member reports", () => {
   expect(communityHarvestReportSchema.parse({ reason: "scam", note: "  x  " })).toEqual({ reason: "scam", note: "x" });
@@ -23,7 +23,7 @@ it("needs a reason to hide but not to restore", () => {
 });
 
 it("keeps the reasons identical in the code, the database check and the copy", () => {
-  const sql = readFileSync("drizzle/0169_community_takedown.sql", "utf8");
+  const sql = readFileSync("drizzle/0170_community_takedown.sql", "utf8");
   const check = sql.match(/"community_harvest_reports_reason" CHECK \([^)]*in \(([^)]*)\)/)![1].split(",").map((s) => s.trim().replace(/'/g, ""));
   expect(check).toEqual([...harvestReportReasons]);
   expect(Object.keys(messages.CommunityTakedown.report.reasons)).toEqual([...harvestReportReasons]);

@@ -5,7 +5,7 @@ takedown: a report button, staff admins hide and restore, in-app badge, reversib
 "Reports and Harvest staff takedown") and the Harvest staff role (`docs/acceptance/platform-staff-discover.md`). It is separate from the community's own
 moderation (C12a/C12b): reports to Harvest never reach the hosts' queue, and hosts cannot lift a Harvest takedown.
 
-Migration `0169_community_takedown` (re-chained after main's `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
+Migration `0170_community_takedown` (re-chained after main's `0169_ai_conversation_storage` on 1 Dec, before that after `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
 
 ## Delivered
 - **Tables** (FORCE RLS, no app or worker grant; one owner policy keyed on `app.community_takedown`):
@@ -70,6 +70,9 @@ Migration `0169_community_takedown` (re-chained after main's `0168_catalog_follo
   with an anchor that must appear exactly once; none is redefined in full, so later migrations' changes (for example 0144's Discover opt-in rule and
   the reset flags added up to 0168) are kept. Checked on a real database: after migrating, each function's definition differs from main's only by
   the takedown additions.
+- **Re-chained on main at 0169 (1 Dec).** Main's AI work took 0169 (`0169_ai_conversation_storage`), so the takedown migration is now
+  `0170_community_takedown`; main's journal and snapshots are unchanged and a fresh snapshot chains after 0169. 0169 creates no function or table this
+  migration patches or reads, and no code merged since 0168 reads community posts, replies or communities outside the patched functions.
 - **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card
   (`resolve_connect_landing_community`, 0153) leave out a paused community. Forum post details (`community_forum_read_details`, 0152) are returned for
   a hidden post only to its author and the hosts. Points (0148): `community_point_activity` counts no hidden post or reply, nor replies under a hidden

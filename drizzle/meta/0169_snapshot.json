@@ -1,5 +1,5 @@
 {
-  "id": "885e2673-ead8-41ff-a610-60ca6dbb597c",
+  "id": "b57b3fe3-3c84-4c4e-b478-16ab74688bc9",
   "prevId": "84ef7fe9-974c-4801-89d9-80543f7ececd",
   "version": "7",
   "dialect": "postgresql",
@@ -3458,6 +3458,552 @@
           "value": "length(\"ads_webhook_events\".\"provider_event_id\") between 1 and 200 and length(\"ads_webhook_events\".\"event_type\") between 1 and 80"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.ai_conversations": {
+      "name": "ai_conversations",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_conversation_history_idx": {
+          "name": "ai_conversation_history_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_conversation_membership_fk": {
+          "name": "ai_conversation_membership_fk",
+          "tableFrom": "ai_conversations",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_conversation_pk": {
+          "name": "ai_conversation_pk",
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_conversation_title": {
+          "name": "ai_conversation_title",
+          "value": "length(trim(\"ai_conversations\".\"title\")) between 1 and 120"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_message_parts": {
+      "name": "ai_message_parts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_message_part_message_fk": {
+          "name": "ai_message_part_message_fk",
+          "tableFrom": "ai_message_parts",
+          "tableTo": "ai_messages",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_message_part_pk": {
+          "name": "ai_message_part_pk",
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "message_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ai_message_part_position": {
+          "name": "ai_message_part_position",
+          "value": "\"ai_message_parts\".\"position\" > 0"
+        },
+        "ai_message_part_kind": {
+          "name": "ai_message_part_kind",
+          "value": "\"ai_message_parts\".\"kind\" = 'text'"
+        },
+        "ai_message_part_text": {
+          "name": "ai_message_part_text",
+          "value": "octet_length(\"ai_message_parts\".\"text\") between 1 and 8192"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_messages": {
+      "name": "ai_messages",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_message_conversation_fk": {
+          "name": "ai_message_conversation_fk",
+          "tableFrom": "ai_messages",
+          "tableTo": "ai_conversations",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "owner_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_message_pk": {
+          "name": "ai_message_pk",
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ai_message_position_unique": {
+          "name": "ai_message_position_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ai_message_position": {
+          "name": "ai_message_position",
+          "value": "\"ai_messages\".\"position\" > 0"
+        },
+        "ai_message_role": {
+          "name": "ai_message_role",
+          "value": "\"ai_messages\".\"role\" in ('user', 'assistant')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_runs": {
+      "name": "ai_runs",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "conversation_id": {
+          "name": "conversation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submission_id": {
+          "name": "submission_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_run_message_fk": {
+          "name": "ai_run_message_fk",
+          "tableFrom": "ai_runs",
+          "tableTo": "ai_messages",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "message_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_run_pk": {
+          "name": "ai_run_pk",
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ai_run_message_unique": {
+          "name": "ai_run_message_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "message_id"
+          ]
+        },
+        "ai_run_submission_unique": {
+          "name": "ai_run_submission_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "conversation_id",
+            "submission_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ai_run_status": {
+          "name": "ai_run_status",
+          "value": "\"ai_runs\".\"status\" in ('queued', 'running', 'succeeded', 'failed', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ai_submission_usage": {
+      "name": "ai_submission_usage",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_submission_usage_recent_idx": {
+          "name": "ai_submission_usage_recent_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_submission_usage_membership_fk": {
+          "name": "ai_submission_usage_membership_fk",
+          "tableFrom": "ai_submission_usage",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ai_submission_usage_pk": {
+          "name": "ai_submission_usage_pk",
+          "columns": [
+            "tenant_id",
+            "owner_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ai_tool_approvals": {
@@ -14816,232 +15362,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.community_harvest_report_quotas": {
-      "name": "community_harvest_report_quotas",
-      "schema": "",
-      "columns": {
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minute": {
-          "name": "minute",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "community_harvest_report_quota_expiry_idx": {
-          "name": "community_harvest_report_quota_expiry_idx",
-          "columns": [
-            {
-              "expression": "minute",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "community_harvest_report_quotas_scope_minute_pk": {
-          "name": "community_harvest_report_quotas_scope_minute_pk",
-          "columns": [
-            "scope",
-            "minute"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.community_harvest_reports": {
-      "name": "community_harvest_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "community_harvest_reports_open_idx": {
-          "name": "community_harvest_reports_open_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "community_harvest_reports_target_idx": {
-          "name": "community_harvest_reports_target_idx",
-          "columns": [
-            {
-              "expression": "target_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "community_harvest_reports_resolved_by_users_id_fk": {
-          "name": "community_harvest_reports_resolved_by_users_id_fk",
-          "tableFrom": "community_harvest_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "resolved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "community_harvest_reports_tenant_id_community_id_communities_tenant_id_id_fk": {
-          "name": "community_harvest_reports_tenant_id_community_id_communities_tenant_id_id_fk",
-          "tableFrom": "community_harvest_reports",
-          "tableTo": "communities",
-          "columnsFrom": [
-            "tenant_id",
-            "community_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "community_harvest_reports_target": {
-          "name": "community_harvest_reports_target",
-          "value": "\"community_harvest_reports\".\"target_type\" in ('community', 'post', 'comment') and (\"community_harvest_reports\".\"target_type\" <> 'community' or \"community_harvest_reports\".\"target_id\" = \"community_harvest_reports\".\"community_id\")"
-        },
-        "community_harvest_reports_reason": {
-          "name": "community_harvest_reports_reason",
-          "value": "\"community_harvest_reports\".\"reason\" in ('spam','harassment','inappropriate','impersonation','scam','other')"
-        },
-        "community_harvest_reports_note": {
-          "name": "community_harvest_reports_note",
-          "value": "\"community_harvest_reports\".\"note\" is null or length(\"community_harvest_reports\".\"note\") between 1 and 500"
-        },
-        "community_harvest_reports_status": {
-          "name": "community_harvest_reports_status",
-          "value": "\"community_harvest_reports\".\"status\" in ('open','reviewed','dismissed') and ((\"community_harvest_reports\".\"status\" = 'open') = (\"community_harvest_reports\".\"resolved_at\" is null))"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.community_invites": {
       "name": "community_invites",
       "schema": "",
@@ -16065,7 +16385,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -18080,293 +18400,6 @@
         "community_report_status": {
           "name": "community_report_status",
           "value": "\"community_reports\".\"status\" in ('open', 'dismissed', 'actioned', 'expired')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.community_takedown_appeals": {
-      "name": "community_takedown_appeals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "community_takedown_appeals_open_idx": {
-          "name": "community_takedown_appeals_open_idx",
-          "columns": [
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"community_takedown_appeals\".\"status\" = 'open'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "community_takedown_appeals_recent_idx": {
-          "name": "community_takedown_appeals_recent_idx",
-          "columns": [
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "community_takedown_appeals_created_by_users_id_fk": {
-          "name": "community_takedown_appeals_created_by_users_id_fk",
-          "tableFrom": "community_takedown_appeals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "community_takedown_appeals_decided_by_users_id_fk": {
-          "name": "community_takedown_appeals_decided_by_users_id_fk",
-          "tableFrom": "community_takedown_appeals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "community_takedown_appeals_tenant_id_community_id_communities_tenant_id_id_fk": {
-          "name": "community_takedown_appeals_tenant_id_community_id_communities_tenant_id_id_fk",
-          "tableFrom": "community_takedown_appeals",
-          "tableTo": "communities",
-          "columnsFrom": [
-            "tenant_id",
-            "community_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "community_takedown_appeals_message": {
-          "name": "community_takedown_appeals_message",
-          "value": "length(\"community_takedown_appeals\".\"message\") between 1 and 1000"
-        },
-        "community_takedown_appeals_status": {
-          "name": "community_takedown_appeals_status",
-          "value": "\"community_takedown_appeals\".\"status\" in ('open','declined','restored') and ((\"community_takedown_appeals\".\"status\" = 'open') = (\"community_takedown_appeals\".\"decided_at\" is null))"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.community_takedowns": {
-      "name": "community_takedowns",
-      "schema": "",
-      "columns": {
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hidden": {
-          "name": "hidden",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "changed_by": {
-          "name": "changed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "community_takedowns_target_idx": {
-          "name": "community_takedowns_target_idx",
-          "columns": [
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "community_takedowns_changed_by_users_id_fk": {
-          "name": "community_takedowns_changed_by_users_id_fk",
-          "tableFrom": "community_takedowns",
-          "tableTo": "users",
-          "columnsFrom": [
-            "changed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "community_takedowns_tenant_id_community_id_communities_tenant_id_id_fk": {
-          "name": "community_takedowns_tenant_id_community_id_communities_tenant_id_id_fk",
-          "tableFrom": "community_takedowns",
-          "tableTo": "communities",
-          "columnsFrom": [
-            "tenant_id",
-            "community_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "community_takedowns_target_type_target_id_pk": {
-          "name": "community_takedowns_target_type_target_id_pk",
-          "columns": [
-            "target_type",
-            "target_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "community_takedowns_target": {
-          "name": "community_takedowns_target",
-          "value": "\"community_takedowns\".\"target_type\" in ('community', 'post', 'comment') and (\"community_takedowns\".\"target_type\" <> 'community' or \"community_takedowns\".\"target_id\" = \"community_takedowns\".\"community_id\")"
-        },
-        "community_takedowns_reason": {
-          "name": "community_takedowns_reason",
-          "value": "\"community_takedowns\".\"reason\" is null or length(\"community_takedowns\".\"reason\") between 1 and 500"
-        },
-        "community_takedowns_hidden_reason": {
-          "name": "community_takedowns_hidden_reason",
-          "value": "not \"community_takedowns\".\"hidden\" or \"community_takedowns\".\"reason\" is not null"
         }
       },
       "isRLSEnabled": false

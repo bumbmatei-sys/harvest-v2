@@ -5,7 +5,7 @@ import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Harvest staff takedown (0169): a visitor reports a community, a member reports a post to Harvest, a staff admin pauses the community (the public page and
+// Harvest staff takedown (0170): a visitor reports a community, a member reports a post to Harvest, a staff admin pauses the community (the public page and
 // Discover answer 404, members see a notice, the owner sees the reason), restores it, then hides and restores the post. Axe at 1280 and 360, light and dark.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });

@@ -138,7 +138,7 @@ const reviewedNotExported = {
     community_dm_participants: "user_id",
     community_email_deliveries: "recipient_id",
     community_exits: "user_id",
-    // Harvest staff takedown (0169): staff decisions and a ministry's review request, ministry and staff records like giving_reports.
+    // Harvest staff takedown (0170): staff decisions and a ministry's review request, ministry and staff records like giving_reports.
     community_harvest_reports: "resolved_by",
     community_invites: "created_by redeemed_by",
     community_live_events: "created_by",

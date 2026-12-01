@@ -34,21 +34,29 @@ type Relations = { contactId: string | null; companyId: string | null; opportuni
 function relationMetadata(relations: Relations) {
   return Object.fromEntries(Object.entries(relations).filter(([, value]) => !!value)) as Record<string, string>;
 }
-async function checkRelations(tx: Transaction, tenantId: string, relations: Partial<Relations>) {
+/** Validates links and returns display references within an authorized task or note transaction. */
+export async function readTaskRelations(tx: Transaction, tenantId: string, relations: Partial<Relations>) {
+  const targets: Record<"person" | "organization" | "deal", { id: string; label: string } | null> = {
+    person: null, organization: null, deal: null,
+  };
   if (relations.contactId) {
-    const [row] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, relations.contactId), isNull(contacts.erasedAt)));
+    const [row] = await tx.select({ id: contacts.id, label: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, relations.contactId), isNull(contacts.erasedAt)));
     if (!row) throw missingRelated();
+    targets.person = row;
   }
   if (relations.companyId) {
-    const [row] = await tx.select({ id: companies.id }).from(companies).where(and(eq(companies.tenantId, tenantId), eq(companies.id, relations.companyId)));
+    const [row] = await tx.select({ id: companies.id, label: companies.name }).from(companies).where(and(eq(companies.tenantId, tenantId), eq(companies.id, relations.companyId)));
     if (!row) throw missingRelated();
+    targets.organization = row;
   }
   if (relations.opportunityId) {
-    const [row] = await tx.select({ id: opportunities.id, archivedAt: opportunities.archivedAt }).from(opportunities)
+    const [row] = await tx.select({ id: opportunities.id, label: opportunities.name, archivedAt: opportunities.archivedAt }).from(opportunities)
       .where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.id, relations.opportunityId))).for("share");
     if (!row) throw missingRelated();
     if (row.archivedAt) throw archivedDeal();
+    targets.deal = { id: row.id, label: row.label };
   }
+  return targets;
 }
 async function checkMember(tx: Transaction, tenantId: string, userId: string | null | undefined) {
   if (!userId) return;
@@ -88,7 +96,7 @@ export function createTask(db: Database, userId: string, workspace: string, data
 /** Called with an authorized tenant transaction and tasks:write permission. */
 export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>) {
   const relations = { contactId: input.contactId ?? null, companyId: input.companyId ?? null, opportunityId: input.opportunityId ?? null };
-  await checkRelations(tx, tenantId, relations);
+  await readTaskRelations(tx, tenantId, relations);
   await checkMember(tx, tenantId, input.assigneeUserId);
   const [task] = await tx.insert(crmTasks).values({
     tenantId, title: input.title, body: input.body, priority: input.priority, dueAt: input.dueAt ?? null,
@@ -120,7 +128,7 @@ export function updateTask(db: Database, userId: string, workspace: string, task
     const archive = archived === undefined ? null : archived && !current.archivedAt ? "archive" : !archived && current.archivedAt ? "restore" : null;
     if (!changed.length && !archive) return { id, version: current.version };
     const relationKeys = changed.filter((key) => key === "contactId" || key === "companyId" || key === "opportunityId");
-    await checkRelations(tx, tenantId, Object.fromEntries(relationKeys.map((key) => [key, input[key]])));
+    await readTaskRelations(tx, tenantId, Object.fromEntries(relationKeys.map((key) => [key, input[key]])));
     if (changed.includes("assigneeUserId")) await checkMember(tx, tenantId, input.assigneeUserId);
     const status = changed.includes("status") ? input.status! : current.status;
     const [row] = await tx.update(crmTasks).set({
@@ -253,7 +261,7 @@ export function createNote(db: Database, userId: string, workspace: string, data
   const input = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "notes:write", async (tx, tenantId) => {
     const relations = { contactId: input.target === "person" ? input.targetId : null, companyId: input.target === "company" ? input.targetId : null, opportunityId: input.target === "deal" ? input.targetId : null };
-    await checkRelations(tx, tenantId, relations);
+    await readTaskRelations(tx, tenantId, relations);
     const [note] = await tx.insert(crmNotes).values({ tenantId, body: input.body, ...relations, createdBy: userId }).returning().catch(guarded);
     await audit(tx, tenantId, userId, "note.create", note.id, relationMetadata(relations));
     await emitCrmEvent(tx, tenantId, "crm.note.created", `crm:note:${note.id}:created`, notePayload(note, userId));

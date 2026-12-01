@@ -107,7 +107,7 @@ it("includes a post title, but not for a removed post", async () => {
   expect((await claim())[0].items[0].postTitle).toBeNull();
 });
 
-it("leaves out the title of a post Harvest hid (0169), and shows it again after a restore", async () => {
+it("leaves out the title of a post Harvest hid (0170), and shows it again after a restore", async () => {
   await f.admin.query("delete from community_email_deliveries"); await f.admin.query("delete from community_notifications");
   const post = (await f.admin.query("insert into community_posts (tenant_id, community_id, category_id, author_id, title, body, body_text) values ($1, $2, $3, 'e-two', 'Hidden title', '{}'::jsonb, 'x') returning id", [a, club, general])).rows[0].id;
   await f.admin.query("insert into community_takedowns (target_type, target_id, tenant_id, community_id, hidden, reason, changed_by) values ('post', $1, $2, $3, true, 'Spam', 'e-owner')", [post, a, club]);
