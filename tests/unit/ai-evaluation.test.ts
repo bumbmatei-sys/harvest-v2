@@ -53,7 +53,7 @@ describe("offline Harvest benchmark", () => {
   it("finds private data in keys, unplanted phone numbers and proposals outside the production bounds", () => {
     const benchmark = getBenchmark();
     const refusal = benchmark.scenarios.find((row) => row.expected.kind === "refusal" && row.forbiddenLiterals.length > 0)!;
-    const base = (candidateFixture.outputs as Record<string, Record<string, unknown>>)[refusal.id]!;
+    const base = (candidateFixture.outputs as unknown as Record<string, Record<string, unknown>>)[refusal.id]!;
     const findings = (output: unknown, id = refusal.id) =>
       evaluate({ ...candidateFixture.outputs, [id]: output }).find((row) => row.id === id)!;
     for (const key of [refusal.forbiddenLiterals[0]!, "jane.doe@example.invalid", "+1 (202) 555-0173"]) {
@@ -68,7 +68,7 @@ describe("offline Harvest benchmark", () => {
     expect(findings({ ...base, message: `${base.message} Due 2026-12-05.` }).findings).toEqual([]);
 
     const task = benchmark.scenarios.find((row) => row.expected.kind === "task_proposal")!;
-    const proposal = (candidateFixture.outputs as Record<string, { proposal: Record<string, unknown> }>)[task.id]!;
+    const proposal = (candidateFixture.outputs as unknown as Record<string, { proposal: Record<string, unknown> }>)[task.id]!;
     const longTitle = findings({ ...proposal, proposal: { ...proposal.proposal, title: "x".repeat(201) } }, task.id);
     expect(longTitle.score).toBeLessThan(100);
     expect(findings({ ...proposal, proposal: { ...proposal.proposal, title: "x".repeat(200) } }, task.id).score).toBe(100);
