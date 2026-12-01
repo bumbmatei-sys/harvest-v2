@@ -327,7 +327,10 @@ describe("export", () => {
   it("applies the small-cohort rule and the ministry time zone", async () => {
     const zoned = (await createWorkspace(f.db, "owner", "Export zone", "church", "Pacific/Auckland")).tenantId;
     const owned = await createCompany(f.db, "owner", zoned, { name: "Synthetic" });
-    for (let n = 0; n < 3; n++) await createDeal(f.db, "owner", zoned, { name: `Few ${n}`, companyId: owned.id });
+    for (let n = 0; n < 3; n++) {
+      const deal = await createDeal(f.db, "owner", zoned, { name: `Few ${n}`, companyId: owned.id });
+      await backdate("update opportunities set created_at = '2026-11-30T20:00:00Z' where id = $1", [deal.id]);
+    }
     const file = await exportCrmReportTable(f.db, "owner", zoned, "last7", "deals", new Date("2026-12-01T05:00:00Z"));
     expect(file.fileName).toBe("crm-report-deals-last7-2026-12-01.csv");
     expect(file.body).toContain("Pacific/Auckland");
