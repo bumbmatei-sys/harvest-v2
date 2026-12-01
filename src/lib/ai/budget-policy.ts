@@ -56,8 +56,8 @@ const settlementInput = z.strictObject({
   status: z.enum(["succeeded", "failed", "cancelled"]),
   // Null means the authoritative usage is still unknown. Zero usage is explicit.
   actual: usage.nullable(),
-  // The trusted clock. With unknown usage past PENDING_USAGE_TTL_MS, the reservation is charged in full.
-  now: utcInstant.optional(),
+  // The trusted clock, required so unknown usage past PENDING_USAGE_TTL_MS is always charged in full.
+  now: utcInstant,
 });
 
 type Totals = z.infer<typeof totals>;
@@ -177,8 +177,8 @@ export function settleAiReservation(input: unknown): SettlementOutcome {
   const { reservation, status, actual, now } = parsed.data;
   const reserved = calculateTotals(reservation.estimated, reservation.price);
   if (!reserved) return { code: "invalid_usage_input" };
-  if (now !== undefined && Date.parse(now) < Date.parse(reservation.reservedAt)) return { code: "invalid_usage_input" };
-  const expired = actual === null && now !== undefined
+  if (Date.parse(now) < Date.parse(reservation.reservedAt)) return { code: "invalid_usage_input" };
+  const expired = actual === null
     && Date.parse(now) - Date.parse(reservation.reservedAt) >= PENDING_USAGE_TTL_MS;
   if (actual === null && !expired) return { code: "usage_pending" };
   const charged = actual === null ? reserved : calculateTotals(actual, reservation.price);

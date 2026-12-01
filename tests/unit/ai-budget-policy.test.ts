@@ -139,7 +139,7 @@ describe("AI usage reservations", () => {
 describe("AI usage settlement", () => {
   it("releases the excess reservation and pins the original window and price", () => {
     expect(settleAiReservation({
-      reservation: reservedRequest(), status: "succeeded", actual: { inputTokens: 6, outputTokens: 2 },
+      reservation: reservedRequest(), status: "succeeded", actual: { inputTokens: 6, outputTokens: 2 }, now: "2026-12-01T01:00:00.000Z",
     })).toEqual({
       code: "settled", status: "succeeded", day: "2026-12-01", month: "2026-12", usage: "reported",
       reserved: { tokens: 15, microUsd: 20 }, charged: { tokens: 8, microUsd: 10 },
@@ -149,7 +149,7 @@ describe("AI usage settlement", () => {
 
   it.each(["succeeded", "failed", "cancelled"])("charges usage above estimate for %s", (status) => {
     expect(settleAiReservation({
-      reservation: reservedRequest(), status, actual: { inputTokens: 10, outputTokens: 6 },
+      reservation: reservedRequest(), status, actual: { inputTokens: 10, outputTokens: 6 }, now: "2026-12-01T01:00:00.000Z",
     })).toMatchObject({
       code: "settled", status, charged: { tokens: 16, microUsd: 22 },
       delta: { tokens: 1, microUsd: 2 }, overruns: { inputTokens: false, outputTokens: true, cost: true },
@@ -162,7 +162,7 @@ describe("AI usage settlement", () => {
     expect(evaluateAiReservation(input)).toEqual({ code: "invalid_usage_input" });
     const reservation = reservedRequest();
     expect(settleAiReservation({ reservation: { ...reservation, outputTokenCap: 6 }, status: "succeeded",
-      actual: { inputTokens: 1, outputTokens: 1 } })).toEqual({ code: "invalid_usage_input" });
+      actual: { inputTokens: 1, outputTokens: 1 }, now: "2026-12-01T01:00:00.000Z" })).toEqual({ code: "invalid_usage_input" });
   });
 
   it("charges the full reservation once unknown usage has been pending for a day", () => {
@@ -174,10 +174,12 @@ describe("AI usage settlement", () => {
       delta: { tokens: 0, microUsd: 0 }, overruns: { inputTokens: false, outputTokens: false, cost: false },
     });
     expect(settle("2026-11-30T00:00:00.000Z")).toEqual({ code: "invalid_usage_input" });
+    // The trusted clock is required, so a caller cannot skip the expiry by omitting it.
+    expect(settleAiReservation({ reservation, status: "failed", actual: null })).toEqual({ code: "invalid_usage_input" });
   });
 
   it.each(["failed", "cancelled"])("distinguishes known zero from unknown for %s", (status) => {
-    const settlement = { reservation: reservedRequest(), status };
+    const settlement = { reservation: reservedRequest(), status, now: "2026-12-01T01:00:00.000Z" };
     expect(settleAiReservation({ ...settlement, actual: null })).toEqual({ code: "usage_pending" });
     expect(settleAiReservation(settlement)).toEqual({ code: "invalid_usage_input" });
     expect(settleAiReservation({ ...settlement, actual: { inputTokens: 0, outputTokens: 0 } }))
@@ -187,11 +189,11 @@ describe("AI usage settlement", () => {
   it("rejects malformed settlement and inconsistent reservation windows", () => {
     const reservation = reservedRequest();
     const actual = { inputTokens: 0, outputTokens: 0 };
-    expect(settleAiReservation({ reservation, actual, status: "running" })).toEqual({ code: "invalid_usage_input" });
-    expect(settleAiReservation({ reservation: { ...reservation, day: "2027-01-01" }, actual, status: "failed" }))
+    expect(settleAiReservation({ reservation, actual, status: "running", now: "2026-12-01T01:00:00.000Z" })).toEqual({ code: "invalid_usage_input" });
+    expect(settleAiReservation({ reservation: { ...reservation, day: "2027-01-01" }, actual, status: "failed", now: "2026-12-01T01:00:00.000Z" }))
       .toEqual({ code: "invalid_usage_input" });
     expect(settleAiReservation({
-      reservation, actual: { inputTokens: 1, outputTokens: Number.MAX_SAFE_INTEGER }, status: "failed",
+      reservation, actual: { inputTokens: 1, outputTokens: Number.MAX_SAFE_INTEGER }, status: "failed", now: "2026-12-01T01:00:00.000Z",
     })).toEqual({ code: "invalid_usage_input" });
   });
 });
