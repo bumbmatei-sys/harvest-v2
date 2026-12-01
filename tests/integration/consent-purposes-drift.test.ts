@@ -43,11 +43,14 @@ it("keeps the Connect functions' purpose lists equal to the registry", async () 
   expect(sorted(quoted(inList![1]))).toEqual(sorted(connectOfferedPurposes));
   // The source resolver and submit function must name every offered purpose (and no purpose the registry lacks).
   const known = new Set<string>(ledgerPurposes);
-  for (const name of ["connect_intake_source", "submit_connect_intake"]) {
+  // Since 0171 the public submit is a thin wrapper and the body lives in submit_connect_intake_scoped (staff-assisted intake).
+  for (const name of ["connect_intake_source", "submit_connect_intake_scoped"]) {
     const body = await source(name);
     const named = new Set(quoted(body).filter((item) => known.has(item)));
     expect(sorted([...named]), name).toEqual(sorted(connectOfferedPurposes));
   }
+  expect((await source("submit_connect_intake")).replace(/\s+/g, " ").trim(), "submit_connect_intake only delegates")
+    .toBe("SELECT public.submit_connect_intake_scoped(p_kind,p_code,p_submission,p_stamp,p_receipt,p_fingerprint,p_purposes,p_email,p_phone,p_sealed,p_until, NULL,NULL,NULL,NULL)");
   // Only the projected purposes are copied to the CRM ledger on association and withdrawal.
   const associate = await source("connect_associate_verified");
   expect(sorted([...new Set(quoted(associate).filter((item) => known.has(item)))]), "connect_associate_verified").toEqual(sorted(connectProjectedPurposes));

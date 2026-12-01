@@ -22,3 +22,10 @@ Campaign-issued device sessions, offline queues, and paper hand-off
 guidance are outside this server slice.
 
 Migration `0171_staff_intake` (first written as `0221_staff_intake` at journal position 155 against main at 0154; re-chained after main's `0169_ai_conversation_storage` on 1 Dec, with `0170` left for the community takedown draft #324). It patches `submit_connect_intake` and `guard_campaign_response_consent()` on their live definitions, so main's 0155 contact-key envelope changes are kept.
+
+Since 0171, `submit_connect_intake` only delegates to `submit_connect_intake_scoped`, which holds the body. A later migration that patches the
+intake body by text anchor must patch `submit_connect_intake_scoped` (patching the wrapper fails loudly on its anchor check), and the purpose
+drift test reads the scoped function.
+
+`wordingVersion` is the form stamp: it identifies the immutable form and notice version that was read. It is not yet a hash of the notice text
+itself, because published intake forms still store a placeholder notice hash.
