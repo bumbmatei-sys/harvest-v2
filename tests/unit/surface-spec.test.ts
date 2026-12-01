@@ -49,7 +49,7 @@ describe("surface specification v1", () => {
     "return globalThis.fetch('https://example.invalid')", "import Widget from Widget",
     "SELECT name FROM contacts", "SELECT 1", "DROP TABLE contacts", "COPY contacts TO PROGRAM 'id'",
     "new Widget", "javascript:alert", "https://example.invalid", "www.example.invalid", "example.invalid",
-    "mailto:test", "custom:external", "192.168.1.1/admin", "Dr.Smith", "contact@example",
+    "mailto:test", "custom:external", "192.168.1.1/admin", "Dr.Smith", "contact@example", "&#60script&#62", "&ltb&gt", "&amp",
     "hidden\u202Etext",
   ])("rejects unsafe display content %s", (text) => {
     expect(succeeds({ ...fixture, blocks: [{ id: "copy", kind: "text", text }] })).toBe(false);
