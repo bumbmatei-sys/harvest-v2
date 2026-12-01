@@ -138,7 +138,7 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     expect((await call(thread.PATCH, scope, sam, { method: "PATCH", body: { title: "Intruder" } })).status).toBe(404);
     expect((await call(thread.DELETE, scope, sam, { method: "DELETE" })).status).toBe(404);
     expect((await submit(scope, sam, submission, text)).status).toBe(404);
-    const foreignCursor = await call(collection.GET, { tenantId: ministryA }, sam, { query: "?cursor=" + scope.conversationId });
+    const foreignCursor = await call(collection.GET, { tenantId: ministryA }, sam, { query: "?cursor=" + encodeURIComponent("2026-01-01T00:00:00.000000Z~" + scope.conversationId) });
     expect(await foreignCursor.json()).toEqual({ conversations: [], nextCursor: null });
     const otherScope = { ...scope, tenantId: ministryB };
     expect((await call(thread.GET, otherScope, alex)).status).toBe(404);
@@ -217,7 +217,9 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     for (let index = 1; index <= 25; index += 1) await create(sam, ministryB, "Synthetic thread " + index);
     const index = await (await call(collection.GET, { tenantId: ministryB }, sam)).json();
     expect(index.conversations).toHaveLength(25);
-    const tail = await (await call(collection.GET, { tenantId: ministryB }, sam, { query: "?cursor=" + index.nextCursor })).json();
+    const boundary = { tenantId: ministryB, conversationId: index.conversations.at(-1).id as string };
+    expect((await call(thread.DELETE, boundary, sam, { method: "DELETE" })).status).toBe(200);
+    const tail = await (await call(collection.GET, { tenantId: ministryB }, sam, { query: "?cursor=" + encodeURIComponent(index.nextCursor) })).json();
     expect(tail).toMatchObject({ conversations: [{ id: scope.conversationId }], nextCursor: null });
   });
 

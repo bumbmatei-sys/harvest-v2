@@ -18,7 +18,9 @@ const submissionInput = z.strictObject({
   text: z.string().min(1).max(8192).refine(value =>
     validText(value) && value.trim().length > 0 && utf8.encode(value).byteLength <= 8192),
 });
-const listInput = z.strictObject({ cursor: z.uuid().optional() });
+const cursorInput = z.string().max(64).transform(value => value.split("~"))
+  .pipe(z.tuple([z.iso.datetime({ precision: 6 }), z.uuid()]));
+const listInput = z.strictObject({ cursor: cursorInput.optional() });
 const historyInput = z.strictObject({
   after: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.number().int().min(0).max(2_147_483_647)).optional(),
 });
@@ -61,15 +63,20 @@ function ownedConversation({ tenantId, ownerId }: OwnerScope, id?: string) {
 export function listConversations(db: Database, actor: string, workspace: string, query: unknown) {
   return withConversationOwner(db, actor, workspace, async (tx, tenantId) => {
     const { cursor } = listInput.parse(query);
-    const owner = { tenantId, ownerId: actor };
-    const position = cursor && tx.select({ updatedAt: aiConversations.updatedAt, id: aiConversations.id })
-      .from(aiConversations).where(ownedConversation(owner, cursor));
-    const rows = await tx.select(conversationFields).from(aiConversations)
-      .where(and(ownedConversation(owner), position
-        ? sql`(${aiConversations.updatedAt}, ${aiConversations.id}) < (${position})` : undefined))
+    const rows = await tx.select({
+      ...conversationFields,
+      // Preserve PostgreSQL's full precision even though public dates serialize to milliseconds.
+      cursorTime: sql<string>`to_char(${aiConversations.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+    }).from(aiConversations).where(and(ownedConversation({ tenantId, ownerId: actor }), cursor
+      ? sql`(${aiConversations.updatedAt}, ${aiConversations.id}) < (${cursor[0]}::timestamptz, ${cursor[1]}::uuid)`
+      : undefined))
       .orderBy(desc(aiConversations.updatedAt), desc(aiConversations.id)).limit(pageSize + 1);
-    const conversations = rows.slice(0, pageSize);
-    return { conversations, nextCursor: rows.length > pageSize ? conversations.at(-1)!.id : null };
+    const page = rows.slice(0, pageSize);
+    const last = page.at(-1);
+    return {
+      conversations: page.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt })),
+      nextCursor: last && rows.length > pageSize ? `${last.cursorTime}~${last.id}` : null,
+    };
   });
 }
 
