@@ -73,6 +73,10 @@ Migration `0170_community_takedown` (re-chained after main's `0169_ai_conversati
 - **Re-chained on main at 0169 (1 Dec).** Main's AI work took 0169 (`0169_ai_conversation_storage`), so the takedown migration is now
   `0170_community_takedown`; main's journal and snapshots are unchanged and a fresh snapshot chains after 0169. 0169 creates no function or table this
   migration patches or reads, and no code merged since 0168 reads community posts, replies or communities outside the patched functions.
+- **Re-chain review (1 Dec).** A post or reply Harvest hid takes no new likes, replies or host reports, from anyone (a reply under a hidden post
+  neither), with the same "not found" answer as a removed post: `community_like_toggle`, `community_comment_save` and `community_report` are patched on
+  their live definitions. The bell's announcements (`community_notifications_list`) leave out a hidden pinned or hosts-only post. Restore brings
+  all of it back.
 - **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card
   (`resolve_connect_landing_community`, 0153) leave out a paused community. Forum post details (`community_forum_read_details`, 0152) are returned for
   a hidden post only to its author and the hosts. Points (0148): `community_point_activity` counts no hidden post or reply, nor replies under a hidden

@@ -9,7 +9,9 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity, getCommunity, listCategories, publishCommunity, updateCommunity } from "../../src/server/communities";
 import { enterCommunity, getPublicCommunity, listDiscover } from "../../src/server/community-joining";
-import { deleteComment, deletePost, forumContext, getPost, listPosts, moderate, saveComment, savePost } from "../../src/server/community-forum";
+import { deleteComment, deletePost, forumContext, getPost, listPosts, moderate, saveComment, savePost, toggleLike } from "../../src/server/community-forum";
+import { reportContent } from "../../src/server/community-moderation";
+import { listNotifications } from "../../src/server/community-notifications";
 import { deleteChatMessage, saveChatChannel } from "../../src/server/community-chat";
 import { dmChangeMessage, dmStart } from "../../src/server/community-dm";
 import { randomUUID } from "node:crypto";
@@ -527,5 +529,39 @@ describe("reads added after this pull request was written (Discover recommendati
     expect((await f.admin.query("select count(*)::int n from community_challenges where community_id = $1", [club])).rows[0].n).toBe(1);
     await pauseLater(false);
     expect(await writeCommunityPoints(f.db, "t-one", a, club, { action: "join", input: { challengeId } })).toMatchObject({ outcome: "ok" });
+  });
+
+  it("takes no likes, replies or host reports on a hidden post or reply (nor under a hidden post), and offers no hidden announcement", async () => {
+    const post = await savePost(f.db, "t-one", slug, { categoryId: general, title: "Frozen", body: body("Hidden soon") });
+    const reply = await saveComment(f.db, "t-host", slug, post.id!, { body: "Earlier reply" });
+    await moderate(f.db, "t-owner", slug, { action: "pin", targetId: post.id });
+    const announced = async () => (await listNotifications(f.db, "t-two", slug)).items.some((i) => i.kind === "announcement" && i.postId === post.id);
+    expect(await announced()).toBe(true);
+    expect(await submitContentHarvestReport(f.db, "t-host", slug, { targetType: "post", targetId: post.id, reason: "spam" })).toBe("ok");
+    await hide("post", post.id!, true);
+    const counts = async () => (await f.admin.query("select (select count(*)::int from community_likes where target_id = any($1)) likes, (select count(*)::int from community_comments where post_id = $2) replies, (select count(*)::int from community_reports where target_id = any($3)) reports",
+      [[post.id, reply.id], post.id, [post.id, reply.id]])).rows[0];
+    const before = await counts();
+    // Members, the author and the hosts alike: the same answer as for a removed post.
+    for (const user of ["t-two", "t-one", "t-host"]) {
+      expect(await status(toggleLike(f.db, user, slug, { targetType: "post", targetId: post.id })), user).toBe(404);
+      expect(await status(toggleLike(f.db, user, slug, { targetType: "comment", targetId: reply.id })), user).toBe(404);
+      expect(await status(saveComment(f.db, user, slug, post.id!, { body: "Still here" })), user).toBe(404);
+    }
+    expect(await status(reportContent(f.db, "t-two", slug, { targetType: "post", targetId: post.id, reason: "spam" }))).toBe(404);
+    expect(await status(reportContent(f.db, "t-two", slug, { targetType: "comment", targetId: reply.id, reason: "spam" }))).toBe(404);
+    expect(await counts()).toEqual(before);
+    expect(await announced()).toBe(false);
+    // A hidden reply under a visible post: no likes or host reports on it; the post itself still takes them.
+    await hide("post", post.id!, false);
+    expect(await announced()).toBe(true);
+    expect(await submitContentHarvestReport(f.db, "t-one", slug, { targetType: "comment", targetId: reply.id, reason: "spam" })).toBe("ok");
+    await hide("comment", reply.id!, true);
+    expect(await status(toggleLike(f.db, "t-two", slug, { targetType: "comment", targetId: reply.id }))).toBe(404);
+    expect(await status(reportContent(f.db, "t-two", slug, { targetType: "comment", targetId: reply.id, reason: "spam" }))).toBe(404);
+    expect(await toggleLike(f.db, "t-two", slug, { targetType: "post", targetId: post.id })).toEqual({ liked: true });
+    expect(await status(saveComment(f.db, "t-two", slug, post.id!, { body: "New reply" }))).toBe(200);
+    await hide("comment", reply.id!, false);
+    expect(await toggleLike(f.db, "t-two", slug, { targetType: "comment", targetId: reply.id })).toEqual({ liked: true });
   });
 });

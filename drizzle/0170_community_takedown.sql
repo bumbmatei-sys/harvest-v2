@@ -150,7 +150,21 @@ BEGIN
       $a$AND c.status = 'published' AND (p_action = 'read' OR NOT public.community_harvest_hidden(p_community))) THEN RETURN missing; END IF;$a$),
     -- Entry resets blank this migration's flag too.
     (13, 'public.community_definer_reset()', $a$'app.account_erase']$a$, $a$'app.account_erase','app.community_takedown']$a$),
-    (14, 'public.account_self_reset()', $a$'app.community_email_worker',$a$, $a$'app.community_email_worker','app.community_takedown',$a$)
+    (14, 'public.account_self_reset()', $a$'app.community_email_worker',$a$, $a$'app.community_email_worker','app.community_takedown',$a$),
+    -- Review (1 Dec): a post or reply Harvest hid takes no new likes, replies or host reports (a reply under a hidden post neither), and the
+    -- notification list offers no hidden announcement. The answer is the same "not found" as for a removed post.
+    (15, 'public.community_like_toggle(text,text,uuid)', $a$IF v_likes_off IS NULL THEN RETURN public.community_forum_done('not_found'); END IF;$a$,
+      $a$IF v_likes_off IS NULL OR public.community_harvest_hidden(p_target_id) OR public.community_harvest_hidden(v_post) THEN RETURN public.community_forum_done('not_found'); END IF;$a$),
+    (16, 'public.community_comment_save(text,uuid,uuid,text)', $a$AND removed_at IS NULL AND held_at IS NULL;
+  IF NOT FOUND THEN RETURN public.community_forum_done('not_found'); END IF;$a$,
+      $a$AND removed_at IS NULL AND held_at IS NULL;
+  IF NOT FOUND OR public.community_harvest_hidden(p_post_id) THEN RETURN public.community_forum_done('not_found'); END IF;$a$),
+    (17, 'public.community_report(text,text,text,text,text)', $a$AND p.id::text = p_target_id AND p.removed_at IS NULL AND p.held_at IS NULL;$a$,
+      $a$AND p.id::text = p_target_id AND p.removed_at IS NULL AND p.held_at IS NULL AND NOT public.community_harvest_hidden(p.id);$a$),
+    (18, 'public.community_report(text,text,text,text,text)', $a$AND c.id::text = p_target_id AND c.removed_at IS NULL AND c.held_at IS NULL;$a$,
+      $a$AND c.id::text = p_target_id AND c.removed_at IS NULL AND c.held_at IS NULL AND NOT public.community_harvest_hidden(c.id) AND NOT public.community_harvest_hidden(c.post_id);$a$),
+    (19, 'public.community_notifications_list(text,integer,boolean)', $a$AND (c.hosts_only OR p.pinned) AND p.created_at > v_since$a$,
+      $a$AND (c.hosts_only OR p.pinned) AND p.created_at > v_since AND NOT public.community_harvest_hidden(p.id)$a$)
   ) AS p(n, signature, anchor, replacement) ORDER BY n
   LOOP
     def := pg_catalog.pg_get_functiondef(patch.signature::regprocedure);
