@@ -18,8 +18,9 @@ const submissionInput = z.strictObject({
   text: z.string().min(1).max(8192).refine(value =>
     validText(value) && value.trim().length > 0 && utf8.encode(value).byteLength <= 8192),
 });
+const cursorTimestamp = z.iso.datetime({ precision: 6 }).refine(value => !value.startsWith("0000-"));
 const cursorInput = z.string().max(64).transform(value => value.split("~"))
-  .pipe(z.tuple([z.iso.datetime({ precision: 6 }), z.uuid()]));
+  .pipe(z.tuple([cursorTimestamp, z.uuid()]));
 const listInput = z.strictObject({ cursor: cursorInput.optional() });
 const historyInput = z.strictObject({
   after: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.number().int().min(0).max(2_147_483_647)).optional(),

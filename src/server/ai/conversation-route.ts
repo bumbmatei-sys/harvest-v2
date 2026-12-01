@@ -9,6 +9,13 @@ import { assistantFeatures } from "./config";
 const headers = { "Cache-Control": "private, no-store" };
 const maxJsonBytes = 64 * 1024;
 class PayloadTooLarge extends Error {}
+const disabled = () => new Response(null, { status: 404, headers });
+
+export function conversationOptions(allow: string) {
+  return () => assistantFeatures().assistant
+    ? new Response(null, { status: 204, headers: { ...headers, Allow: allow } })
+    : disabled();
+}
 
 async function readJson(request: Request): Promise<unknown> {
   const invalid = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -44,7 +51,7 @@ export function conversationRoute<P>(run: (args: {
   db: Database; actor: string; params: P; request: Request; body: unknown;
 }) => Promise<unknown>, method: "GET" | "POST" | "PATCH" | "DELETE") {
   return async (request: Request, context: { params: Promise<P> }) => {
-    if (!assistantFeatures().assistant) return new Response(null, { status: 404, headers });
+    if (!assistantFeatures().assistant) return disabled();
     try {
       if (method !== "GET") verifyOrigin(request);
       const actor = await verifiedUser(request);

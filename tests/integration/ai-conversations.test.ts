@@ -179,9 +179,13 @@ describe("private conversations via verified sessions and restricted PostgreSQL 
     const scope = await create(alex, ministryA);
     vi.stubEnv("HARVEST_ASSISTANT", undefined);
     expect((await call(collection.GET, { tenantId: ministryA })).status).toBe(404);
+    for (const route of [collection, thread, messages]) expect(route.OPTIONS().status).toBe(404);
     expect((await call(messages.POST, scope, undefined, { method: "POST", origin: "https://wrong.example.invalid", rawBody: "{" })).status).toBe(404);
     vi.stubEnv("HARVEST_ASSISTANT", "enabled");
+    expect(messages.OPTIONS().headers.get("allow")).toBe("OPTIONS, POST");
     expect((await call(thread.GET, scope)).status).toBe(401);
+    const invalidCursor = encodeURIComponent("0000-01-01T00:00:00.000000Z~" + scope.conversationId);
+    expect((await call(collection.GET, { tenantId: ministryA }, alex, { query: "?cursor=" + invalidCursor })).status).toBe(400);
     expect((await call(thread.DELETE, scope, alex, { method: "DELETE", origin: "https://wrong.example.invalid" })).status).toBe(403);
 
     const logging = (["error", "warn", "log", "info", "debug"] as const).map(method => vi.spyOn(console, method));
