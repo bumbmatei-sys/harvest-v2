@@ -1,4 +1,4 @@
-import { Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -9,7 +9,8 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "connect" | "qrAndLinks" | "responses" | "events"
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage"
-  | "modeOperations" | "modePublic" | "modeAssistant";
+  | "modeOperations" | "modePublic" | "modeAssistant"
+  | "phoneHome" | "phonePublish" | "phoneStore" | "phoneCreatePost" | "phoneCreateCampaign" | "phoneCreateEvent" | "phoneCreateProduct";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -221,4 +222,55 @@ export function sectionLabel(pathname: string, audience?: Audience | null, entri
 export function contextExit(tenantId: string, entryId: string, entries: readonly NavEntry[] = navEntries): { href: string; label: NavLabelKey } | null {
   const target = entries.find((entry) => entry.id === entries.find((item) => item.id === entryId)?.exitTo);
   return target ? { href: `/workspaces/${tenantId}${target.path}`, label: target.label } : null;
+}
+
+/**
+ * Phone menu (Harvest Mobile M1, founder-approved 1 Dec 2026): bottom tabs, each holding registry groups as its sections. The tabs only regroup
+ * what the registry already shows this viewer (same permissions, audiences and feature switches); a tab with nothing visible is left out.
+ */
+export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
+export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; groups: readonly NavGroupId[] }[] = [
+  { id: "home", label: "phoneHome", icon: House, groups: ["office", "workspace"] },
+  { id: "people", label: "people", icon: UsersRound, groups: ["crm", "connect", "giving"] },
+  { id: "assistant", label: "modeAssistant", icon: Sparkles, groups: ["chat"] },
+  { id: "publish", label: "phonePublish", icon: Send, groups: ["discover", "publishing", "newsletter", "website"] },
+  { id: "store", label: "phoneStore", icon: ShoppingBag, groups: ["community", "commerce"] },
+];
+/** Create shortcuts behind the phone menu's + button: shown only when the viewer can see the entry the page belongs to (the route still checks access). */
+export const phoneCreateActions: readonly { entryId: string; label: NavLabelKey; path: string }[] = [
+  { entryId: "planner", label: "phoneCreatePost", path: "/social/compose" },
+  { entryId: "campaigns", label: "phoneCreateCampaign", path: "/campaigns/new" },
+  { entryId: "events", label: "phoneCreateEvent", path: "/events/new" },
+  { entryId: "products", label: "phoneCreateProduct", path: "/products/new" },
+];
+export type PhoneSection = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
+export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
+export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: NavItem[]; dock: boolean };
+const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
+/**
+ * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor
+ * and create pages keep their own bottom bars; entries that take over the sidebar (Mail, Inbox) never show it either.
+ */
+export function resolvePhoneNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
+  const visible = entries.filter((entry) => visibleTo(entry, role, audience, features));
+  const tabs = phoneTabs.map((tab) => {
+    const sections = tab.groups.map((groupId): PhoneSection | null => {
+      const inGroup = visible.filter((entry) => entry.group === groupId);
+      const items = inGroup.map((entry) => toItem(entry, { tenantId, audience, pathname }));
+      const def = groupDefs.get(groupId);
+      if (!items.length || !def) return null;
+      // A section opens on its first page that keeps the phone menu (Mail and Inbox take over the whole screen).
+      const landing = inGroup.findIndex((entry) => !entry.exitTo);
+      return { id: groupId, label: def.label, icon: def.icon, items, href: items[Math.max(landing, 0)].href, active: items.some((item) => item.active) };
+    }).filter((section): section is PhoneSection => section !== null);
+    return { id: tab.id, label: tab.label, icon: tab.icon, sections, href: sections[0]?.href ?? "", active: sections.some((section) => section.active) };
+  }).filter((tab) => tab.sections.length > 0);
+  const tab = tabs.find((item) => item.active) ?? null;
+  const section = tab?.sections.find((item) => item.active) ?? null;
+  const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
+  const create = phoneCreateActions.flatMap((action) => {
+    const entry = visible.find((item) => item.id === action.entryId);
+    return entry ? [{ id: action.entryId, label: action.label, icon: entry.icon, href: `/workspaces/${tenantId}${action.path}`, active: false }] : [];
+  });
+  return { tabs, tab, section, create, dock: current !== undefined && !current.exitTo && tab !== null };
 }

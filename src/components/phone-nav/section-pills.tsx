@@ -1,0 +1,23 @@
+/** Derived from Shadcn UI Kit item tabs7 (free), registry retrieved 2026-12-01, approved 2026-12-01 (Harvest Mobile M1). Local changes: docs/ui-sources.md. */
+"use client";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { PhoneTab } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+
+/** The open tab's sections as rounded pills under the header (phones only); each pill opens its section's first page. */
+export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
+  const t = useTranslations("ComponentsAppShell");
+  if (tab.sections.length < 2) return null;
+  return <nav aria-label={t("phoneSections")} data-phone-sections className="border-b px-4 py-2 lg:hidden">
+    <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {tab.sections.map((section) => <li key={section.id} className="shrink-0">
+        <Link href={section.href} aria-current={section.active ? "page" : undefined}
+          className={cn("inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            section.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+          {section.icon && <section.icon aria-hidden="true" className="size-4 opacity-60" />}{t(section.label)}
+        </Link>
+      </li>)}
+    </ul>
+  </nav>;
+}
