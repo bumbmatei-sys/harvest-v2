@@ -11,7 +11,7 @@ const version = z.literal(NOTE_DRAFT_VERSION);
 // Keep entities, Markdown and URLs literal. Reject complete markup (a tag with its closing
 // bracket, a closing-tag opener, comments and processing instructions) and control characters,
 // but not an ordinary comparison such as "a<b". Consumers must always insert the values as text.
-const markup = /<\/[a-z]|<!|<\?|<[a-z][a-z0-9-]*(?:[\s/][^<>]*)?>/iu;
+const markup = /<\/[a-z]|<!|<\?|<[a-z][a-z0-9-]*(?:[\s/][^>]*)?>/iu;
 const plainText = (max: number) => z.string().max(max).refine(
   (value) => !markup.test(value) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value)
     && value.isWellFormed() && encoder.encode(value).byteLength <= max,
