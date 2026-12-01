@@ -70,6 +70,30 @@ export const siteAddresses = () => siteAddressScope.getStore() ?? readSiteAddres
 export const appOrigin = () => siteAddresses().app;
 export const appOriginIfConfigured = () => { try { return appOrigin(); } catch { return undefined; } };
 export const marketingOrigin = () => siteAddresses().marketing;
+/** Base for relative page metadata (social previews, canonical links); otherwise Next falls back to the request host. */
+export function metadataBase() {
+  const app = appOriginIfConfigured();
+  return app ? new URL(app) : undefined;
+}
+
+/**
+ * Optional address settings in a Worker deploy file (cloudflare/staging.json, cloudflare/production.json), named
+ * `<prefix>_MARKETING_ORIGIN`, `<prefix>_LEGACY_ORIGINS` and `<prefix>_AUTH_COOKIE_DOMAIN`. Empty or missing values
+ * are left out, so the app keeps today's defaults. The result is checked with the same rules the app applies at runtime.
+ */
+export function deploySiteAddressVars(settings: Record<string, unknown>, prefix: string, app: string) {
+  const vars: Pick<SiteAddressEnvironment, "MARKETING_ORIGIN" | "LEGACY_ORIGINS" | "AUTH_COOKIE_DOMAIN"> = {};
+  for (const name of ["MARKETING_ORIGIN", "LEGACY_ORIGINS", "AUTH_COOKIE_DOMAIN"] as const) {
+    const value = settings[`${prefix}_${name}`];
+    if (value === undefined || value === "") continue;
+    if (typeof value !== "string" || !value.trim()) throw new Error("SITE_ADDRESS_SETTING_INVALID", { cause: `${prefix}_${name}` });
+    vars[name] = value.trim();
+  }
+  try { readSiteAddresses({ BETTER_AUTH_URL: app, ...vars }); } catch {
+    throw new Error("SITE_ADDRESS_SETTINGS_INVALID", { cause: prefix });
+  }
+  return vars;
+}
 
 export function newsletterOrigin() {
   const env = process.env as SiteAddressEnvironment;

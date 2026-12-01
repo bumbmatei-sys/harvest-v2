@@ -44,4 +44,19 @@ describe("CF-08 production config", () => {
     expect(bundled).toMatchObject({ main: "app-worker.js", no_bundle: true, assets: { directory: "./assets" } });
     expect(bundled).not.toHaveProperty("alias");
   });
+
+  it("leaves the optional address settings out until they are filled, then passes them through checked", () => {
+    const vars = productionConfig(filled, staging).vars as Record<string, string>;
+    for (const name of ["MARKETING_ORIGIN", "LEGACY_ORIGINS", "AUTH_COOKIE_DOMAIN"]) expect(vars).not.toHaveProperty(name);
+    const moved = productionConfig({
+      ...filled, CF08_PRODUCTION_MARKETING_ORIGIN: "https://harvest-fixture.org",
+      CF08_PRODUCTION_LEGACY_ORIGINS: "https://app.old-fixture.org", CF08_PRODUCTION_AUTH_COOKIE_DOMAIN: "harvest-fixture.org",
+    }, staging);
+    expect(moved.vars).toMatchObject({
+      BETTER_AUTH_URL: filled.CF08_PRODUCTION_ORIGIN, MARKETING_ORIGIN: "https://harvest-fixture.org",
+      LEGACY_ORIGINS: "https://app.old-fixture.org", AUTH_COOKIE_DOMAIN: "harvest-fixture.org",
+    });
+    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_AUTH_COOKIE_DOMAIN: "old-fixture.org" }, staging)).toThrow("SITE_ADDRESS_SETTINGS_INVALID");
+    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_LEGACY_ORIGINS: filled.CF08_PRODUCTION_ORIGIN }, staging)).toThrow("SITE_ADDRESS_SETTINGS_INVALID");
+  });
 });

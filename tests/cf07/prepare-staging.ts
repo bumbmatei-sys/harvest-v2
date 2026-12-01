@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { deploySiteAddressVars } from "../../src/lib/site-address";
 
 // CF-07b: writes cloudflare/wrangler.staging.json (gitignored) for the whole-app staging Worker. It references the
 // disposable staging resources by ID only and holds no secrets; deploy it with Wrangler after the OpenNext build and
@@ -30,6 +31,8 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     alias: { resend: "../tests/cf07/resend-mailbox.mjs", "server-only": "./server-only.mjs" },
     vars: {
       HARVEST_ENV: "staging", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: production,
+      // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional.
+      ...deploySiteAddressVars(process.env, "CF07_STAGING", origin),
       APP_DATABASE_NAME: setting("CF07_STAGING_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: "fixture@example.invalid",
       NEXT_TELEMETRY_DISABLED: "1",
     },

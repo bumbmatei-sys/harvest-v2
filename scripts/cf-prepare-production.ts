@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { deploySiteAddressVars } from "../src/lib/site-address";
 
 // CF-08 (prepared, not activated): writes the Wrangler config for the PRODUCTION Worker from cloudflare/production.json
 // (IDs and names only, no secrets), and the config for deploying the pre-built bundle. Mirrors
@@ -52,6 +53,8 @@ export function productionConfig(production: Settings, staging: Settings) {
     alias: { "server-only": "./server-only.mjs" },
     vars: {
       HARVEST_ENV: "production", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: origin,
+      // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional.
+      ...deploySiteAddressVars(production, "CF08_PRODUCTION", origin),
       APP_DATABASE_NAME: read(production, "CF08_PRODUCTION_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: from,
       NEXT_TELEMETRY_DISABLED: "1",
     },
