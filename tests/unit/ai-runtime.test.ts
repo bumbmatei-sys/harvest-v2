@@ -75,6 +75,8 @@ describe("Harvest model runtime", () => {
       .toEqual([error("provider_error")]);
     const invalid = fakeModel([{ type: "structured", value: { result: 3, unexpected: true } }]);
     expect(await run(config(model("primary", invalid)), input)).toEqual([error("invalid_model_output")]);
+    const reservedKey = fakeModel([{ type: "structured", value: JSON.parse('{"result":3,"__proto__":true}') }]);
+    expect(await run(config(model("primary", reservedKey)), input)).toEqual([error("invalid_model_output")]);
   });
 
   it("accepts only validated proposals and passes no tool, actor or approval callback to the adapter", async () => {
@@ -126,6 +128,38 @@ describe("Harvest model runtime", () => {
     expect((await pending).value).toEqual(error("cancelled", 1));
     expect((await result.next()).done).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("closes a pending read immediately when the caller closes the iterator", async () => {
+    vi.useFakeTimers();
+    const next = vi.fn(() => new Promise<IteratorResult<never>>(() => {}));
+    const generate = vi.fn(() => ({ [Symbol.asyncIterator]: () => ({ next }) }));
+    const result = runModel(config(model("primary", { generate })), request);
+    const pending = result.next();
+    await Promise.resolve();
+    expect(next).toHaveBeenCalledOnce();
+    await expect(result.return?.()).resolves.toMatchObject({ done: true });
+    await expect(pending).resolves.toMatchObject({ done: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("handles cancellation and a synchronous adapter failure from the same read", async () => {
+    const caller = new AbortController();
+    const adapter = { generate: () => ({ [Symbol.asyncIterator]: () => ({ next() {
+      caller.abort();
+      throw new Error("Synthetic transport failure");
+    } }) }) };
+    expect(await run(config(model("primary", adapter)), { ...request, signal: caller.signal })).toEqual([error("cancelled")]);
+  });
+
+  it("disarms the deadline once a complete structured result reaches the consumer", async () => {
+    vi.useFakeTimers();
+    const adapter = fakeModel([{ type: "structured", value: { result: 3 } }]);
+    const result = runModel(config(model("primary", adapter)), { ...request, output: z.strictObject({ result: z.number() }) });
+    expect((await result.next()).value).toMatchObject({ type: "structured" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await result.next()).value).toMatchObject({ type: "finish" });
+    expect((await result.next()).done).toBe(true);
   });
 
   it("rejects incompatible capabilities and only falls back before emitting plain text", async () => {

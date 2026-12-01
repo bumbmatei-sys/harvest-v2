@@ -90,6 +90,9 @@ type Event =
   | { type: "error"; code: ErrorCode };
 
 export type ModelEvent = Event & { sequence: number };
+type FinishEvent = Extract<Event, { type: "finish" }>;
+type AttemptEvent = Extract<Event, { type: "text" | "tool-proposal" }> |
+  { type: "completed"; structured?: ModelJson; finish: FinishEvent };
 
 class ModelFailure extends Error {
   constructor(readonly code: ErrorCode) { super(code); }
@@ -107,7 +110,8 @@ function compatible(model: ConfiguredModel, request: ModelRequest, tokenLimit: n
 function validatedJson(schema: z.ZodType, value: unknown): ModelJson {
   const input = json.safeParse(value);
   if (!input.success) throw new ModelFailure("invalid_model_output");
-  const parsed = schema.safeParse(input.data);
+  // Check original keys before Zod's JSON normalization can drop reserved object keys.
+  const parsed = schema.safeParse(value);
   if (!parsed.success) throw new ModelFailure("invalid_model_output");
   const output = json.safeParse(parsed.data);
   if (!output.success) throw new ModelFailure("invalid_model_output");
@@ -122,7 +126,11 @@ async function nextEvent(iterator: AsyncIterator<ModelAdapterEvent>, signal: Abo
     signal.addEventListener("abort", onAbort, { once: true });
   });
   try {
-    const next = await Promise.race([iterator.next(), aborted]);
+    const read = Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      return iterator.next();
+    });
+    const next = await Promise.race([read, aborted]);
     signal.throwIfAborted();
     return next;
   } finally {
@@ -131,7 +139,7 @@ async function nextEvent(iterator: AsyncIterator<ModelAdapterEvent>, signal: Abo
 }
 
 async function* generate(model: Extract<ConfiguredModel, { transport: "fake" }>, request: ModelRequest,
-  maxOutputTokens: number, signal: AbortSignal): AsyncGenerator<Exclude<Event, { type: "error" }>> {
+  maxOutputTokens: number, signal: AbortSignal): AsyncGenerator<AttemptEvent> {
   const proposals = new Map(request.proposals?.map(tool => [tool.name, tool]));
   if (proposals.size !== (request.proposals?.length ?? 0) || (request.output && proposals.size)) {
     throw new ModelFailure("invalid_configuration");
@@ -177,8 +185,8 @@ async function* generate(model: Extract<ConfiguredModel, { transport: "fake" }>,
         }
         case "finish":
           if (request.output && structured === undefined) throw new ModelFailure("invalid_model_output");
-          if (structured !== undefined) yield { type: "structured", value: structured };
-          yield { type: "finish", provider: model.provider, model: model.model, usage: event.usage };
+          yield { type: "completed", structured,
+            finish: { type: "finish", provider: model.provider, model: model.model, usage: event.usage } };
           return;
       }
     }
@@ -189,7 +197,24 @@ async function* generate(model: Extract<ConfiguredModel, { transport: "fake" }>,
 }
 
 /** At most one fallback, for a plain text request before any output was delivered. */
-export async function* runModel(config: ModelConfiguration, request: ModelRequest): AsyncGenerator<ModelEvent> {
+export function runModel(config: ModelConfiguration, request: ModelRequest): AsyncIterableIterator<ModelEvent> {
+  const abort = new AbortController();
+  const events = runModelEvents(config, request, abort);
+  return {
+    next: () => events.next(),
+    return: () => {
+      abort.abort("closed");
+      return events.return(undefined);
+    },
+    throw: (error: unknown) => {
+      abort.abort("closed");
+      return events.throw(error);
+    },
+    [Symbol.asyncIterator]() { return this; },
+  };
+}
+
+async function* runModelEvents(config: ModelConfiguration, request: ModelRequest, abort: AbortController): AsyncGenerator<ModelEvent> {
   const features = assistantFeatures();
   let sequence = 0;
   const ordered = (event: Event): ModelEvent => ({ ...event, sequence: sequence++ });
@@ -211,13 +236,12 @@ export async function* runModel(config: ModelConfiguration, request: ModelReques
   const fallback = config.fallbackModel && config.fallbackModel !== key && !request.output && !request.proposals?.length
     ? config.models.get(config.fallbackModel) : undefined;
 
-  const abort = new AbortController();
   const cancel = () => abort.abort("cancelled");
   if (request.signal?.aborted) cancel();
   else request.signal?.addEventListener("abort", cancel, { once: true });
   const timer = setTimeout(() => abort.abort("timeout"), config.timeoutMs);
   let code: ErrorCode = "unsupported_capability";
-  let finished: Extract<Event, { type: "finish" }> | undefined;
+  let completed: Extract<AttemptEvent, { type: "completed" }> | undefined;
   try {
     attempts: for (const model of [primary, fallback]) {
       if (abort.signal.aborted) break;
@@ -225,8 +249,8 @@ export async function* runModel(config: ModelConfiguration, request: ModelReques
       try {
         for await (const event of generate(model, request, config.maxOutputTokens, abort.signal)) {
           abort.signal.throwIfAborted();
-          if (event.type === "finish") {
-            finished = event;
+          if (event.type === "completed") {
+            completed = event;
             break attempts;
           }
           yield ordered(event);
@@ -241,7 +265,13 @@ export async function* runModel(config: ModelConfiguration, request: ModelReques
     request.signal?.removeEventListener("abort", cancel);
     if (abort.signal.aborted) code = abort.signal.reason === "timeout" ? "timeout" : "cancelled";
     // Closing an abandoned stream also asks the transport to stop generation.
-    else if (!finished) abort.abort("closed");
+    else if (!completed) abort.abort("ended");
   }
-  yield ordered(finished ?? { type: "error", code });
+  if (abort.signal.reason === "closed") return;
+  if (completed) {
+    if (completed.structured !== undefined) yield ordered({ type: "structured", value: completed.structured });
+    yield ordered(completed.finish);
+  } else {
+    yield ordered({ type: "error", code });
+  }
 }
