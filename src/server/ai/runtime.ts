@@ -196,7 +196,7 @@ async function* generate(model: Extract<ConfiguredModel, { transport: "fake" }>,
   }
 }
 
-/** At most one fallback, for a plain text request before any output was delivered. */
+/** At most one fallback, for an all-text request (no media, structured output or proposals) before any output was delivered. */
 export function runModel(config: ModelConfiguration, request: ModelRequest): AsyncIterableIterator<ModelEvent> {
   const abort = new AbortController();
   const events = runModelEvents(config, request, abort);
@@ -233,7 +233,9 @@ async function* runModelEvents(config: ModelConfiguration, request: ModelRequest
     yield ordered({ type: "error", code: primary && !features.liveModels ? "live_models_disabled" : "model_unavailable" });
     return;
   }
-  const fallback = config.fallbackModel && config.fallbackModel !== key && !request.output && !request.proposals?.length
+  // Media never moves to a second provider: only an all-text request without structured output or proposals may fall back.
+  const textOnly = request.messages.every(message => message.parts.every(part => part.kind === "text"));
+  const fallback = config.fallbackModel && config.fallbackModel !== key && textOnly && !request.output && !request.proposals?.length
     ? config.models.get(config.fallbackModel) : undefined;
 
   const cancel = () => abort.abort("cancelled");
