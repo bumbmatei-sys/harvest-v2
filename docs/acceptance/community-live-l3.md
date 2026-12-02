@@ -1,0 +1,21 @@
+# Community Live L3 comment and moderation backend
+
+This slice uses the existing L1 event, lifecycle and visibility rules. It starts from `main` and has no L2 dependency. `HARVEST_COMMUNITY_LIVE_COMMENTS=enabled` is required for local synthetic verification. Both Node production and Vercel production deny the API and services even with that value set. No member UI, provider, realtime transport or activation is included.
+
+## Server contract
+
+All routes are under `/api/communities/:slug/live/:eventId/comments` and use the existing verified-session/origin boundary. Collection GET takes `since`, a decimal revision string. POST takes `{ clientId, body }` with a 4096-byte JSON envelope and a 300-character plain-text body. The result gives the existing comment on a same-content retry. Reusing the ID with changed content or after deletion returns 409. Only active grant-aware members can post, and only during the live state with comments open or held. Bans remove access and active mutes forbid posting. The existing community banned-word and first-post policy can hold a comment in open mode. Off mode is read-only.
+
+`GET /moderation` uses a separate host-only cursor. `POST /:commentId/moderation` takes `{ action, rev }` for approve, hold, hide, delete, pin and unpin. Role and version are checked at the mutation. Replacing a pin gives the previous and new pin separate revisions. Deleted comments lose both text and its digest immediately. Members can report someone else's visible comment using `POST /:commentId/report`, which records one open report in the existing community reports table. Removing the reported comment closes its open reports. Comment actions use the existing moderation and general audit ledgers with identifiers and revisions only. The existing forum queue continues to show its own target types. Live reports use the Live moderation contract.
+
+## Polling and data access
+
+Each event has a bigint revision counter. Writes lock the event row before issuing revisions, so a higher revision cannot commit ahead of a lower one. `seq` stays fixed at creation. `rev` records the newest state. An ordinary poll sees visible comments, the author's own held comments, and metadata-only removal markers for items the viewer could already see. Held comments that were never visible to the reader do not advance that reader's cursor. A poll returns at most 50 rows in ascending revision order and uses the maximum returned revision as its next cursor. Clients can immediately fetch a further page when `hasMore` is true. Cursor strings preserve full bigint precision. The member response contains no author IDs, client IDs, fingerprints, reasons or staff data. No conditional ETag is sent because the raw event counter also counts private changes.
+
+Polling uses the existing database-backed limits store with hashed keys, capped at 60 requests per person per community per minute and 1200 per community per minute. Posting allows one submission every five seconds and 30 per person per community in ten minutes. The community cap is 300 per minute across events. Posting limits are serialized per community, and exact retries do not consume new posting capacity. These local defaults still need workload validation before activation.
+
+Working migration `0173` adds a composite event foreign key, one FORCE-RLS comment table, and restricted-owner scoping. The app and worker cannot read or write the table directly. The app can execute only the scoped entry points. No existing definer is replaced. Final journal sequencing is a review step alongside the open migration drafts.
+
+## Evidence and remaining work
+
+`community-live-comments.test.ts` uses a restricted migration owner and synthetic `@example.invalid` members. It tests delayed commits on separate application connections, parallel retries and moderation, bounded continuation, changed roles, mute and ban, blocked writes with forged SQL context, restricted worker grants, deletions, reports and payload bounds. The L1 and C23 suites protect existing lifecycle and database controls. Browser polling, configurable slow mode, a Live report queue in the control room, lifecycle-aware retention for comment history, operational load evidence and separate activation are outstanding.

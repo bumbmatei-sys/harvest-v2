@@ -1,0 +1,209 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import * as schema from "../../src/db/schema";
+import { createCommunity, getCommunity, publishCommunity, updateCommunity } from "../../src/server/communities";
+import { enterCommunity, getPublicCommunity } from "../../src/server/community-joining";
+import { saveLiveEvent } from "../../src/server/community-live";
+import { communityLiveCommentsRoute, listLiveComments, moderateLiveComment, postLiveComment, reportLiveComment } from "../../src/server/community-live-comments";
+import { moderateMember } from "../../src/server/community-moderation";
+import { withUser } from "../../src/server/tenancy";
+import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { testDatabase } from "../database";
+
+const { authenticate } = vi.hoisted(() => ({ authenticate: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("../../src/server/auth-instance", () => ({ getAuth: () => ({ api: { getSession: authenticate } }) }));
+
+const slug = "synthetic-live-chat", otherSlug = "synthetic-live-other", foreignSlug = "synthetic-live-foreign";
+const [owner, admin, mod, author, reader, outside] = ["owner", "admin", "mod", "author", "reader", "outside"].map((id) => `live-chat-${id}`);
+const email = (user: string) => `${user}@example.invalid`;
+const compose = (body: string) => ({ body, clientId: randomUUID() });
+let f: Awaited<ReturnType<typeof testDatabase>>, pool: Pool, db: typeof f.db;
+let tenant: string, club: string;
+
+async function createPublished(user: string, workspace: string, address: string) {
+  const { id } = await createCommunity(db, user, workspace, { slug: address, name: `Synthetic ${address}` });
+  const { version } = await getCommunity(db, user, workspace, id);
+  const updated = await updateCommunity(db, user, workspace, id, { version, visibility: "listed", allowOpen: true });
+  await publishCommunity(db, user, workspace, id, { version: updated.version, published: true });
+  return id;
+}
+
+async function join(user: string, address: string) {
+  const page = await getPublicCommunity(db, address);
+  if (!page) throw new Error("Synthetic community missing");
+  await enterCommunity(db, user, address, { adult: true, rulesVersion: page.rulesVersion, questionsVersion: page.questionsVersion });
+}
+
+async function live(comments: "held" | "open" | "off" = "open", address = slug, actor = owner) {
+  const config = { title: "Synthetic Live", videoUrl: "https://youtu.be/Synthetic01", scheduledStart: new Date().toISOString(), commentsMode: comments };
+  const scheduled = await saveLiveEvent(db, actor, address, null, { ...config, state: "scheduled", version: 0 });
+  return saveLiveEvent(db, actor, address, scheduled.id, { ...config, state: "live", version: scheduled.version });
+}
+
+beforeAll(async () => {
+  f = await testDatabase({ migrationOwner: true });
+  pool = new Pool({ connectionString: f.appURL, max: 6, statement_timeout: 15_000 });
+  db = drizzle(pool, { schema });
+  await db.insert(schema.users).values([owner, admin, mod, author, reader, outside].map((id) => ({ id, name: id, email: email(id) })));
+  tenant = (await createWorkspace(db, owner, "Synthetic Live ministry")).tenantId;
+  const foreign = (await createWorkspace(db, outside, "Synthetic foreign Live ministry")).tenantId;
+  await putMember(db, owner, tenant, email(admin), "admin");
+  club = await createPublished(owner, tenant, slug);
+  await createPublished(owner, tenant, otherSlug);
+  await createPublished(outside, foreign, foreignSlug);
+  for (const user of [mod, author, reader]) await join(user, slug);
+  await join(reader, otherSlug);
+  await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [club, mod]);
+});
+
+beforeEach(async () => {
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_COMMENTS", "enabled");
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+  await f.admin.query("update community_live_comments set created_at=now()-interval '11 minutes'");
+});
+
+afterAll(async () => { vi.unstubAllEnvs(); await pool?.end(); await f?.close(); });
+
+it("keeps held comments private, processes moderation revisions and deletes the content", async () => {
+  const event = await live("held");
+  const input = compose("Synthetic hidden body");
+  const first = await postLiveComment(db, author, slug, event.id, input);
+  expect(first).toMatchObject({ replayed: false, comment: { state: "held", seq: "1", rev: "1", mine: true } });
+  expect(await postLiveComment(db, author, slug, event.id, input)).toEqual({ ...first, replayed: true });
+  await expect(postLiveComment(db, author, slug, event.id, { ...input, body: "Changed" })).rejects.toMatchObject({ status: 409 });
+  expect(await listLiveComments(db, reader, slug, event.id)).toEqual({ eventState: "live", cursor: "0", comments: [], hasMore: false });
+  await expect(listLiveComments(db, reader, slug, event.id, "0", true)).rejects.toMatchObject({ status: 404 });
+  expect((await listLiveComments(db, mod, slug, event.id, "0", true)).comments).toMatchObject([{ state: "held", heldReason: "mode" }]);
+
+  const update = (action: string, rev: string, user = mod) => moderateLiveComment(db, user, slug, event.id, first.comment.id, { action, rev });
+  const approved = (await update("approve", "1")).comment;
+  expect(approved).toMatchObject({ body: input.body, rev: "2", seq: "1", state: "visible" });
+  const visible = (await listLiveComments(db, reader, slug, event.id)).comments[0];
+  expect(visible).toMatchObject({ rev: "2", mine: false });
+  for (const field of ["authorId", "clientId", "bodyHash", "email", "heldReason"]) expect(visible).not.toHaveProperty(field);
+  expect((await update("pin", approved.rev)).comment).toMatchObject({ rev: "3", pinnedAt: expect.any(String) });
+  const report = () => reportLiveComment(db, reader, slug, event.id, first.comment.id, { reason: "spam" });
+  expect(await report()).toEqual({ reported: true });
+  expect(await report()).toEqual({ reported: true });
+  const hidden = (await update("hide", "3")).comment;
+  expect(hidden).toMatchObject({ rev: "4", pinnedAt: null, state: "hidden" });
+  expect((await f.admin.query("select status from community_reports where target_id=$1", [first.comment.id])).rows).toEqual([{ status: "actioned" }]);
+  expect((await listLiveComments(db, reader, slug, event.id, "3")).comments).toEqual([{ id: first.comment.id, seq: "1", rev: "4", state: "removed" }]);
+  await expect(update("delete", "3")).rejects.toMatchObject({ status: 409 });
+  expect((await update("delete", "4", admin)).comment).toEqual({ id: first.comment.id, seq: "1", rev: "5", state: "removed" });
+  expect((await f.admin.query("select body,body_hash from community_live_comments where id=$1", [first.comment.id])).rows).toEqual([{ body: null, body_hash: null }]);
+  expect((await listLiveComments(db, reader, slug, event.id, "4")).comments).toEqual([{ id: first.comment.id, seq: "1", rev: "5", state: "removed" }]);
+  expect(JSON.stringify((await f.admin.query("select metadata from audit_logs where target_id=$1", [first.comment.id])).rows)).not.toContain(input.body);
+});
+
+it("keeps commit order on separate connections when a lower revision is delayed", async () => {
+  const event = await live();
+  const slow = await pool.connect(), waiting = await pool.connect();
+  try {
+    await slow.query("begin");
+    await waiting.query("begin");
+    await slow.query("select set_config('app.user_id',$1,true)", [author]);
+    await waiting.query("select set_config('app.user_id',$1,true)", [reader]);
+    const pid = (await waiting.query("select pg_backend_pid() as pid")).rows[0].pid;
+    const first = await slow.query("select public.community_live_comment_post($1,$2,$3,'Synthetic first') as result", [slug, event.id, randomUUID()]);
+    expect(first.rows[0].result.comment.rev).toBe("1");
+    const second = waiting.query("select public.community_live_comment_post($1,$2,$3,'Synthetic second') as result", [slug, event.id, randomUUID()]);
+    await vi.waitFor(async () => {
+      expect((await f.admin.query("select cardinality(pg_blocking_pids($1)) as n", [pid])).rows[0].n).toBe(1);
+    });
+    expect((await listLiveComments(db, owner, slug, event.id)).comments).toEqual([]);
+    await slow.query("commit");
+    expect((await second).rows[0].result.comment.rev).toBe("2");
+    const page = await listLiveComments(db, owner, slug, event.id);
+    expect(page.comments.map((comment) => comment.rev)).toEqual(["1"]);
+    await waiting.query("commit");
+    expect(await listLiveComments(db, owner, slug, event.id, page.cursor)).toMatchObject({ cursor: "2", comments: [{ rev: "2", seq: "2" }] });
+  } finally { await Promise.all([slow.query("rollback"), waiting.query("rollback")]); slow.release(); waiting.release(); }
+});
+
+it("deduplicates parallel submissions and rejects competing moderation after a version changes", async () => {
+  const event = await live();
+  const input = compose("Synthetic concurrent request");
+  const submissions = await Promise.all([postLiveComment(db, author, slug, event.id, input), postLiveComment(db, author, slug, event.id, input)]);
+  expect(submissions.map((result) => result.replayed).sort()).toEqual([false, true]);
+  expect(new Set(submissions.map((result) => result.comment.id)).size).toBe(1);
+  const { id, rev } = submissions[0].comment;
+  const outcomes = await Promise.allSettled([moderateLiveComment(db, mod, slug, event.id, id, { action: "hold", rev }),
+    moderateLiveComment(db, admin, slug, event.id, id, { action: "hide", rev })]);
+  expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(outcomes.filter((result) => result.status === "rejected")[0].reason).toMatchObject({ status: 409 });
+  await f.admin.query("update community_memberships set role='member' where community_id=$1 and user_id=$2", [club, mod]);
+  try {
+    await expect(moderateLiveComment(db, mod, slug, event.id, id, { action: "approve", rev: "2" })).rejects.toMatchObject({ status: 404 });
+  } finally { await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [club, mod]); }
+});
+
+it("enforces publication, tenant scope, banned and muted membership, and both SQL role boundaries", async () => {
+  const event = await live(), off = await live("off"), otherEvent = await live("open", otherSlug), foreign = await live("open", foreignSlug, outside);
+  await expect(postLiveComment(db, author, slug, off.id, compose("Closed"))).rejects.toMatchObject({ status: 409 });
+  for (const [address, id] of [[otherSlug, event.id], [slug, otherEvent.id], [foreignSlug, foreign.id]]) {
+    await expect(postLiveComment(db, author, address, id, compose("Wrong scope"))).rejects.toMatchObject({ status: 404 });
+    await expect(listLiveComments(db, author, address, id)).rejects.toMatchObject({ status: 404 });
+  }
+  await expect(postLiveComment(db, admin, slug, event.id, compose("Staff do not post without membership"))).rejects.toMatchObject({ status: 404 });
+  await moderateMember(db, owner, slug, { userId: author, action: "mute", days: 1 });
+  try {
+    await expect(postLiveComment(db, author, slug, event.id, compose("Muted"))).rejects.toMatchObject({ status: 403 });
+    await moderateMember(db, owner, slug, { userId: author, action: "ban" });
+    await expect(listLiveComments(db, author, slug, event.id)).rejects.toMatchObject({ status: 404 });
+    await expect(postLiveComment(db, author, slug, event.id, compose("Banned"))).rejects.toMatchObject({ status: 404 });
+  } finally {
+    await f.admin.query("update community_memberships set status='active',muted_until=null where community_id=$1 and user_id=$2", [club, author]);
+    await f.admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values($1,$2,'community',$3,'admin_grant') on conflict do nothing", [tenant, author, club]);
+  }
+  expect((await f.admin.query("select relrowsecurity,relforcerowsecurity from pg_class where oid='public.community_live_comments'::regclass")).rows[0])
+    .toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+  await expect(f.workerPool.query("select id from public.community_live_comments")).rejects.toMatchObject({ code: "42501" });
+  for (const statement of [sql`select * from public.community_live_comments`, sql`update public.community_live_comments set body='forged'`,
+    sql`select public.community_live_comment_context(${slug},true)`]) {
+    await expect(withUser(db, owner, async (tx) => {
+      await tx.execute(sql`select set_config('app.community_definer_tenant',${tenant},true),set_config('app.live_community',${club},true)`);
+      return tx.execute(statement);
+    })).rejects.toMatchObject({ cause: { code: "42501" } });
+  }
+});
+
+it("limits posts across a community, validates payloads, and pages at most fifty revisions", async () => {
+  const event = await live(), second = await live();
+  expect(() => postLiveComment(db, author, slug, event.id, compose("a".repeat(301)))).toThrow();
+  const oversized = await withUser(db, author, (tx) => tx.execute(sql`select public.community_live_comment_post(${slug},${event.id}::uuid,${randomUUID()}::uuid,${"a".repeat(301)}) result`));
+  expect(oversized.rows[0].result).toEqual({ outcome: "invalid" });
+  await postLiveComment(db, author, slug, event.id, compose("Synthetic within limits"));
+  await expect(postLiveComment(db, author, slug, second.id, compose("Synthetic too quickly"))).rejects.toMatchObject({ status: 429 });
+  await f.admin.query(`insert into community_live_comments(tenant_id,community_id,event_id,author_id,client_id,body,body_hash,state,was_visible,seq,rev)
+    select $1,$2,$3,$4,gen_random_uuid(),'Synthetic historical body',repeat('0',64),'visible',true,n,n from generate_series(2,300) n`, [tenant, club, event.id, author]);
+  await f.admin.query("update community_live_events set comment_rev=300 where id=$1", [event.id]);
+  await expect(postLiveComment(db, reader, slug, second.id, compose("Synthetic community budget"))).rejects.toMatchObject({ status: 429 });
+  const page = await listLiveComments(db, reader, slug, event.id);
+  expect(page).toMatchObject({ cursor: "50", hasMore: true });
+  expect(page.comments).toHaveLength(50);
+  const next = await listLiveComments(db, reader, slug, event.id, page.cursor);
+  expect(next.comments[0].rev).toBe("51");
+  expect(next.cursor).toBe("100");
+});
+
+it("gates production and checks the origin and streamed payload before any write handler", async () => {
+  const handler = vi.fn(async () => ({}));
+  const route = communityLiveCommentsRoute(handler, true);
+  const context = { params: Promise.resolve({}) };
+  const request = (origin: string, body: string) => new Request("http://localhost:3000/api/test", {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body,
+  });
+  authenticate.mockResolvedValue({ user: { id: author } });
+  expect((await route(request("https://example.invalid", "{}"), context)).status).toBe(403);
+  expect(authenticate).not.toHaveBeenCalled();
+  expect((await route(request("http://localhost:3000", "x".repeat(5000)), context)).status).toBe(413);
+  vi.stubEnv("NODE_ENV", "production");
+  try { expect((await route(request("http://localhost:3000", "{}"), context)).status).toBe(404); }
+  finally { vi.stubEnv("NODE_ENV", "test"); }
+  expect(handler).not.toHaveBeenCalled();
+});
