@@ -55,5 +55,12 @@ EXCEPTION WHEN OTHERS THEN PERFORM public.community_definer_reset(); RAISE;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.community_live_control_event(public.community_live_events,timestamptz),
-  public.community_live_control_room(text,uuid) FROM PUBLIC, harvest_app, harvest_worker;
+  public.community_live_control_room(text,uuid) FROM PUBLIC, harvest_app;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='harvest_worker') THEN
+    REVOKE ALL ON FUNCTION public.community_live_control_event(public.community_live_events,timestamptz),
+      public.community_live_control_room(text,uuid) FROM harvest_worker;
+  END IF;
+END $$;
 GRANT EXECUTE ON FUNCTION public.community_live_control_room(text,uuid) TO harvest_app;

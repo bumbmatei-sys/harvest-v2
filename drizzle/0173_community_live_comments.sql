@@ -47,9 +47,13 @@ AS RESTRICTIVE FOR SELECT TO harvest_app USING (target_type <> 'live_comment');
 -- worker roles have no comment-table grants, including for their own rows.
 ALTER TABLE public.community_live_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_live_comments FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON public.community_live_comments FROM PUBLIC, harvest_app, harvest_worker;
+REVOKE ALL ON public.community_live_comments FROM PUBLIC, harvest_app;
 DO $$
 BEGIN
+  -- Worker provisioning is external and may happen after a fresh migration run.
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='harvest_worker') THEN
+    REVOKE ALL ON public.community_live_comments FROM harvest_worker;
+  END IF;
   EXECUTE format($policy$CREATE POLICY community_live_comments_scope ON public.community_live_comments TO %I
     USING (tenant_id=nullif(current_setting('app.community_definer_tenant',true),'')::uuid
       AND community_id=nullif(current_setting('app.live_community',true),'')::uuid)
@@ -307,7 +311,17 @@ REVOKE ALL ON FUNCTION public.community_live_comment_context(text,boolean),
   public.community_live_comment_poll(text,uuid,bigint,boolean),
   public.community_live_comment_post(text,uuid,uuid,text),
   public.community_live_comment_moderate(text,uuid,uuid,bigint,text),
-  public.community_live_comment_report(text,uuid,uuid,text) FROM PUBLIC,harvest_app,harvest_worker;
+  public.community_live_comment_report(text,uuid,uuid,text) FROM PUBLIC,harvest_app;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='harvest_worker') THEN
+    REVOKE ALL ON FUNCTION public.community_live_comment_context(text,boolean),
+      public.community_live_comment_done(jsonb),public.community_live_comment_project(public.community_live_comments,text,boolean),
+      public.community_live_poll_charge(text,integer,bigint),public.community_live_comment_poll(text,uuid,bigint,boolean),
+      public.community_live_comment_post(text,uuid,uuid,text),public.community_live_comment_moderate(text,uuid,uuid,bigint,text),
+      public.community_live_comment_report(text,uuid,uuid,text) FROM harvest_worker;
+  END IF;
+END $$;
 GRANT EXECUTE ON FUNCTION public.community_live_comment_poll(text,uuid,bigint,boolean),
   public.community_live_comment_post(text,uuid,uuid,text),
   public.community_live_comment_moderate(text,uuid,uuid,bigint,text),
