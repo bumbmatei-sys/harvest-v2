@@ -89,6 +89,10 @@ it("keeps held comments private, processes moderation revisions and deletes the 
   const report = () => reportLiveComment(db, reader, slug, event.id, first.comment.id, { reason: "spam" });
   expect(await report()).toEqual({ reported: true });
   expect(await report()).toEqual({ reported: true });
+  const { rows: [openReport] } = await f.admin.query("select id from community_reports where target_id=$1", [first.comment.id]);
+  expect((await withUser(db, mod, (tx) => tx.execute(sql`select public.community_report_decide_forum(${slug},${openReport.id}::uuid,'remove') as result`))).rows)
+    .toEqual([{ result: { outcome: "not_found", id: null } }]);
+  expect((await f.admin.query("select status from community_reports where id=$1", [openReport.id])).rows).toEqual([{ status: "open" }]);
   const hidden = (await update("hide", "3")).comment;
   expect(hidden).toMatchObject({ rev: "4", pinnedAt: null, state: "hidden" });
   expect((await f.admin.query("select status from community_reports where target_id=$1", [first.comment.id])).rows).toEqual([{ status: "actioned" }]);

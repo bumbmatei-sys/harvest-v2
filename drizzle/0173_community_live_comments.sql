@@ -129,7 +129,8 @@ BEGIN
     RETURN public.community_live_comment_done('{"outcome":"rate_limited","retryAfter":60}');
   END IF;
   IF random()<0.01 THEN
-    DELETE FROM public.rate_limits WHERE key LIKE 'live-comments:%' AND last_request<=stamp-60000;
+    DELETE FROM public.rate_limits WHERE id IN (SELECT id FROM public.rate_limits
+      WHERE key LIKE 'live-comments:%' AND last_request<=stamp-60000 LIMIT 50 FOR UPDATE SKIP LOCKED);
   END IF;
   WITH bounded AS MATERIALIZED (
     SELECT c.* FROM public.community_live_comments c
@@ -306,3 +307,18 @@ GRANT EXECUTE ON FUNCTION public.community_live_comment_poll(text,uuid,bigint,bo
   public.community_live_comment_post(text,uuid,uuid,text),
   public.community_live_comment_moderate(text,uuid,uuid,bigint,text),
   public.community_live_comment_report(text,uuid,uuid,text) TO harvest_app;
+--> statement-breakpoint
+-- The legacy forum decider treats unknown targets as forum replies. Keep Live reports
+-- confined to the Live decision boundary without replacing the existing procedure body.
+DO $$
+DECLARE
+  target regprocedure := 'public.community_report_decide_forum(text,uuid,text)'::regprocedure;
+  definition text := pg_catalog.pg_get_functiondef(target);
+  needle text := $find$AND status = 'open' AND target_type <> 'dm_message';$find$;
+  replacement text := $patch$AND status = 'open' AND target_type IN ('post','comment','member','message');$patch$;
+BEGIN
+  IF (length(definition) - length(replace(definition, needle, ''))) <> length(needle) THEN
+    RAISE EXCEPTION 'Expected exactly one forum report scope check in %', target;
+  END IF;
+  EXECUTE replace(definition, needle, replacement);
+END $$;
