@@ -181,16 +181,16 @@ export async function describeCrmTools(db: Database, userId: string, workspace: 
 }
 
 /**
- * Asks for approval of one write action. Returns the approval id the review screen will show and the
- * caller must pass back. Permission is checked now and again at execution.
+ * Creates a ledger entry for one authorized write proposal. The person-only confirmation service
+ * supplies a private keyed binding. Legacy server callers retain the canonical argument hash.
  */
 export async function requestToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown,
-  challenge?: { id: string; expiresAt: Date }) {
+  challenge?: { id: string; expiresAt: Date; binding: string }) {
   const definition = lookupTool(name);
   if (definition.mode !== "write") throw unavailable();
   const input = definition.input.parse(args);
   return withTenant(db, userId, uuidInput.parse(workspace), definition.permission, async (tx, tenantId) => {
-    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash: toolArgsHash(name, input), requestedBy: userId,
+    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash: challenge?.binding ?? toolArgsHash(name, input), requestedBy: userId,
       id: challenge?.id, expiresAt: challenge?.expiresAt ?? sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` })
       .onConflictDoNothing({ target: [aiToolApprovals.tenantId, aiToolApprovals.id] })
       .returning({ id: aiToolApprovals.id, expiresAt: aiToolApprovals.expiresAt });
@@ -236,13 +236,15 @@ async function lockApproval(tx: Transaction, tenantId: string, approvalId: strin
  * Runs a tool for the caller. Read tools run directly through the CRM services. Write tools fail closed
  * unless `approvalId` names an approval that is this caller's, for this tool and these exact arguments,
  * approved, unexpired and unused; it is consumed in the same transaction as the write.
+ * `verifiedReviewBinding` is supplied only by the confirmation service after its proof checks.
  */
-export async function executeCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown, options: { approvalId?: string } = {}) {
+export async function executeCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown,
+  options: { approvalId?: string; verifiedReviewBinding?: string } = {}) {
   const definition = lookupTool(name), workspaceId = uuidInput.parse(workspace);
   const input = definition.input.parse(args);
   if (definition.mode === "read") return definition.run({ db, userId, workspaceId }, input);
   if (!options.approvalId) throw new AccessError(403, message("Errors.assistantActionNeedsApproval"), { reason: "approval_required" });
-  const approvalId = uuidInput.parse(options.approvalId), hash = toolArgsHash(name, input);
+  const approvalId = uuidInput.parse(options.approvalId), hash = options.verifiedReviewBinding ?? toolArgsHash(name, input);
   return withTenant(db, userId, workspaceId, definition.permission, async (tx, tenantId) => {
     const row = await lockApproval(tx, tenantId, approvalId);
     if (!row || row.requestedBy !== userId || row.tool !== name || row.argsHash !== hash) throw new AccessError(403, message("Errors.assistantApprovalInvalid"), { reason: "approval_mismatch" });

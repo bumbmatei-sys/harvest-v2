@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import * as schema from "../../src/db/schema";
 import { createCrmActionConfirmations } from "../../src/server/ai/crm-action-confirmation";
+import { executeCrmTool } from "../../src/server/ai/crm-tools";
 import { readModelSafeCrm } from "../../src/server/ai/model-safe-crm";
 import { createContact } from "../../src/server/contacts";
 import { createDeal, listPipelines, moveDeal, updateStage } from "../../src/server/crm-deals";
@@ -136,6 +137,8 @@ it("keeps review, decision and execution separate and consumes each credential o
   expect((await tasks()).rowCount).toBe(0);
   const credential = approvals[0].value.execution!;
   expect(credential).toBeTruthy();
+  await expect(executeCrmTool(input.db, member, workspaceId, input.proposal.tool, input.proposal.args, { approvalId: id }))
+    .rejects.toMatchObject({ status: 403, details: { reason: "approval_mismatch" } });
   const executions = await Promise.allSettled([confirmations.execute(input, credential), confirmations.execute(input, credential)]);
   expect(executions.filter((result) => result.status === "fulfilled")).toHaveLength(1);
   await expect(confirmations.execute(input, credential)).rejects.toMatchObject({ status: 409 });

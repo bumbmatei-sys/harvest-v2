@@ -47,7 +47,7 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson }: {
     return session;
   }
 
-  function sign(step: "decide" | "execute", id: string, deadline: number, session: Session, summary: Summary) {
+  function sign(step: "decide" | "execute" | "ledger", id: string, deadline: number, session: Session, summary: Summary) {
     return createHmac("sha256", key).update(JSON.stringify([
       "harvest.crm-action-confirmation.v1", step, id, deadline, session.userId, session.sessionId,
       summary.workspaceId, summary.action, summary.argumentsHash, summary.expectedVersion, summary.reviewHash,
@@ -88,14 +88,17 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson }: {
       return withCredential({ kind: "decide", challenge, choice }, input, async ({ db, session, proposal, id, deadline, summary }) => {
         // The challenge ID is the primary key in the existing ledger. Insert and decide together,
         // so an unused challenge leaves no database state and competing decisions cannot both win.
-        await requestToolApproval(db, session.userId, summary.workspaceId, proposal.tool, proposal.args, { id, expiresAt: new Date(deadline) });
+        const binding = sign("ledger", id, deadline, session, summary).toString("hex");
+        await requestToolApproval(db, session.userId, summary.workspaceId, proposal.tool, proposal.args, { id, expiresAt: new Date(deadline), binding });
         const result = await decideToolApproval(db, session.userId, summary.workspaceId, id, choice);
         return { status: result.status, execution: result.status === "approved" ? token("execute", id, deadline, session, summary) : null };
       });
     },
     execute(input: Call, credential: string) {
-      return withCredential({ kind: "execute", credential }, input, ({ db, session, proposal, id, summary }) =>
-        executeCrmTool(db, session.userId, summary.workspaceId, proposal.tool, proposal.args, { approvalId: id }));
+      return withCredential({ kind: "execute", credential }, input, ({ db, session, proposal, id, deadline, summary }) => {
+        const verifiedReviewBinding = sign("ledger", id, deadline, session, summary).toString("hex");
+        return executeCrmTool(db, session.userId, summary.workspaceId, proposal.tool, proposal.args, { approvalId: id, verifiedReviewBinding });
+      });
     },
   };
 }
