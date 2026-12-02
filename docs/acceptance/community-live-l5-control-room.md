@@ -1,6 +1,6 @@
 # Community Live L5 control-room backend
 
-This slice stacks on [L3 draft #387](https://github.com/bumbmatei-sys/harvest-v2/pull/387) at `ebbaede54b85a06d02c72c2d9fd5d9c9f5b97a12` for the event revisions, report scope and guarded comment actions. It uses the merged L1 lifecycle and does not depend on L4. Prayer collection remains unavailable, so the control room contains no prayer counts, content or actions. Both `HARVEST_COMMUNITY_LIVE_COMMENTS=enabled` and `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM=enabled` are required for local synthetic verification. Production refuses the routes and services.
+This slice stacks on [L3 draft #387](https://github.com/bumbmatei-sys/harvest-v2/pull/387) at `3751e76d3fdea1cd85939ef7ce4bceeba0f29091` for the event revisions, report scope and guarded comment actions. It uses the merged L1 lifecycle and does not depend on L4. Prayer collection remains unavailable, so the control room contains no prayer counts, content or actions. Both `HARVEST_COMMUNITY_LIVE_COMMENTS=enabled` and `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM=enabled` are required for local synthetic verification. Production refuses the routes and services.
 
 | Route | Contract |
 | --- | --- |
