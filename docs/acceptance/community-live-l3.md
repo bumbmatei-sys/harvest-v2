@@ -14,7 +14,7 @@ Each event has a bigint revision counter. Writes lock the event row before issui
 
 Polling uses the existing database-backed limits store with hashed keys, capped at 60 requests per person per community per minute and 1200 per community per minute. Posting allows one submission every five seconds and 30 per person per community in ten minutes. The community cap is 300 per minute across events. Posting limits are serialized per community, and exact retries do not consume new posting capacity. These local defaults still need workload validation before activation.
 
-Working migration `0173` adds a composite event foreign key, one FORCE-RLS comment table, and restricted-owner scoping. The app and worker cannot read or write the table directly. The app can execute only the scoped entry points. A restrictive policy prevents direct application reads of Live reports through the existing report table. A one-predicate anchored patch limits the legacy forum report decider to its existing target types. Final journal sequencing is a review step alongside the open migration drafts.
+Working migration `0173` adds a composite event foreign key, one FORCE-RLS comment table, and restricted-owner scoping. The app and worker cannot read or write the table directly. The app can execute only the scoped entry points. The migration also applies and replays on a fresh PostgreSQL instance before the optional worker login is provisioned. A restrictive policy prevents direct application reads of Live reports through the existing report table. A one-predicate anchored patch limits the legacy forum report decider to its existing target types. Final journal sequencing is a review step alongside the open migration drafts.
 
 ## Evidence and remaining work
 
