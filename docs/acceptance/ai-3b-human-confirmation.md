@@ -1,0 +1,20 @@
+# AI-3b human-confirmation server contract
+
+This slice builds on [the merged preview](ai-3b-action-previews.md) and [CRM-08](crm-08.md). The assistant remains gated, and production rejects the contract even when the assistant and tool-execution flags are set. No route or product implementation of the person-only proof is registered. The assistant model dispatcher remains read-only.
+
+## Review, decision and execution
+
+1. `review` returns the trusted summary from the existing preview, an expiring decision challenge and its deadline. The future card must display the summary as plain text in a private, no-store response. An edit requires a new review. The browser may echo the original proposal, but the backend parses and defaults it independently on every call. The card must never pass its summary or credentials into the model, URLs, telemetry, browser persistence or logs.
+2. `decide` requires a verified session from Better Auth with cookie caching disabled, a POST from the configured app origin and a person-only proof. The proof verifier receives the exact challenge and approval or rejection choice. The challenge expires after two minutes. Its signature binds the person, session, ministry, tool, canonical arguments, target version and full reviewed summary. The server rebuilds the preview before checking the binding.
+3. An accepted decision inserts the challenge ID and decides it within one transaction in `ai_tool_approvals`. Its primary key and existing transition guard serialize repeats. Rejection returns a terminal status and no execution credential. Approval returns a differently signed credential with the original deadline. Decision does not write CRM records.
+4. `execute` requires a fresh authenticated boundary and rebuilds the review again. The existing CRM-08 execution path consumes the approval in the same transaction as the domain write. A label, effect, version or permission change refuses the action. A concurrent change can also abort the serializable transaction with a conflict. An aborted transaction spends no approval and writes no CRM state.
+
+## Temporary state and privacy
+
+Unused challenges have no storage or audit row. The credential contains a random UUID, a deadline and a keyed signature. It contains no argument, contact label, task title or session identifier. There is no new data store or retention job. Session revocation and membership removal invalidate both credentials; contact erasure invalidates proposals that still reference the contact. Issued credentials expire after two minutes, including after an approval is recorded. The only persisted records use CRM-08's existing ledger and metadata-only audit. The ledger contains an argument digest and refers to the account audit tombstone after account deletion. Review retention of those existing audit records before wiring real approvals.
+
+## Acceptance and release boundary
+
+`tests/integration/ai-crm-action-confirmation.test.ts` uses a synthetic person-proof adapter and mocked Better Auth session resolution with a restricted migration owner, application role and worker role. It checks refusal before database work without a registered proof, wrong origin, wrong actor/session/ministry, changed arguments and labels, expiry, rejection, stale versions, role downgrade, concurrent decisions and execution, no CRM mutation during review or decision, audit projection and lack of a model-facing entry. The existing preview and CRM-08 approval suites protect legacy callers. No migration or dependency is required for this slice.
+
+Before activation, implement and independently review the person-only adapter and card, including a proof bound to the exact decision and unavailable to model dispatch. Use real session-revocation and step-up tests, protect card responses and credentials, define decision-rate limits, and review the legacy ledger retention rules. This draft is the server contract for synthetic verification. AI-3b still requires the card and end-to-end approval review.

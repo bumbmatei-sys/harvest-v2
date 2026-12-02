@@ -184,13 +184,17 @@ export async function describeCrmTools(db: Database, userId: string, workspace: 
  * Asks for approval of one write action. Returns the approval id the review screen will show and the
  * caller must pass back. Permission is checked now and again at execution.
  */
-export async function requestToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown) {
+export async function requestToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown,
+  challenge?: { id: string; expiresAt: Date }) {
   const definition = lookupTool(name);
   if (definition.mode !== "write") throw unavailable();
   const input = definition.input.parse(args);
   return withTenant(db, userId, uuidInput.parse(workspace), definition.permission, async (tx, tenantId) => {
     const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash: toolArgsHash(name, input), requestedBy: userId,
-      expiresAt: sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` }).returning({ id: aiToolApprovals.id, expiresAt: aiToolApprovals.expiresAt });
+      id: challenge?.id, expiresAt: challenge?.expiresAt ?? sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` })
+      .onConflictDoNothing({ target: [aiToolApprovals.tenantId, aiToolApprovals.id] })
+      .returning({ id: aiToolApprovals.id, expiresAt: aiToolApprovals.expiresAt });
+    if (!row) throw new AccessError(409, message("Errors.assistantApprovalUsed"));
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "ai.tool_approval_request", targetId: row.id, metadata: { tool: name } });
     return { approvalId: row.id, tool: name, expiresAt: row.expiresAt.toISOString() };
   });
