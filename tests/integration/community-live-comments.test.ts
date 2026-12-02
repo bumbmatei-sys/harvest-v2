@@ -8,6 +8,8 @@ import { createCommunity, getCommunity, publishCommunity, updateCommunity } from
 import { enterCommunity, getPublicCommunity } from "../../src/server/community-joining";
 import { saveLiveEvent } from "../../src/server/community-live";
 import { communityLiveCommentsRoute, listLiveComments, moderateLiveComment, postLiveComment, reportLiveComment } from "../../src/server/community-live-comments";
+import { actInLiveControlRoom, communityLiveControlRoute, getLiveControlRoom } from "../../src/server/community-live-control";
+import { liveInAppNotificationCandidates, mayNotifyLiveMember } from "../../src/server/community-live-notifications";
 import { moderateMember } from "../../src/server/community-moderation";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -210,4 +212,109 @@ it("gates production and checks the origin and streamed payload before any write
   try { expect((await route(request("http://localhost:3000", "{}"), context)).status).toBe(404); }
   finally { vi.stubEnv("NODE_ENV", "test"); }
   expect(handler).not.toHaveBeenCalled();
+});
+
+it("runs the scheduled-to-replay control-room lifecycle with scoped held and report queues", async () => {
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "enabled");
+  const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network in Live control test"));
+  const controlSlug = "synthetic-live-control";
+  const community = await createPublished(owner, tenant, controlSlug);
+  for (const user of [mod, author, reader]) await join(user, controlSlug);
+  await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [community, mod]);
+  const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+  const input = { title: "Synthetic control room", videoUrl: "https://youtu.be/Synthetic01", scheduledStart: startsAt, commentsMode: "held" };
+  const event = await saveLiveEvent(db, owner, controlSlug, null, { ...input, state: "scheduled", version: 0 });
+  const next = await saveLiveEvent(db, owner, controlSlug, null, { ...input, title: "Second synthetic slot", state: "scheduled", version: 0,
+    scheduledStart: new Date(Date.now() + 7_200_000).toISOString() });
+  const act = (who: string, action: string, version: number) => actInLiveControlRoom(db, who, controlSlug, event.id, { kind: "event", action, version });
+  const room = (who: string) => getLiveControlRoom(db, who, controlSlug, event.id);
+  try {
+    const planned = await getLiveControlRoom(db, mod, controlSlug);
+    expect(planned).toMatchObject({ activeEvent: null, canManage: false, selectedEvent: { id: event.id }, schedule: [{ id: event.id }, { id: next.id }] });
+    expect(planned.selectedEvent).not.toHaveProperty("provider_video_id");
+    await expect(getLiveControlRoom(db, reader, controlSlug)).rejects.toMatchObject({ status: 404 });
+    await expect(getLiveControlRoom(db, outside, controlSlug)).rejects.toMatchObject({ status: 404 });
+    await expect(getLiveControlRoom(db, owner, otherSlug, event.id)).rejects.toMatchObject({ status: 404 });
+    await expect(act(mod, "start", event.version)).rejects.toMatchObject({ status: 404 });
+    await expect(act(admin, "replay", event.version)).rejects.toMatchObject({ status: 409 });
+    const notificationScope = { tenantId: tenant, communityId: planned.communityId, event: planned.selectedEvent! };
+    const reminders = liveInAppNotificationCandidates(notificationScope);
+    expect(reminders.map(({ channel, kind, slot }) => ({ channel, kind, slot }))).toEqual([
+      { channel: "in_app", kind: "live_reminder", slot: "one_hour" }, { channel: "in_app", kind: "live_reminder", slot: "scheduled_start" },
+    ]);
+    expect(liveInAppNotificationCandidates(notificationScope)).toEqual(reminders);
+    const recipient = { tenantId: tenant, communityId: community, admitted: true, muted: false, liveReminders: true, preferences: { announcements: true, muted: false } };
+    const due = Date.parse(reminders[0].deliverAfter);
+    expect(mayNotifyLiveMember(notificationScope, reminders[0], due - 1, recipient)).toBe(false);
+    expect(mayNotifyLiveMember(notificationScope, reminders[0], due, recipient)).toBe(true);
+    expect(mayNotifyLiveMember({ ...notificationScope, event: { ...notificationScope.event, scheduledStart: new Date(+new Date(startsAt) + 60_000).toISOString() } },
+      reminders[0], due, recipient)).toBe(false);
+    for (const denied of [{ ...recipient, admitted: false }, { ...recipient, muted: true }, { ...recipient, communityId: "wrong" }, { ...recipient, tenantId: "wrong" },
+      { ...recipient, liveReminders: false }, { ...recipient, preferences: { announcements: false, muted: false } },
+      { ...recipient, preferences: { announcements: true, muted: true } }]) expect(mayNotifyLiveMember(notificationScope, reminders[0], due, denied)).toBe(false);
+
+    const starts = await Promise.allSettled([act(owner, "start", event.version), act(admin, "start", event.version)]);
+    expect(starts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(starts.filter((result) => result.status === "rejected")[0].reason).toMatchObject({ status: 409 });
+    const started = (await room(owner)).activeEvent!;
+    expect(started).toMatchObject({ id: event.id, state: "live", version: 2, autoCloseDue: false });
+    expect(mayNotifyLiveMember({ ...notificationScope, event: started }, reminders[0], due, recipient)).toBe(false);
+    expect(liveInAppNotificationCandidates({ ...notificationScope, event: started })).toMatchObject([{ kind: "live_started", channel: "in_app" }]);
+
+    const held = (await postLiveComment(db, author, controlSlug, event.id, compose("Synthetic staged comment"))).comment;
+    const own = (await postLiveComment(db, mod, controlSlug, event.id, compose("Synthetic moderator comment"))).comment;
+    expect((await room(mod)).queues).toMatchObject({ heldCount: 1, held: [{ id: held.id }] });
+    const decide = (who: string, commentId: string, action: string, rev: string) =>
+      actInLiveControlRoom(db, who, controlSlug, event.id, { kind: "comment", commentId, decision: { action, rev } });
+    await expect(decide(mod, held.id, "approve", held.rev)).resolves.toMatchObject({ kind: "comment", comment: { state: "visible", rev: "3" } });
+    await decide(admin, own.id, "approve", own.rev);
+    await reportLiveComment(db, reader, controlSlug, event.id, held.id, { reason: "spam" });
+    await reportLiveComment(db, reader, controlSlug, event.id, own.id, { reason: "other" });
+    const queue = (await room(mod)).queues;
+    expect(queue).toMatchObject({ heldCount: 0, reportedCommentCount: 1, reports: [{ commentId: held.id, count: 1, reasons: ["spam"] }] });
+    expect((await room(admin)).queues.reportedCommentCount).toBe(2);
+    expect(JSON.stringify(queue)).not.toContain(reader);
+    await expect(decide(mod, own.id, "hide", "4")).rejects.toMatchObject({ status: 403 });
+    await decide(mod, held.id, "hide", "3");
+    expect((await room(mod)).queues.reportedCommentCount).toBe(0);
+
+    await f.admin.query(`insert into community_live_comments(tenant_id,community_id,event_id,author_id,client_id,body,body_hash,state,held_reason,was_visible,seq,rev)
+      select $1,$2,$3,$4,gen_random_uuid(),'Synthetic queue entry',repeat('0',64),'held','mode',false,n,n from generate_series(6,27) n`,
+      [tenant, community, event.id, author]);
+    await f.admin.query("update public.community_live_events set comment_rev=27 where id=$1", [event.id]);
+    const bounded = (await room(mod)).queues;
+    expect(bounded.heldCount).toBe(22);
+    expect(bounded.held).toHaveLength(20);
+
+    await f.admin.query("update public.community_live_events set started_at=now()-interval '13 hours' where id=$1", [event.id]);
+    expect((await room(owner)).activeEvent?.autoCloseDue).toBe(true);
+    await expect(act(owner, "end", event.version)).rejects.toMatchObject({ status: 409 });
+    await expect(act(admin, "end", started.version)).resolves.toMatchObject({ event: { state: "ended", version: 3 } });
+    expect((await room(owner)).activeEvent).toBeNull();
+    await expect(act(owner, "replay", 3)).resolves.toMatchObject({ event: { state: "replay", version: 4 } });
+    expect((await room(admin)).selectedEvent?.state).toBe("replay");
+    expect((await f.admin.query("select metadata->>'to' as state from audit_logs where target_id=$1 and action='community.live.save' order by (metadata->>'version')::integer", [event.id])).rows)
+      .toEqual(["scheduled", "live", "ended", "replay"].map((state) => ({ state })));
+    expect((await f.admin.query("select count(*)::int as n from community_notifications where kind like 'live_%'")).rows).toEqual([{ n: 0 }]);
+    expect(provider).not.toHaveBeenCalled();
+  } finally { provider.mockRestore(); }
+});
+
+it("gates the control room before auth and refuses direct worker and unauthorized app reads", async () => {
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "off");
+  const handler = vi.fn(async () => ({}));
+  const route = communityLiveControlRoute(handler);
+  const context = { params: Promise.resolve({}) };
+  const request = () => new Request("http://localhost:3000/api/control-room-test");
+  expect((await route(request(), context)).status).toBe(404);
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "enabled");
+  vi.stubEnv("NODE_ENV", "production");
+  try { expect((await route(request(), context)).status).toBe(404); }
+  finally { vi.stubEnv("NODE_ENV", "test"); }
+  expect(handler).not.toHaveBeenCalled();
+  await expect(f.workerPool.query("select public.community_live_control_room($1,null)", [slug])).rejects.toMatchObject({ code: "42501" });
+  await expect(withUser(db, reader, async (tx) => {
+    await tx.execute(sql`select set_config('app.live_community',${club},true),set_config('app.community_definer_tenant',${tenant},true)`);
+    return (await tx.execute(sql`select public.community_live_control_room(${slug},null) as result`)).rows;
+  })).resolves.toEqual([{ result: null }]);
 });
