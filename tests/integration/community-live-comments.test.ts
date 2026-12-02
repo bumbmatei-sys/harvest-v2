@@ -92,6 +92,12 @@ it("keeps held comments private, processes moderation revisions and deletes the 
   expect(await report()).toEqual({ reported: true });
   expect(await report()).toEqual({ reported: true });
   const { rows: [openReport] } = await f.admin.query("select id from community_reports where target_id=$1", [first.comment.id]);
+  for (const host of [owner, admin, mod]) {
+    expect((await withUser(db, host, async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id',${tenant},true)`);
+      return tx.execute(sql`select id,reporter_id from public.community_reports where id=${openReport.id}::uuid`);
+    })).rows).toEqual([]);
+  }
   expect((await withUser(db, mod, (tx) => tx.execute(sql`select public.community_report_decide_forum(${slug},${openReport.id}::uuid,'remove') as result`))).rows)
     .toEqual([{ result: { outcome: "not_found", id: null } }]);
   expect((await f.admin.query("select status from community_reports where id=$1", [openReport.id])).rows).toEqual([{ status: "open" }]);

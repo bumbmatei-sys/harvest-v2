@@ -38,6 +38,11 @@ ALTER TABLE "community_moderation_actions" ADD CONSTRAINT "community_moderation_
 ALTER TABLE "community_moderation_actions" ADD CONSTRAINT "community_moderation_target" CHECK ("community_moderation_actions"."target_type" in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment'));--> statement-breakpoint
 ALTER TABLE "community_reports" ADD CONSTRAINT "community_report_target" CHECK ("community_reports"."target_type" in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment') and length("community_reports"."target_id") between 1 and 200);
 --> statement-breakpoint
+-- Like private-message reports, Live reports are rendered through their scoped host projection.
+-- Existing host and workspace SELECT policies must not expose reporter identities or own reports.
+CREATE POLICY community_live_reports_private ON public.community_reports
+AS RESTRICTIVE FOR SELECT TO harvest_app USING (target_type <> 'live_comment');
+--> statement-breakpoint
 -- All comment reads and writes go through the scoped definers below. The application and
 -- worker roles have no comment-table grants, including for their own rows.
 ALTER TABLE public.community_live_comments ENABLE ROW LEVEL SECURITY;
