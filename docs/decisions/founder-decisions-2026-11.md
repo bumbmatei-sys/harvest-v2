@@ -234,6 +234,11 @@ Source: a line-by-line walkthrough of the policy pack checklist in the coordinat
 
 The founder approved items 1 to 5 under “Draft wording” in the CRM leads, audiences and conversions acceptance record. The approval covers the lead form, newsletter and follow-up questions, advertising notice and withdrawal confirmation. Audience uploads remain hard-disabled pending separate activation approval. [Approved wording](../acceptance/ads-server.md#crm-leads-audiences-and-conversions-migration-0104-decisions-limits-and-draft-wording)
 
+## Church network link requests (founder, 1 Dec)
+- **A ministry asked to link sees the requesting ministry's public name** (founder approved a yes-or-no question in the coordinating session, 1 Dec). Reason: an owner can't judge a request from an id, and accepting lets the other ministry read the outreach campaign count.
+- **Engineering implementation (not a founder decision):** the name is the requester's published ministry-profile name (`name` field with public visibility); nothing else from the profile is shared. A ministry without a published public name can't send a link request, and a request whose sender no longer has one can't be accepted. The link list shows each side the other ministry's public name, or nothing when it has none. Migration 0170, `docs/acceptance/church-network-server.md`.
+- **Still open:** church directory listing rules (who verifies and with what evidence, re-verification after changes, Discover suspension, churches only or every audience), and the other church network questions in the acceptance record.
+
 ## AI-3b approval design (3 December 2026)
 
 Asked whether to keep Codex's AI-3b person-only confirmation design (PR #385) or rework it to the AI plan's wording, the founder answered "Keep it, 10 minutes". So: reviews store nothing, the approval is bound to the person's signed-in session (not to the chat run), the server rebuilds the summary and checks a keyed binding on every step, and approvals last CRM-08's 10 minutes. The AI plan, the AI-3b acceptance notes and CRM-08's deferred list were updated to match. This approves the design only; the assistant stays gated off and nothing is activated. [AI-3b confirmation](../acceptance/ai-3b-human-confirmation.md)
