@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item stat-card12 (premium), registry retrieved 2026-12-03, approved 2026-11-27, again 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import { Line, LineChart } from "recharts";
+import { Line, LineChart, YAxis } from "recharts";
 import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
@@ -48,7 +48,8 @@ export function PhoneStatPair({ stats, format, periodLabel }: { stats: readonly 
                 <div aria-hidden="true" className="pt-2">
                   <ChartContainer config={config} className="aspect-auto h-10 w-full">
                     <LineChart accessibilityLayer={false} data={trend} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-                      <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.75} dot={false} connectNulls={false} isAnimationActive={false} />
+                      <YAxis hide domain={["dataMin", "dataMax"]} />
+                      <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.75} dot={false} connectNulls isAnimationActive={false} />
                     </LineChart>
                   </ChartContainer>
                 </div>

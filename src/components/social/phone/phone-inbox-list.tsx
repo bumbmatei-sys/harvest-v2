@@ -63,20 +63,21 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[22px] font-semibold tracking-tight">{searching ? t("search.results") : phone("title")}</h1>
-          {unread !== null && <p className="text-muted-foreground mt-0.5 text-sm" data-testid="unread-count">{phone("unread", { count: unread })}</p>}
+          {unread !== null && <p className="text-muted-foreground mt-0.5 text-[13px]" data-testid="unread-count">{phone("unread", { count: unread })}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-        <Button asChild variant="outline" size="icon-responsive" className="size-11 rounded-full"><Link href={settingsHref} prefetch={false} aria-label={t("settings.open")}><Settings2 aria-hidden="true" /></Link></Button>
-        <Button type="button" variant="outline" size="icon-responsive" className="relative size-11 shrink-0 rounded-full" aria-label={t("filters")} onClick={onFilterPane} data-testid="phone-inbox-filters">
-          <SlidersHorizontal aria-hidden="true" />
+        <div className="-mr-1.5 flex shrink-0 items-center">
+        <Link href={settingsHref} prefetch={false} aria-label={t("settings.open")} className="group relative inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><Settings2 aria-hidden="true" /></span></Link>
+        <button type="button" className="group relative inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("filters")} onClick={onFilterPane} data-testid="phone-inbox-filters">
+          <span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><SlidersHorizontal aria-hidden="true" /></span>
           {(filters.platform || filters.account || filters.kind || filters.label) && <span className="bg-primary absolute top-2 right-2 size-2 rounded-full" aria-hidden="true" />}
-        </Button>
+        </button>
         </div>
       </header>
 
-      <div role="group" aria-label={t("tabs.label")} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-        {tabFolders.map((folder) => <Button key={folder} type="button" variant={filters.folder === folder ? "secondary" : "outline"} size="responsive" aria-pressed={filters.folder === folder}
-          className={cn("shrink-0 rounded-full px-4", filters.folder === folder && "border border-foreground/20")} onClick={() => onFilters({ ...filters, folder })} data-testid={`chip-${folder}`}>{t(`tabs.${folder}`)}</Button>)}
+      <div role="group" aria-label={t("tabs.label")} className="-mx-4 -my-1.5 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">
+        {tabFolders.map((folder) => <button key={folder} type="button" aria-pressed={filters.folder === folder}
+          className="group inline-flex h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => onFilters({ ...filters, folder })} data-testid={`chip-${folder}`}>
+          <span className={cn("inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors", filters.folder === folder ? "border-transparent bg-foreground text-background" : "text-muted-foreground group-hover:text-foreground")}>{t(`tabs.${folder}`)}</span></button>)}
       </div>
 
       <div className="flex items-center gap-2">
@@ -91,14 +92,14 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
             placeholder={t("search.placeholder")}
             aria-label={t("search.label")}
             maxLength={100}
-            className="h-11"
+            className="h-11 text-[13px] md:text-[13px]"
           />
           {(draft || searching) && <InputGroupAddon align="inline-end">
             <InputGroupButton size="icon-sm" className="size-11" aria-label={t("search.clear")} onClick={() => { setDraft(""); onSearch(""); }}><XIcon /></InputGroupButton>
           </InputGroupAddon>}
         </InputGroup>
       </form>
-      <NativeSelect value={filters.kind ?? "all"} className="min-h-11 w-auto" aria-label={t("type.label")} onChange={(event) => { const value = event.target.value as InboxKind | "all"; onFilters({ ...filters, kind: value === "all" ? undefined : value }); }}>
+      <NativeSelect value={filters.kind ?? "all"} className="min-h-11 w-auto text-[13px]" aria-label={t("type.label")} onChange={(event) => { const value = event.target.value as InboxKind | "all"; onFilters({ ...filters, kind: value === "all" ? undefined : value }); }}>
         {typeFilters.map((kind) => <NativeSelectOption key={kind} value={kind}>{kind === "all" ? t("type.all") : t(`type.${kind}`)}</NativeSelectOption>)}
       </NativeSelect>
       </div>
@@ -121,21 +122,21 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
                   variant="ghost"
                   onClick={() => onSelect(item.id)}
                   data-testid="row" data-unread={unreadRow} data-platform={item.account.platform} data-kind={item.kind}
-                  className="h-auto min-h-11 w-full items-start justify-start gap-3 rounded-none px-0 py-3.5 text-left font-normal whitespace-normal hover:bg-transparent active:not-aria-[haspopup]:translate-y-0"
+                  className="h-auto min-h-11 w-full items-start justify-start gap-2.5 rounded-none px-0 py-4 text-left font-normal whitespace-normal hover:bg-transparent active:not-aria-[haspopup]:translate-y-0"
                 >
-                  <Avatar size="lg" className="mt-0.5 overflow-visible">
-                    <AvatarFallback className="text-xs">{initials(title)}</AvatarFallback>
+                  <Avatar size="lg" className="mt-0.5 size-9 overflow-visible">
+                    <AvatarFallback className="text-[11px]">{initials(title)}</AvatarFallback>
                     <AvatarBadge className="bg-background ring-background group-data-[size=lg]/avatar:size-4.5 group-data-[size=lg]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={item.account.platform} colored className="size-3.5" /></AvatarBadge>
                   </Avatar>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <span className={cn("truncate text-[15px]", unreadRow ? "font-semibold" : "font-medium")}><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</span>
-                      {time && <time dateTime={item.activityAt ?? undefined} className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">{time}</time>}
+                      <span className={cn("truncate text-[13px]", unreadRow ? "font-semibold" : "font-medium")}><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</span>
+                      {time && <time dateTime={item.activityAt ?? undefined} className="text-muted-foreground ml-auto shrink-0 text-[11px] tabular-nums">{time}</time>}
                       {unreadRow && <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" data-testid="unread-dot" />}
                     </div>
-                    {item.preview ? <span className="text-muted-foreground line-clamp-2 text-sm">{item.preview}</span> : view.local ? <span className="text-muted-foreground text-sm">{t("search.openToRead")}</span> : null}
+                    {item.preview ? <span className="text-muted-foreground line-clamp-2 text-xs leading-[1.6]">{item.preview}</span> : view.local ? <span className="text-muted-foreground text-xs">{t("search.openToRead")}</span> : null}
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-muted-foreground truncate text-xs">{phone("meta", { platform, kind, account: item.account.displayName ?? platform })}</span>
+                      <span className="text-muted-foreground truncate text-[11px]">{phone("meta", { platform, kind, account: item.account.displayName ?? platform })}</span>
                       {item.assigneeId && <span className="inline-flex" data-testid="assigned-marker"><StatusBadge tone={mine ? "info" : "neutral"} dot label={mine ? t("row.assignedYou") : t("row.assigned")} /></span>}
                       {item.status === "done" && <StatusBadge tone="success" label={t("row.done")} />}
                       {item.starred && <StarIcon className="text-warning size-3.5 fill-current" aria-label={t("row.starred")} />}

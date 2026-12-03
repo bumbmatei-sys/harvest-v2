@@ -53,24 +53,23 @@ export function PhoneThreadHeader({ title, meta, platform, markers, me, assignee
 }) {
   const t = useTranslations("SocialInbox");
   return (
-    <header className="flex min-h-16 shrink-0 items-center gap-3 border-b px-4 pt-[env(safe-area-inset-top)]" data-testid="phone-thread-header">
-      <Button
-        variant="outline"
-        size="icon-responsive"
-        className="size-11 shrink-0 rounded-full"
+    <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-2.5 pt-[env(safe-area-inset-top)]" data-testid="phone-thread-header">
+      <button
+        type="button"
+        className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         aria-label={t("thread.back")}
         onClick={onBack}
         data-testid="thread-back"
       >
-        <ArrowLeftIcon />
-      </Button>
+        <span className="inline-flex size-9 items-center justify-center rounded-full border bg-background transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><ArrowLeftIcon aria-hidden="true" /></span>
+      </button>
       {platform && <Avatar className="overflow-visible" aria-hidden="true">
-        <AvatarFallback className="text-xs">{initials(title)}</AvatarFallback>
+        <AvatarFallback className="text-[10px]">{initials(title)}</AvatarFallback>
         <AvatarBadge className="bg-background ring-background group-data-[size=default]/avatar:size-4 group-data-[size=default]/avatar:[&>svg]:size-3"><PlatformLogo platform={platform} colored className="size-3" /></AvatarBadge>
       </Avatar>}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-medium" tabIndex={-1} data-testid="thread-title">{title}</h2>
-        <p className="text-muted-foreground truncate text-xs">{meta}</p>
+        <h2 className="truncate text-[13px] font-semibold" tabIndex={-1} data-testid="thread-title">{title}</h2>
+        <p className="text-muted-foreground truncate text-[11px]">{meta}</p>
       </div>
       {markers && <div className="flex shrink-0 items-center gap-1">
         {markers.done && <StatusBadge tone="success" label={t("row.done")} />}

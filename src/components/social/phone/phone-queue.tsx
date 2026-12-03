@@ -180,10 +180,10 @@ export function PhoneQueue({ tenantId, zone, schedules, schedule, onSchedule, on
 
   const header = <header className="flex items-start justify-between gap-3">
     <div className="min-w-0"><h1 className="text-[22px] font-semibold tracking-tight">{p("queueTitle")}</h1><p className="text-muted-foreground mt-0.5 truncate text-sm">{t("subtitle", { count: days.reduce((sum, day) => sum + day.groups.length, 0), zone: zoneName })}</p></div>
-    <div className="flex shrink-0 items-center gap-2">
-      <Button asChild size="icon-responsive" className="size-11 rounded-full"><Link href={newPost} prefetch={false} aria-label={p("newPost")}><Plus aria-hidden="true" /></Link></Button>
+    <div className="-mr-1.5 flex shrink-0 items-center">
+      <Link href={newPost} prefetch={false} aria-label={p("newPost")} className="group inline-flex h-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 w-11"><span className="inline-flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors group-hover:bg-primary/90 [&_svg]:size-4"><Plus aria-hidden="true" /></span></Link>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="outline" size="icon-responsive" className="size-11 rounded-full" aria-label={t("more")} data-testid="queue-more"><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><button type="button" className="group inline-flex h-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 w-11" aria-label={t("more")} data-testid="queue-more"><span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><MoreHorizontal aria-hidden="true" /></span></button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem asChild className="min-h-11"><Link href={newPost} prefetch={false}><PenLine />{nav("compose")}</Link></DropdownMenuItem>
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/planner?view=calendar`} prefetch={false}><CalendarClock />{nav("calendar")}</Link></DropdownMenuItem>
@@ -195,14 +195,14 @@ export function PhoneQueue({ tenantId, zone, schedules, schedule, onSchedule, on
 
   const controls = <div className="flex items-center justify-between gap-2">
     <PhoneScheduleMenu schedules={schedules} value={schedule} onChange={onSchedule} onNew={onNewSchedule} onManage={onManage} />
-    <div className="flex items-center gap-2">
-      <ToggleGroup type="single" variant="outline" value={view} onValueChange={(value) => { if (value) setView(value as "list" | "month"); }} aria-label={t("view")}>
-        <ToggleGroupItem value="list" aria-label={t("list")} className="size-11" data-testid="queue-view-list"><List aria-hidden="true" /></ToggleGroupItem>
-        <ToggleGroupItem value="month" aria-label={p("month")} className="size-11" data-testid="queue-view-month"><CalendarDays aria-hidden="true" /></ToggleGroupItem>
+    <div className="-mr-1.5 flex items-center gap-1">
+      <ToggleGroup type="single" value={view} onValueChange={(value) => { if (value) setView(value as "list" | "month"); }} aria-label={t("view")}>
+        <ToggleGroupItem value="list" aria-label={t("list")} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent w-10" data-testid="queue-view-list"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background w-9 justify-center px-0 [&_svg]:size-4"><List aria-hidden="true" /></span></ToggleGroupItem>
+        <ToggleGroupItem value="month" aria-label={p("month")} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent w-10" data-testid="queue-view-month"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background w-9 justify-center px-0 [&_svg]:size-4"><CalendarDays aria-hidden="true" /></span></ToggleGroupItem>
       </ToggleGroup>
-      <Button type="button" variant="outline" size="icon-responsive" className="relative size-11 rounded-full" aria-label={p("filters")} onClick={() => setFiltersOpen(true)} data-testid="queue-filters">
-        <SlidersHorizontal aria-hidden="true" />{filtered && <span className="bg-primary absolute top-2 right-2 size-2 rounded-full" aria-hidden="true" />}
-      </Button>
+      <button type="button" className="group inline-flex h-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 relative w-11" aria-label={p("filters")} onClick={() => setFiltersOpen(true)} data-testid="queue-filters">
+        <span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><SlidersHorizontal aria-hidden="true" /></span>{filtered && <span className="bg-primary absolute top-2 right-2 size-2 rounded-full" aria-hidden="true" />}
+      </button>
     </div>
   </div>;
 

@@ -197,7 +197,7 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
   }
   for (const [connection, start, step] of [[yt, 1200, 6], [thr, 310, 2]] as const) for (let back = 40; back >= 0; back--) {
     await admin.query("insert into social_analytics_accounts (tenant_id,connection_id,day,captured_at,metrics) values ($1,$2,$3,$4,$5) on conflict do nothing",
-      [tenant, connection, new Date(now - back * day).toISOString().slice(0, 10), new Date(now - back * day - 3600_000).toISOString(), JSON.stringify({ followers: start + (40 - back) * step })]);
+      [tenant, connection, new Date(now - back * day).toISOString().slice(0, 10), new Date(now - back * day - 3600_000).toISOString(), JSON.stringify({ followers: start + (40 - back) * step + ((back * 7) % 5) * step })]);
   }
   await admin.query("commit");
   await admin.end();

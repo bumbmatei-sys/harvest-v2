@@ -20,7 +20,9 @@ const receiptTone: Record<string, StatusTone> = { queued: "pending", leased: "pe
  * it says no. Sending itself is hard-off (`sendEnabled`): the box then explains that and the Send button stays disabled. Each reply intent gets one UUID, so
  * a retry sends the same request, and an `unknown` outcome never offers to send the same text again.
  */
-export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent }: {
+export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent, compact = false }: {
+  /** Phones (Harvest Mobile M7): one growing input line with an icon Send; the rule and the turned-off note are read by screen readers only. */
+  compact?: boolean;
   api: InboxApi; itemId: string; kind: InboxKind; data: Conversation; target: ReplyTarget | null; onClearTarget: () => void; sendEnabled: boolean; onSent: () => void;
 }) {
   const t = useTranslations("SocialInbox.composer"), reasons = useTranslations("SocialInbox.composer.reasons"), format = useFormatter();
@@ -66,6 +68,33 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
   const reason = eligibility && !eligibility.allowed ? reasons(replyReasonKey(eligibility.reason)) : null;
   const until = eligibility?.allowed && eligibility.expiresAt ? format.dateTime(new Date(eligibility.expiresAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
+  if (compact) return <form className="border-t bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
+    {target && <div className="mb-1.5 flex items-center justify-between gap-2 rounded-md bg-muted pl-3 text-xs" data-testid="reply-target">
+      <span>{t(`target.${target.mode}`)}</span>
+      <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("clearTarget")} onClick={onClearTarget}><X aria-hidden="true" /></Button></div>}
+    <div className="flex items-end gap-1.5">
+      <label htmlFor="inbox-reply" className="sr-only">{t("label")}</label>
+      <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={1}
+        className="field-sizing-content max-h-32 min-h-11 resize-none rounded-[22px] px-4 py-2.5 text-[13px] leading-[1.5] md:text-[13px]"
+        disabled={!allowed || checking} placeholder={allowed ? t("placeholder") : reason ?? t("checking")} aria-describedby="reply-status reply-rule" />
+      <button type="submit" disabled={!canSend} aria-disabled={!canSend} aria-label={t("send")} aria-describedby="reply-status"
+        className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed">
+        <span className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity group-disabled:opacity-50 [&_svg]:size-4">
+          {sending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : !sendEnabled ? <Lock aria-hidden="true" /> : <Send aria-hidden="true" />}
+        </span>
+      </button>
+    </div>
+    <p id="reply-status" className={checking ? "mt-1 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground" : "sr-only"} role="status" data-testid="reply-status">
+      {checking ? <><LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("checking")}</>
+        : reason ? <span data-testid="reply-reason" data-reason={eligibility && !eligibility.allowed ? eligibility.reason : undefined}>{reason}</span>
+        : until ? <span>{t("until", { time: until })}</span> : null}
+      {!sendEnabled && <span className="sr-only" data-testid="send-off">{t("off")}</span>}
+    </p>
+    <p id="reply-rule" className="sr-only">{t("rule")}</p>
+    {problem && <Alert variant="destructive" role="alert" className="mt-2"><AlertDescription>{problem === "off" ? t("off") : t("failed")}</AlertDescription></Alert>}
+    {receipt && <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="receipt" role="status"><StatusBadge tone={receiptTone[receipt.state] ?? "neutral"} dot label={t(`receipt.${receipt.state}`)} />
+      {receipt.state === "unknown" && <span className="text-muted-foreground">{t("receipt.unknownHelp")}</span>}</div>}
+  </form>;
   return <form className="border-t bg-card p-4" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
     {target && <div className="mb-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-sm" data-testid="reply-target">
       <span>{t(`target.${target.mode}`)}</span>

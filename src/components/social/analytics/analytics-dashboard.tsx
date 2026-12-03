@@ -80,17 +80,17 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   </header>;
 
   // Phones (below 1024px, Harvest Mobile M7, Eden 03): title block, scope chips and the range pill instead of the select and picker row.
-  const phoneHeader = <header className="flex flex-col gap-3">
-    <div className="min-w-0"><h1 className="text-[22px] font-semibold tracking-tight">{t("title")}</h1><p className="mt-0.5 text-sm text-muted-foreground">{t("subtitle", { zone: timezone })}</p></div>
-    <div className="flex items-center gap-2">
+  const phoneHeader = <header className="flex flex-col gap-2">
+    <h1 className="text-[22px] font-semibold tracking-tight">{t("title")}</h1>
+    <div className="-my-1.5 flex items-center gap-2">
       <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
-        {data.accounts.length > 1 ? <ToggleGroup type="single" variant="outline" spacing={2} value={scopeValue(scope)} onValueChange={(value) => { if (value) setScope(parseScope(value)); }} aria-label={t("scope.label")} className="w-max" data-testid="scope-chips">
-          <ToggleGroupItem value="all" className="h-11 rounded-full px-4">{phoneText("all")}</ToggleGroupItem>
-          {platforms.length > 1 && platforms.map((platform) => <ToggleGroupItem key={platform} value={`platform:${platform}`} className="h-11 rounded-full px-4"><PlatformLogo platform={platform} className="size-4" />{platformLabels[platform]}</ToggleGroupItem>)}
-          {data.accounts.map((account) => <ToggleGroupItem key={account.id} value={`account:${account.id}`} className="h-11 rounded-full px-4" aria-label={t("scope.account", { name: account.displayName, platform: platformLabels[account.platform] })}><PlatformLogo platform={account.platform} className="size-4" />{account.displayName}</ToggleGroupItem>)}
+        {data.accounts.length > 1 ? <ToggleGroup type="single" spacing={1} value={scopeValue(scope)} onValueChange={(value) => { if (value) setScope(parseScope(value)); }} aria-label={t("scope.label")} className="w-max" data-testid="scope-chips">
+          <ToggleGroupItem value="all" className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background">{phoneText("all")}</span></ToggleGroupItem>
+          {platforms.length > 1 && platforms.map((platform) => <ToggleGroupItem key={platform} value={`platform:${platform}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={platform} className="size-3.5" />{platformLabels[platform]}</span></ToggleGroupItem>)}
+          {data.accounts.map((account) => <ToggleGroupItem key={account.id} value={`account:${account.id}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent" aria-label={t("scope.account", { name: account.displayName, platform: platformLabels[account.platform] })}><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={account.platform} className="size-3.5" />{account.displayName}</span></ToggleGroupItem>)}
         </ToggleGroup> : null}
       </div>
-      <div className="shrink-0"><RangePicker range={range} today={today} onChange={setRange} /></div>
+      <div className="shrink-0"><RangePicker compact range={range} today={today} onChange={setRange} /></div>
     </div>
   </header>;
   const phoneStat = (key: SeriesMetric, reading: NonNullable<typeof report>["summary"]["published"], previous: NonNullable<typeof report>["summary"]["published"] | undefined, color: string, signed = false): PhoneStat =>

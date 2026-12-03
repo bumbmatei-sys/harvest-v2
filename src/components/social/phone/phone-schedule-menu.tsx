@@ -6,7 +6,6 @@ import { CheckIcon, ChevronDownIcon, PlusIcon, Settings2Icon } from "lucide-reac
 import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandGroup,
@@ -40,17 +39,19 @@ export function PhoneScheduleMenu({ schedules, value, onChange, onNew, onManage 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
+        <button
+          type="button"
           aria-label={t("scheduleMenu", { name: active?.name ?? nav("allSchedules") })}
-          className="h-11 max-w-[70%] justify-start gap-2 rounded-xl px-3 text-left"
+          className="group inline-flex h-11 max-w-[60%] min-w-0 items-center rounded-full text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           data-testid="phone-schedule-menu"
         >
-          <span className="truncate text-sm font-semibold">
-            {active?.name ?? nav("allSchedules")}
+          <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full border bg-background px-3 shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30">
+            <span className="truncate text-xs font-semibold">
+              {active?.name ?? nav("allSchedules")}
+            </span>
+            <ChevronDownIcon className="text-muted-foreground size-3.5 shrink-0" />
           </span>
-          <ChevronDownIcon className="text-muted-foreground" />
-        </Button>
+        </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"

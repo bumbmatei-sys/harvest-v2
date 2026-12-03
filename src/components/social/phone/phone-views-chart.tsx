@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Area, AreaChart } from "recharts";
+import { Area, AreaChart, YAxis } from "recharts";
 import { useFormatter, useTranslations } from "next-intl";
 
 import {
@@ -17,7 +17,7 @@ import { hasAnyValue, type SeriesPoint } from "@/lib/social/analytics-view";
 
 const chartConfig = { value: { label: "", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-/** "Views per day" (Eden 03): the exposure series as an area with the first and last dates under it; days without a reading are gaps, never zeros. */
+/** "Views per day" (Eden 03): the exposure series as one continuous area with the first and last dates under it. A day without a reading is bridged by the line (never drawn as 0) and reads Unavailable in the table. */
 export function PhoneViewsChart({ title, points, timezone }: { title: string; points: readonly SeriesPoint[]; timezone: string }) {
   const t = useTranslations("SocialAnalytics.series"), format = useFormatter();
   const day = (value: string, style: "short" | "long") => format.dateTime(new Date(`${value}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", ...(style === "long" ? { year: "numeric" } : {}) });
@@ -39,8 +39,9 @@ export function PhoneViewsChart({ title, points, timezone }: { title: string; po
                   <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
+              <YAxis hide domain={[0, "auto"]} />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" labelFormatter={(_, payload) => day(String(payload?.[0]?.payload?.day ?? ""), "long")} />} />
-              <Area dataKey="value" type="linear" stroke="var(--color-value)" strokeWidth={2} fill="url(#phone-views-fill)" connectNulls={false} dot={data.length <= 3} isAnimationActive={false} />
+              <Area dataKey="value" type="linear" stroke="var(--color-value)" strokeWidth={2} fill="url(#phone-views-fill)" connectNulls dot={data.filter((point) => point.value !== null).length <= 3} isAnimationActive={false} />
             </AreaChart>
           </ChartContainer>
         ) : (
