@@ -1,5 +1,5 @@
 {
-  "id": "5f8e1e95-9df4-4b05-aaa2-7aa0498a4701",
+  "id": "547f8331-42e0-40bd-b849-d1b91d348e18",
   "prevId": "82895197-f8fc-451d-ae0c-55efdb893062",
   "version": "7",
   "dialect": "postgresql",
@@ -31149,28 +31149,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "fundraising_pledges_contact_idx": {
-          "name": "fundraising_pledges_contact_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"fundraising_pledges\".\"contact_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -39725,7 +39703,7 @@
           "name": "verified_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "review_due": {
           "name": "review_due",
@@ -39733,12 +39711,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "flagged_at": {
-          "name": "flagged_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -39770,12 +39742,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "retention_contact_review_flag": {
-          "name": "retention_contact_review_flag",
-          "value": "\"retention_contact_reviews\".\"review_due\" = (\"retention_contact_reviews\".\"flagged_at\" is not null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.retention_rule_runs": {
@@ -42107,28 +42074,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "social_inbox_item_contact_idx": {
-          "name": "social_inbox_item_contact_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"social_inbox_items\".\"contact_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -44701,30 +44646,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "volunteers_contact_idx": {
-          "name": "volunteers_contact_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"volunteers\".\"contact_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "volunteers_tenant_id_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "volunteers_tenant_id_role_id_volunteer_roles_tenant_id_id_fk",
@@ -45634,7 +45556,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'harvest'"
+          "default": "'original'"
         },
         "audience": {
           "name": "audience",
@@ -45693,7 +45615,7 @@
         },
         "workspace_brand_theme": {
           "name": "workspace_brand_theme",
-          "value": "\"workspaces\".\"brand_theme\" in ('harvest', 'studio')"
+          "value": "\"workspaces\".\"brand_theme\" in ('original', 'terracotta', 'sage-garden', 'amber-slate', 'emerald', 'indigo-mono', 'amber-hearth', 'darkmatter', 'meridian-blue', 'linen', 'honey-glow', 'honey-glow-gold', 'taranom-emerald-gold')"
         },
         "workspace_audience": {
           "name": "workspace_audience",

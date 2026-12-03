@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { testDatabase } from "../database";
 
-// 0174 (crm_inactivity_review) backfills a review row for every live contact, stamps flags raised before it and adds the
-// flag/flagged_at check. Seeded before 0174 and migrated as the NOBYPASSRLS migration owner.
+// 0175 (crm_inactivity_review) backfills a review row for every live contact, stamps flags raised before it and adds the
+// flag/flagged_at check. Seeded before 0175 and migrated as the NOBYPASSRLS migration owner.
 const tenant = randomUUID(), flagged = randomUUID(), verified = randomUUID(), untracked = randomUUID(), erased = randomUUID();
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let seededAt: Date;

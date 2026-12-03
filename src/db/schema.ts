@@ -8,7 +8,7 @@ import type { ComposerInput, DeliveryPayload, WeeklySlot } from "../lib/social/c
 import type { LandingDefinition } from "../lib/connect-landing";
 import type { RichDoc } from "../lib/rich-text";
 import { blogReservedHandles } from "../lib/blog";
-import type { BrandTheme } from "../lib/theme-registry";
+import { BRAND_THEMES, type BrandTheme } from "../lib/theme-registry";
 import type { Audience } from "../lib/audience";
 import type { AccessArea, AccessGrants, AccessLevel } from "../lib/access-areas";
 import type { campaignStructures, campaignTypes } from "../lib/campaigns";
@@ -87,14 +87,14 @@ export const otpCooldowns = pgTable("otp_cooldowns", {
 export const roles = pgTable("roles", { id: text("id").primaryKey() });
 export const workspaces = pgTable("workspaces", {
   tenantId: uuid("tenant_id").primaryKey().defaultRandom(), name: text("name").notNull(),
-  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("harvest"),
+  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("original"),
   // Ministry audience; null means unspecified (ministries created before it existed).
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in ('harvest', 'studio')`),
+}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
   check("workspace_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`)]);
 export const workspaceMembers = pgTable("workspace_members", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -2959,7 +2959,7 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
-  // CRM inactivity review (0174): a conversation linked to a person is activity for them.
+  // CRM inactivity review (0175): a conversation linked to a person is activity for them.
   index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("social_inbox_item_shape", sql`${t.kind} in ('dm','comment','mention','story') and ${t.status} in ('open','done') and length(${t.providerRef}) between 1 and 200 and ${t.version} > 0`),
 ]);
@@ -4215,7 +4215,7 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   unique("fundraising_pledges_campaign_key").on(t.tenantId, t.id, t.fundraisingId),
   uniqueIndex("fundraising_pledges_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("fundraising_pledges_campaign_idx").on(t.tenantId, t.fundraisingId, t.createdAt, t.id),
-  // CRM inactivity review (0174): a pledge is activity for its person.
+  // CRM inactivity review (0175): a pledge is activity for its person.
   index("fundraising_pledges_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
@@ -4723,7 +4723,7 @@ export const volunteers = pgTable("volunteers", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
-  // CRM inactivity review (0174): a volunteer role is activity for its person.
+  // CRM inactivity review (0175): a volunteer role is activity for its person.
   index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
   check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
