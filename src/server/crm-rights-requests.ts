@@ -57,7 +57,14 @@ export async function createRightsRequest(db: Database, user: string, workspace:
     // The deadline column is filled by the database trigger (one calendar month, UTC, from receipt).
     const [row] = await tx.insert(crmRightsRequests).values({
       tenantId: tenant, handlerId: user, kind, verification: "pending", contactId: contactId ?? null, ...(receivedAt ? { receivedAt } : {}),
-    }).returning();
+    }).returning().catch((error: unknown) => {
+      // The database refuses a receipt after its own clock: with app and database clocks apart, that is the same input error as above.
+      const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+      if (receivedAt && cause?.code === "23514" && cause.message === "rights request deadline") {
+        throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "received_at" });
+      }
+      throw error;
+    });
     return row;
   });
 }

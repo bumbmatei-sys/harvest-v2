@@ -13,8 +13,8 @@ ALTER TABLE "crm_contact_restrictions" ADD CONSTRAINT "crm_contact_restrictions_
 CREATE INDEX "crm_rights_requests_contact" ON "crm_rights_requests" USING btree ("tenant_id","contact_id") WHERE "crm_rights_requests"."contact_id" is not null;--> statement-breakpoint
 -- Rights register, policy pack §7 steps 1-7 (founder-approved 27 Nov 2026 as engineering-drafted policy, not legal advice).
 -- Codes and dates only: the register never holds request text or identity documents.
--- The person link follows contact erasure's re-key to the tombstone (ON UPDATE CASCADE) and is nulled if an import rollback deletes the
--- person. A merge moves it to the surviving person (hook below). The audit trigger records only whether a person is linked, never the id.
+-- The person link follows contact erasure's re-key to the tombstone (ON UPDATE CASCADE). Import rollback keeps a person a request names
+-- (hook below); the ON DELETE SET NULL is only a fallback. A merge moves the link to the surviving person (hook below). The audit trigger records only whether a person is linked, never the id.
 ALTER TABLE public.crm_rights_requests ADD CONSTRAINT crm_rights_requests_contact_fk FOREIGN KEY (tenant_id, contact_id)
   REFERENCES public.contacts(tenant_id, id) ON DELETE SET NULL (contact_id) ON UPDATE CASCADE;
 ALTER TABLE public.crm_rights_requests DROP CONSTRAINT crm_rights_requests_kind_check;
@@ -130,7 +130,7 @@ CREATE POLICY crm_contact_restrictions_lift ON public.crm_contact_restrictions F
 CREATE FUNCTION public.crm_restriction_stamp() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF coalesce(pg_catalog.current_setting('app.crm_rights_merge', true), '') IS DISTINCT FROM NEW.tenant_id::text THEN
+  IF current_user = 'harvest_app' OR coalesce(pg_catalog.current_setting('app.crm_rights_merge', true), '') IS DISTINCT FROM NEW.tenant_id::text THEN
     NEW.restricted_at := pg_catalog.now();
   END IF;
   RETURN NEW;
@@ -244,8 +244,9 @@ BEGIN
     EXECUTE patched;
   END LOOP;
 END $$;
--- Import rollback deletes an unchanged person that an import created. A restriction or a linked rights request does not bump the person's
--- version, so the rollback now keeps such a person too (counted as kept, like a person with consents or notes). The owner reads both tables
+-- Import rollback deletes an unchanged person that an import created, and reverts the fields an import filled on an existing person. A
+-- restriction or a linked rights request does not bump the person's version, so the rollback now leaves such a person untouched in both
+-- cases (counted as kept, like a person changed since the import). The owner reads both tables
 -- through the same tenant flag as the restriction check.
 DO $$ BEGIN
   EXECUTE format($p$CREATE POLICY crm_rights_hold_read ON public.crm_rights_requests FOR SELECT TO %I
@@ -264,14 +265,16 @@ END $$;
 REVOKE ALL ON FUNCTION public.crm_contact_rights_hold(uuid, uuid) FROM PUBLIC, harvest_app;
 DO $$
 DECLARE def text; patched text;
-  anchor constant text := 'IF EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
-  added constant text := 'IF public.crm_contact_rights_hold(p_tenant, r.contact_id)
-          OR EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
+  anchor constant text := E'      IF NOT FOUND OR v IS DISTINCT FROM r.result_version THEN kept := kept + 1; CONTINUE; END IF;\n      IF r.created THEN\n'
+    || E'        IF EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
+  added constant text := E'      IF NOT FOUND OR v IS DISTINCT FROM r.result_version THEN kept := kept + 1; CONTINUE; END IF;\n'
+    || E'      IF (r.created OR r.applied IS NOT NULL) AND public.crm_contact_rights_hold(p_tenant, r.contact_id) THEN kept := kept + 1; CONTINUE; END IF;\n'
+    || E'      IF r.created THEN\n        IF EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
 BEGIN
   def := pg_catalog.pg_get_functiondef('public.rollback_crm_import(uuid,uuid)'::regprocedure);
   patched := pg_catalog.replace(def, anchor, added);
   IF pg_catalog.strpos(def, anchor) = 0 OR pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(added) - pg_catalog.length(anchor) THEN
-    RAISE EXCEPTION 'rollback_crm_import: expected exactly one created-person keep check';
+    RAISE EXCEPTION 'rollback_crm_import: expected exactly one person version check';
   END IF;
   EXECUTE patched;
 END $$;

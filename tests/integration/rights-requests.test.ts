@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { seedPeople } from "./social-layer-fixture";
@@ -14,7 +14,7 @@ import { createDeal } from "../../src/server/crm-deals";
 import { createFieldDefinition, patchRecordFields } from "../../src/server/crm-fields";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant } from "../../src/server/tenancy";
-import { commitImport, createImport, previewImport, rollbackImport } from "../../src/server/crm-imports";
+import { commitImport, createImport, previewImport, rollbackImport, updateImport } from "../../src/server/crm-imports";
 import { listContacts } from "../../src/server/contacts";
 import { users } from "../../src/db/schema";
 import type { ConsentChannel, ConsentPurpose } from "../../src/lib/consent-purposes";
@@ -130,6 +130,11 @@ describe("rights register (policy pack §7 steps 1-7)", () => {
     expect(older.deadline.getTime()).toBeLessThan(Date.now());
     await expect(updateRightsRequest(f.db, p.owner, p.tenant, { id: older.id, version: 1, verification: "pending", outcome: null,
       extension: { reason: "complexity", deadline: new Date(older.receivedAt.getTime() + 60 * 86_400_000).toISOString() } })).rejects.toMatchObject({ status: 409 });
+    // App clock ahead of the database: the server check passes, the database refuses, and the caller still gets the same 400.
+    const now = Date.now(), ahead = vi.spyOn(Date, "now").mockReturnValue(now + 120_000);
+    try {
+      await expect(createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", receivedAt: new Date(now + 60_000).toISOString() })).rejects.toMatchObject({ status: 400, details: { reason: "received_at" } });
+    } finally { ahead.mockRestore(); }
     for (const bad of [new Date(Date.now() + 3_600_000), new Date(Date.now() - 400 * 86_400_000)]) {
       await expect(createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", receivedAt: bad.toISOString() })).rejects.toMatchObject({ status: 400, details: { reason: "received_at" } });
     }
@@ -214,12 +219,45 @@ describe("restriction (Art. 18)", () => {
     expect((await f.admin.query("select contact_id from crm_rights_requests where id=$1", [request.id])).rows[0].contact_id).toBe(requester.id);
   });
 
+  it("leaves the fields an import filled on a restricted or request-linked person when a member rolls the import back", async () => {
+    const pat = await createContact(f.db, p.owner, p.tenant, { name: "Pat Filled", phone: "+4915100000101" });
+    const sam = await createContact(f.db, p.owner, p.tenant, { name: "Sam Filled", phone: "+4915100000102" });
+    const lee = await createContact(f.db, p.owner, p.tenant, { name: "Lee Filled", phone: "+4915100000103" });
+    let created = await createImport(f.db, p.member, p.tenant, { entity: "person", clientKey: crypto.randomUUID(), fileName: "fill.csv",
+      csv: "Name,Phone,Email,Notes\nPat Filled,+4915100000101,pat-filled@example.invalid,Imported note\nSam Filled,+4915100000102,sam-filled@example.invalid,Imported note\nLee Filled,+4915100000103,lee-filled@example.invalid,Imported note" });
+    created = await updateImport(f.db, p.member, p.tenant, created.id, { onMatch: "fill", version: created.version });
+    await previewImport(f.db, p.member, p.tenant, created.id, { version: created.version });
+    let result = await commitImport(f.db, p.member, p.tenant, created.id);
+    while (result.remaining > 0) result = await commitImport(f.db, p.member, p.tenant, created.id);
+    for (const someone of [pat, sam, lee]) expect((await getContact(f.db, p.owner, p.tenant, someone.id)).notes).toBe("Imported note");
+    await setContactRestriction(f.db, p.owner, p.tenant, pat.id, { restricted: true });
+    await createRightsRequest(f.db, p.owner, p.tenant, { kind: "correction", contactId: sam.id });
+    const rolled = await rollbackImport(f.db, p.member, p.tenant, created.id);
+    // The aggregate kept count includes people kept for a rights hold.
+    expect(rolled.result).toEqual({ removed: 0, reverted: 1, kept: 2 });
+    for (const [someone, email] of [[pat, "pat-filled@example.invalid"], [sam, "sam-filled@example.invalid"]] as const) {
+      const after = await getContact(f.db, p.owner, p.tenant, someone.id);
+      expect(after.notes).toBe("Imported note");
+      expect(after.identifiers.map((item) => item.value)).toContain(email);
+    }
+    const reverted = await getContact(f.db, p.owner, p.tenant, lee.id);
+    expect(reverted.notes).toBe("");
+    expect(reverted.identifiers.map((item) => item.kind)).toEqual(["phone"]);
+  });
+
   it("stamps the restriction date with the database clock", async () => {
     const someone = await person("Stamped person", "stamped@example.invalid");
     await expect(appAs(p.owner, sql`insert into crm_contact_restrictions (tenant_id, contact_id, restricted_at)
       values (${p.tenant}::uuid, ${someone.id}::uuid, '2020-01-01T00:00:00Z') returning restricted_at`)).resolves.toMatchObject({ rowCount: 1 });
     const { rows: [row] } = await f.admin.query("select restricted_at > now() - interval '1 minute' as fresh from crm_contact_restrictions where contact_id=$1", [someone.id]);
     expect(row.fresh).toBe(true);
+    // The app role cannot claim the merge exemption by setting the merge flag itself.
+    const other = await person("Stamped flag person", "stamped-flag@example.invalid");
+    await withTenant(f.db, p.owner, p.tenant, "connect:privacy", async (tx) => {
+      await tx.execute(sql`select set_config('app.crm_rights_merge', ${p.tenant}, true)`);
+      await tx.execute(sql`insert into crm_contact_restrictions (tenant_id, contact_id, restricted_at) values (${p.tenant}::uuid, ${other.id}::uuid, '2020-01-01T00:00:00Z')`);
+    });
+    expect((await f.admin.query("select restricted_at > now() - interval '1 minute' as fresh from crm_contact_restrictions where contact_id=$1", [other.id])).rows[0].fresh).toBe(true);
   });
 
   it("follows contact erasure to the tombstone and clears the restriction audit target", async () => {
