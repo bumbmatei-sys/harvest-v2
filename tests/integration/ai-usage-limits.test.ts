@@ -199,7 +199,9 @@ describe("AI-1c usage reservations", () => {
     expect(await step()).toEqual({ code: "allowed" });
     expect(await step()).toEqual({ code: "tool_step_limit_reached" });
     await settle(admin, { ...input, status: "succeeded", actual: { inputTokens: 1, outputTokens: 1 } });
-    expect(await step()).toEqual({ code: "tool_step_limit_reached" });
+    expect(await step()).toEqual({ code: "already_settled" });
+    expect(await as(admin, ministry, (tx, tenant) => allocateAssistantToolStep(tx, { tenantId: tenant, ownerId: admin.id }, request())))
+      .toEqual({ code: "not_reserved" });
   });
 
   it("keeps reservations immutable, undeletable and owner-scoped in PostgreSQL", async () => {
@@ -240,7 +242,8 @@ describe("AI-1c usage reservations", () => {
       ministry: { month: expect.any(String), tokens: 4_000, microUsd: 36_000, limits: ASSISTANT_USAGE_POLICY.monthlyMinistry },
     });
     expect(await (await usage(admin)).json()).toEqual({
-      day: expect.any(String), person: { tokens: 2_000, microUsd: 18_000, limits: ASSISTANT_USAGE_POLICY.dailyPerson }, ministry: null,
+      day: expect.any(String), person: { tokens: 2_000, microUsd: 18_000, limits: ASSISTANT_USAGE_POLICY.dailyPerson },
+      ministry: { month: expect.any(String), tokens: 4_000, microUsd: 36_000, limits: ASSISTANT_USAGE_POLICY.monthlyMinistry },
     });
     for (const person of [member, outsider]) expect((await usage(person)).status).toBe(404);
     vi.stubEnv("HARVEST_ASSISTANT", undefined);
