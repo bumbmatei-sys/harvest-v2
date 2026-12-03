@@ -45,8 +45,9 @@ export function productionConfig(production: Settings, staging: Settings) {
   // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional. None may be a
   // placeholder, test or staging host, and a shared cookie domain must not also cover the staging app.
   const stagingHost = typeof staging.CF07_STAGING_ORIGIN === "string" ? URL.parse(staging.CF07_STAGING_ORIGIN)?.hostname : undefined;
-  const siteVars = deploySiteAddressVars(production, "CF08_PRODUCTION", origin, (host, kind) => reservedHost.test(host) ||
-    (kind === "cookie" && stagingHost !== undefined && (stagingHost === host || stagingHost.endsWith(`.${host}`))));
+  const ipHost = (host: string) => host.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  const siteVars = deploySiteAddressVars(production, "CF08_PRODUCTION", origin, (host, kind) => reservedHost.test(host) || ipHost(host) ||
+    (stagingHost !== undefined && (stagingHost === host || (kind === "cookie" && stagingHost.endsWith(`.${host}`)))));
   return {
     name, main: "app-worker.mjs", compatibility_date: "2026-11-19",
     compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
