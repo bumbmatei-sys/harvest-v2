@@ -70,6 +70,7 @@ const reviewedNotExported = {
     social_approval_settings: "updated_by",
     social_approvals: "decided_by requested_by",
     social_auto_dm_rules: "enabled_by",
+    social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
     social_inbox_items: "assignee_id",
@@ -202,8 +203,10 @@ const notYetExported = {
     ai_conversations: "owner_id",
     ai_message_parts: "owner_id",
     ai_messages: "owner_id",
+    ai_run_events: "owner_id",
     ai_runs: "owner_id",
     ai_submission_usage: "owner_id",
+    ai_usage_reservations: "owner_id",
 };
 
 // Text "_by" columns that name a worker or process, not a person.

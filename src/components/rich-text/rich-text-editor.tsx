@@ -42,7 +42,7 @@ export function RichTextEditor({ value, onChange, label, disabled = false }: { v
     if (safe) chain().extendMarkRange("link").setLink({ href: safe }).run();
     setLinkOpen(false); setHref("");
   }
-  return <div className="rounded-md border focus-within:ring-2 focus-within:ring-ring">
+  return <div data-no-section-swipe className="rounded-md border focus-within:ring-2 focus-within:ring-ring">
     <div role="toolbar" aria-label={t("toolbar")} className="flex flex-wrap items-center gap-0.5 border-b p-1">
       {tool("h2", Heading2, () => chain().toggleHeading({ level: 2 }).run())}
       {tool("h3", Heading3, () => chain().toggleHeading({ level: 3 }).run())}

@@ -112,7 +112,12 @@ jobs:
         run: |
           worker=$(jq -r .CF08_PRODUCTION_WORKER cloudflare/production.json)
           origin=$(jq -r .CF08_PRODUCTION_ORIGIN cloudflare/production.json)
-          jq -e --arg worker "$worker" --arg origin "$origin" '
+          marketing=$(jq -r '.CF08_PRODUCTION_MARKETING_ORIGIN // ""' cloudflare/production.json)
+          legacy=$(jq -r '.CF08_PRODUCTION_LEGACY_ORIGINS // ""' cloudflare/production.json)
+          cookie=$(jq -r '.CF08_PRODUCTION_AUTH_COOKIE_DOMAIN // ""' cloudflare/production.json)
+          jq -e --arg worker "$worker" --arg origin "$origin" --arg marketing "$marketing" --arg legacy "$legacy" --arg cookie "$cookie" '
+            def setting($name; $value): if ($value | gsub("^\\s+|\\s+$"; "")) == "" then (.vars | has($name) | not) else .vars[$name] == ($value | gsub("^\\s+|\\s+$"; "")) end;
+            setting("MARKETING_ORIGIN"; $marketing) and setting("LEGACY_ORIGINS"; $legacy) and setting("AUTH_COOKIE_DOMAIN"; $cookie) and
             .name == $worker and .vars.HARVEST_ENV == "production" and .vars.BETTER_AUTH_URL == $origin
             and .vars.HARVEST_PRODUCTION_ORIGIN == $origin and .workers_dev == false and .preview_urls == false
             and .no_bundle == true and (has("services") | not) and (has("alias") | not) and (has("routes") | not)

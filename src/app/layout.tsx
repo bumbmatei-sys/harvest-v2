@@ -16,16 +16,17 @@ import type { BrandTheme } from "@/lib/theme";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { Toaster } from "@/components/ui/sonner";
 import { themeStyles } from "@/lib/theme-registry";
+import { metadataBase } from "@/lib/site-address";
 import "./globals.css";
 /** Edge to edge (founder, 26 Nov): pages draw under the notch and home bar; each shell, bar and sheet keeps its content clear with env(safe-area-inset-*). */
 export const viewport: Viewport = { viewportFit: "cover" };
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
-  return { title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" } };
+  return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" } };
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
-  let brandTheme: BrandTheme = "harvest";
+  let brandTheme: BrandTheme = "original";
   const requestHeaders = await headers();
   const workspace = requestHeaders.get("x-harvest-workspace");
   if (workspace) {

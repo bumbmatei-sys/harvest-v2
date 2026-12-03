@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Building2, ChevronRight, LogOut, Settings } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
 import { PhoneDock, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
+import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -173,7 +174,7 @@ function ModeNavigation({ selected, workspace, pathname, features, announce }: {
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "harvest", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -201,6 +202,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
   const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
   const dock = phone?.dock ? phone : null;
+  const swipe = useSectionSwipe(dock?.tab ?? null, pathname);
+  const { attachSurface, enabled: swipeEnabled } = swipe;
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -259,8 +262,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <NotificationsMenu tenantId={workspace.tenantId} />}
         </div>}
       </header>
-      {dock?.tab && <PhoneSectionPills tab={dock.tab} />}
-      <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
+      {dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
+      {/* Phone section swipe: sideways drags belong to the page, up-and-down and pinch stay with the browser. */}
+      <main ref={attachSurface} id="main-content" data-section-swipe-surface={swipeEnabled ? "" : undefined} className={cn("min-h-0 flex-1 overflow-y-auto", swipeEnabled && "max-lg:touch-pan-y max-lg:touch-pinch-zoom")}>
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
@@ -274,5 +278,5 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
-  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, features, settings }}>{withEditor}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withEditor}</SettingsProvider>;
 }
