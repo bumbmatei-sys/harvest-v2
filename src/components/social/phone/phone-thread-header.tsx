@@ -65,7 +65,7 @@ export function PhoneThreadHeader({ title, meta, platform, markers, me, assignee
       </button>
       {platform && <Avatar className="overflow-visible" aria-hidden="true">
         <AvatarFallback className="text-[10px]">{initials(title)}</AvatarFallback>
-        <AvatarBadge className="bg-background ring-background group-data-[size=default]/avatar:size-4 group-data-[size=default]/avatar:[&>svg]:size-3"><PlatformLogo platform={platform} colored className="size-3" /></AvatarBadge>
+        <AvatarBadge className="-right-1 -bottom-1 bg-background ring-background group-data-[size=default]/avatar:size-4 group-data-[size=default]/avatar:[&>svg]:size-3"><PlatformLogo platform={platform} colored className="size-3" /></AvatarBadge>
       </Avatar>}
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-[13px] font-semibold" tabIndex={-1} data-testid="thread-title">{title}</h2>

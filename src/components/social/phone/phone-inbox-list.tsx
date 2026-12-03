@@ -126,7 +126,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
                 >
                   <Avatar size="lg" className="mt-0.5 size-9 overflow-visible">
                     <AvatarFallback className="text-[11px]">{initials(title)}</AvatarFallback>
-                    <AvatarBadge className="bg-background ring-background group-data-[size=lg]/avatar:size-4.5 group-data-[size=lg]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={item.account.platform} colored className="size-3.5" /></AvatarBadge>
+                    <AvatarBadge className="-right-1 -bottom-1 bg-background ring-background group-data-[size=lg]/avatar:size-4.5 group-data-[size=lg]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={item.account.platform} colored className="size-3.5" /></AvatarBadge>
                   </Avatar>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2">
