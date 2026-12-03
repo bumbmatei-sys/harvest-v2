@@ -14,7 +14,7 @@ import { harvestReportReasons } from "@/lib/community-takedown";
 
 /**
  * Report a post, reply or member to the community's hosts. The reported person never sees who reported them. With `harvest` (posts and replies) the
- * reporter may send it to Harvest staff instead (0170): a separate queue the hosts never see, with Harvest's own reasons.
+ * reporter may send it to Harvest staff instead (0171): a separate queue the hosts never see, with Harvest's own reasons.
  */
 export function ReportDialog({ slug, targetType, targetId, name, compact = false, dm, afterReport, defaultOpen = false, onClose, harvest = false }: {
   slug: string; targetType: ReportTarget; targetId: string; name: string; compact?: boolean; harvest?: boolean;

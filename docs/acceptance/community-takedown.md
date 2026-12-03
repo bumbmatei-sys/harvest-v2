@@ -5,7 +5,7 @@ takedown: a report button, staff admins hide and restore, in-app badge, reversib
 "Reports and Harvest staff takedown") and the Harvest staff role (`docs/acceptance/platform-staff-discover.md`). It is separate from the community's own
 moderation (C12a/C12b): reports to Harvest never reach the hosts' queue, and hosts cannot lift a Harvest takedown.
 
-Migration `0170_community_takedown` (re-chained after main's `0169_ai_conversation_storage` on 1 Dec, before that after `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
+Migration `0171_community_takedown` (re-chained after main's `0170_church_network_names` on 3 Dec, before that after `0169_ai_conversation_storage` and `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
 
 ## Delivered
 - **Tables** (FORCE RLS, no app or worker grant; one owner policy keyed on `app.community_takedown`):
@@ -80,6 +80,9 @@ Migration `0170_community_takedown` (re-chained after main's `0169_ai_conversati
   brings the content back; reply notices skipped while it was hidden are not sent afterwards. Known
   limits: while hidden, nobody can remove an earlier like or edit a reply under the post ("not found"); the author can still edit the hidden post
   itself and a hidden reply under a visible post.
+- **Re-chained on main at 0170 (3 Dec).** Main merged `0170_church_network_names`, so the takedown migration is now `0171_community_takedown`.
+  That migration also patches `blog_scope_clear`, `account_self_reset` and `community_definer_reset` on their live definitions (adding its stats
+  flag); the takedown anchors still match exactly once after it, checked on a local database that applies and replays every migration.
 - **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card
   (`resolve_connect_landing_community`, 0153) leave out a paused community. Forum post details (`community_forum_read_details`, 0152) are returned for
   a hidden post only to its author and the hosts. Points (0148): `community_point_activity` counts no hidden post or reply, nor replies under a hidden

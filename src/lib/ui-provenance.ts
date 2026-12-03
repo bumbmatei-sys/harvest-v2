@@ -432,6 +432,10 @@ export const kitApprovals = [
   { feature: "Product and course landing page", approvedOn: "2026-11-27", approvedBy: "founder",
     items: ["hero12", "pricing17", "feature13", "customer-reviews5", "testimonial11", "feature9", "faq7", "cta2"],
     note: "Founder rule 27 Nov 2026: start from the real kit code. Each item has a kitProvenance row. Long sales text reuses the native blog renderer (RichTextView format doc) and the editor's block editor (DocEditorSurface); the footer is the shared PublicFrame footer row. Discover items of the same approval are in the Discover redesign PR (338)." },
+  { feature: "Studio Admin audit fixes", approvedOn: "2026-12-01", approvedBy: "founder",
+    items: ["dashboard-shell8", "empty-state15", "accordion1", "switch-card1", "rich-text-editor1", "list-block8", "onboarding-screen9", "form-layout19", "theme-switcher2", "rich-text-editor12",
+      "dashboards-block9", "kpi-card1", "stat-card1", "chart9", "chart26", "todo-app6", "list-block28", "dashboards-block5", "dashboards-block19", "stat-card12", "stat-card17", "kpi-card4", "chart7", "list-block22", "list-block24"],
+    note: "Founder approved the whole list on 1 Dec 2026 (\"I approve the list\"). The small-fixes PR reuses dashboard-shell8, empty-state15 and switch-card1 (already adopted) and uses rich-text-editor1 (free) as a layout reference only for the editor toolbar (grouped controls that wrap; below 1024px the everyday group plus a More menu). No kit code copied, so no file carries the Derived from header; the toolbar keeps its admin-dashboard header. accordion1 was not used: the Office privacy notice stays fully on screen because its acceptance record requires the notice before the provider choice. The Home, campaign and communities rows are paid items, built once the registry key reaches the build session." },
 ] as const;
 
 /**

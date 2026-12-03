@@ -29,7 +29,7 @@ import { getLanding, resolvePublishedLanding, writeLanding } from "../../src/ser
 import { readCommunityPoints, writeCommunityPoints } from "../../src/server/community-points";
 import type { LandingDefinition } from "../../src/lib/connect-landing";
 
-// Harvest staff takedown for communities, posts and replies (0170): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
+// Harvest staff takedown for communities, posts and replies (0171): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
 // restore, audit and ministry isolation. The migrations run as a non-bypass owner, so every owner policy is exercised as in production.
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let a: string, b: string, clubA: string, clubB: string, generalA: string, generalB: string;

@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { MessagesSquare } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -21,7 +20,7 @@ export default async function CommunitiesPage({ params }: { params: Promise<{ te
   const communities = await listCommunities(getDb(), session.user.id, tenantId), manage = can(workspace.role, "communities:manage");
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><MessagesSquare className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+      <div><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
       {manage && <CreateCommunityDialog tenantId={tenantId} />}
     </div>
     <CommunitiesTable tenantId={tenantId} manage={manage} communities={communities.map(({ id, name, status, visibility }) => ({ id, name, status, visibility }))} />

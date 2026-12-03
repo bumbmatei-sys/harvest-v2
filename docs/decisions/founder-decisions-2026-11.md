@@ -233,3 +233,8 @@ Source: a line-by-line walkthrough of the policy pack checklist in the coordinat
 ## Ads consent wording (27 November 2026)
 
 The founder approved items 1 to 5 under “Draft wording” in the CRM leads, audiences and conversions acceptance record. The approval covers the lead form, newsletter and follow-up questions, advertising notice and withdrawal confirmation. Audience uploads remain hard-disabled pending separate activation approval. [Approved wording](../acceptance/ads-server.md#crm-leads-audiences-and-conversions-migration-0104-decisions-limits-and-draft-wording)
+
+## Church network link requests (founder, 1 Dec)
+- **A ministry asked to link sees the requesting ministry's public name** (founder approved a yes-or-no question in the coordinating session, 1 Dec). Reason: an owner can't judge a request from an id, and accepting lets the other ministry read the outreach campaign count.
+- **Engineering implementation (not a founder decision):** the name is the requester's published ministry-profile name (`name` field with public visibility); nothing else from the profile is shared. A ministry without a published public name can't send a link request, and a request whose sender no longer has one can't be accepted. The link list shows each side the other ministry's public name, or nothing when it has none. Migration 0170, `docs/acceptance/church-network-server.md`.
+- **Still open:** church directory listing rules (who verifies and with what evidence, re-verification after changes, Discover suspension, churches only or every audience), and the other church network questions in the acceptance record.
