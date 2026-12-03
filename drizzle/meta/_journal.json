@@ -1212,6 +1212,13 @@
       "when": 1796321385852,
       "tag": "0175_crm_inactivity_review",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796323727680,
+      "tag": "0176_rights_restriction",
+      "breakpoints": true
     }
   ]
 }

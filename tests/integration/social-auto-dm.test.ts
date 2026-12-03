@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createContact, recordConsent } from "../../src/server/contacts";
+import { setContactRestriction } from "../../src/server/crm-restrictions";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
 import { drainJobs } from "../../src/server/jobs/service";
 import { autoDmActivity, changeAutoDmRule, createAutoDmRule, listAutoDmRules, previewAutoDmRule } from "../../src/server/social/auto-dm";
@@ -146,6 +147,26 @@ it("cancels a leased promotional send when an existing consent purpose is withdr
   try { await run(); } finally { eligibility.mockRestore(); }
   expect(provider.sent).toHaveLength(before);
   expect((await report(r.id)).counts).toEqual(expect.arrayContaining([expect.objectContaining({state:"cancelled",reason:"suppressed",count:1})]));
+});
+
+it("sends no Auto-DM, service or promotional, to a restricted person (Art. 18), and sends again once lifted", async () => {
+  const service = await enable(draft("restricted-service")), promo = await enable(draft("restricted-promo", { purpose: "marketing" }));
+  const person = await createContact(f.db, p.owner, p.tenant, { name: "Fixture restricted subject" });
+  await recordConsent(f.db, p.owner, p.tenant, person.id, { purpose: "marketing", noticeVersion: "notice-v1", source: "Fixture", evidence: "Fixture explicit decision", channel: "social", status: "granted" });
+  const linked = async () => { const ref = randomUUID();
+    await f.admin.query("insert into social_inbox_items(tenant_id,connection_id,kind,provider_ref,contact_id) values ($1,$2,'dm',$3,$4)", [p.tenant, c, ref, person.id]); return ref; };
+  await setContactRestriction(f.db, p.owner, p.tenant, person.id, { restricted: true });
+  const before = provider.sent.length;
+  await inbound("restricted-service", randomUUID(), await linked());
+  await inbound("restricted-promo", randomUUID(), await linked());
+  await run();
+  expect(provider.sent).toHaveLength(before);
+  for (const rule of [service, promo]) expect((await report(rule.id)).counts).toEqual(expect.arrayContaining([expect.objectContaining({ reason: "suppressed", count: 1 })]));
+  await setContactRestriction(f.db, p.owner, p.tenant, person.id, { restricted: false });
+  await inbound("restricted-service", randomUUID(), await linked());
+  await inbound("restricted-promo", randomUUID(), await linked());
+  await run();
+  expect(provider.sent.length).toBe(before + 2);
 });
 
 it("refuses the extended human-agent window even when the provider marks a reply eligible", async () => {

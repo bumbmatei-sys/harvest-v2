@@ -54,8 +54,8 @@ it("records rights changes and prunes only expired rows through worker capabilit
   }
   const request = await createRightsRequest(f.db, p.owner, p.tenant, { kind: "access" });
   expect(request).toMatchObject({ verification: "pending", outcome: null, version: 1 });
-  expect(() => updateRightsRequest(f.db, p.admin, p.tenant, { id: request.id, version: 1, verification: "pending", deadline: request.deadline.toISOString(), outcome: "fulfilled" })).toThrow();
-  const patch = { id: request.id, version: 1, verification: "verified", deadline: request.deadline.toISOString(), outcome: "fulfilled" };
+  await expect(updateRightsRequest(f.db, p.admin, p.tenant, { id: request.id, version: 1, verification: "pending", outcome: "fulfilled" })).rejects.toThrow();
+  const patch = { id: request.id, version: 1, verification: "verified", outcome: "fulfilled" };
   expect(await updateRightsRequest(f.db, p.admin, p.tenant, patch)).toMatchObject({ version: 2, verification: "verified", outcome: "fulfilled" });
   await expect(updateRightsRequest(f.db, p.admin, p.tenant, patch)).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select action from audit_logs where target_id=$1 order by created_at", [request.id])).rows.map(row => row.action))

@@ -859,7 +859,10 @@
     "blogSlugInvalid": "Use lower-case letters, numbers or single hyphens.",
     "blogPictureUnavailable": "That picture is not available. Choose a ready picture from Files.",
     "blogScheduleRange": "Choose a time within the coming year.",
-    "blogNotReady": "Add a title, an address and some text before publishing."
+    "blogNotReady": "Add a title, an address and some text before publishing.",
+    "rightsExtensionNotAllowed": "The deadline can be extended once, with a reason, before the first deadline and to no more than three months after receipt.",
+    "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
+    "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"

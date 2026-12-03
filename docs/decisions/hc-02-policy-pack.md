@@ -150,7 +150,7 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 | Community posts, replies and channel messages after leaving or account deletion; DMs after leaving | Kept, shown as "Former member" (DMs are deleted on account deletion) | Founder, 27 Nov (G2) | §11 |
 | Prayer requests | 30 days after closed, at most 90 days after submission; prayer wall 180 days | Founder, 27 Nov (G7) | §12, not built |
 | Audit log rows | 12 months | Founder, 27 Nov; gift, payment and consent audit rows kept 10 years, founder, 28 Nov (`docs/acceptance/retention-jobs.md`) | `drizzle/0160_retention_jobs.sql` (`audit_logs`, also the platform staff audit); not scheduled |
-| Rights-request register | 3 years after the request closes | Founder, 27 Nov | Not built |
+| Rights-request register | 3 years after the request closes | Founder, 27 Nov | Built, not active (register and 3-year purge job: `0159`; types, extension and refusal codes, person link: `0176`) |
 | Retention run log | 90 days | Engineering default | `drizzle/0043_connect_retention.sql` |
 
 **Art. 9.** Special-category data gets the shortest workable periods (Connect pending, prayer).
@@ -209,10 +209,10 @@ The ministry, as controller, answers requests from its people. Harvest, as proce
 | Right | Article | How it works in Harvest |
 | --- | --- | --- |
 | Be informed | 13, 14 | Notice on every form, sign-up and community join |
-| Access and copy | 15, 20 | Self-serve "Download my data" on the profile page (founder, 27 Nov; `docs/acceptance/your-data.md`, not active in production until launch). Staff-assisted access has no export workflow yet; never use a broad CRM export as an answer |
+| Access and copy | 15, 20 | Self-serve "Download my data" on the profile page (founder, 27 Nov; `docs/acceptance/your-data.md`, not active in production until launch). Staff-assisted access and portability: one-person export through a verified access or portability request (built, not active; `docs/acceptance/rights-requests.md`); never use a broad CRM export as an answer |
 | Correct | 16 | Profile and CRM edit |
 | Erase | 17 | Self-serve account deletion (`/account/delete`, `docs/acceptance/your-data.md`); Connect response and contact erasure (built) |
-| Restrict | 18 | Staff mark the contact; no automated sending (needs a field; not built) |
+| Restrict | 18 | Staff mark the contact; no automated sending (built, not active: owner/admin mark; the shared send-time check and the newsletter, automation, Auto-DM and follow-up paths refuse a restricted person: `docs/acceptance/rights-requests.md`) |
 | Object | 21 | Withdrawal of a purpose; newsletter unsubscribe (RFC 8058, built) |
 | Withdraw consent | 7(3) | Per purpose, as easy as giving it (built for Connect and newsletter) |
 
@@ -236,7 +236,7 @@ The ministry, as controller, answers requests from its people. Harvest, as proce
 From the [gate register](hc-02-activation-gates.md#activation-prerequisites-outside-the-five-decisions):
 - **CRM contact visibility.** Every ministry role can read every contact and consent row. Policy: viewers and members without CRM access see no contacts; consent evidence text is owner/admin only. Not built.
 - **Audit retention and denial logging.** Policy: 12 months for audit rows; log denied attempts with route and reason code only. Not built. *Status (Dec 2026): audit retention is built (`drizzle/0160_retention_jobs.sql`) but not scheduled; this note does not change the denial-logging status.*
-- **Rights-request register.** Not built.
+- **Rights-request register.** Built, not active: owner/admin register with request types, deadline extension and refusal codes, person link, restriction mark and one-person access export (`docs/acceptance/rights-requests.md`).
 
 ## 10. International transfers
 
