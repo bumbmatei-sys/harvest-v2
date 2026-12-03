@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { message } from "../../i18n/messages";
@@ -72,6 +73,11 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson }: {
       const summary = await previewCrmAction({ db, userId: session.userId, workspaceId: input.workspaceId }, proposal);
       if (!timingSafeEqual(Buffer.from(signature, "hex"), sign(step.kind, id, deadline, session, summary))) throw invalid();
       if (Date.now() >= deadline) throw expired();
+      // The ledger and its expiry trigger use the database clock. Check it too, so a slower app clock
+      // near the deadline gets the same expired answer instead of a failed ledger insert.
+      const { rows: [clock] } = await db.execute<{ expired: boolean }>(
+        sql`select statement_timestamp() >= ${new Date(deadline).toISOString()}::timestamptz as expired`);
+      if (clock?.expired !== false) throw expired();
       return run({ db, session, proposal, id, deadline, summary });
     }, { isolationLevel: "serializable" });
   }

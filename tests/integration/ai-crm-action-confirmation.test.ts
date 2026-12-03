@@ -99,6 +99,17 @@ it("expires the challenge without leaving temporary database state", async () =>
   expect((await fixture.admin.query("select id from ai_tool_approvals where id=$1", [challenge.split(".")[0]])).rowCount).toBe(0);
 });
 
+it("uses the database clock for the deadline when the app clock runs slow", async () => {
+  const input = action("Synthetic slow clock task");
+  const realNow = Date.now();
+  // The app clock is two minutes and a second behind, so the signed deadline has already passed on the database clock.
+  const slow = vi.spyOn(Date, "now").mockReturnValue(realNow - 121_000);
+  const { challenge } = await confirmations.review(input);
+  await expect(confirmations.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
+  slow.mockRestore();
+  expect((await fixture.admin.query("select id from ai_tool_approvals where id=$1", [challenge.split(".")[0]])).rowCount).toBe(0);
+});
+
 it("rechecks changed labels, stale versions and role downgrades", async () => {
   const person = await createContact(fixture.db, owner, workspaceId, { name: "Synthetic person" });
   const deal = await createDeal(fixture.db, owner, workspaceId, { name: "Synthetic deal", contactId: person.id });
