@@ -2,6 +2,7 @@
 "use client";
 
 import {
+  ArrowLeftIcon,
   CheckCheckIcon,
   MailIcon,
   MailOpenIcon,
@@ -12,10 +13,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar";
-import { memberInitials } from "@/lib/community-members";
-import { ChatHeader } from "@/components/communities/chat/chat-header";
-import { Button } from "@/components/ui/button";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,61 +24,41 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PlatformLogo } from "@/components/social/platform-logo";
 import type { SocialPlatform } from "@/lib/social/platforms";
 
 export type ThreadMarkers = { read: boolean; starred: boolean; done: boolean; assigneeId: string | null };
 
 /**
- * The full-screen thread's header on phones: the community chat header (ChatHeader: a plain ghost back arrow, initials, name) with the network badge on the avatar and one
- * More menu holding the desktop's read, star, done and assign actions (the menu shows the current state). "Platform · account · kind" and the markers
- * are for screen readers only.
+ * The full-screen thread's top bar on phones, as the founder's prototype (harvest-mobile publish.js, conversation view): the round back button on the
+ * left, the person's name small in the middle, and one More menu on the right with the desktop's read, done, star and assign actions (it shows the
+ * current state). "Network · account · kind" and the markers are for screen readers only.
  */
-export function PhoneThreadHeader({ title, meta, platform, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign }: {
-  title: string; meta: string; platform: SocialPlatform | null; markers: ThreadMarkers | null; me: string; assignees: readonly { id: string; name: string }[]; busy: boolean;
+export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign }: {
+  title: string; meta: string; platform?: SocialPlatform | null; markers: ThreadMarkers | null; me: string; assignees: readonly { id: string; name: string }[]; busy: boolean;
   assignedLabel?: string; onBack: () => void; onRead?: () => void; onStar?: () => void; onDone?: () => void; onAssign?: (id: string | null) => void;
 }) {
   const t = useTranslations("SocialInbox");
   return (
-    <div className="shrink-0 pt-[env(safe-area-inset-top)]" data-testid="phone-thread-header">
-    <ChatHeader
-      person={title}
-      backLabel={t("thread.back")}
-      backClassName="lg:hidden"
-      backVariant="ghost"
-      onBack={onBack}
-      titleTestId="thread-title"
-      avatar={<Avatar className="size-10 shrink-0 overflow-visible" aria-hidden="true">
-        <AvatarFallback>{memberInitials(title)}</AvatarFallback>
-        {platform && <AvatarBadge className="-right-1 -bottom-1 bg-background ring-background group-data-[size=default]/avatar:size-5 group-data-[size=default]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={platform} colored className="size-3.5" /></AvatarBadge>}
-      </Avatar>}
-    >
+    <div className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2" data-testid="phone-thread-header">
+      <PhoneRoundButton label={t("thread.back")} onClick={onBack}><ArrowLeftIcon aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+      <h2 className="min-w-0 truncate text-center text-[15px] font-medium" data-testid="thread-title">{title}</h2>
       <p className="sr-only" data-testid="thread-meta">{[meta, markers?.done ? t("row.done") : null, markers?.assigneeId ? assignedLabel : null].filter(Boolean).join(" · ")}</p>
       {markers && <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11 rounded-full"
-            aria-label={t("actions.label")}
-            disabled={busy}
-            data-testid="thread-actions"
-          >
-            <MoreHorizontalIcon />
-          </Button>
+          <PhoneRoundButton label={t("actions.label")} disabled={busy} data-testid="thread-actions"><MoreHorizontalIcon aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuItem className="min-h-11" onSelect={onRead}>
             {markers.read ? <MailIcon /> : <MailOpenIcon />}
             {markers.read ? t("actions.markUnread") : t("actions.markRead")}
           </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11" onSelect={onStar}>
-            <StarIcon className={markers.starred ? "fill-current" : undefined} />
-            {markers.starred ? t("actions.unstar") : t("actions.star")}
-          </DropdownMenuItem>
           <DropdownMenuItem className="min-h-11" onSelect={onDone}>
             {markers.done ? <RotateCwIcon /> : <CheckCheckIcon />}
             {markers.done ? t("actions.reopen") : t("actions.done")}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={onStar}>
+            <StarIcon className={markers.starred ? "fill-current" : undefined} />
+            {markers.starred ? t("actions.unstar") : t("actions.star")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="flex items-center gap-2"><UserRoundIcon className="size-4" aria-hidden="true" />{t("actions.assign")}</DropdownMenuLabel>
@@ -95,7 +73,6 @@ export function PhoneThreadHeader({ title, meta, platform, markers, me, assignee
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>}
-    </ChatHeader>
     </div>
   );
 }

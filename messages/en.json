@@ -5248,6 +5248,18 @@
       "mention": "Mention",
       "story": "Story reply"
     },
+    "channels": {
+      "label": "Channels",
+      "all": "All channels"
+    },
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "unread": "Unread",
+      "unassigned": "Unassigned",
+      "done": "Resolved"
+    },
+    "notes": "Notes",
     "type": {
       "label": "Type",
       "all": "All types",
@@ -5268,6 +5280,7 @@
       "all": "All",
       "unread": "Unread",
       "assigned": "Assigned to me",
+      "unassigned": "Unassigned",
       "open": "Needs reply",
       "done": "Done",
       "starred": "Starred",
@@ -11411,11 +11424,7 @@
       "more": "More figures"
     },
     "inbox": {
-      "title": "Social inbox",
-      "channels": "Channels",
-      "allChannels": "All channels",
-      "searchChannels": "Search channels",
-      "noChannels": "No matching channels"
+      "title": "Social inbox"
     }
   }
 }

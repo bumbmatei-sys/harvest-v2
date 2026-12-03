@@ -15,9 +15,8 @@ import { InboxFilters, type SidebarView } from "@/components/social/inbox/inbox-
 import { InboxList, type ListView } from "@/components/social/inbox/inbox-list";
 import { InboxSettings } from "@/components/social/inbox/inbox-settings";
 import { InboxThread } from "@/components/social/inbox/inbox-thread";
-import { createPortal } from "react-dom";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { PhoneInboxList } from "@/components/social/phone/phone-inbox-list";
+import { PhoneInboxList, PhoneNoteSearch } from "@/components/social/phone/phone-inbox-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
@@ -136,18 +135,18 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   if (view === "settings") return <div className="space-y-4">{header}<InboxSettings tenantId={tenantId} api={api} accounts={accounts} loading={sidebar.status === "loading"} failed={sidebar.status === "error"} onRetry={() => void loadSidebar()} /></div>;
 
   const hint = list.items.find((item) => item.id === selected);
-  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile} />;
+  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile}
+    search={mobile ? <PhoneNoteSearch key={search} search={search} onSearch={(value) => { changeSearch(value); setPaneOpen(false); }} /> : undefined} />;
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
-    {hosted && slot && createPortal(filterPane, slot)}
-    <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accounts={accounts} accountCount={accountCount}
-      onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} /></div>
-    {!hosted && <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
+    <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
+      onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
+    <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
         <SheetHeader><SheetTitle className="text-[17px]">{t("filters")}</SheetTitle><SheetDescription className="sr-only">{t("filtersDescription")}</SheetDescription></SheetHeader>
         {filterPane}
       </SheetContent>
-    </Sheet>}
+    </Sheet>
     {selected && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">
       <InboxThread key={selected} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
     </section>}

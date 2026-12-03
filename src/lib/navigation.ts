@@ -323,7 +323,7 @@ export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section:
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
  * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor
- * and create pages keep their own bottom bars; entries that take over the sidebar (Mail, Inbox) never show it either.
+ * and create pages keep their own bottom bars; Mail, which takes over the sidebar, never shows it (the social Inbox does, as in the prototype).
  */
 export function resolvePhoneNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
   const visible = entries.filter((entry) => visibleTo(entry, role, audience, features));
@@ -343,5 +343,6 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const section = tab?.sections.find((item) => item.active) ?? null;
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
-  return { tabs, tab, section, create, dock: current !== undefined && !current.exitTo && tab !== null };
+  // The social Inbox keeps the dock on phones (founder's prototype: the page pills with Inbox active); its desktop sidebar takeover does not apply there.
+  return { tabs, tab, section, create, dock: current !== undefined && (!current.exitTo || current.id === "inbox") && tab !== null };
 }

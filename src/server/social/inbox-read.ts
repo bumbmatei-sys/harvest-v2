@@ -15,7 +15,7 @@ import { SocialProviderError } from "./port";
 import { publishConflict, unavailable } from "./publish-access";
 import { defaultSocialDeps, type SocialDeps } from "./registry";
 
-const folders = ["all", "unread", "assigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
+const folders = ["all", "unread", "assigned", "unassigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
 type Folder = typeof folders[number];
 const filterInput = z.object({
   account: z.uuid().optional(), platform: z.enum(socialPlatforms).optional(), kind: z.enum(inboxKinds).optional(),
@@ -106,6 +106,7 @@ function matchesFolder(folder: Folder, row: ReturnType<typeof publicItem>, user:
   switch (folder) {
     case "unread": return !row.readInHarvest;
     case "assigned": return row.assigneeId === user;
+    case "unassigned": return row.assigneeId === null;
     case "open": return row.status === "open";
     case "done": return row.status === "done";
     case "starred": return row.starred;
@@ -296,6 +297,7 @@ export async function inboxSidebar(db: Database, user: string, workspace: string
       select i.connection_id, count(*)::int as "all",
         (count(*) filter (where r.reader_id is null or i.activity_at > r.read_through))::int as unread,
         (count(*) filter (where i.assignee_id = ${user}))::int as assigned,
+        (count(*) filter (where i.assignee_id is null))::int as unassigned,
         (count(*) filter (where i.status = 'open'))::int as open,
         (count(*) filter (where i.status = 'done'))::int as done,
         (count(*) filter (where i.starred))::int as starred,
@@ -352,6 +354,7 @@ export async function searchInboxMetadata(db: Database, user: string, workspace:
       eq(row.tenantId, tenant), inArray(row.connectionId, accounts.map(account => account.id)), kind, status,
       after ? gt(row.id, after) : undefined, filters.assignee ? eq(row.assigneeId, filters.assignee) : undefined,
       filters.folder === "assigned" ? eq(row.assigneeId, user) : undefined,
+      filters.folder === "unassigned" ? isNull(row.assigneeId) : undefined,
       filters.folder === "starred" ? eq(row.starred, true) : undefined,
       filters.folder === "unread" ? or(isNull(read.readerId), gt(row.activityAt, read.readThrough)) : undefined,
       filters.snoozed === true ? gt(row.snoozedUntil, now) : filters.snoozed === false ? or(isNull(row.snoozedUntil), lte(row.snoozedUntil, now)) : undefined,
