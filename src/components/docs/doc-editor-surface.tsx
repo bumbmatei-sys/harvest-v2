@@ -83,7 +83,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>
         {header}
-        <div className={cn("relative mt-6 ps-0 sm:ps-10", focusBlock && "docs-focus-block")}>
+        <div data-no-section-swipe className={cn("relative mt-6 ps-0 sm:ps-10", focusBlock && "docs-focus-block")}>
           {editor && !readOnly && <BlockHandles editor={editor} />}
           <EditorContent editor={editor} />
         </div>

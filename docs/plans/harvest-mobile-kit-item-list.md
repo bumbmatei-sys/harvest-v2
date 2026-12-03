@@ -72,6 +72,7 @@ Appearance (12 themes, Day, Night, System) needs no kit item: they are colour to
 
 - **Rows 1 to 8 (phone menu) approved by the founder on 1 Dec 2026** ("Yes I do", in reply to "Do you approve rows 1 to 8?"). Approving row 3 chooses the prototype's bottom tabs for the phone menu.
 - Rows 9 to 21: not yet approved; each is confirmed with previews in its area's own PR.
+- Phone section swipe (3 Dec 2026, stacked on PR 375): interaction only on the approved row 1 pills (`tabs7`), no new kit item; see the "Phone section swipe" note in `docs/ui-sources.md`.
 
 ## Open decisions for the founder
 

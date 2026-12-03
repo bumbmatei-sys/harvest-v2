@@ -105,10 +105,10 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(page.getByRole("button", { name: "New article" })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`${root}/blog$`));
 
-  // A viewer creates nothing, so the + button is absent and no Campaign or Product kind is offered.
+  // A viewer creates nothing (viewers have no People page since #345, so this uses Organizations), so the + button is absent and no Campaign or Product kind is offered.
   const viewer = await addMember(page, browser, "viewer", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
   await viewer.context.addCookies([phoneMenu]);
-  await viewer.page.goto(`${root}/crm/people`);
+  await viewer.page.goto(`${root}/crm/companies`);
   await expect(viewer.page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);
   await expect(viewer.page.getByRole("link", { name: "Campaign" })).toHaveCount(0);

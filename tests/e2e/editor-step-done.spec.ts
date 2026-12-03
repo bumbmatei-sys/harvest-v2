@@ -41,7 +41,8 @@ test("a finished step gets a green check in the step list, in both colour scheme
     await title.fill("Easter service");
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await expect(done.locator("svg")).toBeVisible();
-    if (prefix === "after") await expect(done).toHaveCSS("color", rgb(scheme === "light" ? "#18793b" : "#6fd69a"));
+    // The done mark follows the --success token; these are the default theme's (Original) values since the 3 Dec theme change.
+    if (prefix === "after") await expect(done).toHaveCSS("color", rgb(scheme === "light" ? "#1d5734" : "#9bd7b1"));
     await audit(page, scheme, 1280, 900);
     await audit(page, scheme, 360, 800);
     await page.setViewportSize({ width: 1280, height: 900 });

@@ -48,7 +48,7 @@ function Viewer({ fileIds, start, src }: { fileIds: string[]; start: number; src
     return () => window.removeEventListener("keydown", onKey);
   }, [api]);
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div ref={viewport} className="min-h-0 flex-1 overflow-hidden" data-bio-gallery-track>
+    <div ref={viewport} className="min-h-0 flex-1 overflow-hidden" data-bio-gallery-track data-no-section-swipe>
       <div className="flex h-full">{fileIds.map((id, position) => { const url = src(id); return <div key={id} className="flex min-w-0 shrink-0 grow-0 basis-full items-center justify-center p-4"
         role="group" aria-roledescription="slide" aria-label={t("galleryPosition", { position: position + 1, count: fileIds.length })} aria-hidden={position !== index || undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable */}
