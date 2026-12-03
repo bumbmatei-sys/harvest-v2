@@ -23,6 +23,15 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(ids("owner", [])).not.toContain("planner");
     expect(phone("owner", undefined, []).tabs.map((tab) => tab.id)).not.toContain("publish");
   });
+  it("labels and groups each tab's top pills like the prototype, with Discover a page under Social", () => {
+    const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
+    const pills = Object.fromEntries(phone("owner").tabs.map((tab) => [tab.id, tab.sections.map((section) => shellLabels[section.label])]));
+    expect(pills).toEqual({ home: ["Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
+    const social = phone("owner", `${root}/discover/manage`);
+    expect([social.tab?.id, social.section?.id]).toEqual(["publish", "social"]);
+    expect(social.section?.items.map((item) => item.id).at(-1)).toBe("discover");
+    expect(phone("owner", `${root}/communities`).section?.id).toBe("selling");
+  });
   it("marks the tab, section and page of the current route", () => {
     const nav = phone("owner", `${root}/crm/companies`);
     expect([nav.tab?.id, nav.section?.id]).toEqual(["people", "crm"]);

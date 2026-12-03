@@ -39,6 +39,12 @@
   --color-sidebar-border: var(--sidebar-border); --color-sidebar-ring: var(--sidebar-ring);
   --color-success: var(--category-green-ink); --color-success-tint: var(--category-green-tint); --color-step-done: var(--success);
   --color-warning: var(--category-amber-ink); --color-warning-tint: var(--category-amber-tint);
+  /* Section accents (theme-registry SECTION_ACCENTS): icon ink and soft fills for section and page pills, the create menu and the hold menu. */
+  --color-accent-sage: var(--accent-sage); --color-accent-sage-soft: var(--accent-sage-soft);
+  --color-accent-blue: var(--accent-blue); --color-accent-blue-soft: var(--accent-blue-soft);
+  --color-accent-violet: var(--accent-violet); --color-accent-violet-soft: var(--accent-violet-soft);
+  --color-accent-sand: var(--accent-sand); --color-accent-sand-soft: var(--accent-sand-soft);
+  --color-accent-rose: var(--accent-rose); --color-accent-rose-soft: var(--accent-rose-soft);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
 }
 /* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
