@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { PhoneTab } from "@/lib/navigation";
+import { sectionAccent, sectionAccentClasses, type PhoneTab } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import type { SectionSwipe } from "./section-swipe";
 
@@ -26,7 +26,7 @@ export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: Secti
           className="group flex h-11 w-full items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span data-section-pill={index} className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
             section.active ? "bg-background text-foreground shadow-sm group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-muted-foreground group-hover:text-foreground")}>
-            {section.icon && <section.icon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />}{t(section.label)}
+            {section.icon && <section.icon aria-hidden="true" className={cn("size-3.5 shrink-0", sectionAccentClasses[sectionAccent(index)].icon)} />}{t(section.label)}
           </span>
         </Link>
       </li>)}

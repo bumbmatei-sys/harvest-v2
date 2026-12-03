@@ -7,8 +7,8 @@ import type { Accent } from "@/lib/theme-registry";
 type Mark = { icon: LucideIcon; accent: Accent };
 
 /**
- * Each department's chip on the Teams step: its own icon on a neutral tile, in the palette's primary accent (Harvest: gold); money-related items use
- * the second supporting tone. Decorative; the name is always beside it.
+ * Each department's chip on the Teams step: its own icon on a neutral tile, in the palette's primary accent (sage); money-related items use
+ * the second supporting tone (blue). Both are section accents (one accent set, founder 3 Dec 2026). Decorative; the name is always beside it.
  */
 export const departmentMarks: Record<DepartmentKey, Mark> = {
   campaign_leadership: { icon: Compass, accent: "primary" },

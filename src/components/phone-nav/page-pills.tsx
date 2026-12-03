@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { PhoneSection } from "@/lib/navigation";
+import { sectionAccent, sectionAccentClasses, type PhoneSection } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 const fade = 24;
@@ -28,13 +28,13 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
   const mask = `linear-gradient(to right, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
   return <nav aria-label={t("phonePages")} className="min-w-0 flex-1 rounded-full border bg-card/95 px-1 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/80">
     <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {section.items.map(({ id, href, label, icon: Icon, active }) => <li key={id} className="shrink-0">
+      {section.items.map(({ id, href, label, icon: Icon, active }, index) => <li key={id} className="shrink-0">
         <Link href={href} aria-current={active ? "page" : undefined}
           className="group inline-flex h-11 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {/* Compact 34px pill like the prototype; the link itself stays a 44px tap area. */}
           <span className={cn("inline-flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors",
             active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground group-hover:bg-muted group-hover:text-foreground")}>
-            <Icon aria-hidden="true" className="size-3.5" />{t(label)}
+            <Icon aria-hidden="true" className={cn("size-3.5", sectionAccentClasses[sectionAccent(index)].icon)} />{t(label)}
           </span>
         </Link>
       </li>)}

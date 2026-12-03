@@ -336,3 +336,19 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
   return { tabs, tab, section, create, dock: current !== undefined && !current.exitTo && tab !== null };
 }
+
+/** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */
+export const SECTION_ACCENT_CYCLE = ["sage", "blue", "violet", "sand"] as const;
+export type SectionAccentName = typeof SECTION_ACCENT_CYCLE[number];
+/** Literal class names (so Tailwind generates them) for an accent's icon ink and soft fill. Text keeps the normal text colour. */
+export const sectionAccentClasses: Record<SectionAccentName, { icon: string; soft: string }> = {
+  sage: { icon: "text-accent-sage", soft: "bg-accent-sage-soft" },
+  blue: { icon: "text-accent-blue", soft: "bg-accent-blue-soft" },
+  violet: { icon: "text-accent-violet", soft: "bg-accent-violet-soft" },
+  sand: { icon: "text-accent-sand", soft: "bg-accent-sand-soft" },
+};
+/** The accent for the item at `index` (0-based) in a row of section pills, page pills, create-menu kinds or hold-menu rows. */
+export function sectionAccent(index: number): SectionAccentName {
+  const length = SECTION_ACCENT_CYCLE.length;
+  return SECTION_ACCENT_CYCLE[((Math.trunc(index) % length) + length) % length];
+}
