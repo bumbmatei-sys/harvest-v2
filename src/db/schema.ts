@@ -2959,6 +2959,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
+  // CRM inactivity review (0175): a conversation linked to a person is activity for them.
+  index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("social_inbox_item_shape", sql`${t.kind} in ('dm','comment','mention','story') and ${t.status} in ('open','done') and length(${t.providerRef}) between 1 and 200 and ${t.version} > 0`),
 ]);
 export const socialInboxReads = pgTable("social_inbox_reads", {
@@ -4213,6 +4215,8 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   unique("fundraising_pledges_campaign_key").on(t.tenantId, t.id, t.fundraisingId),
   uniqueIndex("fundraising_pledges_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("fundraising_pledges_campaign_idx").on(t.tenantId, t.fundraisingId, t.createdAt, t.id),
+  // CRM inactivity review (0175): a pledge is activity for its person.
+  index("fundraising_pledges_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   check("fundraising_pledge_amount", sql`${t.amountCents} between 1 and 1000000000000`),
@@ -4719,6 +4723,8 @@ export const volunteers = pgTable("volunteers", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  // CRM inactivity review (0175): a volunteer role is activity for its person.
+  index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
   check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
 ]);
@@ -4850,13 +4856,17 @@ export const retentionRuleRuns = pgTable("retention_rule_runs", {
   check("retention_rule_runs_error_code_check", sql`${t.errorCode} in ('row_failed','batch_limit','database_error')`),
 ]);
 
+// One row per live CRM contact (founder decision 1 Dec 2026): `verified_at` is the Connect verification, null when the person was never verified;
+// `review_due` is the 24-month inactivity flag and `flagged_at` when it was last raised (kept by a trigger, null while not flagged).
 export const retentionContactReviews = pgTable("retention_contact_reviews", {
   tenantId: uuid("tenant_id").notNull(),
   contactId: uuid("contact_id").notNull(),
-  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   reviewDue: boolean("review_due").notNull().default(false),
+  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.contactId] }),
+  check("retention_contact_review_flag", sql`${t.reviewDue} = (${t.flaggedAt} is not null)`),
   foreignKey({ name: "retention_contact_reviews_tenant_id_contact_id_fkey",
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);

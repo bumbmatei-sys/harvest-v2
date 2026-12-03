@@ -1205,6 +1205,13 @@
       "when": 1796312890766,
       "tag": "0174_themes_from_mobile",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796321385852,
+      "tag": "0175_crm_inactivity_review",
+      "breakpoints": true
     }
   ]
 }
