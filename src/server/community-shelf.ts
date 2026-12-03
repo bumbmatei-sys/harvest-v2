@@ -22,13 +22,19 @@ export async function communityShelf(db: Database, userId: string, slug: string,
     const enrolled = sql<boolean>`exists (select 1 from ${entitlements} e where e.tenant_id = ${catalogItems.tenantId} and e.catalog_item_id = ${catalogItems.id}
       and e.user_id = ${userId} and e.revoked_at is null and e.valid_from <= now() and (e.valid_until is null or e.valid_until > now()))`;
     const items = await tx.select({ id: catalogItems.id, kind: catalogItems.kind, slug: catalogItems.slug, title: catalogItems.title, summary: catalogItems.summary,
-      visibility: catalogItems.visibility, featured: communityProductLinks.featured, enrolled,
-      price: sql<LandingPrice | null>`public.catalog_access(${catalogItems.slug}, 'metadata')->'price'` })
+      visibility: catalogItems.visibility, featured: communityProductLinks.featured, enrolled })
       .from(communityProductLinks)
       .innerJoin(catalogItems, and(eq(catalogItems.tenantId, communityProductLinks.tenantId), eq(catalogItems.id, communityProductLinks.itemId)))
       .where(and(eq(communityProductLinks.tenantId, context.tenantId), eq(communityProductLinks.communityId, context.id), eq(communityProductLinks.kind, kind),
         eq(catalogItems.state, "published")))
       .orderBy(desc(communityProductLinks.featured), asc(communityProductLinks.position), asc(catalogItems.title), asc(catalogItems.id)).limit(200);
+    // One price lookup for the whole shelf (migration 0171), with the same rule as catalog_access 'metadata'.
+    const prices: Record<string, LandingPrice | null> = {};
+    if (items.length) {
+      const { rows: [row] } = await tx.execute<{ prices: Record<string, LandingPrice | null> | null }>(sql`
+        select public.catalog_shelf_prices(${context.tenantId}::uuid, ${context.id}::uuid, ${sql.param(items.map(({ id }) => id))}::uuid[]) as prices`);
+      Object.assign(prices, row?.prices ?? {});
+    }
     const counts = new Map<string, { lessonCount: number; completedCount: number }>();
     if (kind === "course" && items.length) {
       const ids = sql.join(items.map(({ id }) => sql`${id}::uuid`), sql`, `);
@@ -37,6 +43,6 @@ export async function communityShelf(db: Database, userId: string, slug: string,
         from public.catalog_shelf_counts(${context.tenantId}::uuid, ${context.id}::uuid, array[${ids}])`);
       for (const { itemId, ...progress } of rows) counts.set(itemId, progress);
     }
-    return { context, items: items.map(({ price, ...row }) => ({ ...row, ...catalogCardPrice(price), visibility: legacyCatalogVisibility(row.visibility), ...counts.get(row.id) })) };
+    return { context, items: items.map((row) => ({ ...row, ...catalogCardPrice(prices[row.id] ?? null), visibility: legacyCatalogVisibility(row.visibility), ...counts.get(row.id) })) };
   });
 }

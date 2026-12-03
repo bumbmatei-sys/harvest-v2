@@ -1,6 +1,6 @@
 {
-  "id": "d8e327ef-ded6-48df-bc3f-19dcfde5827c",
-  "prevId": "b04e3ecc-4120-4983-9549-ff9673d56fec",
+  "id": "0f79111d-7a63-4fc2-a952-017abd0eebe7",
+  "prevId": "d5ffa34e-b3b4-4b08-8396-1d084ce1c7c9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16385,7 +16385,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false

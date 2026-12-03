@@ -84,7 +84,7 @@ it("keeps gift, payment and consent audit rows for 10 years and all others for 1
 });
 
 it("flags and clears inactive contacts, verified or not, without deleting their records", async () => {
-  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0171).
+  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0174).
   const inactive = randomUUID(), active = randomUUID(), unverified = randomUUID();
   await f.admin.query(`insert into contacts(tenant_id,id,name,updated_at) values
     ($1,$2,'Synthetic inactive',now()-interval '25 months'),($1,$3,'Synthetic active',now()-interval '25 months'),
@@ -102,6 +102,33 @@ it("flags and clears inactive contacts, verified or not, without deleting their 
   await mergeContacts(f.db, actor, tenant, unverified, { sourceId: inactive, sourceVersion: 1, targetVersion: 1 });
   const tracked = (await f.admin.query("select contact_id from retention_contact_reviews order by contact_id")).rows.map(row => row.contact_id);
   expect(tracked).toEqual([active, unverified].sort());
+});
+
+it("moves a review marker on merge with its own narrow flag and leaves the retention flag alone", async () => {
+  const source = randomUUID(), target = randomUUID();
+  await f.admin.query("insert into contacts(tenant_id,id,name) values ($1,$2,'Synthetic source'),($1,$3,'Synthetic target')", [tenant, source, target]);
+  await f.admin.query("insert into retention_contact_reviews(tenant_id,contact_id,verified_at) values ($1,$2,now())", [tenant, source]);
+  const client = await f.admin.connect();
+  try {
+    for (const caller of ["", "on"]) {
+      await client.query("begin");
+      await client.query(`set local role ${f.migrationOwner}`);
+      await client.query("select set_config('app.retention_jobs', $1, true)", [caller]);
+      await client.query("select public.retention_move_verified_contact($1,$2,$3)", [tenant, target, source]);
+      // The restricted owner really moved the marker through the narrow policy (a missing policy would silently copy nothing).
+      await client.query("select set_config('app.retention_contact_move', 'on', true)");
+      expect((await client.query("select contact_id from retention_contact_reviews where tenant_id = $1 and contact_id = $2", [tenant, target])).rows).toHaveLength(1);
+      await client.query("select set_config('app.retention_contact_move', '', true)");
+      // The caller's retention flag is unchanged and the move flag is closed again.
+      expect((await client.query("select current_setting('app.retention_jobs', true) as jobs, current_setting('app.retention_contact_move', true) as move")).rows[0])
+        .toEqual({ jobs: caller, move: "" });
+      await client.query("rollback");
+    }
+  } finally { client.release(); }
+  await f.admin.query("select public.retention_move_verified_contact($1,$2,$3)", [tenant, target, source]);
+  expect((await f.admin.query("select contact_id from retention_contact_reviews where contact_id = any($1) order by contact_id", [[source, target]])).rows.map(r => r.contact_id))
+    .toEqual([source, target].sort());
+  expect((await f.admin.query("select pg_get_functiondef('public.retention_move_verified_contact(uuid,uuid,uuid)'::regprocedure) as d")).rows[0].d).not.toContain("app.retention_jobs");
 });
 
 it("raises one alert per failure or staleness incident and re-arms after success", async () => {
