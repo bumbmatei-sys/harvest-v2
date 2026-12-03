@@ -48,7 +48,12 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   const tabs = page.getByRole("navigation", { name: "Main menu" });
   await expect(tabs).toBeVisible();
   await expect(tabs.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  // The top pills are the prototype's: text only, equal width, all visible at 390 without scrolling.
+  const sections = page.getByRole("navigation", { name: "Sections" });
+  await expect(sections.getByRole("link", { name: "CRM" })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
+  await expect(sections.locator("svg")).toHaveCount(0);
+  expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   // Every tab and pill is a 44px target or larger.
@@ -118,12 +123,20 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.goto(`${root}/campaigns/new`);
   await expect(page.locator("main")).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
+  // Pages without section pills: back on the left, the page's own title small in a pill in the middle, no big title in the page.
+  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  const h1 = (await page.locator("main h1").first().textContent())?.trim() ?? "";
+  await expect(page.locator("[data-phone-title]")).toHaveText(h1);
+  expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+  expect((await page.locator("[data-phone-back]").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await shots(page, "detail-header", [390]);
   // Desktop is unchanged: the dock and section pills are hidden from 1024px.
   await page.goto(`${root}/crm/people`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-phone-sections]")).toBeHidden();
   await expect(page.locator("[data-phone-search]")).toBeHidden();
+  expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
   await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: /breadcrumb/i })).toBeVisible();
   expect(errors).toEqual([]);
 });

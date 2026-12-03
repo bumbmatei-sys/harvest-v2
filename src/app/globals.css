@@ -39,6 +39,12 @@
   --color-sidebar-border: var(--sidebar-border); --color-sidebar-ring: var(--sidebar-ring);
   --color-success: var(--category-green-ink); --color-success-tint: var(--category-green-tint); --color-step-done: var(--success);
   --color-warning: var(--category-amber-ink); --color-warning-tint: var(--category-amber-tint);
+  /* Section accents (theme-registry SECTION_ACCENTS): icon ink and soft fills for section and page pills, the create menu and the hold menu. */
+  --color-accent-sage: var(--accent-sage); --color-accent-sage-soft: var(--accent-sage-soft);
+  --color-accent-blue: var(--accent-blue); --color-accent-blue-soft: var(--accent-blue-soft);
+  --color-accent-violet: var(--accent-violet); --color-accent-violet-soft: var(--accent-violet-soft);
+  --color-accent-sand: var(--accent-sand); --color-accent-sand-soft: var(--accent-sand-soft);
+  --color-accent-rose: var(--accent-rose); --color-accent-rose-soft: var(--accent-rose-soft);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
 }
 /* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
@@ -74,6 +80,14 @@
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="secondary"]::before { background: var(--secondary); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
+}
+/* Phone header (founder, 3 Dec 2026: "The title is supposed to be small in the top middle as a pill, not big title"). With the phone menu on, below lg
+   the page's h1 stays for screen readers but is visually hidden (the header shows the section pills or the title pill), and the subtitle line after it and
+   a non-interactive eyebrow before it are hidden. */
+@media (max-width: 1023.98px) {
+  [data-phone-shell] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-slot^="empty"] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-slot^="empty"] *) { display: none; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }

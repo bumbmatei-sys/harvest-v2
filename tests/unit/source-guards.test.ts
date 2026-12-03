@@ -12,6 +12,9 @@ describe("source guard regressions", () => {
   });
   it.each(['<p className="text-white" />', '<p className="dark:hover:bg-amber-500/80" />', '<p style={{color: "#fff"}} />', 'const color = "rgb(1 2 3)"', '<p className="border-t-slate-200" />'])
     ("rejects literal colors: %s", (source) => expect(inspectSource(source).some((v) => v.rule === "color")).toBe(true));
+  it.each(['<p className="text-accent-blue" />', '<p className="bg-accent-violet-soft text-accent-rose" />'])
+    ("allows section accent theme utilities: %s", (source) => expect(inspectSource(source).filter((v) => v.rule === "color")).toEqual([]));
+  it("still rejects Tailwind's own accent-colour palette class", () => expect(inspectSource('<input className="accent-blue-500" />').some((v) => v.rule === "color")).toBe(true));
   it("allows catalogue toasts", () => {
     expect(inspectSource('notify.success(t("saved"), { description: t("help"), action: { label: t("undo"), onClick: undo } })')).toEqual([]);
   });

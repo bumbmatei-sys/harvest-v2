@@ -19,7 +19,7 @@ export function qrMatrix(text: string): QrMatrix {
 }
 
 /** The workspace's brand ink and frame; falls back to standard ink if contrast is not high enough. */
-export function qrColors(palette: QrPalette, theme: BrandTheme = "harvest"): QrColors {
+export function qrColors(palette: QrPalette, theme: BrandTheme = "original"): QrColors {
   const background = qrExportColors.background;
   if (palette === "brand") {
     const tokens = themeRegistry[theme].light;

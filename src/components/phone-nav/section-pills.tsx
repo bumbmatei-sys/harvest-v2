@@ -8,17 +8,17 @@ import { cn } from "@/lib/utils";
 /** The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. */
 export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
   const t = useTranslations("ComponentsAppShell");
-  if (tab.sections.length < 2) return null;
-  // One rounded bar like the prototype's top row: compact 32px pills, each inside a 44px tap area. Pills keep their natural width,
-  // so short rows fill the bar and long rows (four sections on a small phone) scroll sideways instead of squeezing the labels.
+  if (!tab.sections.length) return null;
+  // One rounded bar like the prototype's top row: text-only, equal-width 32px segments, each inside a 44px tap area (founder, 3 Dec 2026:
+  // no icons, so all sections fit at 390 without scrolling).
   return <nav aria-label={t("phoneSections")} data-phone-sections className="min-w-0 flex-1 lg:hidden">
-    <ul className="flex gap-0.5 overflow-x-auto rounded-full bg-muted px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {tab.sections.map((section) => <li key={section.id} className="flex-[1_0_auto]">
+    <ul className="flex gap-0.5 rounded-full bg-muted px-1">
+      {tab.sections.map((section) => <li key={section.id} className="min-w-0 flex-1 basis-0">
         <Link href={section.href} aria-current={section.active ? "page" : undefined}
           className="group flex h-11 w-full items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <span className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
+          <span className={cn("inline-flex h-8 w-full items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2 text-xs font-medium transition-colors",
             section.active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground group-hover:text-foreground")}>
-            {section.icon && <section.icon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />}{t(section.label)}
+            <span className="truncate">{t(section.label)}</span>
           </span>
         </Link>
       </li>)}
