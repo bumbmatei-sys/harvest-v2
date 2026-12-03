@@ -15,17 +15,18 @@ export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: Secti
   const t = useTranslations("ComponentsAppShell");
   if (tab.sections.length < 2) return null;
   const { attachList, attachIndicator, select } = swipe ?? {};
-  // One rounded bar like the prototype's top row: compact 32px pills, each inside a 44px tap area.
+  // One rounded bar like the prototype's top row: compact 32px pills, each inside a 44px tap area. Pills keep their natural width,
+  // so short rows fill the bar and long rows (four sections on a small phone) scroll sideways instead of squeezing the labels.
   return <nav aria-label={t("phoneSections")} data-phone-sections className="px-4 pt-2 pb-1 lg:hidden">
     <ul ref={attachList} className="group/pills relative flex gap-0.5 overflow-x-auto rounded-full bg-muted px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
         className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 origin-left rounded-full bg-background opacity-0 shadow-sm group-data-[indicator=ready]/pills:opacity-100" />}
-      {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-0 flex-1 shrink-0">
+      {tab.sections.map((section, index) => <li key={section.id} className="relative flex-[1_0_auto]">
         <Link href={section.href} aria-current={section.active ? "page" : undefined} onClick={select ? (event) => select(index, event) : undefined}
           className="group flex h-11 w-full items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <span data-section-pill={index} className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors",
+          <span data-section-pill={index} className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-xs font-medium transition-colors",
             section.active ? "bg-background text-foreground shadow-sm group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-muted-foreground group-hover:text-foreground")}>
-            {section.icon && <section.icon aria-hidden="true" className="size-3.5 opacity-70" />}{t(section.label)}
+            {section.icon && <section.icon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />}{t(section.label)}
           </span>
         </Link>
       </li>)}
