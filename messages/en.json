@@ -288,7 +288,7 @@
     "createCommunity": "Community",
     "createSearch": "Search what to create",
     "createSearchPlaceholder": "What would you like to create?",
-    "createNoMatch": "Nothing matches. Try “post”, “person” or “task”.",
+    "createNoMatch": "Nothing matches",
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
     "phonePages": "Pages",
