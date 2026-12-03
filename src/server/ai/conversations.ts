@@ -50,6 +50,8 @@ export const ASSISTANT_LIMITS = { conversations: 200, submissionsPerHour: 60 } a
 const assistantRoles: readonly string[] = ["owner", "admin"];
 
 type OwnerScope = { tenantId: string; ownerId: string };
+/** The assistant gate, a verified owner or admin membership, and a neutral 404 for everyone else. */
+export const withAssistantMember = withConversationOwner;
 async function withConversationOwner<T>(db: Database, actor: string, workspace: string,
   work: Parameters<typeof withTenant<T>>[4]) {
   if (!assistantFeatures().assistant) throw notFound();
@@ -180,6 +182,12 @@ export function submitConversationMessage(db: Database, actor: string, workspace
       if (existing.text !== text) throw new AccessError(409, message("Errors.jobIdempotencyConflict"));
       return { messageId: existing.messageId, run: existing.run };
     }
+
+    // AI-1d: one answer at a time per conversation, so each reply is stored right after its own question and a follow-up's
+    // context holds the earlier answer. A run whose writer stopped (lease lapsed) does not block.
+    const [busy] = await tx.select({ id: aiRuns.id }).from(aiRuns).where(and(eq(aiRuns.tenantId, tenantId), eq(aiRuns.ownerId, actor),
+      eq(aiRuns.conversationId, conversationId), eq(aiRuns.status, "running"), sql`${aiRuns.leaseExpiresAt} > clock_timestamp()`)).limit(1);
+    if (busy) throw new AccessError(409, message("Errors.assistantRunBusy"));
 
     // A retried submission returns above without counting. New ones count against the rolling hour in a
     // content-free ledger rooted in the membership, so deleting a conversation does not reset the count.

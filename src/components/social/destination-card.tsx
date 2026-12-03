@@ -29,9 +29,11 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
  * platform's override panel: its own text, which attached files it takes and whether the platform accepts them (from the server's media rules), the
  * reel or short switch, the cover frame and the settings only this platform has. Counts come from the shared counter, passed in as `count`.
  */
-export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange }: {
+export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange, bare = false }: {
   connection: ConnectionView; type: DraftType; state: DestinationState; count: CharacterCount; attachments: readonly Attachment[]; preview?: DestinationPreview;
   open: boolean; onOpenChange: (open: boolean) => void; onChange: (next: DestinationState) => void;
+  /** The phone composer's "More for X": the text and title live in its own card, so this panel keeps only the other per-platform settings. */
+  bare?: boolean;
 }) {
   const t = useTranslations("SocialPublish.destination"), reason = useReason(), id = useId();
   const platform = connection.platform, options = state.options, label = platformLabels[platform];
@@ -45,17 +47,17 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   return <Collapsible open={open} onOpenChange={onOpenChange} className="rounded-lg border bg-card" data-testid="destination-card" data-platform={platform}>
     <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <PlatformLogo platform={platform} className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{label}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{bare ? t("moreFor", { platform: label }) : label}</span>
         <span className={cn("block truncate text-xs", over || errors.length ? "font-medium text-destructive" : "text-muted-foreground")}>{joinParts([state.custom ? t("custom") : t("same"), counter])}</span></span>
       <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} aria-hidden="true" />
     </CollapsibleTrigger>
     <CollapsibleContent className="space-y-3 px-3 pb-3">
       {errors.length > 0 && <ul className="m-0 list-none space-y-0.5 p-0" role="status">{errors.map((code) => <li key={code} className="text-xs font-medium text-destructive">{reason(code)}</li>)}</ul>}
-      <Block title={t("text")}>
+      {!bare && <Block title={t("text")}>
         <div className="flex min-h-11 items-center gap-2 lg:min-h-9"><Switch id={`${id}-custom`} checked={state.custom} onCheckedChange={(custom) => onChange({ ...state, custom })} />
           <label htmlFor={`${id}-custom`} className="flex min-h-11 flex-1 items-center text-sm lg:min-h-9">{t("customText", { platform: label })}</label></div>
         {state.custom && <Textarea value={state.content} onChange={(event) => onChange({ ...state, content: event.target.value })} aria-label={t("textFor", { platform: label })} className="min-h-24" />}
-      </Block>
+      </Block>}
       {ready.length > 0 && <Block title={t("media")}>
         <ul className="m-0 list-none space-y-1 p-0" data-testid="platform-media">{ready.map((item) => {
           const result = preview?.media.find((entry) => entry.fileId === item.fileId), taken = state.mediaKeys === null || state.mediaKeys.includes(item.key);
@@ -79,11 +81,11 @@ export function DestinationCard({ connection, type, state, count, attachments, p
         </ToggleGroup>
       </Block>}
       {frame && video?.previewUrl && <Block title={t("cover")}><CoverFramePicker src={video.previewUrl} valueMs={options.coverTimeMs} onChange={(coverTimeMs) => set({ coverTimeMs })} /></Block>}
-      {(requiresTitle.has(platform) || type === "article") && <Block title={t("title")}><Input aria-label={t("title")} value={options.title} onChange={(event) => set({ title: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
+      {!bare && (requiresTitle.has(platform) || type === "article") && <Block title={t("title")}><Input aria-label={t("title")} value={options.title} onChange={(event) => set({ title: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "reddit" && <Block title={t("subreddit")}><Input aria-label={t("subreddit")} value={options.subreddit} onChange={(event) => set({ subreddit: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "pinterest" && <Block title={t("board")}><Input aria-label={t("board")} value={options.boardId} onChange={(event) => set({ boardId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "discord" && <Block title={t("channel")}><Input aria-label={t("channel")} inputMode="numeric" value={options.channelId} onChange={(event) => set({ channelId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
-      {!ready.length && !(requiresTitle.has(platform) || platform === "reddit" || platform === "pinterest" || platform === "discord") && !(post && (reel || short)) && <p className="text-xs text-muted-foreground">{t("nothingMore")}</p>}
+      {!ready.length && !((!bare && requiresTitle.has(platform)) || platform === "reddit" || platform === "pinterest" || platform === "discord") && !(post && (reel || short)) && <p className="text-xs text-muted-foreground">{t("nothingMore")}</p>}
     </CollapsibleContent>
   </Collapsible>;
 }

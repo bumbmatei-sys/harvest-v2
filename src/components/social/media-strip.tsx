@@ -80,7 +80,7 @@ export function MediaStrip({ attachments, onFiles, onMove, onRemove, onCancel, o
   </div>;
 }
 
-function AltText({ item, onAlt }: { item: Attachment; onAlt: (key: string, text: string) => void }) {
+export function AltText({ item, onAlt }: { item: Attachment; onAlt: (key: string, text: string) => void }) {
   const t = useTranslations("SocialPublish.media");
   return <Popover><PopoverTrigger asChild>
     <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("altFor", { name: item.name })} className={cn(item.altText && "text-primary")}><Pencil aria-hidden="true" /></Button>

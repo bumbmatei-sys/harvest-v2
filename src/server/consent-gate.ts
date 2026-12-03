@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Transaction } from "../db/client";
-import { contacts } from "../db/schema";
+import { contacts, crmContactRestrictions } from "../db/schema";
 import { consentPurposeRegistry, grantCountsOnChannel, type ConsentChannel, type ConsentPurpose } from "../lib/consent-purposes";
 
 /**
@@ -16,10 +16,11 @@ import { consentPurposeRegistry, grantCountsOnChannel, type ConsentChannel, type
  * - a withdrawal on ANY channel is outstanding until a later grant on the SAME channel is later on both clocks, and blocks;
  * - a grant counts only while it is the latest event on its channel, only on a channel the purpose accepts
  *   (`purposeGrantChannels`: the newsletter is email-only), and, when a channel is asked for, only on that channel;
- * - missing, withdrawn, `legacy_unspecified`, redacted and erased all fail closed.
+ * - missing, withdrawn, `legacy_unspecified`, redacted and erased all fail closed;
+ * - a person marked restricted (Art. 18, `crm_contact_restrictions`) is refused for every purpose and channel, whatever the ledger says.
  * Reason codes carry no personal data. Callers that must be race-free lock the person row first, as `recordAssociation` does.
  */
-export type ConsentReason = "consent_missing" | "consent_withdrawn" | "purpose_not_contactable" | "channel_not_permitted" | "person_unavailable";
+export type ConsentReason = "consent_missing" | "consent_withdrawn" | "purpose_not_contactable" | "channel_not_permitted" | "person_unavailable" | "contact_restricted";
 export type LedgerEvent = { id: string; status: string; channel: string; occurred_at: string; recorded_at: string; source: string | null; outstanding: boolean };
 export type ConsentDecision = { allowed: true; consentId: string; event: LedgerEvent } | { allowed: false; reason: ConsentReason; event: LedgerEvent | null };
 
@@ -53,6 +54,10 @@ export async function loadLedger(tx: Transaction, tenantId: string, contactId: s
 export async function mayContact(tx: Transaction, tenantId: string, contactId: string, purpose: ConsentPurpose, channel: ConsentChannel): Promise<ConsentDecision> {
   const [person] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, contactId), isNull(contacts.erasedAt)));
   if (!person) return { allowed: false, reason: "person_unavailable", event: null };
+  // Every ministry member can read restriction rows (RLS), so a caller who sees the person also sees the restriction.
+  const [restricted] = await tx.select({ id: crmContactRestrictions.contactId }).from(crmContactRestrictions)
+    .where(and(eq(crmContactRestrictions.tenantId, tenantId), eq(crmContactRestrictions.contactId, contactId)));
+  if (restricted) return { allowed: false, reason: "contact_restricted", event: null };
   return decideConsent(await loadLedger(tx, tenantId, contactId, purpose), purpose, channel);
 }
 

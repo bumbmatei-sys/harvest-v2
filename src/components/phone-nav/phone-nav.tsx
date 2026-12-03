@@ -13,7 +13,7 @@ export function PhoneDock({ nav }: { nav: PhoneNavigation }) {
   return <div data-phone-dock className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] pr-[calc(0.75rem+env(safe-area-inset-right))] lg:hidden">
     {(nav.section || nav.create.length > 0) && <div className="pointer-events-auto flex items-center gap-2">
       {nav.section ? <PhonePagePills section={nav.section} /> : <div className="flex-1" />}
-      <PhoneCreateMenu actions={nav.create} />
+      <PhoneCreateMenu groups={nav.create} />
     </div>}
     <div className="pointer-events-auto"><PhoneTabBar tabs={nav.tabs} /></div>
   </div>;
