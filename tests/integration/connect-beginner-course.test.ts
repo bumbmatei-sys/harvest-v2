@@ -46,10 +46,11 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
 it("keeps beginner course settings within the ministry and Connect access", async () => {
-  await expect(connectCourseSetting(f.db, owner, tenant)).resolves.toEqual({ beginnerCourseId: null });
+  await expect(connectCourseSetting(f.db, owner, tenant)).resolves.toEqual({ beginnerCourseId: null, guestLessons: false });
   await expect(connectCourseSetting(f.db, owner, tenant, { beginnerCourseId: foreign })).rejects.toMatchObject({ status: 404 });
   await expect(connectCourseSetting(f.db, editor, tenant, { beginnerCourseId: course })).rejects.toMatchObject({ status: 403 });
-  await expect(connectCourseSetting(f.db, owner, tenant, { beginnerCourseId: course })).resolves.toEqual({ beginnerCourseId: course });
+  await expect(connectCourseSetting(f.db, owner, tenant, { beginnerCourseId: course })).resolves.toEqual({ beginnerCourseId: course, guestLessons: false });
+  await expect(connectCourseSetting(f.db, editor, tenant, { beginnerCourseId: course, guestLessons: true })).rejects.toMatchObject({ status: 403 });
 });
 
 it("starts guest lessons with a receipt, then enrols only on explicit request", async () => {
@@ -59,7 +60,13 @@ it("starts guest lessons with a receipt, then enrols only on explicit request", 
   await expect(call({ action: "offer" })).rejects.toMatchObject({ status: 404 });
   await submitIntake(f.db, "qr", code, { submissionId: randomUUID(), receiptToken, stamp: manifest.stamp, capability: manifest.capability,
     purposes: ["outreach_follow_up"], preferredName: "Synthetic private response", email: "participant@example.invalid" });
-  await expect(call({ action: "offer" })).resolves.toEqual({ slug, title: "Beginner course", summary: "" });
+  await expect(call({ action: "offer" })).resolves.toEqual({ slug, title: "Beginner course", summary: "", guestLessons: false });
+  // HC-12: receipt-only guest reading stays off until a Connect owner or admin switches it on (decision #356 open).
+  await expect(call({ action: "start", slug })).rejects.toMatchObject({ status: 404 });
+  await expect(connectCourseSetting(f.db, owner, tenant, { beginnerCourseId: course, guestLessons: true })).resolves.toEqual({ beginnerCourseId: course, guestLessons: true });
+  await expect(call({ action: "offer" })).resolves.toEqual({ slug, title: "Beginner course", summary: "", guestLessons: true });
+  // Omitting the switch keeps it; changing only the course does not turn guest reading off.
+  await expect(connectCourseSetting(f.db, owner, tenant, { beginnerCourseId: course })).resolves.toEqual({ beginnerCourseId: course, guestLessons: true });
   const preview = await call({ action: "start", slug });
   expect(preview).toMatchObject({ lessons: [{ title: "Welcome", body }] });
   expect(JSON.stringify(preview)).not.toContain("Synthetic private response");

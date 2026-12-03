@@ -1195,8 +1195,15 @@
     {
       "idx": 173,
       "version": "7",
-      "when": 1796309493634,
-      "tag": "0173_crm_inactivity_review",
+      "when": 1796307160972,
+      "tag": "0173_hc12_guest_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796312687744,
+      "tag": "0174_crm_inactivity_review",
       "breakpoints": true
     }
   ]
