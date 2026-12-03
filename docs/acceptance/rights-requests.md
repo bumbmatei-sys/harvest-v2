@@ -1,6 +1,6 @@
 # Rights requests: register gaps, restriction and per-person access export
 
-Backend only. Migration `drizzle/0172_rights_restriction.sql`. Builds on the register from PR #345 (`drizzle/0159_before_real_data.sql`). Policy: [policy pack §7](../decisions/hc-02-policy-pack.md#7-rights-requests-all-gates) (founder-approved 27 Nov 2026 as engineering-drafted policy, not legal advice). Operations: [staff rights-request runbook](../runbooks/connect-rights-requests.md).
+Backend only. Migration `drizzle/0174_rights_restriction.sql`. Builds on the register from PR #345 (`drizzle/0159_before_real_data.sql`). Policy: [policy pack §7](../decisions/hc-02-policy-pack.md#7-rights-requests-all-gates) (founder-approved 27 Nov 2026 as engineering-drafted policy, not legal advice). Operations: [staff rights-request runbook](../runbooks/connect-rights-requests.md).
 
 **Nothing is activated.** No real data, no outbound message, no production migration. The endpoints below have no screen yet.
 
@@ -20,9 +20,9 @@ Backend only. Migration `drizzle/0172_rights_restriction.sql`. Builds on the reg
 | Per-person access export (Art. 15/20) | `POST /api/workspaces/:tenantId/rights-requests/:requestId/export`, `src/server/crm-rights-export.ts` | Owner/admin only. Only for an open request of type access or portability, verification `verified`, linked to a non-erased person. JSON attachment, `no-store`. One `privacy.rights_export` audit row: request id, type and row counts only |
 | Account deletion and the contact-decrypt audit (Codex v22 finding 1, deletion part) | `account_delete()` patched in place | A deleted user's id on `invitation_claim` rows becomes the fixed marker `former-member` (the 0157 check still holds). Church network `*_by` columns are out of scope (owned by the "_by" columns task) |
 
-### Rows written before 0172
+### Rows written before 0174
 
-The deadline-window and refusal-reason checks are added `NOT VALID` and validated only when no existing row breaks them. A pre-0172 row that breaks one (a free deadline more than three months after receipt, or a refusal without a reason code) cannot be updated until it is corrected, because every update is checked. Only synthetic data exists today.
+The deadline-window and refusal-reason checks are added `NOT VALID` and validated only when no existing row breaks them. A pre-0174 row that breaks one (a free deadline more than three months after receipt, or a refusal without a reason code) cannot be updated until it is corrected, because every update is checked. Only synthetic data exists today.
 
 ### Why a separate restriction table
 

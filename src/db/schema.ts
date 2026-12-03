@@ -144,12 +144,12 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   kind: text("kind").$type<"access" | "erasure" | "correction" | "restriction" | "objection" | "portability">().notNull(),
   verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-  // Set by the trigger crm_rights_deadline_guard (0172) from received_at; the placeholder here is only to satisfy NOT NULL on insert.
+  // Set by the trigger crm_rights_deadline_guard (0174) from received_at; the placeholder here is only to satisfy NOT NULL on insert.
   deadline: timestamp("deadline", { withTimezone: true }).notNull().$defaultFn(() => new Date()),
   outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
-  // 0172: the CRM person the request is about (optional). The FK (SQL only) follows an erasure re-key to the tombstone and is nulled
+  // 0174: the CRM person the request is about (optional). The FK (SQL only) follows an erasure re-key to the tombstone and is nulled
   // if an import rollback deletes the person. Codes only below: never request text or identity documents.
   contactId: uuid("contact_id"),
   extensionReason: text("extension_reason").$type<"complexity" | "number_of_requests">(),
@@ -447,7 +447,7 @@ export const contacts = pgTable("contacts", {
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
-// 0172, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
+// 0174, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
 // audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
 export const crmContactRestrictions = pgTable("crm_contact_restrictions", {
   tenantId: uuid("tenant_id").notNull(),
@@ -2852,6 +2852,9 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
 export const connectCourseSettings = pgTable("connect_course_settings", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
   beginnerCourseId: uuid("beginner_course_id"),
+  // HC-12: a guest may read the published lessons with only an intake receipt (no account). Off until the ministry switches it on; the
+  // founder's decision on receipt-only guest reading (#356) is still open, so the default stays off.
+  guestLessons: boolean("guest_lessons").notNull().default(false),
 }, (t) => [
   // The SQL migration limits SET NULL to beginner_course_id.
   foreignKey({ name: "connect_course_settings_course_fk", columns: [t.tenantId, t.beginnerCourseId],

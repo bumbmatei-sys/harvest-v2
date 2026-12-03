@@ -150,7 +150,7 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 | Community posts, replies and channel messages after leaving or account deletion; DMs after leaving | Kept, shown as "Former member" (DMs are deleted on account deletion) | Founder, 27 Nov (G2) | §11 |
 | Prayer requests | 30 days after closed, at most 90 days after submission; prayer wall 180 days | Founder, 27 Nov (G7) | §12, not built |
 | Audit log rows | 12 months | Founder, 27 Nov | Not built |
-| Rights-request register | 3 years after the request closes | Founder, 27 Nov | Built, not active (register and 3-year purge job: `0159`; types, extension and refusal codes, person link: `0172`) |
+| Rights-request register | 3 years after the request closes | Founder, 27 Nov | Built, not active (register and 3-year purge job: `0159`; types, extension and refusal codes, person link: `0174`) |
 | Retention run log | 90 days | Engineering default | `drizzle/0043_connect_retention.sql` |
 
 **Art. 9.** Special-category data gets the shortest workable periods (Connect pending, prayer).

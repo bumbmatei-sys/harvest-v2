@@ -12,11 +12,13 @@ import { Input } from "@/components/ui/input";
 import { suggestSlug } from "@/lib/community-editor";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { useCrmRequest } from "@/components/crm/request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 
 export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
   const t = useTranslations("CreateCommunityDialog"), screens = useTranslations("CommunityScreens"), router = useRouter(), request = useCrmRequest();
   const [open, setOpen] = useState(false), [name, setName] = useState(""), [slug, setSlug] = useState(""), [edited, setEdited] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  useCreateIntent("community", () => setOpen(true));
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("");
     const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/communities`, { method: "POST", body: { name: name.trim(), slug } });
