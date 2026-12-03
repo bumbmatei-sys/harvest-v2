@@ -221,7 +221,8 @@ it("rewraps an HC-05 staging receipt and durably audits its authorized open", as
   expect(audit.items).toContainEqual(expect.objectContaining({
     tenantId: tenant, recordId: response_id, purpose: "invitation_request", actorKind: "receipt", actorId: null,
   }));
-  expect(audit.items).toContainEqual(expect.objectContaining({ purpose: "invitation_dispatch", actorKind: "worker" }));
+  // The dispatch row names the response whose contact was opened, not the invitation row (Codex v22 finding 2).
+  expect(audit.items).toContainEqual(expect.objectContaining({ recordId: response_id, purpose: "invitation_dispatch", actorKind: "worker" }));
   const rows = (await f.admin.query("select * from public.connect_contact_decrypt_audit")).rows;
   expect(Object.keys(rows[0]).sort()).toEqual(["actor_id", "actor_kind", "created_at", "id", "purpose", "record_id", "tenant_id"]);
   for (const privateValue of [keyed.input.email, before.ciphertext, before.wrappedKey, keyed.input.receiptToken]) {

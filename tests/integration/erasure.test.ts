@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
@@ -78,7 +79,9 @@ describe("controlled contact erasure", () => {
     await expect(getContact(fixture.db, "eraser-a", tenantA, a.id)).rejects.toMatchObject({ status: 404 });
     await expect(updateContact(fixture.db, "eraser-a", tenantA, a.id, input)).rejects.toMatchObject({ status: 404 });
     await expect(recordConsent(fixture.db, "eraser-a", tenantA, a.id, proof)).rejects.toMatchObject({ status: 404 });
-    await expect(withTenant(fixture.db, "eraser-a", tenantA, "contacts:write", (tx) => tx.execute(sql`insert into contact_identifiers (tenant_id, contact_id, kind, value, normalized_value) values (${tenantA}, ${a.id}, 'email', 'new@example.test', 'new@example.test')`))).rejects.toThrow();
+    const blockedId = randomUUID();
+    await expect(withTenant(fixture.db, "eraser-a", tenantA, "contacts:write", (tx) => tx.execute(sql`insert into contact_identifiers (tenant_id, id, contact_id, kind, value_envelope, lookup_hash) values (${tenantA}, ${blockedId}, ${a.id}, 'email',
+      ${JSON.stringify({ version: 1, purpose: "crm-identifier", binding: `crm-identifier:${blockedId}:email` })}::jsonb, ${`v1:${"0".repeat(64)}`})`))).rejects.toThrow();
     await expect(fixture.admin.query("update contacts set name='Restored' where tenant_id=$1 and id=$2", [tenantA, contact.id])).rejects.toThrow("cannot be changed");
     expect(await getContact(fixture.db, "eraser-b", tenantB, b.id)).toEqual({ ...untouched, consents: [otherProof], effectiveConsents: [otherProof] });
   });

@@ -119,7 +119,7 @@ it("includes only people with a valid marketing consent in an audience, hashed, 
   await marketing(yes, "granted"); await marketing(withdrawn, "granted"); await marketing(withdrawn, "withdrawn"); await marketing(sms, "granted", "sms"); await marketing(erased, "granted");
   await recordConsent(f.db, p.owner, p.tenant, news, { channel: "email", status: "granted", purpose: "newsletter", noticeVersion: "notice-v1", source: "Test", evidence: "Ticked" });
   await eraseContact(f.db, p.owner, p.tenant, erased);
-  const seen = await withTenant(f.db, p.owner, p.tenant, "contacts:read", tx => computeEligibility(tx, p.tenant));
+  const seen = await withTenant(f.db, p.owner, p.tenant, "contacts:read", tx => computeEligibility(tx, p.tenant, p.owner));
   expect(seen.eligible).toBe(2);
   expect(seen.members).toEqual(expect.arrayContaining([hashedIdentity("yes@example.test", null), hashedIdentity(null, "+12025550188")]));
   expect(JSON.stringify(seen.members)).not.toMatch(/example\.test|@|\+1202/);

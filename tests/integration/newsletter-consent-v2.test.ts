@@ -12,6 +12,7 @@ import { createNewsletterSignupFormDraft } from "../../src/server/newsletter-for
 import { confirmNewsletterSignup } from "../../src/server/newsletter-public";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { identifierRows } from "./crm-identifier-helpers";
 
 // Founder decision 27 Nov 2026: the "links are counted" line is part of the recorded consent wording. A hosted sign-up records newsletter-consent-v2
 // while the ministry counts link clicks and newsletter-consent-v1 otherwise; earlier v1 sign-ups and grants are never rewritten.
@@ -75,7 +76,7 @@ async function confirm(email: string) {
 }
 /** The newest sign-ups of the form, newest first (the address is never stored, so rows cannot be found by it). */
 const signup = async () => (await fixture.admin.query("select wording_version, state from newsletter_form_signups where form_id=$1 order by created_at desc", [formId])).rows;
-const person = async (email: string) => (await fixture.admin.query("select contact_id from contact_identifiers where normalized_value=$1", [email])).rows[0]?.contact_id as string | undefined;
+const person = async (email: string) => (await identifierRows(fixture.admin, email))[0]?.contact_id as string | undefined;
 const grants = async (contact: string) => (await fixture.admin.query("select * from contact_consents where contact_id=$1 order by recorded_at, id", [contact])).rows;
 const subscription = async (contact: string) => (await fixture.admin.query(`select s.* from newsletter_subscriptions s join newsletter_subscribers b on b.tenant_id=s.tenant_id
   and b.id=s.subscriber_id where b.contact_id=$1`, [contact])).rows;

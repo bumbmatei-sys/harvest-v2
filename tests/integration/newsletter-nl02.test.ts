@@ -12,6 +12,7 @@ import { newsletterPublicInfo, newsletterPublicPost } from "../../src/server/new
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { identifierRows } from "./crm-identifier-helpers";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -76,8 +77,9 @@ async function challenge(email: string) {
 }
 async function join(email = address()) {
   await confirmNewsletterSignup(fixture.db, { email, token: await challenge(email) });
+  const [person] = await identifierRows(fixture.admin, email, "email", tenant);
   const { rows: [result] } = await fixture.admin.query<{ id: string; contact_id: string }>(
-    "select s.id,s.contact_id from newsletter_subscribers s join contact_identifiers i using(tenant_id,contact_id) where s.tenant_id=$1 and i.normalized_value=$2", [tenant, email]);
+    "select s.id,s.contact_id from newsletter_subscribers s where s.tenant_id=$1 and s.contact_id=$2", [tenant, person?.contact_id ?? null]);
   return result;
 }
 async function state(subscriber: string, l = list) {
@@ -114,9 +116,9 @@ it("requires explicit consent and matching confirmation with one canonical grant
   expect(await startNewsletterSignup(fixture.db, { ...optIn(email), accepted: false })).toBeNull();
   const token = await challenge(email);
   await confirmNewsletterSignup(fixture.db, { email: address(), token });
-  expect((await fixture.admin.query("select 1 from contact_identifiers where normalized_value=$1", [email])).rows).toEqual([]);
+  expect(await identifierRows(fixture.admin, email)).toEqual([]);
   await Promise.all([1, 2].map(() => confirmNewsletterSignup(fixture.db, { email, token })));
-  const rows = await fixture.admin.query("select c.status,c.purpose,c.notice_version,c.recorded_by from contact_consents c join contact_identifiers i using(tenant_id,contact_id) where i.normalized_value=$1", [email]);
+  const rows = await fixture.admin.query("select c.status,c.purpose,c.notice_version,c.recorded_by from contact_consents c where c.contact_id = any($1::uuid[])", [(await identifierRows(fixture.admin, email)).map((row) => row.contact_id)]);
   expect(rows.rows).toEqual([{ status: "granted", purpose: "newsletter", notice_version: newsletterSignupNotice, recorded_by: null }]);
   expect(JSON.stringify((await fixture.admin.query("select * from audit_logs where action like 'newsletter.%'")).rows)).not.toContain(email);
   const rateEmail = address();
@@ -138,14 +140,14 @@ it("returns a retryable failure without consuming signup or unsubscribe tokens w
     expect((await post("confirm", { email, token })).status).toBe(503);
     expect((await post("unsubscribe", { scope: "list", token: preference })).status).toBe(503);
     expect(error.mock.calls).toEqual(Array.from({ length: 2 }, () => ["NEWSLETTER_SUPPRESSION_KEYS_UNAVAILABLE"]));
-    expect((await fixture.admin.query("select 1 from contact_identifiers where normalized_value=$1", [email])).rowCount).toBe(0);
+    expect(await identifierRows(fixture.admin, email)).toHaveLength(0);
     expect((await state(subscribed.id)).state).toBe("subscribed");
   } finally {
     vi.stubEnv("HARVEST_NEWSLETTER_SUPPRESSION_KEYS", keyRing);
     error.mockRestore();
   }
   expect((await post("confirm", { email, token })).status).toBe(202);
-  expect((await fixture.admin.query("select 1 from contact_identifiers where normalized_value=$1", [email])).rowCount).toBe(1);
+  expect(await identifierRows(fixture.admin, email)).toHaveLength(1);
   expect((await post("unsubscribe", { scope: "list", token: preference })).status).toBe(202);
   expect((await state(subscribed.id)).state).toBe("unsubscribed");
 });
@@ -191,13 +193,13 @@ it("checks current form version, withdrawals after initiation, and contact erasu
   const stale = await challenge(known);
   await eraseContact(fixture.db, owner, tenant, contact_id);
   await confirmNewsletterSignup(fixture.db, { email: known, token: stale });
-  expect((await fixture.admin.query("select id from contact_identifiers where normalized_value=$1", [known])).rows).toEqual([]);
+  expect(await identifierRows(fixture.admin, known)).toEqual([]);
 
   const fresh = address(), invalidated = await challenge(fresh);
   await updateNewsletterSignupForm(fixture.db, owner, tenant, form, { version: 2, active: false });
   await updateNewsletterSignupForm(fixture.db, owner, tenant, form, { version: 3, active: true });
   await confirmNewsletterSignup(fixture.db, { email: fresh, token: invalidated });
-  expect((await fixture.admin.query("select id from contact_identifiers where normalized_value=$1", [fresh])).rows).toEqual([]);
+  expect(await identifierRows(fixture.admin, fresh)).toEqual([]);
 });
 
 it("keeps hard suppression through a canonical merge and fresh opt-in", async () => {

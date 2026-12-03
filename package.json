@@ -33,6 +33,7 @@
     "communities:send-email": "tsx scripts/send-community-email.ts",
     "retention:jobs": "tsx scripts/retention-jobs.ts",
     "connect:retention": "tsx scripts/connect-retention.ts",
+    "crm:identifiers": "tsx scripts/crm-identifiers.ts",
     "social:publish:test": "tsx scripts/run-social-publisher.ts",
     "newsletter:deliver:test": "tsx scripts/run-newsletter-worker.ts",
     "newsletter:domains:test": "tsx scripts/run-newsletter-worker.ts recheck-domains",

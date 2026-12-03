@@ -7,6 +7,7 @@ import { createContact, eraseContact, getContact, listContacts } from "../../src
 import { commitImport, createImport, previewImport, rollbackImport, updateImport } from "../../src/server/crm-imports";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { withTenant } from "../../src/server/tenancy";
+import { replaceIdentifier } from './crm-identifier-helpers';
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, foreign: string;
 beforeAll(async () => {
  f=await testDatabase({beforeHc06aMigration:async admin=>{
@@ -103,7 +104,7 @@ it('revalidates an identifier changed while waiting for the contact lock',async(
  await f.admin.query('begin');
  try{
  await f.admin.query('update contacts set version=version+1 where id=$1',[person.id]);
- await f.admin.query("update contact_identifiers set value='source-race-changed@example.test',normalized_value='source-race-changed@example.test' where contact_id=$1 and kind='email'",[person.id]);
+ await replaceIdentifier(f.admin,tenant,person.id,'email','source-race-changed@example.test');
  const committing=commitImport(f.db,'source-owner',tenant,item.id);
  let waiting=false;
  for(let i=0;i<100;i++){

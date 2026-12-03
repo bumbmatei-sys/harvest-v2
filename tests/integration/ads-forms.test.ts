@@ -171,7 +171,7 @@ it("grants marketing only for a lead that answered yes to that separate question
   const old = await convertLeadToContact(f.db, p.admin, p.tenant, (await idOf("al-old")).id, off);
   expect(old.granted).toEqual([]);
   // The consent is real for the single consent gate: the marketing audience includes exactly the two people who said yes.
-  const seen = await withTenant(f.db, p.owner, p.tenant, "contacts:read", (tx) => computeEligibility(tx, p.tenant));
+  const seen = await withTenant(f.db, p.owner, p.tenant, "contacts:read", (tx) => computeEligibility(tx, p.tenant, p.owner));
   expect(seen.eligible).toBe(2);
 });
 

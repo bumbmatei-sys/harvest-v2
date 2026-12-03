@@ -14,6 +14,7 @@ import { withTenant } from "../../src/server/tenancy";
 import { mergeContacts, previewMerge } from "../../src/server/crm-merge";
 import { commitImport, createImport, previewImport, rollbackImport } from "../../src/server/crm-imports";
 import { randomUUID } from "node:crypto";
+import { insertIdentifier } from "./crm-identifier-helpers";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB: string, ana: string, companyA: string;
 const later = (fn: () => unknown) => Promise.resolve().then(fn);
@@ -246,7 +247,7 @@ describe("erasure (required test 4)", () => {
   it("never aborts erasure on a legacy handle full of regex metacharacters, and still scrubs it literally", async () => {
     const leg = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Legacy" })).id;
     // Written before the handle format check existed (or by a path that skipped it).
-    await fixture.admin.query("insert into contact_identifiers (tenant_id, contact_id, kind, value, normalized_value) values ($1, $2, 'social', 'a+(b[c]{2}|$', 'a+(b[c]{2}|$')", [tenantA, leg]);
+    await insertIdentifier(fixture.admin, tenantA, leg, "social", "a+(b[c]{2}|$");
     const kim = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Kim" })).id;
     await grant("owner-a", tenantA, kim, "messaging");
     const hit = await recordAssociation(fixture.db, "member-a", tenantA, message({ contactId: kim, summary: "Reply to @a+(b[c]{2}|$ today" }));

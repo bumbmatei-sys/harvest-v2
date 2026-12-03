@@ -73,9 +73,18 @@ END $$;
 -- Only the migration owner (the operator's sealing command) reads and deletes them.
 DO $$ BEGIN
   EXECUTE pg_catalog.format('CREATE POLICY unsealed_operator ON public.contact_identifiers_unsealed TO %I USING (true) WITH CHECK (true)', current_user);
+  -- The operator's sealing and key-rotation command works across ministries only while it says so for its transaction.
+  EXECUTE pg_catalog.format($p$CREATE POLICY identifiers_maintenance ON public.contact_identifiers TO %I
+    USING (pg_catalog.current_setting('app.crm_maintenance', true) = 'on') WITH CHECK (pg_catalog.current_setting('app.crm_maintenance', true) = 'on')$p$, current_user);
 END $$;
+-- Row security is forced on contact_identifiers, so the owner moves every ministry's rows under the maintenance policy.
+SELECT pg_catalog.set_config('app.crm_maintenance', 'on', true);
 WITH moved AS (DELETE FROM public.contact_identifiers RETURNING tenant_id, id, contact_id, kind, value)
 INSERT INTO public.contact_identifiers_unsealed (tenant_id, id, contact_id, kind, value) SELECT tenant_id, id, contact_id, kind, value FROM moved;
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM public.contact_identifiers) THEN RAISE EXCEPTION 'contact identifiers were not all moved to quarantine'; END IF;
+END $$;
+SELECT pg_catalog.set_config('app.crm_maintenance', '', true);
 
 ALTER TABLE public.contact_identifiers DROP CONSTRAINT identifier_value_length;
 DROP INDEX public.identifiers_tenant_kind_value_idx;

@@ -16,6 +16,7 @@ import { confirmNewsletterSignup, createNewsletterSignupForm, newsletterSignupNo
 import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { identifierRows } from "./crm-identifier-helpers";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -103,8 +104,9 @@ async function link(to: string) {
   const query = new URL(entry.path, origin).searchParams;
   return { email: query.get("email")!, token: query.get("token")! };
 }
+const contactsWith = async (email: string) => (await identifierRows(fixture.admin, email)).map((row) => row.contact_id);
 const subscribed = async (email: string, list: string) => (await fixture.admin.query(`select s.state from newsletter_subscriptions s join newsletter_subscribers b on b.tenant_id=s.tenant_id and b.id=s.subscriber_id
-  join contact_identifiers i on i.tenant_id=b.tenant_id and i.contact_id=b.contact_id and i.kind='email' where i.normalized_value=$1 and s.list_id=$2`, [email, list])).rows[0]?.state;
+  where b.contact_id = any($1::uuid[]) and s.list_id=$2`, [await contactsWith(email), list])).rows[0]?.state;
 const may = (contact: string) => withTenant(fixture.db, people.admin, people.tenant, "newsletter:manage", tx => mayContact(tx, people.tenant, contact, "newsletter", "email"));
 const signups = async (form: string) => (await fixture.admin.query("select state, first_name, last_name, contact_id, wording_version from newsletter_form_signups where form_id=$1 order by created_at", [form])).rows;
 
@@ -129,7 +131,7 @@ it("upgrades as a restricted owner, forces row security and keeps the existing N
   expect(token).toBeTruthy();
   await confirmNewsletterSignup(fixture.db, { email, token });
   expect((await fixture.admin.query(`select s.state from newsletter_subscriptions s join newsletter_subscribers b on b.tenant_id=s.tenant_id and b.id=s.subscriber_id
-    join contact_identifiers i on i.tenant_id=b.tenant_id and i.contact_id=b.contact_id where i.normalized_value=$1 and s.list_id=$2`, [email, legacy.list])).rows).toEqual([{ state: "subscribed" }]);
+    where b.contact_id = any($1::uuid[]) and s.list_id=$2`, [await contactsWith(email), legacy.list])).rows).toEqual([{ state: "subscribed" }]);
   expect(createNewsletterSignupForm).toBeTypeOf("function");
 });
 
@@ -195,7 +197,7 @@ it("records only a pending sign-up, sends one message to the fake sink and grant
   expect((await sink(email))).toHaveLength(1);
   expect((await sink(known))).toHaveLength(1);
   expect(await signups(id)).toEqual([expect.objectContaining({ state: "pending", first_name: null }), expect.objectContaining({ state: "pending", first_name: "Ada", last_name: "Lovelace", contact_id: null })]);
-  expect((await fixture.admin.query("select count(*)::int n from contact_identifiers where normalized_value=$1", [email])).rows[0].n).toBe(0);
+  expect(await contactsWith(email)).toHaveLength(0);
   expect(await subscribed(known, listA)).toBeUndefined();
   expect(await may(contact.id)).toMatchObject({ allowed: false });
   expect((await fixture.admin.query("select count(*)::int n from contact_consents where contact_id=$1 and purpose='newsletter' and status='granted'", [contact.id])).rows[0].n).toBe(0);
@@ -237,7 +239,7 @@ it("confirms every list from one verified link, once, with names only for a new 
   expect(await subscribed(email, listA)).toBe("subscribed");
   expect(await subscribed(email, listB)).toBe("subscribed");
   expect(await signups(id)).toEqual([{ state: "confirmed", first_name: null, last_name: null, contact_id: null, wording_version: "newsletter-consent-v1" }]);
-  const { rows: [person] } = await fixture.admin.query("select c.id, c.name from contacts c join contact_identifiers i on i.tenant_id=c.tenant_id and i.contact_id=c.id where i.normalized_value=$1", [email]);
+  const { rows: [person] } = await fixture.admin.query("select c.id, c.name from contacts c where c.id = any($1::uuid[])", [await contactsWith(email)]);
   expect(person.name).toBe("Grace Hopper");
   expect(await may(person.id)).toMatchObject({ allowed: true });
   const { rows: grants } = await fixture.admin.query("select evidence, source from contact_consents where contact_id=$1 and status='granted'", [person.id]);
@@ -356,7 +358,7 @@ it("drops a person's pending sign-ups on erase, survives a merge and leaves conf
   expect(await submit(at, answers(drop, "Drop", "Me"))).toBe(200);
   await confirmNewsletterSignup(fixture.db, (await link(drop)));
   const target = await createContact(fixture.db, people.admin, people.tenant, { name: "Keep", email: keep, notes: "" });
-  const { rows: [source] } = await fixture.admin.query("select c.id, c.version from contacts c join contact_identifiers i on i.tenant_id=c.tenant_id and i.contact_id=c.id where i.normalized_value=$1", [drop]);
+  const { rows: [source] } = await fixture.admin.query("select c.id, c.version from contacts c where c.id = any($1::uuid[])", [await contactsWith(drop)]);
   await mergeContacts(fixture.db, people.admin, people.tenant, target.id, { sourceId: source.id, targetVersion: target.version, sourceVersion: source.version });
   expect((await signups(id)).filter((row) => row.state === "confirmed")).toHaveLength(1);
   // A pending sign-up for a contact that is merged away is dropped with the merged contact, and its link grants nothing.
