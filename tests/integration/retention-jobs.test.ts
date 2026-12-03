@@ -84,7 +84,7 @@ it("keeps gift, payment and consent audit rows for 10 years and all others for 1
 });
 
 it("flags and clears inactive contacts, verified or not, without deleting their records", async () => {
-  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0174).
+  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0172).
   const inactive = randomUUID(), active = randomUUID(), unverified = randomUUID();
   await f.admin.query(`insert into contacts(tenant_id,id,name,updated_at) values
     ($1,$2,'Synthetic inactive',now()-interval '25 months'),($1,$3,'Synthetic active',now()-interval '25 months'),
