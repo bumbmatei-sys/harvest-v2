@@ -434,6 +434,17 @@ M0 rows 7 (`dashboard-modal16`, search) and 8 (`dashboard-dropdown1`, profile me
 
 ---
 
+### Founder approval, 3 Dec 2026
+
+The founder approved these kit items by form on 3 Dec 2026, with no swaps:
+
+- **M3 Home:** `kpi-card1`, `avatar5`, `dashboard-dropdown2`, `list-block30` (rows 37 to 40).
+- **M4 People and M8 Store:** `dashboard-modal19`, `qr-code1`, `todo-app6`, `list-block7`, `form-layout21`, `kpi-card14`, `list-block16`, `form-layout12` (rows 28, 32, 34, 35, 42, 44, 46, 47).
+- **M7 Publish:** `indicator1`, `prompt-input2`, `repeater5`, `dropdown-menu3`, `attachment4`, `date-picker-example1`, `time-picker9`, `stepper3` (rows 2, 4 to 7, 10, 12, 20).
+- **Communities and settings:** `list-block16`, `onboarding-screen6`, `dashboard-dropdown9`, `list-block2`, `onboarding-screen8` (rows 60, 62, 63, 65, 67).
+
+Rows marked "approved" above were already approved. Row 25 (`list-block28`) is not needed, because the phone contacts list in PR 401 is built from approved parts. Row 14 (`event-calendar4`) is no longer used on phones (PR 400). Every builder still records each item it uses in `src/lib/ui-provenance.ts` and `docs/ui-sources.md`.
+
 ## 4. Recommended build order (reviewable PRs)
 
 Launch scope first. Sizes: S ≈ under 400 changed lines, M ≈ 400–1,000, L ≈ over 1,000 (split if it grows). Every UI PR follows the kit gate (rows above), records provenance, and carries phone and desktop screenshots in light and dark.
