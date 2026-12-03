@@ -141,15 +141,22 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
   handlerId: text("handler_id").references(() => users.id, { onDelete: "set null" }),
-  kind: text("kind").$type<"access" | "erasure" | "correction">().notNull(),
+  kind: text("kind").$type<"access" | "erasure" | "correction" | "restriction" | "objection" | "portability">().notNull(),
   verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   deadline: timestamp("deadline", { withTimezone: true }).notNull(),
   outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
+  // 0172: the CRM person the request is about (optional). The FK (SQL only) follows an erasure re-key to the tombstone and is nulled
+  // if an import rollback deletes the person. Codes only below: never request text or identity documents.
+  contactId: uuid("contact_id"),
+  extensionReason: text("extension_reason").$type<"complexity" | "number_of_requests">(),
+  extendedAt: timestamp("extended_at", { withTimezone: true }),
+  refusalReason: text("refusal_reason").$type<"manifestly_unfounded" | "excessive" | "identity_not_verified" | "legal_exemption">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
-  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`)]);
+  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`),
+  index("crm_rights_requests_contact").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`)]);
 
 export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -439,6 +446,14 @@ export const contacts = pgTable("contacts", {
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
+// 0172, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
+// audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
+export const crmContactRestrictions = pgTable("crm_contact_restrictions", {
+  tenantId: uuid("tenant_id").notNull(),
+  contactId: uuid("contact_id").notNull(),
+  restrictedAt: timestamp("restricted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.contactId] }),
+  foreignKey({ name: "crm_contact_restrictions_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade")]);
 export const contactIdentifiers = pgTable("contact_identifiers", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id").notNull(),
   kind: text("kind").$type<"email" | "phone" | "social">().notNull(), value: text("value").notNull(), normalizedValue: text("normalized_value").notNull(),

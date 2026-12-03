@@ -209,10 +209,10 @@ The ministry, as controller, answers requests from its people. Harvest, as proce
 | Right | Article | How it works in Harvest |
 | --- | --- | --- |
 | Be informed | 13, 14 | Notice on every form, sign-up and community join |
-| Access and copy | 15, 20 | Self-serve "Download my data" on the profile page (founder, 27 Nov; `docs/acceptance/your-data.md`, not active in production until launch). Staff-assisted access has no export workflow yet; never use a broad CRM export as an answer |
+| Access and copy | 15, 20 | Self-serve "Download my data" on the profile page (founder, 27 Nov; `docs/acceptance/your-data.md`, not active in production until launch). Staff-assisted access and portability: one-person export through a verified access or portability request (built, not active; `docs/acceptance/rights-requests.md`); never use a broad CRM export as an answer |
 | Correct | 16 | Profile and CRM edit |
 | Erase | 17 | Self-serve account deletion (`/account/delete`, `docs/acceptance/your-data.md`); Connect response and contact erasure (built) |
-| Restrict | 18 | Staff mark the contact; no automated sending (needs a field; not built) |
+| Restrict | 18 | Staff mark the contact; no automated sending (mark and send-time check built, not active; the SQL newsletter, Auto-DM, follow-up and invitation paths still need the check: `docs/acceptance/rights-requests.md`) |
 | Object | 21 | Withdrawal of a purpose; newsletter unsubscribe (RFC 8058, built) |
 | Withdraw consent | 7(3) | Per purpose, as easy as giving it (built for Connect and newsletter) |
 

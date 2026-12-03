@@ -1177,6 +1177,13 @@
       "when": 1796125225362,
       "tag": "0170_church_network_names",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796300264217,
+      "tag": "0172_rights_restriction",
+      "breakpoints": true
     }
   ]
 }
