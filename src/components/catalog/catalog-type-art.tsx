@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // Colours come only from the palette's `--art-1..5-*` tokens (every theme in theme-registry.ts defines them, light and dark), so it follows the colour scheme and needs no assets.
 // Decorative: always aria-hidden. A <span>, so it can sit inside a button (the type cards). No hooks and no SVG ids, so it renders the same on the server, on the client and many times on one page.
 
-// Each type's artwork family: one of the palette's five art slots. Courses use the Misty Blue family, downloads the Desert Sun family.
+// Each type's artwork family: one of the palette's five art slots. Courses use the second family, downloads the first (the primary-led family).
 const slots: Record<CatalogKind, number> = { course: 2, download: 1 };
 
 const ink = { stroke: "var(--ink)", fill: "none", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;

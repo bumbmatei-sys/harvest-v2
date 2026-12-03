@@ -12,9 +12,10 @@ import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
 const unavailable = () => new AccessError(404, message("Intake.unavailable"));
-const setting = z.object({ beginnerCourseId: z.uuid().nullable() }).strict();
-type CourseSetting = z.infer<typeof setting>;
-type Course = { slug: string; title: string; summary: string };
+// guestLessons: may a guest read the published lessons with only the intake receipt? Off by default (decision #356 open); omitted keeps it.
+const setting = z.object({ beginnerCourseId: z.uuid().nullable(), guestLessons: z.boolean().optional() }).strict();
+type CourseSetting = { beginnerCourseId: string | null; guestLessons: boolean };
+type Course = { slug: string; title: string; summary: string; guestLessons: boolean };
 type CourseStart = Course & { lessons: { id: string; title: string; body: RichDoc; video: LessonVideo | null }[] };
 type Result = Course | CourseStart | { enrolled: true };
 const proof = z.object({ receiptToken: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -32,7 +33,7 @@ export function connectCourseSetting(db: Database, actor: string, workspace: str
   const input = write ? setting.parse(raw) : null;
   return withTenant(db, actor, z.uuid().parse(workspace), "connect:publish", async (tx, tenant) => {
     const { rows: [row] } = await tx.execute<{ result: CourseSetting | null }>(sql`
-      select public.connect_course_settings_access(${tenant}::uuid,${write},${input?.beginnerCourseId ?? null}::uuid) as result`);
+      select public.connect_course_settings_access(${tenant}::uuid,${write},${input?.beginnerCourseId ?? null}::uuid,${input?.guestLessons ?? null}::boolean) as result`);
     if (!row?.result) throw unavailable();
     return row.result;
   });

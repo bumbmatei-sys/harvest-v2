@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   acceptsLegacyCallback, appLink, appOrigin, bioLink, blogImageLink, blogLink, blogRssLink, campaignInvitationLink,
-  communityInviteLink, communityLink, communityPostLink, communityUnsubscribeLinks, connectClaimLink, connectExportLink, connectLinks, eventCalendarLink,
-  giveCoverLink, giveLink, legacyRedirect, marketingOrigin, newsletterFileLink, newsletterSignupLink,
+  communityInviteLink, communityLink, communityPostLink, communityUnsubscribeLinks, connectClaimLink, connectExportLink, connectLinks, deploySiteAddressVars,
+  eventCalendarLink, giveCoverLink, giveLink, legacyRedirect, marketingOrigin, metadataBase, newsletterFileLink, newsletterSignupLink,
   newsletterUnavailableLink, newsletterUnsubscribeLink, readSiteAddresses, signInLink,
 } from "../../src/lib/site-address";
 
@@ -31,7 +31,7 @@ it("configures marketing and keeps authentication on the app origin", () => {
   expect(() => readSiteAddresses({ BETTER_AUTH_URL: app, BETTER_AUTH_TRUSTED_ORIGINS: "https://marketing.example.invalid" })).toThrow();
 });
 
-it.each<[() => string, string]>([
+const builders: [() => string, string][] = [
   [() => signInLink("/account"), "/sign-in?next=%2Faccount"],
   [() => campaignInvitationLink("synthetic"), "/campaign-invitations/synthetic"],
   [() => connectClaimLink("synthetic"), "/connect/claim#token=synthetic"],
@@ -54,8 +54,39 @@ it.each<[() => string, string]>([
   [() => newsletterFileLink("00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"), "/api/files/public/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002"],
   [() => eventCalendarLink("tenant", "event"), "/api/workspaces/tenant/events/event/calendar"],
   [() => connectExportLink("tenant", "campaign", "link", "pdf"), "/api/workspaces/tenant/campaigns/campaign/connect/links/link/export?format=pdf"],
-])("generates %s on the app address", (build, path) => {
+  [() => metadataBase()!.href, "/"],
+];
+it.each(builders)("generates %s on the app address", (build, path) => {
   expect(build()).toBe(app + path);
+});
+
+it("moves every generated address when the one app setting changes", () => {
+  const moved = "https://app.new-name.example.invalid";
+  vi.stubEnv("BETTER_AUTH_URL", moved);
+  for (const [build, path] of builders) expect(build()).toBe(moved + path);
+  expect(readSiteAddresses()).toMatchObject({ app: moved, marketing: moved, trustedOrigins: [moved], newsletter: moved });
+});
+
+it("leaves page metadata relative when no address is configured", () => {
+  vi.stubEnv("BETTER_AUTH_URL", undefined);
+  expect(metadataBase()).toBeUndefined();
+});
+
+it("reads optional deploy-file address settings with the runtime rules", () => {
+  const base = { CF_WORKER: "ignored" };
+  expect(deploySiteAddressVars(base, "CF", app)).toEqual({});
+  expect(deploySiteAddressVars({ CF_MARKETING_ORIGIN: "", CF_LEGACY_ORIGINS: "", CF_AUTH_COOKIE_DOMAIN: "" }, "CF", app)).toEqual({});
+  expect(deploySiteAddressVars({
+    CF_MARKETING_ORIGIN: " https://example.invalid ", CF_LEGACY_ORIGINS: `${legacy},https://older.example.invalid`, CF_AUTH_COOKIE_DOMAIN: "example.invalid",
+  }, "CF", app)).toEqual({ MARKETING_ORIGIN: "https://example.invalid", LEGACY_ORIGINS: `${legacy},https://older.example.invalid`, AUTH_COOKIE_DOMAIN: "example.invalid" });
+  for (const bad of [
+    { CF_MARKETING_ORIGIN: "https://example.invalid/path" }, { CF_MARKETING_ORIGIN: "http://example.invalid" },
+    { CF_LEGACY_ORIGINS: app }, { CF_AUTH_COOKIE_DOMAIN: "elsewhere.invalid" }, { CF_AUTH_COOKIE_DOMAIN: "   " }, { CF_LEGACY_ORIGINS: 1 },
+  ]) expect(() => deploySiteAddressVars(bad, "CF", app)).toThrow(/^SITE_ADDRESS_SETTINGS?_INVALID$/);
+  const refuse = (host: string, kind: string) => kind === "cookie" ? host === "example.invalid" : host.startsWith("old.");
+  expect(() => deploySiteAddressVars({ CF_LEGACY_ORIGINS: legacy }, "CF", app, refuse)).toThrow("SITE_ADDRESS_SETTINGS_REFUSED");
+  expect(() => deploySiteAddressVars({ CF_AUTH_COOKIE_DOMAIN: ".example.invalid" }, "CF", app, refuse)).toThrow("SITE_ADDRESS_SETTINGS_REFUSED");
+  expect(deploySiteAddressVars({ CF_MARKETING_ORIGIN: "https://www.example.invalid" }, "CF", app, refuse)).toEqual({ MARKETING_ORIGIN: "https://www.example.invalid" });
 });
 
 it("keeps synthetic newsletter rendering on HTTPS when the app runs on HTTP loopback", () => {
@@ -99,9 +130,25 @@ it("keeps origin configuration and public link bases out of the callers", async 
       const code = await readFile(path, "utf8");
       const configName = /\b(?:BETTER_AUTH_URL|BETTER_AUTH_TRUSTED_ORIGINS|MARKETING_ORIGIN|LEGACY_ORIGINS|AUTH_COOKIE_DOMAIN|HARVEST_PRODUCTION_ORIGIN|HARVEST_NEWSLETTER_ORIGIN)\b/;
       const readsConfig = configName.test(root === "src" ? code : code.replace(/\b[A-Z_]+:\s*|["'][A-Z_]+["'](?=,)/g, ""));
-      const usesRequestHost = /(?:\b(?:window\.)?location\.origin|\.headers\.get\(\s*["'](?:x-forwarded-)?host["']|new URL\([^,\n]+,\s*request\.url\))/i.test(code);
+      const usesRequestHost = /(?:\b(?:window\.)?location\.origin|\.headers\.get\(\s*["'](?:x-forwarded-)?host["']|new URL\([^,\n]+,\s*request\.url\)|\bnextUrl\.(?:origin|host|hostname)\b|\bVERCEL_(?:URL|BRANCH_URL|PROJECT_PRODUCTION_URL)\b|\bNEXT_PUBLIC_[A-Z0-9_]*(?:URL|ORIGIN|HOST|DOMAIN)\b)/i.test(code);
       if (readsConfig || usesRequestHost) violations.push(path);
     }
+  }
+  expect(violations).toEqual([]);
+});
+
+it("never writes a Harvest domain name into code, messages or static files", async () => {
+  // The real names belong only in the deploy settings (cloudflare/*.json, environment) and in the docs.
+  const violations: string[] = [];
+  for (const root of ["src", "scripts", "messages", "public", "cloudflare", "tests/cf07"]) {
+    for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+      const path = join(entry.parentPath, entry.name);
+      if (!entry.isFile() || path.includes("node_modules") || /^cloudflare\/[^/]+\.json$/.test(path) || !/\.(?:[cm]?[jt]sx?|json|html|css|txt|webmanifest|xml)$/.test(path)) continue;
+      if (/\btheharvest(?:os)?\.[a-z]{2,}\b/i.test(await readFile(path, "utf8"))) violations.push(path);
+    }
+  }
+  for (const path of ["next.config.ts", ".env.example"]) {
+    if (/\btheharvest(?:os)?\.[a-z]{2,}\b/i.test(await readFile(path, "utf8"))) violations.push(path);
   }
   expect(violations).toEqual([]);
 });

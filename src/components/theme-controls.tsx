@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { applyTheme, BRAND_THEMES, themeRegistry, type BrandTheme } from "@/lib/theme";
+import { applyTheme, BRAND_THEMES, DEFAULT_BRAND_THEME, isModePreference, themeRegistry, type BrandTheme, type ModePreference } from "@/lib/theme";
 import { isBrandTheme } from "@/lib/theme-registry";
 import { useHydrated } from "@/hooks/use-hydrated";
 
@@ -19,23 +19,22 @@ function subscribe(callback: () => void) {
   return () => { window.removeEventListener("harvest-theme-change", callback); window.removeEventListener("storage", refresh); media.removeEventListener("change", refresh); };
 }
 function snapshot() {
-  let preference = "default";
-  const stored = document.documentElement.dataset.brandOverride;
-  if (isBrandTheme(stored)) preference = stored;
-  return `${preference}|${document.documentElement.dataset.theme ?? "light"}`;
+  const { brandOverride, theme, modeOverride, brandTheme } = document.documentElement.dataset;
+  return `${isBrandTheme(brandOverride) ? brandOverride : "default"}|${theme ?? "light"}|${isModePreference(modeOverride) ? modeOverride : "system"}|${isBrandTheme(brandTheme) ? brandTheme : DEFAULT_BRAND_THEME}`;
 }
 export function WorkspaceTheme({ brandTheme }: { brandTheme: BrandTheme }) {
   useLayoutEffect(() => { applyTheme(brandTheme); }, [brandTheme]);
   return null;
 }
-function useThemeControls() {
+/** The person's appearance on this browser: theme override ("default" follows the ministry), the painted theme and mode, and the Day/Night/System choice. */
+export function useThemeControls() {
   const hydrated = useHydrated();
-  const [brand, mode] = useSyncExternalStore(subscribe, snapshot, () => "default|light").split("|");
+  const [brand, mode, modePreference, activeBrand] = useSyncExternalStore(subscribe, snapshot, () => `default|light|system|${DEFAULT_BRAND_THEME}`).split("|") as [BrandTheme | "default", "light" | "dark", ModePreference, BrandTheme];
   function save(key: "harvest-brand-theme" | "harvest-color-mode", value: string) {
     try { if (value === "default") localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* Keep controls usable without storage. */ }
-    applyTheme(undefined, key === "harvest-brand-theme" ? { brand: isBrandTheme(value) ? value : "default" } : { mode: value === "dark" ? "dark" : "light" });
+    applyTheme(undefined, key === "harvest-brand-theme" ? { brand: isBrandTheme(value) ? value : "default" } : { mode: isModePreference(value) ? value : "system" });
   }
-  return { hydrated, brand, mode, save };
+  return { hydrated, brand, mode, modePreference, activeBrand, save };
 }
 export function BrandThemeMenu() {
   const t = useTranslations("ComponentsThemeControls");

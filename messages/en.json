@@ -48,9 +48,7 @@
   },
   "AppWorkspacesAppearancePage": {
     "appearance": "Appearance",
-    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours.",
-    "workspaceTheme": "Ministry theme",
-    "yourToolbarPreferenceTakesPriorityOverTheWorkspace": "Your toolbar preference takes priority over the ministry default on this browser. Choose “Ministry default” to follow the setting above. Light and dark mode are independent."
+    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours."
   },
   "AppWorkspacesContactsPage": {
     "allContacts": "All contacts",
@@ -299,13 +297,32 @@
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
     "workspaceAppearanceSaved": "Ministry appearance saved.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
-    "defaultBrandTheme": "Default brand theme",
-    "usedWhenAPersonHasNoAppearanceOverride": "Used when a person has no appearance override.",
-    "harvest": "Harvest",
-    "studio": "Studio",
+    "defaultBrandTheme": "Ministry theme",
     "saving": "Saving…",
     "saveAppearance": "Save appearance",
-    "onlyOwnersAndAdminsCanChangeTheWorkspace": "Only owners and admins can change the ministry default. You can still choose your own theme in the toolbar."
+    "onlyOwnersAndAdminsCanChangeTheWorkspace": "Only owners and admins can change the ministry theme. You can still choose your own theme above."
+  },
+  "ComponentsAppearancePicker": {
+    "colorMode": "Color mode",
+    "day": "Day",
+    "night": "Night",
+    "system": "System",
+    "followingDevice": "Following your device · {mode}",
+    "themes": "Themes",
+    "findTheme": "Find a theme",
+    "clearSearch": "Clear theme search",
+    "ministryDefault": "Ministry default",
+    "noThemesMatch": "No themes match that name.",
+    "savedAutomatically": "Saved automatically",
+    "selection": "{theme} · {mode}"
+  },
+  "ComponentsAppearancePanel": {
+    "colorMode": "Color mode",
+    "colorModeDescription": "Day, Night or follow your device. Saved on this browser.",
+    "theme": "Theme",
+    "themeDescription": "Your theme on this browser. Changes apply at once.",
+    "workspaceTheme": "Ministry theme",
+    "workspaceThemeDescription": "Used by everyone who has not chosen their own theme."
   },
   "ComponentsConsentForm": {
     "chooseTheConsentDateAndTime": "Choose the consent date and time.",
@@ -513,8 +530,6 @@
     "theme": "Theme",
     "brandTheme": "Brand theme",
     "workspaceDefault": "Ministry default",
-    "harvest": "Harvest",
-    "studio": "Studio",
     "switchToLight": "Switch to light",
     "switchToDark": "Switch to dark",
     "switchToLightMode": "Switch to light mode",
@@ -850,8 +865,19 @@
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
   },
   "ThemeNames": {
-    "harvest": "Harvest",
-    "studio": "Studio"
+    "original": "Original",
+    "terracotta": "Terracotta",
+    "sageGarden": "Sage Garden",
+    "amberSlate": "Amber Slate",
+    "emerald": "Emerald",
+    "indigoMono": "Indigo Mono",
+    "amberHearth": "Amber Hearth",
+    "darkmatter": "Darkmatter",
+    "meridianBlue": "Meridian Blue",
+    "linen": "Linen",
+    "honeyGlow": "Honey Glow",
+    "honeyGlowGold": "Honey Glow Gold",
+    "taranomEmeraldGold": "Taranom Emerald Gold"
   },
   "Profile": {
     "title": "Your profile",
@@ -5573,6 +5599,7 @@
     "sectionNames": {
       "profile": "Profile",
       "account": "Account",
+      "appearance": "Appearance",
       "ministry": "Ministry details",
       "connections": "Connections",
       "crm": "CRM"
