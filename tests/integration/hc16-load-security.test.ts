@@ -237,7 +237,7 @@ it("assembles a QR-to-community journey with a verified guest, optional course a
     await expect(consumeInvitation(db, expiredFlow, guest, { action: "confirm" })).rejects.toMatchObject({ status: 409 });
     const flow = await prepareInvitation(db, { token: invitationToken });
     expect((await f.admin.query(`select has_function_privilege('harvest_app', 'public.connect_associate_verified(uuid,uuid,text,text,text)', 'EXECUTE') as allowed`)).rows).toEqual([{ allowed: false }]);
-    // 0172 widens the stored address guard to the two reserved domains only, still anchored at both ends.
+    // 0173 widens the stored address guard to the two reserved domains only, still anchored at both ends.
     const guard = "'^[^@[:space:]]+@example[.](test|invalid)$'";
     const { rows: [{ definition }] } = await f.admin.query("select pg_catalog.pg_get_functiondef('public.connect_associate_verified(uuid,uuid,text,text,text)'::regprocedure) as definition");
     expect(definition.split(`u.email !~* ${guard}`).length - 1).toBe(1);
