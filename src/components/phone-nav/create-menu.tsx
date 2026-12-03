@@ -11,9 +11,8 @@ import { EmptyState } from "@/components/empty-state";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PhoneCreateButton } from "./create-button";
 
-/** Icon tint per pill, from the theme's series tokens (3:1 non-text contrast in every palette), in the prototype's order: sage, blue, violet, sand. */
-// TODO(themes PR): move these tints to the accent tokens the upcoming themes PR adds (founder, 3 Dec 2026); until then they stay on the existing --chart-* tokens.
-const toneClass: Record<PhoneCreateTone, string> = { 0: "text-chart-2", 1: "text-chart-3", 2: "text-chart-5", 3: "text-chart-1" };
+/** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */
+const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "text-accent-blue", 2: "text-accent-violet", 3: "text-accent-sand" };
 
 /**
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
