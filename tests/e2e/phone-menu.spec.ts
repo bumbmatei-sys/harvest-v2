@@ -59,6 +59,12 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(title).toBeVisible();
   expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("19px");
   await expect(page.locator("main [data-phone-count]").first()).toHaveText(/^\d+ (person|people)$/);
+  // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
+  const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
+    const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
+    h1.after(line); const shown = getComputedStyle(line).display !== "none"; line.remove(); return shown;
+  }));
+  expect(underTitle).toEqual([false, true]);
   await page.getByRole("button", { name: "More actions" }).click();
   await expect(page.locator("[data-list-privacy]")).toBeVisible();
   await page.keyboard.press("Escape");

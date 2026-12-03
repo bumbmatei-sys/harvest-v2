@@ -234,7 +234,25 @@ Source: a line-by-line walkthrough of the policy pack checklist in the coordinat
 
 The founder approved items 1 to 5 under “Draft wording” in the CRM leads, audiences and conversions acceptance record. The approval covers the lead form, newsletter and follow-up questions, advertising notice and withdrawal confirmation. Audience uploads remain hard-disabled pending separate activation approval. [Approved wording](../acceptance/ads-server.md#crm-leads-audiences-and-conversions-migration-0104-decisions-limits-and-draft-wording)
 
+## Staff-recorded consent (1 December 2026)
+
+Source: the coordinating Claude session asked the founder on 1 Dec 2026 (22:58 Berlin): "does your 'Ok' mean staff may record consent on someone's behalf, for example at a paper sign-up?" The founder answered "Yes to both" (22:58 Berlin; the other half of that answer is about CRM retention and is recorded separately).
+
+- **Decision:** ministry staff may record a person's consent on that person's behalf when the person gives it to them directly, for example in person, by phone or on a paper sign-up form.
+- **How PR #357 implements it:** the grant stays the person's own choice and is stored as theirs (`actor_kind = 'subject'`). Staff record only the evidence: the method (`in_person` or `phone`), the version of the notice read to the person, which staff member recorded it, and the server time. Only Connect owners and admins of the campaign's ministry can record it, only for that campaign's source. Staff still never record a grant as their own act; they may record a withdrawal for the person, as before.
+- **Not covered yet:** a paper method of its own (until it exists, a paper sign-up must not be recorded as `in_person`), campaign-issued devices, offline queues and paper hand-off guidance are later work (`docs/acceptance/connect-staff-intake.md`).
+- **Nothing activates:** the feature stays behind the existing production hard-off for Connect intake and accepts reserved synthetic contact details only. This decision approves no deployment, production migration or real data collection.
+
 ## Church network link requests (founder, 1 Dec)
 - **A ministry asked to link sees the requesting ministry's public name** (founder approved a yes-or-no question in the coordinating session, 1 Dec). Reason: an owner can't judge a request from an id, and accepting lets the other ministry read the outreach campaign count.
 - **Engineering implementation (not a founder decision):** the name is the requester's published ministry-profile name (`name` field with public visibility); nothing else from the profile is shared. A ministry without a published public name can't send a link request, and a request whose sender no longer has one can't be accepted. The link list shows each side the other ministry's public name, or nothing when it has none. Migration 0170, `docs/acceptance/church-network-server.md`.
 - **Still open:** church directory listing rules (who verifies and with what evidence, re-verification after changes, Discover suspension, churches only or every audience), and the other church network questions in the acceptance record.
+
+## Church directory verification (founder, 1 Dec)
+- **Harvest admins verify church directory listings, after checking them** ("Harvest admins", 1 Dec, after first answering "each church's own" and then "No wait"). This matches the Connect PRD rule that a verification badge comes only after an actual review process. A ministry's own owners and admins can't verify their own listing.
+- **Engineering implementation (not a founder decision):** only an active Harvest staff admin (`platform_staff` role `admin`) can read the verification queue or verify; staff reviewers can't. Staff see the listing's public data only, every read and change is in the staff audit, and the public search and staff routes stay off in production. Migration 0173, `docs/acceptance/church-directory-server.md`.
+- **Still open:** what evidence staff check, whether a name, email or phone change needs verifying again, whether the directory lists churches only or every audience, whether staff reviewers may verify too, and the HC-18 referral questions.
+
+## AI-3b approval design (3 December 2026)
+
+Asked whether to keep Codex's AI-3b person-only confirmation design (PR #385) or rework it to the AI plan's wording, the founder answered "Keep it, 10 minutes". So: reviews store nothing, the approval is bound to the person's signed-in session (not to the chat run), the server rebuilds the summary and checks a keyed binding on every step, and approvals last CRM-08's 10 minutes. The AI plan, the AI-3b acceptance notes and CRM-08's deferred list were updated to match. This approves the design only; the assistant stays gated off and nothing is activated. [AI-3b confirmation](../acceptance/ai-3b-human-confirmation.md)

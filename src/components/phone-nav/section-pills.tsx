@@ -4,20 +4,30 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { PhoneTab } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import type { SectionSwipe } from "./section-swipe";
 
-/** The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. */
-export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
+/**
+ * The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. With `swipe`,
+ * one highlight slides between the pills (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open
+ * pill carries its own fill, so the bar reads the same before scripts run.
+ */
+export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: SectionSwipe }) {
   const t = useTranslations("ComponentsAppShell");
   if (!tab.sections.length) return null;
+  const { attachList, attachIndicator, select } = swipe ?? {};
   // The prototype's top pill (.hv-primary, founder 3 Dec 2026: "match the prototype exactly"): a 40px bar with 4px padding and a 1px inset control
   // border; text-only, equal-width 32px segments (5px 10px, 12px medium, radius 25px), the open one on the control selection fill with a 1px inset
-  // ring. Each segment keeps a 44px tap area through an invisible extension (::after, 6px above and below). Under 370px: 5px 7px and 11px text.
+  // ring (the sliding highlight once measured). Each segment keeps a 44px tap area through an invisible extension (::after, 6px above and below).
+  // Under 370px: 5px 7px and 11px text.
   return <nav aria-label={t("phoneSections")} data-phone-sections className="min-w-0 flex-1 lg:hidden">
-    <ul className="flex rounded-[30px] bg-control p-1 shadow-[inset_0_0_0_1px_var(--control-border)]">
-      {tab.sections.map((section) => <li key={section.id} className="min-w-0 flex-1 basis-0">
-        <Link href={section.href} aria-current={section.active ? "page" : undefined} data-phone-section-segment=""
+    <ul ref={attachList} className="group/pills relative flex rounded-[30px] bg-control p-1 shadow-[inset_0_0_0_1px_var(--control-border)]">
+      {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
+        className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 origin-left rounded-[25px] bg-control-selected opacity-0 shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:opacity-100" />}
+      {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-0 flex-1 basis-0">
+        <Link href={section.href} aria-current={section.active ? "page" : undefined} data-phone-section-segment="" data-section-pill={index}
+          onClick={select ? (event) => select(index, event) : undefined}
           className={cn("relative flex min-h-8 w-full items-center justify-center overflow-visible whitespace-nowrap rounded-[25px] px-2.5 py-[5px] text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-[7px] max-[369.98px]:text-[11px]",
-            section.active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)]" : "text-control-muted hover:text-control-foreground")}>
+            section.active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-control-muted hover:text-control-foreground")}>
           <span className="truncate">{t(section.label)}</span>
         </Link>
       </li>)}

@@ -14,6 +14,8 @@ import { publishIntakeForm,readIntakeManifest,submitIntake,applyIntakeRights } f
 import { dispatchInvitation,prepareInvitation,readInvitationFlow,consumeInvitation,requestInvitation,purgeInvitations } from "../../src/server/connect-invitations";
 import { receiptHash } from "../../src/server/connect-intake-crypto";
 import { eraseConnectResponse,withdrawConnectResponsePurpose } from "../../src/server/connect-responses";
+import { createContact } from "../../src/server/contacts";
+import { setContactRestriction } from "../../src/server/crm-restrictions";
 let f:Awaited<ReturnType<typeof testDatabase>>,tenant:string,campaign:string;
 const guest={id:"hc07-guest",email:"guest@example.test",emailVerified:true};
 const other={id:"hc07-other",email:"other@example.test",emailVerified:true};
@@ -83,6 +85,20 @@ it.each(["guest-withdraw","owner-withdraw","guest-erase","owner-erase"])("cancel
  expect(await row(s.input.receiptToken)).toBeUndefined();expect(await readInvitationFlow(f.db,flow)).toBeNull();
  expect((await f.admin.query("select * from response_account_claims where response_id=$1",[r.response_id])).rows).toEqual([]);
  await expect(prepareInvitation(f.db,{token})).rejects.toMatchObject({status:409});
+});
+it("never sends an invitation for a response linked to a CRM person, so a restricted person gets none (Art. 18)",async()=>{
+ const s=await source();await submitIntake(f.db,"qr",s.link.publicCode,s.input);const r=await row(s.input.receiptToken);
+ await f.admin.query("update connect_invitations set available_at=now()+interval '1 day' where status='queued' and id<>$1",[r.id]);
+ // A pending response carries no person link (campaign_response_state); once linked, the invitation is no longer eligible.
+ const person=await createContact(f.db,"hc07-owner",tenant,{name:"Restricted invitee"});
+ await setContactRestriction(f.db,"hc07-owner",tenant,person.id,{restricted:true});
+ await f.admin.query("alter table campaign_responses disable trigger campaign_response_guard");
+ try{await f.admin.query("update campaign_responses set status='associated',contact_id=$2,associated_at=now() where id=$1",[r.response_id,person.id]);}
+ finally{await f.admin.query("alter table campaign_responses enable trigger campaign_response_guard");}
+ const mail=vi.fn();
+ expect(await dispatchInvitation(f.db,mail)).toEqual({status:"idle"});
+ expect(mail).not.toHaveBeenCalled();
+ expect((await row(s.input.receiptToken))).toMatchObject({status:"failed",envelope:null});
 });
 it("withdrawing another purpose leaves the invitation valid",async()=>{
  const s=await source(["account_communications","newsletter"]),{flow}=await sent(s);

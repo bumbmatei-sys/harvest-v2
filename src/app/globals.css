@@ -89,13 +89,14 @@
 /* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Pages without section pills ("page"): the h1 stays for screen readers but is
    visually hidden, because the header shows it in the title pill. Section list pages ("list", founder decision to follow the prototype): the h1 shows at
    the prototype's size (19px) with its own count line (`data-phone-count`, 12px) under it, and the count badge inside the h1 is left out. On both, the
-   descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden. */
+   descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
+   privacy line under a title must stay visible). */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.025rem; }
   [data-phone-shell="list"] [data-shell-content] h1 [data-slot="badge"] { display: none; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-slot^="empty"] *),
-  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-slot^="empty"] *) { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [data-slot^="empty"] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
@@ -115,3 +116,29 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+/* Phone section swipe (stacked on PR 375's phone menu; src/components/phone-nav/section-swipe.ts). While html carries data-section-swipe the page,
+   the dock, the pill highlight and the pills are their own View Transition layers: the page slides out from where the finger left it and the new
+   section follows from the same side, the highlight glides to its pill, the pill labels and the dock cross-fade. "fade" (reduced motion) keeps
+   only the default short cross-fade. Transform and opacity only. */
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-swipe-surface] { view-transition-name: harvest-section-page; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-phone-dock] { view-transition-name: harvest-phone-dock; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-indicator] { view-transition-name: harvest-section-indicator; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="0"] { view-transition-name: harvest-section-pill-0; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="1"] { view-transition-name: harvest-section-pill-1; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="2"] { view-transition-name: harvest-section-pill-2; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="3"] { view-transition-name: harvest-section-pill-3; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="4"] { view-transition-name: harvest-section-pill-4; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="5"] { view-transition-name: harvest-section-pill-5; view-transition-class: harvest-section; }
+html[data-section-swipe]::view-transition-group(*), html[data-section-swipe]::view-transition-old(*), html[data-section-swipe]::view-transition-new(*) {
+  animation-duration: var(--section-swipe-ms, 360ms); animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+html[data-section-swipe]::view-transition-group(harvest-section-page) { animation: none; overflow: clip; }
+html[data-section-swipe]::view-transition-old(harvest-section-page), html[data-section-swipe]::view-transition-new(harvest-section-page) { mix-blend-mode: normal; animation-fill-mode: both; }
+html[data-section-swipe="next"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-next; }
+html[data-section-swipe="next"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-next; }
+html[data-section-swipe="prev"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-prev; }
+html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-prev; }
+@keyframes harvest-section-out-next { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
+@keyframes harvest-section-in-next { from { transform: translate3d(calc(100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
+@keyframes harvest-section-out-prev { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes harvest-section-in-prev { from { transform: translate3d(calc(-100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }

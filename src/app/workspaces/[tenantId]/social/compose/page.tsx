@@ -17,5 +17,5 @@ export default async function ComposePage({ params, searchParams }: Props) {
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "social:schedule")) return <AccessState />;
   const draft = (await searchParams).draft;
-  return <Composer tenantId={tenantId} initialDraftId={draft && uuidInput.safeParse(draft).success ? draft : null} />;
+  return <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draft && uuidInput.safeParse(draft).success ? draft : null} />;
 }
