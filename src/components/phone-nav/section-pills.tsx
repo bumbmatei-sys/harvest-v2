@@ -4,18 +4,28 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { PhoneTab } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import type { SectionSwipe } from "./section-swipe";
 
-/** The open tab's sections as rounded pills under the header (phones only); each pill opens its section's first page. */
-export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
+/**
+ * The open tab's sections as one rounded bar of pills under the header (phones only); each pill opens its section's first page. With `swipe`,
+ * one highlight slides between the pills (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open
+ * pill carries its own fill, so the bar reads the same before scripts run.
+ */
+export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: SectionSwipe }) {
   const t = useTranslations("ComponentsAppShell");
   if (tab.sections.length < 2) return null;
+  const { attachList, attachIndicator, select } = swipe ?? {};
   return <nav aria-label={t("phoneSections")} data-phone-sections className="border-b px-4 py-2 lg:hidden">
-    <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {tab.sections.map((section) => <li key={section.id} className="shrink-0">
-        <Link href={section.href} aria-current={section.active ? "page" : undefined}
-          className={cn("inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            section.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-          {section.icon && <section.icon aria-hidden="true" className="size-4 opacity-60" />}{t(section.label)}
+    <ul ref={attachList} className="group/pills relative flex overflow-x-auto rounded-full bg-muted px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
+        className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 origin-left rounded-full bg-background opacity-0 shadow-sm group-data-[indicator=ready]/pills:opacity-100" />}
+      {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-0 flex-1">
+        <Link href={section.href} aria-current={section.active ? "page" : undefined} onClick={select ? (event) => select(index, event) : undefined}
+          className="group flex h-11 w-full items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span data-section-pill={index} className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors",
+            section.active ? "bg-background text-foreground shadow-sm group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-muted-foreground group-hover:text-foreground")}>
+            {section.icon && <section.icon aria-hidden="true" className="size-3.5 opacity-60" />}{t(section.label)}
+          </span>
         </Link>
       </li>)}
     </ul>

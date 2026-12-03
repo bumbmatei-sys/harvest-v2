@@ -48,3 +48,29 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+/* Phone section swipe (stacked on PR 375's phone menu; src/components/phone-nav/section-swipe.ts). While html carries data-section-swipe the page,
+   the dock, the pill highlight and the pills are their own View Transition layers: the page slides out from where the finger left it and the new
+   section follows from the same side, the highlight glides to its pill, the pill labels and the dock cross-fade. "fade" (reduced motion) keeps
+   only the default short cross-fade. Transform and opacity only. */
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-swipe-surface] { view-transition-name: harvest-section-page; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-phone-dock] { view-transition-name: harvest-phone-dock; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-indicator] { view-transition-name: harvest-section-indicator; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="0"] { view-transition-name: harvest-section-pill-0; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="1"] { view-transition-name: harvest-section-pill-1; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="2"] { view-transition-name: harvest-section-pill-2; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="3"] { view-transition-name: harvest-section-pill-3; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="4"] { view-transition-name: harvest-section-pill-4; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="5"] { view-transition-name: harvest-section-pill-5; view-transition-class: harvest-section; }
+html[data-section-swipe]::view-transition-group(*), html[data-section-swipe]::view-transition-old(*), html[data-section-swipe]::view-transition-new(*) {
+  animation-duration: var(--section-swipe-ms, 360ms); animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+html[data-section-swipe]::view-transition-group(harvest-section-page) { animation: none; overflow: clip; }
+html[data-section-swipe]::view-transition-old(harvest-section-page), html[data-section-swipe]::view-transition-new(harvest-section-page) { mix-blend-mode: normal; animation-fill-mode: both; }
+html[data-section-swipe="next"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-next; }
+html[data-section-swipe="next"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-next; }
+html[data-section-swipe="prev"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-prev; }
+html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-prev; }
+@keyframes harvest-section-out-next { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
+@keyframes harvest-section-in-next { from { transform: translate3d(calc(100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
+@keyframes harvest-section-out-prev { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes harvest-section-in-prev { from { transform: translate3d(calc(-100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
