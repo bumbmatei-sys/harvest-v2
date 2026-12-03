@@ -63,9 +63,9 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await shots(page, "people");
 
   // A page pill moves within the section; the tab stays.
-  await pages.getByRole("link", { name: "Companies" }).click();
+  await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
-  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
 
   // The + button opens the create sheet with the create pages this owner can see.
   await page.getByRole("button", { name: "Create" }).click();
