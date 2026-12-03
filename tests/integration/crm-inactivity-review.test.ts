@@ -61,6 +61,9 @@ it("flags non-verified contacts inactive 24 months, lists them oldest first for 
   const older = await seedInactive(p.tenant, "Synthetic oldest", 30);
   const old = await seedInactive(p.tenant, "Synthetic old", 25);
   const recent = await seedInactive(p.tenant, "Synthetic recent", 23);
+  // Due is computed when the list is read, so it does not wait for a sweep; the flagged-since date does.
+  const early = await listInactiveContacts(f.db, p.owner, p.tenant, null);
+  expect(early.contacts.map(c => [c.id, c.flaggedAt])).toEqual([[older, null], [old, null]]);
   const before = await contactCount();
   expect(await sweep()).toMatchObject({ deleted: 0, anonymised: 0, flagged: 2, errorCode: null });
   expect(await contactCount()).toBe(before);
@@ -76,7 +79,7 @@ it("flags non-verified contacts inactive 24 months, lists them oldest first for 
     expect(Object.keys(result.contacts[0]).sort()).toEqual(["flaggedAt", "id", "lastActivityAt", "name"]);
     expect(result.contacts[0].name).toBe("Synthetic oldest");
     expect(new Date(result.contacts[0].lastActivityAt) < new Date(result.contacts[1].lastActivityAt)).toBe(true);
-    expect(new Date(result.contacts[0].flaggedAt).getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(new Date(result.contacts[0].flaggedAt!).getTime()).toBeGreaterThan(Date.now() - 60_000);
   }
   // A second sweep keeps the flag and its start time.
   const stamp = (await reviews(p.tenant)).find(row => row.contact_id === older)!.flagged_at;
@@ -93,6 +96,33 @@ it("drops a person from the list as soon as there is activity, and the next swee
   expect((await reviews(p.tenant)).find(row => row.contact_id === quiet)).toMatchObject({ review_due: true });
   expect(await sweep()).toMatchObject({ deleted: 0, flagged: 0, errorCode: null });
   expect((await reviews(p.tenant)).find(row => row.contact_id === quiet)).toMatchObject({ review_due: false, flagged_at: null });
+});
+
+it("counts gifts, pledges, deals and volunteer roles as activity in the sweep and the list alike", async () => {
+  const person = { gift: await seedInactive(p.tenant, "Synthetic donor", 30), pledge: await seedInactive(p.tenant, "Synthetic pledger", 30),
+    deal: await seedInactive(p.tenant, "Synthetic deal", 30), openRole: await seedInactive(p.tenant, "Synthetic open role", 30),
+    endedRecently: await seedInactive(p.tenant, "Synthetic ended role", 30), endedLongAgo: await seedInactive(p.tenant, "Synthetic old role", 30) };
+  // Orphan parents (ledger entry, campaign, pipeline, volunteer role) are fine for this fixture: only the person link matters.
+  const client = await f.admin.connect();
+  try {
+    await client.query("set session_replication_role = replica");
+    await client.query("insert into giving_contact_links (tenant_id,entry_id,contact_id,created_by,created_at) values ($1,$2,$3,$4,now()-interval '1 month')",
+      [p.tenant, randomUUID(), person.gift, p.owner]);
+    await client.query(`insert into fundraising_pledges (tenant_id,fundraising_id,amount_cents,currency,contact_id,created_by,idempotency_key,fingerprint,created_at,updated_at)
+      values ($1,$2,500,'USD',$3,$4,$5,'synthetic',now()-interval '3 months',now()-interval '3 months')`, [p.tenant, randomUUID(), person.pledge, p.owner, randomUUID()]);
+    await client.query(`insert into opportunities (tenant_id,name,pipeline_id,stage_id,contact_id,created_by,created_at,updated_at,stage_changed_at)
+      values ($1,'Synthetic deal',$2,$3,$4,$5,now()-interval '30 months',now()-interval '2 months',now()-interval '30 months')`, [p.tenant, randomUUID(), randomUUID(), person.deal, p.owner]);
+    await client.query(`insert into volunteers (tenant_id,role_id,contact_id,start_date,end_date) values
+      ($1,$2,$3,current_date-interval '5 years',null),($1,$2,$4,current_date-interval '5 years',current_date-interval '6 months'),
+      ($1,$2,$5,current_date-interval '5 years',current_date-interval '3 years')`, [p.tenant, randomUUID(), person.openRole, person.endedRecently, person.endedLongAgo]);
+  } finally { await client.query("set session_replication_role = origin"); client.release(); }
+  await sweep();
+  const due = new Set((await reviews(p.tenant)).filter(row => row.review_due).map(row => row.contact_id));
+  const listed = new Set((await listInactiveContacts(f.db, p.owner, p.tenant, null)).contacts.map(c => c.id));
+  for (const [kind, id] of Object.entries(person)) {
+    const expected = kind === "endedLongAgo";
+    expect([kind, due.has(id), listed.has(id)]).toEqual([kind, expected, expected]);
+  }
 });
 
 it("never flags or lists an erased contact", async () => {

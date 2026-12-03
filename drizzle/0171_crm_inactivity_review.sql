@@ -1,7 +1,8 @@
 -- Founder decision 1 Dec 2026 (docs/decisions/crm-inactivity-review-2026-12-01.md): CRM people are kept until the ministry
 -- erases them, with no automatic deletion, and EVERY live CRM contact with no activity for 24 months is flagged for review,
 -- not only Connect-verified ones. This widens the 0160 `verified_contact_review` rule in place: one review row per live
--- contact, the same sweep and the same activity sources. Nothing here deletes a contact or schedules a sweep.
+-- contact and the same sweep, with gifts, pledges, deals and volunteer roles added to what counts as activity.
+-- Nothing here deletes a contact or schedules a sweep.
 ALTER TABLE "retention_contact_reviews" ALTER COLUMN "verified_at" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "retention_contact_reviews" ADD COLUMN "flagged_at" timestamp with time zone;--> statement-breakpoint
 DO $$
@@ -57,8 +58,22 @@ BEGIN
   PERFORM set_config('app.retention_jobs','',true);
 END $$;
 --> statement-breakpoint
--- The 0160 activity rule, unchanged, as one helper so the sweep and the owner/admin review list cannot disagree:
--- contact changes, Connect verification, consent activity, CRM notes, tasks, associations and source events.
+-- The retention scope reads the new activity sources the same way it reads the 0160 ones (SELECT only).
+DO $$
+DECLARE relation text;
+BEGIN
+  FOREACH relation IN ARRAY ARRAY['giving_contact_links','fundraising_pledges','opportunities','volunteers'] LOOP
+    EXECUTE format($p$CREATE POLICY retention_read ON public.%I FOR SELECT TO %I
+      USING (current_setting('app.retention_jobs',true) = 'on')$p$, relation, current_user);
+  END LOOP;
+END $$;
+--> statement-breakpoint
+CREATE INDEX "fundraising_pledges_contact_idx" ON "fundraising_pledges" USING btree ("tenant_id","contact_id") WHERE "fundraising_pledges"."contact_id" is not null;--> statement-breakpoint
+CREATE INDEX "volunteers_contact_idx" ON "volunteers" USING btree ("tenant_id","contact_id") WHERE "volunteers"."contact_id" is not null;--> statement-breakpoint
+-- The activity rule, as one helper so the sweep and the owner/admin review list cannot disagree. Engineering's definition
+-- of "activity" for the founder's rule: the 0160 sources (contact changes, Connect verification, consent activity, CRM notes,
+-- tasks, associations, source events) plus gifts attributed to the person, pledges, deals, and volunteer roles. An open
+-- volunteer role (no end date) is current activity, so it reads as now; otherwise a role counts from its later date.
 -- Invoker rights: it reads only through the caller's policies (the retention scope in both callers).
 CREATE FUNCTION public.retention_contact_last_activity(p_tenant uuid, p_contact uuid, p_updated_at timestamptz, p_verified_at timestamptz)
 RETURNS timestamptz LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -67,37 +82,41 @@ RETURNS timestamptz LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS
     (SELECT max(n.updated_at) FROM public.crm_notes n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
     (SELECT max(n.updated_at) FROM public.crm_tasks n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
     (SELECT max(greatest(n.occurred_at,n.created_at)) FROM public.crm_associations n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact) AND n.redacted_at IS NULL),
-    (SELECT max(n.occurred_at) FROM public.contact_source_events n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact) AND n.reverted_at IS NULL))
+    (SELECT max(n.occurred_at) FROM public.contact_source_events n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact) AND n.reverted_at IS NULL),
+    (SELECT max(n.created_at) FROM public.giving_contact_links n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
+    (SELECT max(greatest(n.created_at,n.updated_at)) FROM public.fundraising_pledges n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
+    (SELECT max(greatest(n.created_at,n.updated_at,n.stage_changed_at)) FROM public.opportunities n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
+    (SELECT CASE WHEN bool_or(n.end_date IS NULL) THEN now() ELSE max(greatest(n.start_date,n.end_date))::timestamptz END
+      FROM public.volunteers n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)))
 $$;
 REVOKE ALL ON FUNCTION public.retention_contact_last_activity(uuid,uuid,timestamptz,timestamptz) FROM PUBLIC, harvest_app;
 --> statement-breakpoint
 -- Patch the sweep to use the helper. The candidate source (every review row, now every live contact), the
--- 24-month threshold, the two-way flip and the row locking are unchanged.
+-- 24-month threshold, the two-way flip and the row locking are unchanged. The replaced text must be exactly 0160's.
 DO $$
-DECLARE def text; head text; tail text; from_at integer; to_at integer;
-  opening constant text := 'greatest(c.updated_at, r.verified_at,';
-  closing constant text := ') <= now() - interval ''24 months'' AS due) activity';
-  helper constant text := 'public.retention_contact_last_activity(c.tenant_id, c.id, c.updated_at, r.verified_at';
+DECLARE def text; from_at integer; to_at integer;
+  expected constant text := $old$greatest(c.updated_at, r.verified_at,
+        (SELECT max(greatest(n.occurred_at,n.recorded_at)) FROM public.contact_consents n WHERE (n.tenant_id,n.contact_id) = (c.tenant_id,c.id) AND n.redacted_at IS NULL),
+        (SELECT max(n.updated_at) FROM public.crm_notes n WHERE (n.tenant_id,n.contact_id) = (c.tenant_id,c.id)),
+        (SELECT max(n.updated_at) FROM public.crm_tasks n WHERE (n.tenant_id,n.contact_id) = (c.tenant_id,c.id)),
+        (SELECT max(greatest(n.occurred_at,n.created_at)) FROM public.crm_associations n WHERE (n.tenant_id,n.contact_id) = (c.tenant_id,c.id) AND n.redacted_at IS NULL),
+        (SELECT max(n.occurred_at) FROM public.contact_source_events n WHERE (n.tenant_id,n.contact_id) = (c.tenant_id,c.id) AND n.reverted_at IS NULL)
+      ) <= now() - interval '24 months' AS due) activity$old$;
+  replacement constant text := 'public.retention_contact_last_activity(c.tenant_id, c.id, c.updated_at, r.verified_at) <= now() - interval ''24 months'' AS due) activity';
 BEGIN
   def := pg_get_functiondef('public.retention_rule_batch(text,integer)'::regprocedure);
-  IF (length(def) - length(replace(def, opening, ''))) / length(opening) <> 1
-    OR (length(def) - length(replace(def, closing, ''))) / length(closing) <> 1 THEN
-    RAISE EXCEPTION 'Expected one contact review activity expression';
+  from_at := strpos(def, expected);
+  IF from_at = 0 OR strpos(substr(def, from_at + 1), expected) <> 0 THEN
+    RAISE EXCEPTION 'Expected exactly one 0160 contact review activity expression';
   END IF;
-  from_at := strpos(def, opening);
-  to_at := strpos(def, closing);
-  IF to_at < from_at THEN RAISE EXCEPTION 'Expected the activity expression before its threshold'; END IF;
-  head := left(def, from_at - 1);
-  tail := substr(def, to_at);
-  IF strpos(substr(def, from_at, to_at - from_at), 'public.crm_associations') = 0 THEN
-    RAISE EXCEPTION 'Expected the 0160 activity sources';
-  END IF;
-  EXECUTE head || helper || tail;
+  to_at := from_at + length(expected);
+  EXECUTE left(def, from_at - 1) || replacement || substr(def, to_at);
 END $$;
 --> statement-breakpoint
--- Owner/admin review list for one ministry: flagged, live contacts whose recorded activity is still 24 months old,
--- oldest activity first. Name only: no email, phone or other detail. The membership check uses the caller's own
--- tenant and user settings (as crm_consent_evidence does) before the retention scope is opened for the read.
+-- Owner/admin review list for one ministry: live contacts whose activity, computed when the list is read, is 24 months
+-- old or older, oldest activity first. It does not wait for the sweep: `flagged_at` is when the sweep raised the stored
+-- flag, null until a sweep has run. Name only: no email, phone or other detail. The membership check uses the caller's
+-- own tenant and user settings (as crm_consent_evidence does) before the retention scope is opened for the read.
 CREATE FUNCTION public.crm_inactive_contacts(p_tenant uuid, p_limit integer, p_offset integer)
 RETURNS TABLE(contact_id uuid, name text, last_activity_at timestamptz, flagged_at timestamptz, total integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -122,9 +141,9 @@ BEGIN
     WITH due AS MATERIALIZED (
       SELECT f.* FROM (
         SELECT c.id, c.name, public.retention_contact_last_activity(c.tenant_id, c.id, c.updated_at, r.verified_at) AS last_activity, r.flagged_at
-        FROM public.retention_contact_reviews r
-        JOIN public.contacts c ON (c.tenant_id, c.id) = (r.tenant_id, r.contact_id)
-        WHERE r.tenant_id = p_tenant AND r.review_due AND c.erased_at IS NULL
+        FROM public.contacts c
+        LEFT JOIN public.retention_contact_reviews r ON (r.tenant_id, r.contact_id) = (c.tenant_id, c.id)
+        WHERE c.tenant_id = p_tenant AND c.erased_at IS NULL
       ) f WHERE f.last_activity <= now() - interval '24 months'
     ), page AS (
       SELECT * FROM due ORDER BY due.last_activity, due.id LIMIT p_limit OFFSET p_offset

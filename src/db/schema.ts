@@ -4210,6 +4210,8 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   unique("fundraising_pledges_campaign_key").on(t.tenantId, t.id, t.fundraisingId),
   uniqueIndex("fundraising_pledges_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("fundraising_pledges_campaign_idx").on(t.tenantId, t.fundraisingId, t.createdAt, t.id),
+  // CRM inactivity review (0171): a pledge is activity for its person.
+  index("fundraising_pledges_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   check("fundraising_pledge_amount", sql`${t.amountCents} between 1 and 1000000000000`),
@@ -4716,6 +4718,8 @@ export const volunteers = pgTable("volunteers", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  // CRM inactivity review (0171): a volunteer role is activity for its person.
+  index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
   check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
 ]);
