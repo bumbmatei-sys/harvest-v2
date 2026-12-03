@@ -74,7 +74,8 @@ export async function readIdentifiers(tx: Transaction, actor: { tenantId: string
  */
 export async function installOpenedIdentifiers(tx: Transaction, actor: { tenantId: string; userId: string }, purpose: CrmDecryptPurpose, contactIds: readonly string[], kinds?: readonly IdentifierKind[]) {
   const opened = await readIdentifiers(tx, actor, purpose, contactIds, kinds);
-  await installCrmLookupKeys(tx);
+  // Nothing opened needs no key: erasure and merge of a person without sealed values work where no CRM key is configured.
+  if (opened.length) await installCrmLookupKeys(tx);
   await tx.execute(sql`select set_config('app.crm_opened', ${JSON.stringify(opened.map((row) => ({ id: row.id, normalized: normalizeIdentifier(row.kind, row.value) })))}, true)`);
   return opened;
 }

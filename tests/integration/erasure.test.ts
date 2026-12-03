@@ -23,7 +23,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (restrictedRoleCreated) {
     await fixture.admin.query("do $$ begin execute format('alter function public.erase_contact(uuid,uuid) owner to %I', current_user); end $$");
-    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
+    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
       await fixture.admin.query(`drop policy if exists test_restricted_erasure on ${table}`);
     }
     await fixture.admin.query("drop owned by harvest_test_eraser");
@@ -218,7 +218,9 @@ describe("controlled contact erasure", () => {
     await fixture.admin.query("grant execute on function public.connect_scrub_response(uuid,uuid) to harvest_test_eraser");
     // The CRM encryption migration (`*_crm_contact_encryption`): erasure opens the sealed identifiers to scrub import rows and records a counts-only audit row.
     await fixture.admin.query("grant execute on function public.crm_opened_identifiers(uuid,uuid,text) to harvest_test_eraser");
-    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
+    await fixture.admin.query("grant execute on function public.crm_unsealed_identifiers(uuid,uuid), public.crm_identifier_normalize(text,text) to harvest_test_eraser");
+    await fixture.admin.query("grant select,delete on contact_identifiers_unsealed to harvest_test_eraser");
+    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
       await fixture.admin.query(`create policy test_restricted_erasure on ${table} to harvest_test_eraser using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
     }
     await fixture.admin.query("alter function public.erase_contact(uuid,uuid) owner to harvest_test_eraser");

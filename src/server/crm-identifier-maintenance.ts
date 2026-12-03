@@ -8,7 +8,7 @@ import { CRM_DECRYPT_ACTION } from "./crm-contact-decrypt";
 // either. Every batch that reads a value writes one counts-only audit row in the same transaction.
 
 export type MaintenanceMode = "check" | "run";
-export type SealResult = { sealed: number; conflicts: number; invalid: number; remaining: number };
+export type SealResult = { sealed: number; conflicts: number; invalid: number; discarded: number; remaining: number };
 export type RotationResult = { rotated: number; failed: number; remaining: number };
 
 const BATCH = 200;
@@ -50,11 +50,12 @@ function requireKeys(env?: CrmKeyEnvironment) {
 /**
  * Seals the rows that the CRM encryption migration (`*_crm_contact_encryption`) moved into contact_identifiers_unsealed and deletes each plain row in the same
  * transaction as its sealed copy. A value whose fingerprint another person of the ministry already holds (two spellings
- * that normalize alike) stays in quarantine and is counted as a conflict for a person to resolve.
+ * that normalize alike) stays in quarantine and is counted as a conflict for a person to resolve. Values of a person
+ * erased or deleted since the migration are dropped and counted as discarded.
  */
 export async function sealQuarantinedIdentifiers(pool: Pool, mode: MaintenanceMode, env?: CrmKeyEnvironment): Promise<SealResult> {
   requireKeys(env);
-  const result: SealResult = { sealed: 0, conflicts: 0, invalid: 0, remaining: 0 };
+  const result: SealResult = { sealed: 0, conflicts: 0, invalid: 0, discarded: 0, remaining: 0 };
   const count = async () => Number((await pool.query<{ n: string }>("select count(*)::text as n from public.contact_identifiers_unsealed")).rows[0].n);
   if (mode === "check") return { ...result, remaining: await count() };
   const tenants = (await pool.query<{ tenant_id: string }>("select distinct tenant_id from public.contact_identifiers_unsealed order by 1")).rows;
@@ -67,8 +68,16 @@ export async function sealQuarantinedIdentifiers(pool: Pool, mode: MaintenanceMo
           `select id, contact_id, kind, value from public.contact_identifiers_unsealed where tenant_id = $1 and id > $2
            order by id limit ${BATCH} for update`, [tenant, after]);
         if (!rows.length) return null;
-        await audit(client, tenant, "seal-backfill", rows.length);
-        for (const row of rows) {
+        // A person erased or deleted since the migration has nothing left to seal: their quarantined values are dropped.
+        const gone = await client.query<{ id: string }>(`delete from public.contact_identifiers_unsealed u where u.tenant_id = $1 and u.id = any($2::uuid[])
+          and not exists (select from public.contacts c where c.tenant_id = u.tenant_id and c.id = u.contact_id and c.erased_at is null) returning u.id`,
+          [tenant, rows.map((row) => row.id)]);
+        result.discarded += gone.rowCount ?? 0;
+        const dropped = new Set(gone.rows.map((row) => row.id));
+        const live = rows.filter((row) => !dropped.has(row.id));
+        if (!live.length) return rows.at(-1)!.id;
+        await audit(client, tenant, "seal-backfill", live.length);
+        for (const row of live) {
           let envelope, hashes;
           try {
             const kind = kindOf(row.kind);
@@ -133,15 +142,21 @@ export async function rotateCrmIdentifiers(pool: Pool, mode: MaintenanceMode, en
         if (!rows.length) return null;
         await audit(client, tenant, "key-rotation", rows.length);
         for (const row of rows) {
+          let envelope, hashes;
           try {
             const kind = kindOf(row.kind);
             const value = await openIdentifierEnvelope(row.value_envelope, identifierBinding(row.id, kind), env);
-            const envelope = await rewrapIdentifier(row.value_envelope, env);
-            const hashes = await identifierHashes(tenant, kind, value, env);
+            envelope = await rewrapIdentifier(row.value_envelope, env);
+            hashes = await identifierHashes(tenant, kind, value, env);
+          } catch { result.failed++; continue; }
+          // One row's database error rolls back that row only, so the batch, its audit row and the counts stay true.
+          await client.query("savepoint rotate_row");
+          try {
             await client.query("update public.contact_identifiers set value_envelope = $3::jsonb, lookup_hash = $4, search_hash = $5 where tenant_id = $1 and id = $2",
               [tenant, row.id, JSON.stringify(envelope), hashes.lookupHash, hashes.searchHash]);
+            await client.query("release savepoint rotate_row");
             result.rotated++;
-          } catch { result.failed++; }
+          } catch { await client.query("rollback to savepoint rotate_row"); result.failed++; }
         }
         return rows.at(-1)!.id;
       });

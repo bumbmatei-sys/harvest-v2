@@ -35,7 +35,17 @@ Delivered in two PRs. This record approves nothing and activates nothing: produc
 | 2.10 | JS and SQL normalization and fingerprints agree | [x] | "normalizes and fingerprints exactly like the database" |
 | 2.11 | Codex v22 finding 2: the invitation dispatch audit names the response whose contact was opened | [x] | `hc07-invitations.test.ts` |
 
-Known limits: CSV import rows (`crm_import_rows`) keep the uploaded cells until the import's own retention removes them; erasure still scrubs them. A ciphertext's length reveals roughly the value's length.
+| 2.12 | Values still in quarantine: erasure scrubs with and deletes them, merge moves them to the survivor, deleting a person deletes them, and the seal drops those of a person who is gone instead of stopping | [x] | "quarantines plain rows at migration; erasure, merge and deletion…" |
+| 2.13 | Erasure and merge of a person with no sealed values need no CRM key (production has none) | [x] | same test, erasure with the keys removed |
+| 2.14 | The app role may update only an identifier's person link; envelopes and fingerprints are written only through `crm_identifier_insert` and the owner's rotation job. Inserts lock every fingerprint version of the value | [x] | migration grants; `crm_identifier_insert` |
+| 2.15 | An email or phone "contains" filter that is neither a whole value, a domain nor four digits makes the view invalid instead of matching nobody | [x] | `src/server/crm-filters.ts` |
+
+Known limits:
+- CSV import rows (`crm_import_rows`) keep the uploaded cells until the import's own retention removes them; erasure still scrubs them.
+- A ciphertext's length reveals roughly the value's length.
+- Values in quarantine are not shown, searched or exported until sealed (runbook, "Seal existing rows").
+- A one-click unsubscribe link issued before the migration carries the old address proof and no suppression fingerprint, so it does nothing; the person can still use a newer email's link or the preference page. No real data exists yet, so no real link is affected.
+- The newsletter eligibility report counts a delivery as suppressed only through the fingerprint recorded when it was attempted; deliveries never attempted, and suppressions added after a suppression-key rotation, are counted as eligible. Sending itself checks every suppression with the opened address.
 
 ## Part 2 requirements carried from the part 1 review
 

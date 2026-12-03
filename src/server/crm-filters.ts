@@ -101,21 +101,22 @@ const utcDate = (column: string) => sql.raw(`(${column} at time zone 'UTC')::dat
 /**
  * HC-DEC5: email and phone are stored as envelopes with fingerprints, so their filters match without plain text:
  * "is" and "is not" by exact fingerprint (any capitals, any phone separators), "contains" by an email domain or the last
- * four phone digits (or a whole value), empty and not empty by presence. A part that cannot be fingerprinted matches nothing.
+ * four phone digits (or a whole value), empty and not empty by presence. Any other "contains" part makes the view invalid.
  */
-export type IdentifierFilterHashes = Map<Filter, { lookup: string[]; part: string[] }>;
+export type IdentifierFilterHashes = Map<Filter, { lookup: string[]; part: string[]; whole: boolean }>;
 export async function identifierFilterHashes(tenantId: string, filters: Filter[]): Promise<IdentifierFilterHashes> {
   const hashes: IdentifierFilterHashes = new Map();
   for (const filter of filters) {
     if ((filter.field !== "email" && filter.field !== "phone") || filter.op === "is_empty" || filter.op === "is_not_empty") continue;
     const kind = filter.field, value = String(filter.value ?? "").trim();
-    if (!value) { hashes.set(filter, { lookup: [], part: [] }); continue; }
+    if (!value) { hashes.set(filter, { lookup: [], part: [], whole: false }); continue; }
     const domain = value.replace(/^@/, "").toLowerCase(), digits = value.replace(/[\s().-]/g, "");
     const partInput = kind === "email" ? (/^[^@\s]+\.[^@\s]+$/.test(domain) && (value.startsWith("@") || !value.includes("@")) ? domain : null)
       : (/^\d{4}$/.test(digits) ? digits : null);
     hashes.set(filter, {
       lookup: await lookupHashes(tenantId, kind, kind === "phone" && /^\d{7,15}$/.test(digits) ? `+${digits}` : value),
       part: partInput ? await searchHashes(tenantId, kind, partInput) : [],
+      whole: kind === "email" ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) : /^\+?\d{7,15}$/.test(digits),
     });
   }
   return hashes;
@@ -133,8 +134,13 @@ function identifierCondition(tenantId: string, kind: "email" | "phone", filter: 
   switch (filter.op) {
     case "is": return matches("lookup_hash", found.lookup);
     case "is_not": return sql`not ${matches("lookup_hash", found.lookup)}`;
-    case "contains": return sql`(${matches("lookup_hash", found.lookup)} or ${matches("search_hash", found.part)})`;
-    case "not_contains": return sql`not (${matches("lookup_hash", found.lookup)} or ${matches("search_hash", found.part)})`;
+    // A part that is neither a whole value, an email domain nor four phone digits cannot be matched without plain text:
+    // the view is reported as no longer valid instead of silently matching nobody (or everybody).
+    case "contains": case "not_contains": {
+      if (!found.part.length && !found.whole) throw invalidView();
+      const condition = sql`(${matches("lookup_hash", found.lookup)} or ${matches("search_hash", found.part)})`;
+      return filter.op === "contains" ? condition : sql`not ${condition}`;
+    }
     default: throw invalidView();
   }
 }

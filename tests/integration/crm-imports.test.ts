@@ -433,7 +433,7 @@ describe("merge", () => {
 
 describe("definers without superuser or BYPASSRLS", () => {
   it("merge and rollback work when owned by a restricted role under FORCE RLS (as on Neon)", async () => {
-    const role = "harvest_test_crm06", tables = ["contacts", "contact_identifiers", "contact_company_links", "contact_consents", "crm_tasks", "crm_notes", "opportunities",
+    const role = "harvest_test_crm06", tables = ["contacts", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "contact_consents", "crm_tasks", "crm_notes", "opportunities",
       "crm_field_values", "crm_field_definitions", "crm_import_rows", "crm_imports", "crm_associations", "companies", "audit_logs", "workspace_members", "contact_source_events", "campaign_responses", "crm_form_responses", "ads_leads", "contact_form_sources", "contact_first_sources", "doc_links", "bio_messages", "fundraising_pledges", "giving_contact_links"];
     const mergeFunctions = ["merge_contacts", "merge_contacts_scoped", "merge_contacts_before_crm_forms",
       "merge_contacts_before_newsletter_sending", "merge_contacts_before_nl02"];
@@ -444,6 +444,8 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query(`grant execute on function public.erase_contact(uuid, uuid) to ${role}`);
       // Erasure and merge read the source's opened identifiers (the CRM encryption migration); on Neon the same owner owns this helper.
       await fixture.admin.query(`grant execute on function public.crm_opened_identifiers(uuid, uuid, text) to ${role}`);
+      // Values still in quarantine are scrubbed by erasure and moved by merge through the same owner.
+      await fixture.admin.query(`grant execute on function public.crm_unsealed_identifiers(uuid, uuid), public.crm_identifier_normalize(text, text) to ${role}`);
       await fixture.admin.query(`grant execute on function public.access_role(uuid,text,text,text) to ${role}`);
       await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
       await fixture.admin.query(`grant execute on function public.newsletter_capability(text,text) to ${role}`);

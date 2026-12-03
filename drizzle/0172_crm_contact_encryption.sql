@@ -126,8 +126,11 @@ CREATE UNIQUE INDEX identifiers_tenant_kind_lookup_idx ON public.contact_identif
 CREATE INDEX identifiers_tenant_kind_search_idx ON public.contact_identifiers (tenant_id, kind, search_hash) WHERE search_hash IS NOT NULL;
 DO $$ BEGIN
   IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'harvest_app') THEN
+    -- No envelope or fingerprint is ever updated by the app (only the owner's rotation job does), so only the person
+    -- link stays updatable; the table-wide UPDATE granted in 0006 is withdrawn.
+    REVOKE UPDATE ON public.contact_identifiers FROM harvest_app;
     GRANT SELECT, INSERT ON public.contact_identifiers TO harvest_app;
-    GRANT UPDATE (contact_id, value_envelope, lookup_hash, search_hash) ON public.contact_identifiers TO harvest_app;
+    GRANT UPDATE (contact_id) ON public.contact_identifiers TO harvest_app;
   END IF;
 END $$;
 
@@ -146,7 +149,9 @@ BEGIN
     OR sealed->'envelope'->>'binding' IS DISTINCT FROM 'crm-identifier:' || (sealed->>'id') || ':' || p_kind
     THEN RAISE insufficient_privilege USING MESSAGE = 'crm identifier is not sealed'; END IF;
   hashes := public.crm_identifier_hashes(p_tenant, p_kind, 'lookup', normalized);
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_tenant::text || ':crm-identifier:' || hashes[1], 0));
+  -- Lock every fingerprint of the value in a fixed order, so two writers on different key-version sets still meet.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_tenant::text || ':crm-identifier:' || h, 0))
+    FROM pg_catalog.unnest(hashes) h ORDER BY h;
   IF EXISTS (SELECT FROM public.contact_identifiers WHERE tenant_id = p_tenant AND kind = p_kind AND lookup_hash = ANY(hashes)) THEN
     IF p_skip_existing THEN RETURN false; END IF;
     RAISE unique_violation USING MESSAGE = 'identifier already belongs to a contact', CONSTRAINT = 'identifiers_tenant_kind_lookup_idx';
@@ -221,10 +226,34 @@ END $$;
 -- values the application opened (audited) and the database verified. Preference links prove the identifier row and keep
 -- the suppression fingerprint, so one-click unsubscribe needs no plain address. Also the Codex v22 review finding 2:
 -- the dispatch decrypt audit records the response id, like request, claim and rotation.
+-- Rows still waiting in quarantine (moved by this migration, not yet sealed) are part of the person too: erasure scrubs
+-- with them, deletes them, merge moves them to the survivor, and a deleted person's quarantine rows go with them.
+CREATE FUNCTION public.crm_unsealed_identifiers(p_tenant uuid, p_contact uuid)
+RETURNS TABLE (tenant_id uuid, id uuid, contact_id uuid, kind text, normalized_value text)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT u.tenant_id, u.id, u.contact_id, u.kind, public.crm_identifier_normalize(u.kind, u.value)
+    FROM public.contact_identifiers_unsealed u WHERE u.tenant_id = p_tenant AND u.contact_id = p_contact
+$$;
+REVOKE ALL ON FUNCTION public.crm_unsealed_identifiers(uuid, uuid) FROM PUBLIC;
+CREATE FUNCTION public.crm_unsealed_forget() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = OLD.tenant_id AND contact_id = OLD.id;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_unsealed_forget() FROM PUBLIC;
+CREATE TRIGGER crm_unsealed_forget AFTER DELETE ON public.contacts FOR EACH ROW EXECUTE FUNCTION public.crm_unsealed_forget();
 SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
-  'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_contact) i', '3']);
+  'FROM public.contact_identifiers i', 'FROM (SELECT * FROM public.crm_opened_identifiers(p_tenant, p_contact)
+        UNION ALL SELECT * FROM public.crm_unsealed_identifiers(p_tenant, p_contact)) i', '3',
+  'DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = p_contact;',
+  'DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = p_contact;
+    DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = p_tenant AND contact_id = p_contact;', '1']);
 SELECT pg_temp.crm_patch('public.merge_contacts_before_nl02(uuid,uuid,uuid)'::regprocedure, ARRAY[
-  'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_source) i', '2']);
+  'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_source) i', '2',
+  'GET DIAGNOSTICS dropped_identifiers = ROW_COUNT;',
+  'GET DIAGNOSTICS dropped_identifiers = ROW_COUNT;
+  UPDATE public.contact_identifiers_unsealed SET contact_id = p_target WHERE tenant_id = p_tenant AND contact_id = p_source;', '1']);
 SELECT pg_temp.crm_patch('public.ads_lead_convert(uuid)'::regprocedure, ARRAY[
   '((i.kind = ''email'' AND i.normalized_value = em) OR (i.kind = ''phone'' AND i.normalized_value = ph))', '((i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''email'', em))::text[])) OR (i.kind = ''phone'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''phone'', ph))::text[])))', '1',
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)

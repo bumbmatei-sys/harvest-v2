@@ -31,7 +31,12 @@ Versions only ever increase (V1, V2, V3 ... V9), and at most two versions of a f
 
 ## Seal existing rows (once, after the CRM encryption migration)
 
-The CRM encryption migration (`*_crm_contact_encryption`) moves every existing plain email address, phone number and handle into `contact_identifiers_unsealed`, a table only the database owner can read, and the people concerned show no contact details until they are sealed. With both key families configured, run `HARVEST_CRM_IDENTIFIERS_ENABLED=1 npm run crm:identifiers -- seal check`, then `... seal run`, as the database owner. Each sealed row is deleted from quarantine in the same transaction. A value whose fingerprint another person of the ministry already holds (two spellings that normalize alike) stays in quarantine and is reported as a conflict for a person to resolve; empty the table before real data. The command refuses to run in production until Gate 5 is approved.
+The CRM encryption migration (`*_crm_contact_encryption`) moves every existing plain email address, phone number and handle into `contact_identifiers_unsealed`, a table only the database owner can read, and the people concerned show no contact details until they are sealed. With both key families configured, run `HARVEST_CRM_IDENTIFIERS_ENABLED=1 npm run crm:identifiers -- seal check`, then `... seal run`, as the database owner. Each sealed row is deleted from quarantine in the same transaction. A value whose fingerprint another person of the ministry already holds (two spellings that normalize alike) stays in quarantine and is reported as a conflict for a person to resolve; empty the table before real data. Values of a person erased or deleted since the migration are dropped and reported as `discarded`. The command refuses to run in production until Gate 5 is approved.
+
+While values wait in quarantine:
+- Erasure scrubs import rows with them and deletes them; merge moves them to the surviving person; deleting a person deletes them.
+- They are not shown, searched or exported: a data-rights export, duplicate checks and new sign-ups do not see them. A new value that duplicates one in quarantine surfaces later as a seal conflict.
+- Seal as soon as the migration has run, so this window stays short.
 
 ## Recovery
 
