@@ -13,7 +13,7 @@ import { AccessError } from "./permissions";
 import { rateLimitResponse } from "./request-rate-limit";
 import { withUser } from "./tenancy";
 
-const actions = ["approve", "hold", "hide", "delete", "pin", "unpin"] as const;
+const actions = ["approve", "hold", "hide", "delete", "pin", "unpin", "dismiss"] as const;
 const revision = z.string().regex(/^(0|[1-9][0-9]{0,18})$/).refine((value) => value.length < 19 || value <= "9223372036854775807");
 const body = z.string().max(1200).transform((value) => value.trim()).refine((value) => {
   const characters = [...value];
