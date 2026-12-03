@@ -28,6 +28,8 @@ export const publicReadLimits = {
   "bio-photo": 120,
   /** The public blog: index, article, feed and pictures share one budget (a page loads several pictures). */
   blog: 120,
+  /** Creator and author pages and "More from this creator" under a course or product share one budget. */
+  "creator-page": 60,
 } as const;
 export type PublicReadScope = keyof typeof publicReadLimits;
 export type PublicReadCharge = RateLimitCharge;

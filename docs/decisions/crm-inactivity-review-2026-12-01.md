@@ -49,6 +49,6 @@ It activates nothing. The retention worker stays off (`RETENTION_JOBS_ENABLED=0`
 
 ## Where it is built
 
-- `drizzle/0172_crm_inactivity_review.sql`: every live contact has a row in the existing `retention_contact_reviews` table (a statement trigger on new contacts plus a backfill); one activity helper, `retention_contact_last_activity`, serves both the existing `verified_contact_review` sweep and the owner/admin list; `flagged_at` records when the sweep raised the flag; `crm_inactive_contacts` serves the list.
+- `drizzle/0173_crm_inactivity_review.sql`: every live contact has a row in the existing `retention_contact_reviews` table (a statement trigger on new contacts plus a backfill); one activity helper, `retention_contact_last_activity`, serves both the existing `verified_contact_review` sweep and the owner/admin list; `flagged_at` records when the sweep raised the flag; `crm_inactive_contacts` serves the list.
 - `GET /api/workspaces/[tenantId]/crm/inactive-contacts?page=`: people due for review computed when read, 50 per page, oldest activity first, name and dates only, one count-only audit row (`contact.inactivity_review.read`) per read.
 - Evidence: `docs/acceptance/retention-jobs.md`, `tests/integration/crm-inactivity-review.test.ts`, `tests/integration/crm-inactivity-upgrade.test.ts`.
