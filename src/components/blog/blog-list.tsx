@@ -1,7 +1,7 @@
 /** Layout reference: Shadcn UI Kit item tables8 (premium, founder-approved 27 Nov 2026), used as a layout reference only; built on the shared DataTable, StatusBadge, EmptyState and ConfirmDialog. Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { CalendarX2, ExternalLink, Link2, MoreHorizontal, Newspaper, Pencil, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { BlogSettingsDialog } from "@/components/blog/blog-settings-dialog";
 import { useRequest } from "@/hooks/use-request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { blogPath, type BlogStatus } from "@/lib/blog";
 import { formatScheduled } from "@/lib/newsletter-schedule";
 import type { StatusTone } from "@/lib/status-tone";
@@ -32,6 +33,9 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
   const [settings, setSettings] = useState(initial.settings), [rows, setRows] = useState(initial.posts);
   const [tab, setTab] = useState<Tab>("all"), [query, setQuery] = useState(""), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const [pending, setPending] = useState<Pending>(null), [settingsOpen, setSettingsOpen] = useState(false);
+  // The phone create menu (`?create=article`) brings the New article button into focus; creating the draft stays the person's own tap (no draft from an address).
+  const newRef = useRef<HTMLButtonElement>(null);
+  useCreateIntent("article", () => { newRef.current?.scrollIntoView({ block: "center" }); newRef.current?.focus(); });
   const api = `/api/workspaces/${tenantId}/blog`, root = `/workspaces/${tenantId}/blog`;
   const counts = useMemo(() => ({ all: rows.length, draft: rows.filter((r) => r.status === "draft").length, scheduled: rows.filter((r) => r.status === "scheduled").length, published: rows.filter((r) => r.status === "published").length }), [rows]);
   const shown = useMemo(() => {
@@ -97,7 +101,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     } };
   });
 
-  const newButton = <Button type="button" className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
+  const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
