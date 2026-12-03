@@ -112,7 +112,11 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const waiting = pending.current;
     if (waiting && waiting.path === pathname) { pending.current = null; waiting.resolve(); }
     const late = fallback.current;
-    if (late && late.path === pathname) {
+    if (late && late.path !== pathname) {
+      // Redirected, failed or overtaken by another navigation: never leave the page dimmed or shifted.
+      fallback.current = null;
+      resetSurface();
+    } else if (late) {
       fallback.current = null;
       const surface = surfaceRef.current;
       resetSurface();

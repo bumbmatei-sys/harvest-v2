@@ -135,7 +135,9 @@ export function blockReason({ target, surface, x, viewportWidth, overflowX, edge
     const popup = node.getAttribute("aria-haspopup");
     if (popup && popup !== "false") return "popup";
     if ((role && OPT_OUT_ROLES.has(role)) || OPT_OUT_SLOTS.has(node.getAttribute("data-slot") ?? "") || node.getAttribute("aria-modal") === "true") return "overlay";
-    if (node.getAttribute("aria-roledescription") === "carousel") return "opt-out";
+    // Carousels and every drag-and-drop handle (sortable and draggable activators carry a role description, often translated): their own
+    // sideways drag must win, so any element with a role description opts out.
+    if (node.hasAttribute("aria-roledescription")) return "opt-out";
     if (node.scrollWidth > node.clientWidth + 1) {
       const overflow = overflowX(node);
       if (overflow === "auto" || overflow === "scroll") return "scroller";

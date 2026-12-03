@@ -115,6 +115,9 @@ describe("where a swipe may start", () => {
   it("respects the opt-out attribute and carousels", () => {
     expect(check(node("IMG", node("DIV", content, { "data-no-section-swipe": "" })))).toBe("opt-out");
     expect(check(node("IMG", node("DIV", content, { "aria-roledescription": "carousel" })))).toBe("opt-out");
+    // Drag-and-drop handles (docs folders, link in bio blocks) carry a role description, often translated.
+    expect(check(node("SVG", node("BUTTON", content, { "aria-roledescription": "sortable" })))).toBe("opt-out");
+    expect(check(node("BUTTON", content, { "aria-roledescription": "élément déplaçable" }))).toBe("opt-out");
   });
   it("ignores sideways scrollers but not clipped or vertical ones", () => {
     const wide = { scrollWidth: 800, clientWidth: 300 };
