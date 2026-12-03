@@ -132,8 +132,10 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
 
     await test.step("a viewer has no nav item, no queue and no case", async () => {
       const v = viewer.page;
-      await v.goto(`${root}/crm/people`);
-      await expect(nav(v).getByRole("link", { name: "People", exact: true })).toBeVisible();
+      await v.goto(`${root}/crm/companies`);
+      // Plain viewers read no CRM people (#345), so People is not offered; Organizations shows the sidebar has loaded.
+      await expect(nav(v).getByRole("link", { name: "Organizations", exact: true })).toBeVisible();
+      await expect(nav(v).getByRole("link", { name: "People", exact: true })).toHaveCount(0);
       await expect(nav(v).getByRole("link", { name: "Follow-up" })).toHaveCount(0);
       await v.goto(queue);
       await expect(v.getByRole("heading", { level: 1, name: "Ministry access denied" })).toBeVisible();

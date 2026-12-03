@@ -23,10 +23,17 @@ const routes = ["", "/appearance", "/campaigns", `/campaigns/${id}`, `/campaigns
 describe("module registry parity", () => {
   it.each(["owner", "admin"])("shows today's sidebar to %s, plus Forms", (role) => { expect(shape(role)).toEqual([["crm", withForms], writers[1]]); });
   it("shows today's sidebar to member (no Forms)", () => { expect(shape("member")).toEqual(writers); });
-  it("hides Imports from viewers and from an unknown membership", () => {
-    const readers = [["crm", ["people", "companies", "pipelines", "tasks"]], ["workspace", ["campaigns", "files"]]];
+  it("hides Imports, and People, from viewers and from an unknown membership", () => {
+    const readers = [["crm", ["companies", "pipelines", "tasks"]], ["workspace", ["campaigns", "files"]]];
     expect(shape("viewer")).toEqual(readers);
     expect(shape(undefined)).toEqual(readers);
+  });
+  it("shows People to a collaborator with a CRM view grant but not to a plain viewer", () => {
+    const people = (role: string) => resolveNavigation({ tenantId, role, pathname: root }).flatMap((group) => group.items.map((item) => item.id)).includes("people");
+    expect(people("collaborator;crm=view")).toBe(true);
+    expect(people("collaborator;crm=manage")).toBe(true);
+    expect(people("collaborator;campaigns=view")).toBe(false);
+    expect(people("viewer")).toBe(false);
   });
   it("keeps every route, label and group label", () => {
     const groups = resolveNavigation({ tenantId, role: "owner", pathname: root });
@@ -114,7 +121,10 @@ describe("three-mode registry (slice 1)", () => {
   const snapshot = (role: string, audience: (typeof audiences)[number] | null, communities: boolean) =>
     resolveNavigation({ tenantId: "t", role, audience, pathname: "/workspaces/t", features: communities ? ["communities"] : [] }).map((group) => [group.id, group.label, group.items.filter((item) => item.id !== "crmForms" && item.id !== "crmReports").map((item) => `${item.id}=${item.label}=${item.href}`)]);
   it.each(roles.flatMap((role) => audienceCases.flatMap((audience) => [false, true].map((communities) => [role, audience, communities] as const))))("keeps the sidebar link set of origin/main for %s, %s, communities %s", (role, audience, communities) => {
-    expect(snapshot(role, audience, communities)).toEqual((before as Record<string, unknown>)[`${role}|${audience}|${communities ? "communities" : "base"}`]);
+    const expected = (before as unknown as Record<string, [string, string, string[]][]>)[`${role}|${audience}|${communities ? "communities" : "base"}`];
+    // The one intended change since: plain viewers no longer read CRM people (#345), so People is no longer a dead link for them.
+    const withoutPeople = (groups: typeof expected) => groups.map(([id, label, items]) => [id, label, items.filter((item) => !item.startsWith("people="))]);
+    expect(snapshot(role, audience, communities)).toEqual(role === "viewer" ? withoutPeople(expected) : expected);
   });
   it("filters per mode by role, audience and feature", () => {
     const ids = (mode: NavMode, extra: Partial<Parameters<typeof resolveModeNavigation>[0]> = {}) => resolveModeNavigation({ tenantId, role: "owner", pathname: root, mode, ...extra }).groups.flatMap((group) => group.items.map((item) => item.id));
