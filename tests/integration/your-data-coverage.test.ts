@@ -204,6 +204,7 @@ const notYetExported = {
     ai_messages: "owner_id",
     ai_runs: "owner_id",
     ai_submission_usage: "owner_id",
+    ai_usage_reservations: "owner_id",
 };
 
 // Text "_by" columns that name a worker or process, not a person.
