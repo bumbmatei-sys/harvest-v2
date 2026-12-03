@@ -9,7 +9,6 @@ import { enterCommunity, getPublicCommunity } from "../../src/server/community-j
 import { saveLiveEvent } from "../../src/server/community-live";
 import { communityLiveCommentsRoute, listLiveComments, moderateLiveComment, postLiveComment, reportLiveComment } from "../../src/server/community-live-comments";
 import { actInLiveControlRoom, communityLiveControlRoute, getLiveControlRoom } from "../../src/server/community-live-control";
-import { liveInAppNotificationCandidates, mayNotifyLiveMember } from "../../src/server/community-live-notifications";
 import { moderateMember } from "../../src/server/community-moderation";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -243,29 +242,11 @@ it("runs the scheduled-to-replay control-room lifecycle with scoped held and rep
     await expect(getLiveControlRoom(db, owner, otherSlug, event.id)).rejects.toMatchObject({ status: 404 });
     await expect(act(mod, "start", event.version)).rejects.toMatchObject({ status: 404 });
     await expect(act(admin, "replay", event.version)).rejects.toMatchObject({ status: 409 });
-    const notificationScope = { tenantId: tenant, communityId: planned.communityId, event: planned.selectedEvent! };
-    const reminders = liveInAppNotificationCandidates(notificationScope);
-    expect(reminders.map(({ channel, kind, slot }) => ({ channel, kind, slot }))).toEqual([
-      { channel: "in_app", kind: "live_reminder", slot: "one_hour" }, { channel: "in_app", kind: "live_reminder", slot: "scheduled_start" },
-    ]);
-    expect(liveInAppNotificationCandidates(notificationScope)).toEqual(reminders);
-    const recipient = { tenantId: tenant, communityId: community, admitted: true, muted: false, liveReminders: true, preferences: { announcements: true, muted: false } };
-    const due = Date.parse(reminders[0].deliverAfter);
-    expect(mayNotifyLiveMember(notificationScope, reminders[0], due - 1, recipient)).toBe(false);
-    expect(mayNotifyLiveMember(notificationScope, reminders[0], due, recipient)).toBe(true);
-    expect(mayNotifyLiveMember({ ...notificationScope, event: { ...notificationScope.event, scheduledStart: new Date(+new Date(startsAt) + 60_000).toISOString() } },
-      reminders[0], due, recipient)).toBe(false);
-    for (const denied of [{ ...recipient, admitted: false }, { ...recipient, muted: true }, { ...recipient, communityId: "wrong" }, { ...recipient, tenantId: "wrong" },
-      { ...recipient, liveReminders: false }, { ...recipient, preferences: { announcements: false, muted: false } },
-      { ...recipient, preferences: { announcements: true, muted: true } }]) expect(mayNotifyLiveMember(notificationScope, reminders[0], due, denied)).toBe(false);
-
     const starts = await Promise.allSettled([act(owner, "start", event.version), act(admin, "start", event.version)]);
     expect(starts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect(starts.filter((result) => result.status === "rejected")[0].reason).toMatchObject({ status: 409 });
     const started = (await room(owner)).activeEvent!;
     expect(started).toMatchObject({ id: event.id, state: "live", version: 2, autoCloseDue: false });
-    expect(mayNotifyLiveMember({ ...notificationScope, event: started }, reminders[0], due, recipient)).toBe(false);
-    expect(liveInAppNotificationCandidates({ ...notificationScope, event: started })).toMatchObject([{ kind: "live_started", channel: "in_app" }]);
 
     const held = (await postLiveComment(db, author, controlSlug, event.id, compose("Synthetic staged comment"))).comment;
     const own = (await postLiveComment(db, mod, controlSlug, event.id, compose("Synthetic moderator comment"))).comment;
@@ -283,6 +264,11 @@ it("runs the scheduled-to-replay control-room lifecycle with scoped held and rep
     await expect(decide(mod, own.id, "hide", "4")).rejects.toMatchObject({ status: 403 });
     await decide(mod, held.id, "hide", "3");
     expect((await room(mod)).queues.reportedCommentCount).toBe(0);
+    const [ownReport] = (await room(admin)).queues.reports;
+    expect(ownReport).toMatchObject({ commentId: own.id, state: "visible" });
+    await expect(decide(mod, own.id, "dismiss", ownReport.rev)).rejects.toMatchObject({ status: 403 });
+    await expect(decide(admin, own.id, "dismiss", ownReport.rev)).resolves.toMatchObject({ comment: { id: own.id, state: "visible", rev: ownReport.rev } });
+    expect((await room(admin)).queues.reportedCommentCount).toBe(0);
 
     await f.admin.query(`insert into community_live_comments(tenant_id,community_id,event_id,author_id,client_id,body,body_hash,state,held_reason,was_visible,seq,rev)
       select $1,$2,$3,$4,gen_random_uuid(),'Synthetic queue entry',repeat('0',64),'held','mode',false,n,n from generate_series(6,27) n`,

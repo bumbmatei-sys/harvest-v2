@@ -58,6 +58,7 @@ export async function actInLiveControlRoom(db: Database, user: string, slug: str
     const room = await getLiveControlRoom(scoped, user, slug, eventId);
     if (!room.canManage) throw notFound();
     const [event] = await listLiveEvents(scoped, user, slug, eventId);
+    if (!event) throw notFound();
     const transition = transitions[input.action];
     const from: readonly LiveState[] = transition.from;
     if (event.version !== input.version || !from.includes(event.state)) throw conflict();
