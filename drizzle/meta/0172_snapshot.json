@@ -1,5 +1,5 @@
 {
-  "id": "18f9e083-9792-49b6-95fb-b0b82a7ce220",
+  "id": "4b108bdd-3bc8-4cbb-9f51-3b952b4287e1",
   "prevId": "d5ffa34e-b3b4-4b08-8396-1d084ce1c7c9",
   "version": "7",
   "dialect": "postgresql",
@@ -20899,7 +20899,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "contact_identifiers_unsealed_contact_idx": {
+          "name": "contact_identifiers_unsealed_contact_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "contact_identifiers_unsealed_tenant_id_id_pk": {

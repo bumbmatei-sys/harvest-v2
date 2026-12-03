@@ -457,7 +457,7 @@ export const contactIdentifiersUnsealed = pgTable("contact_identifiers_unsealed"
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), contactId: uuid("contact_id").notNull(),
   kind: text("kind").notNull(), value: text("value").notNull(),
   movedAt: timestamp("moved_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [primaryKey({ columns: [t.tenantId, t.id] })]);
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }), index("contact_identifiers_unsealed_contact_idx").on(t.tenantId, t.contactId)]);
 export const contactConsents = pgTable("contact_consents", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id"),
   recordedBy: text("recorded_by").references(() => users.id),

@@ -116,7 +116,8 @@ export async function identifierFilterHashes(tenantId: string, filters: Filter[]
     hashes.set(filter, {
       lookup: await lookupHashes(tenantId, kind, kind === "phone" && /^\d{7,15}$/.test(digits) ? `+${digits}` : value),
       part: partInput ? await searchHashes(tenantId, kind, partInput) : [],
-      whole: kind === "email" ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) : /^\+?\d{7,15}$/.test(digits),
+      // A whole phone number is written with its country code (+...), so a bare run of digits is never mistaken for one.
+      whole: kind === "email" ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) : /^\+\d{7,15}$/.test(digits),
     });
   }
   return hashes;

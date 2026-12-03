@@ -35,10 +35,10 @@ Delivered in two PRs. This record approves nothing and activates nothing: produc
 | 2.10 | JS and SQL normalization and fingerprints agree | [x] | "normalizes and fingerprints exactly like the database" |
 | 2.11 | Codex v22 finding 2: the invitation dispatch audit names the response whose contact was opened | [x] | `hc07-invitations.test.ts` |
 
-| 2.12 | Values still in quarantine: erasure scrubs with and deletes them, merge moves them to the survivor, deleting a person deletes them, and the seal drops those of a person who is gone instead of stopping | [x] | "quarantines plain rows at migration; erasure, merge and deletion…" |
-| 2.13 | Erasure and merge of a person with no sealed values need no CRM key (production has none) | [x] | same test, erasure with the keys removed |
+| 2.12 | Values still in quarantine: erasure scrubs import rows with them and deletes them; merge scrubs with them, drops a kind the survivor already has and moves the rest; import rollback removes a value it filled; deleting a person deletes them; the seal reports (check) and drops values of a person who is gone, and refuses if it cannot see the ministry's people | [x] | "quarantines plain rows at migration…", "removes a quarantined value an import filled…" |
+| 2.13 | Erasure and merge of a person with no sealed values need no CRM key (production has none) | [x] | same test, erasure and merge with the keys removed |
 | 2.14 | The app role may update only an identifier's person link; envelopes and fingerprints are written only through `crm_identifier_insert` and the owner's rotation job. Inserts lock every fingerprint version of the value | [x] | migration grants; `crm_identifier_insert` |
-| 2.15 | An email or phone "contains" filter that is neither a whole value, a domain nor four digits makes the view invalid instead of matching nobody | [x] | `src/server/crm-filters.ts` |
+| 2.15 | An email or phone "contains" filter that is neither a whole value (a phone with its +country code), a domain nor four digits makes the view invalid instead of matching nobody | [x] | `src/server/crm-filters.ts` |
 
 Known limits:
 - CSV import rows (`crm_import_rows`) keep the uploaded cells until the import's own retention removes them; erasure still scrubs them.

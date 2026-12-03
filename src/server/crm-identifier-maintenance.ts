@@ -57,8 +57,21 @@ export async function sealQuarantinedIdentifiers(pool: Pool, mode: MaintenanceMo
   requireKeys(env);
   const result: SealResult = { sealed: 0, conflicts: 0, invalid: 0, discarded: 0, remaining: 0 };
   const count = async () => Number((await pool.query<{ n: string }>("select count(*)::text as n from public.contact_identifiers_unsealed")).rows[0].n);
-  if (mode === "check") return { ...result, remaining: await count() };
   const tenants = (await pool.query<{ tenant_id: string }>("select distinct tenant_id from public.contact_identifiers_unsealed order by 1")).rows;
+  // Values are dropped only for a person who is really gone: refuse when this role cannot see the ministry's people at all,
+  // which would otherwise make every quarantined value look orphaned.
+  for (const { tenant_id: tenant } of tenants) {
+    const { visible, orphaned } = await transaction(pool, async (client) => {
+      await scope(client, tenant);
+      const { rows: [row] } = await client.query<{ visible: boolean; orphaned: number }>(`select exists (select from public.contacts where tenant_id = $1) as visible,
+        (select count(*)::int from public.contact_identifiers_unsealed u where u.tenant_id = $1 and not exists (
+          select from public.contacts c where c.tenant_id = u.tenant_id and c.id = u.contact_id and c.erased_at is null)) as orphaned`, [tenant]);
+      return row;
+    });
+    if (!visible) throw new Error("CRM_SEAL_CONTACTS_NOT_VISIBLE");
+    result.discarded += mode === "check" ? orphaned : 0;
+  }
+  if (mode === "check") return { ...result, remaining: await count() };
   for (const { tenant_id: tenant } of tenants) {
     let after = "00000000-0000-0000-0000-000000000000";
     for (;;) {

@@ -75,6 +75,7 @@ CREATE TABLE public.contact_identifiers_unsealed (
   moved_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, id)
 );
+CREATE INDEX contact_identifiers_unsealed_contact_idx ON public.contact_identifiers_unsealed (tenant_id, contact_id);
 ALTER TABLE public.contact_identifiers_unsealed ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contact_identifiers_unsealed FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.contact_identifiers_unsealed FROM PUBLIC;
@@ -131,6 +132,9 @@ DO $$ BEGIN
     REVOKE UPDATE ON public.contact_identifiers FROM harvest_app;
     GRANT SELECT, INSERT ON public.contact_identifiers TO harvest_app;
     GRANT UPDATE (contact_id) ON public.contact_identifiers TO harvest_app;
+    IF pg_catalog.has_table_privilege('harvest_app', 'public.contact_identifiers', 'UPDATE') THEN
+      RAISE EXCEPTION 'harvest_app still holds table-wide UPDATE on contact_identifiers (granted by another role)';
+    END IF;
   END IF;
 END $$;
 
@@ -243,6 +247,13 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.crm_unsealed_forget() FROM PUBLIC;
 CREATE TRIGGER crm_unsealed_forget AFTER DELETE ON public.contacts FOR EACH ROW EXECUTE FUNCTION public.crm_unsealed_forget();
+SELECT pg_temp.crm_patch('public.rollback_crm_import(uuid,uuid)'::regprocedure, ARRAY[
+  '        DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = r.contact_id
+          AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));',
+  '        DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = r.contact_id
+          AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));
+        DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = p_tenant AND contact_id = r.contact_id
+          AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));', '1']);
 SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
   'FROM public.contact_identifiers i', 'FROM (SELECT * FROM public.crm_opened_identifiers(p_tenant, p_contact)
         UNION ALL SELECT * FROM public.crm_unsealed_identifiers(p_tenant, p_contact)) i', '3',
@@ -250,9 +261,16 @@ SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
   'DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = p_contact;
     DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = p_tenant AND contact_id = p_contact;', '1']);
 SELECT pg_temp.crm_patch('public.merge_contacts_before_nl02(uuid,uuid,uuid)'::regprocedure, ARRAY[
-  'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_source) i', '2',
+  'FROM public.contact_identifiers i', 'FROM (SELECT * FROM public.crm_opened_identifiers(p_tenant, p_source)
+        UNION ALL SELECT * FROM public.crm_unsealed_identifiers(p_tenant, p_source)) i', '2',
   'GET DIAGNOSTICS dropped_identifiers = ROW_COUNT;',
   'GET DIAGNOSTICS dropped_identifiers = ROW_COUNT;
+  -- Quarantined values follow the sealed rule: a kind the survivor already has (sealed or quarantined) is dropped.
+  WITH gone AS (DELETE FROM public.contact_identifiers_unsealed s WHERE s.tenant_id = p_tenant AND s.contact_id = p_source AND (
+      EXISTS (SELECT 1 FROM public.contact_identifiers t WHERE t.tenant_id = p_tenant AND t.contact_id = p_target AND t.kind = s.kind)
+      OR EXISTS (SELECT 1 FROM public.contact_identifiers_unsealed t WHERE t.tenant_id = p_tenant AND t.contact_id = p_target AND t.kind = s.kind)
+      OR EXISTS (SELECT 1 FROM public.contact_identifiers_unsealed o WHERE o.tenant_id = p_tenant AND o.contact_id = p_source AND o.kind = s.kind AND o.id < s.id))
+    RETURNING 1) SELECT dropped_identifiers + count(*) INTO dropped_identifiers FROM gone;
   UPDATE public.contact_identifiers_unsealed SET contact_id = p_target WHERE tenant_id = p_tenant AND contact_id = p_source;', '1']);
 SELECT pg_temp.crm_patch('public.ads_lead_convert(uuid)'::regprocedure, ARRAY[
   '((i.kind = ''email'' AND i.normalized_value = em) OR (i.kind = ''phone'' AND i.normalized_value = ph))', '((i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''email'', em))::text[])) OR (i.kind = ''phone'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''phone'', ph))::text[])))', '1',
