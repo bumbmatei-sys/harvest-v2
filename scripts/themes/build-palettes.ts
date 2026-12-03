@@ -106,7 +106,8 @@ const awayFrom = (color: string, away: string, weight: number) => blend(color, l
  * Primary fill per theme, where the founder chose one over the source palette. It drives --primary, --action-fill (white text), --ring and --chart-1;
  * text in the primary colour uses the same colour lifted to the link-ink rule (--brand-color).
  */
-export const PRIMARY_FILLS: Partial<Record<string, string>> = {};
+/** Founder decision, 3 Dec 2026: Facebook blue #1877F2 adjusted to #166FE5 for AA, with white text for the default theme's main buttons, Day and Night (4.73:1). */
+export const PRIMARY_FILLS: Partial<Record<string, string>> = { original: "#166fe5" };
 
 /** harvest-v2 semantic tokens for one theme and mode. Readability rules: body text 7:1 and supporting text 6:1, coloured ink 5.5:1, on every painted surface. */
 export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string, string> {

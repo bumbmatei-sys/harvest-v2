@@ -60,6 +60,8 @@ Do not introduce competing design systems without explicit justification.
 
 The final themes are the Harvest Mobile prototype's: **Original** (the mobile palette, the default for new ministries and people) plus Terracotta, Sage Garden, Amber Slate, Emerald, Indigo Mono, Amber Hearth, Darkmatter, Meridian Blue, Linen, Honey Glow, Honey Glow Gold and Taranom Emerald Gold, each in Day and Night, with Day, Night and System as a separate choice. The earlier Harvest (Desert Sun gold, 25 Nov) and Studio themes and the planned Petrol & Ember are dropped; saved choices move to Original. Three themes take Harvest names instead of their source product names (Terracotta = Claude, Emerald = Supabase, Linen = Discord Linen; same colours, founder decision 3 Dec 2026). Sources and normalisation: `docs/ui-sources.md`, "Themes from Harvest Mobile".
 
+**Original primary: Facebook blue, adjusted for AA (founder decision, 3 December 2026).** Facebook blue `#1877F2` adjusted to `#166FE5` for AA: the default theme's main buttons are `#166FE5` with white text in Day and Night (4.73:1): `--primary`, `--action-fill`, `--ring`, `--sidebar-primary` (through `--primary`) and `--chart-1` (Night lifts the series to `#1870E5` for 3:1 on every surface). Text in the primary colour uses the same blue lifted to the link-ink rule (Day `#0F4A99`, Night `#9DC3F4`). Section accents (sage first), success, warning, destructive and the other 12 themes are unchanged. Set in `PRIMARY_FILLS`, `scripts/themes/build-palettes.ts`.
+
 `src/lib/theme-registry.ts` holds the generated values (`npx tsx scripts/generate-themes.ts`). Roles in every theme:
 
 | Role | Token | Rule |

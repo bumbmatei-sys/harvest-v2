@@ -7,7 +7,7 @@ import { BRAND_THEMES, COLOR_MODES, DEFAULT_BRAND_THEME, SECTION_ACCENTS, themeR
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): Original plus the 12 prototype themes; Harvest gold, Studio and Petrol & Ember are dropped.
 const ids = ["original", "terracotta", "sage-garden", "amber-slate", "emerald", "indigo-mono", "amber-hearth", "darkmatter", "meridian-blue", "linen", "honey-glow", "honey-glow-gold", "taranom-emerald-gold"];
-/** White on a founder-chosen primary fill: AA (4.5:1) unless the founder accepted less for that fill. */
+/** White on a founder-chosen primary fill meets AA (4.5:1). */
 const PRIMARY_FILL_MIN_CONTRAST = 4.5;
 const palettes = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => ({ brand, mode, palette: themeRegistry[brand][mode] as Record<string, string> })));
 /** Every surface harvest-v2 paints text on: page, card, popover, muted/tinted fills, sidebar, active nav, and the soft accent and status fills. */
@@ -45,8 +45,10 @@ describe("themes from Harvest Mobile", () => {
   it.each(palettes)("$brand $mode: primary fill, ring and first chart series follow the founder's chosen fill, otherwise the theme's own", ({ brand, mode, palette }) => {
     const fill = PRIMARY_FILLS[brand];
     if (fill) {
-      expect([palette["--primary"], palette["--primary-foreground"], palette["--action-fill"], palette["--action-fill-foreground"], palette["--ring"], palette["--chart-1"]])
-        .toEqual([fill, "#ffffff", fill, "#ffffff", fill, fill]);
+      expect([palette["--primary"], palette["--primary-foreground"], palette["--action-fill"], palette["--action-fill-foreground"], palette["--ring"]])
+        .toEqual([fill, "#ffffff", fill, "#ffffff", fill]);
+      // The first chart series is the fill, lifted only as far as the 3:1 series rule needs (Night).
+      expect(Math.abs(hue(palette["--chart-1"]) - hue(fill)), `${mode} chart-1 keeps the fill's hue`).toBeLessThan(3);
       expect(Math.abs(hue(palette["--brand-color"]) - hue(fill)), `${mode} link ink keeps the fill's hue`).toBeLessThan(8);
     } else expect([palette["--primary"], palette["--primary-foreground"]], `${brand} ${mode} unchanged`).toEqual([palette["--brand-color"], palette["--action-foreground"]]);
   });
