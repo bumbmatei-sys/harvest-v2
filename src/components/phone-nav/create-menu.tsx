@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { PhoneCreateButton } from "./create-button";
 
 /** Icon tint per pill, from the theme's series tokens (3:1 non-text contrast in every palette), in the prototype's order: sage, blue, violet, sand. */
+// TODO(themes PR): move these tints to the accent tokens the upcoming themes PR adds (founder, 3 Dec 2026); until then they stay on the existing --chart-* tokens.
 const toneClass: Record<PhoneCreateTone, string> = { 0: "text-chart-2", 1: "text-chart-3", 2: "text-chart-5", 3: "text-chart-1" };
 
 /**
