@@ -56,8 +56,14 @@ function requireKeys(env?: CrmKeyEnvironment) {
 export async function sealQuarantinedIdentifiers(pool: Pool, mode: MaintenanceMode, env?: CrmKeyEnvironment): Promise<SealResult> {
   requireKeys(env);
   const result: SealResult = { sealed: 0, conflicts: 0, invalid: 0, discarded: 0, remaining: 0 };
-  const count = async () => Number((await pool.query<{ n: string }>("select count(*)::text as n from public.contact_identifiers_unsealed")).rows[0].n);
-  const tenants = (await pool.query<{ tenant_id: string }>("select distinct tenant_id from public.contact_identifiers_unsealed order by 1")).rows;
+  const count = () => transaction(pool, async (client) => {
+    await scope(client, null);
+    return Number((await client.query<{ n: string }>("select count(*)::text as n from public.contact_identifiers_unsealed")).rows[0].n);
+  });
+  const tenants = await transaction(pool, async (client) => {
+    await scope(client, null);
+    return (await client.query<{ tenant_id: string }>("select distinct tenant_id from public.contact_identifiers_unsealed order by 1")).rows;
+  });
   // Values are dropped only for a person who is really gone: refuse when this role cannot see the ministry's people at all,
   // which would otherwise make every quarantined value look orphaned.
   for (const { tenant_id: tenant } of tenants) {

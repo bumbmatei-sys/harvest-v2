@@ -85,7 +85,11 @@ DO $$ BEGIN
 END $$;
 -- Only the migration owner (the operator's sealing command) reads and deletes them.
 DO $$ BEGIN
-  EXECUTE pg_catalog.format('CREATE POLICY unsealed_operator ON public.contact_identifiers_unsealed TO %I USING (true) WITH CHECK (true)', current_user);
+  -- The owner reads quarantine rows across ministries only under the maintenance flag (the move below and the sealing
+  -- command), and otherwise only the current ministry's (erasure, merge and import rollback run in a ministry scope).
+  EXECUTE pg_catalog.format($p$CREATE POLICY unsealed_operator ON public.contact_identifiers_unsealed TO %I
+    USING (pg_catalog.current_setting('app.crm_maintenance', true) = 'on' OR tenant_id = nullif(pg_catalog.current_setting('app.tenant_id', true), '')::uuid)
+    WITH CHECK (pg_catalog.current_setting('app.crm_maintenance', true) = 'on' OR tenant_id = nullif(pg_catalog.current_setting('app.tenant_id', true), '')::uuid)$p$, current_user);
   -- The operator's sealing and key-rotation command works across ministries only while it says so for its transaction.
   EXECUTE pg_catalog.format($p$CREATE POLICY identifiers_maintenance ON public.contact_identifiers TO %I
     USING (pg_catalog.current_setting('app.crm_maintenance', true) = 'on') WITH CHECK (pg_catalog.current_setting('app.crm_maintenance', true) = 'on')$p$, current_user);
@@ -241,8 +245,13 @@ $$;
 REVOKE ALL ON FUNCTION public.crm_unsealed_identifiers(uuid, uuid) FROM PUBLIC;
 CREATE FUNCTION public.crm_unsealed_forget() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := pg_catalog.current_setting('app.crm_maintenance', true);
 BEGIN
+  -- A person can be deleted outside a ministry scope (an owner job), so the delete opens the maintenance policy for
+  -- this statement only and restores the caller's value.
+  PERFORM pg_catalog.set_config('app.crm_maintenance', 'on', true);
   DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = OLD.tenant_id AND contact_id = OLD.id;
+  PERFORM pg_catalog.set_config('app.crm_maintenance', coalesce(previous, ''), true);
   RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION public.crm_unsealed_forget() FROM PUBLIC;
