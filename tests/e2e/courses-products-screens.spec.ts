@@ -133,7 +133,8 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await page.getByRole("searchbox", { name: "Search by name" }).fill("guide");
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search by name" }).fill("zzz");
-  await expect(page.getByText("No matches")).toBeVisible();
+  // The phone list (founder, 3 Dec 2026) and the desktop table are both rendered and switched by CSS, so each has its own empty state.
+  await expect(page.getByText("No matches").filter({ visible: true })).toBeVisible();
   await page.goto(`/workspaces/${tenant}/courses`);
   await expect(page.getByRole("heading", { name: "Courses", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toBeVisible();
