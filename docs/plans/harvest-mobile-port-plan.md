@@ -568,5 +568,5 @@ Measured from the prototype's appearance code (Original theme):
     - "Drag to reorder" and "Reset to default";
     - opened from the profile menu (Name and picture, Edit Home, Settings) and from an "Edit Home" link at the bottom of Home.
   - **Question 12, product kinds:** yes, add coaching, membership and workshop as catalog kinds (free for now).
-  - **Question 6, accents:** re-asked in plain words; waiting.
+  - **Question 6, accents:** yes: the campaign wizard's three support colours switch to the section accents, so the app has one accent set (in the themes PR).
 
