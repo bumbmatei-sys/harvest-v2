@@ -28,7 +28,7 @@ export async function communityShelf(db: Database, userId: string, slug: string,
       .where(and(eq(communityProductLinks.tenantId, context.tenantId), eq(communityProductLinks.communityId, context.id), eq(communityProductLinks.kind, kind),
         eq(catalogItems.state, "published")))
       .orderBy(desc(communityProductLinks.featured), asc(communityProductLinks.position), asc(catalogItems.title), asc(catalogItems.id)).limit(200);
-    // One price lookup for the whole shelf (migration 0170), with the same rule as catalog_access 'metadata'.
+    // One price lookup for the whole shelf (migration 0171), with the same rule as catalog_access 'metadata'.
     const prices: Record<string, LandingPrice | null> = {};
     if (items.length) {
       const { rows: [row] } = await tx.execute<{ prices: Record<string, LandingPrice | null> | null }>(sql`
