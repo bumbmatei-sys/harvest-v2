@@ -260,14 +260,14 @@ function OptionField({ name, label, defaultValue, options }: { name: string; lab
 }
 
 /** Create (no `row`) or edit a fundraising campaign. Creating may link an outreach campaign, whose budget settings fill an empty goal. */
-export function FundraisingFormDialog({ endpoint, trigger, row, campaigns, onSaved }: Common & {
+export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, row, campaigns, onSaved }: Common & {
   row?: FundraisingRow; campaigns?: { id: string; name: string }[]; onSaved: (row: FundraisingRow) => void;
 }) {
   const t = useTranslations("Fundraising"), request = useRequest(), id = useId();
   const [currency, setCurrency] = useState<string>(row?.currency ?? "USD");
   const [note, setNote] = useState(row?.summary ?? "");
   const fromBudget = !row && Boolean(campaigns?.length);
-  return <FormDialog trigger={trigger} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
     onSubmit={async (form, key) => {
       const goalText = String(form.get("goal") ?? "").trim(), goalCents = goalText ? parseCents(goalText) : null;
       if (goalText && !goalCents) return t("invalidAmount");

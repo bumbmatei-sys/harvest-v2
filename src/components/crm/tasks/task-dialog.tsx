@@ -6,6 +6,7 @@ import { Building2, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { instantToZoned, taskPriorities, type TaskPriority } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   const [stale, setStale] = useState(false);
+  // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
+  useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
   function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); } }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
