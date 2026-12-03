@@ -1028,6 +1028,7 @@
     "privacyNote": "People are private to this ministry. Adding someone or linking an organization never grants marketing consent and never merges records.",
     "moreListActions": "More actions",
     "phoneAll": "All",
+    "phoneSearchPlaceholder": "{type, select, organization {Search organizations} other {Search people}}",
     "phoneViews": "Views",
     "phoneCount": "{type, select, organization {{count, plural, one {# organization} other {# organizations}}} other {{count, plural, one {# person} other {# people}}}}",
     "companiesPrivacyNote": "Organizations are private to this ministry. A matching name is only a suggestion; Harvest never merges records automatically.",
@@ -1639,6 +1640,7 @@
     },
     "filterDue": "Filter by due date",
     "phoneChips": "Show tasks",
+    "phoneFilters": "Filters",
     "phoneChip": {
       "today": "Today",
       "upcoming": "Upcoming",

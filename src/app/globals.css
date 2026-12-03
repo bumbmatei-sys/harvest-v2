@@ -98,6 +98,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @layer base { * { border-color: var(--border); } }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
+/* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
+:where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

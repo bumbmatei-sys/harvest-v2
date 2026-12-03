@@ -1,6 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDownUp, Check, Search, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
@@ -13,13 +13,21 @@ import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
 import { ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, sourceAccess = false, leading }: {
+const phoneListQuery = "(width < 64rem)";
+/** True on a phone list page (the phone menu's section list layout), where the search shows a short placeholder that fits. */
+function usePhoneList() {
+  return useSyncExternalStore((change) => { const media = window.matchMedia(phoneListQuery); media.addEventListener("change", change); return () => media.removeEventListener("change", change); },
+    () => window.matchMedia(phoneListQuery).matches && document.querySelector('[data-phone-shell="list"]') !== null, () => false);
+}
+
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
-  views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string;
+  views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
 }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
+  const phoneList = usePhoneList();
   const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
   // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
@@ -72,7 +80,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent bg-muted phone-list:h-11 phone-list:rounded-xl">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>

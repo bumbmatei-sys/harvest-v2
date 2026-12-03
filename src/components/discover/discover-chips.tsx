@@ -6,6 +6,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/** The open chip (founder, 3 Dec 2026, prototype): a soft grey fill with a hairline border and foreground text, not the primary fill. */
+const activeChip = "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15";
+
 export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void };
 
 /**
@@ -22,9 +25,10 @@ export function ChipRow({ label, chips, className, labelHidden = false }: { labe
       {chips.map((chip) => chip.href
         ? <Button
           key={chip.id}
-          variant={chip.active ? "default" : "outline"}
+          variant={chip.active ? "secondary" : "outline"}
           size="responsive"
-          className="shrink-0 rounded-full"
+          data-chip=""
+          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
           asChild
         >
           <Link href={chip.href} prefetch={false} aria-current={chip.active ? "page" : undefined}>
@@ -35,11 +39,12 @@ export function ChipRow({ label, chips, className, labelHidden = false }: { labe
         : <Button
           key={chip.id}
           type="button"
-          variant={chip.active ? "default" : "outline"}
+          variant={chip.active ? "secondary" : "outline"}
           size="responsive"
           aria-pressed={chip.active}
           onClick={chip.onSelect}
-          className="shrink-0 rounded-full"
+          data-chip=""
+          className={cn("shrink-0 rounded-full", chip.active && activeChip)}
         >
           {chip.label}
         </Button>)}
