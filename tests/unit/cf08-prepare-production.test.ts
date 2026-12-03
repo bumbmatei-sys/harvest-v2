@@ -59,4 +59,16 @@ describe("CF-08 production config", () => {
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_AUTH_COOKIE_DOMAIN: "old-fixture.org" }, staging)).toThrow("SITE_ADDRESS_SETTINGS_INVALID");
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_LEGACY_ORIGINS: filled.CF08_PRODUCTION_ORIGIN }, staging)).toThrow("SITE_ADDRESS_SETTINGS_INVALID");
   });
+
+  it("refuses placeholder, test and staging hosts in the optional address settings", () => {
+    for (const bad of [
+      { CF08_PRODUCTION_MARKETING_ORIGIN: "http://localhost" }, { CF08_PRODUCTION_MARKETING_ORIGIN: "https://www.example.invalid" },
+      { CF08_PRODUCTION_LEGACY_ORIGINS: "https://app.old-fixture.org,https://old.bumbmatei-bee.workers.dev" },
+      { CF08_PRODUCTION_LEGACY_ORIGINS: "https://staging.old-fixture.org" },
+    ]) expect(() => productionConfig({ ...filled, ...bad }, staging)).toThrow();
+    const stagingOnSameName = { ...staging, CF07_STAGING_ORIGIN: "https://preview.harvest-fixture.org" };
+    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_AUTH_COOKIE_DOMAIN: "harvest-fixture.org" }, stagingOnSameName)).toThrow("SITE_ADDRESS_SETTINGS_REFUSED");
+    expect(productionConfig({ ...filled, CF08_PRODUCTION_AUTH_COOKIE_DOMAIN: "app.harvest-fixture.org" }, stagingOnSameName).vars)
+      .toMatchObject({ AUTH_COOKIE_DOMAIN: "app.harvest-fixture.org" });
+  });
 });

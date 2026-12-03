@@ -83,6 +83,10 @@ it("reads optional deploy-file address settings with the runtime rules", () => {
     { CF_MARKETING_ORIGIN: "https://example.invalid/path" }, { CF_MARKETING_ORIGIN: "http://example.invalid" },
     { CF_LEGACY_ORIGINS: app }, { CF_AUTH_COOKIE_DOMAIN: "elsewhere.invalid" }, { CF_AUTH_COOKIE_DOMAIN: "   " }, { CF_LEGACY_ORIGINS: 1 },
   ]) expect(() => deploySiteAddressVars(bad, "CF", app)).toThrow(/^SITE_ADDRESS_SETTINGS?_INVALID$/);
+  const refuse = (host: string, kind: string) => kind === "cookie" ? host === "example.invalid" : host.startsWith("old.");
+  expect(() => deploySiteAddressVars({ CF_LEGACY_ORIGINS: legacy }, "CF", app, refuse)).toThrow("SITE_ADDRESS_SETTINGS_REFUSED");
+  expect(() => deploySiteAddressVars({ CF_AUTH_COOKIE_DOMAIN: ".example.invalid" }, "CF", app, refuse)).toThrow("SITE_ADDRESS_SETTINGS_REFUSED");
+  expect(deploySiteAddressVars({ CF_MARKETING_ORIGIN: "https://www.example.invalid" }, "CF", app, refuse)).toEqual({ MARKETING_ORIGIN: "https://www.example.invalid" });
 });
 
 it("keeps synthetic newsletter rendering on HTTPS when the app runs on HTTP loopback", () => {
