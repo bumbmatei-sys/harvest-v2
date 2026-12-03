@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -86,6 +87,8 @@ function StatusBadge({
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = React.useState("");
+  const [creating, setCreating] = React.useState(false);
+  useCreateIntent("fundraiser", () => setCreating(true), canManage);
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
   const root = `/workspaces/${tenantId}/giving/fundraising`, endpoint = `/api/workspaces/${tenantId}/fundraising`;
   const label = (status: Status) => t(`statuses.${status}`);
@@ -181,7 +184,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     value: initialRows.filter((row) => row.status === status).length,
   }));
 
-  const create = canManage ? <FundraisingFormDialog endpoint={endpoint} campaigns={campaigns} onSaved={(row) => router.push(`${root}/${row.id}`)}
+  const create = canManage ? <FundraisingFormDialog endpoint={endpoint} campaigns={campaigns} open={creating} onOpenChange={setCreating} onSaved={(row) => router.push(`${root}/${row.id}`)}
     trigger={<Button className="max-lg:min-h-11">
       <Plus />
       {t("new")}
