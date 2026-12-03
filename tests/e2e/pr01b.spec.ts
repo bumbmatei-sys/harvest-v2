@@ -102,7 +102,7 @@ async function matrix(page: Page, screen: string) {
     if (screen === "contact-detail") await surfaces(page, `${brand}-${mode}`);
     if (screen === "appearance") {
       // The selected theme tile's outline (the kit radio tile hides the radio itself) against the card it sits on.
-      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"]) > span').first().evaluate((frame) => ({
+      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"]) > div').first().evaluate((frame) => ({
         border: getComputedStyle(frame).borderTopColor,
         background: getComputedStyle(frame.closest('[data-slot="card"]')!).backgroundColor,
       }));

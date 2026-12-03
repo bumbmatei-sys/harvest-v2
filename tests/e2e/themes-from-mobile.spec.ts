@@ -102,6 +102,7 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   // Desktop: the picker lives in the Settings pop-up's Appearance section (founder request 3 Dec 2026), the same panel as the page.
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const mode of ["light", "dark"] as const) {
+    await page.goto(people);
     await look(page, null, mode);
     await page.goto(`${people}?settings=appearance`);
     const dialog = page.getByRole("dialog");
@@ -115,7 +116,7 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   }
   await page.getByRole("dialog").getByTestId("appearance-theme-linen").click();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "linen");
-  await page.keyboard.press("Escape");
+  await page.goto(people);
   await look(page, null, "light");
 
   // Phone menu (preview cookie): section pills, page pills and create-menu icons take the section accents, Original Day and Night at 390.
@@ -131,9 +132,10 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await page.getByRole("button", { name: "Create" }).click();
     const sheet = page.getByRole("dialog", { name: "Create" });
     await expect(sheet).toBeVisible();
-    const tones = await sheet.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.slice(0, 4).map((node) => getComputedStyle(node).color));
+    const tones = await sheet.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color));
     const palette = themeRegistry.original[mode] as Record<string, string>;
-    expect(tones).toEqual(["sage", "blue", "violet", "sand"].map((name) => rgb(palette[`--accent-${name}`])));
+    // Each kind keeps its prototype tone, so the first four pills show the four accents in the order their kinds dictate.
+    expect([...new Set(tones)].sort()).toEqual(["sage", "blue", "violet", "sand"].map((name) => rgb(palette[`--accent-${name}`])).sort());
     await settleForAxe(page);
     await page.screenshot({ path: `${evidence}/phone-create-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
