@@ -559,4 +559,14 @@ Measured from the prototype's appearance code (Original theme):
 - **Question 7, create menu:** hide kinds that have no create path until they are built.
 - Still open: questions 3 (answered above as allowed), 6, 8, 9, 10, 11 and 12, and the kit lists for M4, M3, M8, M5, M6, M10–M13, M15 and M19–M22.
 - **Build rule (founder, 3 Dec, mandatory for every builder):** never build any screen, block or component from scratch. Use the paid UI kit's real code (registry `files[].content`) or the already-installed kit-derived Harvest components, after the item is approved. Follow the harvest-mobile prototype with high fidelity. The prototype covers both the ministry app and the free personal app (`personal-account`, `personal-learning`, `personal-bible`, `personal-connect`, and `docs/personal-experience.md`). A piece with no approved kit source is listed for the founder, not hand-built.
+- **Founder answers, 3 Dec (second form):**
+  - **Question 8, link in bio:** yes, add the Form, Video and Live now blocks on both phone and desktop. Live now waits for livestream to exist.
+  - **Question 9, Giving and Store dashboards:** build them now with everything free. Giving works like fundraising: the ministry records and confirms pledges and gifts, and no money moves until a payment provider is chosen.
+  - **Question 10, Bible:** undecided. The founder wants to know which translations are free (public domain) first, so M14 stays parked.
+  - **Question 11, Edit Home:** yes, following the Eden references the founder sent on 3 Dec. Those are kept locally as /home/user/mobile-audit/eden-edit-home/, not in the repo. The design:
+    - an "Edit Home" sheet listing every Home block with its icon, title, one-line description, an on/off switch and a drag handle;
+    - "Drag to reorder" and "Reset to default";
+    - opened from the profile menu (Name and picture, Edit Home, Settings) and from an "Edit Home" link at the bottom of Home.
+  - **Question 12, product kinds:** yes, add coaching, membership and workshop as catalog kinds (free for now).
+  - **Question 6, accents:** re-asked in plain words; waiting.
 
