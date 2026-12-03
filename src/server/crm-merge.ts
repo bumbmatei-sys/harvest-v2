@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { message } from "../i18n/messages";
 import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { contactCompanyLinks, contactConsents, contactIdentifiers, contacts, crmAssociations, crmFieldDefinitions, crmFieldValues, crmNotes, crmTasks, opportunities } from "../db/schema";
+import { contactCompanyLinks, contactConsents, contacts, crmAssociations, crmFieldDefinitions, crmFieldValues, crmNotes, crmTasks, opportunities } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { emitCrmEvent } from "./crm-events";
+import { installOpenedIdentifiers, readIdentifiers } from "./crm-identifiers";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -29,8 +30,8 @@ export function previewMerge(db: Database, userId: string, workspace: string, ta
   return withTenant(db, userId, uuidInput.parse(workspace), "contacts:merge", async (tx, tenantId) => {
     const rows = await people(tx, tenantId, [targetId, sourceId]);
     const kept = rows.find((row) => row.id === targetId)!, merged = rows.find((row) => row.id === sourceId)!;
-    const identifiers = await tx.select({ contactId: contactIdentifiers.contactId, kind: contactIdentifiers.kind, value: contactIdentifiers.value }).from(contactIdentifiers)
-      .where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.contactId, [targetId, sourceId])));
+    const identifiers = (await readIdentifiers(tx, { tenantId, userId }, "crm-merge", [targetId, sourceId]))
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     const keptKinds = new Set(identifiers.filter((item) => item.contactId === targetId).map((item) => item.kind));
     const fromSource = identifiers.filter((item) => item.contactId === sourceId);
     const linked = await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks)
@@ -74,6 +75,8 @@ export function mergeContacts(db: Database, userId: string, workspace: string, t
     if (versions.get(targetId) !== data.targetVersion || versions.get(sourceId) !== data.sourceVersion) {
       throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
     }
+    // The merge function re-checks the source's dropped addresses against suppressions; it gets them opened and verified.
+    await installOpenedIdentifiers(tx, { tenantId, userId }, "crm-merge", [sourceId]);
     const result = await tx.execute(sql`select public.merge_contacts(${tenantId}::uuid, ${targetId}::uuid, ${sourceId}::uuid) as result`);
     const moved = result.rows[0]?.result as Record<string, number | boolean> | null;
     if (!moved) throw missing();

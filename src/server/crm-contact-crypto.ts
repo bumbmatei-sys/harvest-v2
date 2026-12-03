@@ -45,11 +45,12 @@ export const lookupHashFormat = /^v[1-9]:[a-f0-9]{64}$/;
 
 /**
  * The one normalization used for storage, duplicate checks and lookups (same rule as public.crm_identifier_normalize):
- * email trimmed and lowercased; social handle without leading @, lowercased; phone with spaces, brackets, dots and
- * dashes removed (the CRM input already requires an international number, so no country is guessed).
+ * email trimmed of spaces and lowercased; social handle without leading @, lowercased; phone with spaces, brackets, dots and
+ * dashes removed, in the international format as entered (the CRM input requires +E.164; no country is guessed).
  */
 export function normalizeIdentifier(kind: IdentifierKind, value: string) {
-  const trimmed = value.trim();
+  // ASCII spaces only, exactly like PostgreSQL btrim(): other whitespace is kept on both sides (inputs refuse it anyway).
+  const trimmed = value.replace(/^ +| +$/g, "");
   if (kind === "email") return trimmed.toLowerCase();
   if (kind === "social") return trimmed.replace(/^@+/, "").toLowerCase();
   return trimmed.replace(/[\s().-]/g, "");

@@ -118,7 +118,7 @@ export function listNewsletterSubscribers(db: Database, user: string, workspace:
             if (!sg)
                 throw missing();
             const state = await segmentState(tx, tenantId, page.segmentId);
-            segmentWhere = peopleQuery(tx, tenantId, state, await loadDefinitions(tx, tenantId, 'person'), false).where;
+            segmentWhere = (await peopleQuery(tx, tenantId, state, await loadDefinitions(tx, tenantId, 'person'), false)).where;
         }
         const rows = await tx.select({ id: newsletterSubscribers.id, contactId: newsletterSubscribers.contactId, suppressed: newsletterSubscribers.suppressed, tags: newsletterSubscribers.tags, state: newsletterSubscriptions.state, version: newsletterSubscriptions.version })
             .from(newsletterSubscriptions).innerJoin(newsletterSubscribers, and(eq(newsletterSubscribers.tenantId, newsletterSubscriptions.tenantId), eq(newsletterSubscribers.id, newsletterSubscriptions.subscriberId)))

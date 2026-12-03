@@ -1,11 +1,12 @@
 import { message } from "../i18n/messages";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { associationKinds, associationPurposes, associationSources, auditLogs, companies, contactIdentifiers, contacts, crmAssociations } from "../db/schema";
 import { phoneField, socialField, uuidInput } from "../lib/contact-input";
 import { normalizeDomain } from "../lib/crm-input";
 import { decideConsent, loadLedger } from "./consent-gate";
+import { lookupHashes } from "./crm-contact-crypto";
 import { emitCrmEvent } from "./crm-events";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -50,9 +51,11 @@ async function matchContacts(tx: Transaction, tenantId: string, identifiers: { e
   const pairs = (["email", "phone", "social"] as const).filter((kind) => identifiers[kind])
     .map((kind) => ({ kind, value: kind === "social" ? identifiers[kind]!.replace(/^@/, "").toLowerCase() : identifiers[kind]! }));
   if (!pairs.length) return [];
+  // Matched by fingerprint under every live key version; no value is read back.
+  const hashed = await Promise.all(pairs.map(async (pair) => ({ kind: pair.kind, hashes: await lookupHashes(tenantId, pair.kind, pair.value) })));
   const rows = await tx.select({ contactId: contactIdentifiers.contactId }).from(contactIdentifiers)
     .innerJoin(contacts, and(eq(contacts.tenantId, contactIdentifiers.tenantId), eq(contacts.id, contactIdentifiers.contactId), isNull(contacts.erasedAt)))
-    .where(and(eq(contactIdentifiers.tenantId, tenantId), or(...pairs.map((pair) => and(eq(contactIdentifiers.kind, pair.kind), eq(contactIdentifiers.normalizedValue, pair.value))))));
+    .where(and(eq(contactIdentifiers.tenantId, tenantId), or(...hashed.map((pair) => and(eq(contactIdentifiers.kind, pair.kind), inArray(contactIdentifiers.lookupHash, pair.hashes))))));
   return [...new Set(rows.map((row) => row.contactId))];
 }
 

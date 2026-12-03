@@ -10,6 +10,8 @@ import {
   type CompanyRow, type ImportCreate, type ImportEntity, type ImportPatch, type PersonRow, type RowError, type RowWarning,
 } from "../lib/crm-import";
 import { emitCrmEvent } from "./crm-events";
+import { lookupHashes, type IdentifierKind } from "./crm-contact-crypto";
+import { installSealedIdentifiers } from "./crm-identifiers";
 import { pgCode } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -123,9 +125,13 @@ type PersonContext = {
 async function personContext(tx: Transaction, tenantId: string, parsed: ReturnType<typeof parsePersonRow>[]): Promise<PersonContext> {
   const keys = [...new Set(parsed.flatMap((row) => row.keys))];
   const pairs = keys.map((key) => { const at = key.indexOf(":"); return { kind: key.slice(0, at), value: key.slice(at + 1) }; });
-  const identifiers = pairs.length ? await tx.select({ kind: contactIdentifiers.kind, value: contactIdentifiers.normalizedValue, contactId: contactIdentifiers.contactId }).from(contactIdentifiers)
-    .where(and(eq(contactIdentifiers.tenantId, tenantId), or(...pairs.map((pair) => and(eq(contactIdentifiers.kind, pair.kind as "email"), eq(contactIdentifiers.normalizedValue, pair.value)))))) : [];
-  const byKey = new Map(identifiers.map((item) => [`${item.kind}:${item.value}`, item.contactId]));
+  // Matched by fingerprint under every live key version; no stored value is read back.
+  const keyByHash = new Map<string, string>();
+  for (const pair of pairs) for (const hash of await lookupHashes(tenantId, pair.kind as IdentifierKind, pair.value)) keyByHash.set(`${pair.kind}:${hash}`, `${pair.kind}:${pair.value}`);
+  const hashes = [...new Set([...keyByHash.keys()].map((key) => key.slice(key.indexOf(":") + 1)))];
+  const identifiers = hashes.length ? await tx.select({ kind: contactIdentifiers.kind, hash: contactIdentifiers.lookupHash, contactId: contactIdentifiers.contactId }).from(contactIdentifiers)
+    .where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.lookupHash, hashes))) : [];
+  const byKey = new Map(identifiers.flatMap((item) => { const key = keyByHash.get(`${item.kind}:${item.hash}`); return key ? [[key, item.contactId] as const] : []; }));
   const ids = [...new Set(byKey.values())];
   const records = new Map<string, { notes: string; kinds: Set<string>; companies: Set<string> }>();
   if (ids.length) {
@@ -267,6 +273,9 @@ export function commitImport(db: Database, userId: string, workspace: string, im
       try {
         await tx.transaction(async (sp) => {
           if (current.entity === "person") {
+            // The database function re-derives the row from the stored cells; the sealed bundle must match those values exactly.
+            const person = decision.value as PersonRow;
+            await installSealedIdentifiers(sp, { email: person.email || undefined, phone: person.phone || undefined, social: person.social || undefined });
             await sp.execute(sql`select public.apply_person_import_row(${tenantId}::uuid,${id}::uuid,${row.rowNumber}::integer,${decision.companyId ?? null}::uuid)`);
           } else {
             const result = await applyCompany(sp, tenantId, userId, id, decision, decision.value as CompanyRow);

@@ -9,6 +9,7 @@ import { requireWorkerRole } from "../worker-role";
 import { newsletterOrigin } from "./access";
 import { FakeNewsletterProvider } from "./fake-provider";
 import { newsletterSuppressionKeys } from "./suppression-keys";
+import { installWorkerOpened, releaseWorkerEmail } from "../crm-identifiers";
 import { LIVE_NEWSLETTER_ENABLED } from "./ses-adapter";
 
 type DeliveryHealth = { pending: number; unknown: number; failed: number; operatorReview: number;
@@ -61,12 +62,15 @@ export async function runNewsletterWorker(pool: Pool, env: NodeJS.ProcessEnv, pr
       const nonce = randomBytes(32).toString("base64url");
       const unsubscribe = newsletterUnsubscribeLink(signNewsletterPreference(key, "list", nonce));
       await options.beforeAuthorize?.();
+      // The address is released (and its audit row committed) before the transaction that authorizes the send.
+      const address = await releaseWorkerEmail(pool, "newsletter_delivery_address", ids);
       const client = await pool.connect();
       let destroy = false;
       let payload: Authorized | null;
       try {
         await client.query("begin");
         await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
+        await installWorkerOpened(client, address);
         const { rows } = await client.query<{ payload: Authorized | null }>(
           "select public.newsletter_delivery_authorize($1,$2,$3,$4) as payload", [...ids, nonce]);
         payload = rows[0].payload;

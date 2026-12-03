@@ -61,7 +61,7 @@ function extensionFor(lens: AudienceLens): ListExtension {
         return sql`exists (select 1 from newsletter_subscriptions ns join newsletter_subscribers s on s.tenant_id = ns.tenant_id and s.id = ns.subscriber_id
           where ns.tenant_id = ${tenantId}::uuid and ns.list_id = ${lens.id}::uuid and s.contact_id = contacts.id)`;
       }
-      if (lens.kind === "group") return peopleQuery(tx, tenantId, await segmentState(tx, tenantId, lens.id), await loadDefinitions(tx, tenantId, "person"), false).where;
+      if (lens.kind === "group") return (await peopleQuery(tx, tenantId, await segmentState(tx, tenantId, lens.id), await loadDefinitions(tx, tenantId, "person"), false)).where;
       return undefined;
     },
   };

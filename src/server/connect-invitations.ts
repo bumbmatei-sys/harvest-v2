@@ -7,6 +7,7 @@ import type { Database, Transaction } from "../db/client";
 import { requireSyntheticIntake, withSyntheticIntake } from "./connect-intake-context";
 import { invitationRecipientHash, receiptHash, sealIntake, type SealedEnvelope } from "./connect-intake-crypto";
 import { decryptContactDetails, openAuditedStagedContact, type StagedContactEnvelope } from "./connect-decrypt";
+import { installSealedIdentifiers } from "./crm-identifiers";
 import { withUser } from "./tenancy";
 import { AccessError } from "./permissions";
 import { message } from "../i18n/messages";
@@ -104,6 +105,8 @@ async function consumeInvitationOnce(db:Database,flow:string,user:{id:string;ema
    if (!payload || payload.email.toLowerCase() !== current.email.toLowerCase()) throw unavailable();
    preferredName=payload.preferredName??null;
   }
+  // The verified address may become a CRM identifier; it is stored only as the envelope sealed here.
+  if(info.automatic&&action==="confirm")await installSealedIdentifiers(tx,{email:current.email});
   const result=info.automatic
    ?await tx.execute<{outcome:string}>(sql`select public.connect_invitation_consume_verified(${receiptHash(flow)},${user.id},${invitationRecipientHash(current.email,info.recipientBinding)},${current.email},${preferredName},${action==="decline"}) as outcome`)
    :await tx.execute<{outcome:string}>(sql`select public.connect_invitation_consume(${receiptHash(flow)},${user.id},${invitationRecipientHash(current.email,info.recipientBinding)},${action==="decline"}) as outcome`);
