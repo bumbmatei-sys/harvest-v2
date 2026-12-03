@@ -449,6 +449,11 @@ describe("definers without superuser or BYPASSRLS", () => {
       // The merge moves a contact's retention review (0160); its helper runs as the merge definer's owner.
       await fixture.admin.query(`grant execute on function public.retention_move_verified_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on retention_contact_reviews to ${role}`);
+      // The merge carries a restriction and a rights-request link to the survivor (0170); same owner pattern.
+      await fixture.admin.query(`grant execute on function public.crm_rights_move_contact(uuid,uuid,uuid) to ${role}`);
+      await fixture.admin.query(`grant select, insert, update on crm_contact_restrictions, crm_rights_requests to ${role}`);
+      for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`create policy test_crm06_rights on ${table} to ${role}
+        using (tenant_id::text = current_setting('app.crm_rights_merge',true)) with check (tenant_id::text = current_setting('app.crm_rights_merge',true))`);
       await fixture.admin.query(`create policy test_crm06_retention on retention_contact_reviews to ${role}
         using (current_setting('app.retention_jobs',true) = 'on') with check (current_setting('app.retention_jobs',true) = 'on')`);
       await fixture.admin.query(`create policy test_crm06_newsletter_deliveries on newsletter_deliveries to ${role}
@@ -500,6 +505,7 @@ describe("definers without superuser or BYPASSRLS", () => {
       for (const table of ["newsletter_subscribers", "newsletter_subscriptions"]) await fixture.admin.query(`drop policy if exists test_crm06_nl02 on ${table}`);
       await fixture.admin.query("drop policy if exists test_crm06_newsletter_deliveries on newsletter_deliveries");
       await fixture.admin.query("drop policy if exists test_crm06_retention on retention_contact_reviews");
+      for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`drop policy if exists test_crm06_rights on ${table}`);
       await fixture.admin.query(`drop owned by ${role}`);
       await fixture.admin.query(`drop role ${role}`);
     }
