@@ -548,3 +548,13 @@ Measured from the prototype's appearance code (Original theme):
 10. **Bible** (M14): add it as an exception to the six launch systems, and which translation?
 11. **Edit Home** (M19): adopt Eden's "Edit Home" (choose and reorder blocks) on the prototype's Home?
 12. **Product kinds**: add coaching, membership and workshop as catalog kinds now (they appear in the prototype's type list), or keep course and download only for launch?
+
+## 8. Founder decisions (3 Dec 2026)
+
+- **M7 kit list approved in full** (rows 1 to 24 in section 3, M7 Publish), 3 Dec 2026. The approval date and items go into `src/lib/ui-provenance.ts` as each one is built.
+- **New packages allowed:** `@ui-sdk/core`, `@ui-sdk/react` (repeater, time picker, sortable, stepper, QR code, video player) and `ai`, `motion`, `nanoid` (dictation mic only).
+- **Question 1, composer:** follow Eden where it differs from the prototype: post settings as a full page (Eden 11), the attachment picker as a small anchored menu (Eden 13).
+- **Question 2, threads:** ship the phone composer first without threads; threads (M17) follow in their own PRs after the server work.
+- **Questions 4 and 5, themes:** drop Harvest gold, Studio and Petrol & Ember. The 12 harvest-mobile themes plus Original (the default) are the full list; saved choices of a dropped theme move to Original.
+- **Question 7, create menu:** hide kinds that have no create path until they are built.
+- Still open: questions 3 (answered above as allowed), 6, 8, 9, 10, 11 and 12, and the kit lists for M4, M3, M8, M5, M6, M10–M13, M15 and M19–M22.
