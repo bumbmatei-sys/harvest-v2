@@ -201,6 +201,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
   const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
   const dock = phone?.dock ? phone : null;
+  // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
+  const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -268,7 +270,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 20px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
-        <div data-shell-content className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-5 lg:pb-[calc(1.25rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
+        <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-5 lg:pb-[calc(1.25rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
           {children}
         </div>

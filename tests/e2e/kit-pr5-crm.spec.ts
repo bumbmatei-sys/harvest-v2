@@ -59,10 +59,12 @@ test("CRM lists and records: phone cards, contact actions, timeline, tracker, fi
       const summaries = page.locator("[data-row-summary]");
       if (width < 768) {
         await expect(summaries.first()).toBeVisible();
-        await expect(summaries.first().getByRole("link", { name: "ana@example.test" })).toHaveAttribute("href", "mailto:ana@example.test");
-        await expect(summaries.first().getByRole("link", { name: "+491512345678" })).toHaveAttribute("href", "tel:+491512345678");
-        await tall(page, summaries.getByRole("link"));
-        for (const link of await summaries.first().getByRole("link").all()) await expect(link).not.toHaveAttribute("tabindex", "-1");
+        // A person's phone row is name, email and the consent badge only (founder, 3 Dec 2026); tapping the row opens the person.
+        await expect(summaries.first().getByRole("link")).toHaveCount(0);
+        await expect(summaries.first()).not.toBeEmpty();
+        const row = grid.getByRole("row").filter({ hasText: "Synthetic Ana Costa" }).first();
+        await expect(row).toContainText("ana@example.test");
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       } else if (width >= 1280) {
         await expect(summaries.first()).toBeHidden();
       }

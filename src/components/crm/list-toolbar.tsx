@@ -1,6 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowDownUp, Search, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { ColumnsMenu } from "./columns-menu";
 import { FilterBuilder, type FieldMeta, type FilterTarget } from "./filter-builder";
+import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
 import { ViewMenu, type ViewSummary } from "./view-menu";
 
@@ -20,6 +21,10 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
+  // Phones: the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchShown = searchOpen || query !== "";
   if (state.q !== seen) { setSeen(state.q); setQuery(state.q); }
   const [filterOpen, setFilterOpen] = useState(false), [editing, setEditing] = useState<FilterTarget>(null);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -59,12 +64,13 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     <div className="flex flex-wrap items-center gap-1 lg:gap-2">
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
       <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
-      <form role="search" className={leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-20"} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-lg:ms-auto lg:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
+      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-lg:order-last max-lg:basis-full" : "max-lg:hidden")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px. */}
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent bg-muted">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>

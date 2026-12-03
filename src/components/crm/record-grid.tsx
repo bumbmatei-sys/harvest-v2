@@ -140,10 +140,11 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         <TableHead role="columnheader" className="pl-3.5 lg:pl-4">{nameLabel}</TableHead>
         {columns.map((column, index) => <TableHead role="columnheader" key={column.key} data-col={index + 1} style={{ width: column.width }} className={cn("truncate", column.numeric && "text-right", index === columns.length - 1 && "pr-4")} title={column.label}>{column.label}</TableHead>)}
       </TableRow></TableHeader>
-      <TableBody>{rows.map((row, rowIndex) => <TableRow role="row" key={row.id} className={rowHeight}>
+      <TableBody>{rows.map((row, rowIndex) => <TableRow role="row" key={row.id} className={cn(rowHeight, "relative")}>
         <TableCell role="gridcell" data-cell={`${rowIndex}:0`} tabIndex={active.row === rowIndex && active.col === 0 ? 0 : -1} onFocus={() => setActive({ row: rowIndex, col: 0 })}
           className={cn("overflow-hidden pl-3.5 outline-none lg:pl-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", density === "compact" ? "py-0.5" : "py-1.5")}>
-          <Link href={row.href} tabIndex={-1} className="flex min-w-0 items-center gap-3 rounded-sm font-medium hover:underline">
+          {/* While the card is narrow (phone card rows) the name link covers the whole row, so tapping anywhere opens the record. */}
+          <Link href={row.href} tabIndex={-1} className="flex min-w-0 items-center gap-3 rounded-sm font-medium after:absolute after:inset-0 hover:underline @xl:after:hidden">
             <Avatar className={cn(objectType === "company" && "rounded-md", density === "compact" ? "size-6" : "size-7 lg:size-8")} aria-hidden="true"><AvatarFallback className={cn("text-xs text-muted-foreground", objectType === "company" && "rounded-md")}>{initials(row.name)}</AvatarFallback></Avatar>
             <span className="min-w-0"><span className="block truncate">{row.name}</span>{row.secondary && <span className="block truncate text-xs font-normal text-muted-foreground @xl:hidden">{row.secondary}</span>}</span>
           </Link>
