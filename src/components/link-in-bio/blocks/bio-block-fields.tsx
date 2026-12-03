@@ -15,6 +15,7 @@ import { bioLimits, moveItem, newBlockId, type BioBlock } from "@/lib/link-in-bi
 import { coverAccept, coverFileProblem, uploadEventCover, type CoverProblem } from "@/lib/event-cover";
 import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
+import { tapArea } from "@/lib/tap-area";
 
 type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" }>;
 
@@ -50,7 +51,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
           {options.length === 0 ? <p className="text-sm text-muted-foreground">{t(block.type === "catalog" ? "noCatalog" : "noDownloads")}</p>
             : options.map((item) => { const checked = block.itemIds.includes(item.id), off = item.state !== "published" || item.visibility === "hidden";
               return <Label key={item.id} htmlFor={id(`ci-${item.id}`)} className="flex min-h-11 items-center gap-3 font-normal">
-                <Checkbox id={id(`ci-${item.id}`)} checked={checked} disabled={!checked && block.itemIds.length >= max} onCheckedChange={(on) => toggle(item.id, on === true)} />
+                <Checkbox id={id(`ci-${item.id}`)} className={tapArea.box} checked={checked} disabled={!checked && block.itemIds.length >= max} onCheckedChange={(on) => toggle(item.id, on === true)} />
                 <span className="min-w-0 flex-1 break-words">{item.title}{off && <span className="block text-xs text-muted-foreground">{t("itemDraft")}</span>}</span></Label>; })}
           <p className="text-xs text-muted-foreground">{t("maxItems", { max })}</p></fieldset>
       </>;
@@ -88,7 +89,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         {issue && <FieldError>{t("addressProblem")}</FieldError>}</Field>
     </>;
     case "live": return <>
-      <Label htmlFor={id("lo")} className="flex min-h-11 items-center gap-3 font-normal sm:col-span-2"><Switch id={id("lo")} checked={block.on} onCheckedChange={(on) => patch({ on })} />{t("liveOn")}
+      <Label htmlFor={id("lo")} className="flex min-h-11 items-center gap-3 font-normal sm:col-span-2"><Switch id={id("lo")} className={tapArea.switch} checked={block.on} onCheckedChange={(on) => patch({ on })} />{t("liveOn")}
         <span className="text-xs text-muted-foreground">{t("liveOff")}</span></Label>
       <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("lt")}>{t("liveTitle")}</FieldLabel>
         <Input id={id("lt")} className="min-h-11" maxLength={bioLimits.label} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>

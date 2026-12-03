@@ -24,7 +24,7 @@ The stream is newline-delimited JSON (`application/x-ndjson`), an internal forma
 - **Usage.** Settled with the reported usage when the run finishes and its slot released; a failed, cancelled or interrupted run releases its slot and leaves unknown usage to AI-1c's 24-hour rule.
 - **Context.** The newest 20 messages up to the run's own message, within 24,000 bytes, plus a fixed system line. The estimate for the reservation is the UTF-8 byte count, an upper bound for text. Pictures and files stay on the main model: no fallback model is configured, and the runtime never moves media to another provider.
 
-## Database (migration `0171_ai_run_streaming`, final number set at rebase)
+## Database (migration `0172_ai_run_streaming`; renumber again at merge if main has moved)
 
 - `ai_runs` gains a lease token and expiry, start, finish and cancel-request times, an error code and the reply message. A guard trigger allows only `queued → running → succeeded | failed | cancelled` or `queued → failed | cancelled`, keeps the identity and lease token fixed, sets every time from the database clock, and freezes finished runs.
 - `ai_run_events` holds the ordered events, with the same owner-or-admin RLS policy as the rest of the conversation. It is append-only for the app role; a trigger numbers events from zero without gaps and refuses events for a finished run. Events are erased with their run and conversation.
