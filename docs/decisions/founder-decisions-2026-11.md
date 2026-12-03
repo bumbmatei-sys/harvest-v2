@@ -241,6 +241,6 @@ The founder approved items 1 to 5 under “Draft wording” in the CRM leads, au
 
 ## Church directory verification (founder, 1 Dec)
 - **Harvest admins verify church directory listings, after checking them** ("Harvest admins", 1 Dec, after first answering "each church's own" and then "No wait"). This matches the Connect PRD rule that a verification badge comes only after an actual review process. A ministry's own owners and admins can't verify their own listing.
-- **Engineering implementation (not a founder decision):** only an active Harvest staff admin (`platform_staff` role `admin`) can read the verification queue or verify; staff reviewers can't. Staff see the listing's public data only, every read and change is in the staff audit, and the public search and staff routes stay off in production. Migration 0171, `docs/acceptance/church-directory-server.md`.
+- **Engineering implementation (not a founder decision):** only an active Harvest staff admin (`platform_staff` role `admin`) can read the verification queue or verify; staff reviewers can't. Staff see the listing's public data only, every read and change is in the staff audit, and the public search and staff routes stay off in production. Migration 0174, `docs/acceptance/church-directory-server.md`.
 - **Still open:** what evidence staff check, whether a name, email or phone change needs verifying again, whether the directory lists churches only or every audience, whether staff reviewers may verify too, and the HC-18 referral questions.
 
