@@ -67,7 +67,7 @@ export function EventsBoard({ events, view, month, date, base, detail, now, mana
   return <div className="min-w-0 space-y-4">
     {switcher}
     {view === "list" ? (events.length === 0
-      ? <EmptyState icon={CalendarDays} title={t(manage ? "emptyManage" : "emptyUpcoming")} action={emptyAction} />
+      ? <EmptyState icon={CalendarDays} solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
       : <div className="space-y-6">{groupByDay(events).map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
           <ul className="space-y-2">{group.events.map(card)}</ul></section>)}</div>)
