@@ -12,13 +12,13 @@ export type Chip = { id: string; label: string; active: boolean; count?: number;
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
  * sideways on a phone and wraps from 1024px.
  */
-export function ChipRow({ label, chips, className }: { label: string; chips: Chip[]; className?: string }) {
+export function ChipRow({ label, chips, className, labelHidden = false }: { label: string; chips: Chip[]; className?: string; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean }) {
   return (
     <nav
       className={cn("-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden", className)}
       aria-label={label}
     >
-      <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>
+      {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
       {chips.map((chip) => chip.href
         ? <Button
           key={chip.id}

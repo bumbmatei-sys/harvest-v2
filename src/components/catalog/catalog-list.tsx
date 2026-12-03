@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ExternalLink, PackageOpen, Pencil, Plus, Search } from "lucide-react";
+import { ChevronRight, ExternalLink, PackageOpen, Pencil, Plus, Search } from "lucide-react";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -75,7 +76,21 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {none
       ? <EmptyState icon={PackageOpen} title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
-      : <DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
+      : <><div data-density="compact" className="hidden space-y-3 phone-list:block">
+        {/* Phone list (prototype, founder 3 Dec 2026): a full-width search, the type chips and plain rows with the cover, name, caption, status and a chevron. */}
+        <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-xl border-transparent bg-muted ps-9" /></div>
+        {kind === "all" && <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} />}
+        {shown.length ? <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b">
+          <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <CatalogTypeArt kind={row.kind} variant="cover" className="size-12 shrink-0 rounded-lg border" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span>
+              <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
+              <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </Link></li>)}</ul> : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
+      </div>
+      <div className="phone-list:hidden"><DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
         toolbar={{
           search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div>,
@@ -84,6 +99,6 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
         tabs={kind === "all" ? { label: t("kindTabs"), value: tab, onValueChange: (value) => setTab(value as KindFilter),
           items: [{ value: "all", label: t("tabs.all") }, { value: "course", label: t("tabs.course") }, { value: "download", label: t("tabs.download") }] } : undefined}
         empty={<EmptyState icon={Search} title={t("noMatches")} size="compact" />}
-        pagination={more ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined} />}
+        pagination={more ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined} /></div></>}
   </div>;
 }

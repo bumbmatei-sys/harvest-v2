@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Building2, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { instantToZoned, taskPriorities, type TaskPriority } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,9 +24,9 @@ export type EditableTask = { id: string; version: number; title: string; body: s
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
-  contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean;
+  contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
 }) {
   const t = useTranslations("Tasks");
   const router = useRouter();
@@ -69,7 +70,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   return <Dialog open={open} onOpenChange={change}>
     <DialogTrigger asChild>{task
       ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })}><Pencil aria-hidden="true" /></Button>
-      : <Button type="button" size="sm" variant={variant}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
+      : <Button type="button" size="sm" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
+    {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">

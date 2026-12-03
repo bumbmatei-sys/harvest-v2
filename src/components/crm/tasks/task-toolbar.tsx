@@ -7,6 +7,7 @@ import { taskQueryParams, taskSorts, type TaskQuery } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { ChipRow } from "@/components/discover/discover-chips";
 
 /** URL-backed task filters. Every change resets to page 1. */
 export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string }) {
@@ -21,9 +22,15 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
   }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   const [sortKey, descending] = [query.sort.replace(/^-/, ""), query.sort.startsWith("-")];
-  return <div className="flex flex-wrap items-center gap-2" aria-busy={pending}>
-    <form role="search" className="min-w-0 flex-1 basis-52" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
-      <InputGroup className="h-9 border-transparent bg-muted">
+  // Phone list (prototype, founder 3 Dec 2026): Today, Upcoming, All and Completed chips above a full-width search, then the assignee choice; the
+  // status, due, link and sort selects stay on wider screens.
+  const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? "all" : "";
+  return <div className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
+    <ChipRow label={t("phoneChips")} labelHidden className="mx-0 hidden basis-full px-0 phone-list:flex" chips={([
+      ["today", { status: "open", due: "today" }], ["upcoming", { status: "open", due: "upcoming" }], ["all", { status: "open", due: "" }], ["done", { status: "done", due: "" }],
+    ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />
+    <form role="search" className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
+      <InputGroup className="h-9 border-transparent bg-muted phone-list:h-11 phone-list:rounded-xl">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} />
         {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setText(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
@@ -33,6 +40,7 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
       <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
       {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
     </NativeSelect>
+    <span className="contents phone-list:hidden">
     <NativeSelect aria-label={t("filterStatus")} value={query.status} onChange={(event) => navigate({ status: event.target.value as TaskQuery["status"] })} className="h-9 w-32">
       <NativeSelectOption value="open">{t("statuses.open")}</NativeSelectOption><NativeSelectOption value="done">{t("statuses.done")}</NativeSelectOption><NativeSelectOption value="all">{t("statuses.all")}</NativeSelectOption>
     </NativeSelect>
@@ -47,6 +55,7 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
     <NativeSelect aria-label={t("sortTasks")} value={`${sortKey}:${descending ? "desc" : "asc"}`} onChange={(event) => { const [key, direction] = event.target.value.split(":"); navigate({ sort: direction === "desc" ? `-${key}` : key }); }} className="h-9 w-48">
       {taskSorts.flatMap((key) => (["asc", "desc"] as const).map((direction) => <NativeSelectOption key={`${key}:${direction}`} value={`${key}:${direction}`}>{t(`sorts.${key}.${direction}`)}</NativeSelectOption>))}
     </NativeSelect>
+    </span>
     {filtered && <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" onClick={() => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); }}>{t("resetFilters")}</Button>}
   </div>;
 }
