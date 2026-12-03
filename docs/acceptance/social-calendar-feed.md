@@ -1,6 +1,6 @@
 # Social posts calendar subscription link (server) acceptance
 
-Roadmap row: "Later: connecting the features together" > "Social posts in your own Google or Microsoft calendar: opt-in per person and per calendar, title and time only. First a private subscription link (read-only, revocable, no calendar permission), later a full push once calendar writes are reviewed." This PR is the first part only, server side. Migration `0172_social_calendar_feed` (number taken at merge). No screen: the Planner or Settings > Social accounts needs a small "Add to my calendar" control later (kit item list first).
+Roadmap row: "Later: connecting the features together" > "Social posts in your own Google or Microsoft calendar: opt-in per person and per calendar, title and time only. First a private subscription link (read-only, revocable, no calendar permission), later a full push once calendar writes are reviewed." This PR is the first part only, server side. Migration `0173_social_calendar_feed` (number taken at merge). No screen: the Planner or Settings > Social accounts needs a small "Add to my calendar" control later (kit item list first).
 
 ## What it does
 
