@@ -46,7 +46,8 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription")}</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription")}</p>
+        <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count: result.total })}</p></div>
       {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} />}
     </div>
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidFiltersNotice")}</AlertDescription></Alert>}

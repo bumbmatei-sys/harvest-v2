@@ -42,17 +42,18 @@ export async function ListPage({ tenantId, objectType, icon: Icon, title, descri
   const filtered = state.q !== "" || state.filters.length > 0 || state.sources.length > 0;
   return <div className="space-y-4">
     {/* Header (founder, 3 Dec 2026): compact 32px actions (44px tap area below lg). On a phone the eyebrow and the description are left out, the
-        secondary actions (import, export) move into a More menu beside the primary create button, and the privacy note opens from a shield button. */}
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:items-end">
+        title shows with a count line under it (prototype), and the secondary actions (import, export) and the privacy note move into a More menu
+        beside the primary create button. */}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><Icon className="size-3.5" aria-hidden="true" />{eyebrow ?? t("crm")}</div>
-        <div className="flex items-center gap-1"><h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1>
-          <div data-density="compact" className="lg:hidden"><Popover><PopoverTrigger asChild><Button variant="ghost" size="icon-responsive" aria-label={t("privacyInfo")} className="text-muted-foreground"><ShieldCheck aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] text-xs leading-relaxed text-muted-foreground">{copy.privacy}</PopoverContent></Popover></div></div>
-        {description && <p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{description}</p>}</div>
-      <div data-density="compact" data-list-actions className="flex items-center gap-1 lg:gap-2">
-        {hasContent(actions) && <><div className="hidden lg:contents">{actions}</div>
-          <Popover><PopoverTrigger asChild><Button variant="outline" size="icon-responsive" aria-label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="end" className="flex w-auto min-w-44 flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">{actions}</PopoverContent></Popover></>}
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{description}</p>}
+        <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { type: objectType === "company" ? "organization" : "person", count: total })}</p></div>
+      <div data-density="compact" data-list-actions className="flex shrink-0 items-center gap-1 lg:gap-2">
+        {hasContent(actions) && <div className="hidden lg:contents">{actions}</div>}
+        <Popover><PopoverTrigger asChild><Button variant="outline" size="icon-responsive" aria-label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" /></Button></PopoverTrigger>
+          <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">{hasContent(actions) && actions}
+            <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
         {writable && create}</div>
     </div>
     {notice && <Alert variant={notice === "sourceLocked" ? "default" : "destructive"}><AlertDescription>{t(({ viewUnavailable: "viewUnavailableNotice", invalidView: "invalidViewNotice", sourceLocked: "sourceLockedNotice", sourceInvalid: "sourceInvalidNotice" } as const)[notice])}</AlertDescription></Alert>}

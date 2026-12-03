@@ -54,6 +54,14 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // Section list pages keep the prototype's title (19px) and a count line under it; the privacy note sits in the More menu.
+  const title = page.locator("main h1").first();
+  await expect(title).toBeVisible();
+  expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("19px");
+  await expect(page.locator("main [data-phone-count]").first()).toHaveText(/^\d+ (person|people)$/);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.locator("[data-list-privacy]")).toBeVisible();
+  await page.keyboard.press("Escape");
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   // Every tab and pill is a 44px target or larger.

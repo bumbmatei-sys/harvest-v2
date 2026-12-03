@@ -81,12 +81,15 @@
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
 }
-/* Phone header (founder, 3 Dec 2026: "The title is supposed to be small in the top middle as a pill, not big title"). With the phone menu on, below lg
-   the page's h1 stays for screen readers but is visually hidden (the header shows the section pills or the title pill), and the subtitle line after it and
-   a non-interactive eyebrow before it are hidden. */
+/* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Pages without section pills ("page"): the h1 stays for screen readers but is
+   visually hidden, because the header shows it in the title pill. Section list pages ("list", founder decision to follow the prototype): the h1 shows at
+   the prototype's size (19px) with its own count line (`data-phone-count`, 12px) under it, and the count badge inside the h1 is left out. On both, the
+   descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden. */
 @media (max-width: 1023.98px) {
-  [data-phone-shell] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-slot^="empty"] *),
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.025rem; }
+  [data-phone-shell="list"] [data-shell-content] h1 [data-slot="badge"] { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-slot^="empty"] *) { display: none; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }

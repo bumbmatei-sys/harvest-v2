@@ -22,7 +22,8 @@ export async function CatalogListPage({ params, kind }: { params: Promise<{ tena
   if (!workspace || !items) return <AccessState />;
   const initial = items.map((item) => ({ ...item, updatedAt: item.updatedAt.toISOString() })) as CatalogRow[];
   return <div className="min-w-0 space-y-6">
-    <h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
+    <div><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
+      <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</p></div>
     <CatalogList tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} />
   </div>;
 }
