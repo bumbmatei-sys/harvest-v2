@@ -51,7 +51,11 @@ const reviewedNotExported = {
     accounts: "user_id",
     ai_tool_approvals: "requested_by",
     audit_logs: "actor_id",
-    platform_staff: "user_id",
+    // Decrypt audit: a user id for an invitation claim, a worker name otherwise. Deleting or detaching it is the privacy work's (Codex v22 review).
+    connect_contact_decrypt_audit: "actor_id",
+    platform_staff_audit: "actor_id",
+    workspace_ownership_grants: "actor_id",
+    platform_staff: "granted_by user_id",
     workspace_member_access: "granted_by user_id",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
@@ -65,9 +69,11 @@ const reviewedNotExported = {
     social_approval_notices: "recipient_user_id",
     social_approval_settings: "updated_by",
     social_approvals: "decided_by requested_by",
+    social_auto_dm_rules: "enabled_by",
     social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
+    social_inbox_items: "assignee_id",
     social_inbox_notes: "author_id",
     social_inbox_replies: "actor_id",
     social_posts: "created_by",
@@ -85,12 +91,13 @@ const reviewedNotExported = {
     doc_folders: "owner_id",
     doc_links: "created_by",
     doc_notifications: "actor_id user_id",
-    doc_page_shares: "created_by user_id",
+    doc_page_shares: "created_by owner_id user_id",
     doc_page_versions: "created_by",
     doc_pages: "created_by updated_by",
-    doc_shares: "created_by user_id",
+    doc_shares: "created_by owner_id user_id",
     doc_templates: "created_by updated_by",
     docs: "owner_id",
+    files: "owner_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
     campaign_budget_lines: "created_by",
@@ -101,12 +108,13 @@ const reviewedNotExported = {
     campaign_event_links: "created_by",
     campaign_expenses: "recorded_by",
     campaign_files: "uploader_id",
-    campaign_followup_team: "user_id",
+    campaign_followup_team: "added_by user_id",
     campaign_milestones: "created_by reached_by",
     campaign_response_consents: "recorded_by",
     campaign_response_links: "created_by published_by",
-    campaign_tasks: "completed_by created_by",
+    campaign_tasks: "assignee_id completed_by created_by",
     campaigns: "owner_user_id",
+    church_network_links: "accepted_by requested_by unlinked_by",
     communities: "created_by",
     connect_landing_versions: "published_by",
     entitlements: "granted_by revoked_by",
@@ -147,8 +155,9 @@ const reviewedNotExported = {
     community_posts: "removed_by",
     community_reports: "decided_by reporter_id",
     community_warnings: "issued_by user_id",
-    discover_controls: "updated_by",
-    discover_reports: "reporter_id",
+    discover_controls: "reviewed_by updated_by",
+    discover_ministry_standing: "set_by",
+    discover_reports: "reporter_id resolved_by",
   // Ministry CRM or newsletter records. Staff and contact identities are part of a ministry-controlled record.
     companies: "created_by",
     contact_company_links: "created_by",
@@ -169,6 +178,7 @@ const reviewedNotExported = {
     crm_rights_requests: "handler_id",
     crm_saved_views: "created_by owner_user_id",
     crm_tasks: "assignee_user_id created_by",
+    followup_cases: "assignee_id",
     crm_webhook_endpoints: "created_by",
     newsletter_audiences: "created_by",
     newsletter_automations: "created_by",
@@ -187,6 +197,21 @@ const reviewedNotExported = {
     office_thread_markers: "owner_user_id",
 };
 
+// The person's own Assistant chats (0169). Not in the download yet: the Assistant export is deferred in AI-1b and owned by the Assistant work.
+// Listed here so the gap stays visible; move these to `exported` when the download includes them.
+const notYetExported = {
+    ai_conversations: "owner_id",
+    ai_message_parts: "owner_id",
+    ai_messages: "owner_id",
+    ai_runs: "owner_id",
+    ai_submission_usage: "owner_id",
+};
+
+// Text "_by" columns that name a worker or process, not a person.
+const notUserLinked = {
+    jobs: "locked_by",
+};
+
 function subjects(mapping: Record<string, string>) {
   return Object.entries(mapping).flatMap(([table, columns]) => columns.split(" ").map(column => `${table}.${column}`));
 }
@@ -198,12 +223,17 @@ FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
 WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND a.attnum > 0 AND NOT a.attisdropped
-  AND (a.attname ~ '(^|_)user_id$' OR EXISTS (
+  AND (a.attname ~ '(^|_)user_id$'
+    -- Staff actor columns ("created_by", "reviewed_by", ...) are often plain text with no foreign key.
+    -- So are people named by role ("actor_id", "assignee_id", ...).
+    OR (a.atttypid IN ('text'::regtype, 'uuid'::regtype) AND (a.attname ~ '_by$'
+      OR a.attname ~ '(^|_)(actor|assignee|author|owner|reviewer|recipient|reporter|uploader|handler|donor|payer|blocker|blocked)_id$'))
+    OR EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint f WHERE f.conrelid = c.oid AND f.contype = 'f'
       AND f.confrelid = 'public.users'::regclass AND a.attnum = ANY(f.conkey)))
 ORDER BY 1
   `);
   const actual = rows.map(row => row.subject_column);
-  const classified = [...subjects(exported), ...subjects(reviewedNotExported)];
+  const classified = [...subjects(exported), ...subjects(reviewedNotExported), ...subjects(notYetExported), ...subjects(notUserLinked)];
   expect(classified.toSorted()).toEqual(actual.toSorted());
 });

@@ -8,7 +8,8 @@ CREATE TABLE "social_calendar_feeds" (
 );
 --> statement-breakpoint
 ALTER TABLE "social_calendar_feeds" ADD CONSTRAINT "social_calendar_feed_membership_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."workspace_members"("tenant_id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "social_calendar_feed_token_idx" ON "social_calendar_feeds" USING btree ("token_hash");--> statement-breakpoint-- Each person sees and removes only their own link, in the request's ministry, whatever their access now (so a link can always be withdrawn).
+CREATE UNIQUE INDEX "social_calendar_feed_token_idx" ON "social_calendar_feeds" USING btree ("token_hash");--> statement-breakpoint
+-- Each person sees and removes only their own link, in the request's ministry, whatever their access now (so a link can always be withdrawn).
 -- Creating one needs Social access (owner or admin, or a collaborator with Social at manage). The app role cannot read the secret's hash.
 ALTER TABLE public.social_calendar_feeds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.social_calendar_feeds FORCE ROW LEVEL SECURITY;
