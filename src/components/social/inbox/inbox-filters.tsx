@@ -2,14 +2,14 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Archive, CheckCheck, ChevronDown, Inbox, MailOpen, Star, Tag, UserCheck } from "lucide-react";
+import { Archive, AtSign, CheckCheck, ChevronDown, CircleDot, Inbox, MailOpen, MessageCircle, MessagesSquare, Star, Tag, UserCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/status-badge";
 import { PlatformLogo } from "@/components/social/platform-logo";
-import { accountProblem, type Filters, type InboxFolder, type InboxSidebar } from "@/lib/social/inbox";
+import { accountProblem, typeFilters, type Filters, type InboxFolder, type InboxSidebar } from "@/lib/social/inbox";
 import { platformLabels } from "@/lib/social/labels";
 import { cn } from "@/lib/utils";
 
@@ -18,8 +18,13 @@ const folders: { id: InboxFolder; icon: typeof Inbox }[] = [
   { id: "all", icon: Inbox }, { id: "unread", icon: MailOpen }, { id: "assigned", icon: UserCheck }, { id: "open", icon: Archive }, { id: "done", icon: CheckCheck }, { id: "starred", icon: Star },
 ];
 
-/** The filter pane: folders with counts, accounts grouped by network with their coloured marks, and labels. Counts cover what Harvest has already seen. */
-export function InboxFilters({ tenantId, view, filters, onFilters, onRetry }: { tenantId: string; view: SidebarView; filters: Filters; onFilters: (filters: Filters) => void; onRetry: () => void }) {
+const kindIcons = { all: Inbox, dm: MessageCircle, comment: MessagesSquare, mention: AtSign, story: CircleDot } as const;
+
+/**
+ * The filter pane: folders with counts, accounts grouped by network with their coloured marks, and labels. Counts cover what Harvest has already seen.
+ * On phones (`kinds`) it also holds the type, which has no control of its own on the phone list.
+ */
+export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kinds = false }: { tenantId: string; view: SidebarView; filters: Filters; onFilters: (filters: Filters) => void; onRetry: () => void; kinds?: boolean }) {
   const t = useTranslations("SocialInbox");
   const item = "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9";
   const data = view.data;
@@ -57,6 +62,12 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry }: { 
                 <span className="min-w-0 flex-1 truncate">{account.displayName ?? platformLabels[account.platform]}</span>
                 {problem ? <StatusBadge tone="danger" label={t(`accounts.problem.${problem}`)} /> : <span className="text-xs tabular-nums text-muted-foreground">{account.counts.all}</span>}</button></li>;
             })}</ul>}</li>; })}</ul>}
+    </section>}
+    {kinds && <section aria-labelledby="types-heading">
+      <h3 id="types-heading" className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("type.label")}</h3>
+      <ul className="space-y-0.5">{typeFilters.map((kind) => { const on = (filters.kind ?? "all") === kind, Icon = kindIcons[kind]; return <li key={kind}>
+        <button type="button" className={cn(item, on && "bg-accent font-medium")} aria-current={on ? "true" : undefined} onClick={() => onFilters({ ...filters, kind: kind === "all" ? undefined : kind })} data-testid={`type-${kind}`}>
+          <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{kind === "all" ? t("type.all") : t(`type.${kind}`)}</span></button></li>; })}</ul>
     </section>}
     {data && data.labels.length > 0 && <section aria-labelledby="labels-heading">
       <h3 id="labels-heading" className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("labels.label")}</h3>

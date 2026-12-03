@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, Settings2, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AccountProfileForm } from "@/components/account-profile-form";
 import { MinistrySettingsForm } from "@/components/ministry-settings-form";
@@ -56,9 +56,14 @@ export function MinistryPanel({ tenantId, name, role, audience, timeZone }: { te
   </div>;
 }
 
-/** Connections: the social accounts board of `/social/accounts`, embedded. That page stays reachable at its own address. */
-export function ConnectionsPanel({ tenantId, testCredential }: { tenantId: string; testCredential?: string }) {
-  return <AccountsBoard tenantId={tenantId} testConnect={testCredential !== undefined} testCredential={testCredential ?? ""} embedded />;
+/** Connections: the social accounts board of `/social/accounts`, embedded (that page stays reachable at its own address), then a link to the inbox settings
+ * for viewers who can open the inbox (phones have no inbox settings button of their own). */
+export function ConnectionsPanel({ tenantId, testCredential, inbox = false }: { tenantId: string; testCredential?: string; inbox?: boolean }) {
+  const t = useTranslations("SettingsDialog");
+  return <div className="space-y-4">
+    <AccountsBoard tenantId={tenantId} testConnect={testCredential !== undefined} testCredential={testCredential ?? ""} embedded />
+    {inbox && <div className="max-w-xl" data-testid="inbox-settings-link"><LinkRow href={`/workspaces/${tenantId}/social/inbox?view=settings`} label={t("inboxSettings")} icon={Settings2} /></div>}
+  </div>;
 }
 
 /** CRM: the field and pipeline setup pages. */

@@ -322,7 +322,8 @@ export async function inboxSidebar(db: Database, user: string, workspace: string
     }
     const labels = await tx.select().from(socialInboxLabels).where(and(eq(socialInboxLabels.tenantId, tenant), eq(socialInboxLabels.archived, false)))
       .orderBy(asc(socialInboxLabels.name), asc(socialInboxLabels.id));
-    const assignees = await tx.select({ id: workspaceMembers.userId, name: users.name }).from(workspaceMembers)
+    // A member with no display name is shown by email, so the assign menu never offers a blank entry.
+    const assignees = await tx.select({ id: workspaceMembers.userId, name: sql<string>`coalesce(nullif(trim(${users.name}), ''), ${users.email})` }).from(workspaceMembers)
       .innerJoin(users, eq(workspaceMembers.userId, users.id)).where(and(eq(workspaceMembers.tenantId, tenant),
         inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
     const [signal] = await tx.select({ latest: sql<string | null>`max(${socialWebhookEvents.receivedAt})::text`, total: sql<string>`count(*)::text` })

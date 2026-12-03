@@ -5287,8 +5287,8 @@
       "label": "Labels"
     },
     "search": {
-      "label": "Search your notes",
-      "placeholder": "Search your notes",
+      "label": "Search inbox notes",
+      "placeholder": "Search inbox notes",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
@@ -5494,6 +5494,7 @@
     "title": "Settings",
     "description": "Your profile, your account and your ministry's settings.",
     "sections": "Settings sections",
+    "inboxSettings": "Inbox settings",
     "discardTitle": "Discard your changes?",
     "discardBody": "Your unsaved profile changes will be lost.",
     "keepEditing": "Keep editing",
@@ -11406,8 +11407,10 @@
     },
     "inbox": {
       "title": "Social inbox",
-      "unread": "{count, plural, =0 {No unread conversations} one {# unread conversation} other {# unread conversations}}",
-      "meta": "{platform} · {kind} · {account}"
+      "channels": "Channels",
+      "allChannels": "All channels",
+      "searchChannels": "Search channels",
+      "noChannels": "No matching channels"
     }
   }
 }

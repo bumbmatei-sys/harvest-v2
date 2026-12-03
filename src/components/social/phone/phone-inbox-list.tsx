@@ -1,17 +1,16 @@
 /** Derived from Shadcn UI Kit item chat-ui1 (premium), registry retrieved 2026-12-03, approved 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { RotateCw, SearchIcon, Settings2, ShieldAlert, SlidersHorizontal, StarIcon, XIcon } from "lucide-react";
+import { useState, type ComponentType } from "react";
+import { CheckCheck, RotateCw, SearchIcon, ShieldAlert, SlidersHorizontal, StarIcon, UserRoundCheck, XIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-} from "@/components/ui/avatar";
+import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { memberInitials } from "@/lib/community-members";
+import { ChatListRow } from "@/components/chat/chat-list-row";
+import { SearchableSelect } from "@/components/searchable-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,31 +19,33 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { emptyState, ListNotices, type ListView } from "@/components/social/inbox/inbox-list";
-import { accountProblem, tabFolders, typeFilters, type Filters, type InboxItem } from "@/lib/social/inbox";
-import type { InboxKind } from "@/lib/social/platforms";
+import { accountProblem, type Filters, type InboxAccount, type InboxItem } from "@/lib/social/inbox";
+import type { SocialPlatform } from "@/lib/social/platforms";
 import { platformLabels } from "@/lib/social/labels";
 
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+/** One stable decorative mark component per network, for the channel drop-down's option icons. */
+const platformIcons = new Map<SocialPlatform, ComponentType<{ className?: string }>>();
+function platformIcon(platform: SocialPlatform) {
+  let icon = platformIcons.get(platform);
+  if (!icon) {
+    const Mark = ({ className }: { className?: string }) => <PlatformLogo platform={platform} colored className={className} />;
+    Mark.displayName = `PlatformMark(${platform})`;
+    platformIcons.set(platform, icon = Mark);
+  }
+  return icon;
+}
 
 /**
- * The social inbox list on phones (prototype Social inbox): the title with the unread count and a filter button, the folder chips, search, and one row
- * per conversation (initials, name, time, preview, "platform · kind", unread dot, assigned, done and starred markers). Opening a row shows the thread
- * full screen.
+ * The social inbox list on phones (prototype Social inbox): the title and a filter button (folders, accounts, labels, type), the channel drop-down, search,
+ * and one shared chat row per conversation (initials with the network badge, name, time, two-line preview, small markers). Opening a row shows
+ * the thread full screen. Inbox settings live in the Settings pop-up (Connections).
  */
-export function PhoneInboxList({ tenantId, view, filters, search, me, unread, accountCount, settingsHref, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane }: {
-  settingsHref: string; tenantId: string; view: ListView; filters: Filters; search: string; me: string; unread: number | null; accountCount: number | null;
+export function PhoneInboxList({ tenantId, view, filters, search, me, accounts, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane }: {
+  tenantId: string; view: ListView; filters: Filters; search: string; me: string; accounts: readonly InboxAccount[]; accountCount: number | null;
   onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void;
 }) {
   const t = useTranslations("SocialInbox"), phone = useTranslations("SocialPhone.inbox"), format = useFormatter();
@@ -60,29 +61,27 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
 
   return (
     <section className="flex w-full min-w-0 flex-col gap-3" aria-label={t("list.label")} data-testid="list-pane">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight">{searching ? t("search.results") : phone("title")}</h1>
-          {unread !== null && <p className="text-muted-foreground mt-0.5 text-[13px]" data-testid="unread-count">{phone("unread", { count: unread })}</p>}
-        </div>
-        <div className="-mr-1.5 flex shrink-0 items-center">
-        <Link href={settingsHref} prefetch={false} aria-label={t("settings.open")} className="group relative inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><Settings2 aria-hidden="true" /></span></Link>
-        <button type="button" className="group relative inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("filters")} onClick={onFilterPane} data-testid="phone-inbox-filters">
-          <span className="inline-flex size-8 items-center justify-center rounded-full border bg-background shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30 [&_svg]:size-4"><SlidersHorizontal aria-hidden="true" /></span>
-          {(filters.platform || filters.account || filters.kind || filters.label) && <span className="bg-primary absolute top-2 right-2 size-2 rounded-full" aria-hidden="true" />}
-        </button>
-        </div>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-[22px] font-semibold tracking-tight">{searching ? t("search.results") : phone("title")}</h1>
+        <Button variant="outline" size="icon" className="relative size-11 shrink-0 rounded-full" aria-label={t("filters")} onClick={onFilterPane} data-testid="phone-inbox-filters">
+          <SlidersHorizontal aria-hidden="true" />
+          {(filters.folder !== "all" || filters.account || filters.kind || filters.label) && <Badge className="absolute top-1.5 right-1.5 size-2 min-w-0 rounded-full p-0" aria-hidden="true" />}
+        </Button>
       </header>
 
-      <div role="group" aria-label={t("tabs.label")} className="-mx-4 -my-1.5 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]">
-        {tabFolders.map((folder) => <button key={folder} type="button" aria-pressed={filters.folder === folder}
-          className="group inline-flex h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => onFilters({ ...filters, folder })} data-testid={`chip-${folder}`}>
-          <span className={cn("inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors", filters.folder === folder ? "border-transparent bg-foreground text-background" : "text-muted-foreground group-hover:text-foreground")}>{t(`tabs.${folder}`)}</span></button>)}
-      </div>
+      {/* Channel drop-down (select14, the shared SearchableSelect): All channels, then each connected account with its network mark, so any number of
+          accounts fits without a scrolling pill bar. */}
+      {accounts.length > 0 && <SearchableSelect className="w-full rounded-full" value={filters.account ?? (filters.platform && `network:${filters.platform}`)} ariaLabel={phone("channels")}
+        onChange={(value) => onFilters({ ...filters, ...(value?.startsWith("network:") ? { platform: filters.platform, account: undefined } : { platform: undefined, account: value }) })}
+        options={[
+          // A network chosen in the filter sheet (or on desktop) without one account stays visible as its own entry.
+          ...(filters.platform && !filters.account ? [{ value: `network:${filters.platform}`, label: platformLabels[filters.platform], icon: platformIcon(filters.platform) }] : []),
+          ...accounts.map((account) => ({ value: account.id, label: account.displayName ?? platformLabels[account.platform], icon: platformIcon(account.platform) })),
+        ]}
+        allLabel={phone("allChannels")} placeholder={phone("allChannels")} searchLabel={phone("searchChannels")} emptyLabel={phone("noChannels")} />}
 
-      <div className="flex items-center gap-2">
-      <form role="search" className="min-w-0 flex-1" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()); }}>
-        <InputGroup className="h-11">
+      <form role="search" className="min-w-0" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()); }}>
+        <InputGroup className="h-11 rounded-full">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
@@ -99,10 +98,6 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
           </InputGroupAddon>}
         </InputGroup>
       </form>
-      <NativeSelect value={filters.kind ?? "all"} className="min-h-11 w-auto text-[13px]" aria-label={t("type.label")} onChange={(event) => { const value = event.target.value as InboxKind | "all"; onFilters({ ...filters, kind: value === "all" ? undefined : value }); }}>
-        {typeFilters.map((kind) => <NativeSelectOption key={kind} value={kind}>{kind === "all" ? t("type.all") : t(`type.${kind}`)}</NativeSelectOption>)}
-      </NativeSelect>
-      </div>
 
       <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />
 
@@ -117,33 +112,22 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, unread, ac
             const title = item.title ?? (view.local ? kind : t("row.untitled", { kind }));
             const unreadRow = !item.readInHarvest, mine = item.assigneeId === me, time = when(item);
             return (
-              <li key={item.id}>
-                <Button
-                  variant="ghost"
-                  onClick={() => onSelect(item.id)}
-                  data-testid="row" data-unread={unreadRow} data-platform={item.account.platform} data-kind={item.kind}
-                  className="h-auto min-h-11 w-full items-start justify-start gap-2.5 rounded-none px-0 py-4 text-left font-normal whitespace-normal hover:bg-transparent active:not-aria-[haspopup]:translate-y-0"
-                >
-                  <Avatar size="lg" className="mt-0.5 size-9 overflow-visible">
-                    <AvatarFallback className="text-[11px]">{initials(title)}</AvatarFallback>
-                    <AvatarBadge className="-right-1 -bottom-1 bg-background ring-background group-data-[size=lg]/avatar:size-4.5 group-data-[size=lg]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={item.account.platform} colored className="size-3.5" /></AvatarBadge>
-                  </Avatar>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className={cn("truncate text-[13px]", unreadRow ? "font-semibold" : "font-medium")}><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</span>
-                      {time && <time dateTime={item.activityAt ?? undefined} className="text-muted-foreground ml-auto shrink-0 text-[11px] tabular-nums">{time}</time>}
-                      {unreadRow && <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" data-testid="unread-dot" />}
-                    </div>
-                    {item.preview ? <span className="text-muted-foreground line-clamp-2 text-xs leading-[1.6]">{item.preview}</span> : view.local ? <span className="text-muted-foreground text-xs">{t("search.openToRead")}</span> : null}
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-muted-foreground truncate text-[11px]">{phone("meta", { platform, kind, account: item.account.displayName ?? platform })}</span>
-                      {item.assigneeId && <span className="inline-flex" data-testid="assigned-marker"><StatusBadge tone={mine ? "info" : "neutral"} dot label={mine ? t("row.assignedYou") : t("row.assigned")} /></span>}
-                      {item.status === "done" && <StatusBadge tone="success" label={t("row.done")} />}
-                      {item.starred && <StarIcon className="text-warning size-3.5 fill-current" aria-label={t("row.starred")} />}
-                    </span>
-                  </div>
-                </Button>
-              </li>
+              <ChatListRow key={item.id} active={null} onSelect={() => onSelect(item.id)}
+                className="-mx-4 px-4 pe-4" buttonClassName="min-h-[4.5rem] items-start gap-3 px-0 py-3" nameClassName={cn("text-sm", unreadRow ? "font-semibold" : "font-medium")}
+                buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": item.account.platform, "data-kind": item.kind }}
+                avatar={<Avatar className="mt-0.5 size-10 overflow-visible" aria-hidden="true">
+                  <AvatarFallback>{memberInitials(title)}</AvatarFallback>
+                  <AvatarBadge className="-right-1 -bottom-1 bg-background ring-background group-data-[size=default]/avatar:size-5 group-data-[size=default]/avatar:[&>svg]:size-3.5"><PlatformLogo platform={item.account.platform} colored className="size-3.5" /></AvatarBadge>
+                </Avatar>}
+                name={<><span className="sr-only">{t("row.label", { platform, kind, unread: unreadRow ? "yes" : "no" })} </span>{title}</>}
+                time={time && <time dateTime={item.activityAt ?? undefined} className={cn("shrink-0 text-xs tabular-nums", unreadRow ? "text-foreground" : "text-muted-foreground")}>{time}</time>}
+                preview={<span className="text-muted-foreground line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>}
+                trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
+                  {item.assigneeId && <UserRoundCheck className={cn("size-3.5", mine ? "text-primary" : "text-muted-foreground")} role="img" aria-label={mine ? t("row.assignedYou") : t("row.assigned")} data-testid="assigned-marker" />}
+                  {item.status === "done" && <CheckCheck className="text-muted-foreground size-3.5" role="img" aria-label={t("row.done")} />}
+                  {item.starred && <StarIcon className="text-warning size-3.5 fill-current" role="img" aria-label={t("row.starred")} />}
+                  {unreadRow && <Badge className="size-2.5 min-w-0 rounded-full p-0" aria-hidden="true" data-testid="unread-dot" />}
+                </span>} />
             );
           })}
         </ul>

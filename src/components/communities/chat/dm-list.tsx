@@ -4,9 +4,9 @@
 import { useState } from "react";
 import { Ellipsis, Search, VolumeX } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
 import { dmName, type DmConversation } from "@/lib/dm-view";
 import UserAvatar from "@/components/user-avatar";
+import { ChatListRow } from "@/components/chat/chat-list-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -39,53 +39,43 @@ function ChatListItem({
   const unreadMessageCount = chat.muted ? 0 : chat.unread;
 
   return (
-    <li
-      className={cn(
-        "flex items-center gap-1 pe-2 hover:bg-muted group min-w-0 relative",
-        { "bg-muted": active }
+    <ChatListRow
+      active={active}
+      onSelect={() => onSelect(chat.id)}
+      avatar={<UserAvatar name={name} className="size-12" />}
+      name={name}
+      time={when && (
+        <time dateTime={when.toISOString()} className="text-xs text-muted-foreground shrink-0">
+          {format.dateTime(when, sameDay ? { timeStyle: "short" } : { dateStyle: "medium" })}
+        </time>
       )}
-    >
-      <Button
-        variant="ghost"
-        onClick={() => onSelect(chat.id)}
-        aria-current={active ? "page" : undefined}
-        className="h-auto min-h-16 min-w-0 flex-1 items-center justify-start gap-4 whitespace-normal rounded-none py-4 px-6 text-left font-normal hover:bg-transparent"
-      >
-        <UserAvatar name={name} className="size-12" />
-        <span className="grow min-w-0">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="font-medium truncate">{name}</span>
-            {when && (
-              <time dateTime={when.toISOString()} className="text-xs text-muted-foreground shrink-0">
-                {format.dateTime(when, sameDay ? { timeStyle: "short" } : { dateStyle: "medium" })}
-              </time>
-            )}
-          </span>
-          <span className="flex items-center gap-1.5 mt-0.5">
-            <span className="truncate text-start text-sm text-muted-foreground">
-              {blocked ? t("blockedShort") : !chat.canSend ? t("readOnlyShort") : ""}
-            </span>
-            {chat.muted && <VolumeX className="size-4 shrink-0 text-muted-foreground ms-auto" aria-label={t("muted")} />}
-            {unreadMessageCount > 0 && (
-              <Badge className="text-xs font-medium flex items-center justify-center min-w-5 shrink-0 rounded-full ms-auto tabular-nums" aria-label={t("unreadCount", { count: unreadMessageCount })}>
-                {unreadMessageCount > 99 ? t("many") : unreadMessageCount}
-              </Badge>
-            )}
-          </span>
+      preview={
+        <span className="truncate text-start text-sm text-muted-foreground">
+          {blocked ? t("blockedShort") : !chat.canSend ? t("readOnlyShort") : ""}
         </span>
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className="size-11 shrink-0 rounded-full" aria-label={t("conversationOptions", { name })}>
-            <Ellipsis className="w-4 h-4" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuItem className="min-h-11" onSelect={() => actions.onMute(chat, !chat.muted)}>{t(chat.muted ? "unmute" : "mute")}</DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11" onSelect={() => actions.onHide(chat)}>{t("hide")}</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
+      }
+      trailing={<>
+        {chat.muted && <VolumeX className="size-4 shrink-0 text-muted-foreground ms-auto" aria-label={t("muted")} />}
+        {unreadMessageCount > 0 && (
+          <Badge className="text-xs font-medium flex items-center justify-center min-w-5 shrink-0 rounded-full ms-auto tabular-nums" aria-label={t("unreadCount", { count: unreadMessageCount })}>
+            {unreadMessageCount > 99 ? t("many") : unreadMessageCount}
+          </Badge>
+        )}
+      </>}
+      menu={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" className="size-11 shrink-0 rounded-full" aria-label={t("conversationOptions", { name })}>
+              <Ellipsis className="w-4 h-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem className="min-h-11" onSelect={() => actions.onMute(chat, !chat.muted)}>{t(chat.muted ? "unmute" : "mute")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => actions.onHide(chat)}>{t("hide")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    />
   );
 }
 

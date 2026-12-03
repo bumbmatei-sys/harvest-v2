@@ -35,6 +35,8 @@ async function check(page: Page, name: string, scheme: string, scope: Locator) {
   expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${scheme} overflow`).toBe(true);
   await tapTargets(scope, `${name} ${scheme}`);
+  // No stray focus ring in the evidence: blur the last-clicked control unless an open menu or pop-over holds the focus (blurring would close it).
+  await page.evaluate(() => { const active = document.activeElement as HTMLElement | null; if (active && !active.closest('[role="menu"], [role="dialog"], [data-radix-popper-content-wrapper]')) active.blur(); });
   await page.screenshot({ path: `${shots}/${name}-390-${scheme}.png`, fullPage: true, animations: "disabled" });
 }
 async function phone(page: Page, scheme: "light" | "dark") {
@@ -261,8 +263,41 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await expect(page.getByRole("heading", { name: "Social inbox", level: 1 })).toBeVisible();
     await expect(rows.first()).toBeVisible();
-    await expect(page.getByTestId("unread-count")).toBeVisible();
+    // No page description and no settings button: the title, the filter button, then the channel drop-down (All channels and each connected account).
+    await expect(page.getByTestId("list-pane").getByText("every connected account")).toHaveCount(0);
+    await expect(page.getByTestId("list-pane").getByRole("link", { name: "Inbox settings" })).toHaveCount(0);
+    const channels = page.getByTestId("list-pane").getByRole("combobox", { name: "Channels" });
+    await expect(channels).toHaveText("All channels");
+    await expect(page.getByTestId("channel-all")).toHaveCount(0);
+    // The type lives in the filter sheet with the folders.
+    await page.getByTestId("phone-inbox-filters").click();
+    await expect(page.getByTestId("type-comment")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("type-comment")).toBeHidden();
+    await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
     await check(page, "inbox", scheme, page.getByTestId("list-pane"));
+
+    // The drop-down lists All channels, then each account with its network mark; no scrolling pill bar.
+    await channels.click();
+    const options = page.getByRole("listbox");
+    await expect(options.getByRole("option")).toHaveCount(3);
+    await expect(options.getByRole("option").first()).toHaveText("All channels");
+    const instagram = options.getByRole("option").filter({ has: page.locator('[data-platform-logo="instagram"]') });
+    await expect(instagram).toHaveCount(1);
+    const instagramName = (await instagram.textContent())!.trim();
+    await check(page, "inbox-channels-open", scheme, options);
+
+    // Instagram only: every row is from Instagram.
+    await instagram.click();
+    await expect(channels).toHaveText(instagramName);
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.and(page.locator('[data-platform="facebook"]'))).toHaveCount(0);
+    expect(await rows.count()).toBeGreaterThan(0);
+    await check(page, "inbox-instagram", scheme, page.getByTestId("list-pane"));
+    await channels.click();
+    await page.getByRole("listbox").getByRole("option", { name: "All channels" }).click();
+    await expect(channels).toHaveText("All channels");
+    await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
 
     // Full-screen thread, then back.
     await rows.filter({ hasText: "Priya Nair" }).click();
@@ -272,13 +307,20 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     const box = (await thread.boundingBox())!;
     expect(box.width).toBe(390); expect(box.height).toBe(844);
     await expect(thread.getByTestId("messages")).toBeVisible();
+    // Chat-app header: back, avatar, name and one menu; no visible description or marker chips; the tab bar is covered.
+    await expect(thread.getByTestId("thread-meta")).toHaveClass(/sr-only/);
+    // The back arrow is a plain ghost icon (no border or fill) with a 44px tap area.
+    const back = thread.getByRole("button", { name: "Back to conversations" });
+    expect(await back.evaluate((el) => { const style = getComputedStyle(el); return [style.borderTopWidth, style.backgroundColor]; })).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
+    const backBox = (await back.boundingBox())!; expect(backBox.width).toBeGreaterThanOrEqual(44); expect(backBox.height).toBeGreaterThanOrEqual(44);
+    for (const y of [10, 834]) expect(await page.evaluate((top) => Boolean(document.elementFromPoint(195, top)?.closest('[data-testid="thread-pane"]')), y), `thread covers y=${y}`).toBe(true);
     await check(page, "inbox-thread", scheme, thread);
     await thread.getByTestId("thread-actions").click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: /Mark as (un)?read/ })).toBeVisible();
     await check(page, "inbox-thread-menu", scheme, menu);
     await page.keyboard.press("Escape");
-    await thread.getByTestId("thread-back").click();
+    await thread.getByRole("button", { name: "Back to conversations" }).click();
     await expect(page.getByTestId("list-pane")).toBeVisible();
     await expect(thread).toBeHidden();
   }
@@ -286,14 +328,22 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
   // Assign from the thread's menu: the marker shows on the thread and on the row.
   await rows.filter({ hasText: "Priya Nair" }).click();
   await page.getByTestId("thread-actions").click();
+  // Each member is named; the viewer reads "Name (you)" (email when the member has no display name), never a bare "(you)".
+  for (const option of await page.getByTestId("assign-option").allTextContents()) expect(option.trim()).toMatch(/^[^(\s]/);
+  await expect(page.getByTestId("assign-option").filter({ hasText: /\S \(you\)$/ })).toHaveCount(1);
   await page.getByTestId("assign-option").first().click();
   await expect(page.getByTestId("phone-thread-header")).toContainText("Assigned to you");
-  await page.getByTestId("thread-back").click();
+  await page.getByRole("button", { name: "Back to conversations" }).click();
   await expect(rows.filter({ hasText: "Priya Nair" }).getByTestId("assigned-marker")).toBeVisible();
 
-  // Folder chips: Unread narrows the list.
-  await page.getByTestId("chip-unread").click();
-  await expect(page.getByTestId("chip-unread")).toHaveAttribute("aria-pressed", "true");
+  // Inbox settings open from the Settings pop-up (Connections), not from a button on the page.
+  await page.goto(`${url}?settings=connections`);
+  const settingsLink = page.getByRole("dialog").getByTestId("inbox-settings-link").getByRole("link", { name: "Inbox settings" });
+  await expect(settingsLink).toBeVisible();
+  expect((await settingsLink.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await settingsLink.click();
+  await expect(page).toHaveURL(/\/social\/inbox\?view=settings$/);
+  await expect(page.getByRole("heading", { name: "Inbox settings", level: 1 })).toBeVisible();
 
   // Desktop at 1440: the inbox frame with the list and thread side by side.
   await page.setViewportSize({ width: 1440, height: 900 });

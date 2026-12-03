@@ -127,7 +127,7 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p></div>
+    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1>{!mobile && <p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p>}</div>
     {view === "settings"
       ? <Button asChild variant="outline" size="responsive"><Link href={pathname} prefetch={false}><ArrowLeft aria-hidden="true" />{t("settings.back")}</Link></Button>
       : <Button asChild variant="outline" size="responsive"><Link href={`${pathname}?view=settings`} prefetch={false}><Settings2 aria-hidden="true" />{t("settings.open")}</Link></Button>}
@@ -136,11 +136,11 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   if (view === "settings") return <div className="space-y-4">{header}<InboxSettings tenantId={tenantId} api={api} accounts={accounts} loading={sidebar.status === "loading"} failed={sidebar.status === "error"} onRetry={() => void loadSidebar()} /></div>;
 
   const hint = list.items.find((item) => item.id === selected);
-  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} />;
+  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile} />;
   // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
   if (mobile) return <div className="space-y-4" data-testid="inbox">
     {hosted && slot && createPortal(filterPane, slot)}
-    <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} unread={sidebar.data?.folders.unread ?? null} accountCount={accountCount} settingsHref={`${pathname}?view=settings`}
+    <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accounts={accounts} accountCount={accountCount}
       onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} /></div>
     {!hosted && <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">

@@ -107,10 +107,10 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await expect(rows).toHaveCount(1); await expect(row("Maria Santos")).toBeVisible();
   await audit(page, "filters", async (width) => { await expect(rows.first()).toBeVisible(); if (width >= 1280) await expect(page.getByTestId("platform-instagram")).toBeVisible(); },
     async (width) => {
-      const tab = page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Assigned to me", exact: true });
-      if (width < 768 && (await tab.getAttribute("aria-pressed")) === "true") return;
-      if (width >= 1280) { await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click(); }
-      if (width < 768) await tab.click(); else if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
+      // Below 1024px the phone list keeps the filters chosen at 1280 (folders are in the filter sheet; the channel drop-down shows Instagram).
+      if (width < 1024) { await expect(page.getByTestId("list-pane").getByRole("combobox", { name: "Channels" })).toHaveText("Instagram"); return; }
+      await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click();
+      if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
     });
   await page.reload(); await listReady();
 
@@ -183,7 +183,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
 
   // ---- Local note search: no provider content, results open the live conversation ------------------------------------------
   await page.goto(base); await listReady();
-  await page.getByRole("search").getByLabel("Search your notes").fill("zzz-no-note"); await page.keyboard.press("Enter");
+  await page.getByRole("search").getByLabel("Search inbox notes").fill("zzz-no-note"); await page.keyboard.press("Enter");
   await expect(page.getByTestId("list-empty")).toContainText("No notes match");
   await page.getByRole("button", { name: "Clear search" }).click(); await listReady();
 
