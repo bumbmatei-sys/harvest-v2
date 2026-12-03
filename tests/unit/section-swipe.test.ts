@@ -108,6 +108,10 @@ describe("where a swipe may start", () => {
     expect(check(node("BUTTON", node("DIV", content, { "data-slot": "sheet-content" })))).toBe("overlay");
     expect(check(node("BUTTON", node("DIV", content, { "data-slot": "popover-content" })))).toBe("overlay");
   });
+  it("ignores menu and popover triggers, which open on touch-down", () => {
+    expect(check(node("SVG", node("BUTTON", content, { "aria-haspopup": "menu" })))).toBe("popup");
+    expect(check(node("BUTTON", content, { "aria-haspopup": "false" }))).toBeNull();
+  });
   it("respects the opt-out attribute and carousels", () => {
     expect(check(node("IMG", node("DIV", content, { "data-no-section-swipe": "" })))).toBe("opt-out");
     expect(check(node("IMG", node("DIV", content, { "aria-roledescription": "carousel" })))).toBe("opt-out");

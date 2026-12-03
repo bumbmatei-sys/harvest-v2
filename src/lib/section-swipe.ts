@@ -116,10 +116,10 @@ const OPT_OUT_ROLES = new Set(["textbox", "searchbox", "combobox", "slider", "di
 const OPT_OUT_SLOTS = new Set(["carousel", "sheet-content", "drawer-content", "popover-content", "dialog-content", "dropdown-menu-content", "select-content"]);
 const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
-export type BlockReason = "edge" | "text" | "opt-out" | "overlay" | "scroller" | null;
+export type BlockReason = "edge" | "text" | "opt-out" | "popup" | "overlay" | "scroller" | null;
 /**
  * Why a touch starting on `target` must not start a section swipe, or null when it may. Walks from the target up to (not including) `surface`:
- * text fields, contenteditable, dialogs/sheets/popovers, carousels, editors and maps (`data-no-section-swipe`), and any element that can
+ * text fields, contenteditable, menu and popover triggers, dialogs/sheets/popovers, carousels, editors and maps (`data-no-section-swipe`), and any element that can
  * scroll sideways (`overflowX` from the injected style reader, so a test needs no layout engine).
  */
 export function blockReason({ target, surface, x, viewportWidth, overflowX, edge = EDGE_ZONE }: {
@@ -131,6 +131,9 @@ export function blockReason({ target, surface, x, viewportWidth, overflowX, edge
     const role = node.getAttribute("role");
     if (role === "textbox" || role === "searchbox" || role === "combobox" || role === "slider") return "text";
     if (node.hasAttribute("data-no-section-swipe")) return "opt-out";
+    // Menu and popover triggers open on touch-down, so a swipe that starts on one would leave its menu open behind the slide.
+    const popup = node.getAttribute("aria-haspopup");
+    if (popup && popup !== "false") return "popup";
     if ((role && OPT_OUT_ROLES.has(role)) || OPT_OUT_SLOTS.has(node.getAttribute("data-slot") ?? "") || node.getAttribute("aria-modal") === "true") return "overlay";
     if (node.getAttribute("aria-roledescription") === "carousel") return "opt-out";
     if (node.scrollWidth > node.clientWidth + 1) {

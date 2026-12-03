@@ -1,4 +1,4 @@
-import { mkdir, rename } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect as base, test, type CDPSession, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -20,8 +20,20 @@ async function drag(page: Page, cdp: CDPSession, from: Point, to: Point, { steps
   if (hold) await page.waitForTimeout(hold);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
-const swipeLeft = (page: Page, cdp: CDPSession, y = 420) => drag(page, cdp, { x: 320, y }, { x: 70, y });
-const swipeRight = (page: Page, cdp: CDPSession, y = 420) => drag(page, cdp, { x: 70, y }, { x: 320, y });
+/** A content row where both swipe ends land on plain page content (no control, field or scroller), so the test drives the swipe itself. */
+async function quietY(page: Page) {
+  const y = await page.evaluate(() => {
+    // Touch adjustment snaps a finger to a control within its radius, so the whole neighbourhood of each point must be plain content.
+    const hit = (x: number, y: number) => !!document.elementFromPoint(x, y)?.closest("a, button, input, textarea, select, [role], [aria-haspopup], [data-no-section-swipe]");
+    const busy = (x: number, y: number) => [-24, 0, 24].some((dx) => [-24, 0, 24].some((dy) => hit(x + dx, y + dy)));
+    for (let y = 300; y <= 640; y += 10) if (!busy(70, y) && !busy(320, y) && !busy(195, y)) return y;
+    return null;
+  });
+  expect(y, "a quiet content row").not.toBeNull();
+  return y!;
+}
+const swipeLeft = async (page: Page, cdp: CDPSession, y?: number) => { const at = y ?? await quietY(page); await drag(page, cdp, { x: 320, y: at }, { x: 70, y: at }); };
+const swipeRight = async (page: Page, cdp: CDPSession, y?: number) => { const at = y ?? await quietY(page); await drag(page, cdp, { x: 70, y: at }, { x: 320, y: at }); };
 /** Waits until no section transition is running and the page sits at rest. */
 async function settled(page: Page) {
   await expect.poll(() => page.evaluate(() => !document.documentElement.dataset.sectionSwipe && !(document.querySelector("main")?.style.transform ?? "").includes("px"))).toBe(true);
@@ -50,6 +62,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
     await expect(page).toHaveURL((url) => url.pathname === hrefs[index]);
     await expect(current(page)).toHaveAttribute("href", hrefs[index]);
     await settled(page);
+    // No gesture may leave a menu or other overlay open behind it.
+    await expect(page.getByRole("menu")).toHaveCount(0);
   };
   await settled(page);
 
@@ -60,7 +74,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await at(0);
 
   // A short slow drag springs back without navigating.
-  await drag(page, cdp, { x: 220, y: 420 }, { x: 160, y: 420 }, { steps: 25, ms: 600, hold: 200 });
+  const slow = await quietY(page);
+  await drag(page, cdp, { x: 220, y: slow }, { x: 160, y: slow }, { steps: 25, ms: 600, hold: 200 });
   await page.waitForTimeout(600);
   await at(0);
 
@@ -71,7 +86,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
 
   // A vertical drag scrolls and does not navigate.
   await page.locator("[data-shell-content]").evaluate((el) => { const tall = document.createElement("div"); tall.dataset.testTall = ""; tall.style.height = "2000px"; el.append(tall); });
-  await drag(page, cdp, { x: 200, y: 600 }, { x: 215, y: 250 }, { steps: 25, ms: 250 });
+  // A real touch drag up: the browser pans the content (touch-action pan-y) and the swipe stays out of it.
+  await drag(page, cdp, { x: 200, y: 600 }, { x: 212, y: 250 });
   await expect.poll(() => page.locator("main").evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
   await at(0);
   await page.locator("main").evaluate((el) => { el.querySelector("[data-test-tall]")?.remove(); el.scrollTop = 0; });
@@ -94,8 +110,15 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await at(0);
   await page.locator("[data-test-opt-outs]").evaluate((el) => el.remove());
 
+  // A swipe across the pill row itself scrolls that row (it is not the swipe surface) and never changes section.
+  const row = await pills.boundingBox();
+  await drag(page, cdp, { x: 300, y: row!.y + row!.height / 2 }, { x: 60, y: row!.y + row!.height / 2 });
+  await page.waitForTimeout(600);
+  await at(0);
+
   // A swipe that starts within 24px of the screen edge belongs to the system back gesture.
-  await drag(page, cdp, { x: 386, y: 420 }, { x: 80, y: 420 });
+  const edge = await quietY(page);
+  await drag(page, cdp, { x: 386, y: edge }, { x: 80, y: edge });
   await page.waitForTimeout(600);
   await at(0);
 
@@ -138,7 +161,8 @@ test("phone section swipe: founder demo video", async ({ browser }) => {
   await swipeLeft(page, cdp); await at(2);
   await swipeRight(page, cdp); await at(1);
   // A short, slow pull springs back.
-  await drag(page, cdp, { x: 240, y: 420 }, { x: 170, y: 420 }, { steps: 25, ms: 500, hold: 150 });
+  const slow = await quietY(page);
+  await drag(page, cdp, { x: 240, y: slow }, { x: 170, y: slow }, { steps: 25, ms: 500, hold: 150 });
   await page.waitForTimeout(900);
   await swipeRight(page, cdp); await at(0);
   // At the first section the content resists and springs back.
@@ -147,7 +171,8 @@ test("phone section swipe: founder demo video", async ({ browser }) => {
   await pills.getByRole("link").nth(2).tap(); await at(2);
   await pills.getByRole("link").nth(0).tap(); await at(0);
   await page.waitForTimeout(500);
-  const video = page.video();
+  const video = page.video()!;
   await context.close();
-  await rename(await video!.path(), join(out!, "phone-section-swipe.webm"));
+  await video.saveAs(join(out!, "phone-section-swipe.webm"));
+  await video.delete();
 });
