@@ -126,7 +126,7 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson, lifetim
       if (!Number.isSafeInteger(deadline)) throw new Error("CRM_CONFIRMATION_CLOCK_UNAVAILABLE");
       return { summary: forCard(summary), challenge: token("decide", randomUUID(), deadline, session, summary), expiresAt: new Date(deadline).toISOString() };
     },
-    decide(input: Call, challenge: string, rawChoice: unknown) {
+    async decide(input: Call, challenge: string, rawChoice: unknown) {
       gate();
       const choice = choiceInput.parse(rawChoice);
       return withCredential({ kind: "decide", challenge, choice }, input, async ({ db, session, proposal, id, deadline, summary }) => {

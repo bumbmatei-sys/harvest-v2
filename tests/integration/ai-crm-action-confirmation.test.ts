@@ -195,9 +195,19 @@ it("refuses execution by another person, session or ministry, and after a role d
 });
 
 // The loser either sees the used approval (409) or a serialization conflict, which the API answers with 409.
-function refusedAsConflict(error: unknown) {
-  const { status, code } = error as { status?: number; code?: string };
-  return status === 409 || code === "40001" || code === "40P01";
+// A database error may arrive wrapped (drizzle puts the PostgreSQL error in `cause`).
+function refusedAsConflict(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { status, code, cause } = error as { status?: number; code?: string; cause?: unknown };
+  return status === 409 || code === "40001" || code === "40P01" || refusedAsConflict(cause);
+}
+/** Names each losing refusal, so a failed expectation shows what the loser actually got. */
+function losers(results: PromiseSettledResult<unknown>[]) {
+  return results.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(({ reason }) => {
+    if (refusedAsConflict(reason)) return "conflict";
+    const { status, code, message, cause } = (reason ?? {}) as { status?: number; code?: string; message?: string; cause?: { code?: string } };
+    return `status=${status} code=${code ?? cause?.code} ${message}`;
+  });
 }
 
 it("keeps review, decision and execution separate and consumes each credential once under concurrency", async () => {
@@ -211,7 +221,7 @@ it("keeps review, decision and execution separate and consumes each credential o
   const decisions = await Promise.allSettled([confirmations.decide(input, challenge, "approve"), confirmations.decide(input, challenge, "approve")]);
   const approvals = decisions.filter((result) => result.status === "fulfilled");
   expect(approvals).toHaveLength(1);
-  expect(decisions.filter((result) => result.status === "rejected").every((result) => refusedAsConflict(result.reason))).toBe(true);
+  expect(losers(decisions)).toEqual(["conflict"]);
   expect((await tasks()).rowCount).toBe(0);
   const credential = approvals[0].value.execution!;
   expect(credential).toBeTruthy();
@@ -219,7 +229,7 @@ it("keeps review, decision and execution separate and consumes each credential o
     .rejects.toMatchObject({ status: 403, details: { reason: "approval_mismatch" } });
   const executions = await Promise.allSettled([confirmations.execute(input, credential), confirmations.execute(input, credential)]);
   expect(executions.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-  expect(executions.filter((result) => result.status === "rejected").every((result) => refusedAsConflict(result.reason))).toBe(true);
+  expect(losers(executions)).toEqual(["conflict"]);
   await expect(confirmations.execute(input, credential)).rejects.toMatchObject({ status: 409 });
   expect((await tasks()).rowCount).toBe(1);
   const { rows } = await fixture.admin.query("select action, metadata from audit_logs where target_id=$1 order by created_at, action", [id]);
