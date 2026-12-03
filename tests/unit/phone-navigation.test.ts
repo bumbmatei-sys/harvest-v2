@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { canCreate, filterPhoneCreate, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
+import messages from "../../messages/en.json";
+import { phoneMenuEnabled } from "../../src/server/phone-menu";
+
+const tenantId = "00000000-0000-4000-8000-000000000001";
+const root = `/workspaces/${tenantId}`;
+const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising"];
+const phone = (role: string | undefined, pathname = `${root}/crm/people`, on: readonly NavFeature[] = features) => resolvePhoneNavigation({ tenantId, role, pathname, features: on });
+const ids = (role: string | undefined, on?: readonly NavFeature[]) => phone(role, undefined, on).tabs.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.id))).sort();
+
+describe("phone menu (Harvest Mobile M1)", () => {
+  it("groups the sidebar's own entries into the prototype's bottom tabs, leaving out tabs with nothing to show", () => {
+    expect(phoneTabs.map((tab) => tab.id)).toEqual(["home", "people", "assistant", "publish", "store"]);
+    // The assistant entry is still planned, so its tab is hidden.
+    expect(phone("owner").tabs.map((tab) => tab.id)).toEqual(["home", "people", "publish", "store"]);
+  });
+  it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings", (role) => {
+    const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode }).groups.flatMap((group) => group.items.map((item) => item.id))).sort();
+    expect(ids(role)).toEqual(sidebar);
+  });
+  it("hides entries whose feature is off", () => {
+    expect(ids("owner", [])).not.toContain("planner");
+    expect(phone("owner", undefined, []).tabs.map((tab) => tab.id)).not.toContain("publish");
+  });
+  it("marks the tab, section and page of the current route", () => {
+    const nav = phone("owner", `${root}/crm/companies`);
+    expect([nav.tab?.id, nav.section?.id]).toEqual(["people", "crm"]);
+    expect(nav.section?.items.filter((item) => item.active).map((item) => item.id)).toEqual(["companies"]);
+    expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
+  });
+  it("shows the dock only on a section's own list page, never on detail, create or full-sidebar pages", () => {
+    expect(phone("owner", `${root}/crm/people`).dock).toBe(true);
+    expect(phone("owner", `${root}/campaigns`).dock).toBe(true);
+    expect(phone("owner", `${root}/campaigns/new`).dock).toBe(false);
+    expect(phone("owner", `${root}/contacts/00000000-0000-4000-8000-0000000000aa`).dock).toBe(false);
+    expect(phone("owner", `${root}/mail`).dock).toBe(false);
+    expect(phone("owner", `${root}/social/inbox`).dock).toBe(false);
+    expect(phone("owner", `${root}/appearance`).dock).toBe(false);
+    expect(phone("owner", root).dock).toBe(false);
+  });
+});
+
+const shell = messages.ComponentsAppShell as unknown as Record<string, string>;
+const label = (key: NavLabelKey) => shell[key];
+const kinds = (groups: readonly PhoneCreateGroup[]) => groups.flatMap((group) => group.items.map((item) => item.id));
+const create = (role: string | undefined, pathname?: string, on?: readonly NavFeature[]) => phone(role, pathname, on).create;
+
+describe("phone create menu (founder's prototype)", () => {
+  it("lists every kind with a real create path, grouped like the prototype, for an owner with every feature on", () => {
+    expect(create("owner", root).map((group) => [group.id, group.items.map((item) => item.id)])).toEqual([
+      ["office", ["task", "document", "upload"]],
+      ["ministry", ["event", "campaign"]],
+      ["people", ["person", "organization", "pipeline", "form"]],
+      ["giving", ["fundraiser"]],
+      ["publish", ["socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm"]],
+      ["store", ["course", "digitalProduct", "community"]],
+    ]);
+    // Every label and group heading has copy.
+    for (const kind of phoneCreateKinds) expect(label(kind.label), kind.id).toBeTruthy();
+    for (const group of create("owner", root)) expect(label(group.label), group.id).toBeTruthy();
+  });
+  it("links each kind to its create page, or to its list page with a create intent", () => {
+    const hrefs = Object.fromEntries(create("owner", root).flatMap((group) => group.items.map((item) => [item.id, item.href])));
+    expect(hrefs.socialPost).toBe(`${root}/social/compose`);
+    expect(hrefs.form).toBe(`${root}/crm/forms/new`);
+    expect(hrefs.course).toBe(`${root}/products/new/course`);
+    expect(hrefs.digitalProduct).toBe(`${root}/products/new/download`);
+    expect(hrefs.person).toBe(`${root}/crm/people?create=person`);
+    expect(hrefs.article).toBe(`${root}/blog?create=article`);
+    expect(hrefs.community).toBe(`${root}/communities?create=community`);
+  });
+  it("puts the current tab's group first, then the rest in prototype order (Home: Office first)", () => {
+    const order = (pathname: string) => create("owner", pathname).map((group) => group.id);
+    expect(order(`${root}/crm/people`)).toEqual(["people", "office", "ministry", "giving", "publish", "store"]);
+    expect(order(`${root}/campaigns`)).toEqual(["office", "ministry", "people", "giving", "publish", "store"]);
+    expect(order(`${root}/crm/tasks`)).toEqual(["office", "ministry", "people", "giving", "publish", "store"]);
+    expect(order(`${root}/social/planner`)).toEqual(["publish", "office", "ministry", "people", "giving", "store"]);
+    expect(order(`${root}/products`)).toEqual(["store", "office", "ministry", "people", "giving", "publish"]);
+    // A page outside every tab (the ministry home) keeps the prototype order.
+    expect(order(root)).toEqual(["office", "ministry", "people", "giving", "publish", "store"]);
+  });
+  it("offers kinds from every section, not only the open one (People can create a post, an article and a form)", () => {
+    expect(kinds(create("owner", `${root}/crm/people`))).toEqual(expect.arrayContaining(["socialPost", "article", "form", "course"]));
+  });
+  it("hides a kind whose feature is switched off, and a group left empty", () => {
+    const off = create("owner", root, []);
+    expect(kinds(off)).toEqual(["task", "upload", "campaign", "person", "organization", "pipeline", "form"]);
+    expect(off.map((group) => group.id)).toEqual(["office", "ministry", "people"]);
+    expect(kinds(create("owner", root, features.filter((feature) => feature !== "blog")))).not.toContain("article");
+  });
+  it.each([
+    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
+    ["member", ["task", "document", "upload", "campaign", "person", "organization"]],
+    ["viewer", []],
+    ["guest", []],
+    ["collaborator;crm=manage", ["task", "person", "organization", "pipeline", "form"]],
+    ["collaborator;campaigns=view;catalog=view", []],
+    ["collaborator;catalog=manage;website=manage", ["article", "linkInBio", "course", "digitalProduct"]],
+    ["collaborator;office=manage", ["document"]],
+  ])("gates %s by the nav entry and the check the create page or dialog makes", (role, expected) => {
+    expect(kinds(create(role, root))).toEqual(expected);
+    for (const kind of phoneCreateKinds.filter((item) => (expected as string[]).includes(item.id))) {
+      // The entry is visible to this viewer (sectionLabel applies the sidebar's own visibility rule, Settings entries included).
+      const entry = navEntries.find((item) => item.id === kind.entryId)!;
+      expect(sectionLabel(`${root}${entry.path}`, undefined, navEntries, { role, features }), `${role} ${kind.id} entry`).not.toBeNull();
+      expect(canCreate(role, kind.permission), `${role} ${kind.id} permission`).toBe(true);
+    }
+  });
+  it("shows nothing to a signed-out or unknown viewer", () => {
+    expect(create(undefined)).toEqual([]);
+  });
+  it("searches group and label together, case-insensitively, and drops empty groups", () => {
+    const groups = create("owner", root);
+    expect(kinds(filterPhoneCreate(groups, "  ", label))).toEqual(kinds(groups));
+    expect(kinds(filterPhoneCreate(groups, "POST", label))).toEqual(["socialPost"]);
+    expect(filterPhoneCreate(groups, "store", label).map((group) => group.id)).toEqual(["store"]);
+    expect(kinds(filterPhoneCreate(groups, "people form", label))).toEqual(["form"]);
+    expect(filterPhoneCreate(groups, "zzz", label)).toEqual([]);
+  });
+  it("cycles the icon tint through the four prototype tones by place in the full list", () => {
+    const items = create("owner", root).flatMap((group) => group.items);
+    expect(items.slice(0, 5).map((item) => item.tone)).toEqual([0, 1, 2, 3, 0]);
+  });
+});
+
+describe("phone menu flag", () => {
+  it("is off in production unless enabled, and a preview cookie elsewhere", () => {
+    expect(phoneMenuEnabled("on", { NODE_ENV: "production" })).toBe(false);
+    expect(phoneMenuEnabled(undefined, { NODE_ENV: "production", HARVEST_PHONE_MENU: "enabled" })).toBe(true);
+    expect(phoneMenuEnabled(undefined, { NODE_ENV: "development" })).toBe(false);
+    expect(phoneMenuEnabled("on", { NODE_ENV: "test" })).toBe(true);
+    expect(phoneMenuEnabled("yes", { NODE_ENV: "test" })).toBe(false);
+    expect(phoneMenuEnabled("on", { NODE_ENV: "test", HARVEST_PHONE_MENU: "disabled" })).toBe(false);
+  });
+});
