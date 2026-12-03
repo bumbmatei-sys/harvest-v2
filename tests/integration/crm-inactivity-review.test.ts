@@ -98,11 +98,12 @@ it("drops a person from the list as soon as there is activity, and the next swee
   expect((await reviews(p.tenant)).find(row => row.contact_id === quiet)).toMatchObject({ review_due: false, flagged_at: null });
 });
 
-it("counts gifts, pledges, deals and volunteer roles as activity in the sweep and the list alike", async () => {
+it("counts gifts, pledges, deals, volunteer roles, follow-up moves and linked DMs as activity in the sweep and the list alike", async () => {
   const person = { gift: await seedInactive(p.tenant, "Synthetic donor", 30), pledge: await seedInactive(p.tenant, "Synthetic pledger", 30),
     deal: await seedInactive(p.tenant, "Synthetic deal", 30), openRole: await seedInactive(p.tenant, "Synthetic open role", 30),
-    endedRecently: await seedInactive(p.tenant, "Synthetic ended role", 30), endedLongAgo: await seedInactive(p.tenant, "Synthetic old role", 30) };
-  // Orphan parents (ledger entry, campaign, pipeline, volunteer role) are fine for this fixture: only the person link matters.
+    endedRecently: await seedInactive(p.tenant, "Synthetic ended role", 30), endedLongAgo: await seedInactive(p.tenant, "Synthetic old role", 30),
+    followUp: await seedInactive(p.tenant, "Synthetic follow-up", 30), message: await seedInactive(p.tenant, "Synthetic DM", 30) };
+  // Orphan parents (ledger entry, campaign, pipeline, volunteer role, response, connection) are fine here: only the person link matters.
   const client = await f.admin.connect();
   try {
     await client.query("set session_replication_role = replica");
@@ -115,6 +116,11 @@ it("counts gifts, pledges, deals and volunteer roles as activity in the sweep an
     await client.query(`insert into volunteers (tenant_id,role_id,contact_id,start_date,end_date) values
       ($1,$2,$3,current_date-interval '5 years',null),($1,$2,$4,current_date-interval '5 years',current_date-interval '6 months'),
       ($1,$2,$5,current_date-interval '5 years',current_date-interval '3 years')`, [p.tenant, randomUUID(), person.openRole, person.endedRecently, person.endedLongAgo]);
+    // A case opened long ago whose state moved last month, and a DM from last week linked to the person.
+    await client.query(`insert into followup_cases (tenant_id,campaign_id,response_id,contact_id,state,created_at,updated_at,state_changed_at)
+      values ($1,$2,$3,$4,'requested',now()-interval '30 months',now()-interval '30 months',now()-interval '1 month')`, [p.tenant, randomUUID(), randomUUID(), person.followUp]);
+    await client.query(`insert into social_inbox_items (tenant_id,connection_id,provider_ref,kind,activity_at,contact_id)
+      values ($1,$2,'synthetic-thread','dm',now()-interval '7 days',$3)`, [p.tenant, randomUUID(), person.message]);
   } finally { await client.query("set session_replication_role = origin"); client.release(); }
   await sweep();
   const due = new Set((await reviews(p.tenant)).filter(row => row.review_due).map(row => row.contact_id));

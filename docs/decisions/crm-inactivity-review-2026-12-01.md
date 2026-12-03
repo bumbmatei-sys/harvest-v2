@@ -21,9 +21,26 @@ The founder did not list what counts as activity. Engineering defined it as any 
 - consent recorded or withdrawn;
 - a CRM note or task about them, or a CRM association or source event;
 - a gift attributed to them, a pledge, or a deal linked to them;
-- a volunteer role: an open role (no end date) is current activity; an ended role counts from its later date.
+- a volunteer role: an open role (no end date) is current activity; an ended role counts from its later date;
+- a follow-up case about them being opened, changed or moved to another state;
+- a social inbox conversation (DM, comment, mention) linked to them, from its latest activity.
 
-The first three are the activity sources already used for verified contacts since 27 Nov (migration 0160); gifts, pledges, deals and volunteer roles were added so an active donor or volunteer is never flagged. The founder can change this list.
+The first three are the activity sources already used for verified contacts since 27 Nov (migration 0160); the rest were added so an active donor, volunteer or person in follow-up or conversation is never flagged.
+
+**Gifts count from when they were linked to the person** (`giving_contact_links.created_at`), not from the gift date. A gift recorded and linked today counts as today's activity even if it was given earlier.
+
+### Deliberately not counted (for the founder to decide)
+
+Each of these counts only if it also records one of the sources above (for example a form submission that adds a source event):
+
+- newsletter subscription state (being subscribed is not activity), newsletter sign-up forms and automation runs;
+- email opens and clicks on newsletters;
+- community, forum, chat, event or course activity of a Harvest account linked to the person (there is no direct link from those to the CRM person);
+- link-in-bio messages, ad leads and hosted form responses on their own;
+- the person's email or calendar threads in the Office mail and calendar tools;
+- changes only to their email or phone, organization links or custom field values, unless they also update the person's record.
+
+The founder can add or remove any of these.
 
 ## What it does not decide
 

@@ -1,7 +1,8 @@
 -- Founder decision 1 Dec 2026 (docs/decisions/crm-inactivity-review-2026-12-01.md): CRM people are kept until the ministry
 -- erases them, with no automatic deletion, and EVERY live CRM contact with no activity for 24 months is flagged for review,
 -- not only Connect-verified ones. This widens the 0160 `verified_contact_review` rule in place: one review row per live
--- contact and the same sweep, with gifts, pledges, deals and volunteer roles added to what counts as activity.
+-- contact and the same sweep, with gifts, pledges, deals, volunteer roles, follow-up cases and linked social inbox
+-- conversations added to what counts as activity.
 -- Nothing here deletes a contact or schedules a sweep.
 ALTER TABLE "retention_contact_reviews" ALTER COLUMN "verified_at" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "retention_contact_reviews" ADD COLUMN "flagged_at" timestamp with time zone;--> statement-breakpoint
@@ -59,10 +60,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 -- The retention scope reads the new activity sources the same way it reads the 0160 ones (SELECT only).
+-- followup_cases already has 0160's retention_read policy.
 DO $$
 DECLARE relation text;
 BEGIN
-  FOREACH relation IN ARRAY ARRAY['giving_contact_links','fundraising_pledges','opportunities','volunteers'] LOOP
+  FOREACH relation IN ARRAY ARRAY['giving_contact_links','fundraising_pledges','opportunities','volunteers','social_inbox_items'] LOOP
     EXECUTE format($p$CREATE POLICY retention_read ON public.%I FOR SELECT TO %I
       USING (current_setting('app.retention_jobs',true) = 'on')$p$, relation, current_user);
   END LOOP;
@@ -70,10 +72,13 @@ END $$;
 --> statement-breakpoint
 CREATE INDEX "fundraising_pledges_contact_idx" ON "fundraising_pledges" USING btree ("tenant_id","contact_id") WHERE "fundraising_pledges"."contact_id" is not null;--> statement-breakpoint
 CREATE INDEX "volunteers_contact_idx" ON "volunteers" USING btree ("tenant_id","contact_id") WHERE "volunteers"."contact_id" is not null;--> statement-breakpoint
+CREATE INDEX "social_inbox_item_contact_idx" ON "social_inbox_items" USING btree ("tenant_id","contact_id") WHERE "social_inbox_items"."contact_id" is not null;--> statement-breakpoint
 -- The activity rule, as one helper so the sweep and the owner/admin review list cannot disagree. Engineering's definition
 -- of "activity" for the founder's rule: the 0160 sources (contact changes, Connect verification, consent activity, CRM notes,
--- tasks, associations, source events) plus gifts attributed to the person, pledges, deals, and volunteer roles. An open
--- volunteer role (no end date) is current activity, so it reads as now; otherwise a role counts from its later date.
+-- tasks, associations, source events) plus gifts attributed to the person (from when they were linked), pledges, deals,
+-- volunteer roles, follow-up case changes and social inbox conversations linked to the person. An open volunteer role (no
+-- end date) is current activity, so it reads as now; otherwise a role counts from its later date. Deliberately not counted:
+-- newsletter subscription state, email opens and clicks (see the decision record).
 -- Invoker rights: it reads only through the caller's policies (the retention scope in both callers).
 CREATE FUNCTION public.retention_contact_last_activity(p_tenant uuid, p_contact uuid, p_updated_at timestamptz, p_verified_at timestamptz)
 RETURNS timestamptz LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -87,7 +92,9 @@ RETURNS timestamptz LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS
     (SELECT max(greatest(n.created_at,n.updated_at)) FROM public.fundraising_pledges n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
     (SELECT max(greatest(n.created_at,n.updated_at,n.stage_changed_at)) FROM public.opportunities n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
     (SELECT CASE WHEN bool_or(n.end_date IS NULL) THEN now() ELSE max(greatest(n.start_date,n.end_date))::timestamptz END
-      FROM public.volunteers n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)))
+      FROM public.volunteers n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
+    (SELECT max(greatest(n.created_at,n.updated_at,n.state_changed_at)) FROM public.followup_cases n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)),
+    (SELECT max(n.activity_at) FROM public.social_inbox_items n WHERE (n.tenant_id,n.contact_id) = (p_tenant,p_contact)))
 $$;
 REVOKE ALL ON FUNCTION public.retention_contact_last_activity(uuid,uuid,timestamptz,timestamptz) FROM PUBLIC, harvest_app;
 --> statement-breakpoint

@@ -140,8 +140,8 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 | Unverified Connect responses | At most 30 days; shorter per form | Engineering default | `drizzle/0043_connect_retention.sql` trigger and sweep |
 | Erasure tombstones | 90 days | Engineering default | same |
 | Hosted CRM form responses | 90 days for new responses | Founder, 23 Nov | founder decisions log, "Hosted forms server defaults" |
-| Verified CRM contacts and consents (every CRM contact since 1 Dec) | While the relationship is active; flagged for review after 24 months without any activity | Founder, 27 Nov; widened to every CRM contact with no automatic deletion, founder, 1 Dec ([decision](crm-inactivity-review-2026-12-01.md)) | `drizzle/0160_retention_jobs.sql` sweep, every contact from `drizzle/0171_crm_inactivity_review.sql`; not scheduled |
-| Follow-up cases | Closed cases deleted 12 months after closing | Founder, 27 Nov | Not built |
+| Verified CRM contacts and consents (every CRM contact since 1 Dec) | While the relationship is active; flagged for review after 24 months without any activity. Since 1 Dec: kept until the ministry erases them; flagged after 24 months with no activity | Founder, 27 Nov; widened to every CRM contact with no automatic deletion, founder, 1 Dec ([decision](crm-inactivity-review-2026-12-01.md)) | `drizzle/0160_retention_jobs.sql` sweep, every contact from `drizzle/0171_crm_inactivity_review.sql`; not scheduled |
+| Follow-up cases | Closed cases deleted 12 months after closing | Founder, 27 Nov | `drizzle/0160_retention_jobs.sql` (`closed_followup_cases`); not scheduled |
 | Newsletter delivery records | 90 days, then anonymous daily totals | Founder, 20 Nov | `drizzle/0073_newsletter_sending.sql` purge |
 | Newsletter click records | 90 days, then anonymous daily totals | Founder, 26 Nov | #299 |
 | Newsletter hard bounce and complaint blocks | While needed to stop sending to that address | Founder, 20 Nov ("minimum necessary") | `docs/runbooks/connect-rights-requests.md#newsletter-suppression` |
@@ -149,7 +149,7 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 | Community chat and DMs (deleted items) | 30 days | Engineering default | C23 item 7.7 |
 | Community posts, replies and channel messages after leaving or account deletion; DMs after leaving | Kept, shown as "Former member" (DMs are deleted on account deletion) | Founder, 27 Nov (G2) | §11 |
 | Prayer requests | 30 days after closed, at most 90 days after submission; prayer wall 180 days | Founder, 27 Nov (G7) | §12, not built |
-| Audit log rows | 12 months | Founder, 27 Nov | Not built |
+| Audit log rows | 12 months | Founder, 27 Nov; gift, payment and consent audit rows kept 10 years, founder, 28 Nov (`docs/acceptance/retention-jobs.md`) | `drizzle/0160_retention_jobs.sql` (`audit_logs`, also the platform staff audit); not scheduled |
 | Rights-request register | 3 years after the request closes | Founder, 27 Nov | Not built |
 | Retention run log | 90 days | Engineering default | `drizzle/0043_connect_retention.sql` |
 
@@ -163,7 +163,7 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 
 **What the code already does.** The 30-day maximum, the sweep, tombstone expiry, run log and health check: `docs/acceptance/hc-retention.md`. Newsletter 90-day purge: `docs/acceptance/newsletter-sending.md`.
 
-**Still to build.** Follow-up case deletion, audit retention, rights-register retention, prayer retention job, and the schedulers and alerts for all of them. The CRM contact review flag is built (0160, widened to every CRM contact by 0171) but not scheduled.
+**Still to build.** Rights-register retention, prayer retention job, and the schedulers and alerts for all of them. The CRM contact review flag, follow-up case deletion and audit retention are built (0160; the review flag widened to every CRM contact by 0171) but not scheduled.
 
 **Text the founder approves (Gate 4).**
 > I approve Gate 4 as drafted, including the retention table in §5 and the three periods I chose on 27 Nov (24-month review for inactive verified contacts, 12 months for closed follow-up cases and audit rows, 3 years for the rights-request register). I understand this is an engineering best-practice draft, not legal advice.
