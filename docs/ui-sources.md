@@ -725,3 +725,16 @@ The founder approved four kit items for the native blog on **27 Nov 2026** (`src
 
 Built from existing Harvest parts, no kit item: the article body is the Docs editor surface (`DocEditorSurface`, Tiptap) with one blog-only picture node (`src/components/blog/blog-image-node.tsx`); the public article renders through `RichTextView` (`format="doc"`, the Docs reading styles); the search-result preview (`src/components/blog/search-preview.tsx`) is Harvest-written; the RSS feed is server only; scheduled articles appear in the existing Social Planner week and month views.
 
+### Harvest Mobile phone menu (M1, 1 Dec 2026)
+
+Founder approval 1 Dec 2026 of rows 1 to 8 in `docs/plans/harvest-mobile-kit-item-list.md` (rows 1 to 6 used here; rows 7 and 8, search and the profile menu, are premium and wait until premium items can be fetched in agent sessions). Layout from the founder's prototype `bumbmatei-sys/harvest-mobile` at `b0e3015`; no prototype code is used. Free kit items were read from `https://shadcnuikit.com/r/<name>.json` on 1 Dec 2026 into a scratch directory; none of their demo code is kept beyond the class patterns named below. The menu is built inside the shared `AppShell` from the typed menu registry (`resolvePhoneNavigation` in `src/lib/navigation.ts`), so permissions, audiences and feature switches are the sidebar's own.
+
+| Registry item | Free/premium | Retrieved | Installed | Approved (founder) | Files | Local changes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tabs7` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/section-pills.tsx` | Rounded pill links for the open tab's sections (primary fill on the current one), 44px, phones only. |
+| `scroll-shadow11` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/page-pills.tsx` | Sideways chip row of the section's pages; edges fade only where more can scroll; current chip scrolled into view. |
+| `toggle6` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/tab-bar.tsx` | Bottom tabs as links with the accent fill on the open tab; hold, right-click or Arrow Up opens the tab's sections in the existing `DropdownMenu` (the listed alternative to `context-menu1`; no new primitive). |
+| `button-group15` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/create-button.tsx` | Round 44px outline Plus button, labelled, no tooltip. |
+| `sheet6` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/create-menu.tsx` | Bottom sheet with a two-column grid of create pages the viewer can see. |
+
+Off in production unless `HARVEST_PHONE_MENU=enabled`; elsewhere a preview for a browser with the `harvest-phone-menu=on` cookie (`src/server/phone-menu.ts`). Desktop (from 1024px) is unchanged.

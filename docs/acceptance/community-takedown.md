@@ -5,7 +5,7 @@ takedown: a report button, staff admins hide and restore, in-app badge, reversib
 "Reports and Harvest staff takedown") and the Harvest staff role (`docs/acceptance/platform-staff-discover.md`). It is separate from the community's own
 moderation (C12a/C12b): reports to Harvest never reach the hosts' queue, and hosts cannot lift a Harvest takedown.
 
-Migration `0172_community_takedown` (re-chained after main's `0171_backend_followups` on 3 Dec, before that after `0170_church_network_names`, `0169_ai_conversation_storage` and `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
+Migration `0173_community_takedown` (re-chained after main's `0172_creator_pages` on 3 Dec, before that after `0171_backend_followups`, `0170_church_network_names`, `0169_ai_conversation_storage` and `0168_catalog_followups`; first written as 0137 against main at 0136). Nothing here approves a merge, deployment, production migration or HC-02 gate.
 
 ## Delivered
 - **Tables** (FORCE RLS, no app or worker grant; one owner policy keyed on `app.community_takedown`):
@@ -83,6 +83,9 @@ Migration `0172_community_takedown` (re-chained after main's `0171_backend_follo
 - **Re-chained on main at 0170, then 0171 (3 Dec).** Main merged `0170_church_network_names` and then `0171_backend_followups`, so the takedown
   migration is now `0172_community_takedown`. 0171 adds `catalog_shelf_prices`, which reads communities only through `community_can_read`
   (closed for a paused community), and changes retention helpers outside communities.
+- **Creator pages (0172, 3 Dec).** Main merged `0172_creator_pages`, so the takedown is now `0173_community_takedown`. The creator and author pages
+  and "More from this creator" list what Discover lists through one helper, `creator_visible_listings`; it is patched like Discover search, so a
+  paused community is left off a ministry's creator page and comes back on restore (tested).
   That migration also patches `blog_scope_clear`, `account_self_reset` and `community_definer_reset` on their live definitions (adding its stats
   flag); the takedown anchors still match exactly once after it, checked on a local database that applies and replays every migration.
 - **Reads added after the first version (reviewer).** Discover recommendations (`discover_recommend`, 0153) and the Connect landing community card

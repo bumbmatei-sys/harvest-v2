@@ -169,13 +169,18 @@ BEGIN
     (20, 'public.community_notify_reply(uuid,uuid,uuid,uuid,text)', $a$AND id = p_post_id AND removed_at IS NULL AND held_at IS NULL;
   IF NOT FOUND THEN RETURN; END IF;$a$,
       $a$AND id = p_post_id AND removed_at IS NULL AND held_at IS NULL;
-  IF NOT FOUND OR public.community_harvest_hidden(p_post_id) OR public.community_harvest_hidden(p_comment_id) THEN RETURN; END IF;$a$)
+  IF NOT FOUND OR public.community_harvest_hidden(p_post_id) OR public.community_harvest_hidden(p_comment_id) THEN RETURN; END IF;$a$),
+    -- Creator and author pages and "More from this creator" (0172) list what Discover lists through one helper: a paused community is left out.
+    (21, 'public.creator_visible_listings(uuid)',
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$,
+      $a$AND (d.resource_type = 'community' OR (c.owner_opt_in AND public.catalog_discover_current(d.tenant_id, d.resource_id, d.resource_type, d.slug)))$a$
+        || E'\n    AND (d.resource_type <> ''community'' OR NOT public.community_harvest_hidden(d.resource_id))')
   ) AS p(n, signature, anchor, replacement) ORDER BY n
   LOOP
     def := pg_catalog.pg_get_functiondef(patch.signature::regprocedure);
     updated := pg_catalog.replace(def, patch.anchor, patch.replacement);
     IF pg_catalog.length(updated) - pg_catalog.length(def) <> pg_catalog.length(patch.replacement) - pg_catalog.length(patch.anchor) THEN
-      RAISE EXCEPTION '0172: expected one takedown anchor in %', patch.signature;
+      RAISE EXCEPTION '0173: expected one takedown anchor in %', patch.signature;
     END IF;
     EXECUTE updated;
   END LOOP;
@@ -529,7 +534,7 @@ GRANT EXECUTE ON FUNCTION public.community_harvest_delete_own(text, text, uuid) 
 DO $$ DECLARE def text; patched text; BEGIN
   def := pg_get_functiondef('public.community_chat_role(uuid,uuid,text)'::regprocedure);
   patched := regexp_replace(def, '\mBEGIN\M', E'BEGIN\n IF public.community_harvest_hidden(p_community) THEN RETURN NULL; END IF;');
-  IF patched = def OR position('p_community uuid' in def) = 0 THEN RAISE EXCEPTION '0172: community_chat_role has an unexpected shape'; END IF;
+  IF patched = def OR position('p_community uuid' in def) = 0 THEN RAISE EXCEPTION '0173: community_chat_role has an unexpected shape'; END IF;
   EXECUTE patched;
 END $$;--> statement-breakpoint
 -- Reviewer (#324): owner-role readers bypass the application's row policies, so the email digest leaves out the titles of posts Harvest hid, and link
@@ -538,21 +543,21 @@ DO $$ DECLARE def text; patched text; fn regprocedure; n integer := 0; BEGIN
   def := pg_get_functiondef('public.community_email_claim(integer)'::regprocedure);
   patched := replace(def, 'CASE WHEN p.removed_at IS NULL AND p.held_at IS NULL THEN p.title END',
     'CASE WHEN p.removed_at IS NULL AND p.held_at IS NULL AND NOT public.community_harvest_hidden(p.id) THEN p.title END');
-  IF (length(patched) - length(def)) <> 2 * length(' AND NOT public.community_harvest_hidden(p.id)') THEN RAISE EXCEPTION '0172: community_email_claim has an unexpected shape'; END IF;
+  IF (length(patched) - length(def)) <> 2 * length(' AND NOT public.community_harvest_hidden(p.id)') THEN RAISE EXCEPTION '0173: community_email_claim has an unexpected shape'; END IF;
   EXECUTE patched;
   FOR fn IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'bio_public_page_scoped' LOOP
     def := pg_get_functiondef(fn);
     patched := replace(def, $s$c.status = 'published' AND c.visibility <> 'hidden'$s$, $s$c.status = 'published' AND c.visibility <> 'hidden' AND NOT public.community_harvest_hidden(c.id)$s$);
-    IF patched = def THEN RAISE EXCEPTION '0172: bio_public_page_scoped has an unexpected shape'; END IF;
+    IF patched = def THEN RAISE EXCEPTION '0173: bio_public_page_scoped has an unexpected shape'; END IF;
     EXECUTE patched; n := n + 1;
   END LOOP;
-  IF n = 0 THEN RAISE EXCEPTION '0172: bio_public_page_scoped not found'; END IF;
+  IF n = 0 THEN RAISE EXCEPTION '0173: bio_public_page_scoped not found'; END IF;
 END $$;
 --> statement-breakpoint
 -- The blog definers' entry reset (0135) blanks this migration's flag too. Patched on the live definition; it must apply exactly once.
 DO $$ DECLARE def text; patched text; BEGIN
   def := pg_get_functiondef('public.blog_scope_clear()'::regprocedure);
   patched := replace(def, $s$'app.community_purge',$s$, $s$'app.community_purge','app.community_takedown',$s$);
-  IF (length(patched) - length(def)) <> length($s$'app.community_takedown',$s$) THEN RAISE EXCEPTION '0172: blog_scope_clear has an unexpected shape'; END IF;
+  IF (length(patched) - length(def)) <> length($s$'app.community_takedown',$s$) THEN RAISE EXCEPTION '0173: blog_scope_clear has an unexpected shape'; END IF;
   EXECUTE patched;
 END $$;

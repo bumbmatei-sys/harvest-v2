@@ -12,6 +12,7 @@ import { enterCommunity, getPublicCommunity, listDiscover } from "../../src/serv
 import { deleteComment, deletePost, forumContext, getPost, listPosts, moderate, saveComment, savePost, toggleLike } from "../../src/server/community-forum";
 import { decideHeld, reportContent } from "../../src/server/community-moderation";
 import { listNotifications, unreadCount } from "../../src/server/community-notifications";
+import { publicCreatorPage } from "../../src/server/creator-page";
 import { deleteChatMessage, saveChatChannel } from "../../src/server/community-chat";
 import { dmChangeMessage, dmStart } from "../../src/server/community-dm";
 import { randomUUID } from "node:crypto";
@@ -29,7 +30,7 @@ import { getLanding, resolvePublishedLanding, writeLanding } from "../../src/ser
 import { readCommunityPoints, writeCommunityPoints } from "../../src/server/community-points";
 import type { LandingDefinition } from "../../src/lib/connect-landing";
 
-// Harvest staff takedown for communities, posts and replies (0172): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
+// Harvest staff takedown for communities, posts and replies (0173): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
 // restore, audit and ministry isolation. The migrations run as a non-bypass owner, so every owner policy is exercised as in production.
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let a: string, b: string, clubA: string, clubB: string, generalA: string, generalB: string;
@@ -459,6 +460,18 @@ describe("reads added after this pull request was written (Discover recommendati
     await f.admin.query("update community_memberships set role = 'moderator' where user_id = 't-host' and community_id = $1", [club]);
     general = (await listCategories(f.db, "t-owner", a, club))[0].id;
     expect((await visitorReport(slug, { reason: "other" }, "203.0.113.200")).status).toBe(200);
+  });
+
+  it("leaves a paused community off the ministry's creator page, and brings it back on restore", async () => {
+    const listed = async () => (await publicCreatorPage(f.db, a, { type: "community" })).items.map((i) => i.slug);
+    const before = await listed();
+    expect(before).toContain(slug);
+    await pauseLater(true);
+    try {
+      // Only the paused community leaves the page; the ministry's other listed communities stay.
+      expect(await listed()).toEqual(before.filter((s) => s !== slug));
+    } finally { await pauseLater(false); }
+    expect(await listed()).toEqual(before);
   });
 
   it("leaves a paused community out of Discover recommendations and off a Connect landing page, and brings it back on restore", async () => {

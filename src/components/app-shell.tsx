@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, LogOut, Settings } from "lucide-react";
-import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
+import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
+import { PhoneDock, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -29,6 +30,7 @@ import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-sw
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { useSettings } from "@/components/settings/settings-context";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
+import { cn } from "@/lib/utils";
 import type { ShellSettings } from "@/lib/settings-sections";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 
@@ -171,12 +173,14 @@ function ModeNavigation({ selected, workspace, pathname, features, announce }: {
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "harvest", defaultOpen = true, features = [], header, modeSwitcher = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "harvest", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
   /** Shell slice 2 flag: three-mode switcher and per-mode sidebar. Off renders the single sidebar exactly as before. */
   modeSwitcher?: boolean;
+  /** Harvest Mobile M1 flag: the phone menu (bottom tabs, section and page pills, create button) below lg. Off keeps today's phone layout. */
+  phoneMenu?: boolean;
   children: React.ReactNode; workspaces: Workspace[]; selected?: string; email: string;
   /** The person's display name; the account row falls back to the part of the email before the @ when it is blank. */
   name?: string; brandTheme?: BrandTheme; defaultOpen?: boolean;
@@ -195,6 +199,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
   const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/workspaces";
   const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
+  const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
+  const dock = phone?.dock ? phone : null;
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -253,16 +259,18 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <NotificationsMenu tenantId={workspace.tenantId} />}
         </div>}
       </header>
+      {dock?.tab && <PhoneSectionPills tab={dock.tab} />}
       <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
-        <div data-shell-content className="w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div data-shell-content className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
           {children}
         </div>
       </main>
     </SidebarInset>
+    {dock && <PhoneDock nav={dock} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
