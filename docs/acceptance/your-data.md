@@ -53,6 +53,7 @@ The database coverage guard requires a decision for every user-ID column and dir
 | Audit logs | Kept (append-only), plus one `account.delete` row with the reference |
 | Newsletter hard-bounce and complaint blocks; ministry contact and newsletter records | Kept (they belong to each ministry; `docs/runbooks/connect-rights-requests.md`) |
 | Records the person created as ministry staff (CRM notes, documents, campaigns and similar) | Kept, still pointing at the tombstone; screens show the generic former-member label where they already had one |
+| `recordedBy` in staff-recorded consent evidence (`campaign_response_consents.assisted_evidence`) | Kept as the ministry's accountability record, still pointing at the tombstone (founder, 3 Dec 2026). It sits inside a JSON value, not a user-ID column, so the database coverage guard does not list it |
 
 ### Former member on leaving a community
 `public.community_leave` now detaches the author from that community's posts, replies and channel messages. DMs keep their author; `community_dm_visible` returns the other person's name only while they are an active member, so the DM list and header show "Former member". Rejoining does not restore authorship.
