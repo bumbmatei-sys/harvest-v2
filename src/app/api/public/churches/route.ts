@@ -1,9 +1,10 @@
 import { getDb } from "@/db/client";
-import { searchChurchDirectory } from "@/server/church-directory";
+import { churchDirectoryListingEnabled, searchChurchDirectory } from "@/server/church-directory";
 import { errorResponse } from "@/server/http";
 import { throttlePublicRead } from "@/server/public-read-limit";
 
 export async function GET(request: Request) {
+  if (!churchDirectoryListingEnabled()) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   try {
     const limited = await throttlePublicRead(request, "church-directory");
     if (limited) return limited;
