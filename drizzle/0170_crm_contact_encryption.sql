@@ -32,8 +32,18 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Every fingerprint of one input under every configured key version, current first ("<version>:<hex>").
+-- pgcrypto's hmac is bound by its extension schema (as 0073 does), without widening the function search path.
+DO $migration$
+DECLARE crypto_schema name;
+BEGIN
+  SELECT n.nspname INTO crypto_schema FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+    WHERE e.extname = 'pgcrypto';
+  IF crypto_schema IS NULL OR pg_catalog.to_regprocedure(pg_catalog.format('%I.hmac(bytea,bytea,text)', crypto_schema)) IS NULL THEN
+    RAISE EXCEPTION '0170 requires pgcrypto hmac(bytea,bytea,text)';
+  END IF;
+  EXECUTE pg_catalog.format($definition$
 CREATE FUNCTION public.crm_identifier_hashes(p_tenant uuid, p_kind text, p_use text, p_input text) RETURNS text[]
-LANGUAGE plpgsql STABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE STRICT SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE keys jsonb; result text[];
 BEGIN
   keys := nullif(pg_catalog.current_setting('app.crm_lookup_keys', true), '')::jsonb -> p_use;
@@ -42,12 +52,14 @@ BEGIN
       SELECT FROM pg_catalog.jsonb_array_elements(keys) e(entry)
       WHERE pg_catalog.jsonb_typeof(entry) <> 'array' OR coalesce(entry->>0, '') !~ '^v[1-9]$' OR coalesce(entry->>1, '') !~ '^[a-f0-9]{64}$')
     THEN RAISE insufficient_privilege; END IF;
-  SELECT pg_catalog.array_agg((entry->>0) || ':' || pg_catalog.encode(public.hmac(
-      pg_catalog.convert_to(p_tenant::text || ':' || p_kind || ':' || p_input, 'UTF8'), pg_catalog.decode(entry->>1, 'hex'), 'sha256'), 'hex')
+  SELECT pg_catalog.array_agg((entry->>0) || ':' || pg_catalog.encode(%I.hmac(
+      pg_catalog.convert_to(p_tenant::text || ':' || p_kind || ':' || p_input, 'UTF8'), pg_catalog.decode(entry->>1, 'hex'), 'sha256'::text), 'hex')
     ORDER BY position) INTO result
     FROM pg_catalog.jsonb_array_elements(keys) WITH ORDINALITY e(entry, position);
   RETURN result;
-END $$;
+END $fn$;
+  $definition$, crypto_schema);
+END $migration$;
 
 -- Exact-match fingerprints for a raw value (normalized here). NULL in, NULL out, so "= ANY(...)" stays false.
 CREATE FUNCTION public.crm_identifier_lookup(p_tenant uuid, p_kind text, p_value text) RETURNS text[]
@@ -181,11 +193,7 @@ END $$;
 --> statement-breakpoint
 -- Decrypt audit rows that the database writes when it releases ciphertext to a worker carry no user.
 ALTER TABLE public.audit_logs DROP CONSTRAINT audit_system_actor;
-ALTER TABLE public.audit_logs ADD CONSTRAINT audit_system_actor CHECK (actor_id IS NOT NULL OR action IN (
-  'followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire',
-  'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated',
-  'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit',
-  'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt'));
+ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_system_actor" CHECK ("audit_logs"."actor_id" is not null or "audit_logs"."action" in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt'));
 
 -- A preference link keeps the suppression fingerprint of the address it was issued for, so one-click unsubscribe
 -- can record the suppression without the plain address. The proof binds the identifier row, which a changed address replaces.
@@ -218,42 +226,50 @@ SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
 SELECT pg_temp.crm_patch('public.merge_contacts_before_nl02(uuid,uuid,uuid)'::regprocedure, ARRAY[
   'FROM public.contact_identifiers i', 'FROM public.crm_opened_identifiers(p_tenant, p_source) i', '2']);
 SELECT pg_temp.crm_patch('public.ads_lead_convert(uuid)'::regprocedure, ARRAY[
-  '((i.kind = ''email'' AND i.normalized_value = em) OR (i.kind = ''phone'' AND i.normalized_value = ph))', '((i.kind = ''email'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(t, ''email'', em))) OR (i.kind = ''phone'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(t, ''phone'', ph))))', '1',
+  '((i.kind = ''email'' AND i.normalized_value = em) OR (i.kind = ''phone'' AND i.normalized_value = ph))', '((i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''email'', em))::text[])) OR (i.kind = ''phone'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(t, ''phone'', ph))::text[])))', '1',
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)
       SELECT t, person, kind, value, value FROM (VALUES (''email'', em), (''phone'', ph)) i(kind, value) WHERE value IS NOT NULL;', 'PERFORM public.crm_identifier_insert(t, person, kind, value) FROM (VALUES (''email'', em), (''phone'', ph)) i(kind, value) WHERE value IS NOT NULL;', '1']);
+-- Every exact-match fingerprint of an import row's email, phone and handle. It does not read the identifier row, so the
+-- row lookups below evaluate it once and use the (tenant, kind, lookup_hash) index; a fingerprint covers its own kind.
+CREATE FUNCTION public.crm_import_row_lookup(p_tenant uuid, p_values jsonb) RETURNS text[]
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(pg_catalog.array_agg(hash), '{}'::text[]) FROM (VALUES ('email'), ('phone'), ('social')) k(kind)
+    CROSS JOIN LATERAL pg_catalog.unnest(public.crm_identifier_lookup(p_tenant, k.kind, nullif(p_values->>k.kind, ''))) hash
+$$;
+REVOKE ALL ON FUNCTION public.crm_import_row_lookup(uuid, jsonb) FROM PUBLIC;
 SELECT pg_temp.crm_patch('public.apply_person_import_row(uuid,uuid,integer,uuid)'::regprocedure, ARRAY[
-  'id.normalized_value=CASE WHEN id.kind=''social'' THEN lower(ltrim(coalesce(values_map->>''social'',''''),''@'')) ELSE coalesce(values_map->>id.kind,'''') END', 'id.lookup_hash=ANY(public.crm_identifier_lookup(p_tenant,id.kind,coalesce(values_map->>id.kind,'''')))', '3',
+  'id.normalized_value=CASE WHEN id.kind=''social'' THEN lower(ltrim(coalesce(values_map->>''social'',''''),''@'')) ELSE coalesce(values_map->>id.kind,'''') END', 'id.kind=ANY(''{email,phone,social}''::text[]) AND id.lookup_hash=ANY((SELECT public.crm_import_row_lookup(p_tenant,values_map))::text[])', '3',
   ' val:=coalesce(values_map->>k,''''); norm:=CASE WHEN k=''social'' THEN lower(ltrim(val,''@'')) ELSE val END;
 ', ' val:=coalesce(values_map->>k,'''');
 ', '1',
   'INSERT INTO public.contact_identifiers(tenant_id,contact_id,kind,value,normalized_value) VALUES(p_tenant,candidate,k,val,norm);', 'PERFORM public.crm_identifier_insert(p_tenant,candidate,k,val);', '1']);
 SELECT pg_temp.crm_patch('public.bio_submit_message_scoped(text,uuid,timestamp with time zone,text,text,text,text,text)'::regprocedure, ARRAY[
-  'i.kind = ''email'' AND i.normalized_value = address_email)', 'i.kind = ''email'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(tenant, ''email'', address_email)))', '1',
+  'i.kind = ''email'' AND i.normalized_value = address_email)', 'i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(tenant, ''email'', address_email))::text[]))', '1',
   'INSERT INTO public.contact_identifiers (tenant_id, contact_id, kind, value, normalized_value) VALUES (tenant, person, ''email'', address_email, address_email);', 'PERFORM public.crm_identifier_insert(tenant, person, ''email'', address_email);', '1']);
 SELECT pg_temp.crm_patch('public.connect_associate_verified(uuid,uuid,text,text,text)'::regprocedure, ARRAY[
-  'identifier.kind=''email'' AND identifier.normalized_value=lower(u.email)', 'identifier.kind=''email'' AND identifier.lookup_hash=ANY(public.crm_identifier_lookup(p_tenant,''email'',u.email))', '1',
+  'identifier.kind=''email'' AND identifier.normalized_value=lower(u.email)', 'identifier.kind=''email'' AND identifier.lookup_hash=ANY((SELECT public.crm_identifier_lookup(p_tenant,''email'',u.email))::text[])', '1',
   'INSERT INTO public.contact_identifiers(tenant_id,contact_id,kind,value,normalized_value) VALUES(p_tenant,person,''email'',u.email,lower(u.email));', 'PERFORM public.crm_identifier_insert(p_tenant,person,''email'',u.email);', '1',
-  'kind=''email'' AND normalized_value=lower(u.email)', 'kind=''email'' AND lookup_hash=ANY(public.crm_identifier_lookup(p_tenant,''email'',u.email))', '1']);
+  'kind=''email'' AND normalized_value=lower(u.email)', 'kind=''email'' AND lookup_hash=ANY((SELECT public.crm_identifier_lookup(p_tenant,''email'',u.email))::text[])', '1']);
 SELECT pg_temp.crm_patch('public.crm_form_submit_scoped(text,uuid,uuid,timestamp with time zone,jsonb,text,uuid,text,text)'::regprocedure, ARRAY[
-  '((i.kind = ''email'' AND i.normalized_value = address_email) OR (i.kind = ''phone'' AND i.normalized_value = phone))', '((i.kind = ''email'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(tenant, ''email'', address_email))) OR (i.kind = ''phone'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(tenant, ''phone'', phone))))', '2',
+  '((i.kind = ''email'' AND i.normalized_value = address_email) OR (i.kind = ''phone'' AND i.normalized_value = phone))', '((i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(tenant, ''email'', address_email))::text[])) OR (i.kind = ''phone'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(tenant, ''phone'', phone))::text[])))', '2',
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)
       SELECT tenant, person, kind, value, value FROM (VALUES (''email'',address_email), (''phone'',phone)) i(kind,value) WHERE value IS NOT NULL;', 'PERFORM public.crm_identifier_insert(tenant, person, kind, value) FROM (VALUES (''email'',address_email), (''phone'',phone)) i(kind,value) WHERE value IS NOT NULL;', '1',
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)
         VALUES (tenant, person, ''social'', social, lower(ltrim(social, ''@''))) ON CONFLICT DO NOTHING;', 'PERFORM public.crm_identifier_insert(tenant, person, ''social'', social, true);', '1']);
 SELECT pg_temp.crm_patch('public.newsletter_form_signup_start(text,uuid,uuid,text,text,text,text,text,text)'::regprocedure, ARRAY[
-  'i.kind = ''email'' AND i.normalized_value = p_email', 'i.kind = ''email'' AND i.lookup_hash = ANY(public.crm_identifier_lookup(address.tenant_id, ''email'', p_email))', '1']);
+  'i.kind = ''email'' AND i.normalized_value = p_email', 'i.kind = ''email'' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(address.tenant_id, ''email'', p_email))::text[])', '1']);
 SELECT pg_temp.crm_patch('public.nl02_start_signup(uuid,text,text,text)'::regprocedure, ARRAY[
-  'i.kind=''email'' AND i.normalized_value=p_email', 'i.kind=''email'' AND i.lookup_hash=ANY(public.crm_identifier_lookup(form.tenant_id,''email'',p_email))', '1']);
+  'i.kind=''email'' AND i.normalized_value=p_email', 'i.kind=''email'' AND i.lookup_hash=ANY((SELECT public.crm_identifier_lookup(form.tenant_id,''email'',p_email))::text[])', '1']);
 SELECT pg_temp.crm_patch('public.nl02_accept_signup(text,text)'::regprocedure, ARRAY[
-  'WHERE tenant_id=form.tenant_id AND kind=''email'' AND normalized_value=p_email', 'WHERE tenant_id=form.tenant_id AND kind=''email'' AND lookup_hash=ANY(public.crm_identifier_lookup(form.tenant_id,''email'',p_email))', '2',
+  'WHERE tenant_id=form.tenant_id AND kind=''email'' AND normalized_value=p_email', 'WHERE tenant_id=form.tenant_id AND kind=''email'' AND lookup_hash=ANY((SELECT public.crm_identifier_lookup(form.tenant_id,''email'',p_email))::text[])', '2',
   'INSERT INTO public.contact_identifiers(tenant_id,contact_id,kind,value,normalized_value)
         VALUES(form.tenant_id,contact,''email'',p_email,p_email);', 'PERFORM public.crm_identifier_insert(form.tenant_id,contact,''email'',p_email);', '1',
-  'WHERE tenant_id=form.tenant_id AND contact_id=contact AND kind=''email'' AND normalized_value=p_email', 'WHERE tenant_id=form.tenant_id AND contact_id=contact AND kind=''email'' AND lookup_hash=ANY(public.crm_identifier_lookup(form.tenant_id,''email'',p_email))', '1']);
+  'WHERE tenant_id=form.tenant_id AND contact_id=contact AND kind=''email'' AND normalized_value=p_email', 'WHERE tenant_id=form.tenant_id AND contact_id=contact AND kind=''email'' AND lookup_hash=ANY((SELECT public.crm_identifier_lookup(form.tenant_id,''email'',p_email))::text[])', '1']);
 SELECT pg_temp.crm_patch('public.nl02_accept_form_signup(text,text)'::regprocedure, ARRAY[
-  'WHERE tenant_id = pending.tenant_id AND kind = ''email'' AND normalized_value = p_email', 'WHERE tenant_id = pending.tenant_id AND kind = ''email'' AND lookup_hash = ANY(public.crm_identifier_lookup(pending.tenant_id, ''email'', p_email))', '2',
+  'WHERE tenant_id = pending.tenant_id AND kind = ''email'' AND normalized_value = p_email', 'WHERE tenant_id = pending.tenant_id AND kind = ''email'' AND lookup_hash = ANY((SELECT public.crm_identifier_lookup(pending.tenant_id, ''email'', p_email))::text[])', '2',
   'INSERT INTO public.contact_identifiers(tenant_id, contact_id, kind, value, normalized_value)
         VALUES (pending.tenant_id, contact, ''email'', p_email, p_email);', 'PERFORM public.crm_identifier_insert(pending.tenant_id, contact, ''email'', p_email);', '1',
-  'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND normalized_value = p_email', 'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND lookup_hash = ANY(public.crm_identifier_lookup(pending.tenant_id, ''email'', p_email))', '1']);
+  'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND normalized_value = p_email', 'WHERE tenant_id = pending.tenant_id AND contact_id = contact AND kind = ''email'' AND lookup_hash = ANY((SELECT public.crm_identifier_lookup(pending.tenant_id, ''email'', p_email))::text[])', '1']);
 SELECT pg_temp.crm_patch('public.newsletter_delivery_authorize(uuid,uuid,uuid,text)'::regprocedure, ARRAY[
   '    SELECT i.id,i.normalized_value INTO address FROM public.contact_identifiers i
       WHERE i.tenant_id=p_tenant AND i.contact_id=contact.id AND i.kind=''email'' FOR SHARE;', '    PERFORM 1 FROM public.contact_identifiers i
@@ -300,6 +316,12 @@ SELECT pg_temp.crm_patch('public.newsletter_current_eligibility(uuid,uuid,date,d
         AND sp.scope IN (''00000000-0000-0000-0000-000000000000'',d.list_id) AND sp.key_version=d.attempted_key_version AND sp.address_hash=d.attempted_address_hash)', '1']);
 SELECT pg_temp.crm_patch('public.connect_invitation_reserve_scoped(uuid)'::regprocedure, ARRAY[
   '''attempt'',i.attempts+1);', '''attempt'',i.attempts+1,''responseId'',i.response_id);', '1']);
+-- Owner-role policies above read app.crm_maintenance and app.crm_release: every definer that clears scope flags clears them too.
+-- Both resets list every such flag (0153 pattern); account_self_reset keeps app.user_id by design.
+SELECT pg_temp.crm_patch('public.blog_scope_clear()'::regprocedure, ARRAY[
+  '''app.connect_invite_worker'',', '''app.connect_invite_worker'',''app.crm_maintenance'',''app.crm_release'',', '1']);
+SELECT pg_temp.crm_patch('public.account_self_reset()'::regprocedure, ARRAY[
+  '''app.connect_invite_worker'',', '''app.connect_invite_worker'',''app.crm_maintenance'',''app.crm_release'',', '1']);
 SELECT pg_temp.crm_patch('public.connect_invitation_reserve(uuid)'::regprocedure, ARRAY[
   'PERFORM public.connect_audit_contact_open((answer->>''tenant'')::uuid, (answer->>''id'')::uuid,', 'PERFORM public.connect_audit_contact_open((answer->>''tenant'')::uuid, (answer->>''responseId'')::uuid,', '1',
   '  RETURN answer;', '  RETURN answer - ''responseId'';', '1']);

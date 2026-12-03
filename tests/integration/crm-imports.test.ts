@@ -442,6 +442,8 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query(`grant usage on schema public to ${role}`);
       await fixture.admin.query(`grant select, insert, update, delete on ${tables.join(", ")} to ${role}`);
       await fixture.admin.query(`grant execute on function public.erase_contact(uuid, uuid) to ${role}`);
+      // Erasure and merge read the source's opened identifiers (migration 0170); on Neon the same owner owns this helper.
+      await fixture.admin.query(`grant execute on function public.crm_opened_identifiers(uuid, uuid, text) to ${role}`);
       await fixture.admin.query(`grant execute on function public.access_role(uuid,text,text,text) to ${role}`);
       await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
       await fixture.admin.query(`grant execute on function public.newsletter_capability(text,text) to ${role}`);

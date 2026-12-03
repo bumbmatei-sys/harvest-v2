@@ -1,7 +1,7 @@
 import { message } from "../i18n/messages";
-import { and, asc, count, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { companies, contactCompanyLinks, contactIdentifiers, contacts } from "../db/schema";
+import { companies, contactCompanyLinks, contacts } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { CRM_PAGE_SIZE, DUPLICATE_MIN_LENGTH, companyInput, companyPatch, type CompanyInput, type CompanyPatch } from "../lib/crm-input";
 import { paramsToState, type RawParams } from "../lib/crm-fields";

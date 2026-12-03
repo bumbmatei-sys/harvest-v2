@@ -19,15 +19,29 @@ Delivered in two PRs. This record approves nothing and activates nothing: produc
 | 1.8b | A sealed envelope always passes the opener's schema (control characters, binding format refused at sealing) | [x] | same |
 | 1.9 | Key hand-off only: the database can be given derived fingerprint keys (never a root or encryption key) as a transaction-local setting; the SQL consumer comes in part 2 | [x] | same |
 
-## Part 2: cut-over (separate PR)
+## Part 2: cut-over (migration 0170)
 
-Every reader and writer of `contact_identifiers`, including the database functions, uses envelopes and lookup hashes; the plain-text columns are removed. Tracked in that PR's section of this record.
+| # | Requirement | Done | Evidence |
+| --- | --- | --- | --- |
+| 2.1 | `contact_identifiers` keeps only `value_envelope`, `lookup_hash` and `search_hash`; `value` and `normalized_value` are dropped. The row id has no default (the app chooses it, so the envelope can be bound to it) | [x] | `drizzle/0170_crm_contact_encryption.sql`; `crm-contact-encryption.test.ts` "stores no readable email…" |
+| 2.2 | The database checks each envelope's binding (`crm-identifier:<row id>:<kind>`) and refuses changes to ministry, id and kind | [x] | constraint `identifier_envelope`, trigger `crm_identifier_immutable` |
+| 2.3 | One person per address in a ministry, across key versions (unique fingerprint index plus a locked cross-version check in `crm_identifier_insert`) | [x] | "keeps one person per address…" |
+| 2.4 | Search: full address in any case, phone in any format, email domain, last four phone digits; names as before. Fingerprints are computed in the app, so search hands no key to the database | [x] | `src/server/crm-identifiers.ts` `identifierSearch`; "finds a person…" |
+| 2.5 | Seventeen database functions that matched, inserted or read identifiers now match by fingerprint (`crm_identifier_lookup`), insert only an envelope the app sealed for that exact value (`app.crm_sealed`, `crm_identifier_insert`) and read values only from `app.crm_opened`, verified against the stored fingerprint (`crm_opened_identifiers`) | [x] | patch list in the migration; newsletter, forms, link in bio, Connect, ads, import, merge and erasure suites |
+| 2.6 | Signed-in reads (CRM list and profile, Organizations, export, merge preview, erasure, newsletter audience and preference link, ad audiences and conversions) open values only through the audited opener; ad paths send one-way hashes after the transaction and its audit row commit | [x] | `readIdentifiers`, `installOpenedIdentifiers` |
+| 2.7 | Worker sends (newsletter campaigns and automations) get the one address they need from `newsletter_delivery_address` / `newsletter_automation_address`, which commit an actorless counts-only audit row before releasing ciphertext | [x] | `releaseWorkerEmail`; newsletter sending suites |
+| 2.8 | One-click unsubscribe needs no address: the preference link stores the suppression fingerprint when it is issued and proves the identifier row, not the address | [x] | `newsletter_preference_tokens.suppression_hash`; NL-02 suite |
+| 2.9 | Existing plain rows are moved to an owner-only quarantine table at migration and sealed by `npm run crm:identifiers -- seal`; key rotation by `... rotate`, which refuses to report done while an older version remains | [x] | "sealing existing rows and rotating keys" |
+| 2.10 | JS and SQL normalization and fingerprints agree | [x] | "normalizes and fingerprints exactly like the database" |
+| 2.11 | Codex v22 finding 2: the invitation dispatch audit names the response whose contact was opened | [x] | `hc07-invitations.test.ts` |
+
+Known limits: CSV import rows (`crm_import_rows`) keep the uploaded cells until the import's own retention removes them; erasure still scrubs them. A ciphertext's length reveals roughly the value's length.
 
 ## Part 2 requirements carried from the part 1 review
 
 - The database refuses changes to a `contact_identifiers` row's ministry, id and kind (the envelope binds the row, not the ministry).
 - Install `app.crm_lookup_keys` only in the transactions that need it.
-- Paths with no signed-in person, or that send values out (newsletter delivery, ads uploads, key rotation), get ciphertext from a database function that commits the audit row before release.
+- Paths with no signed-in person, or that send values out (newsletter delivery, ads uploads, key rotation), get ciphertext from a database function that commits the audit row before release. Done in part 2: newsletter workers use release functions; ads paths open through the audited opener and send only hashes after commit; key rotation is an operator job that writes its own audit row per batch.
 
 ## Still to build before real data (Gate 5)
 

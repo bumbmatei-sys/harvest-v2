@@ -117,18 +117,36 @@ async function rootKey(config: FamilyConfig, version: CrmKeyVersion) {
   return crypto.subtle.importKey("raw", Uint8Array.from(Buffer.from(secret, "hex")), "HKDF", false, ["deriveKey", "deriveBits"]);
 }
 const hkdf = (info: string) => ({ name: "HKDF", hash: "SHA-256", salt, info: text.encode(info) });
+// Derived keys are cached per secret and use (non-extractable CryptoKeys and fingerprint key bytes), so a batch such as a
+// 1,000-row import does not repeat the HKDF work for every value. The cache holds nothing a configured secret does not.
+const derived = new Map<string, Promise<unknown>>();
+function cached<T>(secret: string | undefined, info: string, make: () => Promise<T>): Promise<T> {
+  if (!secret) return make();
+  const key = `${secret.toLowerCase()}:${info}`;
+  let value = derived.get(key) as Promise<T> | undefined;
+  if (!value) {
+    if (derived.size > 64) derived.clear();
+    value = make();
+    value.catch(() => derived.delete(key));
+    derived.set(key, value);
+  }
+  return value;
+}
 async function wrappingKey(config: KeyConfig, version: CrmKeyVersion) {
-  return crypto.subtle.deriveKey(hkdf(`crm-identifier-wrap:${version}`), await rootKey(config.sealing, version),
-    { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]);
+  return cached(config.sealing.keys[version], `wrap:${version}`, async () => crypto.subtle.deriveKey(hkdf(`crm-identifier-wrap:${version}`), await rootKey(config.sealing, version),
+    { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"]));
 }
 /** lookup: exact match on the whole normalized value; domain and last4: the two partial-search fingerprints. */
 type Fingerprint = "lookup" | "domain" | "last4";
 /** The derived HMAC key bytes for one use and version. The root fingerprint key never leaves this module. */
 async function lookupKeyBytes(config: KeyConfig, version: CrmKeyVersion, use: Fingerprint) {
-  return new Uint8Array(await crypto.subtle.deriveBits(hkdf(`crm-identifier-${use}:${version}`), await rootKey(config.lookup, version), 256));
+  const bits = await cached(config.lookup.keys[version], `bits:${use}:${version}`, async () =>
+    new Uint8Array(await crypto.subtle.deriveBits(hkdf(`crm-identifier-${use}:${version}`), await rootKey(config.lookup, version), 256)));
+  return new Uint8Array(bits);
 }
 async function lookupKey(config: KeyConfig, version: CrmKeyVersion, use: Fingerprint) {
-  return crypto.subtle.importKey("raw", await lookupKeyBytes(config, version, use), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return cached(config.lookup.keys[version], `hmac:${use}:${version}`, async () =>
+    crypto.subtle.importKey("raw", await lookupKeyBytes(config, version, use), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]));
 }
 const dataParameters = (binding: string, iv: Uint8Array<ArrayBuffer>) =>
   ({ name: "AES-GCM", iv, additionalData: text.encode(JSON.stringify(["crm-identifier-data", binding])) });

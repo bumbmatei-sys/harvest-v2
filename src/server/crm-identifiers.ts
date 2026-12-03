@@ -27,6 +27,12 @@ const check = (kind: IdentifierKind, normalized: string) => createHash("sha256")
  * exact normalized value, so a function cannot store an envelope sealed for another value.
  */
 export async function installSealedIdentifiers(tx: Executor, values: IdentifierValues) {
+  const { lookupKeys, sealed } = await sealedIdentifierSettings(values);
+  await tx.execute(sql`select set_config('app.crm_lookup_keys', ${lookupKeys}, true), set_config('app.crm_sealed', ${sealed}, true)`);
+}
+
+/** The two transaction settings installSealedIdentifiers writes, for callers that hold a raw database client. */
+export async function sealedIdentifierSettings(values: IdentifierValues) {
   const entries = await Promise.all(identifierKinds.flatMap((kind) => {
     const raw = values[kind]?.trim();
     if (!raw) return [];
@@ -35,8 +41,7 @@ export async function installSealedIdentifiers(tx: Executor, values: IdentifierV
       return [kind, { id, check: check(kind, normalized), envelope: await sealIdentifier(raw, identifierBinding(id, kind)) }] as const;
     })()];
   }));
-  await installCrmLookupKeys(tx);
-  await tx.execute(sql`select set_config('app.crm_sealed', ${JSON.stringify(Object.fromEntries(entries))}, true)`);
+  return { lookupKeys: await sqlLookupKeys(), sealed: JSON.stringify(Object.fromEntries(entries)) };
 }
 
 /**

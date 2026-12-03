@@ -104,7 +104,11 @@ describe("contact persistence, evidence and tenant isolation", () => {
     expect((await getContact(fixture.db, "owner-a", workspace, contact.id)).effectiveConsents.find((event) => event.channel === "sms")?.status).toBe("withdrawn");
   });
   it("searches tenant-qualified identifiers and escapes wildcard text", async () => {
-    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ada@example" })).total).toBe(1);
+    // Sealed identifiers (HC-DEC5): a whole address, its domain or a phone's last four digits match; part of an address does not.
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ADA@example.test" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "@example.test" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "6789" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ada@example" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { q: "%" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { q: "Synthetic Ada B" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { page: 2 })).rows).toEqual([]);

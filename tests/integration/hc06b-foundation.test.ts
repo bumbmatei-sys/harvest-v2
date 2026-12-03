@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { sealedIdentifierSettings } from "../../src/server/crm-identifiers";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import { randomUUID } from "node:crypto";
@@ -108,6 +109,8 @@ async function associate(invitation: { response_id: string; recipient_hash: stri
   await f.admin.query("begin");
   try {
     await f.admin.query("select set_config('app.tenant_id',$1,true),set_config('app.user_id','hc06b-owner',true),set_config('app.connect_intake_mode','synthetic',true)", [tenant]);
+    const settings = await sealedIdentifierSettings({ email: "hc06b@example.test" });
+    await f.admin.query("select set_config('app.crm_lookup_keys',$1,true),set_config('app.crm_sealed',$2,true)", [settings.lookupKeys, settings.sealed]);
     const result = await f.admin.query("select public.connect_associate_verified($1,$2,$3,'hc06b@example.test',null) as id", [tenant, invitation.response_id, recipient]);
     await f.admin.query("select set_config('app.tenant_id','',true)");
     await f.admin.query("commit");
