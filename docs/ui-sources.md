@@ -725,3 +725,19 @@ The founder approved four kit items for the native blog on **27 Nov 2026** (`src
 
 Built from existing Harvest parts, no kit item: the article body is the Docs editor surface (`DocEditorSurface`, Tiptap) with one blog-only picture node (`src/components/blog/blog-image-node.tsx`); the public article renders through `RichTextView` (`format="doc"`, the Docs reading styles); the search-result preview (`src/components/blog/search-preview.tsx`) is Harvest-written; the RSS feed is server only; scheduled articles appear in the existing Social Planner week and month views.
 
+
+### Harvest Mobile M7: phone social composer (approved 3 Dec 2026)
+
+The founder approved the M7 kit list (rows 1 to 24 of `docs/plans/harvest-mobile-port-plan.md`, section 3, on the `claude/mobile-port-plan` branch, PR 394) on **3 Dec 2026** (`src/lib/ui-provenance.ts`, `kitApprovals`, "Harvest Mobile M7"). The phone composer starts from the real kit code: each item's `files[].content` was fetched from `https://shadcnuikit.com/r/<item>.json` on 3 Dec 2026 and converted; no registry JSON is committed. Identical lines by `scripts/ui-identical.sh` (Harvest file against the kit file), and how many of the kit file's own lines were kept:
+
+| Kit item (M7 row) | Harvest file | Identical lines | Kit lines kept | Why the rest differs |
+| --- | --- | --- | --- | --- |
+| `indicator1` (2) | `src/components/ui/indicator.tsx` | 356 of 367 (97%) | 356 of 365 | The primitive as shipped; token colours instead of white and black, the rolling count's previous value in state. |
+| `toggle6` (1) | `src/components/social/phone/phone-chips.tsx` | 4 of 41 (9%) | 4 of 17 | A 17-line demo; Shared, one chip per selected account (radio circle, glyph, own-text dot) and the connect circle. |
+| `dropdown-menu3` (6, 11) | `src/components/social/phone/phone-attach-menu.tsx` | 18 of 47 (38%) | 18 of 38 | Photo or video, PDF document and Files open file pickers; the menu opens above the toolbar icon. |
+| `attachment4` (7) | `src/components/social/phone/phone-media-strip.tsx` | 13 of 55 (23%) | 13 of 40 | Real files: thumbnail, upload state and progress, move, alt text, remove. |
+| `sheet6` (9) | `src/components/social/phone/phone-account-sheet.tsx` | 17 of 70 (24%) | 17 of 43 | Post type toggle, account check rows with reasons, connect row and Done instead of the demo grid. |
+| `date-picker-example1` (10) | `src/components/social/phone/phone-schedule-sheet.tsx` | 7 of 120 (5%) | 7 of 11 | An 11-line demo; the sheet around it is the prototype's Schedule post with the time, zone and schedule menu. |
+| `switch-card1` (8) | `src/components/social/phone/phone-post-settings.tsx` | 10 of 109 (9%) | 10 of 111 | The row card without react-hook-form or zod 3; icons, details when on, required titles and TikTok above. |
+
+Harvest-owned, no kit row: the phone frame itself (`src/components/social/phone/phone-composer.tsx`: the close button, "New post", the Schedule pill, the author line, the full-height text area, the per-platform card with its sync line, the toolbar and the status line). It composes the items above and existing Harvest components (Button, Textarea, Popover emoji picker, DestinationCard as "More for X", ComposerPreview in a bottom sheet, the desktop's ReviewDialog, ScheduleManager and drafts list); no row of the approved list covers a phone page frame or toolbar. Not used in this PR: `dashboard-dropdown7` (its listed alternative `dropdown-menu3` is used for the schedule menu), `prompt-input2` (dictation, M17) and `repeater5` (threads, M17); the other rows belong to later M7 PRs.
