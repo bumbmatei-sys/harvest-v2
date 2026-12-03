@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { deploySiteAddressVars } from "../src/lib/site-address";
 
 // CF-08 (prepared, not activated): writes the Wrangler config for the PRODUCTION Worker from cloudflare/production.json
 // (IDs and names only, no secrets), and the config for deploying the pre-built bundle. Mirrors
@@ -41,6 +42,12 @@ export function productionConfig(production: Settings, staging: Settings) {
   const from = read(production, "CF08_PRODUCTION_EMAIL_FROM", /^[^\n<>@]*<?[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}>?$/i);
   const fromHost = /@([a-z0-9.-]+)>?$/i.exec(from)?.[1]?.toLowerCase() ?? "";
   if (reservedHost.test(fromHost)) throw new Error("Set CF08_PRODUCTION_EMAIL_FROM to the verified production sender");
+  // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional. None may be a
+  // placeholder, test or staging host, and a shared cookie domain must not also cover the staging app.
+  const stagingHost = typeof staging.CF07_STAGING_ORIGIN === "string" ? URL.parse(staging.CF07_STAGING_ORIGIN)?.hostname : undefined;
+  const ipHost = (host: string) => host.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  const siteVars = deploySiteAddressVars(production, "CF08_PRODUCTION", origin, (host, kind) => reservedHost.test(host) || ipHost(host) ||
+    (stagingHost !== undefined && (stagingHost === host || (kind === "cookie" && stagingHost.endsWith(`.${host}`)))));
   return {
     name, main: "app-worker.mjs", compatibility_date: "2026-11-19",
     compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
@@ -52,6 +59,7 @@ export function productionConfig(production: Settings, staging: Settings) {
     alias: { "server-only": "./server-only.mjs" },
     vars: {
       HARVEST_ENV: "production", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: origin,
+      ...siteVars,
       APP_DATABASE_NAME: read(production, "CF08_PRODUCTION_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: from,
       NEXT_TELEMETRY_DISABLED: "1",
     },

@@ -2836,6 +2836,9 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
 export const connectCourseSettings = pgTable("connect_course_settings", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
   beginnerCourseId: uuid("beginner_course_id"),
+  // HC-12: a guest may read the published lessons with only an intake receipt (no account). Off until the ministry switches it on; the
+  // founder's decision on receipt-only guest reading (#356) is still open, so the default stays off.
+  guestLessons: boolean("guest_lessons").notNull().default(false),
 }, (t) => [
   // The SQL migration limits SET NULL to beginner_course_id.
   foreignKey({ name: "connect_course_settings_course_fk", columns: [t.tenantId, t.beginnerCourseId],

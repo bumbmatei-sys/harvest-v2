@@ -1,5 +1,5 @@
 {
-  "id": "acfab05d-f520-46a6-81df-2b1e309ab619",
+  "id": "82895197-f8fc-451d-ae0c-55efdb893062",
   "prevId": "b0c0c90c-2a4e-479e-b218-fe0ad06202ac",
   "version": "7",
   "dialect": "postgresql",
@@ -19193,6 +19193,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "guest_lessons": {
+          "name": "guest_lessons",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -45549,7 +45556,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'original'"
+          "default": "'harvest'"
         },
         "audience": {
           "name": "audience",
@@ -45608,7 +45615,7 @@
         },
         "workspace_brand_theme": {
           "name": "workspace_brand_theme",
-          "value": "\"workspaces\".\"brand_theme\" in ('original', 'terracotta', 'sage-garden', 'amber-slate', 'emerald', 'indigo-mono', 'amber-hearth', 'darkmatter', 'meridian-blue', 'linen', 'honey-glow', 'honey-glow-gold', 'taranom-emerald-gold')"
+          "value": "\"workspaces\".\"brand_theme\" in ('harvest', 'studio')"
         },
         "workspace_audience": {
           "name": "workspace_audience",

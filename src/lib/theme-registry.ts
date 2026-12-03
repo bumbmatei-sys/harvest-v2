@@ -2340,7 +2340,7 @@ export type ColorMode = "light" | "dark";
 export const DEFAULT_BRAND_THEME: BrandTheme = "original";
 /**
  * Saved theme ids that are no longer offered, and where they move (founder decisions, 3 Dec 2026): the dropped Harvest and Studio themes go to
- * Original; three themes were renamed away from product names (same colours). The pre-paint script rewrites a saved choice; migration 0173 does
+ * Original; three themes were renamed away from product names (same colours). The pre-paint script rewrites a saved choice; migration 0174 does
  * the same for ministries.
  */
 export const RENAMED_BRAND_THEMES = { harvest: "original", studio: "original", claude: "terracotta", supabase: "emerald", "discord-linen": "linen" } as const;

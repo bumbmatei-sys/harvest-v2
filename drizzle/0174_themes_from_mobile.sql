@@ -1,7 +1,7 @@
 -- Themes from Harvest Mobile (founder decision, 3 Dec 2026): Original plus the 12 Harvest Mobile themes are the full list.
 -- The dropped themes (harvest, studio) move to Original, the new default. Three source themes carry Harvest names (claude → terracotta,
 -- supabase → emerald, discord-linen → linen); those ids were never accepted before, but are mapped too. Patch-style: only the brand theme constraint and default change.
--- Number 0173 is the next free number after main's last journal entry (0172) when this was written; open PRs also hold 0173 to 0175, so renumber at merge if one of them lands first.
+-- Renumbered to 0174 at merge: main took 0173 (hc12_guest_lessons) first.
 ALTER TABLE "workspaces" DROP CONSTRAINT "workspace_brand_theme";--> statement-breakpoint
 -- The table forces row level security, so the owner lifts it for this one update (as 0168 does) and restores it.
 DO $$

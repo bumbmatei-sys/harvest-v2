@@ -3,7 +3,7 @@ import { testDatabase } from "../database";
 import { createWorkspace, getWorkspace, updateWorkspaceTheme } from "../../src/server/workspaces";
 import { BRAND_THEMES } from "../../src/lib/theme-registry";
 
-// Migration 0173_themes_from_mobile (renumbered at merge if needed): the dropped Harvest and Studio themes move to Original,
+// Migration 0174_themes_from_mobile (renumbered at merge if needed): the dropped Harvest and Studio themes move to Original,
 // Original becomes the default and the database accepts exactly Original plus the 12 Harvest Mobile themes.
 it("moves dropped ministry themes to Original, defaults new ministries to Original and accepts only the 13 themes", async () => {
   const [gold, studio] = ["31111111-1111-4111-8111-111111111111", "32222222-2222-4222-8222-222222222222"];
