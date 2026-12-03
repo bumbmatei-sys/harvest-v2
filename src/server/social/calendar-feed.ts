@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import type { Database } from "../../db/client";
+import type { Database, Transaction } from "../../db/client";
 import { socialCalendarFeeds, workspaces } from "../../db/schema";
 import { calendarText, calendarTimestamp, fold } from "../../lib/event-calendar";
 import { platformLabels } from "../../lib/social/labels";
@@ -10,7 +10,7 @@ import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
 import { horizonDays } from "./posting-schedules";
-import { auditPublish, withPublish } from "./publish-access";
+import { auditPublish, recordId, unavailable, withPublish } from "./publish-access";
 import { assertEnabled, defaultSocialDeps, type SocialDeps } from "./registry";
 
 /**
@@ -31,9 +31,19 @@ const feedLink = (token: string) => appLink(socialCalendarFeedPath(token));
 
 export type SocialCalendarFeedState = { active: boolean; createdAt: string | null };
 
+/** Reading and removing your own link needs only membership, so a link can always be withdrawn, even after Social access ends. */
+async function withOwnLink<T>(db: Database, user: string, workspace: string, deps: SocialDeps, run: (tx: Transaction, tenant: string) => Promise<T>) {
+  assertEnabled(deps);
+  try { return await withTenant(db, user, recordId(workspace), "workspace:read", run); }
+  catch (error) {
+    if (error instanceof AccessError && error.status === 403) throw unavailable();
+    throw error;
+  }
+}
+
 /** Whether this person has a link in this ministry. The link itself is never shown again. */
 export function socialCalendarFeedState(db: Database, user: string, workspace: string, deps = defaultSocialDeps()): Promise<SocialCalendarFeedState> {
-  return withPublish(db, user, workspace, deps, async (tx, tenant) => {
+  return withOwnLink(db, user, workspace, deps, async (tx, tenant) => {
     const [row] = await tx.select({ createdAt: socialCalendarFeeds.createdAt }).from(socialCalendarFeeds)
       .where(and(eq(socialCalendarFeeds.tenantId, tenant), eq(socialCalendarFeeds.userId, user)));
     return { active: Boolean(row), createdAt: row?.createdAt.toISOString() ?? null };
@@ -55,7 +65,7 @@ export function createSocialCalendarFeed(db: Database, user: string, workspace: 
 
 /** Removes the link; the address stops working. Removing a link that does not exist is not an error. */
 export function revokeSocialCalendarFeed(db: Database, user: string, workspace: string, deps = defaultSocialDeps()) {
-  return withPublish(db, user, workspace, deps, async (tx, tenant) => {
+  return withOwnLink(db, user, workspace, deps, async (tx, tenant) => {
     const removed = await tx.delete(socialCalendarFeeds).where(and(eq(socialCalendarFeeds.tenantId, tenant), eq(socialCalendarFeeds.userId, user)))
       .returning({ userId: socialCalendarFeeds.userId });
     if (removed.length) await auditPublish(tx, tenant, user, "social.calendar_feed.revoke", user);
@@ -68,7 +78,9 @@ type FeedRow = { id: string; platform: string; content: string; title: string | 
 /** The event title: the post's own title when it has one, else its first line, after the platform name. Never the whole post. */
 export function feedTitle(platform: string, title: string | null, content: string) {
   const label = isSocialPlatform(platform) ? platformLabels[platform] : platform;
-  const text = (title?.trim() || content.split(/\r\n|\r|\n/).map(line => line.trim()).find(Boolean) || "").replace(/\s+/g, " ");
+  // Control characters are not allowed in calendar text; they become spaces before the first line is taken.
+  const clean = (value: string) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ");
+  const text = (clean(title ?? "").trim() || clean(content).split(/\r\n|\r|\n/).map(line => line.trim()).find(Boolean) || "").replace(/\s+/g, " ");
   if (!text) return message("SocialCalendarFeed.untitled", { platform: label });
   const chars = [...text];
   return `${label}: ${chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "…" : text}`;
@@ -94,7 +106,7 @@ const notFound = () => new Response(message("Errors.thisViewIsNotAvailable"), { 
 
 /**
  * GET /api/feeds/social/{secret}.ics. An unknown, malformed, replaced or removed secret, a person without Social access, and Social switched off
- * all answer the same 404. Nothing about the caller is read or stored.
+ * all answer the same 404, and a person without Social access loses the link. Nothing about the caller is read or stored by the app.
  */
 export async function socialCalendarFeedResponse(db: Database, file: string, deps: SocialDeps = defaultSocialDeps()) {
   try {
@@ -114,6 +126,10 @@ export async function socialCalendarFeedResponse(db: Database, file: string, dep
           and p.scheduled_for < ${new Date(now.getTime() + horizonDays * 86_400_000).toISOString()}::timestamptz
         order by p.scheduled_for, p.id limit ${LIMIT}`);
       return socialCalendarFile(ministry?.name ?? "", rows, tenant, now);
+    }).catch(async (error: unknown) => {
+      // The person lost Social access: the link goes, so it cannot quietly work again if access returns.
+      if (error instanceof AccessError) await db.execute(sql`select public.social_calendar_feed_drop(${hashToken(token)})`);
+      throw error;
     });
     return new Response(body, { headers: { ...headers, "Content-Type": "text/calendar; charset=utf-8" } });
   } catch (error) {

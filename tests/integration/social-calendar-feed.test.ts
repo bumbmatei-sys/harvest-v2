@@ -92,12 +92,27 @@ it("is only for people with Social access, and stops when that access ends", asy
   for (const user of [p.member, p.viewer, p.outsider]) {
     await expect(createSocialCalendarFeed(f.db, user, p.tenant, deps)).rejects.toMatchObject({ status: 404 });
   }
+  const setRole = (role: string) => f.admin.query("update workspace_members set role_id=$3 where tenant_id=$1 and user_id=$2", [p.tenant, p.admin, role]);
+  const rows = async () => (await f.admin.query("select 1 from social_calendar_feeds where user_id=$1", [p.admin])).rowCount;
+  // Losing access stops the feed and removes the link on its next refresh, so it does not quietly work again when access returns.
   const { url } = await createSocialCalendarFeed(f.db, p.admin, p.tenant, deps);
   expect((await feed(url)).status).toBe(200);
-  await f.admin.query("update workspace_members set role_id='member' where tenant_id=$1 and user_id=$2", [p.tenant, p.admin]);
+  await setRole("member");
   expect((await feed(url)).status).toBe(404);
-  await f.admin.query("update workspace_members set role_id='admin' where tenant_id=$1 and user_id=$2", [p.tenant, p.admin]);
-  expect((await feed(url)).status).toBe(200);
+  expect(await rows()).toBe(0);
+  await setRole("admin");
+  expect((await feed(url)).status).toBe(404);
+  // Without access, the person still sees and can remove their own link (here before any refresh removed it).
+  const again = await createSocialCalendarFeed(f.db, p.admin, p.tenant, deps);
+  await setRole("viewer");
+  expect(await socialCalendarFeedState(f.db, p.admin, p.tenant, deps)).toMatchObject({ active: true });
+  await expect(createSocialCalendarFeed(f.db, p.admin, p.tenant, deps)).rejects.toMatchObject({ status: 404 });
+  expect(await revokeSocialCalendarFeed(f.db, p.admin, p.tenant, deps)).toEqual({ active: false, createdAt: null });
+  expect(await rows()).toBe(0);
+  await setRole("admin");
+  expect((await feed(again.url)).status).toBe(404);
+  // Leaving the ministry removes the link with the membership.
+  await createSocialCalendarFeed(f.db, p.admin, p.tenant, deps);
   await f.admin.query("delete from workspace_members where tenant_id=$1 and user_id=$2", [p.tenant, p.admin]);
   expect((await f.admin.query("select 1 from social_calendar_feeds where user_id=$1", [p.admin])).rowCount).toBe(0);
 });
@@ -110,6 +125,12 @@ it("keeps each person's link private to them, even from owners", async () => {
     .rejects.toThrow();
   await expect(withTenant(f.db, p.owner, p.tenant, "social:schedule", tx => tx.execute(sql`insert into social_calendar_feeds (tenant_id, user_id, token_hash)
     values (${p.tenant}, ${p.viewer}, ${"0".repeat(64)})`))).rejects.toThrow();
-  const outside = await f.admin.query("select has_function_privilege('public', 'public.social_calendar_feed_owner(text)', 'execute') as pub");
-  expect(outside.rows[0].pub).toBe(false);
+  const outside = await f.admin.query(`select has_function_privilege('public', 'public.social_calendar_feed_owner(text)', 'execute') as owner_pub,
+    has_function_privilege('public', 'public.social_calendar_feed_drop(text)', 'execute') as drop_pub`);
+  expect(outside.rows[0]).toEqual({ owner_pub: false, drop_pub: false });
+  // The app role cannot remove someone else's link directly.
+  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, $2, 'admin')", [p.tenant, p.admin]);
+  await createSocialCalendarFeed(f.db, p.admin, p.tenant, deps);
+  await withTenant(f.db, p.owner, p.tenant, "social:schedule", tx => tx.execute(sql`delete from social_calendar_feeds where user_id <> ${p.owner}`));
+  expect((await f.admin.query("select 1 from social_calendar_feeds where tenant_id=$1 and user_id<>$2", [p.tenant, p.owner])).rowCount).toBeGreaterThan(0);
 });

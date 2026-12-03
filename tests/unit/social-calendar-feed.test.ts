@@ -6,6 +6,7 @@ describe("social calendar feed", () => {
     expect(feedTitle("youtube", "Sermon: week 3", "Long description\nmore")).toBe("YouTube: Sermon: week 3");
     expect(feedTitle("facebook", null, "\n  Sunday   at 10 \nsecond line")).toBe("Facebook: Sunday at 10");
     expect(feedTitle("instagram", "  ", "")).toBe("Instagram post");
+    expect(feedTitle("facebook", null, "Tab\there\u0007bell")).toBe("Facebook: Tab here bell");
     const long = feedTitle("twitter", null, "é".repeat(200));
     expect([...long]).toHaveLength(3 + 80);
     expect(long.endsWith("…")).toBe(true);
