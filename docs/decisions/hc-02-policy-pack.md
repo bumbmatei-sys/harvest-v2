@@ -235,7 +235,7 @@ The ministry, as controller, answers requests from its people. Harvest, as proce
 
 From the [gate register](hc-02-activation-gates.md#activation-prerequisites-outside-the-five-decisions):
 - **CRM contact visibility.** Every ministry role can read every contact and consent row. Policy: viewers and members without CRM access see no contacts; consent evidence text is owner/admin only. Not built.
-- **Audit retention and denial logging.** Policy: 12 months for audit rows; log denied attempts with route and reason code only. Not built.
+- **Audit retention and denial logging.** Policy: 12 months for audit rows; log denied attempts with route and reason code only. Not built. *Status (Dec 2026): audit retention is built (`drizzle/0160_retention_jobs.sql`) but not scheduled; this note does not change the denial-logging status.*
 - **Rights-request register.** Not built.
 
 ## 10. International transfers

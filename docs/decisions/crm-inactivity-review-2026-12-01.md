@@ -23,7 +23,7 @@ The founder did not list what counts as activity. Engineering defined it as any 
 - a gift attributed to them, a pledge, or a deal linked to them;
 - a volunteer role: an open role (no end date) is current activity; an ended role counts from its later date;
 - a follow-up case about them being opened, changed or moved to another state;
-- a social inbox conversation (DM, comment, mention) linked to them, from its latest activity.
+- a social inbox item (DM, comment, mention or story) linked to them, from its latest activity.
 
 The first three are the activity sources already used for verified contacts since 27 Nov (migration 0160); the rest were added so an active donor, volunteer or person in follow-up or conversation is never flagged.
 
@@ -38,7 +38,8 @@ Each of these counts only if it also records one of the sources above (for examp
 - community, forum, chat, event or course activity of a Harvest account linked to the person (there is no direct link from those to the CRM person);
 - link-in-bio messages, ad leads and hosted form responses on their own;
 - the person's email or calendar threads in the Office mail and calendar tools;
-- changes only to their email or phone, organization links or custom field values, unless they also update the person's record.
+- changes only to their email or phone, organization links or custom field values, unless they also update the person's record;
+- a linked social inbox conversation with no activity time (for example one created by an automatic DM) adds nothing on its own.
 
 The founder can add or remove any of these.
 
