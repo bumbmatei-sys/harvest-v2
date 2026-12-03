@@ -188,8 +188,12 @@ export async function requestToolApproval(db: Database, userId: string, workspac
   return insertApproval(db, userId, workspace, name, args);
 }
 
-/** What the person-only confirmation service binds into a ledger row. Only that service calls the functions that take it. */
-export type ConfirmedApproval = { id: string; expiresAt: Date; ledgerBinding: string; argumentsHash: string };
+/**
+ * What the person-only confirmation service binds into a ledger row. Only that service calls the functions that take it.
+ * `bind` receives the hash this module computes from the validated arguments and returns the service's keyed ledger
+ * binding, refusing a hash other than the one the person reviewed. The caller never supplies the argument hash itself.
+ */
+export type ConfirmedApproval = { id: string; expiresAt: Date; bind: (argumentsHash: string) => string };
 
 /**
  * Confirmation service only (src/server/ai/crm-action-confirmation.ts): records a ledger row whose
@@ -206,9 +210,9 @@ async function insertApproval(db: Database, userId: string, workspace: string, n
   if (definition.mode !== "write") throw unavailable();
   const input = definition.input.parse(args);
   const hash = toolArgsHash(name, input);
-  if (confirmed && hash !== confirmed.argumentsHash) throw mismatch();
+  const argsHash = confirmed ? confirmed.bind(hash) : hash;
   return withTenant(db, userId, uuidInput.parse(workspace), definition.permission, async (tx, tenantId) => {
-    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash: confirmed?.ledgerBinding ?? hash, requestedBy: userId,
+    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash, requestedBy: userId,
       id: confirmed?.id, expiresAt: confirmed?.expiresAt ?? sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` })
       .onConflictDoNothing({ target: [aiToolApprovals.tenantId, aiToolApprovals.id] })
       .returning({ id: aiToolApprovals.id, expiresAt: aiToolApprovals.expiresAt });
@@ -266,17 +270,16 @@ export async function executeCrmTool(db: Database, userId: string, workspace: st
 }
 
 /**
- * Confirmation service only: runs a write the person confirmed. The arguments must hash to the reviewed
- * `argumentsHash`, and the ledger row must hold the service's keyed binding, so neither an approval id
- * alone nor a binding for other arguments can execute.
+ * Confirmation service only: runs a write the person confirmed. The service's `bind` turns the hash computed here
+ * into its keyed binding, and the ledger row must hold exactly that binding, so neither an approval id alone nor
+ * a binding signed for other arguments can execute.
  */
 export async function executeConfirmedCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown,
-  confirmed: Pick<ConfirmedApproval, "id" | "ledgerBinding" | "argumentsHash">) {
+  confirmed: Pick<ConfirmedApproval, "id" | "bind">) {
   const definition = lookupTool(name), workspaceId = uuidInput.parse(workspace);
   if (definition.mode !== "write") throw unavailable();
   const input = definition.input.parse(args);
-  if (toolArgsHash(name, input) !== confirmed.argumentsHash) throw mismatch();
-  return consumeAndRun(db, userId, workspaceId, definition, input, uuidInput.parse(confirmed.id), confirmed.ledgerBinding);
+  return consumeAndRun(db, userId, workspaceId, definition, input, uuidInput.parse(confirmed.id), confirmed.bind(toolArgsHash(name, input)));
 }
 
 async function consumeAndRun(db: Database, userId: string, workspaceId: string, definition: ReturnType<typeof lookupTool>,

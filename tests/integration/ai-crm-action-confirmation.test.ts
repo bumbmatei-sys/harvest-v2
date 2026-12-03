@@ -116,21 +116,21 @@ it("lasts the ledger's ten minutes, counted on the database clock", async () => 
 });
 
 it("expires the challenge without leaving temporary database state", async () => {
-  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 1_000 });
+  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 2_000 });
   const input = action("Synthetic expired task");
   const { challenge } = await short.review(input);
-  await pause(1_200);
+  await pause(2_300);
   await expect(short.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
   expect((await fixture.admin.query("select id from ai_tool_approvals where id=$1", [challenge.split(".")[0]])).rowCount).toBe(0);
 });
 
 it("refuses execution after the deadline and writes nothing", async () => {
-  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 1_000 });
+  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 2_000 });
   const title = "Synthetic late execution";
   const input = action(title);
   const { challenge } = await short.review(input);
   const { execution } = await short.decide(input, challenge, "approve");
-  await pause(1_200);
+  await pause(2_300);
   await expect(short.execute(input, execution!)).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
   expect((await fixture.admin.query("select id from crm_tasks where title = $1", [title])).rowCount).toBe(0);
 });

@@ -7,6 +7,7 @@ import type { Database } from "../../db/client";
 import { message } from "../../i18n/messages";
 import { getAuth } from "../auth-instance";
 import { verifyOrigin } from "../http";
+import { pgCode } from "../contacts";
 import { AccessError } from "../permissions";
 import { assistantFeatures } from "./config";
 import { parseCrmActionProposal, previewCrmAction } from "./crm-action-preview";
@@ -113,7 +114,21 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson, lifetim
         sql`select statement_timestamp() >= ${new Date(deadline).toISOString()}::timestamptz as expired`);
       if (clock?.expired !== false) throw expired();
       return run({ db, session, proposal, id, deadline, summary });
-    }, { isolationLevel: "serializable" });
+    }, { isolationLevel: "serializable" }).catch((error: unknown) => {
+      // A concurrent decision or execution won: the loser sees the same 409 as a changed record.
+      if (["40001", "40P01"].includes(pgCode(error) ?? "")) {
+        throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
+      }
+      throw error;
+    });
+  }
+
+  /** The ledger binding for this reviewed action, refusing arguments that do not hash to the reviewed ones. */
+  function binder(id: string, deadline: number, session: Session, summary: Summary) {
+    return (argumentsHash: string) => {
+      if (argumentsHash !== summary.argumentsHash) throw invalid();
+      return sign("ledger", id, deadline, session, summary).toString("hex");
+    };
   }
 
   return {
@@ -132,18 +147,16 @@ export function createCrmActionConfirmations({ signingKey, verifyPerson, lifetim
       return withCredential({ kind: "decide", challenge, choice }, input, async ({ db, session, proposal, id, deadline, summary }) => {
         // The challenge ID is the primary key in the existing ledger. Insert and decide together,
         // so an unused challenge leaves no database state and competing decisions cannot both win.
-        const ledgerBinding = sign("ledger", id, deadline, session, summary).toString("hex");
         await requestConfirmedToolApproval(db, session.userId, summary.workspaceId, proposal.tool, proposal.args,
-          { id, expiresAt: new Date(deadline), ledgerBinding, argumentsHash: summary.argumentsHash });
+          { id, expiresAt: new Date(deadline), bind: binder(id, deadline, session, summary) });
         const result = await decideToolApproval(db, session.userId, summary.workspaceId, id, choice);
         return { status: result.status, execution: result.status === "approved" ? token("execute", id, deadline, session, summary) : null };
       });
     },
     execute(input: Call, credential: string) {
       return withCredential({ kind: "execute", credential }, input, ({ db, session, proposal, id, deadline, summary }) => {
-        const ledgerBinding = sign("ledger", id, deadline, session, summary).toString("hex");
         return executeConfirmedCrmTool(db, session.userId, summary.workspaceId, proposal.tool, proposal.args,
-          { id, ledgerBinding, argumentsHash: summary.argumentsHash });
+          { id, bind: binder(id, deadline, session, summary) });
       });
     },
   };
