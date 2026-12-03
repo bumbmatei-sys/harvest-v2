@@ -19,7 +19,7 @@ const eventLimit = 3;
  * HC-12 (Harvest Connect PRD J5, Communities PRD 6.3 member onboarding): what a new member sees first in a community they chose to join.
  * Built only from the community's own canonical reads, each under the member's own access: the welcome card and rules (forum context,
  * active membership), the starter course (the course the hosts marked Featured in the Classroom; null when there is none, the catalogue is
- * off or the course is no longer published), and the next few published events linked to this community that the member is admitted to (public.community_welcome_events, migration 0174;
+ * off or the course is no longer published), and the next few published events linked to this community that the member is admitted to (public.community_welcome_events, migration 0172;
  * the Events tab's list spans the whole ministry, so it is not used here). Nothing is written: reading
  * the welcome never enrols anyone in the course (enrolment stays the learner's explicit choice) and records nothing about faith or conversion.
  * Nothing from a Connect response, consent or receipt is read or returned. Null when the caller is not an active member (callers answer 404).
