@@ -1,13 +1,13 @@
-import { BookUser, Building2, Cable, UserRound, UserRoundCog, type LucideIcon } from "lucide-react";
+import { BookUser, Building2, Cable, Palette, UserRound, UserRoundCog, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
 /**
- * The Settings pop-up (profile menu), founder-approved structure of 20 Nov: You (Profile, Account) and Ministry (Ministry details, Connections, CRM).
+ * The Settings pop-up (profile menu), founder-approved structure of 20 Nov: You (Profile, Account, Appearance: founder request 3 Dec 2026) and Ministry (Ministry details, Connections, CRM).
  * A section appears only when it already has a screen: Privacy and data and Billing are not built and are not listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "ministry", "connections", "crm"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "connections", "crm"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 export type SettingsGroupId = "you" | "ministry";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon };
@@ -17,6 +17,8 @@ export type ShellSettings = { communities?: readonly { slug: string; name: strin
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: ({ settings }) => settings.communities !== undefined },
   { id: "account", group: "you", icon: UserRoundCog, visible: () => true },
+  // Day/Night/System and the theme for everyone; the ministry theme inside it for owners and admins of an open ministry.
+  { id: "appearance", group: "you", icon: Palette, visible: () => true },
   { id: "ministry", group: "ministry", icon: Building2, visible: ({ staff }) => staff },
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
   { id: "crm", group: "ministry", icon: BookUser, visible: ({ staff }) => staff },

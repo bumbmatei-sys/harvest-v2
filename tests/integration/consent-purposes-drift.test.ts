@@ -43,7 +43,7 @@ it("keeps the Connect functions' purpose lists equal to the registry", async () 
   expect(sorted(quoted(inList![1]))).toEqual(sorted(connectOfferedPurposes));
   // The source resolver and submit function must name every offered purpose (and no purpose the registry lacks).
   const known = new Set<string>(ledgerPurposes);
-  // Since 0171 the public submit is a thin wrapper and the body lives in submit_connect_intake_scoped (staff-assisted intake).
+  // Since 0177 the public submit is a thin wrapper and the body lives in submit_connect_intake_scoped (staff-assisted intake).
   for (const name of ["connect_intake_source", "submit_connect_intake_scoped"]) {
     const body = await source(name);
     const named = new Set(quoted(body).filter((item) => known.has(item)));

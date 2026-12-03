@@ -10,6 +10,7 @@ import { transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
 import { createContact, eraseContact, recordConsent } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
+import { setContactRestriction } from "../../src/server/crm-restrictions";
 import { addNewsletterSubscriber, createNewsletterAudience, createNewsletterList, setNewsletterSubscription, updateNewsletterSubscriber } from "../../src/server/newsletter";
 import { createNewsletterSignupFormDraft } from "../../src/server/newsletter-forms";
 import { confirmNewsletterSignup } from "../../src/server/newsletter-public";
@@ -240,6 +241,24 @@ it("re-checks consent in the database at the send itself, even when nothing stop
   expect(["consent_withdrawn", "unsubscribed"]).toContain(row.stop_reason);
   expect(await outcomes(row.id)).toEqual(["enter:entered", `stopped:stopped:${row.stop_reason}`]);
   expect((await fixture.admin.query("select public.newsletter_consent_allowed($1,$2,(select id from contact_consents where contact_id=$2 and purpose='newsletter' order by recorded_at desc, id desc limit 1)) as ok", [people.tenant, person.contactId])).rows[0].ok).toBe(false);
+});
+
+it("sends no automation email to a restricted person (Art. 18), and sends again once the restriction is lifted", async () => {
+  const list = await makeList(), made = await activate((await create({ type: "list", listId: list })).id);
+  const person = await subscribe(list);
+  const provider = new FakeNewsletterProvider(), submit = vi.spyOn(provider, "submit");
+  await setContactRestriction(fixture.db, people.owner, people.tenant, person.contactId, { restricted: true });
+  expect(await tick(provider)).toMatchObject({ sent: 0 });
+  expect(submit).not.toHaveBeenCalled();
+  // The send-time check stops the run; its stop reasons are a fixed list, so it reads as a consent stop. A stopped run does not resume.
+  const [row] = await runs(made.id);
+  expect(row).toMatchObject({ state: "stopped", stop_reason: "consent_withdrawn" });
+  await setContactRestriction(fixture.db, people.owner, people.tenant, person.contactId, { restricted: false });
+  const next = await makeList(), again = await activate((await create({ type: "list", listId: next })).id);
+  await setNewsletterSubscription(fixture.db, people.owner, people.tenant, next, person.subscriberId, { state: "subscribed", version: 0 });
+  expect((await runs(again.id))).toHaveLength(1);
+  expect(await tick(provider)).toMatchObject({ claimed: 1, sent: 1 });
+  expect(submit.mock.calls[0][0]).toMatchObject({ to: person.email });
 });
 
 it("stops with a reason when an image is no longer ready, and records a lost attempt as unknown without sending it again", async () => {

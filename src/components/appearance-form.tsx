@@ -4,16 +4,13 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useRouter } from "next/navigation";
-import { applyTheme, BRAND_THEMES, type BrandTheme } from "@/lib/theme";
+import { applyTheme, BRAND_THEMES, themeRegistry, type BrandTheme } from "@/lib/theme";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+/** The ministry default theme (owners and admins), used by everyone who has not chosen their own on this browser. */
 export function AppearanceForm({ tenantId, current, writable }: { tenantId: string; current: BrandTheme; writable: boolean }) {
-  const t = useTranslations("ComponentsAppearanceForm");
+  const t = useTranslations("ComponentsAppearanceForm"), names = useTranslations("ThemeNames");
   const router = useRouter(), hydrated = useHydrated();
   const [theme, setTheme] = useState(current), [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState("");
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
@@ -28,15 +25,14 @@ export function AppearanceForm({ tenantId, current, writable }: { tenantId: stri
   }
   return <form onSubmit={save} className="space-y-4">
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    <div className="space-y-1"><p id="workspace-brand-label" className="text-sm font-medium">{t("defaultBrandTheme")}</p><p id="workspace-brand-help" className="text-xs text-muted-foreground">{t("usedWhenAPersonHasNoAppearanceOverride")}</p></div>
-    <RadioGroup orientation="horizontal" value={theme} onValueChange={(value) => setTheme(value as BrandTheme)} disabled={!hydrated || !writable || busy} aria-labelledby="workspace-brand-label" aria-describedby="workspace-brand-help" className="grid grid-cols-2 gap-3">
-      {BRAND_THEMES.filter(brand => brand === current).map((brand) => <Card key={brand} className={`gap-0 py-0 ${theme === brand ? "border-ring" : ""}`}><CardContent className="p-3">
-        <div aria-hidden="true" data-preview-brand={brand} className="theme-preview mb-3 flex h-24 gap-2 rounded-md bg-background p-2"><Skeleton className="h-full w-1/4 rounded-sm" /><div className="flex flex-1 flex-col justify-center gap-2"><Card className="h-9 gap-0 rounded-md py-0" /><Skeleton className="h-2 w-1/2" /></div></div>
-        <div className="flex items-center gap-2"><RadioGroupItem id={`brand-${brand}`} value={brand} /><Label htmlFor={`brand-${brand}`} className="flex-1">{t("studioAdmin")}</Label></div>
-      </CardContent></Card>)}
-    </RadioGroup>
-    <p className="text-xs leading-relaxed text-muted-foreground">{t("harvestBringsWarmNeutralsAndSofterCardsStudio")}</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <Select value={theme} onValueChange={(value) => setTheme(value as BrandTheme)} disabled={!hydrated || !writable || busy}>
+        <SelectTrigger aria-label={t("defaultBrandTheme")} className="min-h-11 w-full bg-card sm:w-64 lg:min-h-9"><SelectValue /></SelectTrigger>
+        <SelectContent>{BRAND_THEMES.map((brand) => <SelectItem key={brand} value={brand}>{names(themeRegistry[brand].labelKey)}</SelectItem>)}</SelectContent>
+      </Select>
+      {writable && <Button className="min-h-11 lg:min-h-8" size="sm" disabled={busy || theme === current}>{busy ? t("saving") : t("saveAppearance")}</Button>}
+    </div>
     {message && <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert>}
-    {writable ? <div className="space-y-4"><Separator /><div className="flex justify-end"><Button size="sm" disabled={busy || theme === current}>{busy ? t("saving") : t("saveAppearance")}</Button></div></div> : <Alert><AlertDescription>{t("onlyOwnersAndAdminsCanChangeTheWorkspace")}</AlertDescription></Alert>}
+    {!writable && <Alert><AlertDescription>{t("onlyOwnersAndAdminsCanChangeTheWorkspace")}</AlertDescription></Alert>}
   </form>;
 }

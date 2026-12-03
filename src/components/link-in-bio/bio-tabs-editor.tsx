@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { bioLayouts, bioLimits, isLegacyTabId, moveItem, newBlockId, type BioDefinition, type BioLayout } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
+import { tapArea } from "@/lib/tap-area";
 
 type Tab = BioDefinition["tabs"][number];
 
@@ -60,7 +61,7 @@ export function BioTabsEditor({ definition, issues, onChange, tabName }: {
   return <div className="space-y-4" data-bio-tabs-editor>
     <RadioGroup value={definition.layout} onValueChange={(value) => onChange({ layout: value as BioLayout })} className="grid gap-2 sm:grid-cols-2" aria-label={t("layout")}>
       {bioLayouts.map((value) => <Label key={value} htmlFor={`bio-layout-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
-        <RadioGroupItem id={`bio-layout-${value}`} value={value} />{t(`layouts.${value}`)}</Label>)}
+        <RadioGroupItem id={`bio-layout-${value}`} value={value} className={tapArea.box} />{t(`layouts.${value}`)}</Label>)}
     </RadioGroup>
     {definition.layout === "tabs" && <>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>

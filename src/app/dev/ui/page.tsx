@@ -18,5 +18,5 @@ export default async function UiShowcasePage() {
     search: <Input type="search" aria-label={t("searchLabel")} placeholder={t("searchPlaceholder")} className="h-11 lg:h-9" />,
     actions: <Button asChild variant="outline" size="responsive"><Link href="#shell">{t("action")}</Link></Button>,
   };
-  return <AppShell email={session.user.email} workspaces={[]} header={header} defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"}><UiShowcase /></AppShell>;
+  return <AppShell email={session.user.email} name={session.user.name} workspaces={[]} header={header} defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"}><UiShowcase /></AppShell>;
 }

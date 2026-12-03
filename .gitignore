@@ -15,3 +15,4 @@ test-results/
 /.wrangler/
 /cloudflare/wrangler.staging.json
 /cloudflare/.wrangler/
+audit-shots/
