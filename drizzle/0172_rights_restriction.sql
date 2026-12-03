@@ -162,11 +162,11 @@ BEGIN
   END IF;
   EXECUTE updated;
 END $$;
--- The reset helpers blank the new flag, like every other owner-policy flag.
+-- The reset helpers blank the new flags, like every other owner-policy flag.
 DO $$
 DECLARE target text; def text; patched text;
   old_entry text := '''app.rights_retention'',';
-  new_entry text := '''app.crm_rights_merge'',''app.rights_retention'',';
+  new_entry text := '''app.crm_rights_merge'',''app.crm_restriction_read'',''app.rights_retention'',';
 BEGIN
   FOREACH target IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()'] LOOP
     def := pg_catalog.pg_get_functiondef(target::regprocedure);
@@ -177,6 +177,63 @@ BEGIN
     EXECUTE patched;
   END LOOP;
 END $$;
+--> statement-breakpoint
+-- The restriction stops outreach in the SQL send paths too, not only in mayContact.
+-- crm_contact_restricted is an invoker helper. Called by the app (the newsletter subscription trigger) it reads through the member policy
+-- above; called inside an owner definer (newsletter send and automation workers, Auto-DM, follow-up) it names the tenant in
+-- app.crm_restriction_read for its one read, then restores the previous value.
+DO $$ BEGIN
+  EXECUTE format($p$CREATE POLICY crm_restriction_check ON public.crm_contact_restrictions FOR SELECT TO %I
+    USING (tenant_id::text = current_setting('app.crm_restriction_read', true))$p$, current_user);
+END $$;
+CREATE FUNCTION public.crm_contact_restricted(p_tenant uuid, p_contact uuid) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text := pg_catalog.current_setting('app.crm_restriction_read', true); restricted boolean;
+BEGIN
+  PERFORM pg_catalog.set_config('app.crm_restriction_read', coalesce(p_tenant::text, ''), true);
+  restricted := EXISTS (SELECT 1 FROM public.crm_contact_restrictions r WHERE r.tenant_id = p_tenant AND r.contact_id = p_contact);
+  PERFORM pg_catalog.set_config('app.crm_restriction_read', coalesce(prior, ''), true);
+  RETURN restricted;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_contact_restricted(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.crm_contact_restricted(uuid, uuid) TO harvest_app;
+-- Patched in place (current definitions, which later migrations may have changed), one exact anchor each:
+-- newsletter_consent_allowed covers campaign and automation sends, the subscription guard, nl02 grants and eligibility counts;
+-- social_auto_dm_consent and social_auto_dm_begin cover Auto-DM; followup_consent_effective covers opening, assigning and attempting follow-up cases.
+DO $$
+DECLARE def text; patched text; step record;
+BEGIN
+  FOR step IN SELECT * FROM (VALUES
+    ('public.newsletter_consent_allowed(uuid,uuid,uuid)',
+     $o$ SELECT EXISTS(SELECT 1 FROM public.contacts WHERE tenant_id=p_tenant AND id=p_contact AND erased_at IS NULL)$o$,
+     $n$ SELECT EXISTS(SELECT 1 FROM public.contacts WHERE tenant_id=p_tenant AND id=p_contact AND erased_at IS NULL)
+ AND NOT public.crm_contact_restricted(p_tenant, p_contact)$n$),
+    ('public.social_auto_dm_consent(uuid,uuid,text)',
+     $o$  SELECT NOT EXISTS ($o$,
+     $n$  SELECT NOT public.crm_contact_restricted(p_tenant, p_contact) AND NOT EXISTS ($n$),
+    ('public.followup_consent_effective(uuid,uuid)',
+     $o$WHERE r.tenant_id = p_tenant AND r.id = p_response AND r.status = 'associated' AND r.contact_id IS NOT NULL$o$,
+     $n$WHERE r.tenant_id = p_tenant AND r.id = p_response AND r.status = 'associated' AND r.contact_id IS NOT NULL
+      AND NOT public.crm_contact_restricted(r.tenant_id, r.contact_id)$n$),
+    -- A service-only Auto-DM skips the consent function, so the linked person's restriction is also checked where the person is locked.
+    ('public.social_auto_dm_begin(uuid,uuid,uuid,text,text,timestamp with time zone,integer,text,text)',
+     $o$    IF NOT FOUND THEN RETURN 'suppressed'; END IF;
+    IF purpose='service' AND EXISTS ($o$,
+     $n$    IF NOT FOUND THEN RETURN 'suppressed'; END IF;
+    IF public.crm_contact_restricted(p_tenant, person) THEN RETURN 'suppressed'; END IF;
+    IF purpose='service' AND EXISTS ($n$)
+  ) AS s(target, old_text, new_text) LOOP
+    def := pg_catalog.pg_get_functiondef(step.target::regprocedure);
+    patched := pg_catalog.replace(def, step.old_text, step.new_text);
+    IF pg_catalog.strpos(def, step.old_text) = 0
+      OR pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(step.new_text) - pg_catalog.length(step.old_text) THEN
+      RAISE EXCEPTION '%: expected exactly one restriction anchor', step.target;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;
+-- Connect invitation dispatch needs no patch: connect_invitation_eligible sends only for a pending response, and the campaign_response_state
+-- check makes a pending response carry no person link, so an invitation never reaches a person known to the CRM (restricted or not).
 --> statement-breakpoint
 -- Codex v22 finding 1 (deletion part): an invitation claim's decrypt audit kept the claiming user's id after account deletion. The 0157
 -- check needs a non-null actor for a user claim, so deletion replaces the id with a fixed marker that names nobody; the row, its
