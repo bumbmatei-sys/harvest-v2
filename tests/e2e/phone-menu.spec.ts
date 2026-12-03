@@ -56,6 +56,12 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
     const box = await link.boundingBox();
     expect(box && box.height >= 44, await link.getAttribute("href") ?? "create").toBe(true);
   }
+  // At 360px every section pill shows its whole label (long rows scroll inside the bar instead of squeezing).
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const pill of await page.locator("[data-phone-sections] a > span").all()) {
+    expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), await pill.textContent() ?? "section").toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   // The last row of the page is not hidden behind the dock.
   const reserve = await page.locator("[data-shell-content]").evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingBottom));
   const dock = await page.locator("[data-phone-dock]").evaluate((el) => el.getBoundingClientRect().height);
