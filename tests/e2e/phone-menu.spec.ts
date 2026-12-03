@@ -79,8 +79,11 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   const home = tabs.getByRole("link", { name: "Home" });
   await home.focus();
   await page.keyboard.press("ArrowUp");
-  const holdMenu = page.getByRole("menu");
-  await expect(holdMenu.getByText("Home sections")).toBeVisible();
+  const holdMenu = page.getByRole("menu", { name: "Home sections" });
+  await expect(holdMenu.getByRole("menuitem", { name: "Office" })).toBeVisible();
+  // The menu is only as wide as its items, not a fixed width.
+  const menuWidth = await holdMenu.evaluate((el) => el.getBoundingClientRect().width);
+  expect(menuWidth).toBeLessThan(200);
   await shots(page, "hold-menu", [390]);
   await page.keyboard.press("Escape");
   await expect(holdMenu).toBeHidden();

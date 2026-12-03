@@ -9,13 +9,16 @@ import { cn } from "@/lib/utils";
 export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
   const t = useTranslations("ComponentsAppShell");
   if (tab.sections.length < 2) return null;
-  return <nav aria-label={t("phoneSections")} data-phone-sections className="border-b px-4 py-2 lg:hidden">
-    <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {tab.sections.map((section) => <li key={section.id} className="shrink-0">
+  // One rounded bar like the prototype's top row: compact 32px pills, each inside a 44px tap area.
+  return <nav aria-label={t("phoneSections")} data-phone-sections className="px-4 pt-2 pb-1 lg:hidden">
+    <ul className="flex gap-0.5 overflow-x-auto rounded-full bg-muted px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {tab.sections.map((section) => <li key={section.id} className="min-w-0 flex-1 shrink-0">
         <Link href={section.href} aria-current={section.active ? "page" : undefined}
-          className={cn("inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            section.active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-          {section.icon && <section.icon aria-hidden="true" className="size-4 opacity-60" />}{t(section.label)}
+          className="group flex h-11 w-full items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span className={cn("inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors",
+            section.active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground group-hover:text-foreground")}>
+            {section.icon && <section.icon aria-hidden="true" className="size-3.5 opacity-70" />}{t(section.label)}
+          </span>
         </Link>
       </li>)}
     </ul>
