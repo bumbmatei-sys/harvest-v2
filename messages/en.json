@@ -262,7 +262,19 @@
     "websiteBuilder": "Website builder",
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
-    "waysToGive": "Ways to give"
+    "waysToGive": "Ways to give",
+    "phoneHome": "Home",
+    "phonePublish": "Publish",
+    "phoneStore": "Store",
+    "phoneCreatePost": "Post",
+    "phoneCreateCampaign": "Campaign",
+    "phoneCreateEvent": "Event",
+    "phoneCreateProduct": "Product",
+    "phoneMenu": "Main menu",
+    "phoneSections": "Sections",
+    "phonePages": "Pages",
+    "phoneCreate": "Create",
+    "phoneTabSections": "{tab} sections"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
