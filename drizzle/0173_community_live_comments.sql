@@ -223,7 +223,7 @@ BEGIN
   IF ctx.tenant IS NULL OR NOT public.community_chat_can(ctx.role,'chat:moderate') THEN
     RETURN public.community_live_comment_done('{"outcome":"not_found"}');
   END IF;
-  IF p_rev IS NULL OR p_rev<1 OR p_action IS NULL OR p_action NOT IN ('approve','hold','hide','delete','pin','unpin') THEN
+  IF p_rev IS NULL OR p_rev<1 OR p_action IS NULL OR p_action NOT IN ('approve','hold','hide','delete','pin','unpin','dismiss') THEN
     RETURN public.community_live_comment_done('{"outcome":"invalid"}');
   END IF;
   SELECT * INTO event_row FROM public.community_live_events e WHERE e.tenant_id=ctx.tenant AND e.community_id=ctx.community AND e.id=p_event FOR UPDATE;
@@ -240,6 +240,18 @@ BEGIN
     WHERE r.tenant_id=ctx.tenant AND r.community_id=ctx.community AND r.target_type='live_comment'
       AND r.target_id=p_comment::text AND r.status='open') THEN
     RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
+  END IF;
+  /* Dismissing keeps the comment as it is and closes its open reports, so a reviewed
+     report leaves the host queue without removing content. */
+  IF p_action='dismiss' THEN
+    UPDATE public.community_reports r SET status='dismissed',decided_by=actor,decided_at=clock_timestamp()
+      WHERE r.tenant_id=ctx.tenant AND r.community_id=ctx.community AND r.target_type='live_comment'
+        AND r.target_id=p_comment::text AND r.status='open';
+    IF FOUND THEN
+      PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'report_dismiss','live_comment',p_comment::text,NULL,
+        jsonb_build_object('eventId',p_event,'rev',comment_row.rev::text));
+    END IF;
+    RETURN public.community_live_comment_done(jsonb_build_object('outcome','ok','comment',public.community_live_comment_project(comment_row,actor,true)));
   END IF;
   next_state := CASE p_action WHEN 'approve' THEN 'visible' WHEN 'hold' THEN 'held' WHEN 'hide' THEN 'hidden'
     WHEN 'delete' THEN 'deleted' ELSE comment_row.state END;

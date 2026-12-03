@@ -217,3 +217,24 @@ it("gates production and checks the origin and streamed payload before any write
   finally { vi.stubEnv("NODE_ENV", "test"); }
   expect(handler).not.toHaveBeenCalled();
 });
+
+it("dismisses reports without changing the comment, for hosts only", async () => {
+  const event = await live();
+  let comment = (await postLiveComment(db, author, slug, event.id, compose("Synthetic reported but fine"))).comment;
+  if (comment.state === "held") comment = (await moderateLiveComment(db, mod, slug, event.id, comment.id, { action: "approve", rev: comment.rev })).comment;
+  expect(comment.state).toBe("visible");
+  expect(await reportLiveComment(db, reader, slug, event.id, comment.id, { reason: "other" })).toEqual({ reported: true });
+  const dismiss = (user: string) => moderateLiveComment(db, user, slug, event.id, comment.id, { action: "dismiss", rev: comment.rev });
+  await expect(dismiss(reader)).rejects.toMatchObject({ status: 404 });
+  await expect(moderateLiveComment(db, mod, slug, event.id, comment.id, { action: "dismiss", rev: String(Number(comment.rev) + 1) }))
+    .rejects.toMatchObject({ status: 409 });
+  expect((await dismiss(mod)).comment).toMatchObject({ id: comment.id, rev: comment.rev, state: "visible" });
+  expect((await f.admin.query("select status,decided_by from community_reports where target_id=$1", [comment.id])).rows)
+    .toEqual([{ status: "dismissed", decided_by: mod }]);
+  expect((await f.admin.query("select action,target_type from community_moderation_actions where target_id=$1", [comment.id])).rows)
+    .toContainEqual({ action: "report_dismiss", target_type: "live_comment" });
+  expect((await dismiss(mod)).comment).toMatchObject({ rev: comment.rev, state: "visible" });
+  expect((await f.admin.query("select count(*)::int as n from community_moderation_actions where target_id=$1 and action='report_dismiss'", [comment.id])).rows)
+    .toEqual([{ n: 1 }]);
+  expect((await listLiveComments(db, reader, slug, event.id)).comments).toContainEqual(expect.objectContaining({ id: comment.id, state: "visible" }));
+});
