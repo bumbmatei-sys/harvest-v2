@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { navModes, phoneCreateActions, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, type NavFeature } from "../../src/lib/navigation";
+import { can } from "../../src/lib/permissions";
 import { phoneMenuEnabled } from "../../src/server/phone-menu";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
@@ -41,10 +42,15 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it("offers only create pages whose section the viewer can see", () => {
     expect(phone("owner").create.map((item) => item.href)).toEqual(phoneCreateActions.map((action) => `${root}${action.path}`));
     expect(phone("owner", undefined, []).create.map((item) => item.id)).toEqual(["campaigns"]);
-    for (const role of ["member", "viewer"]) {
+    for (const role of ["member", "viewer", "collaborator;campaigns=view;catalog=view"]) {
       const visible = new Set(ids(role));
       expect(phone(role).create.every((item) => visible.has(item.id)), role).toBe(true);
+      // Every tile passes the check its create page makes, so no tile opens the no-access page.
+      expect(phone(role).create.every((item) => can(role, phoneCreateActions.find((action) => action.entryId === item.id)!.permission)), role).toBe(true);
     }
+    expect(phone("member").create.map((item) => item.id)).not.toContain("products");
+    expect(phone("viewer").create).toEqual([]);
+    expect(phone(undefined).create).toEqual([]);
   });
 });
 

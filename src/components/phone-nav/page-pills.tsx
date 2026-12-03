@@ -12,6 +12,7 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
   const t = useTranslations("ComponentsAppShell");
   const ref = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
+  const current = section.items.find((item) => item.active)?.id;
   useEffect(() => {
     const list = ref.current;
     if (!list) return;
@@ -20,10 +21,10 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
     list.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(list);
-    // The current page's chip scrolls into view, so a long row never hides where you are.
-    list.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
     return () => { list.removeEventListener("scroll", update); observer.disconnect(); };
   }, [section.id]);
+  // The current page's chip scrolls into view whenever the page changes, so a long row never hides where you are.
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [section.id, current]);
   const mask = `linear-gradient(to right, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
   return <nav aria-label={t("phonePages")} className="min-w-0 flex-1 rounded-full border bg-card/95 p-1 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/80">
     <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

@@ -236,12 +236,15 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
   { id: "publish", label: "phonePublish", icon: Send, groups: ["discover", "publishing", "newsletter", "website"] },
   { id: "store", label: "phoneStore", icon: ShoppingBag, groups: ["community", "commerce"] },
 ];
-/** Create shortcuts behind the phone menu's + button: shown only when the viewer can see the entry the page belongs to (the route still checks access). */
-export const phoneCreateActions: readonly { entryId: string; label: NavLabelKey; path: string }[] = [
-  { entryId: "planner", label: "phoneCreatePost", path: "/social/compose" },
-  { entryId: "campaigns", label: "phoneCreateCampaign", path: "/campaigns/new" },
-  { entryId: "events", label: "phoneCreateEvent", path: "/events/new" },
-  { entryId: "products", label: "phoneCreateProduct", path: "/products/new" },
+/**
+ * Create shortcuts behind the phone menu's + button: shown only when the viewer can see the entry the page belongs to and holds the permission the
+ * create page itself checks, so nobody gets a tile that opens the no-access page.
+ */
+export const phoneCreateActions: readonly { entryId: string; label: NavLabelKey; path: string; permission: Permission }[] = [
+  { entryId: "planner", label: "phoneCreatePost", path: "/social/compose", permission: "social:schedule" },
+  { entryId: "campaigns", label: "phoneCreateCampaign", path: "/campaigns/new", permission: "campaigns:write" },
+  { entryId: "events", label: "phoneCreateEvent", path: "/events/new", permission: "communities:manage" },
+  { entryId: "products", label: "phoneCreateProduct", path: "/products/new", permission: "catalog:manage" },
 ];
 export type PhoneSection = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
 export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
@@ -270,7 +273,7 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
   const create = phoneCreateActions.flatMap((action) => {
     const entry = visible.find((item) => item.id === action.entryId);
-    return entry ? [{ id: action.entryId, label: action.label, icon: entry.icon, href: `/workspaces/${tenantId}${action.path}`, active: false }] : [];
+    return entry && role !== undefined && can(role, action.permission) ? [{ id: action.entryId, label: action.label, icon: entry.icon, href: `/workspaces/${tenantId}${action.path}`, active: false }] : [];
   });
   return { tabs, tab, section, create, dock: current !== undefined && !current.exitTo && tab !== null };
 }

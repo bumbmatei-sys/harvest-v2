@@ -27,7 +27,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; start.current = null; };
   useEffect(() => clear, []);
   return <li className="relative min-w-0 flex-1">
-    <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} draggable={false}
+    <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={tab.active ? "on" : "off"}
       className={cn("flex h-14 w-full select-none flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground")}
@@ -47,7 +47,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="center" sideOffset={8} collisionPadding={8} className="w-56 rounded-[12px]"
+      <DropdownMenuContent aria-label={t("phoneTabSections", { tab: label })} side="top" align="center" sideOffset={8} collisionPadding={8} className="w-56 rounded-[12px]"
         onCloseAutoFocus={(event) => { event.preventDefault(); linkRef.current?.focus(); }}>
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("phoneTabSections", { tab: label })}</DropdownMenuLabel>
         {tab.sections.map((section) => <DropdownMenuItem key={section.id} className="min-h-11" onSelect={() => router.push(section.href)}>
