@@ -5,7 +5,7 @@ Connect managers can read and set the ministry's beginner course through
 `{ "beginnerCourseId": "<uuid>" }` to select a published, free course that guests
 can open. Send a null ID to clear the setting. The selection must belong to
 the same ministry. Send `"guestLessons": true` to let a guest read the published
-lessons with only the intake receipt; it is off by default (HC-12, migration 0170,
+lessons with only the intake receipt; it is off by default (HC-12, migration 0171,
 founder decision on receipt-only reading still open) and omitting it keeps the
 stored value.
 

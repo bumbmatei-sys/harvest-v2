@@ -1,5 +1,5 @@
 {
-  "id": "82895197-f8fc-451d-ae0c-55efdb893062",
+  "id": "b04e3ecc-4120-4983-9549-ff9673d56fec",
   "prevId": "b57b3fe3-3c84-4c4e-b478-16ab74688bc9",
   "version": "7",
   "dialect": "postgresql",
@@ -16385,7 +16385,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -19193,13 +19193,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "guest_lessons": {
-          "name": "guest_lessons",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
