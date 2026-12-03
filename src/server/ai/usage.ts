@@ -145,7 +145,8 @@ async function lockReservation(tx: Transaction, scope: UsageScope, attempt: Usag
 export async function allocateAssistantToolStep(tx: Transaction, scope: UsageScope, attempt: UsageAttempt) {
   await ministryLock(tx, scope.tenantId);
   const row = await lockReservation(tx, scope, attempt);
-  if (!row || row.status !== "held") return { code: "tool_step_limit_reached" as const };
+  if (!row) return { code: "not_reserved" as const };
+  if (row.status !== "held") return { code: "already_settled" as const };
   const outcome = evaluateAiToolStep({ reservation: libraryReservation(row), completed: row.toolStepsUsed });
   if (outcome.code !== "allowed") return outcome;
   await tx.update(aiUsageReservations).set({ toolStepsUsed: row.toolStepsUsed + 1 }).where(attemptRow(scope, attempt));
@@ -209,19 +210,18 @@ export async function settleExpiredAssistantUsage(tx: Transaction, scope: UsageS
 }
 
 /**
- * What a person may see: their own spend today against the daily cap. Owners also see the ministry's monthly total against its
- * cap. No one sees another person's usage or any run detail (founder decision, 1 Dec 2026: owners see totals only).
+ * What a person may see: their own spend today against the daily cap, and the ministry's monthly total against its cap. Only
+ * owners and admins use the assistant (founder decision, 1 Dec 2026), and the AI plan lets owners and admins see aggregates.
+ * No one sees another person's usage or any run detail.
  */
 export function readAssistantUsage(db: Database, actor: string, workspace: string) {
-  return withAssistantMember(db, actor, workspace, async (tx, tenantId, _role, access) => {
+  return withAssistantMember(db, actor, workspace, async (tx, tenantId) => {
     const totals = await windowTotals(tx, { tenantId, ownerId: actor });
     const policy = checkedPolicy(ASSISTANT_USAGE_POLICY);
     return {
       day: totals.day,
       person: { ...totals.person, limits: { ...policy.dailyPerson } },
-      ministry: access === "owner"
-        ? { month: totals.month, ...totals.ministry, limits: { ...policy.monthlyMinistry } }
-        : null,
+      ministry: { month: totals.month, ...totals.ministry, limits: { ...policy.monthlyMinistry } },
     };
   });
 }
