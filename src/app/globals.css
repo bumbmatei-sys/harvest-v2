@@ -64,8 +64,9 @@
    [data-density="compact"] region, so every screen's standard buttons (sizes default, responsive, lg and the icon sizes; not link buttons, not h-auto
    multi-line buttons) draw at 32px with text-xs. Below lg the button box stays 44px (the tap target) and only its visible fill shrinks: a ::before inset
    by 6px carries the variant's background and border, like the shadcn sidebar's enlarged hit area. From lg the button itself is 32px. A container can opt
-   out with data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. */
-:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; }
+   out with data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. Their size changes at lg, so
+   they transition colours only (Button's transition-all would animate the 32px to 44px change when a window crosses the breakpoint). */
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; transition-property: color, background-color, border-color, box-shadow, opacity; }
 :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
 @media (min-width: 1024px) {
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { height: 2rem; min-height: 0; padding-inline: .625rem; }
