@@ -62,7 +62,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
     <StatCard key={key} label={labelOf(key)} reading={reading} delta={deltaOf(reading, previous)} points={data.series[key] ?? []} animate={entrance.animate} index={index} signed={signed} format={format} periodLabel={period} />;
 
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone: timezone })}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone: timezone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       {data.accounts.length > 1 && <NativeSelect value={scopeValue(scope)} onChange={(event) => setScope(parseScope(event.target.value))} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={t("scope.label")} data-testid="scope-select">
         <NativeSelectOption value="all">{t("scope.all")}</NativeSelectOption>

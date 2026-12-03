@@ -87,7 +87,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
       {!hosted && <aside className="max-lg:hidden">{panel}</aside>}
       <div className={`min-w-0 space-y-6 ${hosted ? "lg:col-span-2" : ""}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-[28px] font-semibold tracking-tight">{t("forms")}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold tracking-tight">{t("forms")}</h1>
           <Button asChild className="min-h-11"><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button></div>
         <section aria-labelledby="forms-templates" className="space-y-2"><h2 id="forms-templates" className="text-sm font-medium text-muted-foreground">{t("templatesHeading")}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{templateIds.slice(0, 3).map((id) => { const Icon = templateIcon[id]; return <li key={id}>

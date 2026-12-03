@@ -41,6 +41,38 @@
   --color-warning: var(--category-amber-ink); --color-warning-tint: var(--category-amber-tint);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
 }
+/* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
+   phone inputs (text-base below md) never trigger iOS zoom. Page titles and card padding follow the Harvest Mobile prototype on phones (22px, 14px). */
+:root { --page-title-size: 1.5rem; --card-pad: 18px; --card-gap: 18px; }
+@media (max-width: 1023.98px) { :root { --page-title-size: 1.375rem; --card-pad: 14px; --card-gap: 14px; } }
+@theme {
+  --text-lg: 1.0625rem; --text-xl: 1.125rem; --text-2xl: 1.375rem; --text-3xl: 1.6875rem; --text-4xl: 2rem; --text-5xl: 2.75rem;
+}
+@theme inline { --text-page-title: var(--page-title-size); --text-page-title--line-height: 1.25; }
+/* Compact density region (founder, 3 Dec 2026: "Those filters are insanely big"): buttons inside [data-density="compact"] draw at 32px with text-xs.
+   Below lg the button box stays 44px (the tap target) and only its visible fill shrinks: a ::before inset by 6px carries the variant's background and
+   border, like the shadcn sidebar's enlarged hit area. From lg the button itself is 32px. */
+[data-density="compact"] [data-button] { font-size: var(--text-xs); gap: .375rem; }
+[data-density="compact"] [data-button] svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
+@media (min-width: 1024px) {
+  [data-density="compact"] [data-button] { height: 2rem; padding-inline: .625rem; }
+  [data-density="compact"] [data-button][data-size^="icon"] { width: 2rem; padding: 0; }
+  [data-density="compact"] [data-slot="input-group"] { height: 2rem; }
+}
+@media (max-width: 1023.98px) {
+  [data-density="compact"] [data-button] { height: 2.75rem; min-height: 0; padding-inline: .625rem; position: relative; isolation: isolate; background: transparent; border-color: transparent; box-shadow: none; }
+  [data-density="compact"] [data-button][data-size^="icon"], [data-density="compact"] [data-button][data-phone-icon] { width: 2.75rem; padding: 0; }
+  [data-density="compact"] [data-button]::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid transparent; border-radius: var(--radius-md); transition: background-color 150ms; }
+  [data-density="compact"] [data-button][data-size^="icon"]::before, [data-density="compact"] [data-button][data-phone-icon]::before { inset: 6px; }
+  [data-density="compact"] [data-button][data-variant="default"]::before { background: var(--action-fill); }
+  [data-density="compact"] [data-button][data-variant="default"]:hover::before { background: var(--action-hover); }
+  [data-density="compact"] [data-button][data-variant="outline"]::before { background: var(--background); border-color: var(--border); }
+  .dark [data-density="compact"] [data-button][data-variant="outline"]::before { background: color-mix(in srgb, var(--input) 30%, transparent); border-color: var(--input); }
+  [data-density="compact"] [data-button][data-variant="outline"]:hover::before, [data-density="compact"] [data-button][data-variant="ghost"]:hover::before { background: var(--accent); }
+  [data-density="compact"] [data-button][data-variant="secondary"]::before { background: var(--secondary); }
+  [data-density="compact"] [data-button][data-variant="destructive"]::before { background: var(--destructive); }
+  [data-density="compact"] [data-button][data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
+}
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }

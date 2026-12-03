@@ -30,7 +30,7 @@ export default async function StaffDiscoverPage() {
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className="space-y-6 px-4 py-6 outline-none lg:px-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("staff.title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("staff.title")}</h1>
       <StaffReview role={role} />
     </main>
   </div>;

@@ -85,7 +85,7 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ChartLine className="size-3.5" aria-hidden="true" />{t("eyebrow")}</div>
-        <h1 className="text-[28px] font-semibold tracking-tight">{t("heading")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       </div>
       <ReportPeriodTabs<`${AnalyticsPeriod}`> value={`${overview.period}`} periods={analyticsPeriods.map(String) as `${AnalyticsPeriod}`[]} ariaLabel={t("period")}
         labelOf={(period) => t("periods", { days: Number(period) })} onValueChange={(next) => router.push(`${base}/analytics?period=${next}`, { scroll: false })} />

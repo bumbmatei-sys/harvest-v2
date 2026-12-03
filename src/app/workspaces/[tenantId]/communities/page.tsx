@@ -20,7 +20,7 @@ export default async function CommunitiesPage({ params }: { params: Promise<{ te
   const communities = await listCommunities(getDb(), session.user.id, tenantId), manage = can(workspace.role, "communities:manage");
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+      <div><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {manage && <CreateCommunityDialog tenantId={tenantId} />}
     </div>
     <CommunitiesTable tenantId={tenantId} manage={manage} communities={communities.map(({ id, name, status, visibility }) => ({ id, name, status, visibility }))} />

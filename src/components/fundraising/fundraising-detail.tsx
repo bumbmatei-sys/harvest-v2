@@ -46,7 +46,7 @@ export function FundraisingDetail({ tenantId, row, pledges, gifts, can, publicPa
     <Button asChild variant="ghost" className="-ms-3 min-h-11 lg:min-h-9"><Link href={`/workspaces/${tenantId}/giving/fundraising`}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2"><h1 className="break-words text-[28px] font-semibold tracking-tight">{row.title}</h1>
+        <div className="flex flex-wrap items-center gap-2"><h1 className="break-words text-page-title font-semibold tracking-tight">{row.title}</h1>
           <StatusBadge tone={fundraisingTone(row.status)} label={t(`statuses.${row.status}`)} dot /></div>
         {row.campaignName && <p className="text-sm text-muted-foreground">{t("linkedCampaign", { name: row.campaignName })}</p>}
         {row.summary && <p className="max-w-prose whitespace-pre-line text-sm">{row.summary}</p>}

@@ -36,7 +36,7 @@ export default async function MyCommunities() {
   return <PublicFrame personal notice={false}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         <Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

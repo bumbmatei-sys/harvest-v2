@@ -153,7 +153,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   return <DndContext id="docs-dnd" sensors={sensors} onDragStart={(e) => setDragging(list.docs.find((d) => `doc:${d.id}` === e.active.id) ?? null)} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
     <div className="min-w-0 space-y-6" data-docs-list>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         <div className="flex flex-wrap items-center gap-2"><NotificationsBell tenantId={tenantId} />
         {canWrite && <>
           <Button type="button" variant="outline" className="min-h-11" onClick={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</Button>

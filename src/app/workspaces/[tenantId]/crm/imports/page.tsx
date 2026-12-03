@@ -38,7 +38,7 @@ export default async function ImportsPage({ params, searchParams }: { params: Pr
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><FileUp className="size-3.5" aria-hidden="true" />{crm("crm")}</div>
-        <h1 className="flex items-center gap-2.5 text-[28px] font-semibold tracking-tight">{t("imports")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(imports.length, "integer")}</Badge></h1>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("imports")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(imports.length, "integer")}</Badge></h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {can(workspace.role, "crm:read_diagnostics") && <Button asChild variant="outline" className="min-h-11"><Link href={`${base}/status`}>{status("link")}</Link></Button>}

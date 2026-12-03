@@ -45,7 +45,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
-        <h1 className="flex items-center gap-2.5 text-[28px] font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription")}</p></div>
       {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} />}
     </div>

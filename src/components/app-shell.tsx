@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, LogOut, Settings } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
-import { PhoneDock, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
+import { PhoneDock, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -64,7 +64,7 @@ function initials(name: string) {
   return words.length > 1 ? `${[...words[0]][0]}${[...words[words.length - 1]][0]}` : [...(words[0] ?? name)][0] ?? "";
 }
 /** The profile-picture menu: ministry switcher first, then profile, appearance and sign out. */
-function AccountMenu({ email, name, workspaces, selected, busy, container, onSignOut }: { email: string; name: string; workspaces: Workspace[]; selected?: string; busy: boolean; container: HTMLElement | null; onSignOut: () => void }) {
+function AccountMenu({ email, name, workspaces, selected, busy, container, onSignOut, side = "top" }: { email: string; name: string; workspaces: Workspace[]; selected?: string; busy: boolean; container: HTMLElement | null; onSignOut: () => void; side?: "top" | "bottom" }) {
   const t = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -77,7 +77,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
         <Avatar className="size-8 shrink-0 border border-sidebar-border" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
       </Button>
-    </DropdownMenuTrigger><DropdownMenuContent container={container} side="top" align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
+    </DropdownMenuTrigger><DropdownMenuContent container={container ?? undefined} side={side} align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
       onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
       <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
       <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
@@ -246,25 +246,29 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       <SidebarRail />
     </Sidebar>
     <SidebarInset className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
-      <header data-shell-header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6">
-        <SidebarTrigger size="icon-responsive" className="shrink-0" />
-        <Breadcrumb className="min-w-0"><BreadcrumbList className="flex-nowrap text-[13px]">
+      {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
+          section pills and a search button. No breadcrumb, sidebar trigger or notification bell on the phone; desktop is unchanged. */}
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-5", phone && "max-lg:h-14 max-lg:border-b-0")}>
+        {phone && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
+        <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
+        <Breadcrumb className={cn("min-w-0", phone && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><Link href={homeHref}>{workspace.name}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList></Breadcrumb>
-        <ShellHeaderSlot />
-        {(header?.search || header?.actions || workspace) && <div className="ml-auto flex min-w-0 items-center gap-2">
+        {dock?.tab && <PhoneSectionPills tab={dock.tab} />}
+        <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
+        {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
           {header?.search && <div role="search" aria-label={t("pageSearch")} data-shell-header-search className="min-w-0 max-w-64 flex-1">{header.search}</div>}
           {header?.actions && <div role="group" aria-label={t("pageActions")} data-shell-header-actions className="flex shrink-0 items-center gap-2">{header.actions}</div>}
-          {workspace && <NotificationsMenu tenantId={workspace.tenantId} />}
+          {workspace && <div className={cn("flex", phone && "max-lg:hidden")}><NotificationsMenu tenantId={workspace.tenantId} /></div>}
         </div>}
+        {phone && <PhoneSearch tabs={phone.tabs} />}
       </header>
-      {dock?.tab && <PhoneSectionPills tab={dock.tab} />}
       <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
         {/* Workspace screens use the full width beside the sidebar with compact gutters
-            (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
+            (16px, 20px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
-        <div data-shell-content className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
+        <div data-shell-content className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-5 lg:pb-[calc(1.25rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
           {children}
         </div>

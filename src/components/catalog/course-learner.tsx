@@ -100,7 +100,7 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><p className="text-sm text-muted-foreground"><Link href={`/courses/${slug}`} className="underline-offset-4 hover:underline">{t("backToCourse")}</Link></p>
-        <h1 className="text-[28px] font-semibold tracking-tight break-words">{title}</h1></div>
+        <h1 className="text-page-title font-semibold tracking-tight break-words">{title}</h1></div>
       <Sheet><SheetTrigger asChild><Button variant="outline" className="min-h-11 lg:hidden"><ListOrdered aria-hidden="true" />{t("lessons")}</Button></SheetTrigger>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>{t("lessons")}</SheetTitle></SheetHeader>
           <div className="p-4"><LessonList slug={slug} lessons={lessons} current={lesson.id} structure={structure} names={names} done={done} /></div></SheetContent></Sheet>

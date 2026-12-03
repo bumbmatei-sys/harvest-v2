@@ -28,7 +28,7 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   const create = <Button asChild className="min-h-11"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newEvent")}</Link></Button>;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+      <div><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {create}
     </div>
     <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now} manage emptyAction={create} />

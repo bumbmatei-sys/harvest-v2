@@ -52,23 +52,29 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
           onApply={(filters, sources, addedNames) => { setNames((current) => ({ ...current, ...addedNames })); navigate({ filters, sources }); }} />
   );
   const sortKey = state.sort.replace(/^-/, ""), descending = state.sort.startsWith("-");
-  return <div className="space-y-3">
-    {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
-    <div className="flex flex-wrap items-center gap-2">
-      <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-2" : "contents"}>
-      <form role="search" className={leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-60"} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
-        <InputGroup className="h-11 border-transparent bg-muted lg:h-9">
+  // One compact toolbar row (founder, 3 Dec 2026): view, search (it takes the free width) and the filter, sort and columns icon buttons, drawn at
+  // 32px with a 44px tap area below lg (globals.css, [data-density="compact"]). Sort and Columns show their text from lg.
+  return <div className="space-y-3" data-density="compact">
+    {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
+    <div className="flex flex-wrap items-center gap-1 lg:gap-2">
+      {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
+      <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
+      <form role="search" className={leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-20"} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+        {/* The label is the 44px tap area on phones; the field itself draws at 32px. */}
+        <label className="flex h-11 items-center lg:h-auto">
+        <InputGroup className="h-8 border-transparent bg-muted">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
+        </label>
       </form>
       {leading && filterBuilder}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 lg:gap-2">
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="responsive"><ArrowDownUp aria-hidden="true" /><span className="sr-only sm:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" data-phone-icon><ArrowDownUp aria-hidden="true" /><span className="sr-only lg:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sortBy")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sortKey} onValueChange={(value) => navigate({ sort: descending ? `-${value}` : value })}>

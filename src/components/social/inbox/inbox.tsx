@@ -122,7 +122,7 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p></div>
     {view === "settings"
       ? <Button asChild variant="outline" size="responsive"><Link href={pathname} prefetch={false}><ArrowLeft aria-hidden="true" />{t("settings.back")}</Link></Button>
       : <Button asChild variant="outline" size="responsive"><Link href={`${pathname}?view=settings`} prefetch={false}><Settings2 aria-hidden="true" />{t("settings.open")}</Link></Button>}

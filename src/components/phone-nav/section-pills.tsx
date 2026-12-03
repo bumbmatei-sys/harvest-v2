@@ -5,13 +5,13 @@ import { useTranslations } from "next-intl";
 import type { PhoneTab } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** The open tab's sections as rounded pills under the header (phones only); each pill opens its section's first page. */
+/** The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. */
 export function PhoneSectionPills({ tab }: { tab: PhoneTab }) {
   const t = useTranslations("ComponentsAppShell");
   if (tab.sections.length < 2) return null;
   // One rounded bar like the prototype's top row: compact 32px pills, each inside a 44px tap area. Pills keep their natural width,
   // so short rows fill the bar and long rows (four sections on a small phone) scroll sideways instead of squeezing the labels.
-  return <nav aria-label={t("phoneSections")} data-phone-sections className="px-4 pt-2 pb-1 lg:hidden">
+  return <nav aria-label={t("phoneSections")} data-phone-sections className="min-w-0 flex-1 lg:hidden">
     <ul className="flex gap-0.5 overflow-x-auto rounded-full bg-muted px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tab.sections.map((section) => <li key={section.id} className="flex-[1_0_auto]">
         <Link href={section.href} aria-current={section.active ? "page" : undefined}
