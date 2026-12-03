@@ -11,7 +11,7 @@ import { AccessError } from "./permissions";
 /**
  * Public creator and author pages (server only; the screens come later). Every list here is the same set Discover shows for the ministry:
  * approved for exactly its current public fields, ministry not suspended, and for courses and products the owner's opt-in and a still
- * published, listed or public item (the `creator_visible_listings` rule in 0170). Cards carry the sanitized Discover fields and never a
+ * published, listed or public item (the `creator_visible_listings` rule in 0171). Cards carry the sanitized Discover fields and never a
  * tenant id, member, enrolment or price beyond the listing's own label. Nothing is written; a ministry with nothing public answers 404.
  */
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));

@@ -1,6 +1,6 @@
 # Creator page, author page and "More from this creator" (server)
 
-Roadmap rows "Creator pages" and "author page" (Courses and products, free for now). Server only: the screens come in a later UI PR with a kit item list for the founder's approval first. Working migration **`0170_creator_pages`** (renumber at merge after whatever merges first; never renumber a merged one). No table, column or table grant is added.
+Roadmap rows "Creator pages" and "author page" (Courses and products, free for now). Server only: the screens come in a later UI PR with a kit item list for the founder's approval first. Working migration **`0171_creator_pages`** (renumber at merge after whatever merges first; never renumber a merged one). No table, column or table grant is added.
 
 Sources: communities PRD §7.1 ("More from This Creator"), §8 (cards with only approved public metadata, creator or ministry display name), the free courses and products design §6 (sanitized catalogue, no learner names, counts or grant state), and the founder's 16 Nov rule that everything is free until the LLC. The block-built creator page of the older PRD (headline, links, product blocks) is Link in bio, which is already built; this adds the automatic page that lists everything a ministry or creator offers publicly.
 
