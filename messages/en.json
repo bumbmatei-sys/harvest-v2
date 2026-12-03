@@ -296,7 +296,8 @@
     "phoneTabSections": "{tab} sections",
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
-    "phoneSearchNoMatch": "No pages match"
+    "phoneSearchNoMatch": "No pages match",
+    "phoneBack": "Back"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",

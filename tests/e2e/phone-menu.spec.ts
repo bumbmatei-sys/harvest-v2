@@ -118,12 +118,20 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.goto(`${root}/campaigns/new`);
   await expect(page.locator("main")).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
+  // Pages without section pills: back on the left, the page's own title small in a pill in the middle, no big title in the page.
+  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  const h1 = (await page.locator("main h1").first().textContent())?.trim() ?? "";
+  await expect(page.locator("[data-phone-title]")).toHaveText(h1);
+  expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+  expect((await page.locator("[data-phone-back]").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await shots(page, "detail-header", [390]);
   // Desktop is unchanged: the dock and section pills are hidden from 1024px.
   await page.goto(`${root}/crm/people`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-phone-sections]")).toBeHidden();
   await expect(page.locator("[data-phone-search]")).toBeHidden();
+  expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
   await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: /breadcrumb/i })).toBeVisible();
   expect(errors).toEqual([]);
 });

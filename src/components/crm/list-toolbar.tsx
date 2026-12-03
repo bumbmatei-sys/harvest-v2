@@ -21,7 +21,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
-  // Phones: the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
+  // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchShown = searchOpen || query !== "";
@@ -64,8 +64,8 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     <div className="flex flex-wrap items-center gap-1 lg:gap-2">
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
       <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
-      {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-lg:ms-auto lg:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
-      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-lg:order-last max-lg:basis-full" : "max-lg:hidden")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
+      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px. */}
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent bg-muted">
