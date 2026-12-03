@@ -23,8 +23,8 @@ import type { Schedule } from "@/lib/social/api";
  * "Default schedule ▾" (Eden 16): the posting schedules with a check on the current one, then New schedule and Manage schedules. An empty id is
  * every schedule (the desktop's "All schedules").
  */
-export function PhoneScheduleMenu({ schedules, value, onChange, onNew, onManage }: {
-  schedules: readonly Schedule[]; value: string; onChange: (id: string) => void; onNew: () => void; onManage: () => void;
+export function PhoneScheduleMenu({ schedules, value, onChange, onNew, onManage, className }: {
+  schedules: readonly Schedule[]; value: string; onChange: (id: string) => void; onNew: () => void; onManage: () => void; className?: string;
 }) {
   const t = useTranslations("SocialPhone.queue"), nav = useTranslations("SocialPublish.nav");
   const [open, setOpen] = useState(false);
@@ -42,15 +42,11 @@ export function PhoneScheduleMenu({ schedules, value, onChange, onNew, onManage 
         <button
           type="button"
           aria-label={t("scheduleMenu", { name: active?.name ?? nav("allSchedules") })}
-          className="group inline-flex h-11 max-w-[60%] min-w-0 items-center rounded-full text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className={cn("bg-muted/40 hover:bg-muted inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl border px-4 text-base transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}
           data-testid="phone-schedule-menu"
         >
-          <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full border bg-background px-3 shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30">
-            <span className="truncate text-xs font-semibold">
-              {active?.name ?? nav("allSchedules")}
-            </span>
-            <ChevronDownIcon className="text-muted-foreground size-3.5 shrink-0" />
-          </span>
+          <span className="truncate">{active?.name ?? nav("allSchedules")}</span>
+          <ChevronDownIcon className="size-4 shrink-0" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent

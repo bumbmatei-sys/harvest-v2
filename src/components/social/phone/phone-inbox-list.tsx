@@ -6,6 +6,7 @@ import { CheckCheck, RotateCw, SearchIcon, ShieldAlert, SlidersHorizontal, StarI
 import { useFormatter, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
+import { joinParts } from "@/lib/social/join";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -84,7 +85,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
         </PhoneRoundButton>
       </div>
       {searching && <p className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground" data-testid="search-active">
-        <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t("search.results")}: {search}</span>
+        <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{joinParts([t("search.results"), search], ": ")}</span>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("search.clear")} onClick={() => onSearch("")}><XIcon aria-hidden="true" /></Button></p>}
 
       <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />
@@ -108,7 +109,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
                 time={time && <time dateTime={item.activityAt ?? undefined} className={cn("shrink-0 text-xs tabular-nums", unreadRow ? "text-foreground" : "text-muted-foreground")}>{time}</time>}
                 preview={<span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-muted-foreground line-clamp-2 text-[13px] leading-snug">{item.preview ?? (view.local ? t("search.openToRead") : "")}</span>
-                  <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{platform} · {kind}</span>
+                  <span className="text-muted-foreground text-xs" aria-hidden="true" data-testid="row-caption">{joinParts([platform, kind])}</span>
                 </span>}
                 trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
                   {item.assigneeId && <UserRoundCheck className={cn("size-3.5", mine ? "text-primary" : "text-muted-foreground")} role="img" aria-label={mine ? t("row.assignedYou") : t("row.assigned")} data-testid="assigned-marker" />}

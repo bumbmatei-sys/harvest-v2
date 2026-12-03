@@ -7,8 +7,8 @@ import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 
-// Harvest Mobile M7: the phone layouts of the Scheduled queue (Eden 04, 16, 28), Analytics (Eden 03) and the social inbox at 390 x 844 in light and
-// dark, against the real routes with the non-production fake provider and synthetic analytics rows. Desktop at 1440 keeps the existing screens.
+// Harvest Mobile M7: the phone Publish, Scheduled, Analytics and Inbox pages as the founder's harvest-mobile prototype, at 390 x 844 in light and
+// dark with the phone menu shell, against the real routes with the non-production fake provider and synthetic analytics rows. Desktop at 1440 keeps the existing screens.
 // Synthetic data and the local test database only.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", timezoneId: "UTC" });
@@ -55,82 +55,144 @@ const link = async (page: Page, tenant: string, platform: string) => {
   return (await response.json()).connection.id as string;
 };
 
-test("phone queue: day groups, month view, drafts open the composer, schedule menu and slots; desktop unchanged", async ({ page }) => {
+/** The admin connection of the local test database (synthetic rows only). */
+async function adminDb() {
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  return admin;
+}
+/** The founder's phone layout: the phone menu shell (top bar with the section pills, page pills and tabs), as in harvest-mobile. */
+const phoneMenu = (page: Page) => page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+
+// Screenshots are named after the founder's prototype screens they pair with (/home/user/mobile-audit/prototype/<name>.png).
+test("phone Publish and Scheduled follow the prototype: start card, drafts, schedule box, Drafts row, Upcoming, Sent; desktop unchanged", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await signIn(page);
+  const email = await signIn(page);
+  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church");
-  const api = `/api/workspaces/${tenant}/social`, url = `/workspaces/${tenant}/social/planner?view=queue`;
+  const api = `/api/workspaces/${tenant}/social`, publishUrl = `/workspaces/${tenant}/social/publish`, url = `/workspaces/${tenant}/social/planner?view=queue`;
   const accounts = [await link(page, tenant, "twitter"), await link(page, tenant, "bluesky")];
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [1, 3, 5].map((weekday) => ({ day: weekday, time: "09:00" })) } })).status()).toBe(201);
+  const pills = page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
 
-  // Empty queue: the Eden empty state with New post and Change posting times.
+  // Publish with no drafts: the start card and the prototype's empty state.
   await phone(page, "light");
-  await page.goto(url);
-  await expect(page.getByTestId("phone-queue")).toBeVisible();
-  await expect(page.getByTestId("queue-empty")).toContainText("Nothing scheduled yet");
-  await check(page, "queue-empty", "light", page.getByTestId("phone-queue"));
+  await page.goto(publishUrl);
+  const publish = page.getByTestId("phone-publish");
+  await expect(publish).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Publish", level: 1 })).toHaveClass(/sr-only/);
+  await expect(page.getByTestId("publish-drafts-empty")).toContainText("A fresh start");
+  await check(page, "publish-no-drafts", "light", publish);
 
-  // Two scheduled posts on two days and one draft, through the real routes.
+  // Four drafts through the real routes.
   const draft = async (content: string) => (await (await page.request.post(`${api}/drafts`, { headers: { origin }, data: { type: "post", content, connectionIds: accounts } })).json()).draft as { id: string; version: number };
-  for (const [content, days, hour] of [["Sunday worship at 10am, all are welcome.", 1, 10], ["Youth night on Friday: bring a friend.", 3, 18]] as const) {
-    const made = await draft(content);
-    const at = new Date(Date.now() + days * day); at.setUTCHours(hour, 0, 0, 0);
-    const response = await page.request.patch(`${api}/drafts/${made.id}`, { headers: { origin }, data: { action: "schedule", version: made.version, target: { kind: "time", scheduledFor: at.toISOString(), timezone: "UTC" } } });
-    expect(response.status(), await response.text()).toBe(200);
-  }
-  const kept = await draft("Prayer meeting notes, still a draft.");
+  const made: { id: string; version: number }[] = [];
+  for (const content of ["Three ways to encourage your community this week.", "Prayer meeting notes, still a draft.", "Start your day with prayer and the Word. A fresh start can begin with one small step.", "Small acts of faithfulness make a difference. How can we serve someone today?"]) made.push(await draft(content));
 
+  for (const scheme of ["light", "dark"] as const) {
+    await phone(page, scheme);
+    await page.goto(publishUrl);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    // The Social page pills in the prototype's order, Publish active.
+    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
+    await expect(pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
+    await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
+    await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();
+    await expect(publish.getByTestId("publish-accounts").locator("[data-platform-logo]")).toHaveCount(2);
+    await expect(publish.getByTestId("publish-new-post")).toHaveAttribute("href", `/workspaces/${tenant}/social/compose`);
+    await expect(publish.getByRole("heading", { name: "Pick up a draft" })).toBeVisible();
+    const cards = publish.getByTestId("draft-card");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText("Small acts of faithfulness");
+    await expect(cards.first()).toContainText(/^Today · /);
+    await expect(cards.first()).toContainText("Draft");
+    await check(page, "ministry-publish-social-publish", scheme, publish);
+    await publish.getByTestId("publish-see-all").click();
+    await expect(cards).toHaveCount(4);
+    await expect(publish.getByTestId("publish-see-all")).toHaveText(/Show less/);
+    await check(page, "publish-all-drafts", scheme, publish);
+  }
+  // A draft card opens the composer; New post keeps the chosen schedule.
+  await page.getByTestId("draft-card").first().getByTestId("post-card-open").click();
+  await expect(page).toHaveURL(new RegExp(`/social/compose\\?draft=${made[3].id}`));
+  await page.goto(publishUrl);
+  await page.getByTestId("phone-schedule-menu").click();
+  await page.getByRole("option", { name: "Ministry schedule" }).click();
+  await expect(page.getByTestId("publish-new-post")).toHaveAttribute("href", /\/social\/compose\?schedule=/);
+
+  // Scheduled with nothing upcoming and one sent post (synthetic row in the local test database): the prototype's empty card and Sent.
+  const admin = await adminDb();
+  const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
+  await admin.query("begin"); await admin.query("set local session_replication_role = replica");
+  await admin.query(`insert into social_posts (tenant_id,id,connection_id,status,content,idempotency_key,provider_post_ref,published_at,created_by,first_attempt_at,attempts)
+    values ($1,$2,$3,'published','A new week to grow in faith and serve others.',$4,$5,now()-interval '2 days',$6,now()-interval '2 days',1)`, [tenant, randomUUID(), accounts[0], `phone-sent-${randomUUID()}`, `sent-${randomUUID()}`, owner]);
+  await admin.query("commit");
+  await admin.end();
   for (const scheme of ["light", "dark"] as const) {
     await phone(page, scheme);
     await page.goto(url);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     const queue = page.getByTestId("phone-queue");
-    await expect(queue.locator("[data-queue-day]")).toHaveCount(2);
+    await expect(pills.getByRole("link", { name: "Scheduled" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Scheduled", level: 1 })).toHaveClass(/sr-only/);
+    await expect(queue.getByTestId("draft-count")).toHaveText("4");
+    await expect(queue.getByTestId("queue-empty")).toContainText("Your next post starts here");
+    await expect(queue.getByTestId("queue-empty").getByRole("link", { name: "Create a post" })).toBeVisible();
+    await expect(queue.getByTestId("queue-empty").getByRole("button", { name: "Edit posting times" })).toBeVisible();
+    await expect(queue.getByTestId("sent-item")).toHaveCount(1);
+    await expect(queue.getByTestId("sent-item")).toContainText("Sent");
+    await check(page, "ministry-publish-social-scheduled", scheme, queue);
+  }
+
+  // Two scheduled posts: Upcoming cards with the Scheduled tag, no day headings.
+  for (const [index, days, hour] of [[0, 1, 10], [1, 3, 18]] as const) {
+    const at = new Date(Date.now() + days * day); at.setUTCHours(hour, 0, 0, 0);
+    const response = await page.request.patch(`${api}/drafts/${made[index].id}`, { headers: { origin }, data: { action: "schedule", version: made[index].version, target: { kind: "time", scheduledFor: at.toISOString(), timezone: "UTC" } } });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+  for (const scheme of ["light", "dark"] as const) {
+    await phone(page, scheme);
+    await page.goto(url);
+    const queue = page.getByTestId("phone-queue");
     await expect(queue.getByTestId("queue-item")).toHaveCount(2);
-    await expect(queue.getByTestId("queue-item").first()).toContainText("Sunday worship");
-    await expect(queue.getByTestId("draft-count")).toHaveText("1");
-    await check(page, "queue", scheme, queue);
+    await expect(queue.getByTestId("queue-item").first()).toContainText("Three ways to encourage");
+    await expect(queue.getByTestId("queue-item").first()).toContainText(/^Tomorrow · /);
+    await expect(queue.getByTestId("queue-item").first()).toContainText("Scheduled");
+    await expect(queue.getByTestId("queue-new-post")).toBeVisible();
+    await expect(queue.locator("[data-queue-day]")).toHaveCount(0);
+    await check(page, "scheduled-upcoming", scheme, queue);
 
-    // Month view behind the toggle: markers on the posting days, the chosen day's posts below.
-    await page.getByTestId("queue-view-month").click();
-    await expect(page.getByTestId("queue-month")).toBeVisible();
-    const target = new Date(Date.now() + day);
-    if (target.getUTCMonth() === new Date().getUTCMonth()) {
-      await page.getByTestId("month-day").filter({ hasText: new RegExp(`^${target.getUTCDate()}$`) }).first().click();
-      await expect(page.getByTestId("month-entry").first()).toContainText("Sunday worship");
-    }
-    await check(page, "queue-month", scheme, queue);
-    await page.getByTestId("queue-view-list").click();
-
-    // Schedule menu (Eden 16).
-    await page.getByTestId("phone-schedule-menu").click();
+    // Schedule menu (the prototype's box).
+    await queue.getByTestId("phone-schedule-menu").click();
     const menu = page.getByRole("dialog").filter({ hasText: "New schedule" });
     await expect(menu.getByRole("option", { name: "Ministry schedule" })).toBeVisible();
-    await check(page, "queue-schedule-menu", scheme, menu);
+    await check(page, "scheduled-schedule-menu", scheme, menu);
     await page.keyboard.press("Escape");
 
-    // Drafts sheet (Eden 28).
-    await page.getByTestId("drafts-row").click();
+    // Drafts row: the drafts sheet.
+    await queue.getByTestId("drafts-row").click();
     const sheet = page.getByTestId("phone-drafts-sheet");
-    await expect(sheet.getByTestId("draft-item")).toHaveCount(1);
-    await check(page, "queue-drafts", scheme, sheet);
+    await expect(sheet.getByTestId("draft-item")).toHaveCount(2);
+    await check(page, "scheduled-drafts", scheme, sheet);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
   }
 
-  // A card's menu keeps the desktop actions; Edit opens the post dialog.
+  // A card opens the post dialog with change time, duplicate and cancel (no per-card menu).
   await phone(page, "light");
   await page.goto(url);
-  await page.getByTestId("queue-item").first().getByTestId("post-card-menu").click();
-  for (const name of ["Edit", "Reschedule", "Duplicate", "Cancel post"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Reschedule" }).click();
+  await expect(page.getByTestId("post-card-menu")).toHaveCount(0);
+  await page.getByTestId("queue-item").first().getByTestId("post-card-open").click();
+  const dialog = page.getByTestId("post-dialog");
+  for (const name of ["Change time", "Duplicate", "Cancel post"]) await expect(dialog.getByRole("button", { name })).toBeVisible();
+  await dialog.getByRole("button", { name: "Change time" }).click();
   await expect(page.getByRole("dialog", { name: "Change time" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // New schedule from the menu: the phone sheet with the Eden 02 slot rows and day pills, saved through the real route.
+  // The round posting-times button opens the schedule manager; New schedule there saves through the real route.
   await page.getByTestId("phone-schedule-menu").click();
   await page.getByRole("option", { name: "New schedule" }).click();
   const schedule = page.getByTestId("phone-schedule-sheet");
@@ -139,9 +201,8 @@ test("phone queue: day groups, month view, drafts open the composer, schedule me
   await schedule.getByRole("button", { name: "Add posting time" }).click();
   await expect(schedule.getByTestId("phone-slot")).toHaveCount(2);
   await schedule.getByTestId("phone-slot").nth(1).getByRole("radio", { name: "Sunday" }).or(schedule.getByTestId("phone-slot").nth(1).getByRole("button", { name: "Sunday" })).click();
-  await check(page, "queue-new-schedule", "light", schedule);
+  await check(page, "scheduled-new-schedule", "light", schedule);
   await schedule.getByRole("button", { name: "Save" }).click();
-  // Saving returns to the schedule list in the same sheet, as the desktop dialog does.
   await expect(schedule.getByRole("button", { name: /Short-form video/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(schedule).toBeHidden();
@@ -149,18 +210,19 @@ test("phone queue: day groups, month view, drafts open the composer, schedule me
   expect(saved.slots).toContainEqual({ day: 1, time: "09:00" });
   expect(saved.slots).toContainEqual({ day: 1, time: "10:00" });
   expect(saved.slots.filter((slot) => slot.time === "10:00")).toHaveLength(6);
+  await page.getByTestId("queue-posting-times").click();
+  await expect(page.getByTestId("phone-schedule-sheet")).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  // A draft opens the composer.
-  await page.getByTestId("drafts-row").click();
-  await page.getByTestId("phone-drafts-sheet").getByTestId("draft-open").click();
-  await expect(page).toHaveURL(new RegExp(`/social/compose\\?draft=${kept.id}`));
-
-  // Desktop at 1440: the three-column queue as before.
+  // Desktop at 1440: the three-column queue as before; the phone Publish route shows the queue there; no Publish row in the sidebar.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
   await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
   await expect(page.getByTestId("phone-queue")).toHaveCount(0);
   await expect(page.getByTestId("social-toolbar")).toBeVisible();
+  await page.goto(publishUrl);
+  await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
+  await expect(page.getByTestId("phone-publish")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -170,9 +232,9 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const email = await signIn(page);
+  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church"), empty = await workspace(page, "Hope Fellowship");
-  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
-  await admin.connect();
+  const admin = await adminDb();
   const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
   // Accounts through the test provider, renamed in the database so the shared test account is released (as social-analytics-screens.spec.ts).
   const renamed = async (platform: string, name: string) => {
@@ -220,7 +282,12 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
     await expect(page.getByTestId("best-posts")).toContainText("Most viewed");
     await expect(page.getByTestId("posts-card").getByTestId("post-row")).toHaveCount(5);
     await expect(page.getByTestId("scope-chips").getByRole("radio")).toHaveCount(5);
-    await check(page, "analytics", scheme, page.getByTestId("analytics-page"));
+    // As the prototype: no visible title, refresh line or More figures; one stat pair, the chart, Best this period and Top posts.
+    await expect(page.getByRole("heading", { name: "Analytics", level: 1 })).toHaveClass(/sr-only/);
+    await expect(page.getByTestId("phone-stat-pair")).toHaveCount(1);
+    await expect(page.getByText("More figures")).toHaveCount(0);
+    await expect(page.locator("[data-phone-dock]").getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+    await check(page, "ministry-publish-social-analytics", scheme, page.getByTestId("analytics-page"));
   }
   // A platform chip narrows the report; Bottom posts from the menu.
   await page.getByTestId("scope-chips").getByRole("radio", { name: "YouTube", exact: true }).click();
@@ -253,8 +320,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
-  // The founder's phone layout: the phone menu shell (top bar with the section pill bar, page pills and tabs), as in harvest-mobile.
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church");
   for (const platform of ["instagram", "facebook"]) await link(page, tenant, platform);
   const url = `/workspaces/${tenant}/social/inbox`;

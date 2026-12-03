@@ -79,9 +79,9 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
     </div>
   </header>;
 
-  // Phones (below 1024px, Harvest Mobile M7, Eden 03): title block, scope chips and the range pill instead of the select and picker row.
+  // Phones (below 1024px, Harvest Mobile M7, the founder's prototype): no visible title (the page pill names the page), the scope chips and the range button.
   const phoneHeader = <header className="flex flex-col gap-2">
-    <h1 className="text-[22px] font-semibold tracking-tight">{t("title")}</h1>
+    <h1 className="sr-only">{t("title")}</h1>
     <div className="-my-1.5 flex items-center gap-2">
       <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
         {data.accounts.length > 1 ? <ToggleGroup type="single" spacing={1} value={scopeValue(scope)} onValueChange={(value) => { if (value) setScope(parseScope(value)); }} aria-label={t("scope.label")} className="w-max" data-testid="scope-chips">
@@ -104,17 +104,12 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={accountsHref}>{t("states.connect")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-content">
-    <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>
+    {!mobile && <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>}
     <PartialBanners accounts={report.accounts} truncated={report.truncated} accountsHref={accountsHref} />
     {hasNoData(report) ? <EmptyState icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
       <PhoneStatPair format={format} periodLabel={period} stats={[phoneStat("followerChange", report.summary.followerChange, data.previous?.followerChange, "var(--chart-2)", true), phoneStat(exposure, report.summary.exposure.reading, data.previous?.[exposure], "var(--chart-1)")]} />
       <PhoneViewsChart title={phoneText("perDay", { metric: labelOf(exposure) })} points={data.series[exposure] ?? []} timezone={report.range.timezone} />
       <PhonePostLists top={report.topPosts} bottom={report.bottomPosts} timezone={report.range.timezone} onOpen={setOpened} />
-      <h2 className="text-sm text-muted-foreground">{phoneText("more")}</h2>
-      <PhoneStatPair format={format} periodLabel={period} stats={[phoneStat("published", report.summary.published, data.previous?.published, "var(--chart-3)"), phoneStat("engagement", report.summary.engagement, data.previous?.engagement, "var(--chart-4)")]} />
-      <SeriesCard metrics={metrics} metric={selected} onMetric={setMetric} labelOf={labelOf} points={data.series[selected] ?? []} animate={entrance.animate} index={4} timezone={report.range.timezone} loading={busy} />
-      <PlatformCard platforms={report.platforms} accounts={report.accounts} exposureLabel={labelOf(exposure)} animate={entrance.animate} index={5} />
-      <HeatmapCard observed={report.bestTimes.heatmap} provider={report.bestTimes.provider.heatmap} timezone={report.bestTimes.timezone} providerTimezone={report.bestTimes.provider.timezone} animate={entrance.animate} index={7} />
     </> : <>
       <section aria-label={t("cards.group")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:gap-6">
         {stat("published", report.summary.published, data.previous?.published, 0)}

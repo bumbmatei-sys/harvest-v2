@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay, parseISO, startOfMonth, startOfWeek } from "date-fns";
-import { CalendarClock, ChevronLeft, ChevronRight, Copy, Newspaper, Pencil, Plus, RotateCw, ShieldAlert, XCircle } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock3, Copy, Newspaper, Pencil, Plus, RotateCw, ShieldAlert, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,8 @@ import { WeekView } from "@/components/calendar/week-view";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PhoneDraftList } from "@/components/social/phone/phone-draft-list";
-import { PhonePostCard } from "@/components/social/phone/phone-post-card";
+import { cardWhen, PhonePostCard } from "@/components/social/phone/phone-post-card";
+import { PhonePublish } from "@/components/social/phone/phone-publish";
 import { PhoneQueue } from "@/components/social/phone/phone-queue";
 import { socialApi, SocialApiError, type DraftSummary, type DraftView, type PlannerItem, type Target } from "@/lib/social/api";
 import { parseMonth, type CalendarEvent } from "@/lib/event-view";
@@ -47,11 +48,13 @@ type Action = { kind: "reschedule"; items: PlannerItem[]; whole: boolean } | { k
 const dayMs = 86_400_000;
 
 /** Queue (Drafts, Scheduled by day, Sent) and Calendar (week or month, with the drafts aside) over one set of actions: move, cancel, duplicate and per-destination retry. */
-export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | "calendar" }) {
-  const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale();
+export function Planner({ tenantId, view: requested }: { tenantId: string; view: "queue" | "calendar" | "publish" }) {
+  const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale(), phoneText = useTranslations("SocialPhone.queue");
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
   const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile();
+  // Publish is a phone page (start a post, pick up a draft); a wider screen shows the Queue there.
+  const view = requested === "publish" && !mobile ? "queue" : requested;
   const mode = params.get("mode") === "month" ? "month" : "week", schedule = params.get("schedule") ?? "";
   const account = params.get("account") ?? "", platform = params.get("platform") ?? "", statusFilter = params.get("status") ?? "";
   const [now] = useState(() => new Date());
@@ -85,7 +88,7 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
   }, [view, mode, weekStart, month]);
   const rangeKey = `${range.from.toISOString()}|${range.to.toISOString()}`;
   useEffect(() => {
-    if (data.state !== "ready") return;
+    if (data.state !== "ready" || view === "publish") return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -218,8 +221,9 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
   // Rendering --------------------------------------------------------------------------------------------
   const header = (active: "calendar" | "queue") => <SocialHeader tenantId={tenantId} active={active} zone={zone} />;
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
-  if (data.state === "unavailable") return <div className="space-y-4">{header(view)}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid /></div>;
-  if (data.state === "error") return <div className="space-y-4">{header(view)}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
+  const shownHeader = view === "calendar" ? "calendar" : "queue";
+  if (data.state === "unavailable") return <div className="space-y-4">{header(shownHeader)}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid /></div>;
+  if (data.state === "error") return <div className="space-y-4">{header(shownHeader)}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
 
   const newPost = <Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}><Plus aria-hidden="true" />{t("newPost")}</Link></Button>;
   const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params.toString()); next.set("view", "calendar"); for (const [key, value] of Object.entries(patch)) next.set(key, value); return `${pathname}?${next}`; };
@@ -358,33 +362,31 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
       onConfirm={async () => { if (action?.kind === "move") await applyMove(action.item, { kind: "time", scheduledFor: action.iso, timezone: zone }); else if (action?.kind === "place") await place(action.draft, { kind: "time", scheduledFor: action.iso, timezone: zone }); }} />
   </>;
 
-  // Phones (below 1024px): the Scheduled queue from Eden 04 and the prototype, over the same data, actions and dialogs (Harvest Mobile M7).
-  if (mobile && view === "queue") {
-    const phoneCard = (entry: PlannerItem[], kind: "scheduled" | "sent" | "attention") => { const first = entry[0], movable = entry.every((item) => item.status === "queued" || item.status === "scheduled");
-      const badge = kind === "sent" ? <StatusBadge tone="success" label={status("published")} /> : kind === "attention" ? null : <StatusBadge tone={deliveryTone(first.status)} label={status(first.status)} />;
-      const actions = kind === "sent" ? [] : [
-        { key: "edit", label: t("edit"), icon: Pencil, onSelect: () => setDetail(first) },
-        ...(movable ? [{ key: "reschedule", label: t("reschedule"), icon: CalendarClock, onSelect: () => setAction({ kind: "reschedule", items: entry, whole: true }) }] : []),
-        { key: "duplicate", label: t("duplicate"), icon: Copy, disabled: !first.draftId, onSelect: () => void duplicate(first.draftId!, first.version) },
-        { key: "cancel", label: t("cancel"), icon: XCircle, destructive: true, disabled: !first.draftId, onSelect: () => setAction({ kind: "cancel", item: first }) },
-      ];
-      return <PhonePostCard key={`${first.id}-${kind}`} kind={kind} testId={kind === "sent" ? "sent-item" : "queue-item"} when={kind === "sent" ? formatWhen(first.at, zoneOf(first), locale) : formatClock(first.at, zoneOf(first), locale)}
-        badge={badge} text={first.summary || t("noText")} glyphs={logos(entry)} actions={actions} onOpen={() => setDetail(first)} openLabel={t("postTitle")}>
-        {(kind === "attention" || entry.some((item) => item.status !== first.status)) && destinations(entry)}
-      </PhonePostCard>; };
+  // Phones (below 1024px): the prototype's Publish and Scheduled pages over the same data, actions and dialogs (Harvest Mobile M7). Each card opens the post dialog.
+  if (mobile && view !== "calendar") {
+    const newPostHref = `/workspaces/${tenantId}/social/compose${schedule ? `?schedule=${schedule}` : ""}`;
+    const days = { today: t("today"), yesterday: phoneText("yesterday"), tomorrow: t("tomorrow") };
+    const phoneCard = (entry: PlannerItem[], kind: "scheduled" | "sent" | "attention") => { const first = entry[0];
+      const badge = kind === "sent" ? <StatusBadge tone="success" label={t("sent")} /> : kind === "attention" ? <StatusBadge tone="danger" label={status(first.status)} />
+        : <StatusBadge tone="info" icon={Clock3} label={t("scheduled")} />;
+      return <PhonePostCard key={`${first.id}-${kind}`} kind={kind} testId={kind === "sent" ? "sent-item" : "queue-item"} when={cardWhen(first.at, zoneOf(first), locale, days)}
+        badge={badge} text={first.summary || t("noText")} glyphs={logos(entry)} onOpen={() => setDetail(first)} openLabel={t("postTitle")}
+        footer={(kind === "attention" || entry.some((item) => item.status !== first.status)) ? destinations(entry) : undefined} />; };
+    const schedules = { schedules: data.schedules, schedule, onSchedule: (id: string) => setParam({ schedule: id }), onNewSchedule: () => { setManageNew(true); setManageOpen(true); }, onManage: () => setManageOpen(true) };
     return <>
-      <PhoneQueue tenantId={tenantId} zone={zone} schedules={data.schedules} schedule={schedule} onSchedule={(id) => setParam({ schedule: id })} onNewSchedule={() => { setManageNew(true); setManageOpen(true); }} onManage={() => setManageOpen(true)}
-        connections={data.connections} account={account} platform={platform} onFilter={setParam} draftCount={data.drafts.length} onDrafts={() => setDraftsOpen(true)}
-        items={items === null ? null : visible} failed={failed} days={[...days.entries()].map(([key, day]) => ({ key, ...day }))} attention={attention} sent={sent} renderCard={phoneCard} onOpen={setDetail} />
+      {view === "publish"
+        ? <PhonePublish tenantId={tenantId} zone={zone} {...schedules} connections={data.connections} drafts={data.drafts} newPostHref={newPostHref} />
+        : <PhoneQueue {...schedules} draftCount={data.drafts.length} onDrafts={() => setDraftsOpen(true)} newPostHref={newPostHref}
+          items={items === null ? null : visible} failed={failed} upcoming={upcoming} attention={attention} sent={sent} renderCard={phoneCard} />}
       <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[25px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-describedby={undefined} data-testid="phone-drafts-sheet">
         <SheetHeader className="px-0"><SheetTitle className="text-[17px]">{t("draftsTitle")}</SheetTitle></SheetHeader>
-        <PhoneDraftList tenantId={tenantId} drafts={data.drafts} connections={data.connections} onSchedule={(draft) => { setDraftsOpen(false); setAction({ kind: "scheduleDraft", draft }); }} onDuplicate={(draft) => void duplicateDraftSummary(draft)} busyId={busyDraft} />
+        <PhoneDraftList tenantId={tenantId} drafts={data.drafts} connections={data.connections} zone={zone} />
       </SheetContent></Sheet>
       {overlays}
     </>;
   }
   return <div className="min-w-0 space-y-4">
-    {header(view)}
+    {header(shownHeader)}
     <SocialToolbar {...toolbarProps}>{view === "queue" && newPost}</SocialToolbar>
     {view === "queue" ? queueBody : calendarBody}
     {draftsSheet}
