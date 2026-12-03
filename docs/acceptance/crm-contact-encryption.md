@@ -23,7 +23,7 @@ Delivered in two PRs. This record approves nothing and activates nothing: produc
 
 | # | Requirement | Done | Evidence |
 | --- | --- | --- | --- |
-| 2.1 | `contact_identifiers` keeps only `value_envelope`, `lookup_hash` and `search_hash`; `value` and `normalized_value` are dropped. The row id has no default (the app chooses it, so the envelope can be bound to it) | [x] | `drizzle/0170_crm_contact_encryption.sql`; `crm-contact-encryption.test.ts` "stores no readable email…" |
+| 2.1 | `contact_identifiers` keeps only `value_envelope`, `lookup_hash` and `search_hash`; `value` and `normalized_value` are dropped. The row id has no default (the app chooses it, so the envelope can be bound to it) | [x] | `drizzle/0172_crm_contact_encryption.sql`; `crm-contact-encryption.test.ts` "stores no readable email…" |
 | 2.2 | The database checks each envelope's binding (`crm-identifier:<row id>:<kind>`) and refuses changes to ministry, id and kind | [x] | constraint `identifier_envelope`, trigger `crm_identifier_immutable` |
 | 2.3 | One person per address in a ministry, across key versions (unique fingerprint index plus a locked cross-version check in `crm_identifier_insert`) | [x] | "keeps one person per address…" |
 | 2.4 | Search: full address in any case, phone in any format, email domain, last four phone digits; names as before. Fingerprints are computed in the app, so search hands no key to the database | [x] | `src/server/crm-identifiers.ts` `identifierSearch`; "finds a person…" |
