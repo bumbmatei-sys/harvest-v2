@@ -578,4 +578,5 @@ Measured from the prototype's appearance code (Original theme):
   - Modern translations (NIV, ESV, NKJV and so on) need paid licences.
   - API.Bible's free plan and Crossway's free ESV API are non-commercial only, so they don't fit a paid product.
   - Recommendation: launch M14 with BSB, WEB and KJV stored in Harvest (no API costs, works offline). Add Romanian only with written permission or a paid licence.
+- **Question 10, decided 3 Dec:** build the Bible (M14) with the Berean Standard Bible, the World English Bible and the King James Version only, stored in Harvest. No Romanian or licensed translations for now. M14 still needs its kit list approved before it is built.
 
