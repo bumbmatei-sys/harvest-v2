@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { emptyComposer, destinationText } from "../../src/lib/social/composer-state";
+import { emptyComposerAutoDm } from "../../src/lib/social/auto-dm-composer";
+import { accountLine, attachAccept, customize, editPlatformText, hasOwnText, resetToShared, settingsInUse, titleLimit, titleRequired } from "../../src/lib/social/phone-composer";
+
+describe("phone composer state", () => {
+  const base = { ...emptyComposer(), content: "Sunday worship at 10am." };
+
+  it("customizes a platform from the shared text and resets it back", () => {
+    expect(hasOwnText(base, "twitter")).toBe(false);
+    const own = customize(base, "twitter");
+    expect(hasOwnText(own, "twitter")).toBe(true);
+    expect(destinationText(own, "twitter")).toBe("Sunday worship at 10am.");
+    expect(hasOwnText(own, "instagram")).toBe(false);
+    const edited = editPlatformText(own, "twitter", "Worship 10am.");
+    expect(destinationText(edited, "twitter")).toBe("Worship 10am.");
+    expect(edited.content).toBe("Sunday worship at 10am.");
+    const reset = resetToShared(edited, "twitter");
+    expect(hasOwnText(reset, "twitter")).toBe(false);
+    expect(destinationText(reset, "twitter")).toBe("Sunday worship at 10am.");
+  });
+
+  it("typing on a synced platform tab gives it its own text and keeps its other options", () => {
+    const withTitle = { ...base, destinations: { youtube: { custom: false, content: "", mediaKeys: ["a"], options: { ...customize(base, "youtube").destinations.youtube!.options, title: "Sermon" } } } };
+    const typed = editPlatformText(withTitle, "youtube", "Full sermon");
+    expect(typed.destinations.youtube).toMatchObject({ custom: true, content: "Full sermon", mediaKeys: ["a"] });
+    expect(typed.destinations.youtube!.options.title).toBe("Sermon");
+  });
+
+  it("reads the account line as two names and a count", () => {
+    expect(accountLine([])).toEqual({ kind: "none" });
+    expect(accountLine(["X"])).toEqual({ kind: "list", first: "X", more: 0 });
+    expect(accountLine(["Facebook", "Instagram"])).toEqual({ kind: "list", first: "Facebook", second: "Instagram", more: 0 });
+    expect(accountLine(["Facebook", "Instagram", "X", "Threads", "Facebook"])).toEqual({ kind: "list", first: "Facebook", second: "Instagram", more: 2 });
+  });
+
+  it("puts the dot on the settings icon only when something is set", () => {
+    expect(settingsInUse(base, emptyComposerAutoDm())).toBe(false);
+    expect(settingsInUse({ ...base, shared: { ...base.shared, madeWithAi: true } }, emptyComposerAutoDm())).toBe(true);
+    expect(settingsInUse({ ...base, shared: { ...base.shared, linkUrl: "  " } }, emptyComposerAutoDm())).toBe(false);
+    expect(settingsInUse(base, { ...emptyComposerAutoDm(), on: true })).toBe(true);
+    const titled = editPlatformText(base, "youtube", "x");
+    expect(settingsInUse(titled, emptyComposerAutoDm())).toBe(false);
+    expect(settingsInUse({ ...titled, destinations: { youtube: { ...titled.destinations.youtube!, options: { ...titled.destinations.youtube!.options, title: "Sermon" } } } }, emptyComposerAutoDm())).toBe(true);
+  });
+
+  it("names the platforms that need a title", () => {
+    expect(titleRequired("youtube")).toBe(true);
+    expect(titleRequired("twitter")).toBe(false);
+    expect(titleLimit("youtube")).toBe(100);
+    expect(titleLimit("reddit")).toBeNull();
+  });
+
+  it("splits the attachment pickers by kind and never offers subtitles or archives", () => {
+    expect(attachAccept.media.split(",").every((mime) => mime.startsWith("image/") || mime.startsWith("video/"))).toBe(true);
+    expect(attachAccept.pdf).toBe("application/pdf");
+    expect(attachAccept.files).toContain("application/pdf");
+    for (const mime of ["text/vtt", "application/zip", "text/plain", "application/x-subrip"]) expect(attachAccept.files.split(",")).not.toContain(mime);
+  });
+});

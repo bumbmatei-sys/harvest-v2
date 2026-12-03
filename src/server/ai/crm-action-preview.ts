@@ -21,12 +21,15 @@ const proposalInput = z.discriminatedUnion("tool", [
 
 type Scope = { db: Database; userId: string; workspaceId: string };
 
-/** Builds a server-owned review summary for the current actor. The result carries no approval. */
-export async function previewCrmAction({ db, userId, workspaceId }: Scope, raw: unknown) {
+export function parseCrmActionProposal(raw: unknown) {
   const parsed = proposalInput.safeParse(raw);
   if (!parsed.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+  return parsed.data;
+}
 
-  const proposal = parsed.data;
+/** Builds a server-owned review summary for the current actor. The result carries no approval. */
+export async function previewCrmAction({ db, userId, workspaceId }: Scope, raw: unknown) {
+  const proposal = parseCrmActionProposal(raw);
   const binding = {
     argumentsHash: toolArgsHash(proposal.tool, proposal.args),
     requiresHumanConfirmation: true as const,

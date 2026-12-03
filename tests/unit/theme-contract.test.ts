@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "../../src/lib/theme";
-import { ACCENTS, ACCENT_TOKENS, ART_SLOTS, ART_TOKENS, BRAND_THEMES, COLOR_MODES, PALETTE_EXTENSION_TEMPLATE, themeRegistry, themeStyles } from "../../src/lib/theme-registry";
+import { ACCENTS, ACCENT_TOKENS, ART_SLOTS, ART_TOKENS, SECTION_ACCENT_TOKENS, BRAND_THEMES, COLOR_MODES, PALETTE_EXTENSION_TEMPLATE, themeRegistry, themeStyles } from "../../src/lib/theme-registry";
 
-// The accent and artwork tokens are part of every palette's contract: the current palettes and each of the 12 future themes
-// (docs/design/theme-candidates.md) must define them in light and dark, at these contrasts. A new palette copies PALETTE_EXTENSION_TEMPLATE.
+// The accent, section accent and artwork tokens are part of every palette's contract: Original and the 12 Harvest Mobile themes
+// define them in light and dark, at these contrasts (scripts/themes/build-palettes.ts generates them). A new palette copies PALETTE_EXTENSION_TEMPLATE.
 const palettes = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => ({ brand, mode, palette: themeRegistry[brand][mode] as Record<string, string> })));
 
 describe("palette contract: accents and artwork", () => {
   it("the template names exactly the accent and artwork tokens", () => {
-    expect(Object.keys(PALETTE_EXTENSION_TEMPLATE).sort()).toEqual([...ACCENT_TOKENS, ...ART_TOKENS].sort());
+    expect(Object.keys(PALETTE_EXTENSION_TEMPLATE).sort()).toEqual([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS].sort());
     expect(ACCENTS[0]).toBe("primary");
     expect(ACCENTS.length).toBeLessThanOrEqual(4);
     expect(ART_SLOTS).toHaveLength(5);
