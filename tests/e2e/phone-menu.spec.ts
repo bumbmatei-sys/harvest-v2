@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -64,6 +64,11 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.keyboard.press("Escape");
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  // The open tab and page draw their icon filled (iOS-style); closed ones stay outlined. Organizations' building keeps its windows: a soft fill.
+  const iconFill = (link: Locator) => link.locator("svg").evaluate((svg) => ({ kind: svg.getAttribute("data-nav-icon"), fill: getComputedStyle(svg).fill, opacity: getComputedStyle(svg).fillOpacity }));
+  const ink = (link: Locator) => link.locator("svg").evaluate((svg) => getComputedStyle(svg).color);
+  for (const open of [tabs.getByRole("link", { name: "People" }), pages.getByRole("link", { name: "People" })]) expect(await iconFill(open)).toEqual({ kind: "solid", fill: await ink(open), opacity: "1" });
+  for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) expect(await iconFill(closed)).toEqual({ kind: "outline", fill: "none", opacity: "1" });
   // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
   // through an invisible extension, so the check hits the element 21px above and below its centre.
   for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
@@ -112,6 +117,9 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
+  const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
+  expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
+  expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
 
   // The + button opens the create sheet with the create pages this owner can see.
   await page.getByRole("button", { name: "Create" }).click();

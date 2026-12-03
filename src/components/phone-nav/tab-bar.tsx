@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { sectionAccent, sectionAccentClasses, type PhoneTab } from "@/lib/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { NavIcon } from "./nav-icon";
 
 const holdMs = 500;
 const moveTolerance = 10;
@@ -42,7 +43,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
       onClick={(event) => { if (held.current) { event.preventDefault(); held.current = false; } }}
       onContextMenu={(event) => { if (!menu) return; event.preventDefault(); clear(); setOpen(true); }}
       onKeyDown={(event) => { if (menu && event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
-      <tab.icon aria-hidden="true" className="size-5" />
+      <NavIcon icon={tab.icon} active={tab.active} aria-hidden="true" className="size-5" />
       <span className="max-w-full truncate px-1">{label}</span>
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>

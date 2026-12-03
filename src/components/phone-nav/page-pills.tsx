@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { sectionAccent, sectionAccentClasses, type PhoneSection } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { NavIcon } from "./nav-icon";
 
 const fade = 24;
 /** The open section's pages as a sideways-scrolling chip row; an edge fades only while there is more to scroll on that side. */
@@ -35,7 +36,7 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
         <Link href={href} aria-current={active ? "page" : undefined} data-phone-page-button=""
           className={cn("relative inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
             active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)]" : "text-control-muted hover:text-control-foreground")}>
-          <Icon aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{t(label)}
+          <NavIcon icon={Icon} active={active} aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{t(label)}
         </Link>
       </li>)}
     </ul>
