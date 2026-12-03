@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -271,4 +271,47 @@ it("holds a member's next comment until one is visible, and keeps hosts off thei
     await expect(moderateLiveComment(db, mod, slug, held.id, ownerComment.id, { action, rev: shown.rev })).rejects.toMatchObject({ status: 403 });
   }
   expect((await moderateLiveComment(db, owner, slug, held.id, own.id, { action: "approve", rev: own.rev })).comment).toMatchObject({ state: "visible" });
+});
+
+it("keeps equal ranks, restores and other hosts' pins to higher ranks, and spares hosts the shared poll cap", async () => {
+  await f.admin.query("update communities set hold_first_posts=true where id=$1", [club]);
+  try {
+    const event = await live();
+    await f.admin.query("delete from community_live_comments where author_id=$1", [reader]);
+    const first = (await postLiveComment(db, reader, slug, event.id, compose("Synthetic hidden first"))).comment;
+    const shown = (await moderateLiveComment(db, mod, slug, event.id, first.id, { action: "approve", rev: first.rev })).comment;
+    const hidden = (await moderateLiveComment(db, owner, slug, event.id, first.id, { action: "hide", rev: shown.rev })).comment;
+    await f.admin.query("update community_live_comments set created_at=now()-interval '11 minutes'");
+    expect((await postLiveComment(db, reader, slug, event.id, compose("Synthetic after hidden"))).comment).toMatchObject({ state: "held" });
+    await expect(moderateLiveComment(db, mod, slug, event.id, first.id, { action: "approve", rev: hidden.rev })).rejects.toMatchObject({ status: 403 });
+    expect((await moderateLiveComment(db, admin, slug, event.id, first.id, { action: "approve", rev: hidden.rev })).comment).toMatchObject({ state: "visible" });
+  } finally {
+    await f.admin.query("update communities set hold_first_posts=false where id=$1", [club]);
+  }
+
+  const event = await live();
+  await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [club, author]);
+  try {
+    const peer = (await postLiveComment(db, author, slug, event.id, compose("Synthetic peer moderator"))).comment;
+    for (const action of ["hold", "hide", "delete"]) {
+      await expect(moderateLiveComment(db, mod, slug, event.id, peer.id, { action, rev: peer.rev })).rejects.toMatchObject({ status: 403 });
+    }
+    const ownerPost = (await postLiveComment(db, owner, slug, event.id, compose("Synthetic owner pin"))).comment;
+    const pinned = (await moderateLiveComment(db, owner, slug, event.id, ownerPost.id, { action: "pin", rev: ownerPost.rev })).comment;
+    await expect(moderateLiveComment(db, mod, slug, event.id, peer.id, { action: "pin", rev: peer.rev })).rejects.toMatchObject({ status: 403 });
+    await expect(moderateLiveComment(db, mod, slug, event.id, ownerPost.id, { action: "unpin", rev: pinned.rev })).rejects.toMatchObject({ status: 403 });
+    expect((await moderateLiveComment(db, owner, slug, event.id, ownerPost.id, { action: "unpin", rev: pinned.rev })).comment).toMatchObject({ pinnedAt: null });
+  } finally {
+    await f.admin.query("update community_memberships set role='member' where community_id=$1 and user_id=$2", [club, author]);
+  }
+
+  const key = `live-comments:${createHash("sha256").update(club).digest("hex")}`;
+  await f.admin.query(`insert into rate_limits(id,key,count,last_request) values (gen_random_uuid()::text,$1,6001,$2)
+    on conflict (key) do update set count=6001,last_request=$2`, [key, Date.now()]);
+  try {
+    await expect(listLiveComments(db, reader, slug, event.id)).rejects.toMatchObject({ status: 429 });
+    expect((await listLiveComments(db, mod, slug, event.id, "0", true)).eventState).toBe("live");
+  } finally {
+    await f.admin.query("delete from rate_limits where key=$1", [key]);
+  }
 });

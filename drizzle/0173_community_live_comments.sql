@@ -253,6 +253,18 @@ BEGIN
         >=public.community_chat_rank(ctx.role) THEN
     RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
   END IF;
+  /* Showing a hidden comment again is a restore, as in chat: owners and admins only. */
+  IF p_action='approve' AND comment_row.state='hidden' AND NOT public.community_chat_can(ctx.role,'chat:restore') THEN
+    RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
+  END IF;
+  /* Unpinning, or pinning over, someone else's pin needs a higher rank than its author. */
+  IF p_action IN ('pin','unpin') AND EXISTS(SELECT 1 FROM public.community_live_comments c
+    WHERE c.tenant_id=ctx.tenant AND c.community_id=ctx.community AND c.event_id=p_event AND c.pinned_at IS NOT NULL
+      AND (p_action='pin' AND c.id<>p_comment OR p_action='unpin' AND c.id=p_comment)
+      AND c.author_id IS DISTINCT FROM actor
+      AND public.community_chat_rank(public.community_chat_role(ctx.tenant,ctx.community,c.author_id))>=public.community_chat_rank(ctx.role)) THEN
+    RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
+  END IF;
   /* Dismissing keeps the comment as it is and closes its open reports, so a reviewed
      report leaves the host queue without removing content. */
   IF p_action='dismiss' THEN
