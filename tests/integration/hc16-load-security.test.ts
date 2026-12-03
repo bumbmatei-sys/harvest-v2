@@ -237,8 +237,19 @@ it("assembles a QR-to-community journey with a verified guest, optional course a
     await expect(consumeInvitation(db, expiredFlow, guest, { action: "confirm" })).rejects.toMatchObject({ status: 409 });
     const flow = await prepareInvitation(db, { token: invitationToken });
     expect((await f.admin.query(`select has_function_privilege('harvest_app', 'public.connect_associate_verified(uuid,uuid,text,text,text)', 'EXECUTE') as allowed`)).rows).toEqual([{ allowed: false }]);
+    // 0172 widens the stored address guard to the two reserved domains only, still anchored at both ends.
+    const guard = "'^[^@[:space:]]+@example[.](test|invalid)$'";
+    const { rows: [{ definition }] } = await f.admin.query("select pg_catalog.pg_get_functiondef('public.connect_associate_verified(uuid,uuid,text,text,text)'::regprocedure) as definition");
+    expect(definition.split(`u.email !~* ${guard}`).length - 1).toBe(1);
+    const addresses = ["a@example.test", "a@EXAMPLE.invalid", "a@example.invalid.attacker.com", "a@example.com", "a@sub.example.invalid", "a b@example.invalid", "@example.invalid"];
+    const { rows: matched } = await f.admin.query(`select address, address ~* ${guard} as ok from unnest($1::text[]) as address`, [addresses]);
+    expect(Object.fromEntries(matched.map((row: { address: string; ok: boolean }) => [row.address, row.ok]))).toEqual({
+      "a@example.test": true, "a@EXAMPLE.invalid": true, "a@example.invalid.attacker.com": false, "a@example.com": false,
+      "a@sub.example.invalid": false, "a b@example.invalid": false, "@example.invalid": false });
     await expect(consumeInvitation(db, flow, { ...guest, id: outsider }, { action: "confirm" })).rejects.toMatchObject({ status: 409 });
     expect((await consumeInvitation(db, flow, guest, { action: "confirm" })).next).toContain(encodeURIComponent(`/c/${code}`));
+    // The verified claim alone closes the pending-receipt course path, before any follow-up or rights step.
+    await expect(courseOffer()).rejects.toMatchObject({ status: 404 });
     expect(await consumeInvitation(db, flow, guest, { action: "confirm" })).toEqual({ next: "/account/welcome" });
     const { rows: [response] } = await f.admin.query("select id, status, contact_id from campaign_responses where tenant_id=$1 and public_submission_id=$2", [tenant, submissionId]);
     expect(response).toMatchObject({ status: "associated", contact_id: expect.any(String) });
