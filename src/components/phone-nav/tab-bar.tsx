@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PhoneTab } from "@/lib/navigation";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 const holdMs = 500;
@@ -47,10 +47,10 @@ function TabLink({ tab }: { tab: PhoneTab }) {
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
-      <DropdownMenuContent aria-label={t("phoneTabSections", { tab: label })} side="top" align="center" sideOffset={8} collisionPadding={8} className="w-56 rounded-[12px]"
+      <DropdownMenuContent aria-label={t("phoneTabSections", { tab: label })} side="top" align="center" sideOffset={8} collisionPadding={8} className="w-max min-w-0 rounded-2xl p-1.5"
         onCloseAutoFocus={(event) => { event.preventDefault(); linkRef.current?.focus(); }}>
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("phoneTabSections", { tab: label })}</DropdownMenuLabel>
-        {tab.sections.map((section) => <DropdownMenuItem key={section.id} className="min-h-11" onSelect={() => router.push(section.href)}>
+        {/* As wide as its longest item, no heading (Eden reference 36); the menu keeps its accessible name. */}
+        {tab.sections.map((section) => <DropdownMenuItem key={section.id} className="min-h-11 gap-3 rounded-xl px-3 text-sm" onSelect={() => router.push(section.href)}>
           {section.icon && <section.icon aria-hidden="true" />}{t(section.label)}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
