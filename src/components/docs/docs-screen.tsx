@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Archive, ArchiveRestore, ArrowRight, ChevronDown, Copy, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -66,6 +67,9 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
+  // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
+  const [newMenu, setNewMenu] = useState(false);
+  useCreateIntent("document", () => setNewMenu(true), canWrite);
   const api = `/api/workspaces/${tenantId}/docs`;
   const view: ListView = { folder: folderId, q, status, sort, favorites };
   const go = (next: ListView, replace = false) => { const href = docsHref(tenantId, next); if (replace) router.replace(href); else router.push(href); };
@@ -155,7 +159,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           <Button type="button" variant="outline" className="min-h-11" onClick={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</Button>
           <input ref={picker} type="file" className="sr-only" tabIndex={-1} aria-label={t("chooseFile")} accept=".html,.htm,.md,.markdown,.txt,text/html,text/markdown,text/plain" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
           <Button type="button" variant="outline" className="min-h-11" onClick={() => setDialog({ kind: "newFolder" })}><FolderPlus aria-hidden="true" />{t("newFolder")}</Button>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" className="min-h-11"><FilePlus2 aria-hidden="true" />{t("newMenu")}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenu open={newMenu} onOpenChange={setNewMenu}><DropdownMenuTrigger asChild><Button type="button" className="min-h-11"><FilePlus2 aria-hidden="true" />{t("newMenu")}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         </>}</div>
       </header>
