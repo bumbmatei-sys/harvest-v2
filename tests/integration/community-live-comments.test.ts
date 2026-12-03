@@ -345,3 +345,37 @@ it("dismisses reports without changing the comment, for hosts only", async () =>
     .toEqual([{ n: 1 }]);
   expect((await listLiveComments(db, reader, slug, event.id)).comments).toContainEqual(expect.objectContaining({ id: comment.id, state: "visible" }));
 });
+
+it("holds a member's next comment until one is visible, and keeps hosts off their own and higher-ranked comments", async () => {
+  await f.admin.query("update communities set hold_first_posts=true where id=$1", [club]);
+  try {
+    const event = await live();
+    const age = () => f.admin.query("update community_live_comments set created_at=now()-interval '11 minutes'");
+    await f.admin.query("delete from community_live_comments where author_id=$1", [reader]);
+    const first = (await postLiveComment(db, reader, slug, event.id, compose("Synthetic first try"))).comment;
+    expect(first).toMatchObject({ state: "held" });
+    await moderateLiveComment(db, mod, slug, event.id, first.id, { action: "delete", rev: first.rev });
+    await age();
+    const second = (await postLiveComment(db, reader, slug, event.id, compose("Synthetic second try"))).comment;
+    expect(second).toMatchObject({ state: "held" });
+    const approved = (await moderateLiveComment(db, mod, slug, event.id, second.id, { action: "approve", rev: second.rev })).comment;
+    await age();
+    expect((await postLiveComment(db, reader, slug, event.id, compose("Synthetic third try"))).comment).toMatchObject({ state: "visible" });
+    expect((await f.admin.query("select subject_user_id from community_moderation_actions where target_id=$1 order by created_at", [second.id])).rows)
+      .toEqual([{ subject_user_id: reader }]);
+    expect(approved.state).toBe("visible");
+  } finally {
+    await f.admin.query("update communities set hold_first_posts=false where id=$1", [club]);
+  }
+
+  const held = await live("held");
+  const own = (await postLiveComment(db, mod, slug, held.id, compose("Synthetic host comment"))).comment;
+  expect(own).toMatchObject({ state: "held" });
+  await expect(moderateLiveComment(db, mod, slug, held.id, own.id, { action: "approve", rev: own.rev })).rejects.toMatchObject({ status: 403 });
+  const ownerComment = (await postLiveComment(db, owner, slug, held.id, compose("Synthetic owner comment"))).comment;
+  const shown = (await moderateLiveComment(db, mod, slug, held.id, ownerComment.id, { action: "approve", rev: ownerComment.rev })).comment;
+  for (const action of ["hold", "hide", "delete"]) {
+    await expect(moderateLiveComment(db, mod, slug, held.id, ownerComment.id, { action, rev: shown.rev })).rejects.toMatchObject({ status: 403 });
+  }
+  expect((await moderateLiveComment(db, owner, slug, held.id, own.id, { action: "approve", rev: own.rev })).comment).toMatchObject({ state: "visible" });
+});

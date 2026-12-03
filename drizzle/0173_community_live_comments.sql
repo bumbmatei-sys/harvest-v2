@@ -133,8 +133,11 @@ BEGIN
     RETURN public.community_live_comment_done('{"outcome":"not_found"}');
   END IF;
   IF p_since IS NULL OR p_since<0 THEN RETURN public.community_live_comment_done('{"outcome":"invalid"}'); END IF;
+  -- Each viewer has their own budget. The shared community budget protects the database and
+  -- never applies to hosts, so a busy stream cannot lock moderators out. Both caps still need
+  -- load-test evidence before activation.
   IF NOT public.community_live_poll_charge(ctx.community::text || ':actor:' || actor,60,stamp)
-    OR NOT public.community_live_poll_charge(ctx.community::text,1200,stamp) THEN
+    OR NOT p_staff AND NOT public.community_live_poll_charge(ctx.community::text,6000,stamp) THEN
     RETURN public.community_live_comment_done('{"outcome":"rate_limited","retryAfter":60}');
   END IF;
   IF random()<0.01 THEN
@@ -203,6 +206,7 @@ BEGIN
     WHEN event_row.comments_mode='held' THEN 'mode'
     WHEN ctx.hold_first AND ctx.member_role='member' AND NOT EXISTS (
       SELECT 1 FROM public.community_live_comments c WHERE c.tenant_id=ctx.tenant AND c.community_id=ctx.community AND c.author_id=actor
+        AND c.state='visible'
     ) THEN 'first_post'
     END;
   UPDATE public.community_live_events e SET comment_rev=e.comment_rev+1 WHERE e.tenant_id=ctx.tenant AND e.id=p_event RETURNING comment_rev INTO next_rev;
@@ -217,7 +221,7 @@ END $$;
 CREATE FUNCTION public.community_live_comment_moderate(p_slug text,p_event uuid,p_comment uuid,p_rev bigint,p_action text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id',true),''); ctx record; event_row public.community_live_events%ROWTYPE;
-  comment_row public.community_live_comments%ROWTYPE; next_rev bigint; next_state text; removed_pin uuid; prior_rev bigint;
+  comment_row public.community_live_comments%ROWTYPE; next_rev bigint; next_state text; removed_pin uuid; removed_author text; prior_rev bigint;
 BEGIN
   SELECT * INTO ctx FROM public.community_live_comment_context(p_slug,true);
   IF ctx.tenant IS NULL OR NOT public.community_chat_can(ctx.role,'chat:moderate') THEN
@@ -241,6 +245,14 @@ BEGIN
       AND r.target_id=p_comment::text AND r.status='open') THEN
     RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
   END IF;
+  /* As in chat and the held queue: no one decides about their own comment, and holding,
+     hiding or deleting needs a higher community rank than the author's. */
+  IF comment_row.author_id=actor AND p_action IN ('approve','hold','hide','dismiss')
+    OR comment_row.author_id IS DISTINCT FROM actor AND p_action IN ('hold','hide','delete')
+      AND public.community_chat_rank(public.community_chat_role(ctx.tenant,ctx.community,comment_row.author_id))
+        >=public.community_chat_rank(ctx.role) THEN
+    RETURN public.community_live_comment_done('{"outcome":"forbidden"}');
+  END IF;
   /* Dismissing keeps the comment as it is and closes its open reports, so a reviewed
      report leaves the host queue without removing content. */
   IF p_action='dismiss' THEN
@@ -248,7 +260,7 @@ BEGIN
       WHERE r.tenant_id=ctx.tenant AND r.community_id=ctx.community AND r.target_type='live_comment'
         AND r.target_id=p_comment::text AND r.status='open';
     IF FOUND THEN
-      PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'report_dismiss','live_comment',p_comment::text,NULL,
+      PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'report_dismiss','live_comment',p_comment::text,comment_row.author_id,
         jsonb_build_object('eventId',p_event,'rev',comment_row.rev::text));
     END IF;
     RETURN public.community_live_comment_done(jsonb_build_object('outcome','ok','comment',public.community_live_comment_project(comment_row,actor,true)));
@@ -263,10 +275,10 @@ BEGIN
   next_rev := event_row.comment_rev;
   IF p_action='pin' THEN
     UPDATE public.community_live_comments c SET pinned_at=NULL,rev=next_rev+1
-      WHERE c.tenant_id=ctx.tenant AND c.community_id=ctx.community AND c.event_id=p_event AND c.pinned_at IS NOT NULL RETURNING c.id INTO removed_pin;
+      WHERE c.tenant_id=ctx.tenant AND c.community_id=ctx.community AND c.event_id=p_event AND c.pinned_at IS NOT NULL RETURNING c.id,c.author_id INTO removed_pin,removed_author;
     IF FOUND THEN
       next_rev := next_rev+1;
-      PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'live_comment_unpin','live_comment',removed_pin::text,NULL,
+      PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'live_comment_unpin','live_comment',removed_pin::text,removed_author,
         jsonb_build_object('eventId',p_event,'rev',next_rev::text));
     END IF;
   END IF;
@@ -286,7 +298,7 @@ BEGIN
       WHERE r.tenant_id=ctx.tenant AND r.community_id=ctx.community AND r.target_type='live_comment'
         AND r.target_id=p_comment::text AND r.status='open';
   END IF;
-  PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'live_comment_' || p_action,'live_comment',p_comment::text,NULL,
+  PERFORM public.community_moderation_log(ctx.tenant,ctx.community,'live_comment_' || p_action,'live_comment',p_comment::text,comment_row.author_id,
     jsonb_build_object('eventId',p_event,'fromRev',prior_rev::text,'rev',next_rev::text));
   RETURN public.community_live_comment_done(jsonb_build_object('outcome','ok','comment',public.community_live_comment_project(comment_row,actor,true)));
 EXCEPTION WHEN OTHERS THEN PERFORM public.community_definer_reset(); RAISE;
