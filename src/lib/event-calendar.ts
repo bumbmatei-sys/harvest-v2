@@ -3,15 +3,15 @@ export type CalendarEvent = {
   updatedAt: string; status: "draft" | "published" | "cancelled"; version: number;
 };
 
-function calendarText(value: string) {
+export function calendarText(value: string) {
   return value.replaceAll("\\", "\\\\").replace(/\r\n|\r|\n/g, "\\n").replaceAll(";", "\\;").replaceAll(",", "\\,");
 }
 
-function calendarTimestamp(value: string) {
+export function calendarTimestamp(value: string) {
   return new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
 }
 
-function fold(line: string) {
+export function fold(line: string) {
   const lines: string[] = [];
   let text = "", length = 0;
   for (const char of line) {

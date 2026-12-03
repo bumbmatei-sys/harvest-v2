@@ -2182,6 +2182,19 @@ export const socialPosts = pgTable("social_posts", {
     and (${t.status} <> 'published' or (${t.providerPostRef} is not null and ${t.publishedAt} is not null))
     and (${t.status} <> 'failed' or ${t.lastErrorCode} is not null)`),
 ]);
+/**
+ * A person's private calendar subscription link for their ministry's scheduled social posts (title and time only). One per person per ministry,
+ * opt-in, revocable. Only the SHA-256 of the link's secret is stored; the secret is shown once. Leaving the ministry removes it.
+ */
+export const socialCalendarFeeds = pgTable("social_calendar_feeds", {
+  tenantId: uuid("tenant_id").notNull(), userId: text("user_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ name: "social_calendar_feed_pk", columns: [t.tenantId, t.userId] }),
+  uniqueIndex("social_calendar_feed_token_idx").on(t.tokenHash),
+  foreignKey({ name: "social_calendar_feed_membership_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("social_calendar_feed_token", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+]);
 export const socialWebhookEvents = pgTable("social_webhook_events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   connectionId: uuid("connection_id").notNull(), provider: text("provider").notNull(), providerEventId: text("provider_event_id").notNull(),

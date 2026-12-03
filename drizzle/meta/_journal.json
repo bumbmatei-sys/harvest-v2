@@ -1219,6 +1219,13 @@
       "when": 1796323727680,
       "tag": "0176_rights_restriction",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796325956431,
+      "tag": "0177_social_calendar_feed",
+      "breakpoints": true
     }
   ]
 }
