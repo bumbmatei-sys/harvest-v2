@@ -196,7 +196,7 @@ export const kitProvenance: readonly KitItemRecord[] = [
   { item: "button-group15", tier: "free", registryRetrieved: "2026-12-01", installed: "2026-12-01", approvedBy: "founder", approvedOn: "2026-12-01", files: ["src/components/phone-nav/create-button.tsx"],
     localChanges: "Kept only the outline Plus button from the group. Changed: round, 44px, labelled for screen readers, no tooltip (phones only), used as the create sheet's trigger." },
   { item: "sheet6", tier: "free", registryRetrieved: "2026-12-01", installed: "2026-12-01", approvedBy: "founder", approvedOn: "2026-12-01", files: ["src/components/phone-nav/create-menu.tsx"],
-    localChanges: "Kept the bottom Sheet with a title and a two-column grid of tall action tiles. Changed: no description line, tiles are links to existing create pages the viewer can see (post, campaign, event, product), icons from the menu registry instead of emoji, catalogue labels." },
+    localChanges: "Kept the bottom Sheet with a title and a two-column grid. Changed: no description line; since 3 Dec 2026 the founder's prototype layout inside it (search field with an empty state, group headings, compact 44px rounded-full pills with a 15px icon tinted by the theme's series tokens), listing every kind the viewer can create from any tab (`phoneCreateKinds`), each a link to an existing create page or to a list page's own create dialog (`?create=`); catalogue labels." },
 ];
 
 /**

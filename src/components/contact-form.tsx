@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useRequest } from "@/hooks/use-request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 
 /**
  * Create a person. Editing happens inline on the record page. When opened from a
@@ -22,6 +23,8 @@ export function ContactForm({ tenantId, company, variant = "default" }: { tenant
   const t = useTranslations("ComponentsContactForm");
   const router = useRouter();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // The People list answers the phone create menu (`?create=person`); the company page's "New person" does not.
+  useCreateIntent("person", () => { setError(""); setOpen(true); }, !company);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
