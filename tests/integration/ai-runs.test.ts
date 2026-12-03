@@ -18,7 +18,7 @@ import { testDatabase } from "../database";
 
 const mailbox = vi.hoisted(() => new Map<string, string>());
 // Each test sets the fake script the server's model configuration uses.
-const script = vi.hoisted(() => ({ steps: [] as unknown[], price: { inputMicroUsdPerMillion: 0, outputMicroUsdPerMillion: 0 } }));
+const script = vi.hoisted(() => ({ steps: [] as unknown[], price: { inputMicroUsdPerMillion: 0, outputMicroUsdPerMillion: 0 }, timeoutMs: 20_000 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: () => { throw new Error("outside a request scope"); } }));
 vi.mock("../../src/db/client", () => ({ getDb: () => db }));
@@ -31,7 +31,7 @@ vi.mock("../../src/server/ai/models", () => ({
     configuration: {
       models: new Map([["fake", { provider: "harvest", model: "fake", transport: "fake" as const, capabilities: fakeModelCapabilities,
         adapter: fakeModel(script.steps as Parameters<typeof fakeModel>[0]) }]]),
-      defaultModel: "fake", timeoutMs: 20_000, maxOutputTokens: fakeModelCapabilities.maxOutputTokens,
+      defaultModel: "fake", timeoutMs: script.timeoutMs, maxOutputTokens: fakeModelCapabilities.maxOutputTokens,
     },
     prices: new Map([["fake", script.price]]),
   }),
@@ -76,6 +76,7 @@ beforeEach(() => {
   vi.stubEnv("HARVEST_ASSISTANT", "enabled");
   script.steps = [{ type: "text", text: "Hello " }, { type: "text", text: "there" }, { type: "finish", usage: { inputTokens: 10, outputTokens: 2 } }];
   script.price = { inputMicroUsdPerMillion: 0, outputMicroUsdPerMillion: 0 };
+  script.timeoutMs = 20_000;
 });
 afterEach(() => { vi.stubEnv("HARVEST_ASSISTANT", undefined); });
 afterAll(async () => {
@@ -190,17 +191,49 @@ describe("AI-1d reload-safe runs", () => {
     expect(await lines(await startRun(queued))).toEqual([{ sequence: 0, type: "error", code: "cancelled" }]);
   });
 
-  it("reports a queued run that has not been started, and refuses a second start while another answer runs", async () => {
+  it("reports a queued run, refuses a follow-up while an answer is written, and stores replies in order", async () => {
     const ids = await newRun();
     expect(await lines(await call(events.GET, ids, alex))).toEqual([{ type: "status", status: "queued" }]);
-    script.steps = [{ type: "wait", ms: 1_000 }, { type: "finish" }];
+    script.steps = [{ type: "wait", ms: 1_000 }, { type: "text", text: "First answer" }, { type: "finish" }];
     const first = startRun(ids);
     await waitFor(async () => (await runRow(ids.runId)).status === "running");
+    const busy = await call(messages.POST, ids, alex, { method: "POST", body: { submissionId: randomUUID(), text: "Follow-up" } });
+    expect(busy.status).toBe(409);
+    await lines(await first);
+    script.steps = [{ type: "text", text: "Second answer" }, { type: "finish" }];
     const sent = await call(messages.POST, ids, alex, { method: "POST", body: { submissionId: randomUUID(), text: "Follow-up" } });
     const second = { ...ids, runId: (await sent.json()).run.id as string };
-    expect((await startRun(second)).status).toBe(409);
-    await lines(await first);
     expect((await lines(await startRun(second))).at(-1).type).toBe("finish");
+    const history = await (await call(thread.GET, ids, alex)).json();
+    expect(history.messages.map((item: { role: string; parts: { text: string }[] }) => [item.role, item.parts.map(part => part.text).join("")]))
+      .toEqual([["user", "Synthetic question"], ["assistant", "First answer"], ["user", "Follow-up"], ["assistant", "Second answer"]]);
+  });
+
+  it("does not answer a question that a later one has followed", async () => {
+    const ids = await newRun();
+    const sent = await call(messages.POST, ids, alex, { method: "POST", body: { submissionId: randomUUID(), text: "A later question" } });
+    const later = { ...ids, runId: (await sent.json()).run.id as string };
+    expect(await lines(await startRun(ids))).toEqual([{ sequence: 0, type: "error", code: "superseded" }]);
+    expect((await runRow(ids.runId)).status).toBe("failed");
+    expect((await lines(await startRun(later))).at(-1).type).toBe("finish");
+  });
+
+  it("settles a refusal before any model call at zero instead of holding the reservation", async () => {
+    const ids = await newRun();
+    script.timeoutMs = 0;
+    expect(await lines(await startRun(ids))).toEqual([{ sequence: 0, type: "error", code: "invalid_configuration" }]);
+    const { rows: [row] } = await fixture.admin.query("select status, usage, charged_tokens from ai_usage_reservations where run_id = $1", [ids.runId]);
+    expect(row).toMatchObject({ status: "settled", usage: "reported", charged_tokens: "0" });
+  });
+
+  it("does not store an empty answer, but charges its usage", async () => {
+    const ids = await newRun();
+    script.steps = [{ type: "finish", usage: { inputTokens: 3, outputTokens: 0 } }];
+    expect((await lines(await startRun(ids))).at(-1)).toEqual({ sequence: 0, type: "error", code: "empty_answer" });
+    const history = await (await call(thread.GET, ids, alex)).json();
+    expect(history.messages.map((item: { role: string }) => item.role)).toEqual(["user"]);
+    const { rows: [row] } = await fixture.admin.query("select status, charged_tokens from ai_usage_reservations where run_id = $1", [ids.runId]);
+    expect(row).toMatchObject({ status: "settled", charged_tokens: "3" });
   });
 
   it("fails an interrupted run once its lease lapses, without running it again", async () => {

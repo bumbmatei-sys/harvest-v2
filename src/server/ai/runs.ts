@@ -145,7 +145,8 @@ async function runContext(tx: Transaction, key: RunKey, messageId: string): Prom
 }
 
 const estimateTokens = (messages: readonly ModelMessage[]) =>
-  // UTF-8 bytes bound the token count from above for text, so the reservation covers the real prompt.
+  // UTF-8 bytes bound the token count from above for the fake model's text. Live providers can count more tokens than bytes
+  // (special tokens, message framing); recheck this bound per provider before AI-1a's live connection is switched on.
   messages.reduce((total, item) => total + item.parts.reduce((sum, part) =>
     sum + (part.kind === "text" ? utf8.encode(part.text).byteLength : part.bytes.byteLength), 0), 0);
 
@@ -170,6 +171,13 @@ export async function startRun(db: Database, actor: string, workspace: string, r
     for (const other of others) {
       if (!other.leaseExpired) throw new AccessError(409, message("Errors.assistantRunBusy"));
       await endRun(tx, { ...key, runId: other.id }, { status: "failed", code: "interrupted" });
+    }
+    // A run whose question has been followed by another one is never answered: its reply would land after the follow-up.
+    const [latest] = await tx.select({ id: aiMessages.id }).from(aiMessages).where(and(eq(aiMessages.tenantId, tenantId),
+      eq(aiMessages.ownerId, actor), eq(aiMessages.conversationId, conversationId))).orderBy(desc(aiMessages.position)).limit(1);
+    if (latest?.id !== run.messageId) {
+      await endRun(tx, key, { status: "failed", code: "superseded" });
+      return null;
     }
 
     const { configuration, prices } = models;
@@ -196,6 +204,7 @@ export async function startRun(db: Database, actor: string, workspace: string, r
 }
 
 class StopWriting extends Error {}
+const refusedBeforeCall = new Set(["assistant_disabled", "invalid_configuration", "model_unavailable", "live_models_disabled", "unsupported_capability"]);
 
 /** Writes one run's output. Runs after the claiming transaction commits, independent of any client connection. */
 async function drive(db: Database, key: RunKey, leaseToken: string, messages: ModelMessage[], models: AssistantModels) {
@@ -263,7 +272,10 @@ async function drive(db: Database, key: RunKey, leaseToken: string, messages: Mo
   if (!failure) {
     await write(async tx => {
       sequence = await appendEvents(tx, key, sequence, splitUtf8(pending).map(piece => ({ type: "text" as const, text: piece })));
-      if (finish) {
+      if (finish && reply === "") {
+        // An empty answer is not stored: an assistant message with no text would break later prompts. Usage is still charged.
+        await endRun(tx, key, { status: "failed", code: "empty_answer" }, finish.usage ?? null);
+      } else if (finish) {
         const [latest] = await tx.select({ position: aiMessages.position }).from(aiMessages).where(and(eq(aiMessages.tenantId, key.tenantId),
           eq(aiMessages.ownerId, key.ownerId), eq(aiMessages.conversationId, key.conversationId))).orderBy(desc(aiMessages.position)).limit(1);
         const { rows: [{ id: replyId }] } = await tx.execute<{ id: string }>(sql`
@@ -284,7 +296,9 @@ async function drive(db: Database, key: RunKey, leaseToken: string, messages: Mo
         await settleAssistantUsage(tx, key, { ...attempt(key), status: "succeeded", actual: finish.usage ?? null, releaseSlot: true });
       } else {
         const code = errorCode ?? "provider_error";
-        await endRun(tx, key, code === "cancelled" ? { status: "cancelled" } : { status: "failed", code });
+        // These refusals happen before any model call, so nothing was used: settle at zero instead of holding the reservation.
+        const unused = reply === "" && refusedBeforeCall.has(code) ? { inputTokens: 0, outputTokens: 0 } : null;
+        await endRun(tx, key, code === "cancelled" ? { status: "cancelled" } : { status: "failed", code }, unused);
       }
     });
   }
@@ -305,7 +319,8 @@ export function cancelRun(db: Database, actor: string, workspace: string, rawIds
     const key = { tenantId, ownerId: actor, conversationId, runId };
     const run = await lockConversation(tx, key) && await lockRun(tx, key);
     if (!run) throw notFound();
-    if (run.status === "queued") {
+    // A queued run, or a running one whose writer has stopped (lease lapsed), is cancelled at once.
+    if (run.status === "queued" || (run.status === "running" && run.leaseExpired)) {
       await endRun(tx, key, { status: "cancelled" });
       return { status: "cancelled" as const };
     }
