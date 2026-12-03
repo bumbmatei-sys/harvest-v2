@@ -449,10 +449,10 @@ describe("definers without superuser or BYPASSRLS", () => {
       // The merge moves a contact's retention review (0160, narrow flag since 0171); its helper runs as the merge definer's owner.
       await fixture.admin.query(`grant execute on function public.retention_move_verified_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on retention_contact_reviews to ${role}`);
-      // The merge carries a restriction and a rights-request link to the survivor (0174); same owner pattern.
+      // The merge carries a restriction and a rights-request link to the survivor (0176); same owner pattern.
       await fixture.admin.query(`grant execute on function public.crm_rights_move_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on crm_contact_restrictions, crm_rights_requests to ${role}`);
-      // Rollback keeps a restricted or request-linked person (0174); its helper reads both tables through the restriction-read flag.
+      // Rollback keeps a restricted or request-linked person (0176); its helper reads both tables through the restriction-read flag.
       await fixture.admin.query(`grant execute on function public.crm_contact_rights_hold(uuid,uuid) to ${role}`);
       for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`create policy test_crm06_rights on ${table} to ${role}
         using (tenant_id::text in (current_setting('app.crm_rights_merge',true), current_setting('app.crm_restriction_read',true)))

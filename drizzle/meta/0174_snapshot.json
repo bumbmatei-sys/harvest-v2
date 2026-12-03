@@ -1,5 +1,5 @@
 {
-  "id": "c54abc19-e5e8-454c-b594-191ddb39b447",
+  "id": "547f8331-42e0-40bd-b849-d1b91d348e18",
   "prevId": "82895197-f8fc-451d-ae0c-55efdb893062",
   "version": "7",
   "dialect": "postgresql",
@@ -21616,62 +21616,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.crm_contact_restrictions": {
-      "name": "crm_contact_restrictions",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "restricted_at": {
-          "name": "restricted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "crm_contact_restrictions_contact_fk": {
-          "name": "crm_contact_restrictions_contact_fk",
-          "tableFrom": "crm_contact_restrictions",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "tenant_id",
-            "contact_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {
-        "crm_contact_restrictions_tenant_id_contact_id_pk": {
-          "name": "crm_contact_restrictions_tenant_id_contact_id_pk",
-          "columns": [
-            "tenant_id",
-            "contact_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.crm_deal_stage_moves": {
       "name": "crm_deal_stage_moves",
       "schema": "",
@@ -24651,30 +24595,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extension_reason": {
-          "name": "extension_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extended_at": {
-          "name": "extended_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refusal_reason": {
-          "name": "refusal_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -24702,28 +24622,6 @@
           ],
           "isUnique": false,
           "where": "\"crm_rights_requests\".\"closed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "crm_rights_requests_contact": {
-          "name": "crm_rights_requests_contact",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"crm_rights_requests\".\"contact_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -45658,7 +45556,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'harvest'"
+          "default": "'original'"
         },
         "audience": {
           "name": "audience",
@@ -45717,7 +45615,7 @@
         },
         "workspace_brand_theme": {
           "name": "workspace_brand_theme",
-          "value": "\"workspaces\".\"brand_theme\" in ('harvest', 'studio')"
+          "value": "\"workspaces\".\"brand_theme\" in ('original', 'terracotta', 'sage-garden', 'amber-slate', 'emerald', 'indigo-mono', 'amber-hearth', 'darkmatter', 'meridian-blue', 'linen', 'honey-glow', 'honey-glow-gold', 'taranom-emerald-gold')"
         },
         "workspace_audience": {
           "name": "workspace_audience",
