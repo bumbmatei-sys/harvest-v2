@@ -14,7 +14,10 @@ BEGIN
     END IF;
     EXECUTE patched;
   END LOOP;
-  EXECUTE format($p$CREATE POLICY church_directory_staff ON public.church_directory_entries TO %I
+  -- Read and update only: the staff definers never insert or delete listing rows.
+  EXECUTE format($p$CREATE POLICY church_directory_staff_read ON public.church_directory_entries FOR SELECT TO %I
+    USING (current_setting('app.church_directory_staff', true) = 'on')$p$, current_user);
+  EXECUTE format($p$CREATE POLICY church_directory_staff_update ON public.church_directory_entries FOR UPDATE TO %I
     USING (current_setting('app.church_directory_staff', true) = 'on')
     WITH CHECK (current_setting('app.church_directory_staff', true) = 'on')$p$, current_user);
 END $$;
