@@ -1080,13 +1080,48 @@ export const aiRuns = pgTable("ai_runs", {
   status: text("status").$type<typeof aiRunStatuses[number]>().notNull().default("queued"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // AI-1d. The lease token identifies the one process writing this run; nothing claims a run twice.
+  leaseToken: uuid("lease_token"),
+  leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
+  errorCode: text("error_code"),
+  replyMessageId: uuid("reply_message_id"),
 }, (t) => [
   primaryKey({ name: "ai_run_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.id] }),
+  foreignKey({ name: "ai_run_reply_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.replyMessageId],
+    foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
+  check("ai_run_error_code", sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-z_]{1,40}$'`),
   foreignKey({ name: "ai_run_message_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId],
     foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
   unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
   unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
   check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
+]);
+
+/**
+ * AI-1d: the ordered events of one run, persisted as they are produced so a reload or lost connection replays exactly what was
+ * streamed. Append-only for the app role; erased with the run.
+ */
+export const aiRunEvents = pgTable("ai_run_events", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  runId: uuid("run_id").notNull(),
+  sequence: integer("sequence").notNull(),
+  type: text("type").$type<"text" | "finish" | "error">().notNull(),
+  text: text("text"),
+  code: text("code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_run_event_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId, t.sequence] }),
+  foreignKey({ name: "ai_run_event_run_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId],
+    foreignColumns: [aiRuns.tenantId, aiRuns.ownerId, aiRuns.conversationId, aiRuns.id] }).onDelete("cascade"),
+  check("ai_run_event_shape", sql`${t.sequence} >= 0 and (
+    (${t.type} = 'text' and octet_length(${t.text}) between 1 and 8192 and ${t.code} is null)
+    or (${t.type} = 'finish' and ${t.text} is null and ${t.code} is null)
+    or (${t.type} = 'error' and ${t.text} is null and ${t.code} ~ '^[a-z_]{1,40}$'))`),
 ]);
 
 /** Content-free submission timestamps for the hourly limit. Rooted in the membership, so deleting a conversation does not reset the count. */

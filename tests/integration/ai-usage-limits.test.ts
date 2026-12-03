@@ -232,7 +232,7 @@ describe("AI-1c usage reservations", () => {
     await expect(reserve(member, request())).rejects.toMatchObject(denied);
   });
 
-  it("shows owners ministry totals, everyone else only their own day", async () => {
+  it("shows owners and admins their own day and the ministry total, and nothing to anyone else", async () => {
     await reserve(admin, request());
     await reserve(owner, request());
     const forOwner = await usage(owner);

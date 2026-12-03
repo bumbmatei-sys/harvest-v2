@@ -203,6 +203,7 @@ const notYetExported = {
     ai_conversations: "owner_id",
     ai_message_parts: "owner_id",
     ai_messages: "owner_id",
+    ai_run_events: "owner_id",
     ai_runs: "owner_id",
     ai_submission_usage: "owner_id",
     ai_usage_reservations: "owner_id",
