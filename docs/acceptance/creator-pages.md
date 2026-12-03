@@ -6,7 +6,7 @@ Sources: communities PRD §7.1 ("More from This Creator"), §8 (cards with only 
 
 ## Routes
 
-All three sit behind the existing catalogue gate (`freeCatalogEnabled`: off in production) and share a new public read limit, `creator-page`, 60 requests per visitor per minute.
+All three sit behind the existing catalogue gate (`freeCatalogEnabled`: off in production; the same condition as the Discover gate `discoverGateOpen`, so these pages never open where Discover is closed) and share a new public read limit, `creator-page`, 60 requests per visitor per minute.
 
 | Route | Contract |
 | --- | --- |
@@ -18,7 +18,7 @@ Cards are the Discover card (`type, id, slug, name, summary, hostName, category,
 
 ## Visibility rule
 
-One helper, `public.creator_visible_listings(tenant)`, holds the rule, copied word for word from `discover_search` and `discover_recommend`: the listing is approved for exactly its current public fields, the ministry is not suspended, and a course or product also needs the owner's opt-in and a still published, listed or public catalogue item (`catalog_discover_current`). So the creator page shows what Discover shows for that ministry, nothing more; a test asserts that parity. **Note for PR #324 (Harvest takedown):** it adds `community_harvest_hidden` to `discover_search` and `discover_recommend`; whichever of the two merges second must add the same community filter to `creator_visible_listings` (one place).
+One helper, `public.creator_visible_listings(tenant)`, holds the rule, copied word for word from `discover_search` and `discover_recommend`: the listing is approved for exactly its current public fields, the ministry is not suspended, and a course or product also needs the owner's opt-in and a still published, listed or public catalogue item (`catalog_discover_current`). So the creator page shows what Discover shows for that ministry, nothing more; a test asserts that parity. **Note for PR #324 (Harvest takedown):** it adds `community_harvest_hidden` to `discover_search` and `discover_recommend`; whichever of the two merges second must add the same community filter to `creator_visible_listings` (one place). Add a taken-down community to the parity test in the same change.
 
 ## Database
 
@@ -31,7 +31,7 @@ One helper, `public.creator_visible_listings(tenant)`, holds the rule, copied wo
 | --- | --- |
 | lint (ESLint and source guards), typecheck | Passed |
 | Unit, full | 189 files, 2106 tests passed |
-| `tests/integration/creator-page.test.ts` (restricted migration owner) | 7 passed: approved community, courses and download listed with counts; card field allowlist and no tenant id; parity with Discover search; unapproved, link-only, members-only, draft and other-ministry items left out; type filter and cursor paging across every item; bad type, cursor and extra keys 400; empty, unknown and malformed ministry 404; profile-only ministry; author page by author, paging, 404 for other, unknown, foreign or empty authors; more-from-creator excludes the item, works under a link-only item, 404 under members-only, draft and unknown items; flags blank after both definers; definer and grant shape (worker and PUBLIC refused, helper not callable by the app); suspended ministry hides everything; gate off in production |
+| `tests/integration/creator-page.test.ts` (restricted migration owner) | 8 passed: approved community, courses and download listed with counts; card field allowlist and no tenant id; parity with Discover search; unapproved, link-only, members-only, draft and other-ministry items left out; type filter and cursor paging across every item; bad type, cursor and extra keys 400; empty, unknown and malformed ministry 404; profile-only ministry; author page by author, paging, 404 for other, unknown, foreign or empty authors; more-from-creator excludes the item, works under a link-only item, 404 under members-only, draft and unknown items; flags blank after both definers; definer and grant shape (worker and PUBLIC refused, helper not callable by the app); suspended ministry hides every listing (a published profile still shows on its own, as it already does publicly); an approved course that later goes stale, is opted out, turns members-only, link-only or archived drops out of the page, the author page and More while its Discover row stays in place, with Discover parity kept; gate off in production |
 | Regressions | community-c23-hardening, worker-role, worker-role-owner, discover-server, catalog-resources, catalog-landing, free-catalog, public-read-limit, hc02 and hc03 definer-owner, blog, your-data-coverage: 12 files, 87 tests passed |
 
 CI runs the full suites (migrations and RLS, browser shards, build). The Neon migration check runs from `main` only. Production migrations from 0031 on remain unapplied; nothing is deployed. All five HC-02 gates remain **UNAPPROVED** for activation.

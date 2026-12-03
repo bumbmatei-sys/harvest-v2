@@ -191,3 +191,34 @@ it("hides everything while the ministry is suspended, and is off in production",
     await expect(moreFromCreator(f.db, "creator-course-one", {})).rejects.toMatchObject(missing);
   } finally { vi.unstubAllEnvs(); }
 });
+
+it("drops an approved item that later drifts, with its Discover row still in place", async () => {
+  // Five approved, listed courses; each then drifts one way the rule must catch, without anyone removing the projection row.
+  const drift = { stale: "", optedOut: "", members: "", unlisted: "", archived: "" };
+  for (const key of Object.keys(drift) as (keyof typeof drift)[]) {
+    drift[key] = await course(tenant, owner, `creator-drift-${key.toLowerCase()}`);
+    await approve(tenant, owner, "course", drift[key]);
+  }
+  const before = await publicCreatorPage(f.db, tenant, { type: "course" });
+  for (const id of Object.values(drift)) expect(ids(before.items)).toContain(id);
+
+  await f.admin.query("update discover_listings set content_hash = repeat('b', 64) where resource_type = 'course' and resource_id = $1", [drift.stale]);
+  await f.admin.query("update discover_controls set owner_opt_in = false where resource_type = 'course' and resource_id = $1", [drift.optedOut]);
+  await f.admin.query("update catalog_items set visibility = 'community' where id = $1", [drift.members]);
+  await f.admin.query("update catalog_items set visibility = 'unlisted' where id = $1", [drift.unlisted]);
+  await f.admin.query("update catalog_items set state = 'archived' where id = $1", [drift.archived]);
+  const { rows } = await f.admin.query("select resource_id from discover_listings where resource_type = 'course' and resource_id = any($1::uuid[])", [Object.values(drift)]);
+  expect(rows).toHaveLength(5);
+
+  const page = await publicCreatorPage(f.db, tenant, {});
+  const author = await publicAuthorPage(f.db, tenant, owner, {});
+  const more = await moreFromCreator(f.db, "creator-course-one", { limit: "12" });
+  for (const id of Object.values(drift)) {
+    expect(ids(page.items)).not.toContain(id);
+    expect(ids(author.items)).not.toContain(id);
+    expect(ids(more.items)).not.toContain(id);
+  }
+  expect(page.counts).toEqual({ community: 1, course: 2, product: 1 });
+  const discover = await searchDiscover(f.db, new URLSearchParams(), deps);
+  expect(ids(discover.items.filter(i => i.hostName === "Creator Ministry"))).toEqual(ids(page.items));
+});
