@@ -80,6 +80,10 @@
     "violations": 0
   },
   {
+    "screen": "person-viewer-light",
+    "violations": 0
+  },
+  {
     "screen": "company-not-found-light",
     "violations": 0
   },
