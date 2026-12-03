@@ -1,6 +1,6 @@
 # Church directory server
 
-Migration 0162 (0162_church_directory). `GET /api/public/churches` searches published ministry profiles by name and public city or region. It returns up to 50 ministries with a continuation cursor. The projection includes public profile fields and public location summaries. `PUT /api/workspaces/{tenantId}/church-directory` lets the ministry owner opt in or out. Listings also require verification by a Harvest staff admin (migration 0174, below).
+Migration 0162 (0162_church_directory). `GET /api/public/churches` searches published ministry profiles by name and public city or region. It returns up to 50 ministries with a continuation cursor. The projection includes public profile fields and public location summaries. `PUT /api/workspaces/{tenantId}/church-directory` lets the ministry owner opt in or out. Listings also require verification by a Harvest staff admin (migration 0173, below).
 
 ## Founder decisions for the next slice
 
@@ -11,7 +11,7 @@ Migration 0162 (0162_church_directory). `GET /api/public/churches` searches publ
 
 HC-18 waits for those decisions. There is no referral intake or disclosure path in this slice. The directory fixtures use synthetic profiles and a synthetic staff admin.
 
-## Verification by Harvest admins (migration 0174, 1 Dec 2026)
+## Verification by Harvest admins (migration 0173, 1 Dec 2026)
 
 Founder decision, 1 Dec: Harvest admins verify church directory listings after checking them, as the Connect PRD's "verification badge only after an actual review process" requires. A ministry's own owners and admins can't verify themselves.
 
