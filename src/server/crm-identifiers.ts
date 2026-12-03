@@ -8,7 +8,7 @@ import { crmContactKeysAvailable, identifierBinding, identifierKinds, lookupHash
 import { openIdentifiers, type CrmDecryptPurpose } from "./crm-contact-decrypt";
 
 // HC-DEC5 part 2: the one place the application reads and writes CRM email addresses, phone numbers and social handles.
-// Stored rows hold an envelope and fingerprints only (migration 0170). Matching runs in the database under the derived
+// Stored rows hold an envelope and fingerprints only (the CRM encryption migration). Matching runs in the database under the derived
 // fingerprint keys installed for the current transaction; values are opened only through the audited opener.
 
 export type IdentifierValues = Partial<Record<IdentifierKind, string>>;

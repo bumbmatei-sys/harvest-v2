@@ -7,7 +7,7 @@ import { identifierHashes, lookupHashes, normalizeIdentifier, sqlLookupKeys, typ
 import { rotateCrmIdentifiers, sealQuarantinedIdentifiers } from "../../src/server/crm-identifier-maintenance";
 import { identifierRows, identifierValue } from "./crm-identifier-helpers";
 
-// HC-DEC5 part 2 (migration 0170): CRM email addresses, phone numbers and handles are stored only as envelopes and keyed
+// HC-DEC5 part 2 (the CRM encryption migration): CRM email addresses, phone numbers and handles are stored only as envelopes and keyed
 // fingerprints. These tests cover storage, search, uniqueness, erasure, audit, JS/SQL parity, the backfill and rotation.
 
 const decrypts = async (admin: { query: (q: string, v?: unknown[]) => Promise<{ rows: { purpose: string; count: string; actor_id: string | null }[] }> }, tenant: string) =>

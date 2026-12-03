@@ -86,7 +86,7 @@ const setClicks = async (on: boolean) => {
   return saveNewsletterClickSettings(fixture.db, people.owner, people.tenant, { clickTracking: on, version: current.version });
 };
 const consentBlock = (body: Manifest) => body.blocks.find((block) => block.type === "consent")!;
-// The function matches the address by fingerprint (migration 0170), so the call installs the lookup keys as the app does.
+// The function matches the address by fingerprint (the CRM encryption migration), so the call installs the lookup keys as the app does.
 const start = async (version: string, email: string, wording: string) => {
   const client = await fixture.pool.connect();
   try {

@@ -93,7 +93,7 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
     let mainId = "";
     await test.step("owner: create, save and publish in the event form", async () => {
       await owner.goto(`/workspaces/${tenant}/events`);
-      await expect(owner.getByText("No events yet.")).toBeVisible();
+      await expect(owner.getByText("No events in the next 14 weeks.")).toBeVisible();
       await owner.getByRole("link", { name: "New event" }).first().click();
       await expect(owner).toHaveURL(/\/events\/new$/);
       await owner.getByLabel("Title").fill("Sunday gathering");

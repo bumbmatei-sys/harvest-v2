@@ -442,17 +442,17 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query(`grant usage on schema public to ${role}`);
       await fixture.admin.query(`grant select, insert, update, delete on ${tables.join(", ")} to ${role}`);
       await fixture.admin.query(`grant execute on function public.erase_contact(uuid, uuid) to ${role}`);
-      // Erasure and merge read the source's opened identifiers (migration 0170); on Neon the same owner owns this helper.
+      // Erasure and merge read the source's opened identifiers (the CRM encryption migration); on Neon the same owner owns this helper.
       await fixture.admin.query(`grant execute on function public.crm_opened_identifiers(uuid, uuid, text) to ${role}`);
       await fixture.admin.query(`grant execute on function public.access_role(uuid,text,text,text) to ${role}`);
       await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
       await fixture.admin.query(`grant execute on function public.newsletter_capability(text,text) to ${role}`);
       await fixture.admin.query(`grant select, update on newsletter_deliveries to ${role}`);
-      // The merge moves a contact's retention review (0160); its helper runs as the merge definer's owner.
+      // The merge moves a contact's retention review (0160, narrow flag since 0171); its helper runs as the merge definer's owner.
       await fixture.admin.query(`grant execute on function public.retention_move_verified_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on retention_contact_reviews to ${role}`);
       await fixture.admin.query(`create policy test_crm06_retention on retention_contact_reviews to ${role}
-        using (current_setting('app.retention_jobs',true) = 'on') with check (current_setting('app.retention_jobs',true) = 'on')`);
+        using (current_setting('app.retention_contact_move',true) = 'on') with check (current_setting('app.retention_contact_move',true) = 'on')`);
       await fixture.admin.query(`create policy test_crm06_newsletter_deliveries on newsletter_deliveries to ${role}
         using (tenant_id = nullif(current_setting('app.nl_send_tenant',true),'')::uuid)
         with check (tenant_id = nullif(current_setting('app.nl_send_tenant',true),'')::uuid)`);

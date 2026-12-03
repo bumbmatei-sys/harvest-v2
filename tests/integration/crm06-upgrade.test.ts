@@ -26,7 +26,7 @@ it("upgrades a post-campaigns database: people, tasks and notes survive, then im
   try {
     expect((await fixture.admin.query("select count(*)::int as count from drizzle.__drizzle_migrations")).rows[0].count).toBe(migrationCount);
     expect((await listContacts(fixture.db, "crm06-upgrade", tenant)).total).toBe(2);
-    // Migration 0170 quarantines plain identifiers; the operator backfill seals them before the ministry uses the CRM.
+    // The CRM encryption migration (`*_crm_contact_encryption`) quarantines plain identifiers; the operator backfill seals them before the ministry uses the CRM.
     expect(await sealQuarantinedIdentifiers(fixture.admin, "run")).toMatchObject({ sealed: 1, remaining: 0 });
     // Import against pre-existing data: the existing email is matched (skipped), the new row is created.
     const created = await createImport(fixture.db, "crm06-upgrade", tenant, { entity: "person", clientKey: randomUUID(), fileName: "upgrade.csv", csv: "Name,Email\nSomeone,EXISTING@example.test\nNew Person,new@example.test" });

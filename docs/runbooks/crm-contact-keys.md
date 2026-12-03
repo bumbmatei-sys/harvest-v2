@@ -29,9 +29,9 @@ Versions only ever increase (V1, V2, V3 ... V9), and at most two versions of a f
 3. Rehearse a backup restore with only the new version of that family configured, then remove the older one from the application and operator process. Keep it in custody for as long as any backup still needs it.
 4. Never reuse a version number: the next rotation uses the next number. Version numbers go up to 9.
 
-## Seal existing rows (once, after migration 0170)
+## Seal existing rows (once, after the CRM encryption migration)
 
-Migration 0170 moves every existing plain email address, phone number and handle into `contact_identifiers_unsealed`, a table only the database owner can read, and the people concerned show no contact details until they are sealed. With both key families configured, run `HARVEST_CRM_IDENTIFIERS_ENABLED=1 npm run crm:identifiers -- seal check`, then `... seal run`, as the database owner. Each sealed row is deleted from quarantine in the same transaction. A value whose fingerprint another person of the ministry already holds (two spellings that normalize alike) stays in quarantine and is reported as a conflict for a person to resolve; empty the table before real data. The command refuses to run in production until Gate 5 is approved.
+The CRM encryption migration (`*_crm_contact_encryption`) moves every existing plain email address, phone number and handle into `contact_identifiers_unsealed`, a table only the database owner can read, and the people concerned show no contact details until they are sealed. With both key families configured, run `HARVEST_CRM_IDENTIFIERS_ENABLED=1 npm run crm:identifiers -- seal check`, then `... seal run`, as the database owner. Each sealed row is deleted from quarantine in the same transaction. A value whose fingerprint another person of the ministry already holds (two spellings that normalize alike) stays in quarantine and is reported as a conflict for a person to resolve; empty the table before real data. The command refuses to run in production until Gate 5 is approved.
 
 ## Recovery
 

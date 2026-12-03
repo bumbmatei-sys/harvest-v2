@@ -2,7 +2,7 @@ import { createPool } from "../src/db/pool";
 import { rotateCrmIdentifiers, sealQuarantinedIdentifiers } from "../src/server/crm-identifier-maintenance";
 
 // Operator only: runs as the database owner (DATABASE_URL_UNPOOLED, the migration connection).
-//   npm run crm:identifiers -- seal check|run     seal the rows migration 0170 moved into quarantine
+//   npm run crm:identifiers -- seal check|run     seal the rows the CRM encryption migration (`*_crm_contact_encryption`) moved into quarantine
 //   npm run crm:identifiers -- rotate check|run   move every value to the current key versions
 // Off in production until the Gate 5 activation is approved (CRM keys are hard-off there).
 const [job, mode = "check"] = process.argv.slice(2);

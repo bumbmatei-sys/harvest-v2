@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { identifierBinding, identifierHashes, lookupHashes, openIdentifierEnvelope, sealIdentifier, type IdentifierKind } from "../../src/server/crm-contact-crypto";
 
-// Test helpers for sealed CRM identifiers (migration 0170): tests match by fingerprint under the test-only keys from
+// Test helpers for sealed CRM identifiers (the CRM encryption migration): tests match by fingerprint under the test-only keys from
 // tests/crm-test-keys.ts, exactly as the app does, and never read a plain value from the table.
 
 type Queryable = Pick<Pool, "query">;

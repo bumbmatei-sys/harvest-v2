@@ -39,7 +39,7 @@ BEGIN
   SELECT n.nspname INTO crypto_schema FROM pg_catalog.pg_extension e JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
     WHERE e.extname = 'pgcrypto';
   IF crypto_schema IS NULL OR pg_catalog.to_regprocedure(pg_catalog.format('%I.hmac(bytea,bytea,text)', crypto_schema)) IS NULL THEN
-    RAISE EXCEPTION '0170 requires pgcrypto hmac(bytea,bytea,text)';
+    RAISE EXCEPTION 'crm_contact_encryption requires pgcrypto hmac(bytea,bytea,text)';
   END IF;
   EXECUTE pg_catalog.format($definition$
 CREATE FUNCTION public.crm_identifier_hashes(p_tenant uuid, p_kind text, p_use text, p_input text) RETURNS text[]

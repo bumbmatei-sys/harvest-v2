@@ -177,7 +177,7 @@ describe("controlled contact erasure", () => {
     await fixture.admin.query("create trigger test_erasure_audit_failure before insert on audit_logs for each row execute function test_erasure_audit_failure()");
     try { await expect(eraseContact(fixture.db, "eraser-a", tenantA, a.id)).rejects.toThrow(); }
     finally { await fixture.admin.query("drop trigger test_erasure_audit_failure on audit_logs"); }
-    // Audit first: opening the person again below writes its own counts-only decrypt row (migration 0170).
+    // Audit first: opening the person again below writes its own counts-only decrypt row (the CRM encryption migration).
     expect((await fixture.admin.query("select * from audit_logs where tenant_id=$1 order by id", [tenantA])).rows).toEqual(beforeAudit);
     expect(await getContact(fixture.db, "eraser-a", tenantA, a.id)).toEqual(before);
   });
@@ -216,7 +216,7 @@ describe("controlled contact erasure", () => {
     await fixture.admin.query("grant execute on function public.access_role(uuid,text,text,text) to harvest_test_eraser");
     await fixture.admin.query("grant select on public.workspace_member_access to harvest_test_eraser");
     await fixture.admin.query("grant execute on function public.connect_scrub_response(uuid,uuid) to harvest_test_eraser");
-    // Migration 0170: erasure opens the sealed identifiers to scrub import rows and records a counts-only audit row.
+    // The CRM encryption migration (`*_crm_contact_encryption`): erasure opens the sealed identifiers to scrub import rows and records a counts-only audit row.
     await fixture.admin.query("grant execute on function public.crm_opened_identifiers(uuid,uuid,text) to harvest_test_eraser");
     for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
       await fixture.admin.query(`create policy test_restricted_erasure on ${table} to harvest_test_eraser using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);

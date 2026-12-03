@@ -19,7 +19,7 @@ Delivered in two PRs. This record approves nothing and activates nothing: produc
 | 1.8b | A sealed envelope always passes the opener's schema (control characters, binding format refused at sealing) | [x] | same |
 | 1.9 | Key hand-off only: the database can be given derived fingerprint keys (never a root or encryption key) as a transaction-local setting; the SQL consumer comes in part 2 | [x] | same |
 
-## Part 2: cut-over (migration 0170)
+## Part 2: cut-over (migration `drizzle/0172_crm_contact_encryption.sql`, renumbered at merge if main moves)
 
 | # | Requirement | Done | Evidence |
 | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ import { crmContactKeyVersion, crmLookupKeyVersion, identifierBinding, identifie
 import { CRM_DECRYPT_ACTION } from "./crm-contact-decrypt";
 
 // HC-DEC5 part 2: operator jobs for CRM email addresses, phone numbers and handles. They run as the database owner (the
-// migration connection), never as the app or worker role: the quarantine table from migration 0170 grants nothing to
+// migration connection), never as the app or worker role: the quarantine table from the CRM encryption migration (`*_crm_contact_encryption`) grants nothing to
 // either. Every batch that reads a value writes one counts-only audit row in the same transaction.
 
 export type MaintenanceMode = "check" | "run";
@@ -31,7 +31,7 @@ async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T
   } finally { client.release(destroy); }
 }
 
-/** Opens the owner-only maintenance policy (migration 0170) and the ministry scope for this transaction only. */
+/** Opens the owner-only maintenance policy (the CRM encryption migration) and the ministry scope for this transaction only. */
 async function scope(client: PoolClient, tenant: string | null) {
   await client.query("select set_config('app.crm_maintenance', 'on', true) is not null");
   if (tenant) await client.query("select set_config('app.tenant_id', $1, true) is not null", [tenant]);
@@ -48,7 +48,7 @@ function requireKeys(env?: CrmKeyEnvironment) {
 }
 
 /**
- * Seals the rows that migration 0170 moved into contact_identifiers_unsealed and deletes each plain row in the same
+ * Seals the rows that the CRM encryption migration (`*_crm_contact_encryption`) moved into contact_identifiers_unsealed and deletes each plain row in the same
  * transaction as its sealed copy. A value whose fingerprint another person of the ministry already holds (two spellings
  * that normalize alike) stays in quarantine and is counted as a conflict for a person to resolve.
  */
