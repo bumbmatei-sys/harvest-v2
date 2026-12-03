@@ -140,7 +140,7 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 | Unverified Connect responses | At most 30 days; shorter per form | Engineering default | `drizzle/0043_connect_retention.sql` trigger and sweep |
 | Erasure tombstones | 90 days | Engineering default | same |
 | Hosted CRM form responses | 90 days for new responses | Founder, 23 Nov | founder decisions log, "Hosted forms server defaults" |
-| Verified CRM contacts and consents | While the relationship is active; flagged for review after 24 months without any activity | Founder, 27 Nov | Not built |
+| Verified CRM contacts and consents | While the relationship is active; flagged for review after 24 months without any activity | Founder, 27 Nov; widened to every CRM contact with no automatic deletion, founder, 1 Dec ([decision](crm-inactivity-review-2026-12-01.md)) | `drizzle/0160_retention_jobs.sql` sweep, every contact from `drizzle/0171_crm_inactivity_review.sql`; not scheduled |
 | Follow-up cases | Closed cases deleted 12 months after closing | Founder, 27 Nov | Not built |
 | Newsletter delivery records | 90 days, then anonymous daily totals | Founder, 20 Nov | `drizzle/0073_newsletter_sending.sql` purge |
 | Newsletter click records | 90 days, then anonymous daily totals | Founder, 26 Nov | #299 |

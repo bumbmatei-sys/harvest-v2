@@ -83,19 +83,21 @@ it("keeps gift, payment and consent audit rows for 10 years and all others for 1
   }
 });
 
-it("flags and clears inactive verified contacts without deleting their records", async () => {
+it("flags and clears inactive contacts, verified or not, without deleting their records", async () => {
+  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0171).
   const inactive = randomUUID(), active = randomUUID(), unverified = randomUUID();
   await f.admin.query(`insert into contacts(tenant_id,id,name,updated_at) values
     ($1,$2,'Synthetic inactive',now()-interval '25 months'),($1,$3,'Synthetic active',now()-interval '25 months'),
     ($1,$4,'Synthetic unverified',now()-interval '25 months')`, [tenant, inactive, active, unverified]);
-  await f.admin.query(`insert into retention_contact_reviews(tenant_id,contact_id,verified_at) values
-    ($1,$2,now()-interval '25 months'),($1,$3,now()-interval '25 months')`, [tenant, inactive, active]);
+  await f.admin.query(`update retention_contact_reviews set verified_at=now()-interval '25 months'
+    where tenant_id=$1 and contact_id in ($2,$3)`, [tenant, inactive, active]);
   await createNote(f.db, actor, tenant, { body: "Synthetic activity", target: "person", targetId: active });
-  expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 1, errorCode: null });
-  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([{ contact_id: inactive }]);
+  expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 2, errorCode: null });
+  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due order by contact_id")).rows)
+    .toEqual([inactive, unverified].sort().map(contact_id => ({ contact_id })));
   await f.admin.query("update contacts set updated_at=now() where (tenant_id,id)=($1,$2)", [tenant, inactive]);
   expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 0, errorCode: null });
-  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([]);
+  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([{ contact_id: unverified }]);
   expect((await f.admin.query("select id from contacts where tenant_id=$1", [tenant])).rows).toHaveLength(3);
   await mergeContacts(f.db, actor, tenant, unverified, { sourceId: inactive, sourceVersion: 1, targetVersion: 1 });
   const tracked = (await f.admin.query("select contact_id from retention_contact_reviews order by contact_id")).rows.map(row => row.contact_id);

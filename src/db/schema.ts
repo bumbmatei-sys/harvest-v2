@@ -4847,13 +4847,17 @@ export const retentionRuleRuns = pgTable("retention_rule_runs", {
   check("retention_rule_runs_error_code_check", sql`${t.errorCode} in ('row_failed','batch_limit','database_error')`),
 ]);
 
+// One row per live CRM contact (founder decision 1 Dec 2026): `verified_at` is the Connect verification, null when the person was never verified;
+// `review_due` is the 24-month inactivity flag and `flagged_at` when it was last raised (kept by a trigger, null while not flagged).
 export const retentionContactReviews = pgTable("retention_contact_reviews", {
   tenantId: uuid("tenant_id").notNull(),
   contactId: uuid("contact_id").notNull(),
-  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   reviewDue: boolean("review_due").notNull().default(false),
+  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.contactId] }),
+  check("retention_contact_review_flag", sql`${t.reviewDue} = (${t.flaggedAt} is not null)`),
   foreignKey({ name: "retention_contact_reviews_tenant_id_contact_id_fkey",
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);
