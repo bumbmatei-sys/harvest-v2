@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Archive, ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, RotateCcw, Star } from "lucide-react";
 import { stageColors, stageKinds, type Pipeline, type Stage, type StageColor, type StageKind } from "@/lib/crm-deals";
 import { cn } from "@/lib/utils";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [editing, setEditing] = useState<Editing | null>(null), [busy, setBusy] = useState(""), [error, setError] = useState("");
+  useCreateIntent("pipeline", () => setEditing({ kind: "pipeline-new" }), writable);
   const api = `/api/workspaces/${tenantId}/crm`;
   async function run(key: string, path: string, method: "PATCH" | "PUT" | "POST", body: unknown) {
     setBusy(key); setError("");

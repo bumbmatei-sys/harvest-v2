@@ -27,7 +27,8 @@ test("non-CRM workspace screens use the full-width shell; short forms stay narro
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeVisible();
       await expectFullWidthShell(page);
-      if (name === "appearance" || name === "profile") {
+      // Appearance is now the full-width settings panel shared with the Settings pop-up (theme gallery, 3 Dec 2026), not a short form.
+      if (name === "profile") {
         // Focused short forms keep a readable width but start at the content edge.
         const form = await page.evaluate(() => {
           const content = document.querySelector("[data-shell-content]")!, column = content.lastElementChild!.getBoundingClientRect();

@@ -1,7 +1,7 @@
 // Return only fixed route segments and parameter placeholders. A request path is never logged.
 const apiAreas = ["account", "auth", "catalog", "communities", "connect", "discover", "files", "health", "jobs", "newsletter", "platform", "qa", "webhooks", "workspaces"];
 const workspaceAreas = ["ads", "bio", "blog", "campaigns", "catalog", "communities", "companies", "contacts", "crm", "files", "jobs", "members", "newsletter", "office", "ownership-transfer", "rights-requests", "settings", "social"];
-const contactActions = ["consents", "companies", "export", "merge", "sources", "tasks"];
+const contactActions = ["consents", "companies", "export", "merge", "restriction", "sources", "tasks"];
 
 export const apiDenialRouteHeader = "x-harvest-api-denial-route";
 

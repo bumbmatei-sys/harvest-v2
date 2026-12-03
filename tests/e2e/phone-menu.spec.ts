@@ -76,7 +76,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   // The + button opens the create sheet with the create pages this owner can see.
   await page.getByRole("button", { name: "Create" }).click();
   const sheet = page.getByRole("dialog", { name: "Create" });
-  await expect(sheet.getByRole("link", { name: "Campaign" })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await shots(page, "create-menu", [390]);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();

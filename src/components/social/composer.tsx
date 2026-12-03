@@ -36,14 +36,16 @@ import { SocialHeader, SocialToolbar } from "@/components/social/social-nav";
 import { useReason } from "@/components/social/use-reason";
 import { useAutoDmReason } from "@/components/social/auto-dm/use-auto-dm";
 import { useSocialData } from "@/components/social/use-social-data";
+import { PhoneComposer } from "@/components/social/phone/phone-composer";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
-export function Composer({ tenantId, initialDraftId }: { tenantId: string; initialDraftId: string | null }) {
+export function Composer({ tenantId, initialDraftId, ministryName = null }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null }) {
   const t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
-  const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
+  const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => emptyComposer()), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
@@ -214,13 +216,35 @@ export function Composer({ tenantId, initialDraftId }: { tenantId: string; initi
   </>;
   const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const mode = mediaMode(state.attachments.filter((item) => item.phase === "ready"));
+  // Shared by both layouts: the review step, the schedule manager and the drafts list.
+  const overlays = <>
+    <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
+    <ScheduleManager tenantId={tenantId} open={manageOpen} onOpenChange={setManageOpen} schedules={data.schedules} onChanged={data.reload} />
+    <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+      <SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader>
+      <div className="p-4 pt-0"><DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} onDuplicate={(item) => void duplicateDraft(item)} /></div>
+    </SheetContent></Sheet>
+  </>;
+  const noticeView = notice && <Alert role="status" data-testid="composer-notice" className="mb-3 lg:mb-0"><AlertDescription>{notice.kind === "saved" ? t("savedNotice") : <>{t("scheduledNotice")} <Link href={`/workspaces/${tenantId}/social/planner?view=queue`} prefetch={false} className="underline">{t("viewQueue")}</Link></>}</AlertDescription></Alert>;
+  const resultsView = result && <section className="mb-3 space-y-2 rounded-xl border bg-card p-4 lg:mb-0"><h2 className="text-sm font-semibold">{t("results")}</h2><DeliveryResults deliveries={result.deliveries} connections={data.connections} retrying={retrying} onRetry={(delivery) => void retry(delivery)} /></section>;
+  const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
+  // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
+  if (phone) return <>
+    <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
+      state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
+      blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
+      schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)}
+      onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })}
+      onToggle={toggle} onSaveDraft={saveDraft} onPublishNow={startPublish} onConfirmSchedule={doSchedule} typeSupported={typeSupported} reasonFor={reasonFor} onDestination={setDestination} />
+    {overlays}
+  </>;
   return <div className="min-w-0 space-y-4">
     <SocialHeader tenantId={tenantId} active="compose" zone={tz} />
     <SocialToolbar {...toolbarProps}>{draft && <StatusBadge tone="neutral" label={t("draft")} />}{actions}</SocialToolbar>
     {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {notice && <Alert role="status" data-testid="composer-notice"><AlertDescription>{notice.kind === "saved" ? t("savedNotice") : <>{t("scheduledNotice")} <Link href={`/workspaces/${tenantId}/social/planner?view=queue`} prefetch={false} className="underline">{t("viewQueue")}</Link></>}</AlertDescription></Alert>}
-    {result && <section className="space-y-2 rounded-xl border bg-card p-4"><h2 className="text-sm font-semibold">{t("results")}</h2><DeliveryResults deliveries={result.deliveries} connections={data.connections} retrying={retrying} onRetry={(delivery) => void retry(delivery)} /></section>}
+    {noticeView}
+    {resultsView}
     <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <section className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-label={t("title")} data-testid="composer">
         <div className="space-y-1">
@@ -235,7 +259,7 @@ export function Composer({ tenantId, initialDraftId }: { tenantId: string; initi
           <span className="mr-1 text-sm font-medium" id="post-to">{t("postTo")}</span>
           {data.connections.map((connection) => {
             const name = connection.displayName ?? platformLabels[connection.platform];
-            const disabledReason = connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
+            const disabledReason = reasonFor(connection);
             return <PlatformRing key={connection.id} platform={connection.platform} accountName={name} count={ringFor(state, connection.platform)} selected={state.connectionIds.includes(connection.id)} disabledReason={disabledReason} onToggle={() => toggle(connection.id)} />;
           })}
           <ConnectCircle href={`/workspaces/${tenantId}/social/accounts`} label={t("connectAnother")} />
@@ -260,11 +284,6 @@ export function Composer({ tenantId, initialDraftId }: { tenantId: string; initi
       </aside>
     </div>
     <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
-    <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
-    <ScheduleManager tenantId={tenantId} open={manageOpen} onOpenChange={setManageOpen} schedules={data.schedules} onChanged={data.reload} />
-    <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
-      <SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader>
-      <div className="p-4 pt-0"><DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} onDuplicate={(item) => void duplicateDraft(item)} /></div>
-    </SheetContent></Sheet>
+    {overlays}
   </div>;
 }

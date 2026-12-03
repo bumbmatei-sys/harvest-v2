@@ -83,19 +83,21 @@ it("keeps gift, payment and consent audit rows for 10 years and all others for 1
   }
 });
 
-it("flags and clears inactive verified contacts without deleting their records", async () => {
+it("flags and clears inactive contacts, verified or not, without deleting their records", async () => {
+  // Founder decision 1 Dec 2026 widened the 24-month review from Connect-verified contacts to every live CRM contact (0175).
   const inactive = randomUUID(), active = randomUUID(), unverified = randomUUID();
   await f.admin.query(`insert into contacts(tenant_id,id,name,updated_at) values
     ($1,$2,'Synthetic inactive',now()-interval '25 months'),($1,$3,'Synthetic active',now()-interval '25 months'),
     ($1,$4,'Synthetic unverified',now()-interval '25 months')`, [tenant, inactive, active, unverified]);
-  await f.admin.query(`insert into retention_contact_reviews(tenant_id,contact_id,verified_at) values
-    ($1,$2,now()-interval '25 months'),($1,$3,now()-interval '25 months')`, [tenant, inactive, active]);
+  await f.admin.query(`update retention_contact_reviews set verified_at=now()-interval '25 months'
+    where tenant_id=$1 and contact_id in ($2,$3)`, [tenant, inactive, active]);
   await createNote(f.db, actor, tenant, { body: "Synthetic activity", target: "person", targetId: active });
-  expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 1, errorCode: null });
-  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([{ contact_id: inactive }]);
+  expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 2, errorCode: null });
+  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due order by contact_id")).rows)
+    .toEqual([inactive, unverified].sort().map(contact_id => ({ contact_id })));
   await f.admin.query("update contacts set updated_at=now() where (tenant_id,id)=($1,$2)", [tenant, inactive]);
   expect(await rule("verified_contact_review")).toMatchObject({ deleted: 0, flagged: 0, errorCode: null });
-  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([]);
+  expect((await f.admin.query("select contact_id from retention_contact_reviews where review_due")).rows).toEqual([{ contact_id: unverified }]);
   expect((await f.admin.query("select id from contacts where tenant_id=$1", [tenant])).rows).toHaveLength(3);
   await mergeContacts(f.db, actor, tenant, unverified, { sourceId: inactive, sourceVersion: 1, targetVersion: 1 });
   const tracked = (await f.admin.query("select contact_id from retention_contact_reviews order by contact_id")).rows.map(row => row.contact_id);
@@ -105,7 +107,8 @@ it("flags and clears inactive verified contacts without deleting their records",
 it("moves a review marker on merge with its own narrow flag and leaves the retention flag alone", async () => {
   const source = randomUUID(), target = randomUUID();
   await f.admin.query("insert into contacts(tenant_id,id,name) values ($1,$2,'Synthetic source'),($1,$3,'Synthetic target')", [tenant, source, target]);
-  await f.admin.query("insert into retention_contact_reviews(tenant_id,contact_id,verified_at) values ($1,$2,now())", [tenant, source]);
+  // Every live contact already has a review row (0175); mark the source as verified so the move has something to carry.
+  await f.admin.query("update retention_contact_reviews set verified_at=now() where (tenant_id,contact_id)=($1,$2)", [tenant, source]);
   const client = await f.admin.connect();
   try {
     for (const caller of ["", "on"]) {
@@ -113,9 +116,10 @@ it("moves a review marker on merge with its own narrow flag and leaves the reten
       await client.query(`set local role ${f.migrationOwner}`);
       await client.query("select set_config('app.retention_jobs', $1, true)", [caller]);
       await client.query("select public.retention_move_verified_contact($1,$2,$3)", [tenant, target, source]);
-      // The restricted owner really moved the marker through the narrow policy (a missing policy would silently copy nothing).
+      // The restricted owner really moved the marker through the narrow policy (a missing policy would silently copy nothing):
+      // the target's own row (0175) had no verification date until the move carried the source's.
       await client.query("select set_config('app.retention_contact_move', 'on', true)");
-      expect((await client.query("select contact_id from retention_contact_reviews where tenant_id = $1 and contact_id = $2", [tenant, target])).rows).toHaveLength(1);
+      expect((await client.query("select verified_at from retention_contact_reviews where tenant_id = $1 and contact_id = $2 and verified_at is not null", [tenant, target])).rows).toHaveLength(1);
       await client.query("select set_config('app.retention_contact_move', '', true)");
       // The caller's retention flag is unchanged and the move flag is closed again.
       expect((await client.query("select current_setting('app.retention_jobs', true) as jobs, current_setting('app.retention_contact_move', true) as move")).rows[0])

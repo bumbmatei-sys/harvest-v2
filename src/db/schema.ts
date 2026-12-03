@@ -8,7 +8,7 @@ import type { ComposerInput, DeliveryPayload, WeeklySlot } from "../lib/social/c
 import type { LandingDefinition } from "../lib/connect-landing";
 import type { RichDoc } from "../lib/rich-text";
 import { blogReservedHandles } from "../lib/blog";
-import type { BrandTheme } from "../lib/theme-registry";
+import { BRAND_THEMES, type BrandTheme } from "../lib/theme-registry";
 import type { Audience } from "../lib/audience";
 import type { AccessArea, AccessGrants, AccessLevel } from "../lib/access-areas";
 import type { campaignStructures, campaignTypes } from "../lib/campaigns";
@@ -87,14 +87,14 @@ export const otpCooldowns = pgTable("otp_cooldowns", {
 export const roles = pgTable("roles", { id: text("id").primaryKey() });
 export const workspaces = pgTable("workspaces", {
   tenantId: uuid("tenant_id").primaryKey().defaultRandom(), name: text("name").notNull(),
-  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("harvest"),
+  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("original"),
   // Ministry audience; null means unspecified (ministries created before it existed).
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in ('harvest', 'studio')`),
+}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
   check("workspace_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`)]);
 export const workspaceMembers = pgTable("workspace_members", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -141,15 +141,23 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
   handlerId: text("handler_id").references(() => users.id, { onDelete: "set null" }),
-  kind: text("kind").$type<"access" | "erasure" | "correction">().notNull(),
+  kind: text("kind").$type<"access" | "erasure" | "correction" | "restriction" | "objection" | "portability">().notNull(),
   verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-  deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+  // Set by the trigger crm_rights_deadline_guard (0176) from received_at; the placeholder here is only to satisfy NOT NULL on insert.
+  deadline: timestamp("deadline", { withTimezone: true }).notNull().$defaultFn(() => new Date()),
   outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
+  // 0176: the CRM person the request is about (optional). The FK (SQL only) follows an erasure re-key to the tombstone and is nulled
+  // if an import rollback deletes the person. Codes only below: never request text or identity documents.
+  contactId: uuid("contact_id"),
+  extensionReason: text("extension_reason").$type<"complexity" | "number_of_requests">(),
+  extendedAt: timestamp("extended_at", { withTimezone: true }),
+  refusalReason: text("refusal_reason").$type<"manifestly_unfounded" | "excessive" | "identity_not_verified" | "legal_exemption">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
-  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`)]);
+  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`),
+  index("crm_rights_requests_contact").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`)]);
 
 export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -439,6 +447,14 @@ export const contacts = pgTable("contacts", {
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
+// 0176, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
+// audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
+export const crmContactRestrictions = pgTable("crm_contact_restrictions", {
+  tenantId: uuid("tenant_id").notNull(),
+  contactId: uuid("contact_id").notNull(),
+  restrictedAt: timestamp("restricted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.contactId] }),
+  foreignKey({ name: "crm_contact_restrictions_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade")]);
 export const contactIdentifiers = pgTable("contact_identifiers", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id").notNull(),
   kind: text("kind").$type<"email" | "phone" | "social">().notNull(), value: text("value").notNull(), normalizedValue: text("normalized_value").notNull(),
@@ -987,7 +1003,8 @@ export const aiToolApprovalStatuses = ["pending", "approved", "rejected", "consu
 export const aiToolApprovals = pgTable("ai_tool_approvals", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   tool: text("tool").notNull(),
-  // SHA-256 of the canonical, validated arguments. The arguments themselves are not stored.
+  // SHA-256 of the canonical, validated arguments, or for rows the person-only confirmation service records,
+  // its keyed binding (HMAC-SHA-256) of the reviewed action. The arguments themselves are not stored.
   argsHash: text("args_hash").notNull(),
   // The person on whose behalf the tool runs; only they can approve it and only they can use the approval.
   requestedBy: text("requested_by").notNull().references(() => users.id),
@@ -2849,6 +2866,9 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
 export const connectCourseSettings = pgTable("connect_course_settings", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
   beginnerCourseId: uuid("beginner_course_id"),
+  // HC-12: a guest may read the published lessons with only an intake receipt (no account). Off until the ministry switches it on; the
+  // founder's decision on receipt-only guest reading (#356) is still open, so the default stays off.
+  guestLessons: boolean("guest_lessons").notNull().default(false),
 }, (t) => [
   // The SQL migration limits SET NULL to beginner_course_id.
   foreignKey({ name: "connect_course_settings_course_fk", columns: [t.tenantId, t.beginnerCourseId],
@@ -2969,6 +2989,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
+  // CRM inactivity review (0175): a conversation linked to a person is activity for them.
+  index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("social_inbox_item_shape", sql`${t.kind} in ('dm','comment','mention','story') and ${t.status} in ('open','done') and length(${t.providerRef}) between 1 and 200 and ${t.version} > 0`),
 ]);
 export const socialInboxReads = pgTable("social_inbox_reads", {
@@ -4223,6 +4245,8 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   unique("fundraising_pledges_campaign_key").on(t.tenantId, t.id, t.fundraisingId),
   uniqueIndex("fundraising_pledges_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("fundraising_pledges_campaign_idx").on(t.tenantId, t.fundraisingId, t.createdAt, t.id),
+  // CRM inactivity review (0175): a pledge is activity for its person.
+  index("fundraising_pledges_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   check("fundraising_pledge_amount", sql`${t.amountCents} between 1 and 1000000000000`),
@@ -4729,6 +4753,8 @@ export const volunteers = pgTable("volunteers", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  // CRM inactivity review (0175): a volunteer role is activity for its person.
+  index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
   check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
 ]);
@@ -4860,13 +4886,17 @@ export const retentionRuleRuns = pgTable("retention_rule_runs", {
   check("retention_rule_runs_error_code_check", sql`${t.errorCode} in ('row_failed','batch_limit','database_error')`),
 ]);
 
+// One row per live CRM contact (founder decision 1 Dec 2026): `verified_at` is the Connect verification, null when the person was never verified;
+// `review_due` is the 24-month inactivity flag and `flagged_at` when it was last raised (kept by a trigger, null while not flagged).
 export const retentionContactReviews = pgTable("retention_contact_reviews", {
   tenantId: uuid("tenant_id").notNull(),
   contactId: uuid("contact_id").notNull(),
-  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   reviewDue: boolean("review_due").notNull().default(false),
+  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.contactId] }),
+  check("retention_contact_review_flag", sql`${t.reviewDue} = (${t.flaggedAt} is not null)`),
   foreignKey({ name: "retention_contact_reviews_tenant_id_contact_id_fkey",
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);
