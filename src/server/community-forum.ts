@@ -84,7 +84,7 @@ const likeCount = (target: "post" | "comment", idColumn: typeof communityPosts.i
 const likedBy = (target: "post" | "comment", idColumn: typeof communityPosts.id | typeof communityComments.id, userId: string) =>
   sql<boolean>`exists (select 1 from ${communityLikes} l where l.target_type = ${target} and l.target_id = ${idColumn} and l.user_id = ${userId})`;
 
-// 0171: Harvest staff hid it. Row security already limits such rows to their author and the community's staff, who see a marker.
+// 0172: Harvest staff hid it. Row security already limits such rows to their author and the community's staff, who see a marker.
 const harvestHidden = (idColumn: typeof communityPosts.id | typeof communityComments.id) => sql<boolean>`public.community_harvest_hidden(${idColumn})`;
 
 const listInput = z.object({ category: z.uuid().optional(), sort: z.enum(forumSorts).default("new"), page: z.coerce.number().int().min(1).max(1000).default(1) }).strict();

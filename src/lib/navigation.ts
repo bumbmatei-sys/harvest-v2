@@ -76,7 +76,8 @@ const under = (path: string) => (pathname: string) => new RegExp(`^/workspaces/[
 
 export const navEntries: readonly NavEntry[] = [
   // Operations > People (the CRM).
-  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts") },
+  // People needs contact read access, which plain viewers lost before real data (#345); a CRM view grant keeps it. Viewers never see a dead link.
+  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts"), permission: "contacts:read" },
   { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies") },
   { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals") },
   // CRM reports: read-only aggregates; owners and admins see ministry totals, members their own work, viewers never see a dead link.

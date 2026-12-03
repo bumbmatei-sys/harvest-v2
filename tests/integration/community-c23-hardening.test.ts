@@ -56,7 +56,7 @@ const scopedFlagDefiners: Record<string, string> = {
   community_dm_participant_allowed: "app.community_definer_tenant", community_chat_purge_channels: "app.chat_purge",
   community_chat_purge_health: "app.chat_purge", community_chat_purge_record_failure: "app.chat_purge", discover_platform_reports: "app.discover_platform",
   discover_platform_resolve_report: "app.discover_platform", community_exit_record: "app.community_stats_write",
-  // 0171: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
+  // 0172: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
   community_harvest_hidden: "app.community_takedown",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
