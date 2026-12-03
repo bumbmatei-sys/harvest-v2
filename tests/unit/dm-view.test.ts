@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { dmFailure, dmName, dmUnreadTotal, mergeDmMessages, sortDmList, type DmConversation, type DmMessage } from "../../src/lib/dm-view";
 
 vi.mock("server-only", () => ({}));
@@ -65,11 +65,14 @@ describe("private message screens never probe eligibility", () => {
 });
 
 describe("production", () => {
+  // Loading the page module pulls in the app's server graph, which can take longer than a test's own time limit on a busy machine.
+  // Load it once with a generous limit; the switch it checks is read from the environment on each call.
+  let page: typeof import("../../src/app/communities/[slug]/messages/page").default;
+  beforeAll(async () => { page = (await import("../../src/app/communities/[slug]/messages/page")).default; }, 60_000);
   it("serves the messages page as not found before any session or database work", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
     try {
-      const page = (await import("../../src/app/communities/[slug]/messages/page")).default;
       await expect(page({ params: Promise.resolve({ slug: "club" }), searchParams: Promise.resolve({}) })).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     } finally { vi.unstubAllEnvs(); }
   });

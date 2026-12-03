@@ -204,3 +204,46 @@ it("shows sale and regular prices on member and staff cards", async () => {
     expect(await read()).toMatchObject({ paid: true, priceLabel: "$29", price: { cents: 2900, oldCents: null } });
   }
 });
+
+it("prices a whole shelf in one call with the same rule as the item metadata", async () => {
+  const now = Date.now();
+  const priced: string[] = [];
+  for (const [slug, visibility] of [["batch-unlisted", "unlisted"], ["batch-hidden", "hidden"], ["batch-community", "community"]] as const) {
+    const id = (await createCatalogItem(f.db, owner, tenant, { ...courseInput(slug, slug), visibility })).id;
+    await publish(owner, tenant, id);
+    await setCommunityProductLink(f.db, owner, tenant, quiet, id, { position: 30 + priced.length });
+    await saveLanding(f.db, owner, tenant, id, { version: 0, price: { cents: 1500, currency: "EUR" },
+      sale: { cents: 900, startsAt: new Date(now - 86_400_000).toISOString(), endsAt: new Date(now + 86_400_000).toISOString() } });
+    priced.push(id);
+  }
+  const ids = [...priced, hiddenDraft, foreignCourse];
+  const batch = (user: string, community: string) => withUser(f.db, user, async (tx) => (await tx.execute<{ prices: Record<string, unknown> }>(sql`
+    select public.catalog_shelf_prices(${tenant}::uuid, ${community}::uuid, ${sql.param(ids)}::uuid[]) as prices`)).rows[0].prices);
+  const slugs = (await f.admin.query<{ id: string; slug: string }>("select id, slug from catalog_items where id = any($1)", [ids])).rows;
+  const single = (user: string) => withUser(f.db, user, async (tx) => {
+    const out: Record<string, unknown> = {};
+    for (const { id, slug } of slugs) {
+      const { rows: [row] } = await tx.execute<{ price: unknown }>(sql`select public.catalog_access(${slug}, 'metadata')->'price' as price`);
+      if (row?.price) out[id] = row.price;
+    }
+    return out;
+  });
+  // A member sees every price; an outsider only the unlisted one, exactly as the per-item metadata answers.
+  const memberPrices = await batch(member, quiet);
+  expect(Object.keys(memberPrices).sort()).toEqual([...priced].sort());
+  expect(await single(member)).toEqual(memberPrices);
+  expect(memberPrices[priced[1]]).toMatchObject({ currency: "EUR", cents: 900, oldCents: 1500 });
+  const outsiderPrices = await batch(outsider, quiet);
+  expect(Object.keys(outsiderPrices)).toEqual([priced[0]]);
+  expect(await single(outsider)).toEqual(outsiderPrices);
+  // Another community's id never widens the answer, and the shelf itself reads the same prices.
+  expect(Object.keys(await batch(outsider, foreignCircle))).toEqual([]);
+  const shelf = await communityShelf(f.db, member, "quiet-circle", "course");
+  for (const id of priced) expect(shelf?.items.find(item => item.id === id)).toMatchObject({ paid: true, price: { cents: 900, oldCents: 1500 } });
+  // Empty and oversized lists answer nothing.
+  await expect(withUser(f.db, member, async (tx) => (await tx.execute<{ prices: unknown }>(sql`
+    select public.catalog_shelf_prices(${tenant}::uuid, ${quiet}::uuid, array[]::uuid[]) as prices`)).rows[0].prices)).resolves.toEqual({});
+  const oversized = [...priced, ...Array.from({ length: 201 - priced.length }, () => randomUUID())];
+  await expect(withUser(f.db, member, async (tx) => (await tx.execute<{ prices: unknown }>(sql`
+    select public.catalog_shelf_prices(${tenant}::uuid, ${quiet}::uuid, ${sql.param(oversized)}::uuid[]) as prices`)).rows[0].prices)).resolves.toEqual({});
+});

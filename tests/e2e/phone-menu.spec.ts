@@ -1,0 +1,110 @@
+import { mkdir } from "node:fs/promises";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is a preview behind the
+// harvest-phone-menu cookie, so other specs keep today's phone layout. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
+// (CI uploads them as an artifact). Synthetic data and the local test database only.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const dir = "audit-shots";
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+}
+async function shots(page: Page, name: string, widths: readonly number[] = [390, 1440]) {
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await settleForAxe(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} ${width} overflow`).toBe(true);
+      await page.screenshot({ path: `${dir}/phone-menu-${name}-${width}-${mode}.png` });
+    }
+  }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+test("phone menu: bottom tabs, section and page pills, create menu and the hold menu", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+
+  // Without the preview cookie nothing changes on a phone.
+  await page.goto(`${root}/crm/people`);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
+
+  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+  await page.goto(`${root}/crm/people`);
+  const tabs = page.getByRole("navigation", { name: "Main menu" });
+  await expect(tabs).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  // Every tab and pill is a 44px target or larger.
+  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create]").all()) {
+    const box = await link.boundingBox();
+    expect(box && box.height >= 44, await link.getAttribute("href") ?? "create").toBe(true);
+  }
+  // At 360px every section pill shows its whole label (long rows scroll inside the bar instead of squeezing).
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const pill of await page.locator("[data-phone-sections] a > span").all()) {
+    expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), await pill.textContent() ?? "section").toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The last row of the page is not hidden behind the dock.
+  const reserve = await page.locator("[data-shell-content]").evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingBottom));
+  const dock = await page.locator("[data-phone-dock]").evaluate((el) => el.getBoundingClientRect().height);
+  expect(reserve).toBeGreaterThanOrEqual(dock - 1);
+  await shots(page, "people");
+
+  // A page pill moves within the section; the tab stays.
+  await pages.getByRole("link", { name: "Organizations" }).click();
+  await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
+
+  // The + button opens the create sheet with the create pages this owner can see.
+  await page.getByRole("button", { name: "Create" }).click();
+  const sheet = page.getByRole("dialog", { name: "Create" });
+  await expect(sheet.getByRole("link", { name: "Campaign" })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await shots(page, "create-menu", [390]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // Holding a tab (keyboard: Arrow Up) opens its sections; a plain tap opens the tab's first page.
+  const home = tabs.getByRole("link", { name: "Home" });
+  await home.focus();
+  await page.keyboard.press("ArrowUp");
+  const holdMenu = page.getByRole("menu", { name: "Home sections" });
+  await expect(holdMenu.getByRole("menuitem", { name: "Office" })).toBeVisible();
+  // The menu is only as wide as its items, not a fixed width.
+  const menuWidth = await holdMenu.evaluate((el) => el.getBoundingClientRect().width);
+  expect(menuWidth).toBeLessThan(200);
+  await shots(page, "hold-menu", [390]);
+  await page.keyboard.press("Escape");
+  await expect(holdMenu).toBeHidden();
+  await home.click();
+  await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await shots(page, "home-tab");
+
+  // Detail and create pages keep their own bottom bars: no dock there.
+  await page.goto(`${root}/campaigns/new`);
+  await expect(page.locator("main")).toBeVisible();
+  await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
+  // Desktop is unchanged: the dock and section pills are hidden from 1024px.
+  await page.goto(`${root}/crm/people`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  await expect(page.locator("[data-phone-sections]")).toBeHidden();
+  expect(errors).toEqual([]);
+});

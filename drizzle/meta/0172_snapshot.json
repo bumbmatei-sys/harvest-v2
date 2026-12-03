@@ -1,6 +1,6 @@
 {
-  "id": "ee5251f0-ffcc-45bb-b0c9-9edfd40a96d4",
-  "prevId": "411ce0e6-c515-48a3-9814-d19357735d86",
+  "id": "b0c0c90c-2a4e-479e-b218-fe0ad06202ac",
+  "prevId": "d5ffa34e-b3b4-4b08-8396-1d084ce1c7c9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15667,314 +15667,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.community_live_comments": {
-      "name": "community_live_comments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "body_hash": {
-          "name": "body_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "held_reason": {
-          "name": "held_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "was_visible": {
-          "name": "was_visible",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pinned_at": {
-          "name": "pinned_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rev": {
-          "name": "rev",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "community_live_comment_seq": {
-          "name": "community_live_comment_seq",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "community_live_comment_rev": {
-          "name": "community_live_comment_rev",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "rev",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "community_live_comment_pinned": {
-          "name": "community_live_comment_pinned",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"community_live_comments\".\"pinned_at\" is not null",
-          "concurrently": false
-        },
-        "community_live_comment_author_recent": {
-          "name": "community_live_comment_author_recent",
-          "columns": [
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "author_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "community_live_comment_recent": {
-          "name": "community_live_comment_recent",
-          "columns": [
-            {
-              "expression": "community_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "community_live_comments_author_id_users_id_fk": {
-          "name": "community_live_comments_author_id_users_id_fk",
-          "tableFrom": "community_live_comments",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
-        "community_live_comment_event_fk": {
-          "name": "community_live_comment_event_fk",
-          "tableFrom": "community_live_comments",
-          "columnsFrom": [
-            "tenant_id",
-            "community_id",
-            "event_id"
-          ],
-          "tableTo": "community_live_events",
-          "columnsTo": [
-            "tenant_id",
-            "community_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "community_live_comment_client": {
-          "name": "community_live_comment_client",
-          "columns": [
-            "tenant_id",
-            "community_id",
-            "event_id",
-            "author_id",
-            "client_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "community_live_comment_revision": {
-          "name": "community_live_comment_revision",
-          "value": "\"community_live_comments\".\"seq\" > 0 and \"community_live_comments\".\"rev\" >= \"community_live_comments\".\"seq\""
-        },
-        "community_live_comment_state": {
-          "name": "community_live_comment_state",
-          "value": "\"community_live_comments\".\"state\" in ('visible', 'held', 'hidden', 'deleted') and (\"community_live_comments\".\"state\" <> 'visible' or \"community_live_comments\".\"was_visible\") and (\"community_live_comments\".\"pinned_at\" is null or \"community_live_comments\".\"state\" = 'visible')"
-        },
-        "community_live_comment_hold": {
-          "name": "community_live_comment_hold",
-          "value": "(\"community_live_comments\".\"state\" = 'held') = (\"community_live_comments\".\"held_reason\" is not null) and (\"community_live_comments\".\"held_reason\" is null or \"community_live_comments\".\"held_reason\" in ('mode', 'banned_word', 'first_post', 'moderator'))"
-        },
-        "community_live_comment_body": {
-          "name": "community_live_comment_body",
-          "value": "(\"community_live_comments\".\"state\" = 'deleted' and \"community_live_comments\".\"body\" is null and \"community_live_comments\".\"body_hash\" is null) or\n    (\"community_live_comments\".\"state\" <> 'deleted' and \"community_live_comments\".\"body\" is not null and length(\"community_live_comments\".\"body\") between 1 and 300 and octet_length(\"community_live_comments\".\"body\") <= 1200 and \"community_live_comments\".\"body_hash\" ~ '^[0-9a-f]{64}$' and \"community_live_comments\".\"body_hash\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.community_live_events": {
       "name": "community_live_events",
       "schema": "",
@@ -16035,13 +15727,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'held'"
-        },
-        "comment_rev": {
-          "name": "comment_rev",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
         },
         "donation_slot": {
           "name": "donation_slot",
@@ -16176,17 +15861,7 @@
           ]
         }
       },
-      "uniqueConstraints": {
-        "community_live_event_scope": {
-          "name": "community_live_event_scope",
-          "columns": [
-            "tenant_id",
-            "community_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "community_live_title": {
@@ -16710,7 +16385,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -17247,11 +16922,11 @@
       "checkConstraints": {
         "community_moderation_action": {
           "name": "community_moderation_action",
-          "value": "\"community_moderation_actions\".\"action\" in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action', 'live_comment_approve', 'live_comment_hold', 'live_comment_hide', 'live_comment_delete', 'live_comment_pin', 'live_comment_unpin')"
+          "value": "\"community_moderation_actions\".\"action\" in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action')"
         },
         "community_moderation_target": {
           "name": "community_moderation_target",
-          "value": "\"community_moderation_actions\".\"target_type\" in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment')"
+          "value": "\"community_moderation_actions\".\"target_type\" in ('post', 'comment', 'member', 'message', 'dm_message')"
         }
       },
       "isRLSEnabled": false
@@ -18712,7 +18387,7 @@
       "checkConstraints": {
         "community_report_target": {
           "name": "community_report_target",
-          "value": "\"community_reports\".\"target_type\" in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment') and length(\"community_reports\".\"target_id\") between 1 and 200"
+          "value": "\"community_reports\".\"target_type\" in ('post', 'comment', 'member', 'message', 'dm_message') and length(\"community_reports\".\"target_id\") between 1 and 200"
         },
         "community_report_reason": {
           "name": "community_report_reason",
