@@ -41,6 +41,40 @@
   --color-warning: var(--category-amber-ink); --color-warning-tint: var(--category-amber-tint);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
 }
+/* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
+   phone inputs (text-base below md) never trigger iOS zoom. Page titles and card padding follow the Harvest Mobile prototype on phones (22px, 14px). */
+:root { --page-title-size: 1.5rem; --card-pad: 18px; --card-gap: 18px; }
+@media (max-width: 1023.98px) { :root { --page-title-size: 1.375rem; --card-pad: 14px; --card-gap: 14px; } }
+@theme {
+  --text-lg: 1.0625rem; --text-xl: 1.125rem; --text-2xl: 1.375rem; --text-3xl: 1.6875rem; --text-4xl: 2rem; --text-5xl: 2.75rem;
+}
+@theme inline { --text-page-title: var(--page-title-size); --text-page-title--line-height: 1.25; }
+/* Compact density (founder, 3 Dec 2026: "Everything is too big", "Those filters are insanely big"). The AppShell content area is a
+   [data-density="compact"] region, so every screen's standard buttons (sizes default, responsive, lg and the icon sizes; not link buttons, not h-auto
+   multi-line buttons) draw at 32px with text-xs. Below lg the button box stays 44px (the tap target) and only its visible fill shrinks: a ::before inset
+   by 6px carries the variant's background and border, like the shadcn sidebar's enlarged hit area. From lg the button itself is 32px. A container can opt
+   out with data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. */
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; }
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *) svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
+@media (min-width: 1024px) {
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *) { height: 2rem; min-height: 0; padding-inline: .625rem; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2rem; padding: 0; }
+}
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *) { height: 2.75rem; min-height: 0; min-width: 2.75rem; padding-inline: .625rem; position: relative; isolation: isolate; background: transparent; border-color: transparent; box-shadow: none; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2.75rem; padding: 0; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid transparent; border-radius: var(--radius-md); transition: background-color 150ms; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon])::before { inset: 6px; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *):is(.rounded-full)::before { border-radius: 9999px; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="default"]::before { background: var(--action-fill); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="default"]:hover::before { background: var(--action-hover); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: var(--background); border-color: var(--border); }
+  .dark :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: color-mix(in srgb, var(--input) 30%, transparent); border-color: var(--input); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *):is([data-variant="outline"], [data-variant="ghost"]):hover::before { background: var(--accent); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="secondary"]::before { background: var(--secondary); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
+}
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }

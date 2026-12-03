@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreate, filterPhoneCreate, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
+import { canCreate, filterPhoneCreate, filterPhoneSearch, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 import { phoneMenuEnabled } from "../../src/server/phone-menu";
 
@@ -121,6 +121,25 @@ describe("phone create menu (founder's prototype)", () => {
   it("cycles the icon tint through the four prototype tones by place in the full list", () => {
     const items = create("owner", root).flatMap((group) => group.items);
     expect(items.slice(0, 5).map((item) => item.tone)).toEqual([0, 1, 2, 3, 0]);
+  });
+});
+
+describe("phone header search", () => {
+  const text = label;
+  const pages = (groups: ReturnType<typeof filterPhoneSearch>) => groups.flatMap((group) => group.items.map((item) => item.id));
+  it("lists every page of the viewer's phone menu, grouped by section, and matches tab, section and page names", () => {
+    const tabs = phone("owner").tabs;
+    expect(pages(filterPhoneSearch(tabs, "", text)).sort()).toEqual(ids("owner"));
+    expect(pages(filterPhoneSearch(tabs, "ORGANIZ", text))).toContain("companies");
+    const sections = tabs.flatMap((tab) => tab.sections.map((section) => section.id));
+    expect(filterPhoneSearch(tabs, "", text).map((group) => group.id)).toEqual(sections);
+    // A tab name matches all of its pages.
+    const people = tabs.find((tab) => tab.id === "people")!;
+    expect(pages(filterPhoneSearch(tabs, text(people.label), text))).toEqual(expect.arrayContaining(people.sections.flatMap((section) => section.items.map((item) => item.id))));
+    expect(filterPhoneSearch(tabs, "zzz", text)).toEqual([]);
+  });
+  it("never lists a page the viewer cannot open", () => {
+    expect(pages(filterPhoneSearch(phone("viewer").tabs, "", text)).sort()).toEqual(ids("viewer"));
   });
 });
 

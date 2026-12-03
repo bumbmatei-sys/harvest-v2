@@ -104,7 +104,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
   const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</Button>
         {counts.published > 0 && <Button asChild variant="outline" className="min-h-11 lg:min-h-9"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></Button>}

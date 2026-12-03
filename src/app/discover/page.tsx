@@ -51,7 +51,7 @@ export default async function DiscoverPage(props: Props) {
   }
   return <PublicFrame personal notice={false}>
     <div className="space-y-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <DiscoverBrowser filters={filters} initial={initial} signedIn={session !== null} failed={failed} shelves={shelves} />
     </div>
   </PublicFrame>;

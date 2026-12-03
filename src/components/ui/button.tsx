@@ -54,6 +54,8 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      // Radix triggers (asChild) replace data-slot with their own; this marker survives, so density rules (globals.css) still find the button.
+      data-button=""
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}

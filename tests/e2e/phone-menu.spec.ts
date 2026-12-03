@@ -52,10 +52,27 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   // Every tab and pill is a 44px target or larger.
-  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create]").all()) {
+  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
     const box = await link.boundingBox();
     expect(box && box.height >= 44, await link.getAttribute("href") ?? "create").toBe(true);
   }
+  // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
+  const header = page.locator("[data-shell-header]");
+  await expect(header.locator("[data-phone-sections]")).toBeVisible();
+  await expect(header.getByRole("navigation", { name: /breadcrumb/i })).toBeHidden();
+  await expect(header.getByRole("button", { name: /notifications/i })).toBeHidden();
+  await expect(header.getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
+  await header.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await header.getByRole("button", { name: "Search Harvest" }).click();
+  const search = page.getByRole("dialog", { name: "Search Harvest" });
+  await search.getByRole("searchbox", { name: "Search Harvest" }).fill("organiz");
+  await expect(search.getByRole("link", { name: "Organizations" })).toHaveAttribute("href", `${root}/crm/companies`);
+  await search.getByRole("searchbox", { name: "Search Harvest" }).fill("zzz");
+  await expect(search.getByRole("status")).toContainText("No pages match");
+  await page.keyboard.press("Escape");
+  await expect(search).toBeHidden();
   // At 360px every section pill shows its whole label (long rows scroll inside the bar instead of squeezing).
   await page.setViewportSize({ width: 360, height: 780 });
   for (const pill of await page.locator("[data-phone-sections] a > span").all()) {
@@ -106,5 +123,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-phone-sections]")).toBeHidden();
+  await expect(page.locator("[data-phone-search]")).toBeHidden();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: /breadcrumb/i })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -68,7 +68,7 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ChartColumn className="size-3.5" aria-hidden="true" />{t("crm")}</div>
-        <h1 className="flex flex-wrap items-center gap-2.5 text-[28px] font-semibold tracking-tight">{t("title")}
+        <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}
           <Badge variant="secondary" className="rounded-md" data-testid="report-scope">{t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")}</Badge></h1>
       </div>
       <ReportPeriodTabs value={period} onValueChange={(next) => { setState((previous) => ({ ...previous, failed: false })); setPeriod(next); }} />

@@ -293,7 +293,10 @@
     "phoneSections": "Sections",
     "phonePages": "Pages",
     "phoneCreate": "Create",
-    "phoneTabSections": "{tab} sections"
+    "phoneTabSections": "{tab} sections",
+    "phoneSearch": "Search Harvest",
+    "phoneSearchPlaceholder": "Search pages",
+    "phoneSearchNoMatch": "No pages match"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -994,6 +997,8 @@
     "showingRange": "Showing {first}–{last} of {total}",
     "noRecordsOnThisPage": "No records on this page",
     "privacyNote": "People are private to this ministry. Adding someone or linking an organization never grants marketing consent and never merges records.",
+    "privacyInfo": "Privacy",
+    "moreListActions": "More actions",
     "companiesPrivacyNote": "Organizations are private to this ministry. A matching name is only a suggestion; Harvest never merges records automatically.",
     "viewPeopleAtCompany": "{count, plural, one {View # person} other {View # people}} at {company}",
     "allPeople": "All people",

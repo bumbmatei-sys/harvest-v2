@@ -23,7 +23,7 @@ export default async function NewCampaignPage({ params }: { params: Promise<{ te
   if (!can(workspace.role, "campaigns:write")) return <AccessState href={`/workspaces/${tenantId}/campaigns`} />;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("newTitle")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("newTitle")}</h1>
       <Button variant="outline" asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/drafts`}>{t("drafts")}</Link></Button>
     </div>
     <StartCampaign tenantId={tenantId} />

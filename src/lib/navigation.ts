@@ -308,6 +308,15 @@ export function filterPhoneCreate(groups: readonly PhoneCreateGroup[], query: st
   if (!wanted) return [...groups];
   return groups.map((group) => ({ ...group, items: group.items.filter((item) => `${label(group.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })).filter((group) => group.items.length > 0);
 }
+/** One section of the phone header's search sheet: its pages that match the query. */
+export type PhoneSearchGroup = { id: string; label: NavLabelKey; items: NavItem[] };
+/** Every page in the phone menu, grouped by section, matched by tab, section and page name (the phone header's search). An empty query lists them all. */
+export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, label: (key: NavLabelKey) => string): PhoneSearchGroup[] {
+  const wanted = query.trim().toLocaleLowerCase();
+  return tabs.flatMap((tab) => tab.sections.map((section) => ({ id: section.id, label: section.label,
+    items: section.items.filter((item) => !wanted || `${label(tab.label)} ${label(section.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })))
+    .filter((group) => group.items.length > 0);
+}
 export type PhoneSection = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
 export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
