@@ -14,7 +14,9 @@ export const extensionReasons = ["complexity", "number_of_requests"] as const;
 export const refusalReasons = ["manifestly_unfounded", "excessive", "identity_not_verified", "legal_exemption"] as const;
 
 const instant = z.iso.datetime({ offset: true }).transform(value => new Date(value));
-const createInput = z.object({ kind: z.enum(rightsKinds), contactId: z.uuid().nullable().optional() }).strict();
+/** A request logged late (a letter received on 1 Nov, logged on 20 Nov) keeps its real receipt date, so the deadline runs from it. */
+export const RECEIPT_BACKDATE_DAYS = 365;
+const createInput = z.object({ kind: z.enum(rightsKinds), contactId: z.uuid().nullable().optional(), receivedAt: instant.optional() }).strict();
 const updateInput = z.object({
   id: z.uuid(), version: z.number().int().min(1).max(2147483646),
   verification: z.enum(["pending", "verified", "failed"]),
@@ -46,12 +48,15 @@ export function listRightsRequests(db: Database, user: string, workspace: string
 }
 
 export async function createRightsRequest(db: Database, user: string, workspace: string, raw: unknown) {
-  const { kind, contactId } = createInput.parse(raw);
+  const { kind, contactId, receivedAt } = createInput.parse(raw);
+  if (receivedAt && (receivedAt.getTime() > Date.now() || receivedAt.getTime() < Date.now() - RECEIPT_BACKDATE_DAYS * 86_400_000)) {
+    throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "received_at" });
+  }
   return withTenant(db, user, z.uuid().parse(workspace), "connect:privacy", async (tx, tenant) => {
     if (contactId) await assertLinkable(tx, tenant, contactId);
-    // The database sets the deadline to one calendar month (UTC) from receipt; this value is replaced by the trigger.
+    // The deadline column is filled by the database trigger (one calendar month, UTC, from receipt).
     const [row] = await tx.insert(crmRightsRequests).values({
-      tenantId: tenant, handlerId: user, kind, verification: "pending", deadline: sql`now() + interval '1 month'`, contactId: contactId ?? null,
+      tenantId: tenant, handlerId: user, kind, verification: "pending", contactId: contactId ?? null, ...(receivedAt ? { receivedAt } : {}),
     }).returning();
     return row;
   });

@@ -14,6 +14,8 @@ import { createDeal } from "../../src/server/crm-deals";
 import { createFieldDefinition, patchRecordFields } from "../../src/server/crm-fields";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant } from "../../src/server/tenancy";
+import { commitImport, createImport, previewImport, rollbackImport } from "../../src/server/crm-imports";
+import { listContacts } from "../../src/server/contacts";
 import { users } from "../../src/db/schema";
 import type { ConsentChannel, ConsentPurpose } from "../../src/lib/consent-purposes";
 
@@ -111,6 +113,28 @@ describe("rights register (policy pack §7 steps 1-7)", () => {
       .rejects.toMatchObject({ cause: { code: "23514" } });
   });
 
+  it("takes a past receipt date on create, so the deadline and the extension window run from the real receipt", async () => {
+    const received = new Date(Date.now() - 20 * 86_400_000);
+    const late = await createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", receivedAt: received.toISOString() });
+    expect(late.receivedAt.getTime()).toBe(received.getTime());
+    const { rows: [row] } = await f.admin.query(`select deadline = ((received_at at time zone 'UTC') + interval '1 month') at time zone 'UTC' as exact,
+      ((received_at at time zone 'UTC') + interval '3 months') at time zone 'UTC' as cap from crm_rights_requests where id=$1`, [late.id]);
+    expect(row.exact).toBe(true);
+    // Within the first month of the real receipt: one extension up to receipt + 3 months.
+    expect(await updateRightsRequest(f.db, p.owner, p.tenant, { id: late.id, version: 1, verification: "pending", outcome: null,
+      extension: { reason: "complexity", deadline: row.cap.toISOString() } })).toMatchObject({ extensionReason: "complexity" });
+    await expect(updateRightsRequest(f.db, p.owner, p.tenant, { id: late.id, version: 2, verification: "pending", outcome: null,
+      extension: { reason: "complexity", deadline: new Date(row.cap.getTime() + 86_400_000).toISOString() } })).rejects.toMatchObject({ status: 409 });
+    // Past the first month of the real receipt, no extension, even though the request was logged today.
+    const older = await createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", receivedAt: new Date(Date.now() - 40 * 86_400_000).toISOString() });
+    expect(older.deadline.getTime()).toBeLessThan(Date.now());
+    await expect(updateRightsRequest(f.db, p.owner, p.tenant, { id: older.id, version: 1, verification: "pending", outcome: null,
+      extension: { reason: "complexity", deadline: new Date(older.receivedAt.getTime() + 60 * 86_400_000).toISOString() } })).rejects.toMatchObject({ status: 409 });
+    for (const bad of [new Date(Date.now() + 3_600_000), new Date(Date.now() - 400 * 86_400_000)]) {
+      await expect(createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", receivedAt: bad.toISOString() })).rejects.toMatchObject({ status: 400, details: { reason: "received_at" } });
+    }
+  });
+
   it("refuses an extension recorded after the original one-month deadline", async () => {
     const { rows: [late] } = await f.admin.query(`insert into crm_rights_requests (tenant_id, handler_id, kind, verification, deadline, received_at)
       values ($1, $2, 'access', 'pending', now(), now() - interval '40 days') returning id, deadline, received_at`, [p.tenant, p.owner]);
@@ -170,6 +194,32 @@ describe("restriction (Art. 18)", () => {
     const { rows: [flags] } = await f.admin.query("select pg_get_functiondef('public.account_self_reset()'::regprocedure) a, pg_get_functiondef('public.blog_scope_clear()'::regprocedure) b");
     expect(flags.a).toContain("'app.crm_rights_merge'");
     expect(flags.b).toContain("'app.crm_rights_merge'");
+  });
+
+  it("keeps an imported person who is restricted or named by a rights request when a member rolls the import back", async () => {
+    const created = await createImport(f.db, p.member, p.tenant, { entity: "person", clientKey: crypto.randomUUID(), fileName: "people.csv",
+      csv: "Name,Email\nImported restricted,imported-restricted@example.invalid\nImported requester,imported-requester@example.invalid\nImported plain,imported-plain@example.invalid" });
+    await previewImport(f.db, p.member, p.tenant, created.id, { version: created.version });
+    let result = await commitImport(f.db, p.member, p.tenant, created.id);
+    while (result.remaining > 0) result = await commitImport(f.db, p.member, p.tenant, created.id);
+    const find = async (q: string) => (await listContacts(f.db, p.owner, p.tenant, { q })).rows[0];
+    const [restricted, requester] = [await find("imported-restricted@example.invalid"), await find("imported-requester@example.invalid")];
+    await setContactRestriction(f.db, p.owner, p.tenant, restricted.id, { restricted: true });
+    const request = await createRightsRequest(f.db, p.owner, p.tenant, { kind: "access", contactId: requester.id });
+    const rolled = await rollbackImport(f.db, p.member, p.tenant, created.id);
+    expect(rolled.result).toEqual({ removed: 1, reverted: 0, kept: 2 });
+    expect(await find("imported-plain@example.invalid")).toBeUndefined();
+    expect((await find("imported-restricted@example.invalid"))?.id).toBe(restricted.id);
+    expect((await getContactRestriction(f.db, p.owner, p.tenant, restricted.id)).restricted).toBe(true);
+    expect((await f.admin.query("select contact_id from crm_rights_requests where id=$1", [request.id])).rows[0].contact_id).toBe(requester.id);
+  });
+
+  it("stamps the restriction date with the database clock", async () => {
+    const someone = await person("Stamped person", "stamped@example.invalid");
+    await expect(appAs(p.owner, sql`insert into crm_contact_restrictions (tenant_id, contact_id, restricted_at)
+      values (${p.tenant}::uuid, ${someone.id}::uuid, '2020-01-01T00:00:00Z') returning restricted_at`)).resolves.toMatchObject({ rowCount: 1 });
+    const { rows: [row] } = await f.admin.query("select restricted_at > now() - interval '1 minute' as fresh from crm_contact_restrictions where contact_id=$1", [someone.id]);
+    expect(row.fresh).toBe(true);
   });
 
   it("follows contact erasure to the tombstone and clears the restriction audit target", async () => {

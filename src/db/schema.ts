@@ -144,7 +144,8 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   kind: text("kind").$type<"access" | "erasure" | "correction" | "restriction" | "objection" | "portability">().notNull(),
   verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-  deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+  // Set by the trigger crm_rights_deadline_guard (0172) from received_at; the placeholder here is only to satisfy NOT NULL on insert.
+  deadline: timestamp("deadline", { withTimezone: true }).notNull().$defaultFn(() => new Date()),
   outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),

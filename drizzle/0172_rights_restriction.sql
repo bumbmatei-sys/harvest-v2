@@ -126,6 +126,18 @@ CREATE POLICY crm_contact_restrictions_lift ON public.crm_contact_restrictions F
     AND EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = crm_contact_restrictions.tenant_id
       AND m.user_id = nullif(current_setting('app.user_id', true), '')
       AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')));
+-- The restriction date is the database's own clock; only the merge hook below may carry an earlier date to the survivor.
+CREATE FUNCTION public.crm_restriction_stamp() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF coalesce(pg_catalog.current_setting('app.crm_rights_merge', true), '') IS DISTINCT FROM NEW.tenant_id::text THEN
+    NEW.restricted_at := pg_catalog.now();
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_restriction_stamp() FROM PUBLIC;
+CREATE TRIGGER crm_restriction_stamp BEFORE INSERT OR UPDATE ON public.crm_contact_restrictions
+  FOR EACH ROW EXECUTE FUNCTION public.crm_restriction_stamp();
 --> statement-breakpoint
 -- Merge: the surviving person inherits a restriction (either restricted means restricted) and the rights-request link, before the source
 -- is erased. Runs inside merge_contacts as the owner; app.crm_rights_merge names the tenant only for these two statements.
@@ -231,6 +243,37 @@ BEGIN
     END IF;
     EXECUTE patched;
   END LOOP;
+END $$;
+-- Import rollback deletes an unchanged person that an import created. A restriction or a linked rights request does not bump the person's
+-- version, so the rollback now keeps such a person too (counted as kept, like a person with consents or notes). The owner reads both tables
+-- through the same tenant flag as the restriction check.
+DO $$ BEGIN
+  EXECUTE format($p$CREATE POLICY crm_rights_hold_read ON public.crm_rights_requests FOR SELECT TO %I
+    USING (tenant_id::text = current_setting('app.crm_restriction_read', true))$p$, current_user);
+END $$;
+CREATE FUNCTION public.crm_contact_rights_hold(p_tenant uuid, p_contact uuid) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text := pg_catalog.current_setting('app.crm_restriction_read', true); held boolean;
+BEGIN
+  PERFORM pg_catalog.set_config('app.crm_restriction_read', coalesce(p_tenant::text, ''), true);
+  held := EXISTS (SELECT 1 FROM public.crm_contact_restrictions r WHERE r.tenant_id = p_tenant AND r.contact_id = p_contact)
+    OR EXISTS (SELECT 1 FROM public.crm_rights_requests q WHERE q.tenant_id = p_tenant AND q.contact_id = p_contact);
+  PERFORM pg_catalog.set_config('app.crm_restriction_read', coalesce(prior, ''), true);
+  RETURN held;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_contact_rights_hold(uuid, uuid) FROM PUBLIC, harvest_app;
+DO $$
+DECLARE def text; patched text;
+  anchor constant text := 'IF EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
+  added constant text := 'IF public.crm_contact_rights_hold(p_tenant, r.contact_id)
+          OR EXISTS (SELECT 1 FROM public.contact_consents WHERE tenant_id = p_tenant AND contact_id = r.contact_id)';
+BEGIN
+  def := pg_catalog.pg_get_functiondef('public.rollback_crm_import(uuid,uuid)'::regprocedure);
+  patched := pg_catalog.replace(def, anchor, added);
+  IF pg_catalog.strpos(def, anchor) = 0 OR pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(added) - pg_catalog.length(anchor) THEN
+    RAISE EXCEPTION 'rollback_crm_import: expected exactly one created-person keep check';
+  END IF;
+  EXECUTE patched;
 END $$;
 -- Connect invitation dispatch needs no patch: connect_invitation_eligible sends only for a pending response, and the campaign_response_state
 -- check makes a pending response carry no person link, so an invitation never reaches a person known to the CRM (restricted or not).

@@ -22,6 +22,10 @@ describe("rights register input (policy pack §7)", () => {
     await expect(createRightsRequest(untouched, "user", tenant, { kind: "deletion" })).rejects.toMatchObject({ name: "ZodError" });
     await expect(createRightsRequest(untouched, "user", tenant, { kind: "access", note: "free text" })).rejects.toMatchObject({ name: "ZodError" });
     await expect(createRightsRequest(untouched, "user", tenant, { kind: "access", contactId: "someone" })).rejects.toMatchObject({ name: "ZodError" });
+    // A receipt date may be in the past (a letter logged late), but not in the future and not more than a year back.
+    await expect(createRightsRequest(untouched, "user", tenant, { kind: "access", receivedAt: new Date(Date.now() + 3_600_000).toISOString() })).rejects.toMatchObject({ status: 400, details: { reason: "received_at" } });
+    await expect(createRightsRequest(untouched, "user", tenant, { kind: "access", receivedAt: new Date(Date.now() - 366 * 86_400_000).toISOString() })).rejects.toMatchObject({ status: 400, details: { reason: "received_at" } });
+    await expect(createRightsRequest(untouched, "user", tenant, { kind: "access", receivedAt: "1 Nov" })).rejects.toMatchObject({ name: "ZodError" });
   });
 
   it("refuses a free deadline, a refusal without a code and a code without a refusal", async () => {

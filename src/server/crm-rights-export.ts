@@ -57,8 +57,8 @@ async function collect(tx: Transaction, tenant: string, contact: string, truncat
   if (!person) throw notReady("contact_unavailable");
   // Contact details are read through the existing contact_identifiers select for now: a parallel change encrypts this table, and this read
   // moves to its decrypting accessor when that lands.
-  const identifiers = await tx.select({ kind: contactIdentifiers.kind, value: contactIdentifiers.value }).from(contactIdentifiers)
-    .where(and(eq(contactIdentifiers.tenantId, tenant), eq(contactIdentifiers.contactId, contact))).orderBy(asc(contactIdentifiers.kind));
+  const identifiers = await bounded(tx.select({ kind: contactIdentifiers.kind, value: contactIdentifiers.value }).from(contactIdentifiers)
+    .where(and(eq(contactIdentifiers.tenantId, tenant), eq(contactIdentifiers.contactId, contact))).orderBy(asc(contactIdentifiers.kind)).limit(limit), "identifiers", truncated);
   // The consent ledger with each row's own source and evidence (owner/admin definer), never staff user ids.
   const evidence = new Map((await tx.execute<{ id: string; source: string | null; evidence: string | null }>(
     sql`select id, source, evidence from public.crm_consent_evidence(${tenant}::uuid, ${contact}::uuid)`)).rows.map((row) => [row.id, row]));
@@ -85,6 +85,7 @@ async function collect(tx: Transaction, tenant: string, contact: string, truncat
   const sourceEvents = await bounded(tx.select({ kind: contactSourceEvents.kind, outcome: contactSourceEvents.outcome, occurredAt: contactSourceEvents.occurredAt,
     entryRoute: contactSourceEvents.entryRoute, revertedAt: contactSourceEvents.revertedAt }).from(contactSourceEvents)
     .where(and(eq(contactSourceEvents.tenantId, tenant), eq(contactSourceEvents.contactId, contact))).orderBy(asc(contactSourceEvents.occurredAt), asc(contactSourceEvents.id)).limit(limit), "sourceEvents", truncated);
+  // One row per person (primary key), so no cap is needed.
   const [firstSource] = await tx.select({ kind: contactFirstSources.kind, firstSeenAt: contactFirstSources.firstSeenAt }).from(contactFirstSources)
     .where(and(eq(contactFirstSources.tenantId, tenant), eq(contactFirstSources.contactId, contact)));
   const forms = await bounded(tx.select({ form: contactFormSources.formTitle, occurredAt: contactFormSources.occurredAt }).from(contactFormSources)
@@ -101,7 +102,7 @@ async function collect(tx: Transaction, tenant: string, contact: string, truncat
     .where(and(eq(crmContactRestrictions.tenantId, tenant), eq(crmContactRestrictions.contactId, contact)));
   return {
     person: { ...person, restrictedAt: restriction?.restrictedAt ?? null }, identifiers, consents, crmNotes: crmNotesRows, tasks, deals, companies: companyLinks,
-    customFields: customValues(definitions, values.get(contact) ?? {}, related),
+    customFields: await bounded(Promise.resolve(customValues(definitions, values.get(contact) ?? {}, related)), "customFields", truncated),
     sources: { first: firstSource ?? null, events: sourceEvents, forms },
     followUpCases: followUps, newsletterSubscriptions: subscriptions,
   };
