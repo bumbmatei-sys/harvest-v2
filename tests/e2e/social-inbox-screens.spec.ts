@@ -302,13 +302,12 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 
-  // Tablet: the list collapse and expand toggles are 44px below 1024px.
+  // Tablet: below 1024px the inbox is the phone layout (Harvest Mobile M7): one list, no collapse toggle; the thread opens full screen.
   if (!off) {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(base); await listReady();
-    expect((await page.getByTestId("list-collapse").boundingBox())!.height, "list collapse").toBeGreaterThanOrEqual(43.5);
-    await page.getByTestId("list-collapse").click();
-    expect((await page.getByTestId("list-expand").boundingBox())!.height, "list expand").toBeGreaterThanOrEqual(43.5);
+    await expect(page.getByTestId("list-collapse")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Social inbox", level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 

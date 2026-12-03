@@ -738,3 +738,21 @@ Founder approval 1 Dec 2026 of rows 1 to 8 in `docs/plans/harvest-mobile-kit-ite
 | `sheet6` | free | 2026-12-01 | 2026-12-01 | 2026-12-01 | `src/components/phone-nav/create-menu.tsx` | Bottom sheet with a two-column grid of create pages the viewer can see. |
 
 Off in production unless `HARVEST_PHONE_MENU=enabled`; elsewhere a preview for a browser with the `harvest-phone-menu=on` cookie (`src/server/phone-menu.ts`). Desktop (from 1024px) is unchanged.
+
+### Harvest Mobile M7: phone queue, analytics and inbox (approved 3 Dec 2026)
+
+The founder approved the M7 kit list (rows 1 to 24 of `docs/plans/harvest-mobile-port-plan.md`, section 3, on the `claude/mobile-port-plan` branch) on **3 Dec 2026**; this PR uses rows 11 to 19 (`src/lib/ui-provenance.ts`, `kitApprovals`, "Harvest Mobile M7 (phone queue, analytics and inbox)"). Each item's `files[].content` was fetched from `https://shadcnuikit.com/r/<item>.json` on 3 Dec 2026 and converted; no registry JSON is committed. Identical lines by `scripts/ui-identical.sh` (Harvest file against the kit file):
+
+| Kit item (M7 row) | Harvest file | Identical lines | Why the rest differs |
+| --- | --- | --- | --- |
+| `dashboard-dropdown7` (11) | `src/components/social/phone/phone-schedule-menu.tsx` | 54 of 102 (52%) | Posting schedules with a check, New schedule and Manage schedules instead of workspaces; no search or create dialog. |
+| `toggle5` (13) | `src/components/social/phone/phone-slots.tsx` | 6 of 41 (14%) | A 17-line demo; day pills M T W T F S S per posting time with the time field, delete and Add posting time. |
+| `event-calendar4` (14) | `src/components/social/phone/phone-queue.tsx` | 90 of 265 (33%) | The kit's entry list, month grid and month menu inside the Eden 04 queue page (schedule menu, filters, Drafts row, day groups, Sent). |
+| `social-media-post2` (15) | `src/components/social/phone/phone-post-card.tsx` | 29 of 75 (38%) | Time line, status chip, the desktop card actions in the More menu, platform glyphs; no avatar, image or counts. |
+| `social-media-post3` (15) | `src/components/social/phone/phone-draft-list.tsx` | 26 of 82 (31%) | Eden 28 draft cards: date, Draft chip, text linking to the composer, Open, Schedule and Duplicate. |
+| `stat-card12` (16) | `src/components/social/phone/phone-stat-pair.tsx` | 13 of 56 (23%) | The kit's figure list as two cards with the change and a sparkline (Eden 03). |
+| `chart69` (17) | `src/components/social/phone/phone-views-chart.tsx` | 16 of 54 (29%) | The kit item has no chart: only its card frame is kept; the area chart is Harvest's existing `ui/chart.tsx`. |
+| `list-block5` (18) | `src/components/social/phone/phone-post-lists.tsx` | 39 of 118 (33%) | Best this period and Top posts rows from the ranked posts; the menu switches Top and Bottom. |
+| `chat-ui1` (19) | `src/components/social/phone/phone-inbox-list.tsx`, `src/components/social/phone/phone-thread-header.tsx` | 41 of 145 (28%); 44 of 114 (38%) | The chat list and chat header with Harvest's folders, markers and the read, star, done and assign actions; Harvest's existing thread renders the messages and composer. |
+
+Not used: `time-picker9` (row 12) needs `@ui-sdk/core` and `@ui-sdk/react`, which are not installed yet; the slot rows keep the existing time field. Harvest-owned, no kit row: the phone branches in `planner.tsx`, `analytics-dashboard.tsx`, `inbox.tsx`, `inbox-thread.tsx` and `schedule-manager.tsx` (which layout to show below 1024px, the full-screen thread overlay, the analytics scope chips and the order of the cards). Desktop (from 1024px) is unchanged.

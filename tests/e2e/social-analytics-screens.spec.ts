@@ -206,7 +206,7 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
   await audit(page, url, "range-open", { after: async () => { await page.getByTestId("range-trigger").click(); await expect(page.getByTestId("range-popover")).toBeVisible(); }, full: false });
   await audit(page, url, "post-detail", { after: async () => { await page.locator('[data-testid="post-row"][data-linked="true"]').first().click(); await expect(page.getByTestId("post-detail")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("post-metrics")).toBeVisible(); }, full: false });
   // Unavailable metrics: a Reddit-only scope.
-  await audit(page, url, "unavailable", { after: async () => { await page.getByTestId("scope-select").selectOption(`account:${redditId}`); await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("stat-unavailable")).toHaveCount(2); } });
+  await audit(page, url, "unavailable", { after: async () => { if (await page.getByTestId("scope-select").isVisible()) await page.getByTestId("scope-select").selectOption(`account:${redditId}`); else await page.getByTestId("scope-chips").getByRole("radio", { name: /Grace Forum/ }).click(); await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("stat-unavailable")).toHaveCount(2); } });
 
   // Range filter: a custom range reloads without a skeleton and an invalid one cannot be applied.
   await page.goto(url);
@@ -224,7 +224,8 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
 
   // Tap targets on a phone.
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const selector of ['[data-testid="range-trigger"]', '[data-testid="scope-select"]', '[data-testid="series-published"]', '[data-testid="posts-top"]', '[data-testid="heatmap-observed"]', '[data-testid="post-row"][data-linked="true"] >> nth=0']) {
+  // Phones show the scope as chips and the top or bottom order in the posts card's menu (Harvest Mobile M7).
+  for (const selector of ['[data-testid="range-trigger"]', '[data-testid="scope-chips"] [role="radio"]', '[data-testid="series-published"]', '[data-testid="posts-order"]', '[data-testid="heatmap-observed"]', '[data-testid="post-row"][data-linked="true"] >> nth=0']) {
     const target = page.locator(selector).first();
     await expect.poll(async () => (await target.boundingBox())?.height ?? 0, { message: selector }).toBeGreaterThanOrEqual(43.5);
   }

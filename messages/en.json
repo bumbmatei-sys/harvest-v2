@@ -11351,5 +11351,44 @@
   "Carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "SocialPhone": {
+    "queue": {
+      "scheduleMenu": "Posting schedule: {name}",
+      "newSchedule": "New schedule",
+      "moreFor": "More for the post at {when}",
+      "draft": "Draft",
+      "subtitle": "{count, plural, =0 {Nothing upcoming} one {# upcoming post} other {# upcoming posts}} · {zone}",
+      "more": "More",
+      "view": "Queue view",
+      "list": "List",
+      "emptyTitle": "Nothing scheduled yet",
+      "emptyBody": "Start a post and pick one of your posting times.",
+      "changeTimes": "Change posting times",
+      "upcoming": "Upcoming",
+      "done": "Done"
+    },
+    "slots": {
+      "title": "Queue slots",
+      "days": "Days for {time}",
+      "add": "Add posting time"
+    },
+    "analytics": {
+      "all": "All",
+      "perDay": "{metric} per day",
+      "best": "Best this period",
+      "mostViewed": "Most viewed",
+      "mostLiked": "Most liked",
+      "topPosts": "Top posts",
+      "bottomPosts": "Bottom posts",
+      "likes": "{count, plural, one {# like} other {# likes}}",
+      "age": "{days}d",
+      "more": "More figures"
+    },
+    "inbox": {
+      "title": "Social inbox",
+      "unread": "{count, plural, =0 {No unread conversations} one {# unread conversation} other {# unread conversations}}",
+      "meta": "{platform} · {kind} · {account}"
+    }
   }
 }

@@ -25,6 +25,10 @@ import { useReason } from "@/components/social/use-reason";
 import { useSocialData } from "@/components/social/use-social-data";
 import { WeekView } from "@/components/calendar/week-view";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PhoneDraftList } from "@/components/social/phone/phone-draft-list";
+import { PhonePostCard } from "@/components/social/phone/phone-post-card";
+import { PhoneQueue } from "@/components/social/phone/phone-queue";
 import { socialApi, SocialApiError, type DraftSummary, type DraftView, type PlannerItem, type Target } from "@/lib/social/api";
 import { parseMonth, type CalendarEvent } from "@/lib/event-view";
 import { openingHour } from "@/lib/calendar-days";
@@ -47,7 +51,7 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
   const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
-  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)");
+  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile();
   const mode = params.get("mode") === "month" ? "month" : "week", schedule = params.get("schedule") ?? "";
   const account = params.get("account") ?? "", platform = params.get("platform") ?? "", statusFilter = params.get("status") ?? "";
   const [now] = useState(() => new Date());
@@ -55,7 +59,7 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
   const weekStart = startOfWeek(params.get("week") ? parseISO(params.get("week")!) : now, { weekStartsOn: 1 });
   const [items, setItems] = useState<PlannerItem[] | null>(null), [failed, setFailed] = useState(false), [reloadKey, setReloadKey] = useState(0);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null), [agendaPick, setAgendaPick] = useState<Date | null>(null), [detail, setDetail] = useState<PlannerItem | null>(null), [action, setAction] = useState<Action | null>(null);
-  const [manageOpen, setManageOpen] = useState(false), [draftsOpen, setDraftsOpen] = useState(false), [busyDraft, setBusyDraft] = useState<string | null>(null);
+  const [manageOpen, setManageOpen] = useState(false), [manageNew, setManageNew] = useState(false), [draftsOpen, setDraftsOpen] = useState(false), [busyDraft, setBusyDraft] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
   const setParam = useCallback((patch: Record<string, string>) => {
     const next = new URLSearchParams(params.toString()); next.set("view", view);
@@ -231,14 +235,15 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
   const sent = group(visible.filter((item) => item.status === "published")).reverse();
   const days = new Map<string, { title: string; date: string; groups: PlannerItem[][] }>();
   for (const entry of upcoming) { const label = dayLabel(entry[0].at); const day = days.get(label.key) ?? { title: label.title, date: label.date, groups: [] }; day.groups.push(entry); days.set(label.key, day); }
+  const destinations = (entry: PlannerItem[]) => <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0" aria-label={t("destinations")}>{entry.map((item) => <li key={item.id} className="flex items-center gap-1.5 text-xs" data-delivery-status={item.status}>
+        {logo(item)}<span className="sr-only">{lineOf(item)}</span><StatusBadge tone={deliveryTone(item.status)} label={status(item.status)} dot />
+        {item.status === "failed" && item.lastErrorCode && <span className="text-destructive">{reason(item.lastErrorCode)}</span>}
+        {item.retryable && item.draftId && <Button type="button" variant="ghost" size="xs" className="min-h-11 lg:min-h-6" disabled={retrying === item.id} onClick={() => void retryItem(item)}><RotateCw aria-hidden="true" />{t("retry")}</Button>}</li>)}</ul>;
   const card = (entry: PlannerItem[], kind: "scheduled" | "sent" | "attention") => { const first = entry[0], mixed = entry.some((item) => item.status !== entry[0].status) || kind === "attention" || entry.length > 1;
     return <article key={`${first.id}-${kind}`} className="space-y-2 rounded-lg border bg-card p-3" data-testid={kind === "sent" ? "sent-item" : "queue-item"} data-queue-kind={kind}>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{kind === "sent" && <StatusBadge tone="success" label={status("published")} />}<span className="font-semibold text-foreground">{kind === "sent" ? formatWhen(first.at, zoneOf(first), locale) : formatClock(first.at, zoneOf(first), locale)}</span>{logos(entry)}</p>
       <p className="line-clamp-3 break-words text-sm">{first.summary || t("noText")}</p>
-      {mixed && <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0" aria-label={t("destinations")}>{entry.map((item) => <li key={item.id} className="flex items-center gap-1.5 text-xs" data-delivery-status={item.status}>
-        {logo(item)}<span className="sr-only">{lineOf(item)}</span><StatusBadge tone={deliveryTone(item.status)} label={status(item.status)} dot />
-        {item.status === "failed" && item.lastErrorCode && <span className="text-destructive">{reason(item.lastErrorCode)}</span>}
-        {item.retryable && item.draftId && <Button type="button" variant="ghost" size="xs" className="min-h-11 lg:min-h-6" disabled={retrying === item.id} onClick={() => void retryItem(item)}><RotateCw aria-hidden="true" />{t("retry")}</Button>}</li>)}</ul>}
+      {mixed && destinations(entry)}
       {kind !== "sent" && <div className="mt-1 flex items-center gap-1 border-t pt-2" data-testid="queue-actions">
         <Button type="button" variant="outline" size="responsive" className="mr-auto" onClick={() => setDetail(first)}><Pencil aria-hidden="true" />{t("edit")}</Button>
         {entry.every((item) => item.status === "queued" || item.status === "scheduled") && <Button type="button" variant="ghost" size="icon-responsive" title={t("reschedule")} aria-label={t("reschedule")} onClick={() => setAction({ kind: "reschedule", items: entry, whole: true })}><CalendarClock aria-hidden="true" /></Button>}
@@ -337,12 +342,8 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
     </div></div>;
 
   const moveText = action?.kind === "move" || action?.kind === "place" ? formatWhen(action.iso, zone, locale) : "";
-  return <div className="min-w-0 space-y-4">
-    {header(view)}
-    <SocialToolbar {...toolbarProps}>{view === "queue" && newPost}</SocialToolbar>
-    {view === "queue" ? queueBody : calendarBody}
-    {draftsSheet}
-    <ScheduleManager tenantId={tenantId} open={manageOpen} onOpenChange={setManageOpen} schedules={data.schedules} onChanged={data.reload} />
+  const overlays = <>
+    <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} />
     <PostDialog key={detail?.id} tenantId={tenantId} item={detail} onClose={() => setDetail(null)} connections={data.connections} zone={zone}
       onReschedule={(item) => { setDetail(null); setAction({ kind: "reschedule", items: [item], whole: false }); }} onCancel={(item) => { setDetail(null); setAction({ kind: "cancel", item }); }}
       onDuplicate={(item) => { setDetail(null); void duplicate(item.draftId!, item.version); }} onRetry={(draft, deliveryId, version) => void retry(draft, deliveryId, version)} />
@@ -355,6 +356,39 @@ export function Planner({ tenantId, view }: { tenantId: string; view: "queue" | 
     <ConfirmDialog open={action?.kind === "move" || action?.kind === "place"} onOpenChange={(open) => { if (!open) setAction(null); }} tone="neutral" title={action?.kind === "place" ? t("placeTitle") : t("moveTitle")} description={action?.kind === "place" ? t("placeBody", { time: moveText }) : t("moveBody", { time: moveText })}
       confirmLabel={action?.kind === "place" ? t("scheduleConfirm") : t("moveConfirm")} cancelLabel={t("keep")}
       onConfirm={async () => { if (action?.kind === "move") await applyMove(action.item, { kind: "time", scheduledFor: action.iso, timezone: zone }); else if (action?.kind === "place") await place(action.draft, { kind: "time", scheduledFor: action.iso, timezone: zone }); }} />
+  </>;
+
+  // Phones (below 1024px): the Scheduled queue from Eden 04 and the prototype, over the same data, actions and dialogs (Harvest Mobile M7).
+  if (mobile && view === "queue") {
+    const phoneCard = (entry: PlannerItem[], kind: "scheduled" | "sent" | "attention") => { const first = entry[0], movable = entry.every((item) => item.status === "queued" || item.status === "scheduled");
+      const badge = kind === "sent" ? <StatusBadge tone="success" label={status("published")} /> : kind === "attention" ? null : <StatusBadge tone={deliveryTone(first.status)} label={status(first.status)} />;
+      const actions = kind === "sent" ? [] : [
+        { key: "edit", label: t("edit"), icon: Pencil, onSelect: () => setDetail(first) },
+        ...(movable ? [{ key: "reschedule", label: t("reschedule"), icon: CalendarClock, onSelect: () => setAction({ kind: "reschedule", items: entry, whole: true }) }] : []),
+        { key: "duplicate", label: t("duplicate"), icon: Copy, disabled: !first.draftId, onSelect: () => void duplicate(first.draftId!, first.version) },
+        { key: "cancel", label: t("cancel"), icon: XCircle, destructive: true, disabled: !first.draftId, onSelect: () => setAction({ kind: "cancel", item: first }) },
+      ];
+      return <PhonePostCard key={`${first.id}-${kind}`} kind={kind} testId={kind === "sent" ? "sent-item" : "queue-item"} when={kind === "sent" ? formatWhen(first.at, zoneOf(first), locale) : formatClock(first.at, zoneOf(first), locale)}
+        badge={badge} text={first.summary || t("noText")} glyphs={logos(entry)} actions={actions} onOpen={() => setDetail(first)} openLabel={t("postTitle")}>
+        {(kind === "attention" || entry.some((item) => item.status !== first.status)) && destinations(entry)}
+      </PhonePostCard>; };
+    return <>
+      <PhoneQueue tenantId={tenantId} zone={zone} schedules={data.schedules} schedule={schedule} onSchedule={(id) => setParam({ schedule: id })} onNewSchedule={() => { setManageNew(true); setManageOpen(true); }} onManage={() => setManageOpen(true)}
+        connections={data.connections} account={account} platform={platform} onFilter={setParam} draftCount={data.drafts.length} onDrafts={() => setDraftsOpen(true)}
+        items={items === null ? null : visible} failed={failed} days={[...days.entries()].map(([key, day]) => ({ key, ...day }))} attention={attention} sent={sent} renderCard={phoneCard} onOpen={setDetail} />
+      <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[25px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-describedby={undefined} data-testid="phone-drafts-sheet">
+        <SheetHeader className="px-0"><SheetTitle className="text-[17px]">{t("draftsTitle")}</SheetTitle></SheetHeader>
+        <PhoneDraftList tenantId={tenantId} drafts={data.drafts} connections={data.connections} onSchedule={(draft) => { setDraftsOpen(false); setAction({ kind: "scheduleDraft", draft }); }} onDuplicate={(draft) => void duplicateDraftSummary(draft)} busyId={busyDraft} />
+      </SheetContent></Sheet>
+      {overlays}
+    </>;
+  }
+  return <div className="min-w-0 space-y-4">
+    {header(view)}
+    <SocialToolbar {...toolbarProps}>{view === "queue" && newPost}</SocialToolbar>
+    {view === "queue" ? queueBody : calendarBody}
+    {draftsSheet}
+    {overlays}
   </div>;
 }
 

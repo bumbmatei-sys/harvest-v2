@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/status-badge";
 import UserAvatar from "@/components/user-avatar";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { InboxComposer, type ReplyTarget } from "@/components/social/inbox/inbox-composer";
+import { PhoneThreadHeader } from "@/components/social/phone/phone-thread-header";
 import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type ThreadMessage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
@@ -27,9 +28,11 @@ type LocalItem = Conversation["item"];
  * The open conversation: header with the Harvest-only markers and actions, the messages exactly as the provider returns them right now (nothing is
  * stored, so a failure shows an error and never invented text), and the reply composer. Comment threads add per-comment actions.
  */
-export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged }: {
+export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
   tenantId: string; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
   onBack: () => void; onChanged: (id: string, version: number, fields: Partial<InboxItem>) => void;
+  /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
+  phone?: boolean;
 }) {
   const t = useTranslations("SocialInbox"), format = useFormatter();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -86,10 +89,11 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
     }
   }
 
-  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading"><Header back={onBack} />
+  const bare = phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
+  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{bare}
     <div className="space-y-4 p-4" role="status" aria-label={t("thread.loading")}>{[0, 1, 2].map((row) => <div key={row} className={cn("flex gap-3", row === 1 && "justify-end")}><Skeleton className="size-10 shrink-0 rounded-full" /><Skeleton className={cn("h-14 rounded-xl", row === 1 ? "w-2/3" : "w-3/4")} /></div>)}</div></div>;
-  if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col"><Header back={onBack} /><div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
-  if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col"><Header back={onBack} /><div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}
+  if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
+  if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}
     <Button type="button" variant="outline" size="responsive" onClick={retry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert></div></div>;
 
   const { data } = load, account = data.account, local = item ?? data.item, kind = local.kind, title = data.title ?? hint?.title ?? t(`kind.${kind}`);
@@ -99,7 +103,14 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
   const comments = kind === "comment" || kind === "mention";
   const hideNote = kind === "comment" ? "hide-note" : undefined;
 
+  const assignedLabel = assigned === me ? t("row.assignedYou") : assignedName ? t("row.assignedTo", { name: assignedName }) : t("row.assigned");
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-state={data.state}>
+    {phone ? <PhoneThreadHeader title={title} meta={t("thread.meta", { platform: platformLabels[account.platform], account: accountName, kind: t(`kind.${kind}`) })} platform={account.platform}
+      markers={{ read: local.readInHarvest, starred: local.starred, done: local.status === "done", assigneeId: assigned }} me={me} assignees={assignees} busy={busy} assignedLabel={assignedLabel} onBack={onBack}
+      onRead={() => void change({ action: "read", value: !local.readInHarvest }, { readInHarvest: !local.readInHarvest })}
+      onStar={() => void change({ action: "star", value: !local.starred }, { starred: !local.starred })}
+      onDone={() => void change({ action: "status", value: local.status === "done" ? "open" : "done" }, { status: local.status === "done" ? "open" : "done" })}
+      onAssign={(value) => void change({ action: "assign", assigneeId: value }, { assigneeId: value })} /> : <>
     <Header back={onBack}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={account.platform} colored className="size-5" /></span>
@@ -125,6 +136,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
           {assigned && !assignees.some((person) => person.id === assigned) && <NativeSelectOption value={assigned}>{t("row.assigned")}</NativeSelectOption>}
         </NativeSelect></label>
     </div>
+    </>}
 
     {problem && <div className="p-4"><Alert variant="attention" role="alert" data-testid="thread-problem"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">{t(`thread.problem.${problem}`)}
       {(problem === "expired" || problem === "unhealthy" || problem === "disabled") && <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="font-medium underline underline-offset-2">{t("manageAccounts")}</Link>}</AlertDescription></Alert></div>}
