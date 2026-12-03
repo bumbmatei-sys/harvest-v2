@@ -27,7 +27,9 @@
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
+  /* text-primary uses the theme's link ink (--brand-color, 5.5:1 on every surface); bg/border/ring keep the --primary fill. They differ only
+     where the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts). */
+  --color-primary: var(--primary); --text-color-primary: var(--brand-color); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
@@ -97,9 +99,6 @@
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
-/* Text in the primary colour uses the theme's link ink (--brand-color), held to 5.5:1 on every surface; fills keep --primary. They differ only where
-   the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts); elsewhere they are the same colour. */
-@utility text-primary { color: var(--brand-color); }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
