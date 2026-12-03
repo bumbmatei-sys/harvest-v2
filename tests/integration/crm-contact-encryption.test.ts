@@ -166,15 +166,38 @@ describe("sealing existing rows and rotating keys", () => {
     expect(await quarantined(filled.id)).toBe(0);
   });
 
+  it("keeps a person's own quarantined value when a later fill import is rolled back, and when they survive a merge", async () => {
+    // A person whose original email waits in quarantine gets a sealed email from a later fill import.
+    const kept = await createContact(f.db, owner, tenant, { name: "Kept Original", phone: "+12025550188" });
+    await f.admin.query("insert into contact_identifiers_unsealed (tenant_id,id,contact_id,kind,value,moved_at) values ($1,$2,$3,'email','original@example.test',now() - interval '1 day')",
+      [tenant, randomUUID(), kept.id]);
+    const run = await createImport(f.db, owner, tenant, { entity: "person", clientKey: randomUUID(), fileName: "later.csv",
+      csv: "Name,Email,Phone\nKept Original,later@example.test,+12025550188" });
+    const updated = await updateImport(f.db, owner, tenant, run.id, { onMatch: "fill", version: run.version });
+    await previewImport(f.db, owner, tenant, run.id, { version: updated.version });
+    await commitImport(f.db, owner, tenant, run.id);
+    expect(await identifierRows(f.admin, "later@example.test", "email", tenant)).toHaveLength(1);
+    expect((await rollbackImport(f.db, owner, tenant, run.id)).result).toMatchObject({ reverted: 1 });
+    expect(await identifierRows(f.admin, "later@example.test", "email", tenant)).toHaveLength(0);
+    expect(await quarantined(kept.id)).toBe(1);
+    // Merging a person with a sealed email into it keeps the survivor's own (quarantined) email and drops the source's.
+    const source = await createContact(f.db, owner, tenant, { name: "Merge Source", email: "source@example.test" });
+    const target = await getContact(f.db, owner, tenant, kept.id);
+    const result = await mergeContacts(f.db, owner, tenant, kept.id, { sourceId: source.id, targetVersion: target.version, sourceVersion: source.version });
+    expect(result.moved).toMatchObject({ identifiers: 0, droppedIdentifiers: 1 });
+    expect(await identifierRows(f.admin, "source@example.test", "email", tenant)).toHaveLength(0);
+    expect(await quarantined(kept.id)).toBe(1);
+  });
+
   it("rotates every value to the newest keys and refuses to report done while old versions remain", async () => {
     const oldKek = process.env.CRM_CONTACT_KEK_V1!, oldLookup = process.env.CRM_LOOKUP_KEY_V1!;
     const before = await identifierHashes(tenant, "email", "legacy@example.test");
     vi.stubEnv("CRM_CONTACT_KEK_V2", randomBytes(32).toString("hex"));
     vi.stubEnv("CRM_LOOKUP_KEY_V2", randomBytes(32).toString("hex"));
-    expect(await rotateCrmIdentifiers(f.admin, "check")).toEqual({ rotated: 0, failed: 0, remaining: 4 });
+    expect(await rotateCrmIdentifiers(f.admin, "check")).toEqual({ rotated: 0, failed: 0, remaining: 5 });
     // During rotation both versions match.
     expect(await identifierRows(f.admin, "LEGACY@example.test", "email", tenant)).toHaveLength(1);
-    expect(await rotateCrmIdentifiers(f.admin, "run")).toEqual({ rotated: 4, failed: 0, remaining: 0 });
+    expect(await rotateCrmIdentifiers(f.admin, "run")).toEqual({ rotated: 5, failed: 0, remaining: 0 });
     const { rows } = await f.admin.query<{ lookup_hash: string; key: string }>("select lookup_hash, value_envelope->>'keyVersion' as key from contact_identifiers where tenant_id = $1", [tenant]);
     expect(rows.every((row) => row.lookup_hash.startsWith("v2:") && row.key === "v2")).toBe(true);
     expect(rows.map((row) => row.lookup_hash)).not.toContain(before.lookupHash);

@@ -252,7 +252,10 @@ SELECT pg_temp.crm_patch('public.rollback_crm_import(uuid,uuid)'::regprocedure, 
           AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));',
   '        DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = r.contact_id
           AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));
+        -- Only an import completed before its values were quarantined can have filled a quarantined value; a later
+        -- import filled sealed rows, and the person''s own quarantined value stays.
         DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = p_tenant AND contact_id = r.contact_id
+          AND moved_at > coalesce(imp.completed_at, imp.updated_at)
           AND kind IN (SELECT jsonb_array_elements_text(coalesce(r.applied->''identifiers'', ''[]''::jsonb)));', '1']);
 SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
   'FROM public.contact_identifiers i', 'FROM (SELECT * FROM public.crm_opened_identifiers(p_tenant, p_contact)
@@ -261,6 +264,10 @@ SELECT pg_temp.crm_patch('public.erase_contact(uuid,uuid)'::regprocedure, ARRAY[
   'DELETE FROM public.contact_identifiers WHERE tenant_id = p_tenant AND contact_id = p_contact;
     DELETE FROM public.contact_identifiers_unsealed WHERE tenant_id = p_tenant AND contact_id = p_contact;', '1']);
 SELECT pg_temp.crm_patch('public.merge_contacts_before_nl02(uuid,uuid,uuid)'::regprocedure, ARRAY[
+  -- The survivor keeps its own value of a kind, sealed or still quarantined; the source's value of that kind is dropped.
+  '      AND NOT EXISTS (SELECT 1 FROM public.contact_identifiers t WHERE t.tenant_id = p_tenant AND t.contact_id = p_target AND t.kind = s.kind)',
+  '      AND NOT EXISTS (SELECT 1 FROM public.contact_identifiers t WHERE t.tenant_id = p_tenant AND t.contact_id = p_target AND t.kind = s.kind)
+      AND NOT EXISTS (SELECT 1 FROM public.contact_identifiers_unsealed q WHERE q.tenant_id = p_tenant AND q.contact_id = p_target AND q.kind = s.kind)', '1',
   'FROM public.contact_identifiers i', 'FROM (SELECT * FROM public.crm_opened_identifiers(p_tenant, p_source)
         UNION ALL SELECT * FROM public.crm_unsealed_identifiers(p_tenant, p_source)) i', '2',
   'GET DIAGNOSTICS dropped_identifiers = ROW_COUNT;',
