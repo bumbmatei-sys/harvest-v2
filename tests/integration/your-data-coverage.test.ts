@@ -70,6 +70,7 @@ const reviewedNotExported = {
     social_approval_settings: "updated_by",
     social_approvals: "decided_by requested_by",
     social_auto_dm_rules: "enabled_by",
+    social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
     social_inbox_items: "assignee_id",

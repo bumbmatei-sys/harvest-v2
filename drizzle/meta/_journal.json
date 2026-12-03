@@ -1223,8 +1223,15 @@
     {
       "idx": 177,
       "version": "7",
-      "when": 1796326037110,
-      "tag": "0177_ai_usage_reservations",
+      "when": 1796325956431,
+      "tag": "0177_social_calendar_feed",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796327494073,
+      "tag": "0178_ai_usage_reservations",
       "breakpoints": true
     }
   ]
