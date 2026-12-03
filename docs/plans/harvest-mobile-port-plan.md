@@ -558,3 +558,5 @@ Measured from the prototype's appearance code (Original theme):
 - **Questions 4 and 5, themes:** drop Harvest gold, Studio and Petrol & Ember. The 12 harvest-mobile themes plus Original (the default) are the full list; saved choices of a dropped theme move to Original.
 - **Question 7, create menu:** hide kinds that have no create path until they are built.
 - Still open: questions 3 (answered above as allowed), 6, 8, 9, 10, 11 and 12, and the kit lists for M4, M3, M8, M5, M6, M10–M13, M15 and M19–M22.
+- **Build rule (founder, 3 Dec, mandatory for every builder):** never build any screen, block or component from scratch. Use the paid UI kit's real code (registry `files[].content`) or the already-installed kit-derived Harvest components, after the item is approved. Follow the harvest-mobile prototype with high fidelity. The prototype covers both the ministry app and the free personal app (`personal-account`, `personal-learning`, `personal-bible`, `personal-connect`, and `docs/personal-experience.md`). A piece with no approved kit source is listed for the founder, not hand-built.
+
