@@ -569,4 +569,13 @@ Measured from the prototype's appearance code (Original theme):
     - opened from the profile menu (Name and picture, Edit Home, Settings) and from an "Edit Home" link at the bottom of Home.
   - **Question 12, product kinds:** yes, add coaching, membership and workshop as catalog kinds (free for now).
   - **Question 6, accents:** yes: the campaign wizard's three support colours switch to the section accents, so the app has one accent set (in the themes PR).
+- **Bible translations research (3 Dec, for question 10):**
+  - Free to use commercially, with no licence fee:
+    - Berean Standard Bible: dedicated to the public domain on 30 Apr 2023. Attribution is requested; changed texts may not use the Berean name.
+    - World English Bible: public domain; the name is trademarked, so an altered text can't be called WEB.
+    - King James Version: public domain.
+  - Romanian Cornilescu 1924: public domain in the US (published 1924). The British and Foreign Bible Society, through the Interconfessional Bible Society of Romania, claims copyright, and an EU life-plus-70 term would run to 2045, so permission is needed for use in Romania. The 2010/2014 revision is copyrighted.
+  - Modern translations (NIV, ESV, NKJV and so on) need paid licences.
+  - API.Bible's free plan and Crossway's free ESV API are non-commercial only, so they don't fit a paid product.
+  - Recommendation: launch M14 with BSB, WEB and KJV stored in Harvest (no API costs, works offline). Add Romanian only with written permission or a paid licence.
 
