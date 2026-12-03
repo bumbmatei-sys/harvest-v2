@@ -7,8 +7,8 @@ import { BRAND_THEMES, COLOR_MODES, DEFAULT_BRAND_THEME, SECTION_ACCENTS, themeR
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): Original plus the 12 prototype themes; Harvest gold, Studio and Petrol & Ember are dropped.
 const ids = ["original", "terracotta", "sage-garden", "amber-slate", "emerald", "indigo-mono", "amber-hearth", "darkmatter", "meridian-blue", "linen", "honey-glow", "honey-glow-gold", "taranom-emerald-gold"];
-/** White on a founder-chosen primary fill: AA (4.5:1) unless the founder accepted less for that fill. */
-const PRIMARY_FILL_MIN_CONTRAST = 4.5;
+/** White on a founder-chosen primary fill: Facebook blue is 4.23:1, which the founder accepted (3 Dec 2026) below AA's 4.5:1. */
+const PRIMARY_FILL_MIN_CONTRAST = 4.2;
 const palettes = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => ({ brand, mode, palette: themeRegistry[brand][mode] as Record<string, string> })));
 /** Every surface harvest-v2 paints text on: page, card, popover, muted/tinted fills, sidebar, active nav, and the soft accent and status fills. */
 const painted = (palette: Record<string, string>) => ["--surface", "--surface-card", "--surface-raised", "--surface-sunken", "--surface-tint", "--surface-chip", "--sidebar", "--sidebar-accent", "--sidebar-hover",

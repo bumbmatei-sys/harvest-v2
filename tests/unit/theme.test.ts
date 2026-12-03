@@ -60,7 +60,8 @@ describe("theme registry", () => {
       expect(Object.keys(palette).sort()).toEqual(tokens);
       expect(themeStyles).toContain(`[data-brand-theme="${brand}"][data-theme="${mode}"]`);
       expect(contrastRatio(palette["--brand-color"], palette["--action-foreground"])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(palette["--action-fill"], palette["--action-fill-foreground"])).toBeGreaterThanOrEqual(4.5);
+      // Founder decision, 3 Dec 2026: Original's buttons are Facebook blue #1877F2 with white text (4.23:1).
+      expect(contrastRatio(palette["--action-fill"], palette["--action-fill-foreground"])).toBeGreaterThanOrEqual(brand === "original" ? 4.2 : 4.5);
       expect(contrastRatio(palette["--action-hover"], palette["--action-fill-foreground"])).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(palette["--text-strong"], palette["--surface"])).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(palette["--text-muted"], palette["--surface-card"])).toBeGreaterThanOrEqual(4.5);
@@ -84,9 +85,9 @@ describe("theme registry", () => {
   });
   it("paints Original with the Harvest Mobile palette (Day and Night) and keeps focus rings visible in every palette", () => {
     const day = themeRegistry.original.light, night = themeRegistry.original.dark;
-    expect([day["--surface"], day["--surface-card"], day["--action-fill"], day["--action-fill-foreground"], day["--border-default"]]).toEqual(["#f6f7f7", "#ffffff", "#4c725e", "#ffffff", "#dce1df"]);
+    expect([day["--surface"], day["--surface-card"], day["--action-fill"], day["--action-fill-foreground"], day["--border-default"]]).toEqual(["#f6f7f7", "#ffffff", "#1877f2", "#ffffff", "#dce1df"]);
     expect([night["--surface"], night["--surface-card"], night["--surface-raised"], night["--action-fill"], night["--action-fill-foreground"], night["--border-default"], night["--text-strong"], night["--brand-color"]])
-      .toEqual(["#16181b", "#222427", "#292b2f", "#eeefed", "#24272a", "#32353a", "#f0f0f2", "#a3c8b5"]);
+      .toEqual(["#16181b", "#222427", "#292b2f", "#1877f2", "#ffffff", "#32353a", "#f0f0f2", "#99c3f9"]);
     for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {
       const palette = themeRegistry[brand][mode];
       expect(contrastRatio(palette["--ring"], palette["--surface-card"]), `${brand} ${mode}`).toBeGreaterThanOrEqual(3);
