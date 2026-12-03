@@ -28,6 +28,20 @@ GRANT INSERT (tenant_id, user_id, token_hash) ON public.social_calendar_feeds TO
 --> statement-breakpoint
 -- The subscription address resolves to its person and ministry only through this function, by the hash of the secret in the address. It returns
 -- nothing else; the caller then reads the posts as that person, so every access rule of the planner applies on each refresh.
+-- Like every definer flag, app.social_feed_hash is cleared by the shared reset functions.
+DO $$
+DECLARE item record; original text; patched text; anchor text := '''app.community_stats_write''';
+  replacement text := anchor || ',''app.social_feed_hash''';
+BEGIN
+  FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
+    original := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
+    patched := pg_catalog.replace(original, anchor, replacement);
+    IF pg_catalog.length(patched) - pg_catalog.length(original) <> pg_catalog.length(replacement) - pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION 'Expected one reset insertion point in %', item.signature;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;
 DO $$ BEGIN
   EXECUTE format('CREATE POLICY social_calendar_feed_resolve ON public.social_calendar_feeds FOR SELECT TO %I USING (
     token_hash = nullif(current_setting(''app.social_feed_hash'', true), ''''))', current_user);
