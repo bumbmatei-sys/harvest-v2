@@ -3,7 +3,7 @@ import { testDatabase } from "../database";
 import { createWorkspace, getWorkspace, updateWorkspaceTheme } from "../../src/server/workspaces";
 import { BRAND_THEMES } from "../../src/lib/theme-registry";
 
-// Migration 0176_themes_from_mobile (renumbered at merge if needed): the dropped Harvest and Studio themes move to Original,
+// Migration 0173_themes_from_mobile (renumbered at merge if needed): the dropped Harvest and Studio themes move to Original,
 // Original becomes the default and the database accepts exactly Original plus the 12 Harvest Mobile themes.
 it("moves dropped ministry themes to Original, defaults new ministries to Original and accepts only the 13 themes", async () => {
   const [gold, studio] = ["31111111-1111-4111-8111-111111111111", "32222222-2222-4222-8222-222222222222"];
@@ -24,7 +24,7 @@ it("moves dropped ministry themes to Original, defaults new ministries to Origin
       await updateWorkspaceTheme(fixture.db, "themes-owner", gold, { brandTheme: theme });
       expect((await getWorkspace(fixture.db, "themes-owner", gold)).brandTheme).toBe(theme);
     }
-    for (const retired of ["harvest", "studio", "petrol-ember"])
+    for (const retired of ["harvest", "studio", "petrol-ember", "claude", "supabase", "discord-linen"])
       await expect(fixture.admin.query("update workspaces set brand_theme=$1 where tenant_id=$2", [retired, gold])).rejects.toMatchObject({ code: "23514" });
     await expect(Promise.resolve().then(() => updateWorkspaceTheme(fixture.db, "themes-owner", gold, { brandTheme: "studio" }))).rejects.toThrow();
   } finally { await fixture.close(); }

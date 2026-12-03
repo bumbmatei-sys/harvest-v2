@@ -1,4 +1,4 @@
-/** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/pages/settings/appearance/page.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item theme-switcher2 (free), registry retrieved 2026-12-03, approved 2026-12-01 (Studio Admin audit fixes). Local changes: docs/ui-sources.md. */
 "use client";
 import { Check, Monitor, Moon, RotateCcw, Search, Sun, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -6,7 +6,6 @@ import { useState } from "react";
 import { useThemeControls } from "@/components/theme-controls";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { MODE_PREFERENCES, type BrandTheme, type ColorMode, type ModePreference } from "@/lib/theme";
 import { BRAND_THEMES, themeRegistry } from "@/lib/theme-registry";
@@ -14,27 +13,30 @@ import { cn } from "@/lib/utils";
 
 const modeIcons: Record<ModePreference, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 const modeLabels = { light: "day", dark: "night", system: "system" } as const;
-/** The kit's radio tile: the radio is visually hidden, the label is the target, and the checked tile takes the primary border. */
-const tile = "group/tile relative flex cursor-pointer flex-col items-stretch gap-0 rounded-2xl font-normal has-[[data-disabled]]:cursor-default has-[[data-disabled]]:opacity-60";
-const frame = "relative block rounded-[15px] border p-px transition-colors group-hover/tile:border-ring/60 group-has-[[data-state=checked]]/tile:border-primary group-has-[[data-state=checked]]/tile:ring-1 group-has-[[data-state=checked]]/tile:ring-primary group-has-[:focus-visible]/tile:ring-[3px] group-has-[:focus-visible]/tile:ring-ring/50";
+/**
+ * Kit item theme-switcher2 (approved 1 Dec 2026): a native label around a visually hidden radio, a border-2 frame that takes the primary border when
+ * checked, the page and card blocks with their text lines, and the name under it. Colours are the previewed theme's tokens (`.theme-preview`), and
+ * the blocks are arranged as the Harvest Mobile miniature: one card window with two lines and the primary dot.
+ */
+const tile = "group/tile relative [&:has([data-state=checked])>div]:border-primary [&:has(:focus-visible)>div]:ring-[3px] [&:has(:focus-visible)>div]:ring-ring/50 flex-col cursor-pointer has-[[data-disabled]]:cursor-default has-[[data-disabled]]:opacity-60";
+const frame = "hover:border-ring/60 relative items-center overflow-hidden rounded-xl border-2 p-1 transition-colors";
 
-/** One miniature window drawn in `brand` and `mode` (Harvest Mobile `.ap-mini`): the page colour, a card with two text lines and the primary dot. */
-function MiniWindow({ brand, mode, className }: { brand: BrandTheme; mode: ColorMode; className?: string }) {
-  return <span aria-hidden="true" data-preview-brand={brand} data-preview-mode={mode} className={cn("theme-preview absolute inset-0 block rounded-[14px] bg-background p-[7%]", className)}>
-    <span className="relative block size-full rounded-[10px] border bg-card shadow-xs">
-      <span className="absolute left-[10%] top-[18%] flex w-1/2 flex-col gap-[6px]"><span className="block h-1 rounded-full bg-foreground/60 sm:h-[5px]" /><span className="block h-1 w-2/3 rounded-full bg-foreground/40 sm:h-[5px]" /></span>
-      <span className="absolute bottom-[12%] right-[8%] block size-4 rounded-full bg-action sm:size-[19px]" />
-    </span>
-  </span>;
+/** One preview in `brand` and `mode`: the page block holding the card window (two text lines and the primary dot). */
+function Preview({ brand, mode, className }: { brand: BrandTheme; mode: ColorMode; className?: string }) {
+  return <div aria-hidden="true" data-preview-brand={brand} data-preview-mode={mode} className={cn("theme-preview aspect-[1.48] space-y-2 rounded-lg bg-background p-2", className)}>
+    <div className="flex h-full flex-col justify-between space-y-2 rounded-md border bg-card p-2 shadow-xs">
+      <div className="space-y-1.5"><div className="h-1.5 w-1/2 rounded-lg bg-foreground/60" /><div className="h-1.5 w-1/3 rounded-lg bg-foreground/40" /></div>
+      <div className="flex items-center justify-end space-x-2"><div className="h-4 w-4 rounded-full bg-action" /></div>
+    </div>
+  </div>;
 }
-/** The miniature: one window, or for System the Day and Night windows split on the diagonal. */
+/** The miniature: one preview, or for System the Day and Night previews split on the diagonal. */
 function Miniature({ brand, mode }: { brand: BrandTheme; mode: ModePreference }) {
-  return <span className="relative block aspect-[1.48] overflow-hidden rounded-[14px]">
-    {mode === "system" ? <><MiniWindow brand={brand} mode="light" /><MiniWindow brand={brand} mode="dark" className="[clip-path:polygon(100%_0,100%_100%,0_100%)]" /></> : <MiniWindow brand={brand} mode={mode} />}
-  </span>;
+  if (mode !== "system") return <Preview brand={brand} mode={mode} />;
+  return <div className="relative"><Preview brand={brand} mode="light" /><Preview brand={brand} mode="dark" className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]" /></div>;
 }
 function SelectedCheck() {
-  return <span aria-hidden="true" className="absolute right-1.5 top-1.5 hidden size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background group-has-[[data-state=checked]]/tile:grid"><Check className="size-3.5" strokeWidth={2.2} /></span>;
+  return <span aria-hidden="true" className="absolute right-2 top-2 hidden size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background group-has-[[data-state=checked]]/tile:grid"><Check className="size-3.5" strokeWidth={2.2} /></span>;
 }
 
 /** Day, Night or System as three miniature tiles of the active theme. Applies at once and is saved on this browser. */
@@ -44,11 +46,11 @@ export function ColorModePicker() {
   return <div className="space-y-2">
     <RadioGroup aria-label={t("colorMode")} value={modePreference} onValueChange={(value) => save("harvest-color-mode", value)} disabled={!hydrated} className="grid max-w-xl grid-cols-3 gap-2.5">
       {MODE_PREFERENCES.map((value) => { const Icon = modeIcons[value];
-        return <Label key={value} htmlFor={`appearance-mode-${value}`} className={tile} data-testid={`appearance-mode-${value}`}>
-          <RadioGroupItem id={`appearance-mode-${value}`} value={value} className="sr-only" />
-          <span className={frame}><Miniature brand={activeBrand} mode={value} /></span>
-          <span className="flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted-foreground group-has-[[data-state=checked]]/tile:font-medium group-has-[[data-state=checked]]/tile:text-foreground"><Icon className="size-3.5" aria-hidden="true" />{t(modeLabels[value])}</span>
-        </Label>; })}
+        return <label key={value} className={tile} data-testid={`appearance-mode-${value}`}>
+          <RadioGroupItem value={value} className="sr-only" />
+          <div className={frame}><Miniature brand={activeBrand} mode={value} /></div>
+          <span className="flex min-h-11 w-full items-center justify-center gap-1.5 p-2 text-center text-xs font-normal text-muted-foreground group-has-[[data-state=checked]]/tile:font-medium group-has-[[data-state=checked]]/tile:text-foreground"><Icon className="size-3.5" aria-hidden="true" />{t(modeLabels[value])}</span>
+        </label>; })}
     </RadioGroup>
     {modePreference === "system" && <p className="text-xs text-muted-foreground">{t("followingDevice", { mode: t(modeLabels[mode]) })}</p>}
   </div>;
@@ -73,11 +75,11 @@ export function ThemePicker() {
       </Button>
     </div>
     {visible.length ? <RadioGroup aria-label={t("themes")} value={activeBrand} onValueChange={(value) => save("harvest-brand-theme", value)} disabled={!hydrated} className="grid grid-cols-2 gap-x-3.5 gap-y-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-      {visible.map((id) => <Label key={id} htmlFor={`appearance-theme-${id}`} className={tile} data-testid={`appearance-theme-${id}`}>
-        <RadioGroupItem id={`appearance-theme-${id}`} value={id} className="sr-only" />
-        <span className={frame}><Miniature brand={id} mode={mode} /><SelectedCheck /></span>
-        <span className="block min-h-10 px-1 pt-2.5 text-xs leading-normal [overflow-wrap:anywhere] group-has-[[data-state=checked]]/tile:font-medium">{names(themeRegistry[id].labelKey)}</span>
-      </Label>)}
+      {visible.map((id) => <label key={id} className={tile} data-testid={`appearance-theme-${id}`}>
+        <RadioGroupItem value={id} className="sr-only" />
+        <div className={frame}><Miniature brand={id} mode={mode} /><SelectedCheck /></div>
+        <span className="block min-h-10 w-full px-1 pt-2.5 text-xs font-normal leading-normal [overflow-wrap:anywhere] group-has-[[data-state=checked]]/tile:font-medium">{names(themeRegistry[id].labelKey)}</span>
+      </label>)}
     </RadioGroup> : <p className="py-8 text-center text-sm text-muted-foreground">{t("noThemesMatch")}</p>}
     <p role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4 text-xs text-muted-foreground">
       <span>{t("selection", { theme: names(themeRegistry[activeBrand].labelKey), mode: t(modeLabels[modePreference]) })}</span><span>{t("savedAutomatically")}</span>

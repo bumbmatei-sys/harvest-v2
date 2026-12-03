@@ -48,13 +48,7 @@
   },
   "AppWorkspacesAppearancePage": {
     "appearance": "Appearance",
-    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours.",
-    "workspaceTheme": "Ministry theme",
-    "colorMode": "Color mode",
-    "colorModeDescription": "Day, Night or follow your device. Saved on this browser.",
-    "theme": "Theme",
-    "themeDescription": "Your theme on this browser. Changes apply at once.",
-    "workspaceThemeDescription": "Used by everyone who has not chosen their own theme."
+    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours."
   },
   "AppWorkspacesContactsPage": {
     "allContacts": "All contacts",
@@ -266,7 +260,38 @@
     "websiteBuilder": "Website builder",
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
-    "waysToGive": "Ways to give"
+    "waysToGive": "Ways to give",
+    "phoneHome": "Home",
+    "phonePublish": "Publish",
+    "phoneStore": "Store",
+    "createTask": "Task",
+    "createDocument": "Document",
+    "createUpload": "Upload file",
+    "createEvent": "Event",
+    "createCampaign": "Campaign",
+    "createPerson": "Person",
+    "createOrganization": "Organization",
+    "createPipeline": "Pipeline",
+    "createForm": "Form",
+    "createFundraiser": "Fundraiser",
+    "createSocialPost": "Social post",
+    "createNewsletter": "Newsletter",
+    "createAutomation": "Automation",
+    "createArticle": "Article",
+    "createLinkInBio": "Link in bio",
+    "createAdCampaign": "Ad campaign",
+    "createAutoDm": "Auto-DM",
+    "createCourse": "Course",
+    "createDigitalProduct": "Digital product",
+    "createCommunity": "Community",
+    "createSearch": "Search what to create",
+    "createSearchPlaceholder": "What would you like to create?",
+    "createNoMatch": "Nothing matches",
+    "phoneMenu": "Main menu",
+    "phoneSections": "Sections",
+    "phonePages": "Pages",
+    "phoneCreate": "Create",
+    "phoneTabSections": "{tab} sections"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -290,6 +315,14 @@
     "noThemesMatch": "No themes match that name.",
     "savedAutomatically": "Saved automatically",
     "selection": "{theme} · {mode}"
+  },
+  "ComponentsAppearancePanel": {
+    "colorMode": "Color mode",
+    "colorModeDescription": "Day, Night or follow your device. Saved on this browser.",
+    "theme": "Theme",
+    "themeDescription": "Your theme on this browser. Changes apply at once.",
+    "workspaceTheme": "Ministry theme",
+    "workspaceThemeDescription": "Used by everyone who has not chosen their own theme."
   },
   "ComponentsConsentForm": {
     "chooseTheConsentDateAndTime": "Choose the consent date and time.",
@@ -833,15 +866,15 @@
   },
   "ThemeNames": {
     "original": "Original",
-    "claude": "Claude",
+    "terracotta": "Terracotta",
     "sageGarden": "Sage Garden",
     "amberSlate": "Amber Slate",
-    "supabase": "Supabase",
+    "emerald": "Emerald",
     "indigoMono": "Indigo Mono",
     "amberHearth": "Amber Hearth",
     "darkmatter": "Darkmatter",
     "meridianBlue": "Meridian Blue",
-    "discordLinen": "Discord Linen",
+    "linen": "Linen",
     "honeyGlow": "Honey Glow",
     "honeyGlowGold": "Honey Glow Gold",
     "taranomEmeraldGold": "Taranom Emerald Gold"
@@ -5498,6 +5531,7 @@
     "sectionNames": {
       "profile": "Profile",
       "account": "Account",
+      "appearance": "Appearance",
       "ministry": "Ministry details",
       "connections": "Connections",
       "crm": "CRM"

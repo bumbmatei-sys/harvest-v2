@@ -53,7 +53,7 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
   await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
   await expect(page.getByRole("radio", { name: "Original", exact: true })).toBeChecked();
-  await expect(page.locator('[data-preview-brand="claude"] .bg-action')).toBeVisible();
+  await expect(page.locator('[data-preview-brand="terracotta"] .bg-action')).toBeVisible();
   await shots(page, "appearance");
 
   // Calendar and Email connect: full width, logo buttons, the privacy notice still on screen.

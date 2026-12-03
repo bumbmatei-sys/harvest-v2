@@ -21,7 +21,14 @@ export const originalPalette: SourcePalette = {
   light: { background: "#f6f7f7", foreground: "#202629", card: "#ffffff", primary: "#4c725e", "primary-foreground": "#ffffff", "muted-foreground": "#626a70", border: "#dce1df", "chart-2": "#517a9b", "chart-3": "#84659d", "chart-4": "#8e6e42", "chart-5": "#a56471" },
   dark: { background: "#16181b", foreground: "#f0f0f2", card: "#222427", primary: "#a3c8b5", "primary-foreground": "#17231d", "muted-foreground": "#a2a4aa", border: "#32353a", "chart-2": "#a6c1d8", "chart-3": "#c0afd6", "chart-4": "#d5bd9d", "chart-5": "#d8a6ab" },
 };
-export const sourcePalettes: SourcePalette[] = [originalPalette, ...(mobilePalettes as SourcePalette[])];
+/**
+ * Harvest names for themes whose source name is a product name (founder decision, 3 Dec 2026: no product names in the app). Same colours;
+ * the source names stay in the provenance notes (docs/ui-sources.md) and in mobile-palettes.json.
+ */
+export const HARVEST_THEME_NAMES: Record<string, { id: string; name: string }> = {
+  claude: { id: "terracotta", name: "Terracotta" }, supabase: { id: "emerald", name: "Emerald" }, "discord-linen": { id: "linen", name: "Linen" },
+};
+export const sourcePalettes: SourcePalette[] = [originalPalette, ...(mobilePalettes as SourcePalette[]).map((palette) => ({ ...palette, ...HARVEST_THEME_NAMES[palette.id] }))];
 export const THEME_IDS = sourcePalettes.map((palette) => palette.id);
 
 const rgb = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));

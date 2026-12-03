@@ -58,7 +58,7 @@ Do not introduce competing design systems without explicit justification.
 
 ### Themes from Harvest Mobile (founder decision, 3 December 2026)
 
-The final themes are the Harvest Mobile prototype's: **Original** (the mobile palette, the default for new ministries and people) plus Claude, Sage Garden, Amber Slate, Supabase, Indigo Mono, Amber Hearth, Darkmatter, Meridian Blue, Discord Linen, Honey Glow, Honey Glow Gold and Taranom Emerald Gold, each in Day and Night, with Day, Night and System as a separate choice. The earlier Harvest (Desert Sun gold, 25 Nov) and Studio themes and the planned Petrol & Ember are dropped; saved choices move to Original. Sources and normalisation: `docs/ui-sources.md`, "Themes from Harvest Mobile".
+The final themes are the Harvest Mobile prototype's: **Original** (the mobile palette, the default for new ministries and people) plus Terracotta, Sage Garden, Amber Slate, Emerald, Indigo Mono, Amber Hearth, Darkmatter, Meridian Blue, Linen, Honey Glow, Honey Glow Gold and Taranom Emerald Gold, each in Day and Night, with Day, Night and System as a separate choice. The earlier Harvest (Desert Sun gold, 25 Nov) and Studio themes and the planned Petrol & Ember are dropped; saved choices move to Original. Three themes take Harvest names instead of their source product names (Terracotta = Claude, Emerald = Supabase, Linen = Discord Linen; same colours, founder decision 3 Dec 2026). Sources and normalisation: `docs/ui-sources.md`, "Themes from Harvest Mobile".
 
 `src/lib/theme-registry.ts` holds the generated values (`npx tsx scripts/generate-themes.ts`). Roles in every theme:
 

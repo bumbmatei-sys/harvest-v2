@@ -38,6 +38,12 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
   expect(await page.evaluate(() => localStorage.getItem("harvest-brand-theme"))).toBe("original");
+  // A saved source id of a renamed theme (no product names in the app) moves to its Harvest name.
+  await page.evaluate(() => localStorage.setItem("harvest-brand-theme", "discord-linen"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "linen");
+  expect(await page.evaluate(() => localStorage.getItem("harvest-brand-theme"))).toBe("linen");
+  await page.evaluate(() => localStorage.removeItem("harvest-brand-theme"));
 
   // The picker: three mode tiles and 13 theme tiles; choices apply at once and are saved.
   const modes = page.getByRole("radiogroup", { name: "Color mode" }), themes = page.getByRole("radiogroup", { name: "Themes" });
@@ -58,7 +64,7 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
 
   // Section accent utilities resolve to the active theme's tokens.
-  for (const brand of ["original", "claude"] as const) for (const mode of ["light", "dark"] as const) {
+  for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await look(page, brand, mode);
     const colours = await page.evaluate(() => ["text-accent-sage", "text-accent-blue", "text-accent-violet", "text-accent-sand"].map((name) => {
       const probe = document.createElement("span"); probe.className = name; document.body.append(probe);
@@ -83,8 +89,8 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
 
   // The People list in five themes (both modes for two of them), desktop and phone.
   await page.goto(people);
-  const shots: [BrandTheme, "light" | "dark", number][] = [["original", "light", 1440], ["original", "dark", 1440], ["claude", "light", 1440], ["sage-garden", "dark", 1440],
-    ["honey-glow-gold", "light", 1440], ["taranom-emerald-gold", "dark", 1440], ["taranom-emerald-gold", "light", 390], ["claude", "dark", 390]];
+  const shots: [BrandTheme, "light" | "dark", number][] = [["original", "light", 1440], ["original", "dark", 1440], ["terracotta", "light", 1440], ["sage-garden", "dark", 1440],
+    ["honey-glow-gold", "light", 1440], ["taranom-emerald-gold", "dark", 1440], ["taranom-emerald-gold", "light", 390], ["terracotta", "dark", 390]];
   for (const [brand, mode, width] of shots) {
     await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
     await look(page, brand, mode);
@@ -93,6 +99,47 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await axe(page, `people ${brand} ${mode} ${width}`);
     await page.screenshot({ path: `${evidence}/people-${brand}-${mode}-${width}.png`, fullPage: true, animations: "disabled" });
   }
+  // Desktop: the picker lives in the Settings pop-up's Appearance section (founder request 3 Dec 2026), the same panel as the page.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  for (const mode of ["light", "dark"] as const) {
+    await look(page, null, mode);
+    await page.goto(`${people}?settings=appearance`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
+    await expect(dialog.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
+    await expect(dialog.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
+    await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toBeVisible();
+    await settleForAxe(page);
+    await axe(page, `settings appearance ${mode}`);
+    await page.screenshot({ path: `${evidence}/settings-appearance-1440-${mode}.png`, animations: "disabled" });
+  }
+  await page.getByRole("dialog").getByTestId("appearance-theme-linen").click();
+  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "linen");
+  await page.keyboard.press("Escape");
+  await look(page, null, "light");
+
+  // Phone menu (preview cookie): section pills, page pills and create-menu icons take the section accents, Original Day and Night at 390.
+  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const mode of ["light", "dark"] as const) {
+    await look(page, null, mode);
+    await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
+    const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
+    expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);
+    expect(icons.slice(0, 2)).toEqual(["sage", "blue"]);
+    await page.screenshot({ path: `${evidence}/phone-menu-original-${mode}-390.png`, animations: "disabled" });
+    await page.getByRole("button", { name: "Create" }).click();
+    const sheet = page.getByRole("dialog", { name: "Create" });
+    await expect(sheet).toBeVisible();
+    const tones = await sheet.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.slice(0, 4).map((node) => getComputedStyle(node).color));
+    const palette = themeRegistry.original[mode] as Record<string, string>;
+    expect(tones).toEqual(["sage", "blue", "violet", "sand"].map((name) => rgb(palette[`--accent-${name}`])));
+    await settleForAxe(page);
+    await page.screenshot({ path: `${evidence}/phone-create-menu-original-${mode}-390.png`, animations: "disabled" });
+    await page.keyboard.press("Escape");
+  }
+  await page.context().clearCookies({ name: "harvest-phone-menu" });
+
   // Every theme paints the shell in both modes without axe violations on the People list.
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const brand of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {

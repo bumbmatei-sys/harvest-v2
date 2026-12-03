@@ -91,7 +91,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(dialog(page).getByText("Ministry", { exact: true })).toBeVisible();
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Ministry details", "Connections", "CRM"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Connections", "CRM"]);
   await expect(page.getByRole("button", { name: /^(Billing|Privacy and data)/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
@@ -113,6 +113,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await section(page, "Profile").focus();
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Account")).toBeFocused(); await expect(section(page, "Account")).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("ArrowDown");
+  await expect(section(page, "Appearance")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Ministry details")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("End");
@@ -174,7 +176,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Ministry details", "Connections", "CRM"] : ["Profile", "Account"]);
+    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Ministry details", "Connections", "CRM"] : ["Profile", "Account", "Appearance"]);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -183,7 +185,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
 
   // ---- Axe, no horizontal scroll and screenshots: every section, light and dark, desktop and phone ------------------------------------------------
   const session = await page.context().newCDPSession(page);
-  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["ministry", "Ministry details"], ["connections", "Connections"], ["crm", "CRM"]];
+  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["appearance", "Appearance"], ["ministry", "Ministry details"], ["connections", "Connections"], ["crm", "CRM"]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const [kind, width, height] of [["desktop", 1280, 900], ["phone", 360, 800]] as const) {

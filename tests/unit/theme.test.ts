@@ -5,24 +5,26 @@ import { contactInput } from "../../src/lib/contact-input";
 import { can } from "../../src/server/permissions";
 describe("appearance precedence and pre-paint script", () => {
   it.each([
-    [null, null, "original"], [null, "claude", "claude"], ["original", "claude", "original"],
-    ["supabase", "claude", "supabase"], ["invalid", "claude", "claude"], ["invalid", "invalid", "original"],
+    [null, null, "original"], [null, "terracotta", "terracotta"], ["original", "terracotta", "original"],
+    ["emerald", "terracotta", "emerald"], ["invalid", "terracotta", "terracotta"], ["invalid", "invalid", "original"],
     // Dropped themes (founder decision, 3 Dec 2026): a saved Harvest or Studio choice moves to Original, not to the ministry default.
-    ["harvest", "claude", "original"], ["studio", null, "original"], [null, "harvest", "original"],
+    ["harvest", "terracotta", "original"], ["studio", null, "original"], [null, "harvest", "original"],
+    // Renamed away from product names (founder decision, 3 Dec 2026): a saved source id moves to its Harvest name.
+    ["claude", "emerald", "terracotta"], ["discord-linen", null, "linen"], [null, "supabase", "emerald"],
   ])("resolves user %s and workspace %s", (user, workspace, expected) => {
     expect(resolveBrandTheme(user, workspace)).toBe(expected);
   });
   it.each([false, true])("initializes both axes before hydration with blocked storage = %s", (blocked) => {
     const root = { dataset: {} as Record<string, string>, classList: { toggle: () => {} } };
-    runInNewContext(themeBootstrap("claude"), { document: { documentElement: root }, localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return null; } }, matchMedia: () => ({ matches: true }) });
-    expect(root.dataset).toMatchObject({ workspaceTheme: "claude", brandTheme: "claude", theme: "dark" });
+    runInNewContext(themeBootstrap("terracotta"), { document: { documentElement: root }, localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return null; } }, matchMedia: () => ({ matches: true }) });
+    expect(root.dataset).toMatchObject({ workspaceTheme: "terracotta", brandTheme: "terracotta", theme: "dark" });
   });
-  it.each(["harvest", "studio"])("moves a saved %s theme to Original before paint and rewrites the saved choice", (retired) => {
+  it.each([["harvest", "original"], ["studio", "original"], ["claude", "terracotta"], ["supabase", "emerald"], ["discord-linen", "linen"]])("moves a saved %s theme to %s before paint and rewrites the saved choice", (retired, replacement) => {
     const root = { dataset: {} as Record<string, string>, classList: { toggle: () => {} } };
     const stored: Record<string, string> = { "harvest-brand-theme": retired, "harvest-color-mode": "system" };
-    runInNewContext(themeBootstrap("claude"), { document: { documentElement: root }, localStorage: { getItem: (key: string) => stored[key] ?? null, setItem: (key: string, value: string) => { stored[key] = value; } }, matchMedia: () => ({ matches: false }) });
-    expect(root.dataset).toMatchObject({ workspaceTheme: "claude", brandOverride: "original", brandTheme: "original", modeOverride: "system", theme: "light" });
-    expect(stored["harvest-brand-theme"]).toBe("original");
+    runInNewContext(themeBootstrap("terracotta"), { document: { documentElement: root }, localStorage: { getItem: (key: string) => stored[key] ?? null, setItem: (key: string, value: string) => { stored[key] = value; } }, matchMedia: () => ({ matches: false }) });
+    expect(root.dataset).toMatchObject({ workspaceTheme: "terracotta", brandOverride: replacement, brandTheme: replacement, modeOverride: "system", theme: "light" });
+    expect(stored["harvest-brand-theme"]).toBe(replacement);
   });
   it("preserves the documented AA contrast at rest and hover", () => {
     expect(contrastRatio("#C9963A", "#2D2519")).toBeGreaterThan(5.6);

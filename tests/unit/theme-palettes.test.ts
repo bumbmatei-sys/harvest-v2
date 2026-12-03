@@ -6,7 +6,7 @@ import { contrastRatio } from "../../src/lib/theme";
 import { BRAND_THEMES, COLOR_MODES, DEFAULT_BRAND_THEME, SECTION_ACCENTS, themeRegistry, themeStyles } from "../../src/lib/theme-registry";
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): Original plus the 12 prototype themes; Harvest gold, Studio and Petrol & Ember are dropped.
-const ids = ["original", "claude", "sage-garden", "amber-slate", "supabase", "indigo-mono", "amber-hearth", "darkmatter", "meridian-blue", "discord-linen", "honey-glow", "honey-glow-gold", "taranom-emerald-gold"];
+const ids = ["original", "terracotta", "sage-garden", "amber-slate", "emerald", "indigo-mono", "amber-hearth", "darkmatter", "meridian-blue", "linen", "honey-glow", "honey-glow-gold", "taranom-emerald-gold"];
 const palettes = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => ({ brand, mode, palette: themeRegistry[brand][mode] as Record<string, string> })));
 /** Every surface harvest-v2 paints text on: page, card, popover, muted/tinted fills, sidebar, active nav, and the soft accent and status fills. */
 const painted = (palette: Record<string, string>) => ["--surface", "--surface-card", "--surface-raised", "--surface-sunken", "--surface-tint", "--surface-chip", "--sidebar", "--sidebar-accent", "--sidebar-hover",

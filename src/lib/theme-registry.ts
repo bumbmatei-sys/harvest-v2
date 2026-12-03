@@ -184,8 +184,8 @@ export const themeRegistry = {
       "--art-5-ink": "#f0f0f2"
     }
   },
-  "claude": {
-    "labelKey": "claude",
+  "terracotta": {
+    "labelKey": "terracotta",
     "light": {
       "--shell-canvas": "#faf9f5",
       "--shell-panel": "#faf9f5",
@@ -721,8 +721,8 @@ export const themeRegistry = {
       "--art-5-ink": "#e5e5e5"
     }
   },
-  "supabase": {
-    "labelKey": "supabase",
+  "emerald": {
+    "labelKey": "emerald",
     "light": {
       "--shell-canvas": "#fcfcfc",
       "--shell-panel": "#fcfcfc",
@@ -1616,8 +1616,8 @@ export const themeRegistry = {
       "--art-5-ink": "#e6e9ef"
     }
   },
-  "discord-linen": {
-    "labelKey": "discordLinen",
+  "linen": {
+    "labelKey": "linen",
     "light": {
       "--shell-canvas": "#fdfdfd",
       "--shell-panel": "#fdfdfd",
@@ -2338,8 +2338,12 @@ export type BrandTheme = keyof typeof themeRegistry;
 export type ColorMode = "light" | "dark";
 /** The default theme for new ministries and people, and the fallback for anything unrecognised. */
 export const DEFAULT_BRAND_THEME: BrandTheme = "original";
-/** Themes the founder dropped on 3 Dec 2026; a saved choice of one of these moves to Original (migration 0176 does the same for ministries). */
-export const RETIRED_BRAND_THEMES = ["harvest", "studio"] as const;
+/**
+ * Saved theme ids that are no longer offered, and where they move (founder decisions, 3 Dec 2026): the dropped Harvest and Studio themes go to
+ * Original; three themes were renamed away from product names (same colours). The pre-paint script rewrites a saved choice; migration 0173 does
+ * the same for ministries.
+ */
+export const RENAMED_BRAND_THEMES = { harvest: "original", studio: "original", claude: "terracotta", supabase: "emerald", "discord-linen": "linen" } as const;
 export const BRAND_THEMES = Object.keys(themeRegistry) as [BrandTheme, ...BrandTheme[]];
 export const COLOR_MODES = ["light", "dark"] as const;
 export function isBrandTheme(value: unknown): value is BrandTheme {
