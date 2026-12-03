@@ -9,7 +9,7 @@ import AxeBuilder from "@axe-core/playwright";
 // First navigation can include development route compilation in the shared browser harness.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/pr01b";
-const origin = "http://127.0.0.1:3100";
+const origin = `http://127.0.0.1:${process.env.E2E_PORT ?? "3100"}`;
 const accessibility: { screen: string; violations: number; checks: number }[] = [];
 const shellSurfaces: Record<string, string | number>[] = [];
 const workspaceName = "PR 01b browser seed — a workspace with a deliberately long name for switcher truncation";

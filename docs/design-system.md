@@ -79,8 +79,8 @@ Harvest's palettes are mostly neutral, so a small colour layer lives in the **sa
 | Token | Use | Value (generated per theme) |
 | --- | --- | --- |
 | `--accent-primary`, `--accent-primary-soft` | The palette's highlight: wizard step chips, the accent line on the step card, the phone progress bar, the selected card's ring and check | The theme's link colour (`--brand-color`) on its primary soft fill |
-| `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | Currently the blue, violet and sand section accents (whether they become plain aliases is open, port plan question 6) |
-| `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Seeded from the primary and the blue, violet, sand and rose accents |
+| `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | The sage, blue and violet section accents (one accent set for the whole app, founder decision 3 Dec 2026, port plan question 6) |
+| `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Seeded from the sage, blue, violet, sand and rose section accents |
 
 Rules: colour goes on chips, artwork, progress and highlights, never on large text or page backgrounds. Each accent meets 3:1 against `--surface-card`, `--surface-sunken` and its own soft fill. Each art `-ink` meets 3:1 against its `-to`. `AccentIcon` (`src/components/accent-icon.tsx`) renders the chip; `accentVars()` sets `--accent-current` for a subtree. Status colours (success, attention) are separate tokens.
 

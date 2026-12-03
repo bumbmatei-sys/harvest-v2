@@ -118,16 +118,17 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
     for (let step = 1; charts.includes(next) && step < 20; step++) next = readable(blend(seed, text, step * 0.08), [card, page, sunken], 3);
     charts.push(next);
   }
-  // Five artwork families seeded from the primary and the support hues (the prototype's community tile seeds), as gradients with readable line ink.
+  // Five artwork families (campaign and catalogue type pictures) seeded from the section accents sage, blue, violet, sand and rose (one accent set,
+  // founder 3 Dec 2026), as gradients with readable line ink.
   const art: Record<string, string> = {};
-  const seeds = [hv["--hv-primary"], accent.blue, accent.violet, accent.sand, accent.rose];
+  const seeds = [accent.sage, accent.blue, accent.violet, accent.sand, accent.rose];
   seeds.forEach((seed, i) => {
     const slot = i + 1, used = Object.entries(art).filter(([token]) => token.endsWith("-from")).map(([, value]) => value);
     let from = blend(card, seed, dark ? 0.45 : 0.55);
-    // Two seeds can lift to the same ink (Amber Hearth's grey chart-4 and chart-5); shift the later family toward the primary so the five stay distinct.
-    for (let step = 1; used.includes(from) && step < 20; step++) from = blend(blend(card, seed, dark ? 0.45 : 0.55), hv["--hv-primary"], step * 0.1);
+    // Two seeds can lift to the same ink (Amber Hearth's grey chart-4 and chart-5); shift the later family toward sage so the five stay distinct.
+    for (let step = 1; used.includes(from) && step < 20; step++) from = blend(blend(card, seed, dark ? 0.45 : 0.55), accent.sage, step * 0.1);
     const to = dark ? blend(seed, "#000000", 0.6) : blend(seed, "#000000", 0.3);
-    Object.assign(art, { [`--art-${slot}-from`]: from, [`--art-${slot}-to`]: to, [`--art-${slot}-glow`]: blend(card, seed, 0.2), [`--art-${slot}-ink`]: readable(dark ? text : "#ffffff", [to], 3) });
+    Object.assign(art, { [`--art-${slot}-from`]: from, [`--art-${slot}-to`]: to, [`--art-${slot}-glow`]: dark ? seed : blend(card, seed, 0.2), [`--art-${slot}-ink`]: readable(dark ? text : "#ffffff", [to], 3) });
   });
   return {
     "--shell-canvas": page, "--shell-panel": page, "--shell-shadow": constants["--shell-shadow"],
@@ -146,9 +147,10 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
     "--chart-1": charts[0], "--chart-2": charts[1], "--chart-3": charts[2], "--chart-4": charts[3], "--chart-5": charts[4],
     "--action-fill": actionFill, "--action-fill-foreground": actionFillForeground,
     "--accent-primary": brand, "--accent-primary-soft": hv["--hv-primary-soft"],
-    "--accent-support-1": accent.blue, "--accent-support-1-soft": hv["--hv-blue-soft"],
-    "--accent-support-2": accent.violet, "--accent-support-2-soft": hv["--hv-violet-soft"],
-    "--accent-support-3": accent.sand, "--accent-support-3-soft": hv["--hv-sand-soft"],
+    // One accent set for the whole app (founder, 3 Dec 2026, plan question 6): the wizard's supporting tones are the section accents sage, blue, violet.
+    "--accent-support-1": accent.sage, "--accent-support-1-soft": hv["--hv-primary-soft"],
+    "--accent-support-2": accent.blue, "--accent-support-2-soft": hv["--hv-blue-soft"],
+    "--accent-support-3": accent.violet, "--accent-support-3-soft": hv["--hv-violet-soft"],
     ...Object.fromEntries(SECTION_ACCENT_NAMES.flatMap((name) => [[`--accent-${name}`, accent[name]], [`--accent-${name}-soft`, hv[`--hv-${name === "sage" ? "primary" : name}-soft`]]])),
     ...art,
   };

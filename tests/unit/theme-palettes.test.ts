@@ -52,6 +52,14 @@ describe("themes from Harvest Mobile", () => {
     expect(prototypeTokens(originalPalette, "dark")["--hv-blue"]).toBe(night["--accent-blue"]);
     expect(prototypeTokens(originalPalette, "light")["--hv-sage"]).toBe(day["--accent-sage"]);
   });
+  it.each(palettes)("$brand $mode: the campaign wizard's supporting tones are the section accents (one accent set, founder 3 Dec 2026)", ({ palette }) => {
+    expect([1, 2, 3].map((n) => [palette[`--accent-support-${n}`], palette[`--accent-support-${n}-soft`]]))
+      .toEqual([["--accent-sage", "--accent-sage-soft"], ["--accent-blue", "--accent-blue-soft"], ["--accent-violet", "--accent-violet-soft"]].map(([ink, soft]) => [palette[ink], palette[soft]]));
+    expect(palette["--accent-primary"]).toBe(palette["--accent-sage"]);
+  });
+  it.each(palettes.filter(({ mode }) => mode === "dark"))("$brand Night keeps artwork highlights (beams, pins, dots) at 3:1 on the deep end of each gradient", ({ palette }) => {
+    for (const slot of [1, 2, 3, 4, 5]) expect(contrastRatio(palette[`--art-${slot}-glow`], palette[`--art-${slot}-to`])).toBeGreaterThanOrEqual(3);
+  });
   it("keeps the two identical source palettes identical (Amber Hearth and Darkmatter)", () => {
     expect(themeRegistry["amber-hearth"].light).toEqual(themeRegistry.darkmatter.light);
     expect(themeRegistry["amber-hearth"].dark).toEqual(themeRegistry.darkmatter.dark);
