@@ -69,8 +69,20 @@ it("requires a separate person proof, a POST from the app origin and a verified 
   expect(getSession).toHaveBeenLastCalledWith(expect.objectContaining({ query: { disableCookieCache: true } }));
   proof.mockResolvedValue(false);
   await expect(confirmations.review(input)).rejects.toMatchObject({ status: 403 });
+  proof.mockResolvedValue(true);
+  const { challenge } = await confirmations.review(input);
   vi.stubEnv("NODE_ENV", "production");
   await expect(confirmations.review(input)).rejects.toMatchObject({ status: 404 });
+  await expect(confirmations.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 404 });
+  await expect(confirmations.decide(input, challenge, "not-a-choice")).rejects.toMatchObject({ status: 404 });
+  await expect(confirmations.execute(input, challenge)).rejects.toMatchObject({ status: 404 });
+});
+
+it("shows the card no binding hashes", async () => {
+  const { summary } = await confirmations.review(action("Synthetic card summary"));
+  expect(summary).not.toHaveProperty("argumentsHash");
+  expect(summary).not.toHaveProperty("reviewHash");
+  expect(summary).toMatchObject({ action: "crm_create_task", requiresHumanConfirmation: true });
 });
 
 it("binds the actor, active session, ministry, operation and canonical arguments", async () => {
@@ -91,23 +103,50 @@ it("binds the actor, active session, ministry, operation and canonical arguments
   await expect(confirmations.execute(input, challenge)).rejects.toMatchObject({ status: 403 });
 });
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+it("lasts the ledger's ten minutes, counted on the database clock", async () => {
+  const input = action("Synthetic ten minute task");
+  const { expiresAt } = await confirmations.review(input);
+  const { rows: [{ now }] } = await fixture.admin.query("select extract(epoch from clock_timestamp()) * 1000 as now");
+  const lifetime = new Date(expiresAt).getTime() - Number(now);
+  expect(lifetime).toBeGreaterThan(9 * 60_000);
+  expect(lifetime).toBeLessThanOrEqual(10 * 60_000);
+  expect(() => createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 10 * 60_000 + 1 })).toThrow();
+});
+
 it("expires the challenge without leaving temporary database state", async () => {
+  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 1_000 });
   const input = action("Synthetic expired task");
-  const { challenge, expiresAt } = await confirmations.review(input);
-  vi.spyOn(Date, "now").mockReturnValue(new Date(expiresAt).getTime());
-  await expect(confirmations.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
+  const { challenge } = await short.review(input);
+  await pause(1_200);
+  await expect(short.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
   expect((await fixture.admin.query("select id from ai_tool_approvals where id=$1", [challenge.split(".")[0]])).rowCount).toBe(0);
 });
 
-it("uses the database clock for the deadline when the app clock runs slow", async () => {
-  const input = action("Synthetic slow clock task");
-  const realNow = Date.now();
-  // The app clock is two minutes and a second behind, so the signed deadline has already passed on the database clock.
-  const slow = vi.spyOn(Date, "now").mockReturnValue(realNow - 121_000);
-  const { challenge } = await confirmations.review(input);
-  await expect(confirmations.decide(input, challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
-  slow.mockRestore();
-  expect((await fixture.admin.query("select id from ai_tool_approvals where id=$1", [challenge.split(".")[0]])).rowCount).toBe(0);
+it("refuses execution after the deadline and writes nothing", async () => {
+  const short = createCrmActionConfirmations({ signingKey, verifyPerson: proof, lifetimeMs: 1_000 });
+  const title = "Synthetic late execution";
+  const input = action(title);
+  const { challenge } = await short.review(input);
+  const { execution } = await short.decide(input, challenge, "approve");
+  await pause(1_200);
+  await expect(short.execute(input, execution!)).rejects.toMatchObject({ status: 409, details: { reason: "approval_expired" } });
+  expect((await fixture.admin.query("select id from crm_tasks where title = $1", [title])).rowCount).toBe(0);
+});
+
+it("ignores the app clock when it runs fast or slow", async () => {
+  for (const [label, offset] of [["slow", -20 * 60_000], ["fast", 20 * 60_000]] as const) {
+    const title = `Synthetic ${label} app clock task`;
+    const input = action(title);
+    const shifted = Date.now() + offset;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(shifted);
+    const { challenge } = await confirmations.review(input);
+    const { execution } = await confirmations.decide(input, challenge, "approve");
+    await confirmations.execute(input, execution!);
+    clock.mockRestore();
+    expect((await fixture.admin.query("select id from crm_tasks where title = $1", [title])).rowCount).toBe(1);
+  }
 });
 
 it("rechecks changed labels, stale versions and role downgrades", async () => {
@@ -118,12 +157,13 @@ it("rechecks changed labels, stale versions and role downgrades", async () => {
   const input = { ...action("unused"), proposal: { tool: "crm_move_deal", args: { dealId: deal.id, stageId: next.id, version: deal.version } } };
   const before = await confirmations.review(input);
   await updateStage(fixture.db, owner, workspaceId, next.id, { name: "Synthetic renamed", version: next.version });
-  await expect(confirmations.decide(input, before.challenge, "approve")).rejects.toMatchObject({ status: 403 });
+  // A changed label is told apart from a forgery, so the card can ask for a fresh review.
+  await expect(confirmations.decide(input, before.challenge, "approve")).rejects.toMatchObject({ status: 409, details: { reason: "review_changed" } });
   const after = await confirmations.review(input);
   const approval = await confirmations.decide(input, after.challenge, "approve");
   const renamedStage = (await listPipelines(fixture.db, owner, workspaceId))[0].stages.find((stage) => stage.id === next.id)!;
   await updateStage(fixture.db, owner, workspaceId, next.id, { name: "Synthetic changed again", version: renamedStage.version });
-  await expect(confirmations.execute(input, approval.execution!)).rejects.toMatchObject({ status: 403 });
+  await expect(confirmations.execute(input, approval.execution!)).rejects.toMatchObject({ status: 409, details: { reason: "review_changed" } });
   const beforeMove = await confirmations.review(input);
   await moveDeal(fixture.db, owner, workspaceId, deal.id, { stageId: next.id, version: deal.version });
   await expect(confirmations.decide(input, beforeMove.challenge, "approve")).rejects.toMatchObject({ status: 409 });
@@ -132,7 +172,33 @@ it("rechecks changed labels, stale versions and role downgrades", async () => {
   const beforeDowngrade = await confirmations.review(role);
   await putMember(fixture.db, owner, workspaceId, email(downgraded), "viewer");
   await expect(confirmations.decide(role, beforeDowngrade.challenge, "approve")).rejects.toMatchObject({ status: 403 });
+  await putMember(fixture.db, owner, workspaceId, email(downgraded), "member");
 });
+
+it("refuses execution by another person, session or ministry, and after a role downgrade", async () => {
+  const title = "Synthetic guarded execution";
+  const input = action(title, downgraded);
+  const { challenge } = await confirmations.review(input);
+  const { execution } = await confirmations.decide(input, challenge, "approve");
+  for (const changed of [
+    { ...input, request: request(member) },
+    { ...input, request: request(downgraded, "another-session") },
+    { ...input, workspaceId: otherWorkspace },
+    { ...input, proposal: { tool: "crm_create_task", args: { title: "Synthetic other title" } } },
+  ]) await expect(confirmations.execute(changed, execution!)).rejects.toMatchObject({ status: 403 });
+  getSession.mockResolvedValueOnce(null);
+  await expect(confirmations.execute(input, execution!)).rejects.toMatchObject({ status: 401 });
+  await putMember(fixture.db, owner, workspaceId, email(downgraded), "viewer");
+  await expect(confirmations.execute(input, execution!)).rejects.toMatchObject({ status: 403 });
+  await putMember(fixture.db, owner, workspaceId, email(downgraded), "member");
+  expect((await fixture.admin.query("select id from crm_tasks where title = $1", [title])).rowCount).toBe(0);
+});
+
+// The loser either sees the used approval (409) or a serialization conflict, which the API answers with 409.
+function refusedAsConflict(error: unknown) {
+  const { status, code } = error as { status?: number; code?: string };
+  return status === 409 || code === "40001" || code === "40P01";
+}
 
 it("keeps review, decision and execution separate and consumes each credential once under concurrency", async () => {
   const title = "Synthetic private title";
@@ -145,6 +211,7 @@ it("keeps review, decision and execution separate and consumes each credential o
   const decisions = await Promise.allSettled([confirmations.decide(input, challenge, "approve"), confirmations.decide(input, challenge, "approve")]);
   const approvals = decisions.filter((result) => result.status === "fulfilled");
   expect(approvals).toHaveLength(1);
+  expect(decisions.filter((result) => result.status === "rejected").every((result) => refusedAsConflict(result.reason))).toBe(true);
   expect((await tasks()).rowCount).toBe(0);
   const credential = approvals[0].value.execution!;
   expect(credential).toBeTruthy();
@@ -152,6 +219,7 @@ it("keeps review, decision and execution separate and consumes each credential o
     .rejects.toMatchObject({ status: 403, details: { reason: "approval_mismatch" } });
   const executions = await Promise.allSettled([confirmations.execute(input, credential), confirmations.execute(input, credential)]);
   expect(executions.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(executions.filter((result) => result.status === "rejected").every((result) => refusedAsConflict(result.reason))).toBe(true);
   await expect(confirmations.execute(input, credential)).rejects.toMatchObject({ status: 409 });
   expect((await tasks()).rowCount).toBe(1);
   const { rows } = await fixture.admin.query("select action, metadata from audit_logs where target_id=$1 order by created_at, action", [id]);
@@ -162,7 +230,7 @@ it("keeps review, decision and execution separate and consumes each credential o
 });
 
 it("has no approval or execution entry in the model-facing dispatcher", async () => {
-  for (const name of ["crm_create_task", "crm_move_deal", "requestToolApproval", "decideToolApproval", "executeCrmTool"]) {
+  for (const name of ["crm_create_task", "crm_move_deal", "requestToolApproval", "requestConfirmedToolApproval", "decideToolApproval", "executeCrmTool", "executeConfirmedCrmTool"]) {
     await expect(readModelSafeCrm({ db: fixture.db, userId: member, workspaceId }, name, {})).rejects.toMatchObject({ status: 404 });
   }
 });

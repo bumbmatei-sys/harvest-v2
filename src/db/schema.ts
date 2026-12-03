@@ -987,7 +987,8 @@ export const aiToolApprovalStatuses = ["pending", "approved", "rejected", "consu
 export const aiToolApprovals = pgTable("ai_tool_approvals", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   tool: text("tool").notNull(),
-  // SHA-256 of the canonical, validated arguments. The arguments themselves are not stored.
+  // SHA-256 of the canonical, validated arguments, or for rows the person-only confirmation service records,
+  // its keyed binding (HMAC-SHA-256) of the reviewed action. The arguments themselves are not stored.
   argsHash: text("args_hash").notNull(),
   // The person on whose behalf the tool runs; only they can approve it and only they can use the approval.
   requestedBy: text("requested_by").notNull().references(() => users.id),
