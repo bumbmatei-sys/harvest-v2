@@ -79,9 +79,9 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
       : <><div data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): a full-width search, the type chips and plain rows with the cover, name, caption, status and a chevron. */}
         <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-xl border-transparent bg-muted ps-9" /></div>
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
         {kind === "all" && <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} />}
-        {shown.length ? <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b">
+        {shown.length ? <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <CatalogTypeArt kind={row.kind} variant="cover" className="size-12 shrink-0 rounded-lg border" />
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span>

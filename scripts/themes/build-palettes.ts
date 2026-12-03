@@ -102,6 +102,12 @@ const constants = {
 /** Moves `color` away from `away` (lighter if `away` is dark, darker if light) by `weight`, so its contrast with `away` only grows. */
 const awayFrom = (color: string, away: string, weight: number) => blend(color, luminance(away) > 0.18 ? "#000000" : "#ffffff", weight);
 
+/**
+ * Primary fill per theme, where the founder chose one over the source palette. It drives --primary, --action-fill (white text), --ring and --chart-1;
+ * text in the primary colour uses the same colour lifted to the link-ink rule (--brand-color).
+ */
+export const PRIMARY_FILLS: Partial<Record<string, string>> = {};
+
 /** harvest-v2 semantic tokens for one theme and mode. Readability rules: body text 7:1 and supporting text 6:1, coloured ink 5.5:1, on every painted surface. */
 export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string, string> {
   const hv = prototypeTokens(palette, mode), p = palette[mode], dark = mode === "dark", original = palette.id === "original";
@@ -115,12 +121,14 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
   const text = lift("fg", 7), muted = lift("muted", 6);
   const accent = Object.fromEntries(SECTION_ACCENT_NAMES.map((name) => [name, lift(name, 5.5)])) as Record<(typeof SECTION_ACCENT_NAMES)[number], string>;
   const success = lift("success", 5.5), warning = lift("warning", 5.5), danger = lift("danger", 5.5);
-  const brand = accent.sage, actionFill = hv["--hv-primary"], actionFillForeground = readable(hv["--hv-on-primary"], [actionFill]);
+  const fill = PRIMARY_FILLS[palette.id];
+  const brand = fill ? readable(fill, surfaces, 5.5) : accent.sage, actionFill = fill ?? hv["--hv-primary"];
+  const actionFillForeground = fill ? "#ffffff" : readable(hv["--hv-on-primary"], [actionFill]);
   const actionForeground = readable(p["primary-foreground"] || text, [brand]);
   const border = p.border, input = [p.input || border, border].sort((a, b) => contrast(b, card) - contrast(a, card))[0];
   // Five distinct series colours at 3:1 on the card, page and muted fill (source chart-1..5, lifted like the prototype lifts ink).
   const charts: string[] = [];
-  for (const seed of [p["chart-1"], p["chart-2"], p["chart-3"], p["chart-4"], p["chart-5"]].map((c, i) => c || [accent.sage, accent.blue, accent.violet, accent.sand, accent.rose][i])) {
+  for (const seed of [fill ?? p["chart-1"], p["chart-2"], p["chart-3"], p["chart-4"], p["chart-5"]].map((c, i) => c || [accent.sage, accent.blue, accent.violet, accent.sand, accent.rose][i])) {
     let next = readable(seed, [card, page, sunken], 3);
     for (let step = 1; charts.includes(next) && step < 20; step++) next = readable(blend(seed, text, step * 0.08), [card, page, sunken], 3);
     charts.push(next);
@@ -149,11 +157,14 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
     "--destructive": danger, "--destructive-foreground": readable(dark ? page : "#ffffff", [danger]),
     "--category-green-tint": hv["--hv-success-soft"], "--category-green-ink": success, "--success": success,
     "--category-amber-tint": hv["--hv-warning-soft"], "--category-amber-ink": warning,
-    "--overlay": hv["--hv-scrim"], "--action-hover": awayFrom(actionFill, actionFillForeground, 0.1), "--ring": brand, "--shadow-color": constants["--shadow-color"],
-    "--action-foreground": actionForeground,
+    "--overlay": hv["--hv-scrim"], "--action-hover": awayFrom(actionFill, actionFillForeground, 0.1), "--ring": fill ?? brand, "--shadow-color": constants["--shadow-color"],
+    "--action-foreground": actionForeground, "--primary": fill ?? brand, "--primary-foreground": fill ? "#ffffff" : actionForeground,
     "--chart-1": charts[0], "--chart-2": charts[1], "--chart-3": charts[2], "--chart-4": charts[3], "--chart-5": charts[4],
     "--action-fill": actionFill, "--action-fill-foreground": actionFillForeground,
-    "--accent-primary": brand, "--accent-primary-soft": hv["--hv-primary-soft"],
+    // The prototype's phone controls (section and page pills, chips, the round dock button): its --hv-control-* rules, unchanged.
+    "--control-surface": hv["--hv-control-surface"], "--control-border": hv["--hv-control-border"], "--control-selected": hv["--hv-control-selected"],
+    "--control-ring": hv["--hv-control-ring"], "--control-fg": hv["--hv-control-fg"], "--control-muted": hv["--hv-control-muted"],
+    "--accent-primary": accent.sage, "--accent-primary-soft": hv["--hv-primary-soft"],
     // One accent set for the whole app (founder, 3 Dec 2026, plan question 6): the wizard's supporting tones are the section accents sage, blue, violet.
     "--accent-support-1": accent.sage, "--accent-support-1-soft": hv["--hv-primary-soft"],
     "--accent-support-2": accent.blue, "--accent-support-2-soft": hv["--hv-blue-soft"],

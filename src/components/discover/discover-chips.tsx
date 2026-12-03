@@ -18,7 +18,7 @@ export type Chip = { id: string; label: string; active: boolean; count?: number;
 export function ChipRow({ label, chips, className, labelHidden = false }: { label: string; chips: Chip[]; className?: string; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean }) {
   return (
     <nav
-      className={cn("-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden", className)}
+      className={cn("-mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden", className)}
       aria-label={label}
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}

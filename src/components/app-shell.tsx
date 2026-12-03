@@ -75,7 +75,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
-        <Avatar className="size-8 shrink-0 border border-sidebar-border" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
+        <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
       </Button>
     </DropdownMenuTrigger><DropdownMenuContent container={container ?? undefined} side={side} align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
       onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
@@ -252,7 +252,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills and a search button. No breadcrumb, sidebar trigger or notification bell on the phone; desktop is unchanged. */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-5", phone && "max-lg:h-14 max-lg:border-b-0")}>
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-5", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />

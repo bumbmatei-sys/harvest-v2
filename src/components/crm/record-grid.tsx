@@ -134,10 +134,10 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   const rowHeight = density === "compact" ? "h-9" : "h-12";
   // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
-    {rows.map((row) => <li key={row.id} className="border-b">
+    {rows.map((row) => <li key={row.id} className="border-b last:border-b-0">
       <Link href={row.href} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center text-muted-foreground"><Building2 className="size-5" /></span>
-          : <Avatar className="size-9" aria-hidden="true"><AvatarFallback className="text-xs text-muted-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
+        {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
+          : <Avatar className="size-9 border bg-card" aria-hidden="true"><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </Link></li>)}

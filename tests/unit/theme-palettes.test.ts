@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildThemeRegistry, prototypeTokens, originalPalette } from "../../scripts/themes/build-palettes";
+import { buildThemeRegistry, prototypeTokens, originalPalette, PRIMARY_FILLS } from "../../scripts/themes/build-palettes";
 import { sectionAccent, sectionAccentClasses, SECTION_ACCENT_CYCLE } from "../../src/lib/navigation";
 import { contrastRatio } from "../../src/lib/theme";
 import { BRAND_THEMES, COLOR_MODES, DEFAULT_BRAND_THEME, SECTION_ACCENTS, themeRegistry, themeStyles } from "../../src/lib/theme-registry";
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): Original plus the 12 prototype themes; Harvest gold, Studio and Petrol & Ember are dropped.
 const ids = ["original", "terracotta", "sage-garden", "amber-slate", "emerald", "indigo-mono", "amber-hearth", "darkmatter", "meridian-blue", "linen", "honey-glow", "honey-glow-gold", "taranom-emerald-gold"];
+/** White on a founder-chosen primary fill: AA (4.5:1) unless the founder accepted less for that fill. */
+const PRIMARY_FILL_MIN_CONTRAST = 4.5;
 const palettes = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => ({ brand, mode, palette: themeRegistry[brand][mode] as Record<string, string> })));
 /** Every surface harvest-v2 paints text on: page, card, popover, muted/tinted fills, sidebar, active nav, and the soft accent and status fills. */
 const painted = (palette: Record<string, string>) => ["--surface", "--surface-card", "--surface-raised", "--surface-sunken", "--surface-tint", "--surface-chip", "--sidebar", "--sidebar-accent", "--sidebar-hover",
@@ -36,8 +38,17 @@ describe("themes from Harvest Mobile", () => {
   it.each(palettes)("$brand $mode: section accents, link and status ink at 5.5:1 on every painted surface, fills with a 4.5:1 foreground", ({ brand, mode, palette }) => {
     for (const ink of [...SECTION_ACCENTS.map((name) => `--accent-${name}`), "--brand-color", "--success", "--category-amber-ink", "--destructive"])
       for (const [token, surface] of painted(palette)) expect(contrastRatio(palette[ink], surface), `${brand} ${mode} ${ink} on ${token}`).toBeGreaterThanOrEqual(5.5);
-    for (const [fill, foreground] of [["--action-fill", "--action-fill-foreground"], ["--action-hover", "--action-fill-foreground"], ["--brand-color", "--action-foreground"], ["--destructive", "--destructive-foreground"]])
-      expect(contrastRatio(palette[fill], palette[foreground]), `${brand} ${mode} ${fill}`).toBeGreaterThanOrEqual(4.5);
+    const chosenFill = PRIMARY_FILLS[brand];
+    for (const [fill, foreground] of [["--action-fill", "--action-fill-foreground"], ["--action-hover", "--action-fill-foreground"], ["--brand-color", "--action-foreground"], ["--destructive", "--destructive-foreground"], ["--primary", "--primary-foreground"]])
+      expect(contrastRatio(palette[fill], palette[foreground]), `${brand} ${mode} ${fill}`).toBeGreaterThanOrEqual(palette[fill] === chosenFill ? PRIMARY_FILL_MIN_CONTRAST : 4.5);
+  });
+  it.each(palettes)("$brand $mode: primary fill, ring and first chart series follow the founder's chosen fill, otherwise the theme's own", ({ brand, mode, palette }) => {
+    const fill = PRIMARY_FILLS[brand];
+    if (fill) {
+      expect([palette["--primary"], palette["--primary-foreground"], palette["--action-fill"], palette["--action-fill-foreground"], palette["--ring"], palette["--chart-1"]])
+        .toEqual([fill, "#ffffff", fill, "#ffffff", fill, fill]);
+      expect(Math.abs(hue(palette["--brand-color"]) - hue(fill)), `${mode} link ink keeps the fill's hue`).toBeLessThan(8);
+    } else expect([palette["--primary"], palette["--primary-foreground"]], `${brand} ${mode} unchanged`).toEqual([palette["--brand-color"], palette["--action-foreground"]]);
   });
   it.each(palettes)("$brand $mode keeps success green, warning amber and error red", ({ palette }) => {
     expect(hue(palette["--success"])).toBeGreaterThan(90); expect(hue(palette["--success"])).toBeLessThan(170);

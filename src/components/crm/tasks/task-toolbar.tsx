@@ -50,7 +50,7 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
     </Sheet>
     </div>
     <form role="search" className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
-      <InputGroup className="h-9 border-transparent bg-muted phone-list:h-11 phone-list:rounded-xl">
+      <InputGroup className="h-9 border-transparent bg-muted phone-list:h-11 phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} />
         {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setText(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}

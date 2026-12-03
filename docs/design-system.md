@@ -65,7 +65,8 @@ The final themes are the Harvest Mobile prototype's: **Original** (the mobile pa
 | Role | Token | Rule |
 | --- | --- | --- |
 | Primary button fill / text / hover | `--action-fill` / `--action-fill-foreground` / `--action-hover` | The source primary, unchanged; its paired text at 4.5:1; hover moves away from the text colour |
-| Links, selection, focus (`--primary`, `--ring`) | `--brand-color` / `--action-foreground` | The primary lifted to 5.5:1 on every painted surface (the prototype's link ink) |
+| Primary fill (`--primary` / `--primary-foreground`) | `--primary` / `--primary-foreground` | The theme's primary fill and its text; equal to `--brand-color` / `--action-foreground` except where the founder chose a fill (`PRIMARY_FILLS`, `scripts/themes/build-palettes.ts`) |
+| Links, selection, focus (`text-primary`, `--ring`) | `--brand-color` / `--action-foreground` | The primary lifted to 5.5:1 on every painted surface (the prototype's link ink); `text-primary` always uses this ink |
 | Body and supporting text | `--text-strong`, `--text-muted` | 7:1 and 6:1 on page, card, popover, muted and tinted fills, sidebar, active nav and soft fills |
 | Section accents | `--accent-sage`, `--accent-blue`, `--accent-violet`, `--accent-sand`, `--accent-rose` and `-soft` | Sage from the primary, the others from the theme's `chart-2..5`; 5.5:1 ink; soft fills blend the card 9% (Day) or 16% (Night) toward the hue |
 | Success, warning, error | `--success`, `--category-*`, `--destructive` | Fixed green, amber and red seeds per mode, lifted to 5.5:1, so their meaning never changes with the theme |

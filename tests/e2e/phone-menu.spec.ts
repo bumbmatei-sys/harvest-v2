@@ -64,11 +64,21 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.keyboard.press("Escape");
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  // Every tab and pill is a 44px target or larger.
+  // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
+  // through an invisible extension, so the check hits the element 21px above and below its centre.
   for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
-    const box = await link.boundingBox();
-    expect(box && box.height >= 44, await link.getAttribute("href") ?? "create").toBe(true);
+    const reach = await link.evaluate((el) => {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const box = el.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return [y - 21.5, y + 21.5].every((at) => { const hit = document.elementFromPoint(x, at); return hit === el || el.contains(hit); }) && box.width >= 44;
+    });
+    expect(reach, await link.getAttribute("href") ?? "create").toBe(true);
   }
+  // The prototype's sizes: a 40px section bar with 32px segments 4px inside it, and a 44px page pill with 34px buttons.
+  const bar = await page.locator("[data-phone-sections] ul").boundingBox(), segment = await page.locator("[data-phone-sections] a[aria-current=page]").boundingBox();
+  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([40, 32, 4]);
+  expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
+  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
   // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
   const header = page.locator("[data-shell-header]");
   await expect(header.locator("[data-phone-sections]")).toBeVisible();

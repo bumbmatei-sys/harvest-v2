@@ -10,13 +10,12 @@
   --background: var(--surface); --foreground: var(--text-strong);
   --card: var(--surface-card); --card-foreground: var(--text-strong);
   --popover: var(--surface-raised); --popover-foreground: var(--text-strong);
-  --primary: var(--brand-color); --primary-foreground: var(--action-foreground);
   --secondary: var(--surface-tint); --secondary-foreground: var(--text-strong);
   --muted: var(--surface-sunken); --muted-foreground: var(--text-muted);
   --accent: var(--surface-tint); --accent-foreground: var(--text-strong);
   --border: var(--border-default); --input: var(--border-subtle);
   --sidebar-foreground: var(--text-body); --sidebar-accent-foreground: var(--text-strong);
-  --sidebar-primary: var(--brand-color); --sidebar-primary-foreground: var(--action-foreground); --sidebar-ring: var(--ring);
+  --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring);
   --selected: color-mix(in srgb, var(--brand-color) 12%, transparent);
 }
 @theme inline {
@@ -35,6 +34,8 @@
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-control: var(--control-surface); --color-control-border: var(--control-border); --color-control-selected: var(--control-selected);
+  --color-control-ring: var(--control-ring); --color-control-foreground: var(--control-fg); --color-control-muted: var(--control-muted);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent); --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-primary: var(--sidebar-primary); --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -96,10 +97,22 @@
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
+/* Text in the primary colour uses the theme's link ink (--brand-color), held to 5.5:1 on every surface; fills keep --primary. They differ only where
+   the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts); elsewhere they are the same colour. */
+@utility text-primary { color: var(--brand-color); }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
 :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
+/* Phone chips follow the prototype's .hx-segment (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) on the control surface with a
+   1px control border; the open chip on the control selection fill with the control ring as border and a 1px inset ring. The ::before is the visible
+   pill and the button stays a 44px tap target, like every compact button. */
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip] { padding-inline: 11px; color: var(--control-fg); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: var(--control-surface); border-color: var(--control-border); border-radius: 20px; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: var(--control-selected); border-color: var(--control-ring); box-shadow: inset 0 0 0 1px var(--control-ring); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
+}
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }

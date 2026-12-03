@@ -30,7 +30,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
     <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={tab.active ? "on" : "off"}
       className={cn("flex h-14 w-full select-none flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-foreground")}
+        "text-control-muted hover:text-control-foreground data-[state=on]:bg-control-selected data-[state=on]:text-control-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]")}
       onPointerDown={(event) => {
         held.current = false;
         if (!menu || event.button !== 0) return;
@@ -57,10 +57,10 @@ function TabLink({ tab }: { tab: PhoneTab }) {
     </DropdownMenu>}
   </li>;
 }
-/** The bottom tabs: a floating pill bar; the open tab is filled, like the kit's toggle group. */
+/** The bottom tabs: a floating pill bar on the prototype's control surface and border (.hv-nav); the open tab on the control selection fill with its inset ring. */
 export function PhoneTabBar({ tabs }: { tabs: PhoneTab[] }) {
   const t = useTranslations("ComponentsAppShell");
-  return <nav aria-label={t("phoneMenu")} data-phone-tabs className="rounded-full border bg-card/95 p-1 shadow-md backdrop-blur supports-[backdrop-filter]:bg-card/80">
+  return <nav aria-label={t("phoneMenu")} data-phone-tabs className="rounded-full border border-control-border bg-control/95 p-1 shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
     <ul className="flex items-stretch gap-1">{tabs.map((tab) => <TabLink key={tab.id} tab={tab} />)}</ul>
   </nav>;
 }

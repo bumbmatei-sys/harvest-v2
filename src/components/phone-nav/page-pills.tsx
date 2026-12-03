@@ -26,16 +26,16 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
   // The current page's chip scrolls into view whenever the page changes, so a long row never hides where you are.
   useEffect(() => { ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [section.id, current]);
   const mask = `linear-gradient(to right, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
-  return <nav aria-label={t("phonePages")} className="min-w-0 flex-1 rounded-full border bg-card/95 px-1 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/80">
-    <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  // The prototype's dock pill (.hv-secondary in .hv-section-dock): 44px tall with a 1px control border (drawn inset so the row's overflow does not clip
+  // the tap areas) and the dock shadow; 34px buttons (6px 10px, 12px medium, radius 24px, 15px icons at stroke 1.7) 3px apart, the open one on the
+  // control selection fill with a 1px inset ring. Each button keeps a 44px tap area through an invisible ::after. Under 370px: 6px 8px.
+  return <nav aria-label={t("phonePages")} className="h-11 min-w-0 rounded-[28px] bg-control shadow-[inset_0_0_0_1px_var(--control-border),0_3px_10px_color-mix(in_srgb,var(--shadow-color)_13%,transparent)]">
+    <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex h-11 items-center gap-[3px] overflow-x-auto px-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {section.items.map(({ id, href, label, icon: Icon, active }, index) => <li key={id} className="shrink-0">
-        <Link href={href} aria-current={active ? "page" : undefined}
-          className="group inline-flex h-11 items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          {/* Compact 34px pill like the prototype; the link itself stays a 44px tap area. */}
-          <span className={cn("inline-flex h-8.5 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors",
-            active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground group-hover:bg-muted group-hover:text-foreground")}>
-            <Icon aria-hidden="true" className={cn("size-3.5", sectionAccentClasses[sectionAccent(index)].icon)} />{t(label)}
-          </span>
+        <Link href={href} aria-current={active ? "page" : undefined} data-phone-page-button=""
+          className={cn("relative inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
+            active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)]" : "text-control-muted hover:text-control-foreground")}>
+          <Icon aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{t(label)}
         </Link>
       </li>)}
     </ul>
