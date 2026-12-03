@@ -50,6 +50,8 @@ export const ASSISTANT_LIMITS = { conversations: 200, submissionsPerHour: 60 } a
 const assistantRoles: readonly string[] = ["owner", "admin"];
 
 type OwnerScope = { tenantId: string; ownerId: string };
+/** The assistant gate, a verified owner or admin membership, and a neutral 404 for everyone else. */
+export const withAssistantMember = withConversationOwner;
 async function withConversationOwner<T>(db: Database, actor: string, workspace: string,
   work: Parameters<typeof withTenant<T>>[4]) {
   if (!assistantFeatures().assistant) throw notFound();

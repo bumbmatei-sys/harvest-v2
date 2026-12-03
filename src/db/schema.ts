@@ -1102,6 +1102,70 @@ export const aiSubmissionUsage = pgTable("ai_submission_usage", {
   index("ai_submission_usage_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
 ]);
 
+/**
+ * AI-1c: one content-free budget reservation per run attempt. Usage totals are sums over these rows (the reserved amount while
+ * held, the charged amount once settled), so there is no counter the app could reset. Rooted in the membership, not the run,
+ * so deleting a conversation keeps its spend. The trigger sets reserved_at from the database clock and allows only forward moves.
+ */
+export const aiUsageReservationStatuses = ["held", "settled"] as const;
+export const aiUsageReservations = pgTable("ai_usage_reservations", {
+  tenantId: uuid("tenant_id").notNull(),
+  // Null once the person leaves the ministry: their spend stays in the ministry's month without identifying them.
+  ownerId: text("owner_id"),
+  id: uuid("id").notNull().defaultRandom(),
+  runId: uuid("run_id").notNull(),
+  attempt: integer("attempt").notNull(),
+  reservedAt: timestamp("reserved_at", { withTimezone: true }).notNull().defaultNow(),
+  day: date("day", { mode: "string" }).notNull().generatedAlwaysAs(sql`(timezone('UTC', reserved_at))::date`),
+  month: date("month", { mode: "string" }).notNull().generatedAlwaysAs(sql`(date_trunc('month', timezone('UTC', reserved_at)))::date`),
+  estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
+  estimatedOutputTokens: bigint("estimated_output_tokens", { mode: "number" }).notNull(),
+  outputTokenCap: bigint("output_token_cap", { mode: "number" }).notNull(),
+  inputMicroUsdPerMillion: bigint("input_micro_usd_per_million", { mode: "number" }).notNull(),
+  outputMicroUsdPerMillion: bigint("output_micro_usd_per_million", { mode: "number" }).notNull(),
+  toolSteps: integer("tool_steps").notNull(),
+  toolStepsUsed: integer("tool_steps_used").notNull().default(0),
+  reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull(),
+  reservedMicroUsd: bigint("reserved_micro_usd", { mode: "number" }).notNull(),
+  status: text("status").$type<typeof aiUsageReservationStatuses[number]>().notNull().default("held"),
+  runStatus: text("run_status").$type<"succeeded" | "failed" | "cancelled">(),
+  usage: text("usage").$type<"reported" | "expired_unknown">(),
+  actualInputTokens: bigint("actual_input_tokens", { mode: "number" }),
+  actualOutputTokens: bigint("actual_output_tokens", { mode: "number" }),
+  chargedTokens: bigint("charged_tokens", { mode: "number" }),
+  chargedMicroUsd: bigint("charged_micro_usd", { mode: "number" }),
+  settledAt: timestamp("settled_at", { withTimezone: true }),
+  slotReleasedAt: timestamp("slot_released_at", { withTimezone: true }),
+}, (t) => [
+  primaryKey({ name: "ai_usage_reservation_pk", columns: [t.tenantId, t.id] }),
+  // The migration narrows this to ON DELETE SET NULL (owner_id), which drizzle-kit cannot express.
+  foreignKey({ name: "ai_usage_reservation_membership_fk", columns: [t.tenantId, t.ownerId],
+    foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("set null"),
+  unique("ai_usage_reservation_attempt_unique").on(t.tenantId, t.runId, t.attempt),
+  index("ai_usage_reservation_person_day_idx").on(t.tenantId, t.ownerId, t.day),
+  index("ai_usage_reservation_ministry_month_idx").on(t.tenantId, t.month),
+  index("ai_usage_reservation_active_idx").on(t.tenantId, t.reservedAt).where(sql`slot_released_at is null`),
+  check("ai_usage_reservation_counts", sql`${t.attempt} between 1 and 100 and ${t.estimatedInputTokens} >= 0
+    and ${t.outputTokenCap} >= 0 and ${t.estimatedOutputTokens} >= ${t.outputTokenCap}
+    and ${t.inputMicroUsdPerMillion} >= 0 and ${t.outputMicroUsdPerMillion} >= 0
+    and ${t.toolSteps} >= 0 and ${t.toolStepsUsed} between 0 and ${t.toolSteps}`),
+  // The reserved totals are exactly the library's rounding: whole tokens, cost rounded up once to the next micro-USD (exact integer division).
+  check("ai_usage_reservation_reserved", sql`${t.reservedTokens} = ${t.estimatedInputTokens} + ${t.estimatedOutputTokens}
+    and ${t.reservedMicroUsd} = div(${t.estimatedInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+      + ${t.estimatedOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000)`),
+  check("ai_usage_reservation_settlement", sql`(${t.status} = 'held' and ${t.runStatus} is null and ${t.usage} is null
+      and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null and ${t.chargedTokens} is null
+      and ${t.chargedMicroUsd} is null and ${t.settledAt} is null)
+    or (${t.status} = 'settled' and ${t.runStatus} in ('succeeded', 'failed', 'cancelled') and ${t.settledAt} is not null and (
+      (${t.usage} = 'reported' and ${t.actualInputTokens} >= 0 and ${t.actualOutputTokens} >= 0
+        and ${t.chargedTokens} = ${t.actualInputTokens} + ${t.actualOutputTokens}
+        and ${t.chargedMicroUsd} = div(${t.actualInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+          + ${t.actualOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000))
+      or (${t.usage} = 'expired_unknown' and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null
+        and ${t.chargedTokens} = ${t.reservedTokens} and ${t.chargedMicroUsd} = ${t.reservedMicroUsd}
+        and ${t.settledAt} >= ${t.reservedAt} + interval '24 hours')))`),
+]);
+
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)
 // and immutable privacy notice versions. Notice copy is supplied and published by the workspace;
 // Harvest stores exactly what was presented and its SHA-256, never generated legal text.
