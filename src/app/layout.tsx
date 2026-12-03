@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
-  let brandTheme: BrandTheme = "harvest";
+  let brandTheme: BrandTheme = "original";
   const requestHeaders = await headers();
   const workspace = requestHeaders.get("x-harvest-workspace");
   if (workspace) {

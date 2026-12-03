@@ -14,7 +14,7 @@
 
 **Enforcement / PR acceptance:** each UI PR must name the shared system(s) reused or introduced, show at least two representative real consumers before declaring a new abstraction universal, identify any deliberate exception and why, and include responsive light/dark and behavior/regression evidence. Reject copy-pasted dashboard shells, duplicated creation flows, hardcoded theme styles, or a separate component library merely to reproduce a Studio Admin screenshot. Preserve existing working logic and avoid speculative abstractions without real consumers.
 
-**Theme boundary:** Studio Admin's default appearance is the initial baseline. The 12 founder-selected future palettes and optional Harvest Gold must change semantic theme tokens through the same registry, **not** fork layouts, widgets, navigation, wizards, or editors.
+**Theme boundary:** Studio Admin is the layout and component baseline. Colour comes from the theme registry: Original (the default) and the 12 Harvest Mobile themes (founder decision, 3 Dec 2026). Themes change semantic tokens through the same registry, **not** layouts, widgets, navigation, wizards or editors.
 
 ### Default navigation presentation — Floating Sidebar
 
@@ -56,32 +56,35 @@ Do not introduce competing design systems without explicit justification.
 
 
 
-### Harvest palette (founder decision, 25 November 2026)
+### Themes from Harvest Mobile (founder decision, 3 December 2026)
 
-The Harvest theme (`harvest` in `src/lib/theme-registry.ts`) uses an earthy palette: Desert Sun gold `#D3A265`, Sage `#C1C2AD`, Misty Blue `#C7CED7`, Cream `#F2ECBC` and a dark olive anchor `#2B2A0C`. Studio and the 12 future themes keep their own values. Roles:
+The final themes are the Harvest Mobile prototype's: **Original** (the mobile palette, the default for new ministries and people) plus Claude, Sage Garden, Amber Slate, Supabase, Indigo Mono, Amber Hearth, Darkmatter, Meridian Blue, Discord Linen, Honey Glow, Honey Glow Gold and Taranom Emerald Gold, each in Day and Night, with Day, Night and System as a separate choice. The earlier Harvest (Desert Sun gold, 25 Nov) and Studio themes and the planned Petrol & Ember are dropped; saved choices move to Original. Sources and normalisation: `docs/ui-sources.md`, "Themes from Harvest Mobile".
 
-| Role | Token | Light | Dark |
-| --- | --- | --- | --- |
-| Primary button fill / text / hover | `--action-fill` / `--action-fill-foreground` / `--action-hover` | Desert Sun `#d3a265` / olive `#2b2a0c` (6.3:1) / `#c4975e` (5.5:1) | `#d3a265` / `#2b2a0c` / `#dab07c` (7.3:1) |
-| Links, selection, active indicators (`--primary`) | `--brand-color` / `--action-foreground` | olive `#2b2a0c` (14.6:1 on white) / `#ffffff` | Desert Sun `#d3a265` (7.8:1 on `#171717`) / olive |
-| Focus ring | `--ring` | olive `#2b2a0c` | Desert Sun `#d3a265` |
-| Destructive, success | `--destructive`, `--category-green-*` | unchanged brick red and green, kept distinct from the palette | unchanged |
+`src/lib/theme-registry.ts` holds the generated values (`npx tsx scripts/generate-themes.ts`). Roles in every theme:
 
-Primary buttons read `--action-fill`, which every palette defines; for Studio it equals its `--brand-color`, so other themes are unchanged. Everything else bound to `--primary` follows `--brand-color`: links, the `link` button and badge variants, step indicators, switches, checkboxes, radios, selected borders, the `--selected` tint, `--sidebar-primary` and the public form's primary button. In Harvest these are dark olive in light and Desert Sun in dark. `tests/unit/theme.test.ts` checks that button text is at least 4.5:1 in every palette and that `--brand-color` reads as link text on cards.
+| Role | Token | Rule |
+| --- | --- | --- |
+| Primary button fill / text / hover | `--action-fill` / `--action-fill-foreground` / `--action-hover` | The source primary, unchanged; its paired text at 4.5:1; hover moves away from the text colour |
+| Links, selection, focus (`--primary`, `--ring`) | `--brand-color` / `--action-foreground` | The primary lifted to 5.5:1 on every painted surface (the prototype's link ink) |
+| Body and supporting text | `--text-strong`, `--text-muted` | 7:1 and 6:1 on page, card, popover, muted and tinted fills, sidebar, active nav and soft fills |
+| Section accents | `--accent-sage`, `--accent-blue`, `--accent-violet`, `--accent-sand`, `--accent-rose` and `-soft` | Sage from the primary, the others from the theme's `chart-2..5`; 5.5:1 ink; soft fills blend the card 9% (Day) or 16% (Night) toward the hue |
+| Success, warning, error | `--success`, `--category-*`, `--destructive` | Fixed green, amber and red seeds per mode, lifted to 5.5:1, so their meaning never changes with the theme |
+
+Section accents colour the icons (not the text) of section pills, page pills, the + create menu and the hold menu, cycling sage, blue, violet, sand (`sectionAccent(index)` and `sectionAccentClasses` in `src/lib/navigation.ts`), plus soft fills where the prototype uses them. Rose is for covers only.
 
 ### Accent and artwork tokens (25 November 2026)
 
 Harvest's palettes are mostly neutral, so a small colour layer lives in the **same registry** (`src/lib/theme-registry.ts`), defined by every palette in light and dark. Components reference only these semantic names, never a fixed colour:
 
-| Token | Use | Harvest palette |
+| Token | Use | Value (generated per theme) |
 | --- | --- | --- |
-| `--accent-primary`, `--accent-primary-soft` | The palette's highlight: wizard step chips, the accent line on the step card, the phone progress bar, the selected card's ring and check | Desert Sun, deepened to `#94692b` in light for 3:1 on white, on a Cream `#f2ecbc` fill; `#d3a265` in dark |
-| `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | Sage (`#666850` deepened / `#c1c2ad` in dark), Misty Blue (`#56657a` / `#c7ced7`), dark olive `#2b2a0c` (Cream `#f2ecbc` in dark); soft fills are tints of Sage, Misty Blue and Cream |
-| `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Desert Sun, Misty Blue, Sage, dark olive field and Cream sand, with Cream and Desert Sun highlights |
+| `--accent-primary`, `--accent-primary-soft` | The palette's highlight: wizard step chips, the accent line on the step card, the phone progress bar, the selected card's ring and check | The theme's link colour (`--brand-color`) on its primary soft fill |
+| `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | Currently the blue, violet and sand section accents (whether they become plain aliases is open, port plan question 6) |
+| `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Seeded from the primary and the blue, violet, sand and rose accents |
 
 Rules: colour goes on chips, artwork, progress and highlights, never on large text or page backgrounds. Each accent meets 3:1 against `--surface-card`, `--surface-sunken` and its own soft fill. Each art `-ink` meets 3:1 against its `-to`. `AccentIcon` (`src/components/accent-icon.tsx`) renders the chip; `accentVars()` sets `--accent-current` for a subtree. Status colours (success, attention) are separate tokens.
 
-**Adding one of the 12 future themes:** copy `PALETTE_EXTENSION_TEMPLATE` into the new palette's light and dark objects and choose values from that theme. Map its brand or primary hue to `--accent-primary`, pick up to three harmonious supporting tones, and derive five art families from the same hues. `tests/unit/theme-contract.test.ts` then checks every palette for completeness and contrast.
+**Adding a theme:** add its source colours to `scripts/themes/mobile-palettes.json`, run `npx tsx scripts/generate-themes.ts`, add its name under `ThemeNames` and widen `workspace_brand_theme` in a migration. `tests/unit/theme-contract.test.ts` and `tests/unit/theme-palettes.test.ts` then check every palette for completeness and contrast.
 
 Establish a centralized design system covering:
 

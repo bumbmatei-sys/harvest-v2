@@ -8,7 +8,7 @@ import type { ComposerInput, DeliveryPayload, WeeklySlot } from "../lib/social/c
 import type { LandingDefinition } from "../lib/connect-landing";
 import type { RichDoc } from "../lib/rich-text";
 import { blogReservedHandles } from "../lib/blog";
-import type { BrandTheme } from "../lib/theme-registry";
+import { BRAND_THEMES, type BrandTheme } from "../lib/theme-registry";
 import type { Audience } from "../lib/audience";
 import type { AccessArea, AccessGrants, AccessLevel } from "../lib/access-areas";
 import type { campaignStructures, campaignTypes } from "../lib/campaigns";
@@ -87,14 +87,14 @@ export const otpCooldowns = pgTable("otp_cooldowns", {
 export const roles = pgTable("roles", { id: text("id").primaryKey() });
 export const workspaces = pgTable("workspaces", {
   tenantId: uuid("tenant_id").primaryKey().defaultRandom(), name: text("name").notNull(),
-  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("harvest"),
+  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("original"),
   // Ministry audience; null means unspecified (ministries created before it existed).
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in ('harvest', 'studio')`),
+}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
   check("workspace_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`)]);
 export const workspaceMembers = pgTable("workspace_members", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
