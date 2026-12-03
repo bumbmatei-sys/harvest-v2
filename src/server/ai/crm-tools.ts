@@ -181,17 +181,39 @@ export async function describeCrmTools(db: Database, userId: string, workspace: 
 }
 
 /**
- * Creates a ledger entry for one authorized write proposal. The person-only confirmation service
- * supplies a private keyed binding. Legacy server callers retain the canonical argument hash.
+ * Asks for approval of one write action. Returns the approval id the review screen will show and the
+ * caller must pass back. Permission is checked now and again at execution.
  */
-export async function requestToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown,
-  challenge?: { id: string; expiresAt: Date; binding: string }) {
+export async function requestToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown) {
+  return insertApproval(db, userId, workspace, name, args);
+}
+
+/**
+ * What the person-only confirmation service binds into a ledger row. Only that service calls the functions that take it.
+ * `bind` receives the hash this module computes from the validated arguments and returns the service's keyed ledger
+ * binding, refusing a hash other than the one the person reviewed. The caller never supplies the argument hash itself.
+ */
+export type ConfirmedApproval = { id: string; expiresAt: Date; bind: (argumentsHash: string) => string };
+
+/**
+ * Confirmation service only (src/server/ai/crm-action-confirmation.ts): records a ledger row whose
+ * `args_hash` is the service's keyed binding of the reviewed action. The canonical arguments must still
+ * hash to the reviewed `argumentsHash`, so a caller cannot record a binding for different arguments.
+ */
+export async function requestConfirmedToolApproval(db: Database, userId: string, workspace: string, name: string, args: unknown,
+  confirmed: ConfirmedApproval) {
+  return insertApproval(db, userId, workspace, name, args, confirmed);
+}
+
+async function insertApproval(db: Database, userId: string, workspace: string, name: string, args: unknown, confirmed?: ConfirmedApproval) {
   const definition = lookupTool(name);
   if (definition.mode !== "write") throw unavailable();
   const input = definition.input.parse(args);
+  const hash = toolArgsHash(name, input);
+  const argsHash = confirmed ? confirmed.bind(hash) : hash;
   return withTenant(db, userId, uuidInput.parse(workspace), definition.permission, async (tx, tenantId) => {
-    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash: challenge?.binding ?? toolArgsHash(name, input), requestedBy: userId,
-      id: challenge?.id, expiresAt: challenge?.expiresAt ?? sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` })
+    const [row] = await tx.insert(aiToolApprovals).values({ tenantId, tool: name, argsHash, requestedBy: userId,
+      id: confirmed?.id, expiresAt: confirmed?.expiresAt ?? sql`now() + ${APPROVAL_TTL_MINUTES} * interval '1 minute'` })
       .onConflictDoNothing({ target: [aiToolApprovals.tenantId, aiToolApprovals.id] })
       .returning({ id: aiToolApprovals.id, expiresAt: aiToolApprovals.expiresAt });
     if (!row) throw new AccessError(409, message("Errors.assistantApprovalUsed"));
@@ -199,6 +221,8 @@ export async function requestToolApproval(db: Database, userId: string, workspac
     return { approvalId: row.id, tool: name, expiresAt: row.expiresAt.toISOString() };
   });
 }
+
+const mismatch = () => new AccessError(403, message("Errors.assistantApprovalInvalid"), { reason: "approval_mismatch" });
 
 /**
  * The person's own decision on their pending approval. This must only ever be called from a human
@@ -236,18 +260,34 @@ async function lockApproval(tx: Transaction, tenantId: string, approvalId: strin
  * Runs a tool for the caller. Read tools run directly through the CRM services. Write tools fail closed
  * unless `approvalId` names an approval that is this caller's, for this tool and these exact arguments,
  * approved, unexpired and unused; it is consumed in the same transaction as the write.
- * `verifiedReviewBinding` is supplied only by the confirmation service after its proof checks.
  */
-export async function executeCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown,
-  options: { approvalId?: string; verifiedReviewBinding?: string } = {}) {
+export async function executeCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown, options: { approvalId?: string } = {}) {
   const definition = lookupTool(name), workspaceId = uuidInput.parse(workspace);
   const input = definition.input.parse(args);
   if (definition.mode === "read") return definition.run({ db, userId, workspaceId }, input);
   if (!options.approvalId) throw new AccessError(403, message("Errors.assistantActionNeedsApproval"), { reason: "approval_required" });
-  const approvalId = uuidInput.parse(options.approvalId), hash = options.verifiedReviewBinding ?? toolArgsHash(name, input);
+  return consumeAndRun(db, userId, workspaceId, definition, input, uuidInput.parse(options.approvalId), toolArgsHash(name, input));
+}
+
+/**
+ * Confirmation service only: runs a write the person confirmed. The service's `bind` turns the hash computed here
+ * into its keyed binding, and the ledger row must hold exactly that binding, so neither an approval id alone nor
+ * a binding signed for other arguments can execute.
+ */
+export async function executeConfirmedCrmTool(db: Database, userId: string, workspace: string, name: string, args: unknown,
+  confirmed: Pick<ConfirmedApproval, "id" | "bind">) {
+  const definition = lookupTool(name), workspaceId = uuidInput.parse(workspace);
+  if (definition.mode !== "write") throw unavailable();
+  const input = definition.input.parse(args);
+  return consumeAndRun(db, userId, workspaceId, definition, input, uuidInput.parse(confirmed.id), confirmed.bind(toolArgsHash(name, input)));
+}
+
+async function consumeAndRun(db: Database, userId: string, workspaceId: string, definition: ReturnType<typeof lookupTool>,
+  input: unknown, approvalId: string, hash: string) {
+  const name = definition.name;
   return withTenant(db, userId, workspaceId, definition.permission, async (tx, tenantId) => {
     const row = await lockApproval(tx, tenantId, approvalId);
-    if (!row || row.requestedBy !== userId || row.tool !== name || row.argsHash !== hash) throw new AccessError(403, message("Errors.assistantApprovalInvalid"), { reason: "approval_mismatch" });
+    if (!row || row.requestedBy !== userId || row.tool !== name || row.argsHash !== hash) throw mismatch();
     if (row.status === "pending") throw new AccessError(403, message("Errors.assistantActionNeedsApproval"), { reason: "approval_pending" });
     if (row.status !== "approved") throw new AccessError(409, message("Errors.assistantApprovalUsed"), { reason: "approval_used" });
     const consumed = await tx.update(aiToolApprovals).set({ status: "consumed", consumedAt: sql`statement_timestamp()` })
