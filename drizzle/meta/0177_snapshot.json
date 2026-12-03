@@ -1,5 +1,5 @@
 {
-  "id": "653552c2-9aa3-4651-8f1b-4613f1b8638e",
+  "id": "39901505-84b2-4ef1-acd2-429d555d88e9",
   "prevId": "50beda32-8940-445a-b70a-d229d4a2f7bc",
   "version": "7",
   "dialect": "postgresql",
@@ -8251,12 +8251,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assisted_evidence": {
-          "name": "assisted_evidence",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "recorded_by": {
           "name": "recorded_by",
           "type": "text",
@@ -8433,10 +8427,6 @@
         "campaign_response_consent_grantor": {
           "name": "campaign_response_consent_grantor",
           "value": "\"campaign_response_consents\".\"status\" = 'withdrawn' or \"campaign_response_consents\".\"actor_kind\" = 'subject'"
-        },
-        "campaign_response_consent_assisted": {
-          "name": "campaign_response_consent_assisted",
-          "value": "\"campaign_response_consents\".\"assisted_evidence\" is null or (\"campaign_response_consents\".\"status\" = 'granted' and \"campaign_response_consents\".\"actor_kind\" = 'subject'\n    and \"campaign_response_consents\".\"redacted_at\" is null and jsonb_typeof(\"campaign_response_consents\".\"assisted_evidence\") = 'object'\n    and coalesce(\"campaign_response_consents\".\"assisted_evidence\"->>'method' in ('in_person','phone'), false)\n    and coalesce(\"campaign_response_consents\".\"assisted_evidence\"->>'wordingVersion' ~ '^[a-f0-9]{64}$', false)\n    and coalesce(length(\"campaign_response_consents\".\"assisted_evidence\"->>'recordedBy') between 1 and 200, false)\n    and \"campaign_response_consents\".\"assisted_evidence\" - ARRAY['method','wordingVersion','recordedBy'] = '{}'::jsonb)"
         },
         "campaign_response_consent_occurrence": {
           "name": "campaign_response_consent_occurrence",
@@ -41543,6 +41533,89 @@
         "social_auto_dm_rule_limits": {
           "name": "social_auto_dm_rule_limits",
           "value": "case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'cooldownMinutes') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'cooldownMinutes' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'cooldownMinutes')::integer between 1 and 43200 else false end and case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'recipientDaily') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'recipientDaily' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'recipientDaily')::integer between 1 and 5 else false end and case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'ruleDaily') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'ruleDaily' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'ruleDaily')::integer between 1 and 500 else false end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.social_calendar_feeds": {
+      "name": "social_calendar_feeds",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "social_calendar_feed_token_idx": {
+          "name": "social_calendar_feed_token_idx",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "social_calendar_feed_membership_fk": {
+          "name": "social_calendar_feed_membership_fk",
+          "tableFrom": "social_calendar_feeds",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "social_calendar_feed_pk": {
+          "name": "social_calendar_feed_pk",
+          "columns": [
+            "tenant_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "social_calendar_feed_token": {
+          "name": "social_calendar_feed_token",
+          "value": "\"social_calendar_feeds\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false

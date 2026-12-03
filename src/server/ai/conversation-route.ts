@@ -49,15 +49,17 @@ async function readJson(request: Request): Promise<unknown> {
 
 export function conversationRoute<P>(run: (args: {
   db: Database; actor: string; params: P; request: Request; body: unknown;
-}) => Promise<unknown>, method: "GET" | "POST" | "PATCH" | "DELETE") {
+}) => Promise<unknown>, method: "GET" | "POST" | "PATCH" | "DELETE", options: { body?: boolean } = {}) {
   return async (request: Request, context: { params: Promise<P> }) => {
     if (!assistantFeatures().assistant) return disabled();
     try {
       if (method !== "GET") verifyOrigin(request);
       const actor = await verifiedUser(request);
       const params = await context.params;
-      const body = method === "POST" || method === "PATCH" ? await readJson(request) : undefined;
+      const body = (method === "POST" || method === "PATCH") && options.body !== false ? await readJson(request) : undefined;
       const result = await run({ db: getDb(), actor, params, request, body });
+      // Streaming endpoints build their own response after every check above has passed.
+      if (result instanceof Response) return result;
       return Response.json(result, { headers });
     } catch (error) {
       if (error instanceof PayloadTooLarge) {

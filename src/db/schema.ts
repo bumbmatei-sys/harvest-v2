@@ -1080,13 +1080,48 @@ export const aiRuns = pgTable("ai_runs", {
   status: text("status").$type<typeof aiRunStatuses[number]>().notNull().default("queued"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // AI-1d. The lease token identifies the one process writing this run; nothing claims a run twice.
+  leaseToken: uuid("lease_token"),
+  leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
+  errorCode: text("error_code"),
+  replyMessageId: uuid("reply_message_id"),
 }, (t) => [
   primaryKey({ name: "ai_run_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.id] }),
+  foreignKey({ name: "ai_run_reply_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.replyMessageId],
+    foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
+  check("ai_run_error_code", sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-z_]{1,40}$'`),
   foreignKey({ name: "ai_run_message_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId],
     foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
   unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
   unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
   check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
+]);
+
+/**
+ * AI-1d: the ordered events of one run, persisted as they are produced so a reload or lost connection replays exactly what was
+ * streamed. Append-only for the app role; erased with the run.
+ */
+export const aiRunEvents = pgTable("ai_run_events", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  runId: uuid("run_id").notNull(),
+  sequence: integer("sequence").notNull(),
+  type: text("type").$type<"text" | "finish" | "error">().notNull(),
+  text: text("text"),
+  code: text("code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_run_event_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId, t.sequence] }),
+  foreignKey({ name: "ai_run_event_run_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId],
+    foreignColumns: [aiRuns.tenantId, aiRuns.ownerId, aiRuns.conversationId, aiRuns.id] }).onDelete("cascade"),
+  check("ai_run_event_shape", sql`${t.sequence} >= 0 and (
+    (${t.type} = 'text' and octet_length(${t.text}) between 1 and 8192 and ${t.code} is null)
+    or (${t.type} = 'finish' and ${t.text} is null and ${t.code} is null)
+    or (${t.type} = 'error' and ${t.text} is null and ${t.code} ~ '^[a-z_]{1,40}$'))`),
 ]);
 
 /** Content-free submission timestamps for the hourly limit. Rooted in the membership, so deleting a conversation does not reset the count. */
@@ -1100,6 +1135,70 @@ export const aiSubmissionUsage = pgTable("ai_submission_usage", {
   foreignKey({ name: "ai_submission_usage_membership_fk", columns: [t.tenantId, t.ownerId],
     foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   index("ai_submission_usage_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
+]);
+
+/**
+ * AI-1c: one content-free budget reservation per run attempt. Usage totals are sums over these rows (the reserved amount while
+ * held, the charged amount once settled), so there is no counter the app could reset. Rooted in the membership, not the run,
+ * so deleting a conversation keeps its spend. The trigger sets reserved_at from the database clock and allows only forward moves.
+ */
+export const aiUsageReservationStatuses = ["held", "settled"] as const;
+export const aiUsageReservations = pgTable("ai_usage_reservations", {
+  tenantId: uuid("tenant_id").notNull(),
+  // Null once the person leaves the ministry: their spend stays in the ministry's month without identifying them.
+  ownerId: text("owner_id"),
+  id: uuid("id").notNull().defaultRandom(),
+  runId: uuid("run_id").notNull(),
+  attempt: integer("attempt").notNull(),
+  reservedAt: timestamp("reserved_at", { withTimezone: true }).notNull().defaultNow(),
+  day: date("day", { mode: "string" }).notNull().generatedAlwaysAs(sql`(timezone('UTC', reserved_at))::date`),
+  month: date("month", { mode: "string" }).notNull().generatedAlwaysAs(sql`(date_trunc('month', timezone('UTC', reserved_at)))::date`),
+  estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
+  estimatedOutputTokens: bigint("estimated_output_tokens", { mode: "number" }).notNull(),
+  outputTokenCap: bigint("output_token_cap", { mode: "number" }).notNull(),
+  inputMicroUsdPerMillion: bigint("input_micro_usd_per_million", { mode: "number" }).notNull(),
+  outputMicroUsdPerMillion: bigint("output_micro_usd_per_million", { mode: "number" }).notNull(),
+  toolSteps: integer("tool_steps").notNull(),
+  toolStepsUsed: integer("tool_steps_used").notNull().default(0),
+  reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull(),
+  reservedMicroUsd: bigint("reserved_micro_usd", { mode: "number" }).notNull(),
+  status: text("status").$type<typeof aiUsageReservationStatuses[number]>().notNull().default("held"),
+  runStatus: text("run_status").$type<"succeeded" | "failed" | "cancelled">(),
+  usage: text("usage").$type<"reported" | "expired_unknown">(),
+  actualInputTokens: bigint("actual_input_tokens", { mode: "number" }),
+  actualOutputTokens: bigint("actual_output_tokens", { mode: "number" }),
+  chargedTokens: bigint("charged_tokens", { mode: "number" }),
+  chargedMicroUsd: bigint("charged_micro_usd", { mode: "number" }),
+  settledAt: timestamp("settled_at", { withTimezone: true }),
+  slotReleasedAt: timestamp("slot_released_at", { withTimezone: true }),
+}, (t) => [
+  primaryKey({ name: "ai_usage_reservation_pk", columns: [t.tenantId, t.id] }),
+  // The migration narrows this to ON DELETE SET NULL (owner_id), which drizzle-kit cannot express.
+  foreignKey({ name: "ai_usage_reservation_membership_fk", columns: [t.tenantId, t.ownerId],
+    foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("set null"),
+  unique("ai_usage_reservation_attempt_unique").on(t.tenantId, t.runId, t.attempt),
+  index("ai_usage_reservation_person_day_idx").on(t.tenantId, t.ownerId, t.day),
+  index("ai_usage_reservation_ministry_month_idx").on(t.tenantId, t.month),
+  index("ai_usage_reservation_active_idx").on(t.tenantId, t.reservedAt).where(sql`slot_released_at is null`),
+  check("ai_usage_reservation_counts", sql`${t.attempt} between 1 and 100 and ${t.estimatedInputTokens} >= 0
+    and ${t.outputTokenCap} >= 0 and ${t.estimatedOutputTokens} >= ${t.outputTokenCap}
+    and ${t.inputMicroUsdPerMillion} >= 0 and ${t.outputMicroUsdPerMillion} >= 0
+    and ${t.toolSteps} >= 0 and ${t.toolStepsUsed} between 0 and ${t.toolSteps}`),
+  // The reserved totals are exactly the library's rounding: whole tokens, cost rounded up once to the next micro-USD (exact integer division).
+  check("ai_usage_reservation_reserved", sql`${t.reservedTokens} = ${t.estimatedInputTokens} + ${t.estimatedOutputTokens}
+    and ${t.reservedMicroUsd} = div(${t.estimatedInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+      + ${t.estimatedOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000)`),
+  check("ai_usage_reservation_settlement", sql`(${t.status} = 'held' and ${t.runStatus} is null and ${t.usage} is null
+      and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null and ${t.chargedTokens} is null
+      and ${t.chargedMicroUsd} is null and ${t.settledAt} is null)
+    or (${t.status} = 'settled' and ${t.runStatus} in ('succeeded', 'failed', 'cancelled') and ${t.settledAt} is not null and (
+      (${t.usage} = 'reported' and ${t.actualInputTokens} >= 0 and ${t.actualOutputTokens} >= 0
+        and ${t.chargedTokens} = ${t.actualInputTokens} + ${t.actualOutputTokens}
+        and ${t.chargedMicroUsd} = div(${t.actualInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+          + ${t.actualOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000))
+      or (${t.usage} = 'expired_unknown' and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null
+        and ${t.chargedTokens} = ${t.reservedTokens} and ${t.chargedMicroUsd} = ${t.reservedMicroUsd}
+        and ${t.settledAt} >= ${t.reservedAt} + interval '24 hours')))`),
 ]);
 
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)
@@ -2188,6 +2287,19 @@ export const socialPosts = pgTable("social_posts", {
     and (${t.status} <> 'scheduled' or ${t.providerPostRef} is null)
     and (${t.status} <> 'published' or (${t.providerPostRef} is not null and ${t.publishedAt} is not null))
     and (${t.status} <> 'failed' or ${t.lastErrorCode} is not null)`),
+]);
+/**
+ * A person's private calendar subscription link for their ministry's scheduled social posts (title and time only). One per person per ministry,
+ * opt-in, revocable. Only the SHA-256 of the link's secret is stored; the secret is shown once. Leaving the ministry removes it.
+ */
+export const socialCalendarFeeds = pgTable("social_calendar_feeds", {
+  tenantId: uuid("tenant_id").notNull(), userId: text("user_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ name: "social_calendar_feed_pk", columns: [t.tenantId, t.userId] }),
+  uniqueIndex("social_calendar_feed_token_idx").on(t.tokenHash),
+  foreignKey({ name: "social_calendar_feed_membership_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("social_calendar_feed_token", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
 ]);
 export const socialWebhookEvents = pgTable("social_webhook_events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
