@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { CalendarDays, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -28,7 +28,7 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   const create = <Button asChild className="min-h-11"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newEvent")}</Link></Button>;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><CalendarDays className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+      <div><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
       {create}
     </div>
     <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now} manage emptyAction={create} />

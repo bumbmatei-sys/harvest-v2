@@ -131,11 +131,11 @@ describe("contact persistence, evidence and tenant isolation", () => {
     expect(first.rows[0].name).toBe("Synthetic page 00"); expect(second.rows[0].name).toBe("Synthetic page 20");
   });
   it("gates, persists and audits workspace theme without affecting other tenants", async () => {
-    await expect(updateWorkspaceTheme(fixture.db, "writer", tenantA, { brandTheme: "studio" })).rejects.toMatchObject({ status: 403 });
-    await expect(updateWorkspaceTheme(fixture.db, "owner-a", tenantB, { brandTheme: "studio" })).rejects.toMatchObject({ status: 403 });
-    await updateWorkspaceTheme(fixture.db, "owner-a", tenantA, { brandTheme: "studio" });
-    expect((await getWorkspace(fixture.db, "reader", tenantA)).brandTheme).toBe("studio");
-    expect((await getWorkspace(fixture.db, "owner-b", tenantB)).brandTheme).toBe("harvest");
+    await expect(updateWorkspaceTheme(fixture.db, "writer", tenantA, { brandTheme: "terracotta" })).rejects.toMatchObject({ status: 403 });
+    await expect(updateWorkspaceTheme(fixture.db, "owner-a", tenantB, { brandTheme: "terracotta" })).rejects.toMatchObject({ status: 403 });
+    await updateWorkspaceTheme(fixture.db, "owner-a", tenantA, { brandTheme: "terracotta" });
+    expect((await getWorkspace(fixture.db, "reader", tenantA)).brandTheme).toBe("terracotta");
+    expect((await getWorkspace(fixture.db, "owner-b", tenantB)).brandTheme).toBe("original");
   });
   it("rolls back contact and identifier updates when audit fails", async () => {
     await fixture.admin.query("create function test_contact_audit_failure() returns trigger language plpgsql as $$ begin raise exception 'test audit failure'; end $$");

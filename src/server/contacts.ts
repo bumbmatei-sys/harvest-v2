@@ -83,15 +83,38 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
 }
 
 /**
+ * Name-only People search for trusted server callers that apply their own display policy
+ * (the model-facing CRM profile). Returns at most `cap` rows in list order, plus whether more
+ * matched, so the caller can filter and page in memory without letting hidden rows affect counts.
+ */
+export function searchContactsByName(db: Database, userId: string, workspace: string, q: string, cap: number) {
+  const parsed = paramsToState("person", { q });
+  if (!parsed) throw invalidView();
+  return withTenant(db, userId, uuidInput.parse(workspace), "contacts:read", async (tx, tenantId, _role, access) => {
+    const definitions = await loadDefinitions(tx, tenantId, "person");
+    const state = resolveState("person", parsed.state, definitions);
+    const { where, order } = peopleQuery(tx, tenantId, state, definitions, can(access, "contacts:sources_read"), true);
+    const rows = await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(where).orderBy(...order).limit(cap + 1);
+    const page = rows.slice(0, cap), ids = page.map((row) => row.id);
+    const primaries = ids.length ? await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks)
+      .where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids), eq(contactCompanyLinks.isPrimary, true))) : [];
+    return {
+      rows: page.map((row) => ({ ...row, companies: primaries.filter((link) => link.contactId === row.id).map((link) => ({ companyId: link.companyId, isPrimary: true })) })),
+      truncated: rows.length > cap,
+    };
+  });
+}
+
+/**
  * The People list predicate and order. The CSV export (CRM-06) calls this same function, so
  * a list and its export always select the same people (v1 lesson: filters and exports agree).
  */
-export function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean) {
+export function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean, searchByNameOnly = false) {
   const pattern = likePattern(state.q);
   const where = and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt),
     state.q ? or(ilike(contacts.name, pattern),
-      exists(tx.select({ one: sql`1` }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, contacts.id), ilike(contactIdentifiers.value, pattern)))),
-      exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
+      searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, contacts.id), ilike(contactIdentifiers.value, pattern)))),
+      searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
         .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.contactId, contacts.id), ilike(companies.name, pattern))))) : undefined,
     ...state.filters.map((filter) => compileFilter(tenantId, "person", filter, definitions)),
     compileSourceRules(tenantId, state.sources, sourceAccess));

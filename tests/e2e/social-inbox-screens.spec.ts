@@ -101,14 +101,16 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await page.getByLabel("Type").selectOption("comment");
   await expect(rows).toHaveCount(1); await expect(row("Sunday worship reel")).toBeVisible();
   await page.getByLabel("Type").selectOption("all");
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Assigned to me", exact: true }).click();
+  // From 768px the folders live only in the sidebar; the quick folder tabs are for phones.
+  await expect(page.getByRole("group", { name: "Show" })).toBeHidden();
+  await page.getByTestId("folder-assigned").click();
   await expect(rows).toHaveCount(1); await expect(row("Maria Santos")).toBeVisible();
   await audit(page, "filters", async (width) => { await expect(rows.first()).toBeVisible(); if (width >= 1280) await expect(page.getByTestId("platform-instagram")).toBeVisible(); },
     async (width) => {
       const tab = page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Assigned to me", exact: true });
-      if ((await tab.getAttribute("aria-pressed")) === "true") return;
+      if (width < 768 && (await tab.getAttribute("aria-pressed")) === "true") return;
       if (width >= 1280) { await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click(); }
-      await tab.click();
+      if (width < 768) await tab.click(); else if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
     });
   await page.reload(); await listReady();
 
@@ -142,8 +144,8 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await expect(page.getByTestId("thread")).toContainText("Assigned to you");
   await page.getByLabel("Assign to").selectOption("");
   await page.getByRole("button", { name: "Mark done" }).click(); await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Needs reply", exact: true }).click(); await expect(row("Maria Santos")).toHaveCount(0);
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "All", exact: true }).click(); await listReady();
+  await page.getByTestId("folder-open").click(); await expect(row("Maria Santos")).toHaveCount(0);
+  await page.getByTestId("folder-all").click(); await listReady();
   await row("Maria Santos").click(); await page.getByRole("button", { name: "Reopen" }).click();
   await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
   const threadUrl = page.url();

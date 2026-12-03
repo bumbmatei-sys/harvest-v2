@@ -148,6 +148,14 @@ jobs:
           path: browser-results.json
           if-no-files-found: ignore
           retention-days: 7
+      # Screens a PR changed visually (tests/e2e/studio-admin-audit.spec.ts writes them), so the founder can see light, dark, phone and desktop.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-shots-${{ matrix.repetition }}-${{ matrix.shard }}
+          path: audit-shots/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

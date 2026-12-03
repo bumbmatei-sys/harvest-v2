@@ -1,0 +1,181 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Eye, FileText, Laugh, MoreHorizontal, Settings2, SlidersHorizontal, UserCog, X, ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Indicator, IndicatorBadge } from "@/components/ui/indicator";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import { StatusBadge } from "@/components/status-badge";
+import { SettingsLink } from "@/components/settings/settings-link";
+import { ComposerPreview } from "@/components/social/composer-preview";
+import { DestinationCard } from "@/components/social/destination-card";
+import { PlatformLogo } from "@/components/social/platform-logo";
+import { useReason } from "@/components/social/use-reason";
+import { PhoneAccountSheet } from "@/components/social/phone/phone-account-sheet";
+import { PhoneAttachMenu } from "@/components/social/phone/phone-attach-menu";
+import { PhoneChips } from "@/components/social/phone/phone-chips";
+import { PhoneMediaStrip } from "@/components/social/phone/phone-media-strip";
+import { PhonePostSettings } from "@/components/social/phone/phone-post-settings";
+import { PhoneScheduleSheet } from "@/components/social/phone/phone-schedule-sheet";
+import type { ConnectionView, DestinationPreview, Schedule, Target } from "@/lib/social/api";
+import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
+import { destinationOf, destinationText, ringFor, type ComposerState, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
+import { platformLabels } from "@/lib/social/labels";
+import { accountLine, customize, editPlatformText, hasOwnText, resetToShared, settingsInUse, titleLimit, titleRequired } from "@/lib/social/phone-composer";
+import type { SocialPlatform } from "@/lib/social/platforms";
+import { cn } from "@/lib/utils";
+
+export type PhoneComposerProps = {
+  tenantId: string; ministryName: string | null; editing: boolean; emoji: readonly string[];
+  connections: readonly ConnectionView[]; schedules: readonly Schedule[]; draftCount: number;
+  state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
+  previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
+  blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
+  schedule: string; onSchedule: (id: string) => void; onManage: () => void; onDrafts: () => void;
+  onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
+  onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
+  typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
+  onDestination: (platform: SocialPlatform, next: DestinationState) => void;
+};
+
+/**
+ * The composer below 1024px (Harvest Mobile M7, Eden 05 to 14): full screen, a close button, "New post" and the Schedule pill; the Shared and per-account
+ * tabs; a full-height text area; a toolbar with the attachment menu, emoji, post settings and the counter; and the account, schedule and preview sheets.
+ * State, checks and server calls are the desktop composer's (passed in); only the presentation differs.
+ */
+export function PhoneComposer(props: PhoneComposerProps) {
+  const { tenantId, state, setState, selected } = props;
+  const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
+  const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
+  const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const current = selected.find((connection) => connection.id === tab) ?? null;
+  // The composer covers the shell on phones: its header leaves the reading order while the composer is open.
+  useEffect(() => {
+    const header = document.querySelector<HTMLElement>("[data-shell-header]");
+    if (!header) return;
+    header.inert = true;
+    return () => { header.inert = false; };
+  }, []);
+
+  const platforms = selected.map((connection) => platformLabels[connection.platform]), line = accountLine(platforms);
+  const accountText = line.kind === "none" ? t("chooseAccounts") : line.more > 0 ? t("accountsMore", { first: line.first, second: line.second ?? "", count: line.more }) : line.second ? t("accountsTwo", { first: line.first, second: line.second }) : t("accountsOne", { first: line.first });
+  const author = props.ministryName ?? selected[0]?.displayName ?? composer("accounts");
+  const initials = author.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("");
+  const count = current ? ringFor(state, current.platform) : null;
+  const counter = count ? (count.limit === null ? d("counterNone", { used: count.used }) : d(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit })) : String(state.content.length);
+  const settingsOn = settingsInUse(state, props.autoDm);
+  const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
+  const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
+
+  if (view === "settings") return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer">
+    <PhonePostSettings tenantId={tenantId} state={state} connections={selected} mode={props.mode} autoDm={props.autoDm} onAutoDm={props.onAutoDm}
+      onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")} />
+  </div>;
+
+  const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
+  const own = current ? hasOwnText(state, current.platform) : false;
+  return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-tab={current ? current.platform : "shared"}>
+    <header className="flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+      <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><X aria-hidden="true" /></Link></Button>
+      <span className="flex-1" />
+      <h1 className="text-sm text-muted-foreground">{props.editing ? t("editPost") : t("newPost")}</h1>
+      <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
+        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("more")}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-56">
+          <DropdownMenuItem className="min-h-11" onSelect={() => setPreviewOpen(true)}><Eye aria-hidden="true" className="opacity-60" size={16} />{t("preview")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={props.onDrafts}><FileText aria-hidden="true" className="opacity-60" size={16} />{t("drafts", { count: props.draftCount })}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={props.onManage}><Settings2 aria-hidden="true" className="opacity-60" size={16} />{t("manageSchedules")}</DropdownMenuItem>
+          <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" className="opacity-60" size={16} />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button type="button" size="responsive" className="rounded-full px-5" aria-disabled={props.busy || undefined} onClick={() => { if (!props.busy) setScheduleOpen(true); }}>{t("schedule")}</Button>
+    </header>
+    <div className="shrink-0 px-4 pt-3">
+      <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={setTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
+    </div>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3" data-testid="phone-body">
+      {props.error && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{props.error}</AlertDescription></Alert>}
+      {props.notice}
+      {props.results}
+      {!current ? <>
+        <button type="button" onClick={() => setAccountsOpen(true)} aria-label={t("authorLabel", { action: t("openAccounts"), accounts: accountText })} data-testid="phone-author"
+          className="-mx-1 flex min-h-12 items-center gap-3 rounded-lg px-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full border bg-muted text-sm font-medium">{initials}</span>
+          <span className="min-w-0"><span className="block truncate font-semibold">{author}</span>
+            <span className="flex items-center gap-1 text-sm text-muted-foreground"><span className="truncate">{accountText}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" /></span></span>
+        </button>
+        <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
+          className="min-h-[40dvh] flex-1 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+      </> : <>
+        <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
+          <span className="min-w-0 truncate text-muted-foreground">{own ? t("ownText", { platform: platformLabels[current.platform] }) : t("synced")}</span>
+          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? t("resetShared") : t("customize")}</Button>
+        </div>
+        <section className="mt-2 flex flex-col gap-3 rounded-2xl border bg-card p-4" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
+          <div className="flex items-center gap-3">
+            <span className="relative flex size-11 shrink-0 items-center justify-center rounded-full border bg-muted text-sm font-medium" aria-hidden="true">{initials}
+              <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border bg-background"><PlatformLogo platform={current.platform} className="size-3" /></span></span>
+            <span className="min-w-0"><span className="block truncate font-semibold">{current.displayName ?? author}</span><span className="block truncate text-sm text-muted-foreground">{platformLabels[current.platform]}</span></span>
+          </div>
+          {(titleRequired(current.platform) || state.type === "article") && <TitleField platform={current.platform} value={destinationOf(state, current.platform).options.title} onChange={(title) => options(current.platform, { title })} />}
+          <Textarea aria-label={d("textFor", { platform: platformLabels[current.platform] })} placeholder={t("writeFor", { platform: platformLabels[current.platform] })}
+            value={own ? destinationText(state, current.platform) : ""} onChange={(event) => { const text = event.target.value; setState((value) => editPlatformText(value, current.platform, text)); }}
+            className="min-h-40 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+          {!own && state.content && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground" data-testid="phone-synced-text">{state.content}</p>}
+          {preview && preview.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")).map((code) => <p key={code} role="status" className="text-xs font-medium text-destructive">{reason(code)}</p>)}
+          <p className={cn("text-sm", count && count.limit !== null && count.used > count.limit ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-card-counter">{t("cardCounter", { count: counter, state: own ? t("cardOwn") : t("cardSynced") })}</p>
+        </section>
+        <div className="mt-3 pb-3">
+          <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={state.attachments} preview={preview}
+            open={panelOpen[current.id] ?? false} onOpenChange={(value) => setPanelOpen((open) => ({ ...open, [current.id]: value }))} onChange={(next) => props.onDestination(current.platform, next)} />
+        </div>
+      </>}
+    </div>
+    {!current && <div className="shrink-0 px-4"><PhoneMediaStrip attachments={state.attachments} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} /></div>}
+    {props.blockedText && <p role="status" className="shrink-0 truncate px-4 py-1 text-sm text-muted-foreground" data-testid="blocked-reason">{props.blockedText}</p>}
+    <div className="shrink-0 px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-1 border-t pt-2" data-testid="phone-toolbar">
+        {!current && <PhoneAttachMenu onFiles={props.onFiles} />}
+        {!current && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={composer("emoji")}><Laugh aria-hidden="true" className="size-5" /></Button></PopoverTrigger>
+          <PopoverContent side="top" align="start" className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={composer("emoji")}>{props.emoji.map((value) => <button key={value} type="button"
+            onClick={() => setState((current) => ({ ...current, content: current.content + value }))} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50">{value}</button>)}</div></PopoverContent></Popover>}
+        <Button type="button" variant="ghost" size="icon-responsive" aria-label={settingsOn ? t("settingsOn") : t("settings")} data-testid="phone-settings" onClick={() => setView("settings")}>
+          <Indicator><SlidersHorizontal aria-hidden="true" className="size-5" />{settingsOn && <IndicatorBadge dot tone="secondary" size="sm" data-testid="settings-dot" />}</Indicator>
+        </Button>
+        <span className="ml-auto pr-1 text-sm tabular-nums text-muted-foreground" data-testid="phone-counter">{counter}</span>
+      </div>
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">{props.editing && <StatusBadge tone="neutral" label={composer("draft")} />}{t("kept")}</span>
+        <Button type="button" variant="ghost" size="responsive" aria-disabled={props.busy || undefined} onClick={() => { if (!props.busy) props.onSaveDraft(); }}>{composer("saveDraft")}</Button>
+      </div>
+    </div>
+    <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
+      type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
+    <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
+      onManage={() => { setScheduleOpen(false); props.onManage(); }} accounts={selected.length} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
+    <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined}>
+      <SheetHeader><SheetTitle className="text-[17px]">{t("preview")}</SheetTitle></SheetHeader>
+      <div className="px-4 pb-4"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>
+    </SheetContent></Sheet>
+  </div>;
+}
+
+/** The title on a platform card that needs one (Eden 07: "Short title", Required, the counter, a red border until it is filled). */
+function TitleField({ platform, value, onChange }: { platform: SocialPlatform; value: string; onChange: (value: string) => void }) {
+  const t = useTranslations("SocialPublish.phone"), limit = titleLimit(platform), required = titleRequired(platform), id = `phone-title-${platform}`;
+  return <div className="space-y-1.5" data-testid="phone-card-title">
+    <div className="flex items-center gap-2"><label htmlFor={id} className="text-sm font-medium">{platform === "youtube" ? t("shortTitle") : t("title")}</label>
+      {required && <span className="text-xs font-medium text-destructive">{t("required")}</span>}
+      {limit !== null && <span className="ml-auto text-xs tabular-nums text-muted-foreground">{t("titleCount", { used: value.length, limit })}</span>}</div>
+    <Input id={id} value={value} maxLength={limit ?? undefined} aria-invalid={required && !value.trim() ? true : undefined} placeholder={platform === "youtube" ? t("titleHint", { platform: platformLabels[platform] }) : undefined}
+      onChange={(event) => onChange(event.target.value)} className="min-h-11" />
+    {platform === "youtube" && <p className="text-xs text-muted-foreground">{t("titleNote")}</p>}
+  </div>;
+}
+

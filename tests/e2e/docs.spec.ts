@@ -494,7 +494,7 @@ test("editor: a page style changed just before leaving is not lost, and the stat
   await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked();
 });
 
-test("editor on a phone: 44px toolbar targets that scroll sideways, pages in a sheet, panels in a sheet", async ({ page }) => {
+test("editor on a phone: 44px toolbar targets with a More menu, pages in a sheet, panels in a sheet", async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 360, height: 800 });
   const tenant = await workspace(page);
@@ -503,10 +503,16 @@ test("editor on a phone: 44px toolbar targets that scroll sideways, pages in a s
   await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
   const toolbar = page.getByRole("toolbar", { name: "Formatting" });
   await expect(toolbar).toBeVisible();
+  // Phones show the everyday group plus a More menu; the toolbar wraps instead of scrolling sideways.
   const buttons = toolbar.getByRole("button");
-  expect(await buttons.count()).toBeGreaterThan(20);
-  for (const box of await buttons.evaluateAll((nodes) => nodes.map((n) => { const r = n.getBoundingClientRect(); return { w: r.width, h: r.height, name: n.getAttribute("aria-label") }; }))) expect(Math.min(box.w, box.h), String(box.name)).toBeGreaterThanOrEqual(44);
-  expect(await toolbar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Underline", exact: true })).toBeHidden();
+  expect(await buttons.count()).toBeGreaterThanOrEqual(8);
+  for (const box of await buttons.evaluateAll((nodes) => nodes.filter((n) => (n as HTMLElement).offsetParent !== null).map((n) => { const r = n.getBoundingClientRect(); return { w: r.width, h: r.height, name: n.getAttribute("aria-label") }; }))) expect(Math.min(box.w, box.h), String(box.name)).toBeGreaterThanOrEqual(44);
+  expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await toolbar.getByRole("button", { name: "More formatting" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Numbered list" })).toBeVisible();
+  await page.keyboard.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Pages" }).click();
   const sheet = page.getByRole("dialog");

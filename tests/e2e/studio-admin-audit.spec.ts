@@ -1,0 +1,108 @@
+import { mkdir } from "node:fs/promises";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// Studio Admin audit small fixes (1 Dec 2026): the account row shows the person's name, the menu ends above a divider, connect, appearance,
+// events and the editors fit a phone. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/ (CI uploads them as an artifact).
+// Synthetic data and the local test database only.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const dir = "audit-shots";
+const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
+
+async function shots(page: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate((mode) => { const root = document.documentElement; root.dataset.theme = mode; root.classList.toggle("dark", mode === "dark"); }, scheme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settleForAxe(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${scheme} ${width} overflow`).toBe(true);
+      await page.screenshot({ path: `${dir}/${name}-${width}-${scheme}.png`, fullPage: true });
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test("audit fixes: name in the account row, connect, appearance, events and editors on a phone", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Avery Sample", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const base = `/workspaces/${tenant}`;
+
+  // Events: no stray icon above the title; one solid empty state that says what the list covers.
+  await page.goto(`${base}/events`);
+  await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible();
+  await expect(page.getByText("No events in the next 14 weeks.")).toBeVisible();
+  await expect(page.locator("main h1").locator("xpath=preceding-sibling::*")).toHaveCount(0);
+  // The account row names the person, not the email address.
+  const footer = page.locator('[data-sidebar="footer"]').first();
+  await expect(footer.getByText("Avery Sample", { exact: true })).toBeVisible();
+  await shots(page, "events");
+
+  // Appearance: Original and the 12 Harvest Mobile themes, each with a filled miniature; Day, Night and System.
+  await page.goto(`${base}/appearance`);
+  await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
+  await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
+  await expect(page.getByRole("radio", { name: "Original", exact: true })).toBeChecked();
+  await expect(page.locator('[data-preview-brand="terracotta"] .bg-action')).toBeVisible();
+  await shots(page, "appearance");
+
+  // Calendar and Email connect: full width, logo buttons, the privacy notice still on screen.
+  for (const [path, testId, provider] of [["calendar", "calendar-connect", "Connect Google Calendar"], ["mail", "mail-connect", "Connect Gmail"]] as const) {
+    await page.goto(`${base}/${path}`);
+    const card = page.getByTestId(testId);
+    await expect(card.getByRole("button", { name: provider })).toBeVisible();
+    await expect(page.getByTestId("connect-notice")).toContainText("Only you can access this connection in Harvest");
+    const widths = await card.evaluate((el) => ({ card: el.getBoundingClientRect().width, content: el.parentElement!.getBoundingClientRect().width }));
+    expect(widths.card).toBeGreaterThanOrEqual(widths.content - 1);
+    await shots(page, `${path}-connect`);
+  }
+
+  // Docs on a phone: a long title wraps instead of being cut off, and the toolbar fits with a More menu.
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "Sunday service plan for the whole family" })).json() as { id: string };
+  await page.goto(`${base}/docs/${doc.id}`);
+  await expect(page.getByLabel("Page title")).toHaveValue("Sunday service plan for the whole family");
+  await page.setViewportSize({ width: 390, height: 900 });
+  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
+  await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Underline", exact: true })).toBeHidden();
+  expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect.poll(() => page.getByLabel("Page title").evaluate((el) => (el as HTMLTextAreaElement).scrollHeight <= (el as HTMLTextAreaElement).clientHeight + 1)).toBe(true);
+  await toolbar.getByRole("button", { name: "More formatting" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Underline" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeHidden();
+  await shots(page, "doc-editor");
+
+  // Blog editor: the title wraps and Publish shows its label on a phone.
+  await page.goto(`${base}/blog`);
+  await page.getByRole("button", { name: "New article" }).click();
+  await expect(page).toHaveURL(new RegExp(`${base}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
+  await page.getByLabel("Title", { exact: true }).fill("Advent hope for every home in our neighbourhood");
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(page.getByRole("button", { name: "Publish now" })).toBeVisible();
+  await shots(page, "blog-editor");
+
+  // Link in bio: switches and checkboxes have a 44px tap area below 1024px.
+  await page.goto(`${base}/link-in-bio`);
+  await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const control = page.locator("#bio-cover-on");
+  await expect(control).toBeVisible();
+  {
+    const hit = await control.evaluate((el) => { const after = getComputedStyle(el, "::after"); return { width: el.getBoundingClientRect().width - 2 * parseFloat(after.left), height: el.getBoundingClientRect().height - 2 * parseFloat(after.top) }; });
+    expect(hit.width).toBeGreaterThanOrEqual(44); expect(hit.height).toBeGreaterThanOrEqual(44);
+  }
+  await shots(page, "link-in-bio");
+
+  expect(errors).toEqual([]);
+});

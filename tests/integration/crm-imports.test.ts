@@ -446,11 +446,19 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
       await fixture.admin.query(`grant execute on function public.newsletter_capability(text,text) to ${role}`);
       await fixture.admin.query(`grant select, update on newsletter_deliveries to ${role}`);
-      // The merge moves a contact's retention review (0160); its helper runs as the merge definer's owner.
+      // The merge moves a contact's retention review (0160, narrow flag since 0171); its helper runs as the merge definer's owner.
       await fixture.admin.query(`grant execute on function public.retention_move_verified_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on retention_contact_reviews to ${role}`);
+      // The merge carries a restriction and a rights-request link to the survivor (0176); same owner pattern.
+      await fixture.admin.query(`grant execute on function public.crm_rights_move_contact(uuid,uuid,uuid) to ${role}`);
+      await fixture.admin.query(`grant select, insert, update on crm_contact_restrictions, crm_rights_requests to ${role}`);
+      // Rollback keeps a restricted or request-linked person (0176); its helper reads both tables through the restriction-read flag.
+      await fixture.admin.query(`grant execute on function public.crm_contact_rights_hold(uuid,uuid) to ${role}`);
+      for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`create policy test_crm06_rights on ${table} to ${role}
+        using (tenant_id::text in (current_setting('app.crm_rights_merge',true), current_setting('app.crm_restriction_read',true)))
+        with check (tenant_id::text = current_setting('app.crm_rights_merge',true))`);
       await fixture.admin.query(`create policy test_crm06_retention on retention_contact_reviews to ${role}
-        using (current_setting('app.retention_jobs',true) = 'on') with check (current_setting('app.retention_jobs',true) = 'on')`);
+        using (current_setting('app.retention_contact_move',true) = 'on') with check (current_setting('app.retention_contact_move',true) = 'on')`);
       await fixture.admin.query(`create policy test_crm06_newsletter_deliveries on newsletter_deliveries to ${role}
         using (tenant_id = nullif(current_setting('app.nl_send_tenant',true),'')::uuid)
         with check (tenant_id = nullif(current_setting('app.nl_send_tenant',true),'')::uuid)`);
@@ -500,6 +508,7 @@ describe("definers without superuser or BYPASSRLS", () => {
       for (const table of ["newsletter_subscribers", "newsletter_subscriptions"]) await fixture.admin.query(`drop policy if exists test_crm06_nl02 on ${table}`);
       await fixture.admin.query("drop policy if exists test_crm06_newsletter_deliveries on newsletter_deliveries");
       await fixture.admin.query("drop policy if exists test_crm06_retention on retention_contact_reviews");
+      for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`drop policy if exists test_crm06_rights on ${table}`);
       await fixture.admin.query(`drop owned by ${role}`);
       await fixture.admin.query(`drop role ${role}`);
     }

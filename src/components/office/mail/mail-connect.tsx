@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/account-switcher.tsx (account choice with provider marks); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useCallback, useState } from "react";
-import { Mail, RotateCw, TriangleAlert } from "lucide-react";
+import { Mail, RotateCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,22 +37,22 @@ export function MailConnect({ api, notice, noticeVersion, connection, onConnecte
   const choices: OfficePlatform[] = connection?.platform ? [connection.platform] : ["google", "microsoft"];
   const busy = phase.name === "starting" || phase.name === "pending";
   const title = attention ? c("attentionTitle") : reconnect ? c("reconnectTitle") : c("title");
-  return <section className="mx-auto w-full max-w-xl rounded-xl border bg-card p-4 sm:p-6" aria-labelledby="mail-connect-title" data-testid="mail-connect" data-state={attention ? "attention" : reconnect ? "reconnect" : "connect"}>
-    <div className="flex items-center gap-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background"><Mail className="size-5" aria-hidden="true" /></span>
+  return <section className="flex w-full flex-col items-center gap-6 rounded-xl border bg-card px-4 py-10 text-center sm:px-6 md:py-14" aria-labelledby="mail-connect-title" data-testid="mail-connect" data-state={attention ? "attention" : reconnect ? "reconnect" : "connect"}>
+    <div className="flex flex-col items-center gap-3">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background"><Mail className="size-6" aria-hidden="true" /></span>
       <h2 id="mail-connect-title" className="text-lg font-semibold">{title}</h2>
     </div>
-    <p className="mt-4 text-sm text-muted-foreground" data-testid="connect-notice">{notice}</p>
+    <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
 
     {attention
-      ? <div className="mt-4 space-y-3">
+      ? <div className="w-full max-w-md space-y-3 text-left">
         <Alert variant="attention" role="status"><TriangleAlert aria-hidden="true" /><AlertTitle>{c("attentionTitle")}</AlertTitle><AlertDescription>{c("attention")}</AlertDescription></Alert>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button type="button" size="responsive" disabled={checking} onClick={() => void check()} data-testid="check-again">{checking ? <Spinner /> : <RotateCw aria-hidden="true" />}{c("checkAgain")}</Button>
           {disconnect}
         </div>
       </div>
-      : <div className="mt-4 space-y-3">
+      : <div className="w-full max-w-md space-y-3 text-left">
         {phase.name === "pending"
           ? <Alert role="status" data-testid="connect-pending"><Spinner /><AlertTitle>{c("pendingTitle")}</AlertTitle><AlertDescription>
             <p>{c("pendingBody")}</p>
@@ -61,9 +61,9 @@ export function MailConnect({ api, notice, noticeVersion, connection, onConnecte
               <Button type="button" variant="outline" size="responsive" onClick={cancel}>{c("cancel")}</Button>
             </div></AlertDescription></Alert>
           : <div className="flex flex-col gap-2 sm:flex-row" role="group" aria-label={c("choose")}>
-            {choices.map((platform) => <Button key={platform} type="button" variant="outline" size="responsive" className="sm:flex-1" disabled={busy} onClick={() => void begin(platform)} data-testid={`connect-${platformName[platform]}`}>
+            {choices.map((platform) => <Button key={platform} type="button" variant="outline" size="responsive" className="sm:flex-1" aria-label={reconnect ? c("reconnectWith", { provider: mailboxLabel[platform] }) : c("connectWith", { provider: mailboxLabel[platform] })} disabled={busy} onClick={() => void begin(platform)} data-testid={`connect-${platformName[platform]}`}>
               {phase.name === "starting" && phase.platform === platform ? <Spinner /> : <ProviderLogo platform={platform} />}
-              {reconnect ? c("reconnectWith", { provider: mailboxLabel[platform] }) : c("connectWith", { provider: mailboxLabel[platform] })}
+              {c(reconnect ? "reconnect" : "connect")}
             </Button>)}
           </div>}
         {phase.name === "failed" && <Alert variant="destructive" role="alert" data-testid="connect-failed"><AlertDescription>{c("failed")}</AlertDescription></Alert>}

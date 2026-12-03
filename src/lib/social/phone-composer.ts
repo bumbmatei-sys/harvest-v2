@@ -1,0 +1,57 @@
+import { socialMediaMimes } from "./media";
+import { destinationOf, type ComposerState } from "./composer-state";
+import type { ComposerAutoDm } from "./auto-dm-composer";
+import type { SocialPlatform } from "./platforms";
+
+// State helpers of the phone composer (Harvest Mobile M7). The phone layout keeps the desktop composer's state and server calls; these only say what the
+// phone shows (which chip has its own text, what the account line reads, whether the settings icon gets its dot) and apply the tab actions.
+
+/** The open tab: the shared post, or one selected account. */
+export type PhoneTab = "shared" | { connectionId: string; platform: SocialPlatform };
+
+/** Platforms whose post needs a title; the same rule as the desktop's "Each platform" panel. */
+export const titleRequired = (platform: SocialPlatform) => platform === "youtube" || platform === "reddit" || platform === "pinterest";
+/** The title limit shown on the phone counter (YouTube's 100); other platforms use the same field without a counter. */
+export const titleLimit = (platform: SocialPlatform) => platform === "youtube" ? 100 : null;
+
+/** True when this platform has its own text (the dot after the chip's glyph). */
+export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => destinationOf(state, platform).custom;
+
+/** "Customize": the platform gets its own text, starting from the shared post. */
+export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
+  const own = destinationOf(state, platform);
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content } } };
+}
+/** "Reset to shared": the platform follows the shared post again and its own text is dropped. */
+export function resetToShared(state: ComposerState, platform: SocialPlatform): ComposerState {
+  const own = destinationOf(state, platform);
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: false, content: "" } } };
+}
+/** Typing on a platform tab: the text stays on that platform (it becomes its own text if it was synced). */
+export function editPlatformText(state: ComposerState, platform: SocialPlatform, content: string): ComposerState {
+  const own = destinationOf(state, platform);
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content } } };
+}
+
+/** The account line under the author: the first two platform names and how many more, or nothing chosen yet. */
+export function accountLine(platforms: readonly string[]): { kind: "none" } | { kind: "list"; first: string; second?: string; more: number } {
+  const names = [...new Set(platforms)];
+  if (names.length === 0) return { kind: "none" };
+  return { kind: "list", first: names[0], ...(names[1] ? { second: names[1] } : {}), more: Math.max(0, names.length - 2) };
+}
+
+/** The dot on the settings icon: something is set on the post settings page. */
+export function settingsInUse(state: ComposerState, autoDm: ComposerAutoDm) {
+  const shared = state.shared;
+  return shared.firstCommentOn || shared.repostOn || shared.madeWithAi || shared.linkUrl.trim() !== "" || autoDm.on
+    || Object.values(state.destinations).some((own) => own && (own.options.title.trim() !== "" || own.options.tiktokPrivacy !== "" || own.options.tiktokConfirmed));
+}
+
+const notPickable = new Set(["application/x-subrip", "text/vtt", "text/plain", "application/zip"]);
+const pickable = socialMediaMimes.filter((mime) => !notPickable.has(mime));
+/** The attachment menu's file pickers: photos and videos, PDF (only when the media rules accept it) and every accepted file. */
+export const attachAccept = {
+  media: pickable.filter((mime) => mime.startsWith("image/") || mime.startsWith("video/")).join(","),
+  pdf: pickable.includes("application/pdf") ? "application/pdf" : null,
+  files: pickable.join(","),
+} as const;

@@ -44,11 +44,24 @@ export function listCompanies(db: Database, userId: string, workspace: string, p
   });
 }
 
+/** Name-only Organization search for trusted callers that apply their own display policy. See searchContactsByName. */
+export function searchCompaniesByName(db: Database, userId: string, workspace: string, q: string, cap: number) {
+  const parsed = paramsToState("company", { q });
+  if (!parsed) throw invalidView();
+  return withTenant(db, userId, uuidInput.parse(workspace), "companies:read", async (tx, tenantId) => {
+    const definitions = await loadDefinitions(tx, tenantId, "company");
+    const state = resolveState("company", parsed.state, definitions);
+    const { where, order } = companiesQuery(tenantId, state, definitions, true);
+    const rows = await tx.select({ id: companies.id, name: companies.name }).from(companies).where(where).orderBy(...order).limit(cap + 1);
+    return { rows: rows.slice(0, cap), truncated: rows.length > cap };
+  });
+}
+
 /** The Companies list predicate and order, shared with the CSV export (CRM-06). */
-export function companiesQuery(tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>) {
+export function companiesQuery(tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, searchByNameOnly = false) {
   const pattern = likePattern(state.q);
   const where = and(eq(companies.tenantId, tenantId),
-    state.q ? or(ilike(companies.name, pattern), ilike(companies.domain, pattern)) : undefined,
+    state.q ? or(ilike(companies.name, pattern), searchByNameOnly ? undefined : ilike(companies.domain, pattern)) : undefined,
     ...state.filters.map((filter) => compileFilter(tenantId, "company", filter, definitions)));
   const order = sortOrder("company", state.sort, tenantId, definitions, { name: sql.raw("companies.normalized_name"), created: sql.raw("companies.created_at"), people: peopleCountExpr(tenantId) }, sql.raw("companies.id"));
   return { where, order };
