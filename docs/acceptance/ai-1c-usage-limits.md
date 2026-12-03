@@ -23,5 +23,5 @@ Builds the persistence and enforcement around the policy library in `src/lib/ai/
 
 - Wiring into a run. AI-1d reserves before a run starts and settles when it ends.
 - Real provider prices and budgets (AI-0 founder decisions). The fake model is priced at zero.
-- A retention job for old settled rows. Rows are content-free and erased with the membership; a retention period needs a founder decision.
+- A retention job for old settled rows. Rows are content-free; when a person leaves they stay with the owner cleared. A retention period needs a founder decision.
 - Any screen. Usage display belongs to the AI-2 kit approval gate.

@@ -219,7 +219,8 @@ async function drive(db: Database, key: RunKey, leaseToken: string, messages: Mo
     writes = writes.then(() => failure ? undefined : withTenant(db, key.ownerId, key.tenantId, "workspace:read", async (tx, _tenant, _role, access) => {
       if (access !== "owner" && access !== "admin") throw new StopWriting();
       const run = await lockConversation(tx, key) && await lockRun(tx, key);
-      if (!run || run.status !== "running" || run.leaseToken !== leaseToken) throw new StopWriting();
+      // A lapsed lease means a follow-up may already have been accepted, so a stalled writer never writes again.
+      if (!run || run.status !== "running" || run.leaseToken !== leaseToken || run.leaseExpired) throw new StopWriting();
       await work(tx);
       if (run.cancelRequested) abort.abort("cancelled");
     })).catch(error => {
