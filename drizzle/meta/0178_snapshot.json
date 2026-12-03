@@ -1,6 +1,6 @@
 {
-  "id": "c3d9f5fa-3b2e-4df3-8dd0-59a938324488",
-  "prevId": "0562b485-bee3-422e-8e4b-43bb8880551d",
+  "id": "4335cdac-d260-4405-88c3-39acc70bf47e",
+  "prevId": "39901505-84b2-4ef1-acd2-429d555d88e9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3787,110 +3787,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.ai_run_events": {
-      "name": "ai_run_events",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conversation_id": {
-          "name": "conversation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sequence": {
-          "name": "sequence",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ai_run_event_run_fk": {
-          "name": "ai_run_event_run_fk",
-          "tableFrom": "ai_run_events",
-          "tableTo": "ai_runs",
-          "columnsFrom": [
-            "tenant_id",
-            "owner_id",
-            "conversation_id",
-            "run_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "owner_id",
-            "conversation_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "ai_run_event_pk": {
-          "name": "ai_run_event_pk",
-          "columns": [
-            "tenant_id",
-            "owner_id",
-            "conversation_id",
-            "run_id",
-            "sequence"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ai_run_event_shape": {
-          "name": "ai_run_event_shape",
-          "value": "\"ai_run_events\".\"sequence\" >= 0 and (\n    (\"ai_run_events\".\"type\" = 'text' and octet_length(\"ai_run_events\".\"text\") between 1 and 8192 and \"ai_run_events\".\"code\" is null)\n    or (\"ai_run_events\".\"type\" = 'finish' and \"ai_run_events\".\"text\" is null and \"ai_run_events\".\"code\" is null)\n    or (\"ai_run_events\".\"type\" = 'error' and \"ai_run_events\".\"text\" is null and \"ai_run_events\".\"code\" ~ '^[a-z_]{1,40}$'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.ai_runs": {
       "name": "ai_runs",
       "schema": "",
@@ -3952,71 +3848,10 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "lease_token": {
-          "name": "lease_token",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lease_expires_at": {
-          "name": "lease_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_requested_at": {
-          "name": "cancel_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reply_message_id": {
-          "name": "reply_message_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "ai_run_reply_fk": {
-          "name": "ai_run_reply_fk",
-          "tableFrom": "ai_runs",
-          "tableTo": "ai_messages",
-          "columnsFrom": [
-            "tenant_id",
-            "owner_id",
-            "conversation_id",
-            "reply_message_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "owner_id",
-            "conversation_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "ai_run_message_fk": {
           "name": "ai_run_message_fk",
           "tableFrom": "ai_runs",
@@ -4072,10 +3907,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "ai_run_error_code": {
-          "name": "ai_run_error_code",
-          "value": "\"ai_runs\".\"error_code\" is null or \"ai_runs\".\"error_code\" ~ '^[a-z_]{1,40}$'"
-        },
         "ai_run_status": {
           "name": "ai_run_status",
           "value": "\"ai_runs\".\"status\" in ('queued', 'running', 'succeeded', 'failed', 'cancelled')"
@@ -42001,6 +41832,89 @@
         "social_auto_dm_rule_limits": {
           "name": "social_auto_dm_rule_limits",
           "value": "case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'cooldownMinutes') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'cooldownMinutes' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'cooldownMinutes')::integer between 1 and 43200 else false end and case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'recipientDaily') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'recipientDaily' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'recipientDaily')::integer between 1 and 5 else false end and case when jsonb_typeof(\"social_auto_dm_rules\".\"rule\"->'ruleDaily') = 'number' and \"social_auto_dm_rules\".\"rule\"->>'ruleDaily' ~ '^[0-9]{1,6}$' then (\"social_auto_dm_rules\".\"rule\"->>'ruleDaily')::integer between 1 and 500 else false end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.social_calendar_feeds": {
+      "name": "social_calendar_feeds",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "social_calendar_feed_token_idx": {
+          "name": "social_calendar_feed_token_idx",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "social_calendar_feed_membership_fk": {
+          "name": "social_calendar_feed_membership_fk",
+          "tableFrom": "social_calendar_feeds",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "social_calendar_feed_pk": {
+          "name": "social_calendar_feed_pk",
+          "columns": [
+            "tenant_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "social_calendar_feed_token": {
+          "name": "social_calendar_feed_token",
+          "value": "\"social_calendar_feeds\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false
