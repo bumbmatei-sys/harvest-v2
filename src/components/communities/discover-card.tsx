@@ -6,16 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { memberInitials } from "@/lib/community-members";
 
-export type DiscoverCardItem = { id: string; slug: string; name: string; tagline: string | null; hostName: string; admission: string[] };
+/** `coverUrl`: the community's public picture (only when Discover may show it); the initials band stands in without one. */
+export type DiscoverCardItem = { id: string; slug: string; name: string; tagline: string | null; hostName: string; admission: string[]; coverUrl?: string | null };
 
 /**
- * One Discover result. The data is the sanitized Discover projection only (name, tagline, host, admission); there is no cover image or price
- * in it, so the top band is a token-coloured mark with the community's initials rather than a photograph.
+ * One Discover result. The data is the sanitized Discover projection only (name, tagline, host, admission) plus, when Discover may show it, the
+ * community's own picture; without one the top band is a token-coloured mark with the community's initials. There is no price in it.
  */
 export function DiscoverCard({ item }: { item: DiscoverCardItem }) {
   const t = useTranslations("Discover");
   return <Card className="h-full gap-0 overflow-hidden py-0 shadow-none">
-    <div aria-hidden="true" className="flex aspect-[16/7] items-center justify-center bg-muted text-3xl font-semibold tracking-tight text-muted-foreground">{memberInitials(item.name)}</div>
+    <div aria-hidden="true" className="flex aspect-[16/7] items-center justify-center overflow-hidden bg-muted text-3xl font-semibold tracking-tight text-muted-foreground">
+      {item.coverUrl
+        // eslint-disable-next-line @next/next/no-img-element -- a same-origin picture route (signed redirect): no remote image and no optimizer
+        ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" data-community-picture />
+        : memberInitials(item.name)}
+    </div>
     <CardContent className="min-w-0 space-y-1 py-4">
       <h2 className="text-lg font-semibold break-words">{item.name}</h2>
       {item.tagline && <p className="text-sm text-muted-foreground break-words">{item.tagline}</p>}

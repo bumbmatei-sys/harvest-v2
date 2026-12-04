@@ -9,6 +9,7 @@ import type { Answers, Question } from "../lib/questions";
 import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
 import { communitySlug, listCommunities } from "./communities";
+import { withCommunityPictures } from "./community-pictures-public";
 import { countLandingJoin } from "./connect-landing";
 import { landingJoinCode } from "../lib/connect-landing";
 import { AccessError } from "./permissions";
@@ -107,7 +108,7 @@ export async function listDiscover(db: Database, raw: unknown, opts: { requireAp
   const rows = await db.transaction(async (tx) => (await tx.execute<{ v: DiscoverItem }>(opts.requireApproval
     ? sql`select public.discover_communities_approved(${input.q ?? ""}, ${input.open ?? false}, ${after}::timestamptz, ${afterId}::uuid, ${discoverPageSize + 1}) as v`
     : sql`select public.discover_communities(${input.q ?? ""}, ${input.open ?? false}, ${after}::timestamptz, ${afterId}::uuid, ${discoverPageSize + 1}) as v`)).rows.map((r) => r.v));
-  const items = rows.slice(0, discoverPageSize), last = items.at(-1);
+  const items = await withCommunityPictures(db, rows.slice(0, discoverPageSize)), last = items.at(-1);
   return { items, next: rows.length > discoverPageSize && last ? Buffer.from(`${last.updatedAt}|${last.id}`).toString("base64url") : null };
 }
 

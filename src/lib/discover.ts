@@ -34,8 +34,11 @@ export const decisionInput = z.discriminatedUnion("decision", [
 ]);
 
 /** The fields a reviewer approved. Any change to one of them is material: an approved listing returns to review, a rejected one is resubmitted. Timestamps and counters are not part of it. */
-export function materialHash(f: { type: DiscoverType; name: string; summary: string | null; category: string | null; language: string | null; free: boolean; host: string; audience: string | null }) {
-  return createHash("sha256").update(JSON.stringify([f.type, f.name, f.summary ?? "", f.category ?? "", f.language ?? "", f.free, f.host, f.audience ?? ""])).digest("hex");
+/** A community picture (file id) is part of it only when set, so listings without one keep the hash they were approved with. */
+export function materialHash(f: { type: DiscoverType; name: string; summary: string | null; category: string | null; language: string | null; free: boolean; host: string; audience: string | null; picture?: string | null }) {
+  const fields: unknown[] = [f.type, f.name, f.summary ?? "", f.category ?? "", f.language ?? "", f.free, f.host, f.audience ?? ""];
+  if (f.picture) fields.push(f.picture);
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 export const searchText = (parts: (string | null | undefined)[]) => parts.map(p => p ?? "").join(" ").toLowerCase().replace(/\s+/g, " ").trim();
 export const publicSummary = (value: string | null | undefined) => (value ?? "").trim().slice(0, 280) || null;

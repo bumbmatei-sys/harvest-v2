@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, ChevronDown, ChevronRight, CircleCheck, ExternalLink, Loader2, Play, Redo2, Undo2 } from "lucide-react";
@@ -59,7 +60,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const [tab, setTab] = useState<Tab>(initialTab ?? (initial.settings.landing === "preview" ? "preview" : "build"));
   const [page, setPage] = useState<"start" | "end">("start"), [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("saved"), [live, setLive] = useState("");
-  const [savedJson, setSavedJson] = useState(() => JSON.stringify(strip(initial))), rev = useRef(revision), busy = useRef(false);
+  const [savedJson, setSavedJson] = useState(() => JSON.stringify(strip(initial))), rev = useRef(revision);
   const dirty = useMemo(() => JSON.stringify(strip(form)) !== savedJson, [form, savedJson]);
   // Edits wait a moment before they are sent; until they have been saved the form shows Saving and leaving asks first.
   const shown: Save = save === "saved" && dirty ? "saving" : save;
@@ -76,21 +77,25 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const publicationRef = useRef(publication);
   useEffect(() => { publicationRef.current = publication; }, [publication]);
 
-  const flush = useCallback(async (definition: FormDefinition) => {
-    if (busy.current) return;
-    busy.current = true; setSave("saving");
+  const saved = useRef(savedJson);
+  const persist = async (definition: FormDefinition): Promise<AutosaveResult> => {
     const body = JSON.stringify(strip(definition));
+    if (body === saved.current) return true;
+    if (save === "conflict" || save === "rejected") return false;
+    setSave("saving");
     const result = await request<{ revision: number }>(`/api/workspaces/${tenantId}/crm/forms/${formId}`, { method: "PUT", body: { definition, revision: rev.current } });
-    busy.current = false;
-    if (result.ok) { rev.current = result.data.revision; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); }
+    if (result.ok) { rev.current = result.data.revision; saved.current = body; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); return true; }
     else if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
-  }, [request, tenantId, formId]);
+    return result.status === 0 ? "retry" : false;
+  };
+  const canAutosave = save !== "conflict" && save !== "rejected";
+  const { schedule, flush, cancel } = useAutosave(() => persist(form), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
-    if (save === "conflict" || save === "rejected" || !dirty) return;
-    const timer = setTimeout(() => void flush(form), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [form, flush, save, dirty]);
+    if (!canAutosave) return;
+    schedule();
+    return cancel;
+  }, [form, canAutosave, schedule, cancel]);
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
@@ -143,7 +148,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     </header>
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
-    {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush(form)}>{t("errors.retry")}</Button></AlertDescription></Alert>}
+    {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">

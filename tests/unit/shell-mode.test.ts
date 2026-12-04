@@ -67,12 +67,15 @@ describe("displayed mode", () => {
 });
 
 describe("shell modes flag", () => {
-  it("is on outside production, off in production until enabled, and can be forced off", () => {
+  it("defaults to on in every environment", () => {
     expect(shellModesEnabled({ NODE_ENV: "development" })).toBe(true);
     expect(shellModesEnabled({ NODE_ENV: "test" })).toBe(true);
-    expect(shellModesEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(shellModesEnabled({ NODE_ENV: "production" })).toBe(true);
     expect(shellModesEnabled({ NODE_ENV: "production", HARVEST_SHELL_MODES: "enabled" })).toBe(true);
+  });
+  it("can be turned off in every environment", () => {
     expect(shellModesEnabled({ NODE_ENV: "development", HARVEST_SHELL_MODES: "disabled" })).toBe(false);
+    expect(shellModesEnabled({ NODE_ENV: "test", HARVEST_SHELL_MODES: "disabled" })).toBe(false);
     expect(shellModesEnabled({ NODE_ENV: "production", HARVEST_SHELL_MODES: "disabled" })).toBe(false);
   });
 });

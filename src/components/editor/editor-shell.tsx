@@ -30,6 +30,8 @@ export type EditorSidebarInfo = Pick<EditorContextData, "typeLabel" | "status" |
  * shell's editing sidebar; below 1024px a "Step n of m" bar with an All steps sheet replaces them, and the in-page step list is not rendered.
  * `?step=<id>` (shell slice S8) opens that step when it is known and not locked, and the address follows every step change; pass
  * `stepParam={false}` for an editor whose steps must not be linkable. Data, saving and permissions stay with the consumer.
+ * Below 1024px the scroll container reserves scroll-padding for the sticky step bar and save bar (globals.css, keyed to the step bar), so a
+ * keyboard-focused field never sits under either (WCAG 2.4.11).
  */
 export function EditorShell({ breadcrumb, title, status, actions, steps, current, onStep, stepsLabel, preview, livePreview, previewLabel, sidebar, stepParam = true, headerInShell = false, children }: {
   breadcrumb?: React.ReactNode; title: string; status?: React.ReactNode; actions?: React.ReactNode;

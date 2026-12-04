@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getBlogPost } from "@/server/blog";
 import { blogEnabled } from "@/server/blog-mode";
 import { AccessError } from "@/server/permissions";
@@ -22,5 +23,6 @@ export default async function BlogPostPage({ params }: { params: Promise<{ tenan
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(postId).success) return <AccessState />;
   const data = await getBlogPost(getDb(), session.user.id, tenantId, postId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
+  noteRecentOpen(session.user.id, tenantId, "article", postId);
   return <BlogEditor key={data.post.id} tenantId={tenantId} initial={data} origin={appOriginIfConfigured() ?? ""} />;
 }

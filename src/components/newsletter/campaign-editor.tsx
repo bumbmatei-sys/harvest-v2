@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, Loader2, LayoutTemplate, Palette, Redo2, Send, Undo2 } from "lucide-react";
@@ -56,7 +57,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const [step, setStep] = useState(locked ? "review" : "write"), [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<"design" | "templates" | null>(null);
   const [save, setSave] = useState<Save>("saved"), [announcement, setAnnouncement] = useState(""), [kitVersion, setKitVersion] = useState(brandKit.version), [kitSaving, setKitSaving] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<TemplateId | "blank" | null>(null);
-  const version = useRef(campaign.version), busy = useRef(false);
+  const version = useRef(campaign.version);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(isEmailDocument(campaign.content) ? { ...initial, doc: campaign.content } : initial));
   const dirty = JSON.stringify(draft) !== savedJson;
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
@@ -68,23 +69,26 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const changeBlocks = useCallback((fn: (blocks: EmailBlock[]) => EmailBlock[], key?: string) => change((x) => ({ ...x, doc: { ...x.doc, blocks: fn(x.doc.blocks) } }), key), [change]);
   const changeBrand = useCallback((patch: Partial<BrandKit>, key?: string) => change((x) => ({ ...x, doc: { ...x.doc, brand: { ...x.doc.brand, ...patch } } }), key ? `brand-${key}` : undefined), [change]);
 
-  const flush = useCallback(async (value: Draft) => {
-    if (busy.current) return false;
-    busy.current = true; setSave("saving");
+  const saved = useRef(savedJson);
+  const persist = async (value: Draft): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
+    if (body === saved.current) return true;
+    if (save === "conflict" || locked || !valid) return false;
+    setSave("saving");
     const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`, { method: "PATCH", body: {
       name: value.name.trim(), subject: value.subject.trim(), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
       selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc, version: version.current } });
-    busy.current = false;
-    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); setSavedJson(body); setSave("saved"); return true; }
-    setSave(result.status === 409 ? "conflict" : "error"); return false;
-  }, [request, tenantId, campaign.id]);
+    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; setSavedJson(body); setSave("saved"); return true; }
+    setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
+  };
+  const canAutosave = valid && !locked && save !== "conflict";
+  const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
-    if (!dirty || !valid || save === "conflict" || locked) return;
-    const timer = setTimeout(() => void flush(draft), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [draft, dirty, valid, save, flush, locked]);
+    if (!canAutosave) return;
+    schedule();
+    return cancel;
+  }, [draft, canAutosave, schedule, cancel]);
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
@@ -97,7 +101,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   }, []);
 
   async function sendTest() {
-    if (dirty && valid && !locked) await flush(draft);
+    if (dirty && valid && !locked) await flush();
     const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
     setTestResult({ ok: result.ok, at: Date.now() });
     if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
@@ -118,8 +122,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? e("fixFields") : e("saveFailed");
   /** Saves pending edits before the server review, which reads the stored revision. */
   async function beforeReview() {
-    if (busy.current || !valid) return false;
-    return dirty ? flush(draft) : true;
+    return valid && await flush();
   }
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   const sidebar = { typeLabel: t("heading"), status: { kind: "draft" as const, label: t(`status.${dispatch.state}` as "status.draft") },

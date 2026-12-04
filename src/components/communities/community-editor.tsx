@@ -157,7 +157,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   return <EditorShell breadcrumb={breadcrumb} title={data.name} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as CommunityEditorStep)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar}
     livePreview={hosted ? (surface, { close }) => <CommunityLivePreview surface={surface} draft={fields} host={host} tab={previewTab} onTab={setPreviewTab} viewer={viewer} onViewer={setViewer}
-      highlight={highlight} openPage={sidebar.openPage} onEdit={(field) => { if (surface === "sheet") close(() => goToField(field as CommunityField)); else goToField(field as CommunityField); }} /> : undefined}
+      picture={data.pictureFileId ? picture.url ?? null : null} highlight={highlight} openPage={sidebar.openPage} onEdit={(field) => { if (surface === "sheet") close(() => goToField(field as CommunityField)); else goToField(field as CommunityField); }} /> : undefined}
     preview={<Tabs defaultValue="page"><TabsList className="mb-3"><TabsTrigger value="page">{t("previewPage")}</TabsTrigger><TabsTrigger value="join">{t("previewJoin")}</TabsTrigger></TabsList>
       <TabsContent value="page"><CommunityJoinCard name={fields.name} tagline={fields.tagline} host={host} preview /></TabsContent>
       <TabsContent value="join"><Card><CardContent className="space-y-5 pt-6">

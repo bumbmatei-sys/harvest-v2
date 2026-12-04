@@ -1,6 +1,6 @@
 {
-  "id": "f9da274b-7a60-40ac-bbc1-6bc7f149d683",
-  "prevId": "7d617df7-471f-4759-8ac2-d3a67362c670",
+  "id": "9a719025-57d1-4ccd-ac07-7f0bbcfa93ec",
+  "prevId": "4a70bab3-2c71-4397-9be1-94bb61ca304f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -41507,7 +41507,7 @@
       "checkConstraints": {
         "recent_item_kind": {
           "name": "recent_item_kind",
-          "value": "\"recent_items\".\"kind\" in ('doc','contact','campaign','community')"
+          "value": "\"recent_items\".\"kind\" in ('doc','contact','campaign','community','article','form','product')"
         }
       },
       "isRLSEnabled": false

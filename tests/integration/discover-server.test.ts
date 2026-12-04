@@ -101,7 +101,9 @@ it("rejects with a reason and requires one", async () => {
   expect(await decide("community", id, a, { decision: "approve" })).toBe("approved");
   const items = (await search()).items;
   expect(items).toHaveLength(1);
-  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "currency", "free", "hostName", "id", "language", "memberCount", "name", "priceCents", "pricing", "slug", "summary", "type", "updatedAt"]);
+  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "coverUrl", "currency", "free", "hostName", "id", "language", "memberCount", "name", "priceCents", "pricing", "slug", "summary", "type", "updatedAt"]);
+  // A community without a picture carries a null picture address (0189), never a file or storage key.
+  expect(items[0].coverUrl).toBeNull();
   // The only member field is the count key (null below 5 active members, 0190); no member, tenant, email or owner data.
   expect(JSON.stringify(items).replaceAll('"memberCount":null', "")).not.toMatch(/tenant|member|email|owner/i);
   expect(items[0]).toMatchObject({ type: "community", slug: "grace-study", hostName: "Grace Church", audience: "church", free: true, summary: "A place to grow" });

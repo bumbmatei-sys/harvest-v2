@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogDraft, getCatalogProgress } from "@/server/free-catalog";
@@ -31,6 +32,7 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   // Hidden, archived-from-view and foreign items answer the same unavailable state as a missing one.
   const item = await getCatalogDraft(db, session.user.id, tenantId, itemId).catch(denied);
   if (!item) notFound();
+  noteRecentOpen(session.user.id, tenantId, "product", itemId);
   const writable = can(workspace.role, "catalog:manage");
   const [communities, files] = writable ? await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
     item.kind === "download" ? listFiles(db, session.user.id, tenantId).catch(denied) : Promise.resolve([])]) : [[], []];
