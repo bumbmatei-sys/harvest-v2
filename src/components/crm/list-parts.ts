@@ -10,7 +10,7 @@ type Format = Awaited<ReturnType<typeof getFormatter>>;
 
 export function builtinLabel(t: T, objectType: ObjectType, key: string) {
   const labels: Record<string, string> = objectType === "person"
-    ? { source: t("sourceHistory.column"), name: t("name"), email: t("email"), phone: t("phone"), company: t("company"), marketing: t("emailMarketing"), created: t("added"), updated: t("updatedColumn"),
+    ? { source: t("sourceHistory.column"), name: t("name"), email: t("email"), phone: t("phone"), company: t("company"), starred: t("starred"), marketing: t("emailMarketing"), created: t("added"), updated: t("updatedColumn"),
       ...Object.fromEntries(permissionFields.map((key) => [key, t(`permissionFields.${key}`)])) }
     : { name: t("name"), domain: t("fields.domain"), people: t("people"), created: t("added"), updated: t("updatedColumn") };
   return labels[key] ?? key;

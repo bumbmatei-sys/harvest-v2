@@ -362,11 +362,11 @@ export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; 
 export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 /**
  * `landing` is true on the open section's own home page (its first page, `section.href`: the Overview dashboard, and for now the first page of
- * Office and of Ministry, which have no dashboard of their own yet). Founder decisions of 4 Dec 2026: the section pill names the open page
- * everywhere else, and the floating + shows only on the Home tab's section home pages.
+ * Office and of Ministry, which have no dashboard of their own yet). Founder decision of 4 Dec 2026: the floating + shows only on the Home tab's
+ * section home pages.
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean };
-/** The open section's current page when it is not the section's home page (the page the section pill names), else null. */
+/** The open section's current page when it is not the section's home page, else null. */
 export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
