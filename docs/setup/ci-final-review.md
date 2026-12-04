@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | **quality** | lint, typecheck, unit tests and build, one runner each | every PR and `main` |
 | **migrations and RLS** | migrations applied twice on Postgres 17, then `test:rls` | every PR and `main` |
-| **browser 1/6 to 6/6** | Playwright split across six runners | each runner uses an optimized Next.js build and disposable embedded Postgres |
+| **browser 1/6 to 6/6** | Playwright split across six runners, without the Phase 0 audit | each runner uses an optimized Next.js build and disposable embedded Postgres |
+| **browser phase 0 audit** | `tests/e2e/phase0-audit.spec.ts` (tag `@phase0-audit`) on its own runner | every page at phone and desktop, light and dark; known failures are listed in the spec |
 | **build and PWA** | build, then `test:pwa` | every PR and `main` |
 | **Neon migrations** | applies migrations to a disposable Neon branch | `main` only, see below |
 
