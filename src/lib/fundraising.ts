@@ -1,6 +1,7 @@
 // Fundraising pledge campaigns: shared input rules and display helpers (pure, client-safe). Record keeping only: Harvest moves no money.
 // Money is integer cents carried as decimal strings at the API so no value passes through a float; one currency per campaign, no conversion.
 import { z } from "zod";
+import { formatMinor } from "./money";
 import { defineStatusTones } from "./status-tone";
 
 /** Two-decimal ISO currencies only, so "cents" is exact. Others need a reviewed minor-unit design first. Mirrors the database check. */
@@ -85,7 +86,7 @@ export function centsText(cents: string): string {
 }
 /** Localised money for display. Bounded to 1e12 cents, so the number conversion is exact. */
 export function formatCents(cents: string, currency: string, locale = "en"): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(BigInt(cents)) / 100);
+  return formatMinor(Number(BigInt(cents)), currency, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 /** Whole-percent progress of confirmed gifts toward the goal; never clamped in the data, capped at 100 only for the bar. */
 export function progressPercent(raisedCents: string, goalCents: string): number {

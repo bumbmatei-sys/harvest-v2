@@ -3695,8 +3695,12 @@
       "enrolled": "Enrolled",
       "available": "Not enrolled"
     },
-    "noMatches": "No courses here",
-    "free": "Free"
+    "noMatches": "No courses here"
+  },
+  "CardPrice": {
+    "free": "Free",
+    "oldPrice": "Original price",
+    "saleEnds": "Sale ends {date}"
   },
   "ForumCategories": {
     "list": "Forum categories",
