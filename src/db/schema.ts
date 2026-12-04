@@ -2120,7 +2120,7 @@ export const discoverListings = pgTable("discover_listings", {
   index("discover_listings_order_idx").on(t.resourceType, t.updatedAt, t.resourceId),
   check("discover_resource_type", sql`${t.resourceType} in ('community','course','product')`),
   check("discover_listing_public_fields", sql`(${t.summary} is null or length(${t.summary}) <= 280) and (${t.language} is null or ${t.language} ~ '^[a-z]{2,3}$')`),
-  check("discover_listing_price", sql`(${t.priceCents} is null or ${t.priceCents} >= 0) and (${t.priceCurrency} is null or ${t.priceCurrency} in ('USD','EUR','GBP'))`)]);
+  check("discover_listing_price", sql`(${t.priceCents} is null or ${t.priceCents} >= 0) and (${t.priceCurrency} is null or ${t.priceCurrency} in ('USD','EUR','GBP','RON'))`)]);
 
 // C15a (migration 0041): in-app notifications. Members read only their own rows; every write is a definer
 // (plus one staff INSERT for application decisions). Likes and the host queue are grouped into one unread row.

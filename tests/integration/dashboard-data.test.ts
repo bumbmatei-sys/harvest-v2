@@ -35,6 +35,7 @@ beforeAll(async () => {
   await withTenant(f.db, owner, tenant, "tasks:write", tx => tx.insert(crmTasks).values([
     { tenantId: tenant, title: "My assigned task", assigneeUserId: owner, createdBy: owner },
     { tenantId: tenant, title: "Someone else's task", assigneeUserId: staff, createdBy: owner },
+    { tenantId: tenant, title: "CRM viewer's assigned task", assigneeUserId: crmViewer, createdBy: owner },
   ]));
   const board = randomUUID();
   await f.admin.query("insert into campaign_boards(tenant_id,id,campaign_id,department,created_by) values($1,$2,$3,'general',$4)",
@@ -88,14 +89,16 @@ it("returns only the permitted blocks and masks every small chart count", async 
   }
 });
 
-it("shows contact stats to a collaborator with CRM view, and not to one without CRM access", async () => {
+it("shows CRM blocks only to collaborators with CRM access", async () => {
   // contacts:read is a CRM view capability: the shared read check (mayRead) must not demand CRM manage.
   const viewerHome = await workspaceHome(f.db, crmViewer, tenant, now);
   expect(viewerHome.peopleAdded).toHaveLength(12);
   expect(viewerHome.peopleAdded?.slice(-2).map(row => row.value)).toEqual([null, 5]);
+  expect(viewerHome.tasks).toEqual([{ id: expect.any(String), title: "CRM viewer's assigned task", due: null, source: "crm" }]);
   for (const area of ["giving", "newsletter", "community", "social"]) expect(viewerHome).not.toHaveProperty(area);
   const noCrmHome = await workspaceHome(f.db, staff, tenant, now);
   expect(noCrmHome).not.toHaveProperty("peopleAdded");
+  expect(noCrmHome.tasks?.filter(task => task.source === "crm") ?? []).toEqual([]);
 });
 
 it("leaves the restricted Connect tables inaccessible and omits the block when intake is disabled", async () => {
