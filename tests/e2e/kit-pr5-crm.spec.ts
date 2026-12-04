@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { openRecordTab } from "./helpers/phone-menu";
 
 // Kit PR 5: CRM list and record polish. Presentation only; the server stays the real enforcement.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -51,41 +52,42 @@ test("CRM lists and records: phone cards, contact actions, timeline, tracker, fi
       const label = `${width}-${mode}`;
       const shot = async (name: string) => { if (width === 360 || width === 1280) await page.screenshot({ path: `${evidence}/${name}-${label}.png` }); };
 
-      // People list: phone card details while the card is narrow; the real columns otherwise.
+      // People list. Below 1024px the phone menu's list (Harvest Mobile, founder default 4 Dec 2026): plain rows with the name and a caption, each
+      // row one link to the person. From 1024px the grid with its real columns.
+      const phone = width < 1024;
       await page.goto(`${root}/crm/people`); await setMode(page, mode);
       await expect(page.getByRole("heading", { level: 1, name: /People/ })).toBeVisible();
-      const grid = page.getByRole("grid", { name: "People" });
-      await expect(grid.getByRole("link", { name: /Synthetic Ana Costa/ }).first()).toBeVisible();
-      const summaries = page.locator("[data-row-summary]");
-      if (width < 768) {
-        await expect(summaries.first()).toBeVisible();
-        // A person's phone row is name, email and the consent badge only (founder, 3 Dec 2026); tapping the row opens the person.
-        await expect(summaries.first().getByRole("link")).toHaveCount(0);
-        await expect(summaries.first()).not.toBeEmpty();
-        const row = grid.getByRole("row").filter({ hasText: "Synthetic Ana Costa" }).first();
-        await expect(row).toContainText("ana@example.test");
+      if (phone) {
+        const row = page.getByRole("list", { name: "People" }).getByRole("link", { name: /Synthetic Ana Costa/ });
+        await expect(row).toBeVisible();
+        await expect(row).toContainText("Synthetic Hope Chapel"); // the caption: consent state and organization (M4a)
+        await expect(row).toHaveAttribute("href", `${root}/crm/people/${person}`);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      } else if (width >= 1280) {
-        await expect(summaries.first()).toBeHidden();
+        await expect(page.getByRole("grid", { name: "People" })).toBeHidden();
+      } else {
+        const grid = page.getByRole("grid", { name: "People" });
+        await expect(grid.getByRole("link", { name: /Synthetic Ana Costa/ }).first()).toBeVisible();
+        await expect(page.locator("[data-row-summary]").first()).toBeHidden();
       }
       await audit(page, `people ${label}`); await shot("people");
 
       // Organizations list shares the grid.
       await page.goto(`${root}/crm/companies`);
-      await expect(page.getByRole("grid", { name: "Organizations" })).toBeVisible();
-      if (width < 768) await expect(page.locator("[data-row-summary]").first().getByRole("link", { name: "hope-chapel.example.test" })).toBeVisible();
+      if (phone) await expect(page.getByRole("list", { name: "Organizations" }).getByRole("link", { name: /Synthetic Hope Chapel/ })).toContainText("hope-chapel.example.test");
+      else await expect(page.getByRole("grid", { name: "Organizations" })).toBeVisible();
       await audit(page, `organizations ${label}`);
 
       // Person record: contact actions, copy, timeline, composer, tasks.
+      // On a phone the actions are the profile's quick actions (Email, Call, Note) and the timeline and composer are on the Activity tab.
       await page.goto(`${root}/crm/people/${person}`);
-      const actions = page.getByRole("list", { name: "Contact actions" });
+      const actions = page.getByRole(phone ? "group" : "list", { name: "Contact actions" });
       await expect(actions.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:ana@example.test");
       await expect(actions.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:+491512345678");
-      if (width < 1024) { await tall(page, actions.getByRole("link")); await tall(page, actions.getByRole("button")); }
+      if (phone) { await tall(page, actions.getByRole("link")); await tall(page, actions.getByRole("button")); await openRecordTab(page, "Activity"); }
       await expect(page.getByRole("list", { name: "Timeline" })).toBeVisible();
       const noteButtons = page.getByRole("button", { name: "Edit", exact: true });
       await expect(noteButtons.first()).toBeVisible();
-      if (width < 1024) { await tall(page, noteButtons); await tall(page, page.getByRole("button", { name: "Delete", exact: true })); await tall(page, page.getByRole("button", { name: "Add note", exact: true })); }
+      if (phone) { await tall(page, noteButtons); await tall(page, page.getByRole("button", { name: "Delete", exact: true })); await tall(page, page.getByRole("button", { name: "Add note", exact: true })); }
       await expect(page.getByLabel("New note")).toBeVisible();
       await audit(page, `person ${label}`); await shot("person");
 
@@ -143,8 +145,10 @@ test("copy, composer and note actions work, and roles without write access see n
   const email = await signIn(other);
   expect((await api(page, "put", `${apiRoot}/members`, { email, role: "viewer" })).status).toBe(200);
   expect((await api(page, "put", `${apiRoot}/members`, { email, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
+  // The viewer is on a phone: the profile's quick actions, then the record's Activity tab.
   await other.goto(`${root}/crm/people/${person}`);
-  await expect(other.getByRole("list", { name: "Contact actions" })).toBeVisible();
+  await expect(other.getByRole("group", { name: "Contact actions" })).toBeVisible();
+  await openRecordTab(other, "Activity");
   const activity = other.getByRole("tabpanel", { name: "Activity", exact: true });
   await expect(activity.getByText("Synthetic note for viewer", { exact: true })).toBeVisible();
   await expect(other.getByLabel("New note")).toHaveCount(0);

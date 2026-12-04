@@ -95,12 +95,12 @@
    visually hidden, because the header shows it in the title pill. Section list pages ("list", founder decision to follow the prototype): the h1 shows at
    the prototype's size (19px) with its own count line (`data-phone-count`, 12px) under it, and the count badge inside the h1 is left out. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
-   privacy line under a title must stay visible). */
+   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.025rem; }
   [data-phone-shell="list"] [data-shell-content] h1 [data-slot="badge"] { display: none; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [data-slot^="empty"] *),
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets

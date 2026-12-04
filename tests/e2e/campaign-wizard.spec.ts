@@ -141,7 +141,8 @@ test("create a draft, fill steps 1 to 3 with autosave, resume it, and activate a
   await page.goto(draftUrl);
   await expect(heading(page, "Teams & Leadership")).toBeVisible();
   await hydrated(page);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  // The wizard's own Back (the page content), not the phone menu's round Back in the header below 1024px.
+  await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
   await expect(heading(page, "Location & Dates")).toBeVisible();
   await expect(page.getByLabel("Country")).toHaveValue("Thailand");
   await expect(page.getByLabel("Time Zone")).toHaveValue("Asia/Bangkok");
@@ -196,7 +197,7 @@ test("a change made elsewhere shows a clear reload message and nothing is overwr
   await page.getByRole("button", { name: "Reload", exact: true }).click();
   await expect(heading(page, "Location & Dates")).toBeVisible(); // the draft resumes at the furthest step reached
   await hydrated(page);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByLabel("Campaign Name")).toHaveValue("Changed in another tab");
   await expect(page.getByLabel("Campaign Name")).toBeEnabled();
 });
@@ -303,7 +304,7 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
   for (const label of ["Location & Dates", "Basic Information", "Campaign Type"]) {
     await expect(heading(page, label)).toBeVisible();
     await expectAccessible(page);
-    if (label !== "Campaign Type") await page.getByRole("button", { name: "Back", exact: true }).click();
+    if (label !== "Campaign Type") await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
   }
   // One scene per width and scheme on the wizard (the place step, the densest) and on the list.
   const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
@@ -320,7 +321,7 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
       await shoot(page, `wizard-place-${label}-${scheme}`);
       // Steps 2 and 1 at the same width and scheme: the content fills the main area (the type cards in a grid), no empty column beside it.
       for (const [name, step] of [["basics", "Basic Information"], ["type", "Campaign Type"]] as const) {
-        await page.getByRole("button", { name: "Back", exact: true }).click();
+        await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
         await expect(heading(page, step)).toBeVisible();
         await expectAccessible(page);
         await shoot(page, `wizard-${name}-${label}-${scheme}`);
@@ -539,7 +540,7 @@ test("teams and tools: invitations by member and by email are pending until acce
       if (width < 768) await expectCleanWhenScrolled(page);
       await shoot(page, `step-5-tools-${label}-${scheme}`);
       await hydrated(page);
-      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
       await expect(heading(page, "Teams & Leadership")).toBeVisible();
       await expectAccessible(page);
       await shoot(page, `step-4-teams-${label}-${scheme}`);

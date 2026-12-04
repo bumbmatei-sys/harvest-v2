@@ -4,7 +4,7 @@ import { expect as baseExpect, test, type Locator, type Page } from "./helpers/t
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
-import { phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
+import { openRecordTab, phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
 
 // CRM-07 browser proof: per-purpose opt-in, an association refused without consent, an opt-in
 // recorded from the card, a Zernio message linked and shown on the timeline, a withdrawal that
@@ -141,9 +141,12 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoHydrated(page, `${root}/crm/people/${person}`);
   for (const button of await permissions.getByRole("button").all()) await expectTouchTarget(button);
-  await expectTouchTarget(page.getByRole("button", { name: "Log activity" }));
   for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `person-mobile-${mode}`); }
   await setMode(page, "light");
+  // On a phone the timeline and its Log activity button are on the record's Activity tab.
+  await openRecordTab(page, "Activity");
+  await expectTouchTarget(page.getByRole("button", { name: "Log activity" }));
+  await capture(page, "person-mobile-activity-light");
   await page.getByRole("button", { name: "Log activity" }).click();
   for (const control of [dialog.getByLabel("Source"), dialog.getByLabel("What happened"), dialog.getByLabel("Purpose"), dialog.getByLabel("When"), dialog.getByLabel("Reference"), dialog.getByRole("button", { name: "Link activity" }), dialog.getByRole("button", { name: "Cancel" })]) await expectTouchTarget(control);
   await capture(page, "log-activity-mobile-light");
@@ -159,6 +162,8 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
     if (viewport.width === 1024) await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
     for (const path of [`${root}/crm/people/${person}`, `${root}/crm/companies/${company}`]) {
       await gotoHydrated(page, path);
+      await expectFullWidthShell(page);
+      await openRecordTab(page, "Activity");
       await expect(page.getByRole("list", { name: "Timeline" })).toBeVisible();
       if (viewport.width === 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
       await expectFullWidthShell(page);
@@ -192,23 +197,28 @@ test("CRM-07 copy: organizations wording and vendor-free screens at 390 and 1440
     for (const mode of ["light", "dark"] as const) {
       for (const screen of screens) {
         await gotoHydrated(page, screen.path);
-        await expect(screen.ready()).toBeVisible();
         await setMode(page, mode);
-        await expect(screen.ready()).toBeVisible();
-        const text = await page.locator("main").innerText();
-        expect(text).not.toMatch(/zernio/i);
-        expect(text.replace(/companies\//g, "")).not.toMatch(/\bcompan(y|ies)\b/i);
-        await expectFullWidthShell(page);
-        await capture(page, `${screen.name}-${width}-${mode}`);
-        if (screen.name === "person-record") {
-          await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
-          // The cards sit inside the scrolling <main>: grow the viewport so neither is clipped at the fold.
-          const size = page.viewportSize()!;
-          const overflow = await page.evaluate(() => { const main = document.querySelector("main"); return main ? main.scrollHeight - main.clientHeight : 0; });
-          if (overflow > 0) await page.setViewportSize({ width: size.width, height: size.height + overflow });
-          await page.getByRole("list", { name: "Contact permissions" }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${evidence}/consent-section-${width}-${mode}.png`, animations: "disabled" });
-          await page.getByRole("list", { name: "Timeline" }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${evidence}/activity-timeline-${width}-${mode}.png`, animations: "disabled" });
-          if (overflow > 0) await page.setViewportSize(size);
+        // On a phone a record's regions are pill tabs (Harvest Mobile M4): the Overview and the Activity tab are each checked and captured.
+        const tabs = screen.name === "organizations-list" || width >= 1024 ? [undefined] : (["Overview", "Activity"] as const);
+        for (const tab of tabs) {
+          if (tab) await openRecordTab(page, tab);
+          if (tab !== "Overview") await expect(screen.ready()).toBeVisible();
+          const text = await page.locator("main").innerText();
+          expect(text).not.toMatch(/zernio/i);
+          expect(text.replace(/companies\//g, "")).not.toMatch(/\bcompan(y|ies)\b/i);
+          await expectFullWidthShell(page);
+          const shot = `${screen.name}-${width}-${mode}${tab ? `-${tab.toLowerCase()}` : ""}`;
+          await capture(page, shot);
+          if (screen.name === "person-record") {
+            await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+            // The cards sit inside the scrolling <main>: grow the viewport so neither is clipped at the fold.
+            const size = page.viewportSize()!;
+            const overflow = await page.evaluate(() => { const main = document.querySelector("main"); return main ? main.scrollHeight - main.clientHeight : 0; });
+            if (overflow > 0) await page.setViewportSize({ width: size.width, height: size.height + overflow });
+            if (tab !== "Activity") await page.getByRole("list", { name: "Contact permissions" }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${evidence}/consent-section-${width}-${mode}.png`, animations: "disabled" });
+            if (tab !== "Overview") await page.getByRole("list", { name: "Timeline" }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${evidence}/activity-timeline-${width}-${mode}.png`, animations: "disabled" });
+            if (overflow > 0) await page.setViewportSize(size);
+          }
         }
       }
     }

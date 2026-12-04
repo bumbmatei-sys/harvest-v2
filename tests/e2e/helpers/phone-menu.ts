@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { smallTouchTargets } from "./touch-targets";
 
 /**
@@ -15,4 +15,17 @@ export async function phoneMenuKeyboardAndTargets(page: Page, presses = 250) {
     expected.delete(await page.evaluate((selector) => document.activeElement?.matches(selector) ? document.activeElement.getAttribute("href") : null, menu));
   }
   return { unreached: [...expected], small: await smallTouchTargets(page, { scope: ":is([data-phone-sections], [data-phone-dock])", heightOnly: true }) };
+}
+
+/**
+ * Below 1024px a CRM record page (person, organization, deal) is one full-screen view whose regions are pill tabs (Harvest Mobile M4): Overview,
+ * Activity and, on a person, Consent history. Opens `name` there. From 1024px every region shows and the history region has its own tab list, so
+ * this clicks that tab when it exists (Consent history) and otherwise does nothing.
+ */
+export async function openRecordTab(page: Page, name: "Overview" | "Activity" | "Consent history") {
+  if (page.viewportSize()!.width < 1024) {
+    const tab = page.getByRole("navigation", { name: /^(Record|Deal) sections$/ }).getByRole("button", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+  } else if (name === "Consent history") await page.getByRole("tab", { name, exact: true }).click();
 }

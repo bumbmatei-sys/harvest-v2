@@ -33,7 +33,7 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
     </NativeSelect>;
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
   return <div className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
-    <div className="hidden basis-full items-center gap-2 phone-list:flex">
+    <div className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex">
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
       ["today", { status: "open", due: "today" }], ["upcoming", { status: "open", due: "upcoming" }], ["all", { status: "open", due: "" }], ["done", { status: "done", due: "" }],
     ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />

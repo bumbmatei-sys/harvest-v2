@@ -192,7 +192,8 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   for (const viewport of [{ width: 1024, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`${root}/crm/people?view=${viewId}`);
-    await expect(grid).toBeVisible();
+    // Below 1024px the phone menu's list rows replace the grid (Harvest Mobile, founder default 4 Dec 2026).
+    await expect(viewport.width < 1024 ? page.getByRole("list", { name: "People" }) : grid).toBeVisible();
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     await expectFullWidthShell(page);
     await expectNoSidewaysScroll(page);

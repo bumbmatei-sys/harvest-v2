@@ -167,7 +167,7 @@ test("a taken address and a stale version are explained, not lost", async ({ pag
   await hydrated(page);
   await page.getByLabel("Title", { exact: true }).fill("Taken address");
   await page.getByRole("button", { name: "Create draft" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ }) /* not the empty route announcer */).toBeVisible();
   await expect(page).toHaveURL(new RegExp("/new/course$"));
   // A change made elsewhere is a conflict with a reload action.
   await page.getByLabel("Address", { exact: true }).fill("fresh-address");
@@ -199,7 +199,7 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
       await page.setViewportSize({ width, height });
       for (const [name, path] of pages) {
         await page.goto(path);
-        if (name === "list") await expect(page.getByRole("link", { name: "Discipleship basics", exact: true })).toBeVisible();
+        if (name === "list") await expect(page.getByRole("link", { name: /^Discipleship basics/ })).toBeVisible(); // a phone row's link also reads its caption
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);

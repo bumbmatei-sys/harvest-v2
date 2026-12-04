@@ -93,7 +93,10 @@ test("CRM: company People tab truncates long names, roles and emails without sid
       return { inCell: box.left >= bounds.left && box.right <= bounds.right + 1, truncated: text.scrollWidth > text.clientWidth, ellipsis: getComputedStyle(text).textOverflow };
     }, name);
     expect(fit.inCell).toBe(true);
-    expect(fit.truncated).toBe(true);
+    // At 768px the phone record page (phone menu) draws the cards as plain sections, so the table is wider and the long name may fit; it must still
+    // never overflow its cell and keeps the ellipsis style.
+    const roomy = width === 768;
+    if (!roomy) expect(fit.truncated).toBe(true);
     expect(fit.ellipsis).toBe("ellipsis");
     // Check whichever role representation the container exposes, including the
     // mobile subtitle; clipping the whole card must not hide overflowing text.
@@ -102,7 +105,9 @@ test("CRM: company People tab truncates long names, roles and emails without sid
     for (const role of await roles.all()) if (await role.isVisible()) {
       visibleRoles += 1;
       // A card wraps the role onto several lines (nothing clipped) instead of truncating it.
-      expect(await role.evaluate((element) => ({ truncated: element.scrollWidth > element.clientWidth, ellipsis: getComputedStyle(element).textOverflow }))).toEqual(cards ? { truncated: false, ellipsis: "clip" } : { truncated: true, ellipsis: "ellipsis" });
+      const fitRole = await role.evaluate((element) => ({ truncated: element.scrollWidth > element.clientWidth, ellipsis: getComputedStyle(element).textOverflow }));
+      if (roomy) expect(fitRole.ellipsis).toBe("ellipsis");
+      else expect(fitRole).toEqual(cards ? { truncated: false, ellipsis: "clip" } : { truncated: true, ellipsis: "ellipsis" });
     }
     expect(visibleRoles).toBe(1);
     if (cards) await expect(table.getByText("Role", { exact: true })).toBeVisible();
@@ -353,6 +358,18 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
     await page.context().addCookies([{ name: "sidebar_state", value: String(expanded), url: origin }]);
     for (const [path, name, longName] of [[`${root}/crm/people`, "people-list", "Dr. Oluwaseun Adebayo-Whitfield Castellanos-Rodríguez"], [`${root}/crm/companies`, "companies-list", "St. Bartholomew's Community Development Trust and Mission Centre"]] as const) {
       await page.goto(path);
+      if (size.width < 1024) {
+        // Below 1024px the phone menu's list rows replace the grid (Harvest Mobile, founder default 4 Dec 2026): the long name stays inside its row (truncating when it does not fit).
+        const row = page.getByRole("list", { name: name === "people-list" ? "People" : "Organizations" }).getByRole("link").filter({ hasText: longName }).first();
+        await expect(row).toBeVisible();
+        await expectFullWidthShell(page);
+        const fit = await row.evaluate((link, full) => {
+          const text = [...link.querySelectorAll("span")].find((span) => span.textContent === full)!;
+          return { inRow: text.getBoundingClientRect().right <= link.getBoundingClientRect().right + 1, ellipsis: getComputedStyle(text).textOverflow };
+        }, longName);
+        expect(fit, `${label} ${name}`).toEqual({ inRow: true, ellipsis: "ellipsis" });
+        continue;
+      }
       await expect(page.getByRole("grid")).toBeVisible();
       if (size.width >= 1024) await expect(sidebar).toHaveAttribute("data-state", expanded ? "expanded" : "collapsed");
       await expectFullWidthShell(page);
@@ -381,7 +398,8 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   // Keyboard-focus regression (review B1-r3, CRM-03 grid): keyboard focus lands on the
   // grid cell itself (roving tabindex) with an inset ring, so it can never be clipped;
   // the long domain inside truncates and keeps its full text in the cell title.
-  for (const [label, size] of [["tablet expanded", { width: 1024, height: 900 }], ["small tablet", { width: 768, height: 900 }]] as const) {
+  // (Below 1024px the phone menu's list rows replace the grid; the row check follows this loop.)
+  for (const [label, size] of [["tablet expanded", { width: 1024, height: 900 }]] as const) {
     await page.setViewportSize(size);
     await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
     await page.goto(`${root}/crm/companies`);
@@ -410,6 +428,25 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
     await expectFullWidthShell(page);
     await capture(page, `companies-domain-focus-${size.width}-light`);
   }
+  // Small tablet (768px), phone menu: Tab reaches the organization's row, which shows a focus ring and keeps the long domain inside the row.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto(`${root}/crm/companies`);
+  const domainRow = page.getByRole("list", { name: "Organizations" }).getByRole("link").filter({ hasText: "stbartholomewscommunitydevelopmenttrust.org.uk" });
+  await expect(domainRow).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  let onRow = false;
+  for (let step = 0; step < 80 && !onRow; step += 1) {
+    await page.keyboard.press("Tab");
+    onRow = await domainRow.evaluate((link) => link === document.activeElement);
+  }
+  expect(onRow, "small tablet: Tab reaches the row").toBe(true);
+  const rowFocus = await domainRow.evaluate((link) => {
+    const caption = [...link.querySelectorAll("span")].find((span) => span.textContent?.startsWith("stbartholomews"))!;
+    return { ring: getComputedStyle(link).boxShadow !== "none", ellipsis: getComputedStyle(caption).textOverflow, inside: caption.getBoundingClientRect().right <= link.getBoundingClientRect().right + 1 };
+  });
+  expect(rowFocus).toEqual({ ring: true, ellipsis: "ellipsis", inside: true });
+  await expectFullWidthShell(page);
+  await capture(page, "companies-domain-focus-768-light");
   await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
 
   // Full-width layout: wide desktop and phone, both colour modes, with geometry checks.

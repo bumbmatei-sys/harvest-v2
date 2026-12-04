@@ -44,7 +44,8 @@ test("campaign type art: every card has header art, accessible at three widths i
       if (!(await step.isVisible().catch(() => false))) {
         await expect(page.getByRole("heading", { name: "Basic Information", level: 2, exact: true })).toBeVisible();
         await hydrated(page);
-        await page.getByRole("button", { name: "Back", exact: true }).click();
+        // The wizard's own Back (the page content), not the phone menu's round Back in the header below 1024px.
+        await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
       }
       await expect(step).toBeVisible();
       await expect(page.getByRole("radio")).toHaveCount(5);
@@ -95,7 +96,7 @@ test("campaign accents: steps 1 to 3 and the drafts list at desktop and phone in
       await expect(heading("Location & Dates")).toBeVisible();
       await hydrated(page);
       for (const [name, step] of [["place", "Location & Dates"], ["basics", "Basic Information"], ["type", "Campaign Type"]] as const) {
-        if (name !== "place") await page.getByRole("button", { name: "Back", exact: true }).click();
+        if (name !== "place") await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
         await expect(heading(step)).toBeVisible();
         await expect(page.locator('[data-slot="card-header"] [data-slot="accent-icon"]')).toHaveCount(1);
         if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="card"], button:has([data-campaign-type-art]), [data-slot="accent-icon"], input, textarea, label');
