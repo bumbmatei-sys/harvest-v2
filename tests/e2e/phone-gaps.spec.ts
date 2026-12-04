@@ -79,9 +79,10 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   expect(demo.people).toBe(40);
   const root = `/workspaces/${demo.tenantId}`;
 
-  // People: one title row (title, count, round More and add), the chips, "role · organization" rows with a star.
+  // People: the count and round actions row (no visible title), the chips, "role · organization" rows with a star.
   await page.goto(`${root}/crm/people`);
-  await expect(main.locator("h1").first()).toBeVisible();
+  await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(main.locator("[data-phone-count]")).toHaveText("40 people");
   const chips = main.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
@@ -129,6 +130,14 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("[data-home-empty]")).toHaveCount(0);
   await audit(page, "home");
   await twinShots(browser, page, `${root}/home`, "home", "[data-home-focus]");
+
+  // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
+  for (const [path, name, sections] of [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]] as const) {
+    await page.goto(`${root}/${path}`);
+    await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([...sections]);
+    await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
+    await twinShots(browser, page, `${root}/${path}`, `pill-${name}`, "main [data-phone-count]");
+  }
 
   // Desktop is unchanged: the table keeps its header row with the count badge and no row stars; the saved-view chips stay.
   await page.setViewportSize({ width: 1280, height: 900 });
