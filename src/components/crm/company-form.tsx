@@ -15,6 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useCrmRequest } from "./request";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 
 export function CompanyForm({ tenantId, variant = "default", phoneTrigger = false }: { tenantId: string; variant?: "default" | "outline"; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean }) {
   const crmRequest = useCrmRequest();
@@ -35,7 +37,7 @@ export function CompanyForm({ tenantId, variant = "default", phoneTrigger = fals
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setError(""); setExisting(""); } }}>
     <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("addCompany")}</Button></DialogTrigger>
     {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("addCompany")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]">
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{t("addACompany")}</DialogTitle><DialogDescription>{t("companiesGroupThePeopleYouWorkWith")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription className="gap-2">{error}{existing && <Link href={`/workspaces/${tenantId}/crm/companies/${existing}`} className="font-medium underline underline-offset-4">{t("openExistingCompany")}</Link>}</AlertDescription></Alert>}

@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCrmRequest } from "../request";
 import { StageDot } from "./stage-badge";
+import { phoneFormDialog } from "@/lib/phone-form";
 
 type Editing = { kind: "pipeline-new" } | { kind: "pipeline-rename"; pipeline: Pipeline } | { kind: "stage-new"; pipeline: Pipeline } | { kind: "stage-edit"; stage: Stage };
 
@@ -46,7 +47,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
   }
   const kindLabel = (kind: StageKind) => t(`stageKinds.${kind}`);
   return <div className="space-y-4">
-    {writable && <div className="flex justify-end"><Button size="sm" onClick={() => setEditing({ kind: "pipeline-new" })}><Plus aria-hidden="true" />{t("newPipeline")}</Button></div>}
+    {writable && <div className="flex justify-end"><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "pipeline-new" })}><Plus aria-hidden="true" />{t("newPipeline")}</Button></div>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {pipelines.map((pipeline) => {
       const live = pipeline.stages.filter((stage) => !stage.archivedAt), archived = pipeline.stages.filter((stage) => stage.archivedAt);
@@ -56,9 +57,9 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
           {pipeline.isDefault && <Badge variant="secondary" className="font-normal">{t("default")}</Badge>}
           {pipeline.archivedAt && <Badge variant="secondary" className="font-normal text-muted-foreground">{t("archived")}</Badge>}</CardTitle>
           {writable && <CardAction className="flex items-center gap-2">
-            {editable && <Button size="sm" variant="outline" onClick={() => setEditing({ kind: "stage-new", pipeline })} disabled={live.length >= 20}><Plus aria-hidden="true" />{t("addStage")}</Button>}
+            {editable && <Button size="responsive" variant="outline" className="lg:h-8 lg:px-3" onClick={() => setEditing({ kind: "stage-new", pipeline })} disabled={live.length >= 20}><Plus aria-hidden="true" />{t("addStage")}</Button>}
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={t("pipelineActions", { pipeline: pipeline.name })} disabled={!!busy}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button size="icon-responsive" variant="ghost" className="lg:size-8" aria-label={t("pipelineActions", { pipeline: pipeline.name })} disabled={!!busy}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {editable && <DropdownMenuItem onSelect={() => setEditing({ kind: "pipeline-rename", pipeline })}><Pencil aria-hidden="true" />{t("renamePipeline")}</DropdownMenuItem>}
                 {editable && !pipeline.isDefault && <DropdownMenuItem onSelect={() => void run(pipeline.id, `/pipelines/${pipeline.id}`, "PATCH", { isDefault: true, version: pipeline.version })}><Star aria-hidden="true" />{t("makeDefault")}</DropdownMenuItem>}
@@ -71,23 +72,23 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
         <CardContent className="px-0">
           <div className="@container"><Table aria-label={t("stagesOf", { pipeline: pipeline.name })} className="table-fixed">
             <TableHeader><TableRow>
-              {editable && <TableHead className="w-20 pl-6"><span className="sr-only">{t("order")}</span></TableHead>}
+              {editable && <TableHead className="w-28 pl-6 lg:w-20"><span className="sr-only">{t("order")}</span></TableHead>}
               <TableHead className={cn(!editable && "pl-6")}>{t("stage")}</TableHead><TableHead className="hidden w-40 @xl:table-cell">{t("stageKey")}</TableHead>
               <TableHead className="w-24">{t("stageKind")}</TableHead><TableHead className="hidden w-28 text-right @md:table-cell">{t("probability")}</TableHead>
-              {editable && <TableHead className="w-14 pr-6"><span className="sr-only">{t("actions")}</span></TableHead>}
+              {editable && <TableHead className="w-16 pr-6 lg:w-14"><span className="sr-only">{t("actions")}</span></TableHead>}
             </TableRow></TableHeader>
             <TableBody>{[...live, ...archived].map((stage) => { const index = live.indexOf(stage), isArchived = !!stage.archivedAt;
               return <TableRow key={stage.id} className={cn("h-11", isArchived && "text-muted-foreground")}>
                 {editable && <TableCell className="pl-6">{!isArchived && <span className="flex gap-0.5">
-                  <Button size="icon-xs" variant="ghost" disabled={index === 0 || !!busy} aria-label={t("moveStageUp", { stage: stage.name })} onClick={() => moveStage(pipeline, index, -1)}><ArrowUp aria-hidden="true" /></Button>
-                  <Button size="icon-xs" variant="ghost" disabled={index === live.length - 1 || !!busy} aria-label={t("moveStageDown", { stage: stage.name })} onClick={() => moveStage(pipeline, index, 1)}><ArrowDown aria-hidden="true" /></Button>
+                  <Button size="icon-responsive" variant="ghost" className="lg:size-6" disabled={index === 0 || !!busy} aria-label={t("moveStageUp", { stage: stage.name })} onClick={() => moveStage(pipeline, index, -1)}><ArrowUp aria-hidden="true" /></Button>
+                  <Button size="icon-responsive" variant="ghost" className="lg:size-6" disabled={index === live.length - 1 || !!busy} aria-label={t("moveStageDown", { stage: stage.name })} onClick={() => moveStage(pipeline, index, 1)}><ArrowDown aria-hidden="true" /></Button>
                 </span>}</TableCell>}
-                <TableCell className={cn("overflow-hidden", !editable && "pl-6")}><span className="flex min-w-0 items-center gap-2"><StageDot color={stage.color} /><span className="truncate font-medium">{stage.name}</span>{isArchived && <Badge variant="secondary" className="h-5 shrink-0 text-[11px] font-normal">{t("archived")}</Badge>}</span></TableCell>
+                <TableCell className={cn("overflow-hidden", !editable && "pl-6")}><span className="flex min-w-0 items-center gap-2"><StageDot color={stage.color} /><span className="truncate font-medium">{stage.name}</span>{isArchived && <Badge variant="secondary" className="h-5 shrink-0 text-xs font-normal">{t("archived")}</Badge>}</span></TableCell>
                 <TableCell className="hidden truncate font-mono text-xs text-muted-foreground @xl:table-cell">{stage.key}</TableCell>
                 <TableCell className="text-xs">{kindLabel(stage.kind)}</TableCell>
                 <TableCell className="hidden text-right text-xs tabular-nums @md:table-cell">{stage.probability === null ? <span className="text-muted-foreground">{t("noProbability")}</span> : t("probabilityValue", { value: stage.probability })}</TableCell>
                 {editable && <TableCell className="pr-6 text-right"><DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" disabled={!!busy} aria-label={t("stageActions", { stage: stage.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+                  <DropdownMenuTrigger asChild><Button size="icon-responsive" variant="ghost" className="lg:size-8" disabled={!!busy} aria-label={t("stageActions", { stage: stage.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {!isArchived && <DropdownMenuItem onSelect={() => setEditing({ kind: "stage-edit", stage })}><Pencil aria-hidden="true" />{t("editStage")}</DropdownMenuItem>}
                     {isArchived ? <DropdownMenuItem onSelect={() => void run(stage.id, `/stages/${stage.id}`, "PATCH", { archived: false, version: stage.version })}><RotateCcw aria-hidden="true" />{t("restoreStage")}</DropdownMenuItem>
@@ -130,7 +131,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
     if (failure) setProblem(failure); else onClose();
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent className="rounded-xl sm:max-w-[440px]">
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[440px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}

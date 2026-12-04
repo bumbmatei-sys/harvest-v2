@@ -24,7 +24,7 @@ import { consentControls } from "@/lib/consent-controls";
 import { EraseContact } from "@/components/erase-contact";
 import { ActivityTimeline, NoteComposer } from "@/components/crm/activity-timeline";
 import { RelatedTasks } from "@/components/crm/tasks/related-tasks";
-import { ContactActions } from "@/components/crm/contact-actions";
+import { ContactActions, PhoneContactActions } from "@/components/crm/contact-actions";
 import { CompanyLinks } from "@/components/crm/company-links";
 import { ContactFields, ContactNotes } from "@/components/crm/contact-fields";
 import { StaleNotice } from "@/components/crm/stale-notice";
@@ -37,12 +37,12 @@ import { RelatedDeals } from "@/components/crm/deals/related-deals";
 import { RecordProvider } from "@/components/crm/record-context";
 import { RecordTitle } from "@/components/crm/record-title";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
+import { RecordHistoryTabs, RecordPhoneTabBar, RecordPhoneTabs } from "@/components/crm/record-phone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemGroup, ItemHeader, ItemTitle } from "@/components/ui/item";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Crm");
@@ -65,22 +65,27 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
+  // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
+  // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
+  const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }];
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
-    <div className="space-y-4">
+    <RecordPhoneTabs heading={t("person")}>
       <RecordHeader back={<RecordBackLink href={back} label={t("allPeople")} />}>
-        <div className="flex min-w-0 flex-1 items-center gap-3.5">
-          <Avatar className="size-12 border" aria-hidden="true"><AvatarFallback className="bg-selected text-lg font-medium">{initials(contact.name)}</AvatarFallback></Avatar>
-          <div className="min-w-0 flex-1">
-            <RecordTitle field="name" value={contact.name} label={t("fields.name")} maxLength={100} />
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-1 items-center gap-3.5 phone-page:flex-col phone-page:gap-2 phone-page:pt-1 phone-page:text-center">
+          <Avatar className="size-12 border phone-page:size-[58px]" aria-hidden="true"><AvatarFallback className="bg-selected text-lg font-medium phone-page:text-[19px]">{initials(contact.name)}</AvatarFallback></Avatar>
+          <div className="min-w-0 flex-1 phone-page:w-full">
+            <RecordTitle field="name" value={contact.name} label={t("fields.name")} maxLength={100} phoneProfile />
+            <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground phone-page:justify-center">
               {primary && <Link href={`/workspaces/${tenantId}/crm/companies/${primary.companyId}`} className="flex items-center gap-1.5 hover:underline"><Building2 className="size-3.5" aria-hidden="true" />{primary.title ? t("roleAt", { role: primary.title, company: primary.name }) : primary.name}</Link>}
               <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("addedOn", { date: format.dateTime(contact.createdAt, "date") })}</span>
             </p>
             <ContactActions email={value("email")} phone={value("phone")} />
           </div>
         </div>
-        {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} />}
+        {can(workspace.role, "contacts:merge") && <div data-record-overview className="phone-page:w-full phone-page:[&>*]:w-full"><MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} /></div>}
       </RecordHeader>
+      <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
+      <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
       <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${back}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"
@@ -108,23 +113,20 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
             <CardContent><ContactNotes value={contact.notes} /></CardContent></Card>
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />{old("marketingPreferences")}</CardTitle></CardHeader>
             <CardContent className="space-y-3"><ItemGroup className="gap-3">{(["email", "sms", "social"] as const).map((channel) => { const latest = contact.effectiveConsents.find((row) => row.channel === channel && row.purpose === "marketing"); return <Item role="listitem" key={channel} size="sm" className="justify-between p-0"><ItemTitle className="text-xs">{labels(channel as ConsentLabel)}</ItemTitle><StatusBadge tone={consentTone(latest?.status ?? "none")} label={latest ? labels(latest.status as ConsentLabel) : old("notRecorded")} /></Item>; })}</ItemGroup>
-              <p className="pt-2 text-[11px] leading-relaxed text-muted-foreground">{old("aContactRecordDoesNotImplyPermissionTo")}</p></CardContent></Card>
+              <p className="pt-2 text-xs leading-relaxed text-muted-foreground">{old("aContactRecordDoesNotImplyPermissionTo")}</p></CardContent></Card>
           <ContactPermissions tenantId={tenantId} contactId={contactId} permissions={permissions.purposes} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} />
         </>}
         history={<>
-          <Tabs defaultValue="activity" className="gap-3">
-            <TabsList><TabsTrigger value="activity">{t("activityTab")}</TabsTrigger><TabsTrigger value="consent">{old("consentHistory")}</TabsTrigger></TabsList>
-            <TabsContent value="activity"><Card><CardContent className="space-y-5">
+          <RecordHistoryTabs tabs={[{ ...tabs[1]!, content: <Card><CardContent className="space-y-5">
               {writable && <div className="flex justify-end"><LogActivityDialog tenantId={tenantId} contactId={contactId} /></div>}
               {can(workspace.role, "notes:write") && <NoteComposer tenantId={tenantId} target="person" targetId={contactId} />}
               <ActivityTimeline items={activity.items} nextCursor={activity.nextCursor} endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}/timeline`} tenantId={tenantId} subject="person" currentUserId={session.user.id}
-                customLabels={Object.fromEntries(custom.definitions.map((field) => [field.key, field.label]))} canWriteNotes={can(workspace.role, "notes:write")} canModerate={workspace.role === "owner" || workspace.role === "admin"} /></CardContent></Card></TabsContent>
-            <TabsContent value="consent"><Card><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle className="text-sm">{old("consentHistory")}</CardTitle>{controls.canRecord && <ConsentForm tenantId={tenantId} contactId={contactId} statuses={controls.statuses} />}</CardHeader>
-              <CardContent>{contact.consents.length ? <ItemGroup className="gap-5">{contact.consents.map((consent) => <Item role="listitem" key={consent.id} className="min-w-0 items-start rounded-none border-l-2 border-l-border p-0 pl-4"><ItemContent className="min-w-0"><ItemHeader><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium capitalize">{consent.channel ? labels(consent.channel as ConsentLabel) : old("channelUnavailable")}</span><StatusBadge tone={consentTone(consent.status)} label={labels(consent.status as ConsentLabel)} />{consent.status === "granted" && contact.effectiveConsents.some((event) => event.channel === consent.channel && event.purpose === consent.purpose && event.status === "withdrawn") && <StatusBadge tone="neutral" label={old("didNotOverrideWithdrawal")} />}<time className="ml-auto text-[11px] text-muted-foreground" dateTime={consent.occurredAt.toISOString()}>{format.dateTime(consent.occurredAt, "dateTime")}</time></div></ItemHeader><ItemTitle className="text-xs">{old("consentNotice", { purpose: labels(consent.purpose as ConsentLabel), version: labels(consent.noticeVersion as ConsentLabel) })}</ItemTitle><p className="mt-1 text-[11px] text-muted-foreground">{old("recordedBy", { date: format.dateTime(consent.recordedAt, "dateTime"), actor: consent.recordedBy ? consent.recordedBy === session.user.id ? old("you") : old("aWorkspaceMember") : consent.noticeVersion==="connect-immutable"?old("responseChoice"):consent.noticeVersion==="subject-withdrawal"?old("privacyRequest"):old("legacyActorUnavailable") })}</p><p className="mt-2 break-words text-xs font-medium">{consent.source}</p><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{consent.evidence}</p></ItemContent></Item>)}</ItemGroup>
-                : <Empty className="p-3 py-5 md:p-3"><EmptyHeader><EmptyMedia variant="icon"><ShieldCheck aria-hidden="true" /></EmptyMedia><EmptyTitle className="text-sm">{old("noConsentRecorded")}</EmptyTitle><EmptyDescription>{old("whenSomeoneSharesAChannelPreferenceRecordTheir")}</EmptyDescription></EmptyHeader></Empty>}</CardContent></Card></TabsContent>
-          </Tabs>
+                customLabels={Object.fromEntries(custom.definitions.map((field) => [field.key, field.label]))} canWriteNotes={can(workspace.role, "notes:write")} canModerate={workspace.role === "owner" || workspace.role === "admin"} /></CardContent></Card> },
+            { ...tabs[2]!, content: <Card><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle className="text-sm">{old("consentHistory")}</CardTitle>{controls.canRecord && <ConsentForm tenantId={tenantId} contactId={contactId} statuses={controls.statuses} />}</CardHeader>
+              <CardContent>{contact.consents.length ? <ItemGroup className="gap-5">{contact.consents.map((consent) => <Item role="listitem" key={consent.id} className="min-w-0 items-start rounded-none border-l-2 border-l-border p-0 pl-4"><ItemContent className="min-w-0"><ItemHeader><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium capitalize">{consent.channel ? labels(consent.channel as ConsentLabel) : old("channelUnavailable")}</span><StatusBadge tone={consentTone(consent.status)} label={labels(consent.status as ConsentLabel)} />{consent.status === "granted" && contact.effectiveConsents.some((event) => event.channel === consent.channel && event.purpose === consent.purpose && event.status === "withdrawn") && <StatusBadge tone="neutral" label={old("didNotOverrideWithdrawal")} />}<time className="ml-auto text-xs text-muted-foreground" dateTime={consent.occurredAt.toISOString()}>{format.dateTime(consent.occurredAt, "dateTime")}</time></div></ItemHeader><ItemTitle className="text-xs">{old("consentNotice", { purpose: labels(consent.purpose as ConsentLabel), version: labels(consent.noticeVersion as ConsentLabel) })}</ItemTitle><p className="mt-1 text-xs text-muted-foreground">{old("recordedBy", { date: format.dateTime(consent.recordedAt, "dateTime"), actor: consent.recordedBy ? consent.recordedBy === session.user.id ? old("you") : old("aWorkspaceMember") : consent.noticeVersion==="connect-immutable"?old("responseChoice"):consent.noticeVersion==="subject-withdrawal"?old("privacyRequest"):old("legacyActorUnavailable") })}</p><p className="mt-2 break-words text-xs font-medium">{consent.source}</p><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{consent.evidence}</p></ItemContent></Item>)}</ItemGroup>
+                : <Empty className="p-3 py-5 md:p-3"><EmptyHeader><EmptyMedia variant="icon"><ShieldCheck aria-hidden="true" /></EmptyMedia><EmptyTitle className="text-sm">{old("noConsentRecorded")}</EmptyTitle><EmptyDescription>{old("whenSomeoneSharesAChannelPreferenceRecordTheir")}</EmptyDescription></EmptyHeader></Empty>}</CardContent></Card> }]} />
         </>} />
-      {can(workspace.role, "contacts:erase") && <div className="flex justify-end"><EraseContact tenantId={tenantId} contactId={contactId} /></div>}
-    </div>
+      {can(workspace.role, "contacts:erase") && <div data-record-overview className="flex justify-end"><EraseContact tenantId={tenantId} contactId={contactId} /></div>}
+    </RecordPhoneTabs>
   </RecordProvider>;
 }

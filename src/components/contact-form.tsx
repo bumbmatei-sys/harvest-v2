@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 
 /**
  * Create a person. Editing happens inline on the record page. When opened from a
@@ -42,7 +44,7 @@ export function ContactForm({ tenantId, company, variant = "default", phoneTrigg
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) setError(""); }}>
     <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button></DialogTrigger>
     {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("addContact")} data-list-add className="hidden phone-list:inline-flex"><UserPlus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]">
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{company ? t("addAPersonAtCompany", { company: company.name }) : t("addAContact")}</DialogTitle><DialogDescription>{t("keepTheDetailsThatHelpYouStayConnected")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
