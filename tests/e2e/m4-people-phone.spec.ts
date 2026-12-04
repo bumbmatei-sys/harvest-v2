@@ -5,6 +5,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Harvest Mobile M4a (4 Dec 2026): People, Organizations, their records and Pipelines on phones, from the founder's prototype (people.js) with
 // approved kit items only (profile-block2 and list-block4 patterns on the shared record page, product-list5 chips, sheet6, button-group15,
@@ -66,10 +67,11 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   expect((await post(page, `${api}/crm/deals`, { name: "Volunteer team", contactId: maria })).ok()).toBe(true);
   const main = page.locator("main");
 
-  // People: title and count, round More and add buttons, a 44px search field, the views as chips and plain rows.
+  // People (founder rule, 5 Dec 2026): a 44px search with the round More and add buttons on its row, the views as chips, the count line, plain rows.
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("[data-phone-count]")).toHaveText("4 people");
   expect((await main.getByRole("searchbox", { name: "Search people" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.locator("[data-phone-rows] li")).toHaveCount(4);
   await checkScreen(page, "people");
 
@@ -99,6 +101,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await page.goto(`${root}/crm/companies`);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 organizations");
   expect((await main.getByRole("searchbox", { name: "Search organizations" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await phoneListOrderProblems(page)).toEqual([]);
   await checkScreen(page, "organizations");
   await main.locator("[data-phone-rows] a", { hasText: "Hope Church" }).click();
   await expect(page.locator("[data-phone-title]")).toHaveText("Organization");
@@ -106,9 +109,12 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(main.getByRole("navigation", { name: "Record sections" }).getByRole("button")).toHaveText(["Overview", "Activity"]);
   await checkScreen(page, "organization");
 
-  // Pipelines: count, round add, the open and weighted figures, stage chips and the filter sheet; the board scrolls sideways inside itself.
+  // Pipelines (no search on the page): the pipeline picker with the round add on its row, the stage chips with the filter sheet, the count line,
+  // then the open and weighted figures; the board scrolls sideways inside itself.
   await page.goto(`${root}/crm/pipelines`);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 deals");
+  expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
+  expect((await main.locator('[data-home-figure="open"]').boundingBox())!.y).toBeGreaterThan((await main.locator("[data-phone-count]").boundingBox())!.y);
   await expect(main.locator('[data-home-figure="open"]')).toContainText("$1,200");
   const stages = main.getByRole("navigation", { name: "Filter by stage" });
   await expect(stages.getByRole("button").first()).toHaveText("All");

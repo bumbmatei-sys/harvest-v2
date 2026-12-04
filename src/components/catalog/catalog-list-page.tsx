@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { CatalogList } from "@/components/catalog/catalog-list";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import type { CatalogKind, CatalogRow } from "@/lib/catalog";
 
 /** Server shell of the owner list, shared by Courses (courses only) and Products (everything). Off in production with the server. */
@@ -24,11 +25,12 @@ export async function CatalogListPage({ params, kind }: { params: Promise<{ tena
   const items = workspace ? await listCatalog(db, session.user.id, tenantId, null).catch(denied) : null;
   if (!workspace || !items) return <AccessState />;
   const initial = items.map((item) => ({ ...item, updatedAt: item.updatedAt.toISOString() })) as CatalogRow[];
-  return <div className="min-w-0 space-y-6">
-    <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
-      <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</p></div>
-      {can(workspace.role, "catalog:manage") && <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add className="hidden phone-list:inline-flex">
+  // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the type chips, then the count line.
+  return <PhoneListHead className="min-w-0 space-y-6">
+    <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
+      <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</p></div>
+      {can(workspace.role, "catalog:manage") && <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add {...phoneListSlot("actions")} className="hidden phone-list:inline-flex">
         <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>
     <CatalogList tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} />
-  </div>;
+  </PhoneListHead>;
 }

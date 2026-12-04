@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is the default phone
 // layout (founder approval, 4 Dec 2026); HARVEST_PHONE_MENU=disabled is the emergency off switch. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
@@ -54,19 +55,23 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   // No phone page shows its title (founder, 4 Dec 2026): the section pill and the page pill say where you are. The h1 stays for screen readers
-  // (visually hidden); a list page keeps its count line and round More and add buttons as one row, with no empty band above the toolbar.
+  // (visually hidden). A list page's header (founder rule, 5 Dec 2026) reads: the search with the round More and add buttons on its row, the
+  // chips, then the count line.
   const title = page.locator("main h1").first();
   await expect(title).toHaveText(/People/);
   expect(await title.evaluate((el) => ({ width: el.getBoundingClientRect().width, clip: getComputedStyle(el).clip }))).toEqual({ width: 1, clip: "rect(0px, 0px, 0px, 0px)" });
-  const count = page.locator("main [data-phone-count]").first();
+  const count = page.locator("main [data-phone-count]");
   await expect(count).toBeVisible();
+  expect(await phoneListOrderProblems(page)).toEqual([]);
   const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
-  const countRow = await count.evaluate((el) => { const r = el.parentElement!.parentElement!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  const listSearch = page.locator("main").getByRole("searchbox", { name: "Search people" });
   for (const button of [page.getByRole("button", { name: "More actions" }), page.locator("main [data-list-actions] a:visible, main [data-list-actions] button:visible").last()]) {
-    const y = await middle(button);
-    expect(y > countRow.top && y < countRow.bottom, "round action on the count row").toBe(true);
+    expect(Math.abs(await middle(button) - await middle(listSearch)), "round action on the search row").toBeLessThan(12);
   }
-  expect(Math.abs(await middle(count) - await middle(page.getByRole("button", { name: "More actions" }))), "count and actions share a row").toBeLessThan(12);
+  // Nothing visible sits above the search in the page content.
+  const firstTop = await page.locator("[data-shell-content]").evaluate((root) => Math.min(...[...root.querySelectorAll("a, button, input, p, nav")]
+    .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).clip !== "rect(0px, 0px, 0px, 0px)" && !el.closest("[data-phone-dock]")).map((el) => el.getBoundingClientRect().top)));
+  expect(Math.abs(firstTop - (await listSearch.boundingBox())!.y), "the search is at the top").toBeLessThan(8);
   // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
   const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
     const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";

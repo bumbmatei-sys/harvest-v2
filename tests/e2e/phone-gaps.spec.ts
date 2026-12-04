@@ -6,6 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Founder decisions of 4 Dec 2026 on phones (390px): list pages keep the title row with the count and round actions; People rows read
 // "role · organization" with a star; People chips are All, the two most used tags and Starred; Home always shows its four sections, empty or
@@ -20,11 +21,13 @@ async function scheme(page: Page, mode: "light" | "dark") {
   await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
   await settleForAxe(page);
 }
-async function audit(page: Page, name: string) {
+/** `targets` limits the 44px check (Tasks: its header only; the round task checks are a separate, earlier finding). */
+async function audit(page: Page, name: string, targets = "[data-shell-content]") {
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
-    expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    expect.soft(await smallTouchTargets(page, { scope: targets, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    if (await page.locator("main [data-phone-list-head]").count()) expect.soft(await phoneListOrderProblems(page), `${name} ${mode} header order`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/gaps-${name}-390-${mode}.png` });
@@ -79,7 +82,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   expect(demo.people).toBe(40);
   const root = `/workspaces/${demo.tenantId}`;
 
-  // People: the count and round actions row (no visible title), the chips, "role · organization" rows with a star.
+  // People (founder rule, 5 Dec 2026): the search with More and add on its row, the chips, then the count line (no visible title); "role ·
+  // organization" rows with a star.
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
@@ -132,18 +136,45 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await twinShots(browser, page, `${root}/home`, "home", "[data-home-focus]");
 
   // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
+  // Every phone list header follows the same order (founder rule, 5 Dec 2026), audited light and dark with axe.
   for (const [path, name, sections] of [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]] as const) {
     await page.goto(`${root}/${path}`);
     await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([...sections]);
     await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
+    await expect(main.locator("[data-phone-count]")).toBeVisible();
+    await audit(page, name, name === "tasks" ? "main [data-phone-list-head]" : undefined);
     await twinShots(browser, page, `${root}/${path}`, `pill-${name}`, "main [data-phone-count]");
   }
+  // Products: two synthetic courses, so the search, the type chips and the count line all show.
+  for (const title of ["Pray daily", "Serving well"]) {
+    const response = await post(page, `/api${root}/catalog`, { kind: "course", slug: `${title.toLowerCase().replace(" ", "-")}-${Date.now().toString(36)}`, title, summary: "Synthetic course.", visibility: "hidden", lessons: [] });
+    expect(response.status(), `create ${title}`).toBeLessThan(300);
+  }
+  await page.goto(`${root}/products`);
+  await expect(main.locator("[data-phone-count]")).toBeVisible();
+  await expect(main.getByRole("navigation", { name: "Type" })).toBeVisible();
+  await audit(page, "products");
 
-  // Desktop is unchanged: the table keeps its header row with the count badge and no row stars; the saved-view chips stay.
+  // Desktop is unchanged: the table keeps its header row with the count badge and no row stars; the saved-view chips stay. The phone list
+  // header adds no layout there: the title row comes first, then the toolbar with the search, view menu and filter, then the table.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("h1").first()).toContainText("40");
   await expect(main.locator("[data-phone-count]")).toBeHidden();
+  for (const path of ["crm/people", "crm/tasks"]) {
+    if (path !== "crm/people") await page.goto(`${root}/${path}`);
+    const head = main.locator("[data-phone-list-head]").first();
+    expect(await head.evaluate((el) => getComputedStyle(el).display), `${path} desktop header display`).toBe("block");
+    const [title, search] = [await main.locator("h1").first().boundingBox(), await main.getByRole("searchbox").first().boundingBox()];
+    expect(title!.y + title!.height, `${path} desktop title above the search`).toBeLessThanOrEqual(search!.y);
+    expect(title!.height, `${path} desktop title shown`).toBeGreaterThan(20);
+    await expect(main.locator("[data-list-add]")).toBeHidden();
+    await scheme(page, "dark");
+    await page.screenshot({ path: `${dir}/gaps-${path.split("/")[1]}-1280-dark.png` });
+    await scheme(page, "light");
+    await page.screenshot({ path: `${dir}/gaps-${path.split("/")[1]}-1280-light.png` });
+  }
+  await page.goto(`${root}/crm/people`);
   await expect(main.getByRole("button", { name: /^(Star|Remove star from) / })).toHaveCount(0);
   await expect(main.getByRole("navigation", { name: "Show" })).toBeHidden();
   expect(errors).toEqual([]);

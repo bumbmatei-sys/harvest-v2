@@ -12,6 +12,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 type Draft = Pick<DealQuery, "mode" | "q" | "owner" | "stale" | "min" | "max" | "sort">;
 
@@ -27,7 +28,7 @@ export function DealPhoneFilters({ query, stages, members, navigate }: { query: 
   const filtered = !!(query.q || query.owner || query.stale || query.min || query.max);
   const select = "min-h-11 w-full rounded-xl";
   const [sortKey, descending] = [draft.sort.replace(/^-/, ""), draft.sort.startsWith("-")];
-  return <div className="hidden items-center gap-1 phone-list:flex">
+  return <div {...phoneListSlot("chips")} className="hidden items-center gap-1 phone-list:flex">
     <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={[{ id: "", name: t("phoneAllStages") }, ...stages].map((stage) => ({
       id: stage.id || "all", label: stage.name, active: query.stage === stage.id, onSelect: () => navigate({ stage: stage.id }),
     }))} />
