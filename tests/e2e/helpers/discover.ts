@@ -25,3 +25,4 @@ export async function discoverAdmin() {
     async ageSessions(email: string, minutes: number) { await q("update sessions set created_at = now() - make_interval(mins => $2) where user_id = $1", [await userId(email), minutes]); },
   };
 }
+

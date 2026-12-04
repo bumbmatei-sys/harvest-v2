@@ -202,7 +202,8 @@ test("report, staff pause and restore a community, hide and restore a post", asy
     await taken(community.id, false, s, "Restored.");
     expect((await go(visitor, `/communities/${slug}`))?.status()).toBe(200);
     await go(visitor, `/discover?q=${encodeURIComponent("grace prayer")}`);
-    await expect(visitor.locator(`a[href*="${slug}"]`).first()).toBeVisible();
+    // Discover keeps the phone rows and the desktop cards in the page and shows one (the other is display:none), so look for the visible link.
+    await expect(visitor.locator(`a[href*="${slug}"]`).filter({ visible: true }).first()).toBeVisible();
     await go(member.page, `/communities/${slug}/forum`);
     await expect(member.page.getByText("Cheap watches")).toBeVisible();
 

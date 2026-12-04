@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // C20: Discover "Recommended" and the QR page's recommended community (editor picker, guest card, normal join, count on the QR list). Synthetic data only.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -24,12 +25,8 @@ async function shot(page: Page, name: string, width: number, value: "light" | "d
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
   if (width < 1024) {
-    const small = await page.evaluate((selector) => [...document.querySelectorAll(`${selector} :is(a[href],button,select,input:not([type=hidden]))`)].filter((element) => {
-      // A card's title link covers the whole card through its ::after (the kit's stretched link), so its target is the card.
-      const stretched = getComputedStyle(element, "::after").position === "absolute" ? element.closest("[data-slot=listing-card]") : null;
-      const box = (stretched ?? element).getBoundingClientRect(), style = getComputedStyle(element);
-      return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && !element.closest("[aria-hidden=true]") && (box.height < 43.5 || box.width < 43.5) && !element.classList.contains("sr-only") && element.getAttribute("type") !== "checkbox";
-    }).map((element) => `${element.tagName} ${(element.textContent ?? "").trim().slice(0, 30)}`), scope);
+    // Shared with discover-screens: stretched card and phone-row title links count as the card or row.
+    const small = await smallTouchTargets(page, { scope });
     expect(small, `${name} targets under 44px`).toEqual([]);
   }
   await page.screenshot({ path: `${folder}/${name}-${width}-${value}.png`, fullPage: true });

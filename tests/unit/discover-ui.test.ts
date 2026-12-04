@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, categoryIcons, filtersToParams, hasAnyFilter, languageName, parseFilters, publicHref, reviewTone } from "../../src/lib/discover-ui";
-import { discoverCategories, discoverTypes, reviewStates } from "../../src/lib/discover-taxonomy";
+import { activeFilterCount, categoryIcons, clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, parseFilters, publicHref, reviewTone, saveKey } from "../../src/lib/discover-ui";
+import { discoverCategories, discoverSorts, discoverTypes, reviewStates } from "../../src/lib/discover-taxonomy";
 import { parseSearch } from "../../src/server/discover/public";
 
 describe("discover screen helpers", () => {
@@ -14,10 +14,52 @@ describe("discover screen helpers", () => {
   });
   it("builds a query string the server accepts, with the defaults left out", () => {
     expect(filtersToParams({ sort: "relevance" }).toString()).toBe("");
-    const full = filtersToParams({ q: "bible study", type: "community", category: "bible_study", language: "en", free: true, sort: "name" }, "MjQ");
+    const full = filtersToParams({ q: "bible study", type: "community", category: "bible_study", language: "en", free: true, sort: "price_asc" }, "MjQ");
     const parsed = parseSearch(full);
-    expect(parsed).toMatchObject({ q: "bible study", type: "community", category: "bible_study", language: "en", free: true, sort: "name", cursor: "MjQ" });
+    expect(parsed).toMatchObject({ q: "bible study", type: "community", category: "bible_study", language: "en", free: true, sort: "price_asc", cursor: "MjQ" });
     expect(parseSearch(filtersToParams({ free: false, sort: "newest" }))).toMatchObject({ free: false, sort: "newest" });
+  });
+  it("parses the price and newest sorts on the page and in the API, and keeps them in the URL", () => {
+    for (const sort of ["newest", "price_asc", "price_desc"] as const) {
+      expect(parseFilters({ sort })).toEqual({ sort });
+      expect(filtersToParams({ sort }).toString()).toBe(`sort=${sort}`);
+      expect(parseSearch(new URLSearchParams({ sort }))).toMatchObject({ sort });
+    }
+    expect(discoverSorts).toEqual(["relevance", "newest", "price_asc", "price_desc"]);
+    expect(() => parseSearch(new URLSearchParams({ sort: "price" }))).toThrow();
+    expect(() => parseSearch(new URLSearchParams({ sort: "PRICE_ASC" }))).toThrow();
+  });
+  it("opens old links: the retired name sort becomes relevance on the page and in the API, and every old filter still parses", () => {
+    expect(parseFilters({ sort: "name" })).toEqual({ sort: "relevance" });
+    expect(filtersToParams(parseFilters({ sort: "name" })).toString()).toBe("");
+    expect(parseSearch(new URLSearchParams({ sort: "name" }))).toMatchObject({ sort: "relevance" });
+    expect(() => parseSearch(new URLSearchParams({ sort: "constructor" }))).toThrow();
+    expect(parseFilters({ sort: "constructor" })).toEqual({ sort: "relevance" });
+    // A link from before the change, with every filter, gives the same search (the sort falls back to relevance).
+    const old = { q: "grace", type: "course", category: "prayer", language: "es", free: "0", sort: "name" };
+    expect(parseFilters(old)).toEqual({ q: "grace", type: "course", category: "prayer", language: "es", free: false, sort: "relevance" });
+    expect(parseSearch(new URLSearchParams(old))).toMatchObject({ q: "grace", type: "course", category: "prayer", language: "es", free: false, sort: "relevance" });
+    // The shelves' "See all" links (newest, free) still round-trip.
+    expect(parseFilters(Object.fromEntries(filtersToParams({ type: "course", sort: "newest" })))).toEqual({ type: "course", sort: "newest" });
+    expect(parseFilters(Object.fromEntries(filtersToParams({ free: true, sort: "relevance" })))).toEqual({ free: true, sort: "relevance" });
+  });
+  it("carries Saved in the page URL and the API, and refuses other values", () => {
+    expect(parseFilters({ saved: "1" })).toEqual({ saved: true, sort: "relevance" });
+    expect(parseFilters({ saved: "yes" })).toEqual({ sort: "relevance" });
+    expect(filtersToParams({ saved: true, sort: "price_desc" }).toString()).toBe("saved=1&sort=price_desc");
+    expect(parseSearch(new URLSearchParams({ saved: "1" }))).toMatchObject({ saved: true });
+    expect(parseSearch(new URLSearchParams())).not.toHaveProperty("saved");
+    expect(() => parseSearch(new URLSearchParams({ saved: "0" }))).toThrow();
+    expect(hasAnyFilter({ saved: true, sort: "relevance" })).toBe(true);
+    expect(clearFilters({ q: "grace", type: "course", category: "prayer", language: "es", free: true, saved: true, sort: "newest" })).toEqual({ q: "grace", type: "course", sort: "newest" });
+  });
+  it("shows the list price, Free, or nothing when the amount is unknown", () => {
+    expect(listingPrice({ free: true, priceCents: 0, currency: null }, "Free")).toBe("Free");
+    expect(listingPrice({ free: false, priceCents: 4900, currency: "EUR" }, "Free")).toBe("€49");
+    expect(listingPrice({ free: false, priceCents: 1250, currency: "USD" }, "Free")).toBe("$12.50");
+    expect(listingPrice({ free: false, priceCents: null, currency: null }, "Free")).toBeNull();
+    expect(listingPrice({ free: false }, "Free")).toBeNull();
+    expect(saveKey({ type: "course", id: "abc" })).toBe("course:abc");
   });
   it("round-trips every filter through the URL", () => {
     for (const type of discoverTypes) for (const category of discoverCategories) {
@@ -26,9 +68,9 @@ describe("discover screen helpers", () => {
     }
   });
   it("counts the filters behind the popover badge, not the search, type or sort", () => {
-    expect(activeFilterCount({ sort: "name", q: "a", type: "course" })).toBe(0);
+    expect(activeFilterCount({ sort: "newest", q: "a", type: "course" })).toBe(0);
     expect(activeFilterCount({ sort: "relevance", category: "youth", language: "en", free: true })).toBe(3);
-    expect(hasAnyFilter({ sort: "name" })).toBe(false);
+    expect(hasAnyFilter({ sort: "price_desc" })).toBe(false);
     expect(hasAnyFilter({ sort: "relevance", q: "a" })).toBe(true);
   });
   it("links each type to its public page", () => {
