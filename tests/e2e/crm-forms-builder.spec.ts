@@ -43,7 +43,7 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
 
   // List, empty. The templates show on top.
   await page.goto(`/workspaces/${tenant}/crm/forms`);
-  await expect(page.getByRole("heading", { name: "Forms", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Forms", exact: true })).toBeVisible();
   await expect(page.getByText("No forms yet")).toBeVisible();
   await expect(page.locator("[data-template-card]")).toHaveCount(3);
   await shoot(page, "list-empty");
