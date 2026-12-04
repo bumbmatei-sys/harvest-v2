@@ -1,8 +1,9 @@
-import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCents } from "@/lib/fundraising";
+import { formatCurrency } from "@/lib/money";
 import type { CampaignOverview } from "@/server/campaign-overview";
 
 /**
@@ -16,7 +17,7 @@ import type { CampaignOverview } from "@/server/campaign-overview";
 const digitsOf = (currency: string) => { try { return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } };
 
 export async function CampaignDashboard({ overview, connectHref, formHref }: { overview: CampaignOverview; connectHref: string; formHref: string | null }) {
-  const t = await getTranslations("CampaignDashboard"), tw = await getTranslations("CampaignWizard"), tb = await getTranslations("CampaignBoards.dashboard"), format = await getFormatter();
+  const t = await getTranslations("CampaignDashboard"), tw = await getTranslations("CampaignWizard"), tb = await getTranslations("CampaignBoards.dashboard");
   const config = overview.configuration;
   const staffed = config ? config.departments.filter((department) => department.leaders.length > 0).length : 0;
   const people = config ? config.departments.reduce((total, department) => total + department.leaders.length + department.members.length, 0) : 0;
@@ -40,7 +41,7 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
   const locale = await getLocale(), budget = overview.budget, funding = overview.funding;
   stats.push([t("budgetStat"), budget ? t("spentOf", { spent: formatCents(budget.spentCents, budget.currency, locale), planned: formatCents(budget.plannedCents, budget.currency, locale) }) : t("noBudget")]);
   if (funding) stats.push([t("fundingStat"), t("raisedOf", { raised: formatCents(funding.raisedCents, funding.currency, locale), goal: formatCents(funding.goalCents, funding.currency, locale) })]);
-  const amount = (minor: number | null) => minor === null || !config ? t("notSet") : format.number(minor / 10 ** digitsOf(config.budget.currency), { style: "currency", currency: config.budget.currency });
+  const amount = (minor: number | null) => minor === null || !config ? t("notSet") : formatCurrency(minor / 10 ** digitsOf(config.budget.currency), config.budget.currency, locale);
   const widest = config ? Math.max(1, ...config.departments.map((department) => department.leaders.length + department.members.length)) : 1;
   return <section aria-labelledby="campaign-dashboard-title" className="space-y-4">
     <h2 id="campaign-dashboard-title" className="text-base font-semibold">{t("title")}</h2>

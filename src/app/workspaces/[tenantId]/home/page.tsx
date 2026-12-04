@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { ArrowRight, CalendarDays, HandCoins, LayoutDashboard, ListChecks, UsersRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -9,6 +9,7 @@ import { AccessError } from "@/server/permissions";
 import { workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
+import { formatMinor } from "@/lib/money";
 import { AccessState } from "@/components/access-state";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeFigures, type HomeFigure } from "@/components/home/home-figures";
@@ -64,7 +65,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (home.contacts !== undefined) figures.push({ id: "contacts", label: t("contacts"), value: format.number(home.contacts, "integer"), note: t("contactsNote"), icon: UsersRound,
     trend: line(home.contactsTrend, "var(--accent-sage)") });
   if (home.giving) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }), trend: line(home.giving.trend, "var(--accent-blue)"),
-    value: format.number(Number(home.giving.totalCents) / 100, { style: "currency", currency: home.giving.currency, maximumFractionDigits: 0 }) });
+    value: formatMinor(Number(home.giving.totalCents), home.giving.currency, await getLocale(), { maximumFractionDigits: 0 }) });
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,

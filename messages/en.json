@@ -300,7 +300,23 @@
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
     "phoneBack": "Back",
-    "phoneActivity": "Activity"
+    "phoneActivity": "Activity",
+    "phoneAll": "All",
+    "phoneLibrary": "Library",
+    "phoneBible": "Bible",
+    "phoneYourLibrary": "Your library",
+    "phoneScripture": "Scripture",
+    "phoneGatherings": "Gatherings",
+    "phoneYours": "Yours",
+    "phoneLearning": "Learning",
+    "phoneNotes": "Notes",
+    "phoneResources": "Resources",
+    "phoneDownloads": "Downloads",
+    "phoneRead": "Read",
+    "phonePlans": "Plans",
+    "phoneBookmarks": "Bookmarks",
+    "phoneUpcoming": "Upcoming",
+    "phonePast": "Past"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -3665,8 +3681,12 @@
       "enrolled": "Enrolled",
       "available": "Not enrolled"
     },
-    "noMatches": "No courses here",
-    "free": "Free"
+    "noMatches": "No courses here"
+  },
+  "CardPrice": {
+    "free": "Free",
+    "oldPrice": "Original price",
+    "saleEnds": "Sale ends {date}"
   },
   "ForumCategories": {
     "list": "Forum categories",
@@ -10143,9 +10163,30 @@
     "sorts": {
       "relevance": "Relevance",
       "newest": "Newest",
-      "name": "Name"
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low"
     },
     "activeFilters": "Active filters",
+    "phone": {
+      "searchPlaceholder": "Search Discover",
+      "filterButton": "Filter discoveries",
+      "showSaved": "Show saved discoveries",
+      "showAll": "Show all discoveries",
+      "signInSaved": "Sign in to see saved discoveries",
+      "sheetTitle": "Find your next thing",
+      "showResults": "Show results",
+      "clear": "Clear",
+      "saved": "Saved",
+      "people": "Find your people",
+      "growth": "Made for your growth",
+      "typeLabel": {
+        "course": "Course",
+        "product": "Digital product"
+      },
+      "save": "Save {name}",
+      "signInToSave": "Sign in to save {name}",
+      "saveFailed": "Could not save. Try again."
+    },
     "removeFilter": "Remove filter {name}",
     "categories": {
       "discipleship": "Discipleship",
@@ -10185,6 +10226,7 @@
       "invite": "By invitation",
       "entitlement": "With a purchase"
     },
+    "members": "{count, plural, one {# member} other {# members}}",
     "updated": "Updated {date}",
     "quick": {
       "host": "Host",
@@ -11859,5 +11901,19 @@
     "open": "Open",
     "tasksBar": "{done} done, {open} open",
     "doneOpen": "{done} done · {open} open"
+  },
+  "FreeApp": {
+    "comingSoon": "Coming soon",
+    "comingSoonBody": {
+      "library": "Your courses, notes and downloads will live here.",
+      "bible": "Read Scripture and follow reading plans here.",
+      "events": "Gatherings you can join will appear here."
+    },
+    "account": "Your account",
+    "signIn": "Sign in",
+    "profile": "Your profile",
+    "communities": "Your communities",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Try again."
   }
 }

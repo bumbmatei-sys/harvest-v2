@@ -30,17 +30,18 @@ const routes = [
 ];
 let tenant: string, elsewhere: string;
 const admin = "feature-admin", member = "feature-member", coordinator = "feature-coordinator";
-const owner = "feature-owner", outsider = "feature-outsider", wrong = "feature-wrong", viewer = "feature-view";
+const owner = "feature-owner", outsider = "feature-outsider", wrong = "feature-wrong", viewer = "feature-view", rosterViewer = "feature-roster-view";
 beforeAll(async () => {
   fixture = await testDatabase({ migrationOwner: true });
-  await fixture.db.insert(users).values([owner, outsider, wrong, viewer, admin, member, coordinator].map((id) => ({ id, name: id, email: id + "@example.invalid" })));
+  await fixture.db.insert(users).values([owner, outsider, wrong, viewer, admin, member, coordinator, rosterViewer].map((id) => ({ id, name: id, email: id + "@example.invalid" })));
   tenant = (await createWorkspace(fixture.db, owner, "Example ministry", "church")).tenantId;
   elsewhere = (await createWorkspace(fixture.db, outsider, "Other ministry", "church")).tenantId;
-  for (const user of [wrong, viewer, coordinator]) await putMember(fixture.db, owner, tenant, user + "@example.invalid", "viewer");
+  for (const user of [wrong, viewer, coordinator, rosterViewer]) await putMember(fixture.db, owner, tenant, user + "@example.invalid", "viewer");
   await putMember(fixture.db, owner, tenant, admin + "@example.invalid", "admin");
   await putMember(fixture.db, owner, tenant, member + "@example.invalid", "member");
   await changeMemberAccess(fixture.db, owner, tenant, { userId: coordinator, role: "collaborator", grants: { volunteers: "manage" } });
   await changeMemberAccess(fixture.db, owner, tenant, { userId: wrong, role: "collaborator", grants: { office: "manage" } });
+  await changeMemberAccess(fixture.db, owner, tenant, { userId: rosterViewer, role: "collaborator", grants: { volunteers: "view" } });
   await changeMemberAccess(fixture.db, owner, tenant, { userId: viewer, role: "collaborator",
     grants: { crm: "view", campaigns: "view", communities: "view", newsletter: "view", social: "view" } });
 }, 60_000);
@@ -80,6 +81,30 @@ it("authorizes volunteer management only for owners, admins and explicit manager
   expect((await call(changeRoster, coordinator, { action: "assign", slotId: (await slot.json()).id, userId: member })).status).toBe(200);
   expect((await call(roster, member)).status).toBe(200);
   expect((await call(roster, wrong)).status).toBe(404);
+});
+
+it("gives a collaborator exactly the Volunteers level granted: manage manages, view only reads, none sees nothing", async () => {
+  const role = await (await call(changeRoster, coordinator, { action: "role", name: "Synthetic greeters" })).json();
+  const created = await call(changeRoster, coordinator, { action: "slot", title: "Synthetic welcome shift", roleId: role.id, needed: 2,
+    startsAt: "2026-11-28T12:00:00Z", endsAt: "2026-11-28T13:00:00Z", open: true });
+  expect(created.status).toBe(200);
+  const slotId = (await created.json()).id as string;
+  // Manage: the staff view, with the volunteer directory.
+  const managed = await (await call(roster, coordinator)).json();
+  expect(managed.slots.map((slot: { id: string }) => slot.id)).toContain(slotId);
+  expect(managed.volunteers).toBeDefined();
+  // View: the roles and shifts with their fill counts, no directory, and no change of any kind.
+  const view = await call(roster, rosterViewer);
+  expect(view.status).toBe(200);
+  const read = await view.json();
+  expect(read.roles.map((row: { id: string }) => row.id)).toContain(role.id);
+  expect(read.slots.find((slot: { id: string; filled: number }) => slot.id === slotId)).toMatchObject({ filled: 0 });
+  expect(read.volunteers).toBeUndefined();
+  for (const body of [{ action: "role", name: "Refused" }, { action: "signup", slotId }, { action: "availability", date: "2026-11-28", unavailable: true }]) {
+    expect((await call(changeRoster, rosterViewer, body)).status).toBe(404);
+  }
+  // None: collaborators without the area get the same "not found" as an outsider.
+  for (const actor of [wrong, viewer, outsider]) expect((await call(roster, actor)).status).toBe(404);
 });
 
 it("keeps admin finance reads and reserves payout-account writes for the owner", async () => {

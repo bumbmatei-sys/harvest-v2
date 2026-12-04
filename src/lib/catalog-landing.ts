@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { sanitizeDocContent, type DocContent } from "./docs";
+import { formatMinor } from "./money";
 
 // Product and course landing page ("Sales page"): limits, the owner input schema and pure helpers shared by the server, the editor and the tests.
 export const landingLimits = { subtitle: 160, included: 12, includedItem: 120, aboutHeading: 120, aboutBody: 1500, faq: 12, question: 160, answer: 1000,
   ctaQuote: 280, ctaLabel: 40, review: 1000, priceMin: 100, priceMax: 10_000_000, bodyBytes: 65_536 } as const;
-export const landingCurrencies = ["USD", "EUR", "GBP"] as const;
+export const landingCurrencies = ["USD", "EUR", "GBP", "RON"] as const;
 export type LandingCurrency = typeof landingCurrencies[number];
 /** "People have it" below this is shown as "Fewer than 5" (the shared small-group rule). */
 export const smallGroup = 5;
@@ -66,14 +67,28 @@ export type PublicLanding = {
   viewer: { signedIn: boolean; canReview: boolean; review: { rating: number; body: string; hidden: boolean } | null };
 };
 
-/** A price in the viewer's locale ("$29", "€12.50"). */
+/** A price in the viewer's locale ("$29", "€12.50", "49 lei"), whole amounts without decimals. */
 export function formatMoney(cents: number, currency: string, locale = "en") {
-  return new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
+  return formatMinor(cents, currency, locale, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2 });
 }
 /** Major units typed by the owner ("29", "12.50") to cents, or null when it is not a valid amount. */
 export function toCents(value: string): number | null {
   const trimmed = value.trim();
   if (!/^\d{1,6}(?:[.,]\d{1,2})?$/.test(trimmed)) return null;
   return Math.round(Number(trimmed.replace(",", ".")) * 100);
+}
+/** The last day of a running sale as cards write it: day first, then the short month, in the display time zone ("12 Dec", "12 dec." in ro). */
+export function saleEndDay(endsAt: string, locale = "en", timeZone = "UTC") {
+  const parts = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).formatToParts(new Date(endsAt));
+  return `${parts.find((part) => part.type === "day")?.value ?? ""} ${parts.find((part) => part.type === "month")?.value ?? ""}`.trim();
+}
+/**
+ * The price a landing page shows, for the page itself and for every catalogue and shelf card: the current amount (the sale amount while a sale runs),
+ * the struck-through original and the sale's last day, all in the item's currency. Null for a free item.
+ */
+export function displayPrice(price: LandingPrice | null | undefined, locale = "en", timeZone = "UTC") {
+  if (!price) return null;
+  return { price: formatMoney(price.cents, price.currency, locale), oldPrice: price.oldCents ? formatMoney(price.oldCents, price.currency, locale) : null,
+    saleEndsAt: price.oldCents && price.saleEndsAt ? price.saleEndsAt : null, saleEnds: price.oldCents && price.saleEndsAt ? saleEndDay(price.saleEndsAt, locale, timeZone) : null };
 }
 export const centsToInput = (cents: number | null | undefined) => (cents == null ? "" : (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2));

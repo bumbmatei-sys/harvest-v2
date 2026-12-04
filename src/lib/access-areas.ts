@@ -35,7 +35,7 @@ export const permissionArea = {
   "office:connect": "office", "office:mail": "office", "office:calendar": "office", "office:files": "office", "docs:read": "office", "docs:write": "office", "docs:manage": "office",
   "connect:publish": "connect", "followup:manage": "connect", "followup:work": "connect",
   "settings:write": "settings",
-  "volunteers:participate": "volunteers", "volunteers:manage": "volunteers",
+  "volunteers:read": "volunteers", "volunteers:participate": "volunteers", "volunteers:manage": "volunteers",
   "payments:finance": "owner_admin", "payments:manage": "owner_admin",
   // Giving: a collaborator with Giving can run campaign settings; supporter details, pledges and gifts are owner/admin only (a separate decision).
   "fundraising:read": "giving", "fundraising:manage": "giving", "fundraising:publish": "giving",
@@ -75,8 +75,9 @@ export function collaboratorCan(grants: AccessGrants, permission: Permission, le
   if (!area || area === "owner_admin") return false;
   const level = grants[area];
   if (level === "manage") return legacy("admin", permission);
-  // `view` is the original viewer rule: the read capabilities of CRM, campaigns, the communities list and docs. The other modules have no read-only tier yet.
-  if (level === "view") return permission === "contacts:read" || legacy("viewer", permission);
+  // `view` is the original viewer rule: the read capabilities of CRM, campaigns, the communities list and docs, plus the volunteer roster (4 Dec).
+  // The other modules have no read-only tier yet.
+  if (level === "view") return permission === "contacts:read" || permission === "volunteers:read" || legacy("viewer", permission);
   return false;
 }
 

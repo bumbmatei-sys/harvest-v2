@@ -21,5 +21,4 @@ export function PhoneDock({ nav }: { nav: PhoneNavigation }) {
     <div className="pointer-events-auto"><PhoneTabBar tabs={nav.tabs} /></div>
   </div>;
 }
-/** Space the content keeps free at the bottom on phones so its last row is not hidden behind the dock (pills row 52px + tabs 64px + gaps). */
-export const phoneDockPadding = "max-lg:pb-[calc(9.5rem+env(safe-area-inset-bottom))]";
+export { phoneDockPadding } from "./dock-padding";
