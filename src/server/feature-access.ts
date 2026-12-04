@@ -18,6 +18,7 @@ export function featureAccessFor(permission: Permission): { key: Feature; level:
     case "communities":
     case "newsletter":
     case "social":
+    case "volunteers":
       // The level a view grant answers, not the viewer role: viewers no longer read CRM people, but a CRM view grant does.
       return { key, level: can(roleToken("collaborator", { [key]: "view" }), permission) ? "view" : "manage" };
     default:

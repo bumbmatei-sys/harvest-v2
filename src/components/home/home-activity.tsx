@@ -12,9 +12,10 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { dayKey } from "@/lib/event-view";
+import { formatMinor } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
@@ -36,7 +37,7 @@ const icons: Record<ActivityKind, LucideIcon> = {
  */
 export function HomeActivity({ tenantId, initial }: { tenantId: string; initial: ActivityPage }) {
   const t = useTranslations("MinistryHome.activity");
-  const format = useFormatter();
+  const format = useFormatter(), locale = useLocale();
   const request = useRequest();
   const [rows, setRows] = useState(initial.rows);
   const [next, setNext] = useState(initial.next);
@@ -66,7 +67,7 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
     const subject = row.subject.trim() || t("untitled");
     if (row.kind === "member_joined") return row.person ? t("joinedNamed", { person: row.person, community: subject }) : t("joined", { community: subject });
     if (row.kind === "gift_recorded" && row.amount) {
-      return t("gift", { amount: format.number(Number(row.amount.cents) / 100, { style: "currency", currency: row.amount.currency }), fund: subject });
+      return t("gift", { amount: formatMinor(Number(row.amount.cents), row.amount.currency, locale), fund: subject });
     }
     return subject;
   };
