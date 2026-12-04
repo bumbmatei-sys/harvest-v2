@@ -143,6 +143,8 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     for (const [name, path, ready] of [["home-m3b", "/home", "[data-home-recent]"], ["activity", "/home/activity", "[data-home-activity]"]] as const) {
       await phone.goto(`${root}${path}`);
       await expect(phone.locator(ready)).toBeVisible();
+      // The tile picture shows once the signed image has loaded (the initials stand in until then).
+      if (name === "home-m3b") await expect(phone.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
       await scheme(phone, mode);
       await phone.screenshot({ path: `${dir}/${name}-398x2-${mode}.png` });
     }
