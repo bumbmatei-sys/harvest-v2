@@ -14,7 +14,7 @@ export default async function AppearancePage({ params }: { params: Promise<{ ten
   if (!workspace) return <AccessState />;
   // The Settings pop-up's Appearance section is the main entry (founder request 3 Dec 2026); this page wraps the same panel for direct links.
   return <div className="space-y-6">
-    <div><h1 className="text-[28px] font-semibold tracking-tight">{t("appearance")}</h1><p className="mt-2 text-sm text-muted-foreground">{t("makeThisWorkspaceFeelLikeYours")}</p></div>
+    <div><h1 className="text-page-title font-semibold tracking-tight">{t("appearance")}</h1><p className="mt-2 text-sm text-muted-foreground">{t("makeThisWorkspaceFeelLikeYours")}</p></div>
     <AppearancePanel tenantId={tenantId} brandTheme={workspace.brandTheme} role={workspace.role} />
   </div>;
 }

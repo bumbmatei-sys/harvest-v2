@@ -15,7 +15,7 @@ export function StaffPageFrame({ title, skip, role, openBadge, openMarker, child
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className="space-y-6 px-4 py-6 outline-none lg:px-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{title}</h1>
       {children}
     </main>
   </div>;

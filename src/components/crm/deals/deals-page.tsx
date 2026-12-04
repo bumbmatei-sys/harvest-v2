@@ -48,7 +48,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
-        <h1 className="flex flex-wrap items-center gap-2.5 text-[28px] font-semibold tracking-tight">{t("pipelines")}
+        <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
           {pipeline && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge>}</h1>
         {pipeline ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {result.pipelines.length > 1 ? <DropdownMenu modal={false}>

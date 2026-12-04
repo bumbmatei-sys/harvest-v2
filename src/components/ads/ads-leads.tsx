@@ -84,7 +84,7 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
 
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
     <div className="min-w-0"><Button asChild variant="ghost" size="sm" className="-ms-2 mb-1"><Link href={base}><ArrowLeft aria-hidden="true" />{l("title")}</Link></Button>
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       {accounts.length > 1 && <NativeSelect value={account?.id ?? ""} onChange={(event) => { select(event.target.value); setLoaded(false); }} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={l("account.label")}>
         {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect>}

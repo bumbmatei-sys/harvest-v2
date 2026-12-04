@@ -264,6 +264,8 @@
     "phoneHome": "Home",
     "phonePublish": "Publish",
     "phoneStore": "Store",
+    "phoneSocial": "Social",
+    "phoneSelling": "Selling",
     "createTask": "Task",
     "createDocument": "Document",
     "createUpload": "Upload file",
@@ -291,7 +293,11 @@
     "phoneSections": "Sections",
     "phonePages": "Pages",
     "phoneCreate": "Create",
-    "phoneTabSections": "{tab} sections"
+    "phoneTabSections": "{tab} sections",
+    "phoneSearch": "Search Harvest",
+    "phoneSearchPlaceholder": "Search pages",
+    "phoneSearchNoMatch": "No pages match",
+    "phoneBack": "Back"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1026,6 +1032,11 @@
     "showingRange": "Showing {first}–{last} of {total}",
     "noRecordsOnThisPage": "No records on this page",
     "privacyNote": "People are private to this ministry. Adding someone or linking an organization never grants marketing consent and never merges records.",
+    "moreListActions": "More actions",
+    "phoneAll": "All",
+    "phoneSearchPlaceholder": "{type, select, organization {Search organizations} other {Search people}}",
+    "phoneViews": "Views",
+    "phoneCount": "{type, select, organization {{count, plural, one {# organization} other {# organizations}}} other {{count, plural, one {# person} other {# people}}}}",
     "companiesPrivacyNote": "Organizations are private to this ministry. A matching name is only a suggestion; Harvest never merges records automatically.",
     "viewPeopleAtCompany": "{count, plural, one {View # person} other {View # people}} at {company}",
     "allPeople": "All people",
@@ -1568,6 +1579,7 @@
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "tasksDescription": "Follow-ups for you and your team, linked to people, organizations and deals.",
+    "phoneCount": "{count, plural, one {# task} other {# tasks}}",
     "addTask": "Add task",
     "add": "Add",
     "newTask": "New task",
@@ -1633,6 +1645,14 @@
       "all": "All"
     },
     "filterDue": "Filter by due date",
+    "phoneChips": "Show tasks",
+    "phoneFilters": "Filters",
+    "phoneChip": {
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "all": "All",
+      "done": "Completed"
+    },
     "dueFilters": {
       "any": "Any due date",
       "overdue": "Overdue",
@@ -8924,6 +8944,9 @@
   },
   "Catalog": {
     "coursesTitle": "Courses",
+    "phoneCaption": "{kind} · {visibility}",
+    "phoneCountProducts": "{count, plural, one {# product} other {# products}}",
+    "phoneCountCourses": "{count, plural, one {# course} other {# courses}}",
     "productsTitle": "Products",
     "newProduct": "New product",
     "newCourse": "New course",

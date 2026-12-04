@@ -54,7 +54,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   }
   const addButton = testConnect && data.state === "ready" && <Button type="button" size="responsive" onClick={() => { setPlatform(postable.find((value) => !taken.has(value)) ?? "instagram"); setAddOpen(true); }}><Plus aria-hidden="true" />{t("addTest")}</Button>;
   const header = embedded ? (addButton ? <div className="flex justify-end">{addButton}</div> : null)
-    : <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p></div>{addButton}</div>;
+    : <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p></div>{addButton}</div>;
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true">{header}<Skeleton className="h-40 w-full" /></div>;
   if (data.state === "unavailable") return <div className="space-y-4">{header}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("notAvailableBody")} solid /></div>;
   if (data.state === "error") return <div className="space-y-4">{header}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;

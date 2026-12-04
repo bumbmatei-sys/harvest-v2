@@ -68,7 +68,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
 
   return <div className="min-w-0 space-y-8" data-campaigns-list>
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("heading")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

@@ -52,7 +52,7 @@ export function AnalyticsCampaignView({ tenantId, data }: { tenantId: string; da
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <Link href={`${base}/analytics`} className="mb-1.5 flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:underline lg:min-h-0"><ArrowLeft className="size-3.5" aria-hidden="true" />{t("back")}</Link>
-        <h1 className="flex flex-wrap items-center gap-2.5 text-[28px] font-semibold tracking-tight">{data.campaign.name}
+        <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{data.campaign.name}
           <StatusBadge tone={tone(data.campaign.state)} label={campaignT(`status.${data.campaign.state as "sent"}`)} /></h1>
       </div>
       <Button asChild variant="outline" size="responsive"><Link href={`${base}/campaigns/${data.campaign.id}`}><MailPlus aria-hidden="true" />{t("openCampaign")}</Link></Button>

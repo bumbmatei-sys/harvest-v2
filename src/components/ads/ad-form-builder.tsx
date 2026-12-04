@@ -74,7 +74,7 @@ export function AdFormBuilder({ tenantId, formId }: { tenantId: string; formId: 
   return <div className="flex min-w-0 flex-col gap-6" data-testid="ads-form-builder" data-ads-builder-ready="true">
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0"><Button asChild variant="ghost" size="sm" className="-ms-2 mb-1"><Link href={`${base}`}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
-        <div className="flex flex-wrap items-center gap-3"><h1 className="text-[28px] font-semibold tracking-tight">{form.title || t("untitled")}</h1>
+        <div className="flex flex-wrap items-center gap-3"><h1 className="text-page-title font-semibold tracking-tight">{form.title || t("untitled")}</h1>
           <StatusBadge tone={published || loaded.publications.length ? "success" : "pending"} dot label={published || loaded.publications.length ? t("state.published") : t("state.draft")} /></div></div>
     </header>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

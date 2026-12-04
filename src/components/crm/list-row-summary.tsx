@@ -18,6 +18,6 @@ export function RowSummary({ data, indent }: { data: RowSummaryData; indent: str
   return <div data-row-summary className={`flex flex-wrap items-center gap-x-3 gap-y-0 pb-1 @xl:hidden ${indent}`}>
     {data.status && <StatusBadge tone={data.status.tone} label={data.status.text} dot />}
     {data.links?.map((link) => { const Icon = icons[link.kind]; return <a key={`${link.kind}:${link.href}`} href={link.href} aria-label={link.label} target={link.external ? "_blank" : undefined} rel={link.external ? "noreferrer" : undefined}
-      className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline"><Icon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{link.text}</span></a>; })}
+      className="relative z-10 inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline"><Icon className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{link.text}</span></a>; })}
   </div>;
 }

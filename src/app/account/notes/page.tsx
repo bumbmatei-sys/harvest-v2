@@ -21,7 +21,7 @@ export default async function MyNotes() {
   const notes = await listMyNotes(getDb(), session.user.id);
   return <PublicFrame personal notice={false}>
     <div className="space-y-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {notes.length === 0 ? <EmptyState icon={NotebookPen} title={t("empty")} description={t("emptyDescription")} />
         : <ul aria-label={t("title")} className="grid gap-4 lg:grid-cols-2">{notes.map((note) => <li key={`${note.lessonId}`} data-my-note>
           <Card className="h-full gap-4"><CardHeader className="space-y-1">

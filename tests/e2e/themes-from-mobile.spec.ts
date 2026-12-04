@@ -94,7 +94,7 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   for (const [brand, mode, width] of shots) {
     await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
     await look(page, brand, mode);
-    await expect(page.getByText("Synthetic Ada Rivers", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Synthetic Ada Rivers", { exact: true }).filter({ visible: true }).first()).toBeVisible();
     await expect(page.locator("body")).toHaveCSS("background-color", rgb(themeRegistry[brand][mode]["--surface"]));
     await axe(page, `people ${brand} ${mode} ${width}`);
     await page.screenshot({ path: `${evidence}/people-${brand}-${mode}-${width}.png`, fullPage: true, animations: "disabled" });

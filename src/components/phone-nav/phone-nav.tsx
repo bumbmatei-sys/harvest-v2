@@ -5,6 +5,8 @@ import { PhonePagePills } from "./page-pills";
 import { PhoneTabBar } from "./tab-bar";
 
 export { PhoneSectionPills } from "./section-pills";
+export { PhoneSearch } from "./search";
+export { PhoneBackButton, PhonePageTitle } from "./page-title";
 /**
  * Harvest Mobile phone dock (M1): the open section's page pills with the + button, above the bottom tabs. Phones only (hidden from lg); it
  * floats over the content, which reserves its height. Layout from the founder's prototype; parts from the approved kit items (M0 list rows 1 to 6).
