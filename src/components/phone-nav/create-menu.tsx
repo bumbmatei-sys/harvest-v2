@@ -18,16 +18,22 @@ const toneClass: Record<PhoneCreateTone, string> = { 0: "text-accent-sage", 1: "
  * The + button and its bottom sheet: everything this viewer can create, from any tab, grouped like the founder's prototype (the current tab's
  * group first). The search field filters by group and label; each pill opens the existing create page or the list page's own create dialog.
  */
-export function PhoneCreateMenu({ groups }: { groups: PhoneCreateGroup[] }) {
+export function PhoneCreateMenu({ groups, trigger, side = "bottom" }: {
+  groups: PhoneCreateGroup[];
+  /** The control that opens the menu (default: the phone dock's round + button). The desktop sidebar passes its Create button. */
+  trigger?: React.ReactElement;
+  /** Bottom sheet on phones; the desktop sidebar opens the same menu from the left, beside the sidebar. */
+  side?: "bottom" | "left";
+}) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState("");
   const id = useId();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
   if (!groups.length) return null;
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (!value) setQuery(""); }}>
-    <SheetTrigger asChild><PhoneCreateButton label={t("phoneCreate")} /></SheetTrigger>
+    <SheetTrigger asChild>{trigger ?? <PhoneCreateButton label={t("phoneCreate")} />}</SheetTrigger>
     {/* Focus lands on the sheet, not the search field, so the phone keyboard does not cover the list when it opens. */}
-    <SheetContent side="bottom" aria-describedby={undefined} data-phone-create-menu onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+    <SheetContent side={side} aria-describedby={undefined} data-phone-create-menu className={side === "left" ? "overflow-y-auto" : undefined} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       <SheetHeader className="pb-0"><SheetTitle>{t("phoneCreate")}</SheetTitle></SheetHeader>
       {/* tables12's search InputGroup (as in the fundraising list), 44px on phones. */}
       <div className="px-4">

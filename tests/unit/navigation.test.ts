@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Building } from "lucide-react";
-import { contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
+import { contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
 import { audiences } from "../../src/lib/audience";
 import before from "./fixtures/navigation-before-modes.json";
 
@@ -137,13 +137,18 @@ describe("three-mode registry (slice 1)", () => {
     expect(ids("operations", { role: "viewer" })).not.toContain("imports");
     expect(ids("operations", { role: "viewer" })).not.toContain("followUp");
     expect(ids("public")).toEqual([]);
-    expect(ids("public", { features: ["communities"] })).toEqual(["communities"]);
-    expect(ids("public", { features: ["communities"], role: undefined })).toEqual([]);
+    // Communities is a desktop top row (resolveSidebarTop); the phone drawer (keepTop) keeps it in its Public group.
+    expect(ids("public", { features: ["communities"] })).toEqual([]);
+    expect(ids("public", { features: ["communities"], keepTop: true })).toEqual(["communities"]);
+    expect(ids("public", { features: ["communities"], role: undefined, keepTop: true })).toEqual([]);
     expect(ids("assistant")).toEqual([]);
   });
   it("reports an empty mode as unavailable", () => {
     expect(modeAvailability({ role: "owner" })).toEqual({ operations: true, public: false, assistant: false });
-    expect(modeAvailability({ role: "owner", features: ["communities"] })).toEqual({ operations: true, public: true, assistant: false });
+    // The desktop top rows show in every mode, so Communities alone makes no mode available there; the phone drawer keeps it in Public.
+    expect(modeAvailability({ role: "owner", features: ["communities"] })).toEqual({ operations: true, public: false, assistant: false });
+    expect(modeAvailability({ role: "owner", features: ["communities"], keepTop: true })).toEqual({ operations: true, public: true, assistant: false });
+    expect(modeAvailability({ role: "owner", features: ["communities", "catalog"] })).toEqual({ operations: true, public: true, assistant: false });
     expect(modeAvailability({ role: "owner" }, [{ ...navEntries[0], mode: "assistant", status: "live" }])).toEqual({ operations: false, public: false, assistant: true });
     expect(modeAvailability({ role: "owner" }, [{ ...navEntries[0], status: "planned" }]).operations).toBe(false);
   });
@@ -273,7 +278,8 @@ describe("approved sidebar structure (20 Nov)", () => {
   it("keeps unbuilt groups out of the sidebar", () => {
     const owner = { tenantId, role: "owner", features: ["communities" as const, "events" as const, "social" as const] };
     expect(resolveModeNavigation({ ...owner, pathname: root, mode: "operations" }).groups.map((group) => group.id)).toEqual(["office", "crm", "connect", "workspace"]);
-    expect(resolveModeNavigation({ ...owner, pathname: root, mode: "public" }).groups.map((group) => group.id)).toEqual(["publishing", "community"]);
+    expect(resolveModeNavigation({ ...owner, pathname: root, mode: "public" }).groups.map((group) => group.id)).toEqual(["publishing"]);
+    expect(resolveModeNavigation({ ...owner, pathname: root, mode: "public", keepTop: true }).groups.map((group) => group.id)).toEqual(["publishing", "community"]);
   });
   it("moves Files into Office in the per-mode sidebar and keeps it in Ministry in the single sidebar", () => {
     const owner = { tenantId, role: "owner", pathname: root };
@@ -282,8 +288,25 @@ describe("approved sidebar structure (20 Nov)", () => {
     // Tasks moved to Office (24 Nov) in the per-mode sidebar and keeps its CRM slot in the single sidebar.
     expect(resolveNavigation(owner).find((group) => group.id === "crm")?.items.map((item) => item.id)).toContain("tasks");
   });
-  it("shows Discover as the pinned first row of Public only when the server reports it open and the role can manage listings", () => {
-    const groups = (role: string, features: readonly ("discover")[]) => resolveModeNavigation({ tenantId, role, pathname: root, mode: "public", features }).groups;
+  it("leads the desktop sidebar with Home, Discover and Communities in every mode, each under its own access rules (founder, 4 Dec 2026)", () => {
+    const top = (role: string | undefined, features: readonly ("discover" | "communities")[] = ["discover", "communities"], pathname = root) => resolveSidebarTop({ tenantId, role, pathname, features });
+    expect(top("owner")).toMatchObject({ id: "top", pinned: true });
+    expect(top("owner")!.items.map((item) => [item.id, item.label, item.href])).toEqual([
+      ["homeOverview", "phoneHome", `${root}/home`], ["discover", "discover", `${root}/discover/manage`], ["communities", "communities", `${root}/communities`]]);
+    expect(top("admin")!.items.map((item) => item.id)).toEqual(["homeOverview", "discover", "communities"]);
+    // Discover needs listing rights; Communities needs its feature switch; every member has Home.
+    for (const role of ["member", "viewer"]) expect(top(role)!.items.map((item) => item.id)).toEqual(["homeOverview", "communities"]);
+    expect(top("owner", [])!.items.map((item) => item.id)).toEqual(["homeOverview"]);
+    expect(top("owner", ["discover", "communities"], `${root}/home`)!.items.find((item) => item.id === "homeOverview")?.active).toBe(true);
+    expect(top("owner", ["discover", "communities"], `${root}/communities/x/edit`)!.items.find((item) => item.id === "communities")?.active).toBe(true);
+    // No mode's own groups repeat a top row on the desktop.
+    for (const mode of navModes) {
+      const shown = resolveModeNavigation({ tenantId, role: "owner", pathname: root, mode, features: ["discover", "communities"] }).groups.flatMap((group) => group.items.map((item) => item.id));
+      for (const id of ["homeOverview", "discover", "communities"]) expect(shown, `${mode} ${id}`).not.toContain(id);
+    }
+  });
+  it("shows Discover as the pinned first row of Public in the phone drawer only when the server reports it open and the role can manage listings", () => {
+    const groups = (role: string, features: readonly ("discover")[]) => resolveModeNavigation({ tenantId, role, pathname: root, mode: "public", features, keepTop: true }).groups;
     expect(groups("owner", ["discover"])[0]).toMatchObject({ id: "discover", pinned: true });
     expect(groups("owner", ["discover"])[0].items.map((item) => item.id)).toEqual(["discover"]);
     expect(groups("admin", ["discover"])[0].items.map((item) => item.id)).toEqual(["discover"]);

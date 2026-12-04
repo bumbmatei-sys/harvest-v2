@@ -178,7 +178,8 @@ async function shellMatrix(page: Page) {
     // The shell can render before the streamed People page replaces its loading skeleton.
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await expect(logo).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeVisible();
+    // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
+    await expect(sidebar.getByRole("button", { name: "People", exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
     if (brand === "terracotta" && mode === "dark") {
@@ -190,12 +191,14 @@ async function shellMatrix(page: Page) {
     await page.mouse.move(1000, 0, { steps: 5 });
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
     await capture(page, `shell-collapsed-${brand}-${mode}`);
-    // Closed groups must still expose their icon links in the collapsed rail.
+    // A closed section still opens its pages from the collapsed rail's flyout.
     await trigger.click();
     await sidebar.getByRole("button", { name: "People", exact: true }).click();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeHidden();
     await page.keyboard.press("Control+b");
-    await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeVisible();
+    await sidebar.getByRole("button", { name: "People", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "People", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Control+b");
     await sidebar.getByRole("button", { name: "People", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });

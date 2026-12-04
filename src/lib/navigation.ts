@@ -27,7 +27,7 @@ export type LegacyNavGroupId = "crm" | "workspace" | "settings";
  * `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up.
  * `home` is phone-only: the Home tab's Overview section (Harvest Mobile M3); no desktop sidebar shows it.
  */
-export type NavGroupId = LegacyNavGroupId | "home" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
+export type NavGroupId = LegacyNavGroupId | "top" | "home" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
 export type NavEntry = {
   id: string;
   /** Group inside the entry's mode (per-mode sidebar). */
@@ -67,6 +67,8 @@ export type NavEntry = {
   phoneLabel?: NavLabelKey;
   /** Harvest Mobile: the page pill order inside its phone section (the prototype's order); entries without one follow, in registry order. */
   phoneRank?: number;
+  /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
+  sidebarLabel?: NavLabelKey;
 };
 export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
@@ -174,7 +176,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "ministrySettings", area: "settings", group: "settings", mode: "operations", label: "ministrySettings", icon: Settings, path: "/settings", match: (p) => p.endsWith("/settings") },
   // Phone Home > Overview (Harvest Mobile M3), last so the sidebar ranks above keep their indexes: the ministry home. Phone only (no sidebar group).
   // Every member opens it; each block on it checks its own module's read permission and switch, like the module's own pages.
-  { id: "homeOverview", group: "home", mode: "operations", label: "phoneDashboard", icon: LayoutDashboard, path: "/home", match: (p) => /^\/workspaces\/[^/]+\/home\/?$/.test(p) },
+  { id: "homeOverview", group: "home", mode: "operations", label: "phoneDashboard", sidebarLabel: "phoneHome", icon: LayoutDashboard, path: "/home", match: (p) => /^\/workspaces\/[^/]+\/home\/?$/.test(p) },
   // Home > Overview > Activity (M3b): the ministry activity feed, phone only like the Dashboard; each kind in it checks its own module's permission.
   { id: "homeActivity", group: "home", mode: "operations", label: "phoneActivity", icon: Activity, path: "/home/activity", match: under("/home/activity") },
 ];
@@ -214,18 +216,33 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 }
 
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
-export function modeAvailability({ role, audience, features = [] }: Omit<Viewer, "tenantId">, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
-  // The phone-only Home overview has no sidebar row, so it never makes a desktop mode available on its own.
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && visibleTo(entry, role, audience, features));
+export function modeAvailability({ role, audience, features = [], keepTop = false }: Omit<Viewer, "tenantId"> & { keepTop?: boolean }, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
+  // The Home overview and, on the desktop, the other top rows (resolveSidebarTop) show in every mode, so they never make a mode available on their own.
+  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
-/** Per-mode sidebar: the groups of `mode` (default: the mode derived from the path, then `choice`). AppShell does not render it yet. */
-export function resolveModeNavigation({ tenantId, role, audience, pathname, features = [], mode, choice }: Viewer & { pathname: string; mode?: NavMode; choice?: NavMode | null }, entries: readonly NavEntry[] = navEntries): ModeResolution & { groups: NavGroup[] } {
+/**
+ * The desktop sidebar's top rows, under the Create button and above the work sections, in every mode (founder decision, 4 Dec 2026): Home,
+ * Discover, Communities. Each keeps its own permission, feature and audience rules; the per-mode groups leave them out.
+ */
+export const sidebarTopEntryIds: readonly string[] = ["homeOverview", "discover", "communities"];
+/** The top rows for one viewer as a pinned group (no header), or null when none is visible. Presentation only: routes enforce their own access. */
+export function resolveSidebarTop({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup | null {
+  const items = sidebarTopEntryIds.flatMap((id) => entries.filter((entry) => entry.id === id && visibleTo(entry, role, audience, features)))
+    .map((entry) => ({ ...toItem(entry, { tenantId, audience, pathname }), ...(entry.sidebarLabel ? { label: entry.sidebarLabel } : {}) }));
+  return items.length ? { id: "top", label: "phoneHome", pinned: true, items } : null;
+}
+
+/**
+ * Per-mode sidebar: the groups of `mode` (default: the mode derived from the path, then `choice`), without the top rows (resolveSidebarTop) unless
+ * `keepTop` (the phone drawer, which has no top rows, keeps Discover and Communities in their own groups).
+ */
+export function resolveModeNavigation({ tenantId, role, audience, pathname, features = [], mode, choice, keepTop = false }: Viewer & { pathname: string; mode?: NavMode; choice?: NavMode | null; keepTop?: boolean }, entries: readonly NavEntry[] = navEntries): ModeResolution & { groups: NavGroup[] } {
   const resolved: ModeResolution = mode ? { mode, neutral: false } : resolveMode({ pathname, choice }, entries);
   const groups = groupsByMode[resolved.mode].map((group) => ({
     ...group,
-    items: entries.filter((entry) => !entry.phoneOnly && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
+    items: entries.filter((entry) => !entry.phoneOnly && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
   return { ...resolved, groups };
 }

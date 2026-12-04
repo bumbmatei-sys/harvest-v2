@@ -96,7 +96,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   // ---- The sidebar link and the other views ---------------------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(calendar);
-  if (!off) await expect(page.locator('[data-sidebar="menu-button"][href$="/calendar"]')).toBeVisible();
+  if (!off) await expect(page.locator('[data-sidebar="menu-sub-button"][href$="/calendar"]')).toBeVisible();
   await page.getByTestId("view-week").click();
   await expect(page).toHaveURL(/view=week/);
   await expect(page.locator("[data-slot='week-view']")).toBeVisible();
