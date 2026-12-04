@@ -23,6 +23,12 @@ import { useAnalytics } from "@/components/social/analytics/use-analytics";
 import { deltaOf, hasNoData, parseScope, presetRange, scopeValue, todayIn, daysInRange, type PostRow, type Scope, type SeriesMetric } from "@/lib/social/analytics-view";
 import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PlatformLogo } from "@/components/social/platform-logo";
+import { PhonePostLists } from "@/components/social/phone/phone-post-lists";
+import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
+import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 function LoadingState() {
   return <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-loading">
@@ -47,7 +53,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   const [timezone] = useState(() => browserTimeZone()), [today] = useState(() => todayIn(timezone));
   const [range, setRange] = useState(() => presetRange(28, today)), [scope, setScope] = useState<Scope>({ kind: "all" });
   const [metric, setMetric] = useState<SeriesMetric>("engagement"), [opened, setOpened] = useState<PostRow | null>(null);
-  const data = useAnalytics(tenantId, range, timezone, scope);
+  const data = useAnalytics(tenantId, range, timezone, scope), mobile = useIsMobile(), phoneText = useTranslations("SocialPhone.analytics");
   const entrance = useEntrance(data.status === "ready");
   const report = data.report, accountsHref = `/workspaces/${tenantId}/social/accounts`;
   const busy = data.status === "loading" || data.reloading;
@@ -73,6 +79,23 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
     </div>
   </header>;
 
+  // Phones (below 1024px, Harvest Mobile M7, the founder's prototype): no visible title (the page pill names the page), the scope chips and the range button.
+  const phoneHeader = <header className="flex flex-col gap-2">
+    <h1 className="sr-only">{t("title")}</h1>
+    <div className="-my-1.5 flex items-center gap-2">
+      <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
+        {data.accounts.length > 1 ? <ToggleGroup type="single" spacing={1} value={scopeValue(scope)} onValueChange={(value) => { if (value) setScope(parseScope(value)); }} aria-label={t("scope.label")} className="w-max" data-testid="scope-chips">
+          <ToggleGroupItem value="all" className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background">{phoneText("all")}</span></ToggleGroupItem>
+          {platforms.length > 1 && platforms.map((platform) => <ToggleGroupItem key={platform} value={`platform:${platform}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={platform} className="size-3.5" />{platformLabels[platform]}</span></ToggleGroupItem>)}
+          {data.accounts.map((account) => <ToggleGroupItem key={account.id} value={`account:${account.id}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent" aria-label={t("scope.account", { name: account.displayName, platform: platformLabels[account.platform] })}><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={account.platform} className="size-3.5" />{account.displayName}</span></ToggleGroupItem>)}
+        </ToggleGroup> : null}
+      </div>
+      <div className="shrink-0"><RangePicker compact range={range} today={today} onChange={setRange} /></div>
+    </div>
+  </header>;
+  const phoneStat = (key: SeriesMetric, reading: NonNullable<typeof report>["summary"]["published"], previous: NonNullable<typeof report>["summary"]["published"] | undefined, color: string, signed = false): PhoneStat =>
+    ({ key, label: labelOf(key), reading, delta: deltaOf(reading, previous), points: data.series[key] ?? [], signed, color });
+
   let body: React.ReactNode;
   if (data.status === "loading") body = <LoadingState />;
   else if (data.status === "unavailable") body = <EmptyState icon={ChartNoAxesCombined} title={t("states.unavailableTitle")} description={t("states.unavailable")} solid />;
@@ -81,9 +104,13 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={accountsHref}>{t("states.connect")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-content">
-    <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>
+    {!mobile && <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>}
     <PartialBanners accounts={report.accounts} truncated={report.truncated} accountsHref={accountsHref} />
-    {hasNoData(report) ? <EmptyState icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : <>
+    {hasNoData(report) ? <EmptyState icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
+      <PhoneStatPair format={format} periodLabel={period} stats={[phoneStat("followerChange", report.summary.followerChange, data.previous?.followerChange, "var(--chart-2)", true), phoneStat(exposure, report.summary.exposure.reading, data.previous?.[exposure], "var(--chart-1)")]} />
+      <PhoneViewsChart title={phoneText("perDay", { metric: labelOf(exposure) })} points={data.series[exposure] ?? []} timezone={report.range.timezone} />
+      <PhonePostLists top={report.topPosts} bottom={report.bottomPosts} timezone={report.range.timezone} onOpen={setOpened} />
+    </> : <>
       <section aria-label={t("cards.group")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:gap-6">
         {stat("published", report.summary.published, data.previous?.published, 0)}
         {stat(exposure, report.summary.exposure.reading, data.previous?.[exposure], 1)}
@@ -100,7 +127,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   </div>;
 
   return <div className="flex flex-col gap-6" data-testid="analytics-page" data-entrance={entrance.phase} data-ready={data.status === "ready" && !data.reloading ? "true" : undefined} aria-busy={busy || undefined}>
-    {header}
+    {mobile ? phoneHeader : header}
     <div className={busy && data.status !== "loading" ? "opacity-60 transition-opacity" : undefined}>{body}</div>
     <PostSheet tenantId={tenantId} post={opened} range={range} timezone={timezone} onClose={() => setOpened(null)} />
   </div>;

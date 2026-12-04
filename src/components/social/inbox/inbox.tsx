@@ -15,6 +15,9 @@ import { InboxFilters, type SidebarView } from "@/components/social/inbox/inbox-
 import { InboxList, type ListView } from "@/components/social/inbox/inbox-list";
 import { InboxSettings } from "@/components/social/inbox/inbox-settings";
 import { InboxThread } from "@/components/social/inbox/inbox-thread";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PhoneInboxList, PhoneNoteSearch } from "@/components/social/phone/phone-inbox-list";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 
@@ -33,6 +36,7 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   // The folders and accounts panel is the whole sidebar while the Inbox is open (back arrow on top); without the shell-modes flag it stays inline as before.
   const { hosted, slot } = useContextualSidebar(view === "inbox" && exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
   const { listOpen, toggleList, listToggle, reopen } = useCollapsibleList();
+  const mobile = useIsMobile();
   const api = useMemo(() => inboxApi(tenantId), [tenantId]);
   const router = useRouter(), pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
   const [filters, setFilters] = useState<Filters>(defaultFilters), [search, setSearch] = useState("");
@@ -122,7 +126,7 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{view === "settings" ? t("settings.title") : t("title")}</h1>{!mobile && <p className="mt-1 text-sm text-muted-foreground">{view === "settings" ? t("settings.subtitle") : t("subtitle")}</p>}</div>
     {view === "settings"
       ? <Button asChild variant="outline" size="responsive"><Link href={pathname} prefetch={false}><ArrowLeft aria-hidden="true" />{t("settings.back")}</Link></Button>
       : <Button asChild variant="outline" size="responsive"><Link href={`${pathname}?view=settings`} prefetch={false}><Settings2 aria-hidden="true" />{t("settings.open")}</Link></Button>}
@@ -131,7 +135,22 @@ export function Inbox({ tenantId, me, sendEnabled, view }: { tenantId: string; m
   if (view === "settings") return <div className="space-y-4">{header}<InboxSettings tenantId={tenantId} api={api} accounts={accounts} loading={sidebar.status === "loading"} failed={sidebar.status === "error"} onRetry={() => void loadSidebar()} /></div>;
 
   const hint = list.items.find((item) => item.id === selected);
-  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} />;
+  const filterPane = <InboxFilters tenantId={tenantId} view={sidebar} filters={filters} onFilters={(next) => { changeFilters(next); setPaneOpen(false); if (hosted) setOpenMobile(false); }} onRetry={() => void loadSidebar()} kinds={mobile}
+    search={mobile ? <PhoneNoteSearch key={search} search={search} onSearch={(value) => { changeSearch(value); setPaneOpen(false); }} /> : undefined} />;
+  // Phones (below 1024px, Harvest Mobile M7): the chat list, then the open conversation full screen over the page (bottom bar hidden, reply pinned).
+  if (mobile) return <div className="space-y-4" data-testid="inbox">
+    <div hidden={!!selected}><PhoneInboxList tenantId={tenantId} view={list} filters={filters} search={search} me={me} accountCount={accountCount}
+      onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => setPaneOpen(true)} /></div>
+    <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
+      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
+        <SheetHeader><SheetTitle className="text-[17px]">{t("filters")}</SheetTitle><SheetDescription className="sr-only">{t("filtersDescription")}</SheetDescription></SheetHeader>
+        {filterPane}
+      </SheetContent>
+    </Sheet>
+    {selected && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">
+      <InboxThread key={selected} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
+    </section>}
+  </div>;
   return <div className="space-y-4">
     {header}
     <InboxFrame hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("filters"), filtersDescription: t("filtersDescription"), thread: t("thread.label") }}

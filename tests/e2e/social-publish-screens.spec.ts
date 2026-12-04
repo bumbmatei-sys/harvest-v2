@@ -354,7 +354,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.locator("[data-queue-column=drafts]")).toContainText("Easter service planning");
   await snap(page, "queue-1280-light");
   await tapTargets(page, '[data-testid="queue-item"] button');
-  await audit(page, "queue", { ready: async () => {
+  await audit(page, "queue", { ready: async (width) => {
+    // Below 1024px the queue is the phone layout (Harvest Mobile M7, tests/e2e/social-phone-publish.spec.ts).
+    if (width < 1024) { await expect(page.getByTestId("phone-queue")).toBeVisible(); await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("drafts-row")).toBeVisible(); return; }
     const columns = page.locator("[data-queue-column]"); await expect(columns).toHaveCount(3);
     for (const name of ["drafts", "scheduled", "sent"]) await expect(page.locator(`[data-queue-column=${name}]`)).toBeVisible();
     await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("draft-item").first()).toBeVisible();

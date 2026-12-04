@@ -3,7 +3,7 @@ import { socialRequest, SocialApiError } from "./api";
 
 // Browser side of the Inbox routes (docs/acceptance/social-inbox.md). Types mirror the route responses. Message and comment text is live pass-through:
 // nothing here stores it, and the helpers below work on metadata and shapes only.
-export const inboxFolders = ["all", "unread", "assigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
+export const inboxFolders = ["all", "unread", "assigned", "unassigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
 export type InboxFolder = typeof inboxFolders[number];
 export type InboxAccount = {
   id: string; platform: SocialPlatform; displayName: string | null; state: string; health: string; capabilityVersion: string;

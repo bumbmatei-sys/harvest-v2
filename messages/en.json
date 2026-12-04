@@ -263,6 +263,7 @@
     "waysToGive": "Ways to give",
     "phoneHome": "Home",
     "phonePublish": "Publish",
+    "phoneScheduled": "Scheduled",
     "phoneStore": "Store",
     "phoneSocial": "Social",
     "phoneSelling": "Selling",
@@ -5364,6 +5365,18 @@
       "mention": "Mention",
       "story": "Story reply"
     },
+    "channels": {
+      "label": "Channels",
+      "all": "All channels"
+    },
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "unread": "Unread",
+      "unassigned": "Unassigned",
+      "done": "Resolved"
+    },
+    "notes": "Notes",
     "type": {
       "label": "Type",
       "all": "All types",
@@ -5384,6 +5397,7 @@
       "all": "All",
       "unread": "Unread",
       "assigned": "Assigned to me",
+      "unassigned": "Unassigned",
       "open": "Needs reply",
       "done": "Done",
       "starred": "Starred",
@@ -5408,8 +5422,8 @@
       "label": "Labels"
     },
     "search": {
-      "label": "Search your notes",
-      "placeholder": "Search your notes",
+      "label": "Search inbox notes",
+      "placeholder": "Search inbox notes",
       "clear": "Clear search",
       "results": "Matches in your notes",
       "openToRead": "Open to read the conversation"
@@ -5615,6 +5629,7 @@
     "title": "Settings",
     "description": "Your profile, your account and your ministry's settings.",
     "sections": "Settings sections",
+    "inboxSettings": "Inbox settings",
     "discardTitle": "Discard your changes?",
     "discardBody": "Your unsaved profile changes will be lost.",
     "keepEditing": "Keep editing",
@@ -11618,6 +11633,52 @@
   "Carousel": {
     "previous": "Previous slide",
     "next": "Next slide"
+  },
+  "SocialPhone": {
+    "queue": {
+      "title": "Scheduled",
+      "scheduleMenu": "Posting schedule: {name}",
+      "newSchedule": "New schedule",
+      "postingTimes": "Posting times",
+      "draft": "Draft",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "tomorrow": "Tomorrow",
+      "upcoming": "Upcoming",
+      "emptyTitle": "Your next post starts here",
+      "emptyBody": "Choose a time or let your schedule find a slot.",
+      "createPost": "Create a post",
+      "changeTimes": "Edit posting times"
+    },
+    "publish": {
+      "title": "Publish",
+      "prompt": "What do you want to post?",
+      "drafts": "Pick up a draft",
+      "seeAll": "See all",
+      "showLess": "Show less",
+      "emptyTitle": "A fresh start",
+      "emptyBody": "Your drafts will be waiting here.",
+      "write": "Write a post"
+    },
+    "slots": {
+      "title": "Queue slots",
+      "days": "Days for {time}",
+      "add": "Add posting time"
+    },
+    "analytics": {
+      "all": "All",
+      "perDay": "{metric} per day",
+      "best": "Best this period",
+      "mostViewed": "Most viewed",
+      "mostLiked": "Most liked",
+      "topPosts": "Top posts",
+      "bottomPosts": "Bottom posts",
+      "likes": "{count, plural, one {# like} other {# likes}}",
+      "age": "{days}d"
+    },
+    "inbox": {
+      "title": "Social inbox"
+    }
   },
   "SocialCalendarFeed": {
     "untitled": "{platform} post",

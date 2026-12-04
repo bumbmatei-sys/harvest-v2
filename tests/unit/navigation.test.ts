@@ -105,7 +105,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "responses", "connectLinks", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "volunteers", "livestream", "churchProfile"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned").map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -192,8 +192,8 @@ describe("contextual sidebar exit", () => {
 describe("sidebar icons", () => {
   it("gives every row and every group header its own icon, across the whole registry", () => {
     const seen = new Map<unknown, string>();
-    // The phone-only Home overview (M3) has no sidebar row, so its icon is not a sidebar icon.
-    for (const entry of navEntries.filter((item) => item.group !== "home")) {
+    // Phone-only pages never reach the sidebar (the phone Publish page shares the Publish tab's paper plane, as in the prototype; the Home overview (M3) has no sidebar row).
+    for (const entry of navEntries.filter((item) => !item.phoneOnly && item.group !== "home")) {
       expect(seen.get(entry.icon), `${entry.id} reuses the icon of ${seen.get(entry.icon)}`).toBeUndefined();
       seen.set(entry.icon, `row ${entry.id}`);
     }
@@ -220,7 +220,7 @@ describe("approved sidebar structure (20 Nov)", () => {
     expect(groupsByMode.public.filter((group) => group.pinned).map((group) => group.id)).toEqual(["discover"]);
   });
   it("lists the planned rows of every group in the approved order", () => {
-    const rows = (group: string) => navEntries.filter((entry) => entry.group === group).map((entry) => entry.id);
+    const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly).map((entry) => entry.id);
     expect(rows("office")).toEqual(["mail", "calendar", "tasks", "documents", "spreadsheets", "files"]);
     expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
     expect(rows("publishing")).toEqual(["planner", "inbox", "autoDm", "ads", "socialAnalytics"]);

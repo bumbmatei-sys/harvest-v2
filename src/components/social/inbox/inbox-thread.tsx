@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/status-badge";
 import UserAvatar from "@/components/user-avatar";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { InboxComposer, type ReplyTarget } from "@/components/social/inbox/inbox-composer";
+import { PhoneThreadHeader } from "@/components/social/phone/phone-thread-header";
 import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type ThreadMessage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
@@ -27,9 +28,11 @@ type LocalItem = Conversation["item"];
  * The open conversation: header with the Harvest-only markers and actions, the messages exactly as the provider returns them right now (nothing is
  * stored, so a failure shows an error and never invented text), and the reply composer. Comment threads add per-comment actions.
  */
-export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged }: {
+export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
   tenantId: string; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
   onBack: () => void; onChanged: (id: string, version: number, fields: Partial<InboxItem>) => void;
+  /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
+  phone?: boolean;
 }) {
   const t = useTranslations("SocialInbox"), format = useFormatter();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -86,10 +89,11 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
     }
   }
 
-  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading"><Header back={onBack} />
+  const bare = phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
+  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{bare}
     <div className="space-y-4 p-4" role="status" aria-label={t("thread.loading")}>{[0, 1, 2].map((row) => <div key={row} className={cn("flex gap-3", row === 1 && "justify-end")}><Skeleton className="size-10 shrink-0 rounded-full" /><Skeleton className={cn("h-14 rounded-xl", row === 1 ? "w-2/3" : "w-3/4")} /></div>)}</div></div>;
-  if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col"><Header back={onBack} /><div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
-  if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col"><Header back={onBack} /><div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}
+  if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
+  if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}
     <Button type="button" variant="outline" size="responsive" onClick={retry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert></div></div>;
 
   const { data } = load, account = data.account, local = item ?? data.item, kind = local.kind, title = data.title ?? hint?.title ?? t(`kind.${kind}`);
@@ -99,7 +103,14 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
   const comments = kind === "comment" || kind === "mention";
   const hideNote = kind === "comment" ? "hide-note" : undefined;
 
+  const assignedLabel = assigned === me ? t("row.assignedYou") : assignedName ? t("row.assignedTo", { name: assignedName }) : t("row.assigned");
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-state={data.state}>
+    {phone ? <PhoneThreadHeader title={title} meta={t("thread.meta", { platform: platformLabels[account.platform], account: accountName, kind: t(`kind.${kind}`) })} platform={account.platform}
+      markers={{ read: local.readInHarvest, starred: local.starred, done: local.status === "done", assigneeId: assigned }} me={me} assignees={assignees} busy={busy} assignedLabel={assignedLabel} onBack={onBack}
+      onRead={() => void change({ action: "read", value: !local.readInHarvest }, { readInHarvest: !local.readInHarvest })}
+      onStar={() => void change({ action: "star", value: !local.starred }, { starred: !local.starred })}
+      onDone={() => void change({ action: "status", value: local.status === "done" ? "open" : "done" }, { status: local.status === "done" ? "open" : "done" })}
+      onAssign={(value) => void change({ action: "assign", assigneeId: value }, { assigneeId: value })} /> : <>
     <Header back={onBack}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={account.platform} colored className="size-5" /></span>
@@ -125,6 +136,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
           {assigned && !assignees.some((person) => person.id === assigned) && <NativeSelectOption value={assigned}>{t("row.assigned")}</NativeSelectOption>}
         </NativeSelect></label>
     </div>
+    </>}
 
     {problem && <div className="p-4"><Alert variant="attention" role="alert" data-testid="thread-problem"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">{t(`thread.problem.${problem}`)}
       {(problem === "expired" || problem === "unhealthy" || problem === "disabled") && <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="font-medium underline underline-offset-2">{t("manageAccounts")}</Link>}</AlertDescription></Alert></div>}
@@ -132,19 +144,19 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
       <Button type="button" variant="outline" size="responsive" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert></div>}
 
     {!problem && !delayed && <>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="messages" role="region" aria-label={t("thread.messages")} tabIndex={0}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto", phone ? "px-4 py-3" : "p-4")} data-testid="messages" role="region" aria-label={t("thread.messages")} tabIndex={0}>
         {nextCursor && <div className="mb-4 flex justify-center"><Button type="button" variant="outline" size="responsive" disabled={more === "loading"} onClick={() => void loadMore()}>{more === "loading" ? t("loadingMore") : t("thread.loadMore")}</Button></div>}
         {more === "error" && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{t("thread.moreFailed")}</AlertDescription></Alert>}
         {messages.length === 0
           ? <EmptyState size="compact" icon={Mail} title={t("thread.noMessages")} />
-          : <ol className="flex flex-col gap-4">
+          : <ol className={cn("flex flex-col", phone ? "gap-3" : "gap-4")}>
               {messages.map((message) => <li key={message.ref}>{comments
-                ? <CommentRow message={message} kind={kind} selected={target?.ref === message.ref} describedBy={hideNote} onTarget={(mode) => setTarget({ ref: message.ref, mode })} />
-                : <MessageRow message={message} name={title} format={format} />}</li>)}
+                ? <CommentRow message={message} kind={kind} selected={target?.ref === message.ref} describedBy={hideNote} phone={phone} onTarget={(mode) => setTarget({ ref: message.ref, mode })} />
+                : <MessageRow message={message} name={title} format={format} phone={phone} />}</li>)}
             </ol>}
       </div>
-      {kind === "comment" && <p id="hide-note" className="border-t px-4 py-2 text-xs text-muted-foreground" data-testid="hide-note">{t("comment.hideUnavailable")}</p>}
-      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} />
+      {kind === "comment" && <p id="hide-note" className={phone ? "sr-only" : "border-t px-4 py-2 text-xs text-muted-foreground"} data-testid="hide-note">{t("comment.hideUnavailable")}</p>}
+      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} compact={phone} />
     </>}
     {(problem || delayed) && <div className="min-h-0 flex-1" />}
   </div>;
@@ -161,18 +173,18 @@ function Header({ back, children }: { back: () => void; children?: React.ReactNo
 const time = (value: string | null, format: ReturnType<typeof useFormatter>) => value ? format.dateTime(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
 /** One direct message or story reply as a bubble (kit chat layout): incoming on the left with the person's initials, outgoing on the right. */
-function MessageRow({ message, name, format }: { message: ThreadMessage; name: string; format: ReturnType<typeof useFormatter> }) {
+function MessageRow({ message, name, format, phone = false }: { message: ThreadMessage; name: string; format: ReturnType<typeof useFormatter>; phone?: boolean }) {
   const t = useTranslations("SocialInbox"), mine = message.direction === "outgoing", when = time(message.at, format);
   return <article className={cn("flex min-w-0 gap-2.5", mine && "flex-row-reverse")} data-testid="message" data-direction={message.direction}>
-    {!mine && <UserAvatar name={name} className="mt-0.5 shrink-0" />}
-    <div className={cn("flex min-w-0 max-w-[min(85%,38rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
+    {!mine && !phone && <UserAvatar name={name} className="mt-0.5 shrink-0" />}
+    <div className={cn("flex min-w-0 flex-1 flex-col", phone ? "max-w-[88%] gap-0.5" : "max-w-[min(85%,38rem)] gap-1", mine ? "items-end" : "items-start")}>
       <Bubble align={mine ? "end" : "start"} variant={mine ? "default" : "muted"} className="max-w-full">
-        <BubbleContent className={cn("whitespace-pre-wrap break-words", message.deleted && "italic")}>
+        <BubbleContent className={cn("whitespace-pre-wrap break-words", phone && cn("px-3 py-2 text-[13px] leading-[1.6]", mine ? "rounded-[14px] rounded-br-[4px]" : "rounded-[14px] rounded-bl-[4px]"), message.deleted && "italic")}>
           <span className="sr-only">{mine ? t("thread.sent") : t("thread.received")} </span>{message.deleted ? t("thread.deleted") : message.text ?? ""}
           {message.attachments.length > 0 && <span className="mt-1 flex flex-wrap gap-1.5">{message.attachments.map((attachment, index) => <span key={index} className="inline-flex items-center gap-1 rounded-md bg-background/60 px-1.5 py-0.5 text-xs text-foreground"><Paperclip className="size-3" aria-hidden="true" />{attachment.name ?? t(`attachment.${attachment.type in { image: 1, video: 1, audio: 1 } ? attachment.type : "file"}`)}</span>)}</span>}
         </BubbleContent>
       </Bubble>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground tabular-nums", phone ? "text-[11px]" : "text-xs")}>
         {when && <time dateTime={message.at ?? undefined}>{when}</time>}
         {message.storyReply && <span>{t("thread.storyReply")}</span>}{message.storyMention && <span>{t("thread.storyMention")}</span>}
         {mine && message.deliveryStatus && <span className="inline-flex items-center gap-1"><Check className="size-3" aria-hidden="true" />{t(`delivery.${message.deliveryStatus}`)}</span>}
@@ -182,19 +194,19 @@ function MessageRow({ message, name, format }: { message: ThreadMessage; name: s
 }
 
 /** A comment or mention with the actions the provider allows for it. A missing action says so; nothing is hidden silently. */
-function CommentRow({ message, kind, selected, describedBy, onTarget }: { message: ThreadMessage; kind: "comment" | "mention" | "dm" | "story"; selected: boolean; describedBy?: string; onTarget: (mode: "comment" | "private" | "mention") => void }) {
+function CommentRow({ message, kind, selected, describedBy, onTarget, phone = false }: { message: ThreadMessage; kind: "comment" | "mention" | "dm" | "story"; selected: boolean; describedBy?: string; onTarget: (mode: "comment" | "private" | "mention") => void; phone?: boolean }) {
   const t = useTranslations("SocialInbox"), format = useFormatter(), caps = message.capabilities, when = time(message.at, format);
   const replyMode = kindAction(kind) === "mention" ? "mention" : "comment";
   const canReply = replyMode === "mention" ? !!caps?.mentionReply : !!caps?.commentReply;
-  return <article className={cn("rounded-lg border bg-card p-3", selected && "border-primary ring-1 ring-primary/40")} data-testid="comment" data-selected={selected}>
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="font-medium text-foreground">{t(`kind.${kind}`)}</span>{when && <time dateTime={message.at ?? undefined} className="tabular-nums">{when}</time>}</div>
-    <p className={cn("mt-1.5 whitespace-pre-wrap break-words text-sm", message.deleted && "italic text-muted-foreground")}>{message.deleted ? t("thread.deleted") : message.text ?? ""}</p>
+  return <article className={cn("rounded-lg border bg-card", phone ? "px-3 py-2.5" : "p-3", selected && "border-primary ring-1 ring-primary/40")} data-testid="comment" data-selected={selected}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-2 text-muted-foreground", phone ? "text-[11px]" : "text-xs")}><span className="font-medium text-foreground">{t(`kind.${kind}`)}</span>{when && <time dateTime={message.at ?? undefined} className="tabular-nums">{when}</time>}</div>
+    <p className={cn("mt-1.5 whitespace-pre-wrap break-words", phone ? "text-[13px] leading-[1.6]" : "text-sm", message.deleted && "italic text-muted-foreground")}>{message.deleted ? t("thread.deleted") : message.text ?? ""}</p>
     {message.attachments.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1.5">{message.attachments.map((attachment, index) => <span key={index} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs"><Paperclip className="size-3" aria-hidden="true" />{attachment.name ?? t(`attachment.${attachment.type in { image: 1, video: 1, audio: 1 } ? attachment.type : "file"}`)}</span>)}</p>}
-    {!message.deleted && <div className="mt-2 flex flex-wrap items-center gap-2">
+    {!message.deleted && <div className={cn("flex flex-wrap items-center", phone ? "mt-1 gap-1 [&>button]:h-11 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:text-xs [&>button]:shadow-none [&>button]:underline-offset-2 [&>button:not(:disabled)]:underline" : "mt-2 gap-2")}>
       <Button type="button" variant="outline" size="responsive" disabled={!canReply} aria-pressed={selected} onClick={() => onTarget(replyMode)}>{t("comment.reply")}</Button>
       {kind === "comment" && <Button type="button" variant="outline" size="responsive" disabled={!caps?.privateReply} onClick={() => onTarget("private")}>{t("comment.replyPrivately")}</Button>}
       {kind === "comment" && <Button type="button" variant="outline" size="responsive" disabled aria-describedby={describedBy}><EyeOff aria-hidden="true" />{t("comment.hide")}</Button>}
-      {(!canReply || (kind === "comment" && !caps?.privateReply)) && <span className="text-xs text-muted-foreground" data-testid="comment-unavailable">{!canReply ? t("comment.replyUnavailable") : t("comment.privateUnavailable")}</span>}
+      {(!canReply || (kind === "comment" && !caps?.privateReply)) && <span className={phone ? "sr-only" : "text-xs text-muted-foreground"} data-testid="comment-unavailable">{!canReply ? t("comment.replyUnavailable") : t("comment.privateUnavailable")}</span>}
     </div>}
   </article>;
 }
