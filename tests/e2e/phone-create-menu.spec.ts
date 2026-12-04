@@ -35,10 +35,10 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(page.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add person");
+  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add person");
   await page.goto(`${root}/crm/tasks`);
   await expect(page.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add task");
+  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
   // From the Home dashboard the sheet offers several groups, Office first, and kinds from every other section too.
   await page.goto(`${root}/home`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();

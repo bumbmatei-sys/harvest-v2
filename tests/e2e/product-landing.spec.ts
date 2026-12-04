@@ -22,6 +22,8 @@ async function shots(page: Page, name: string, scope = "main") {
   for (const width of [390, 1440]) for (const value of ["light", "dark"] as const) {
     await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 });
     await scheme(page, value);
+    // Start every check at the top: a resize keeps the scroll position, and a sticky phone step bar then covers whatever sits under it.
+    await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll("main, [data-shell-content]").forEach((el) => { el.scrollTop = 0; }); });
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);

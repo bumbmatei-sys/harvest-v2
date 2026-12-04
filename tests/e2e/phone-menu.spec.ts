@@ -145,7 +145,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   // The + button shows only on the Home tab's section home pages (founder, 4 Dec 2026): Organizations has its own Add organization button. On the
   // Home dashboard the + opens the create sheet with the create pages this owner can see.
   await expect(page.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add organization");
+  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add organization");
   await page.goto(`${root}/home`);
   await page.getByRole("button", { name: "Create" }).click();
   const sheet = page.getByRole("dialog", { name: "Create" });
