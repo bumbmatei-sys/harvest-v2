@@ -46,7 +46,7 @@ const appGrants: Record<string, string> = {
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
   community_points_hidden_members: "",
   retention_rule_status: "", retention_rule_runs: "", retention_contact_reviews: "",
-  connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "",
+  connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "", discover_saves: "SID",
 };
 
 // Reviewed definers that do not clear every app.* flag on entry. Each sets only its own single-purpose flag, keys every read on

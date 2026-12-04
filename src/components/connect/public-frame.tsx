@@ -4,7 +4,8 @@ import { Wheat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer }: { children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
+export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,mainClassName }: { children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
+  /** Replaces the main area's vertical padding (a phone-first page such as Discover starts closer to its top bar). */ mainClassName?:string;
   /** Replaces the brand row (a public page with its own top bar, such as a course or product landing page). */ header?:React.ReactNode;
   /** Content of the shared footer row, shown in place of the notice (the landing page's creator and seller line). */ footer?:React.ReactNode }) {
   const t = await getTranslations("Connect");
@@ -18,7 +19,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
         <Badge variant="outline" lang="en">{t("language")}</Badge></>}
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-10 outline-none sm:py-16 lg:px-6">{children}</main>
+    <main id="main-content" tabIndex={-1} className={`mx-auto max-w-6xl px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
     {(notice||footer)&&<footer className="mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6">{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
   </div>;
 }

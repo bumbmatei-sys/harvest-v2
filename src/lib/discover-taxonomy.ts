@@ -5,6 +5,9 @@ export const discoverCategories = ["discipleship", "prayer", "worship", "bible_s
 export const reviewStates = ["not_requested", "pending", "approved", "rejected", "suspended"] as const;
 export type ReviewState = typeof reviewStates[number];
 export const reportReasons = ["spam", "inappropriate", "misleading", "impersonation", "other"] as const;
-export const discoverSorts = ["relevance", "newest", "name"] as const;
+export const discoverSorts = ["relevance", "newest", "price_asc", "price_desc"] as const;
+export type DiscoverSortKey = typeof discoverSorts[number];
+/** Sorts that older links may still carry (founder, 4 Dec 2026: the name sort left the menu). They open as relevance rather than failing. */
+export const legacyDiscoverSorts: Readonly<Record<string, DiscoverSortKey>> = { name: "relevance" };
 export const discoverPageSize = 24;
 export const maxDiscoverOffset = 960;

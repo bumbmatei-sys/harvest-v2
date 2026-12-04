@@ -101,7 +101,7 @@ it("rejects with a reason and requires one", async () => {
   expect(await decide("community", id, a, { decision: "approve" })).toBe("approved");
   const items = (await search()).items;
   expect(items).toHaveLength(1);
-  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "free", "hostName", "id", "language", "name", "pricing", "slug", "summary", "type", "updatedAt"]);
+  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "currency", "free", "hostName", "id", "language", "name", "priceCents", "pricing", "slug", "summary", "type", "updatedAt"]);
   expect(JSON.stringify(items)).not.toMatch(/tenant|member|email|owner/i);
   expect(items[0]).toMatchObject({ type: "community", slug: "grace-study", hostName: "Grace Church", audience: "church", free: true, summary: "A place to grow" });
   expect((await q("select count(*)::int n from audit_logs where tenant_id=$1 and action in ('discover.review_reject','discover.review_approve')", [a])).rows[0].n).toBe(2);
@@ -173,11 +173,13 @@ it("lists courses and products from the canonical catalogue with opt-in, filters
   const all = await search();
   expect(all.facets).toEqual({ community: 1, course: 3, product: 1 });
   expect(all.items).toHaveLength(5);
-  expect(await names({ type: "course", sort: "name" })).toEqual(["Bible basics", "Creator course", "Prayer life"]);
+  // The retired name sort (old links) answers as relevance.
+  expect(await names({ type: "course", sort: "name" })).toEqual(await names({ type: "course" }));
+  expect((await names({ type: "course", sort: "name" })).sort()).toEqual(["Bible basics", "Creator course", "Prayer life"]);
   expect(await names({ type: "course", language: "es" })).toEqual(["Creator course"]);
   expect(await names({ audience: "creator" })).toEqual(["Creator course"]);
   expect((await search({ audience: "church", type: "product" })).items.map(i => i.name)).toEqual(["Study guide"]);
-  expect(await names({ category: "bible_study", sort: "name" })).toEqual(["Bible basics", "Study guide"]);
+  expect((await names({ category: "bible_study", sort: "newest" })).sort()).toEqual(["Bible basics", "Study guide"]);
   expect((await search({ free: "1" })).items).toHaveLength(5);
   expect(await names({ free: "0" })).toEqual([]);
   expect(await names({ q: "prayer", sort: "relevance" })).toEqual(["Prayer life"]);
@@ -185,7 +187,7 @@ it("lists courses and products from the canonical catalogue with opt-in, filters
   expect(await names({ q: "%" })).toEqual([]);
   // Facets ignore the type filter, so tabs can show counts while one tab is selected.
   expect((await search({ type: "course" })).facets).toEqual({ community: 1, course: 3, product: 1 });
-  for (const bad of [{ type: "video" }, { sort: "popular" }, { free: "yes" }, { language: "english" }, { cursor: "!!" }, { cursor: encodeCursor(5000) }, { extra: "1" }, { audience: "x" }])
+  for (const bad of [{ type: "video" }, { sort: "popular" }, { sort: "price" }, { saved: "0" }, { free: "yes" }, { language: "english" }, { cursor: "!!" }, { cursor: encodeCursor(5000) }, { extra: "1" }, { audience: "x" }])
     await expect(search(bad as unknown as Record<string, string>)).rejects.toMatchObject({ status: 422 });
   // The ministry sees its own states.
   const mine = (await listMyListings(f.db, "d-owner", a, deps)).items;
@@ -194,18 +196,23 @@ it("lists courses and products from the canonical catalogue with opt-in, filters
 });
 
 it("paginates with a bounded cursor", async () => {
+  // Distinct prices (paid, list price known) so the price sort orders the whole set, across the page boundary.
   await q("delete from discover_listings where resource_type='product'");
   const rows = Array.from({ length: 26 }, (_, i) => ({ id: randomUUID(), n: `Bulk ${String(i).padStart(2, "0")}` }));
   for (const r of rows) {
     await q("insert into catalog_items (tenant_id,id,kind,slug,title,state,visibility) values ($1,$2,'download',$3,$4,'published','listed')", [a, r.id, r.n.toLowerCase().replace(" ", "-"), r.n]);
-    await q("insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience) values ('product',$1,$2,$3,$4,'Grace Church','free','{}',$5,true,$6,'church')", [r.id, a, r.n.toLowerCase().replace(" ", "-"), r.n, r.n.toLowerCase(), r.id]);
+    await q("insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience) values ('product',$1,$2,$3,$4,'Grace Church','paid','{}',$5,false,$6,'church')", [r.id, a, r.n.toLowerCase().replace(" ", "-"), r.n, r.n.toLowerCase(), r.id]);
+    await q("update discover_listings set price_cents = $2, price_currency = 'EUR' where resource_id = $1", [r.id, 100 * (rows.indexOf(r) + 1)]);
     await q("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'product',$2,'approved','x',$3,$3,true)", [a, r.id, r.id]);
   }
-  const page1 = await search({ type: "product", sort: "name" });
+  const page1 = await search({ type: "product", sort: "price_asc" });
   expect(page1.items).toHaveLength(24); expect(page1.next).not.toBeNull();
-  const page2 = await search({ type: "product", sort: "name", cursor: page1.next! });
+  const page2 = await search({ type: "product", sort: "price_asc", cursor: page1.next! });
   expect(page2.items).toHaveLength(2); expect(page2.next).toBeNull();
   expect([...page1.items, ...page2.items].map(i => i.name)).toEqual(rows.map(r => r.n));
+  expect(page1.items[0]).toMatchObject({ free: false, priceCents: 100, currency: "EUR" });
+  const down1 = await search({ type: "product", sort: "price_desc" }), down2 = await search({ type: "product", sort: "price_desc", cursor: down1.next! });
+  expect([...down1.items, ...down2.items].map(i => i.name)).toEqual(rows.map(r => r.n).reverse());
   await q("delete from discover_controls where resource_type='product' and reviewed_by='x'");
   expect((await search({ type: "product" })).items).toEqual([]);
   await q("delete from discover_listings where resource_type='product'");
@@ -266,5 +273,8 @@ it("accepts reports from signed-in people, hides the reporter and lets the platf
 
 it("keeps contacts, members and payments out of every Discover table", async () => {
   const cols = (await q("select table_name, column_name from information_schema.columns where table_name in ('discover_controls','discover_ministry_standing','discover_reports','discover_review_events','discover_listings')")).rows;
-  expect(cols.map(c => c.column_name).filter(c => /contact|member|email|payment|price_cents|enrol/i.test(c))).toEqual([]);
+  expect(cols.map(c => c.column_name).filter(c => /contact|member|email|payment|price_cents|enrol/i.test(c))).toEqual(["price_cents"]);
+  // 0190 (founder, 4 Dec 2026): the one price column is the listing's public list price, the amount its public sales page already shows, for the price
+  // sorts and the phone rows. It is on the public projection only; no payment, order or buyer data is in any Discover table.
+  expect(cols.filter(c => c.column_name === "price_cents").map(c => c.table_name)).toEqual(["discover_listings"]);
 });

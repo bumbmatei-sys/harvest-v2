@@ -3,7 +3,8 @@ import type { Transaction } from "../../db/client";
 import { catalogItems, catalogLandings, communities, discoverControls, discoverListings, workspaces } from "../../db/schema";
 import { materialHash, publicSummary, searchText, type DiscoverType } from "../../lib/discover";
 
-type Source = { name: string; summary: string | null; slug: string; free: boolean; published: boolean; optIn: boolean | null; pricing: string; admission: string[]; tagline: string | null };
+/** `priceCents` (with its currency) is the list price the price sorts use: 0 when free, null when paid at an amount Discover does not know (a paid community), which sorts last. */
+type Source = { name: string; summary: string | null; slug: string; free: boolean; priceCents: number | null; priceCurrency: string | null; published: boolean; optIn: boolean | null; pricing: string; admission: string[]; tagline: string | null };
 
 /**
  * Keeps the Discover control row and the unified projection in step with the canonical record, in the caller's transaction (communities and the free catalogue call this after
@@ -27,7 +28,7 @@ export async function refreshDiscoverListing(tx: Transaction, tenant: string, ty
     await tx.update(discoverControls).set({ currentHash: hash, ...(reviewMoved ? { reviewState: "pending" as const } : {}), version: sql`${discoverControls.version} + 1`, updatedAt: sql`now()` })
       .where(and(eq(discoverControls.tenantId, tenant), eq(discoverControls.resourceType, type), eq(discoverControls.resourceId, id)));
   }
-  const extras = { summary: publicSummary(source.summary), category: control.category, language: control.language, audience: host.audience, isFree: source.free, contentHash: hash };
+  const extras = { summary: publicSummary(source.summary), category: control.category, language: control.language, audience: host.audience, isFree: source.free, priceCents: source.priceCents, priceCurrency: source.priceCurrency, contentHash: hash };
   if (type === "community") {
     if (qualifies) await tx.update(discoverListings).set(extras).where(key);
     return;
@@ -44,12 +45,12 @@ export async function refreshDiscoverListing(tx: Transaction, tenant: string, ty
 async function load(tx: Transaction, tenant: string, type: DiscoverType, id: string): Promise<Source | null> {
   if (type === "community") {
     const [c] = await tx.select().from(communities).where(and(eq(communities.tenantId, tenant), eq(communities.id, id)));
-    return c ? { name: c.name, summary: c.tagline, tagline: c.tagline, slug: c.slug, free: c.pricing === "free", pricing: c.pricing, admission: [], published: c.status === "published" && c.visibility === "listed", optIn: c.discoverOptIn } : null;
+    return c ? { name: c.name, summary: c.tagline, tagline: c.tagline, slug: c.slug, free: c.pricing === "free", priceCents: c.pricing === "free" ? 0 : null, priceCurrency: null, pricing: c.pricing, admission: [], published: c.status === "published" && c.visibility === "listed", optIn: c.discoverOptIn } : null;
   }
   const [item] = await tx.select().from(catalogItems).where(and(eq(catalogItems.tenantId, tenant), eq(catalogItems.id, id), eq(catalogItems.kind, type === "course" ? "course" : "download")));
   if (!item) return null;
   // A price on the landing page (shown only; checkout stays off until the ministry can take payments) lists the item as paid.
-  const [landing] = await tx.select({ price: catalogLandings.priceCents }).from(catalogLandings).where(and(eq(catalogLandings.tenantId, tenant), eq(catalogLandings.itemId, id)));
+  const [landing] = await tx.select({ price: catalogLandings.priceCents, currency: catalogLandings.currency }).from(catalogLandings).where(and(eq(catalogLandings.tenantId, tenant), eq(catalogLandings.itemId, id)));
   const free = landing?.price == null;
-  return { name: item.title, summary: item.summary, tagline: null, slug: item.slug, free, pricing: free ? "free" : "paid", admission: [], published: item.state === "published" && (item.visibility === "listed" || item.visibility === "public"), optIn: null };
+  return { name: item.title, summary: item.summary, tagline: null, slug: item.slug, free, priceCents: free ? 0 : landing.price, priceCurrency: free ? null : landing.currency, pricing: free ? "free" : "paid", admission: [], published: item.state === "published" && (item.visibility === "listed" || item.visibility === "public"), optIn: null };
 }

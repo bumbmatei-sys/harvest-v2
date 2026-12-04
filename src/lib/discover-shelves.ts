@@ -9,9 +9,9 @@ export const shelfMinItems = 3;
 export const shelfMinTotal = 12;
 const week = 7 * 24 * 60 * 60 * 1000;
 
-/** Shelves belong to the plain browse view only (a type chip is allowed): a search, a category, language or price filter, or a chosen sort shows the grid alone. */
+/** Shelves belong to the plain browse view only (a type chip is allowed): a search, Saved, a category, language or price filter, or a chosen sort shows the grid alone. */
 export function shelvesAllowed(filters: DiscoverFilters, total: number) {
-  return !filters.q && filters.sort === "relevance" && !filters.category && !filters.language && filters.free === undefined && total >= shelfMinTotal;
+  return !filters.q && !filters.saved && filters.sort === "relevance" && !filters.category && !filters.language && filters.free === undefined && total >= shelfMinTotal;
 }
 
 /** Keeps a shelf only when it has enough cards, capped at the shelf size. */

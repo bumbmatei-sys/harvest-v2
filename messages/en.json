@@ -10143,9 +10143,30 @@
     "sorts": {
       "relevance": "Relevance",
       "newest": "Newest",
-      "name": "Name"
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low"
     },
     "activeFilters": "Active filters",
+    "phone": {
+      "searchPlaceholder": "Courses, communities, resources…",
+      "filterButton": "Filter discoveries",
+      "showSaved": "Show saved discoveries",
+      "showAll": "Show all discoveries",
+      "signInSaved": "Sign in to see saved discoveries",
+      "sheetTitle": "Find your next thing",
+      "showResults": "Show results",
+      "clear": "Clear",
+      "saved": "Saved",
+      "people": "Find your people",
+      "growth": "Made for your growth",
+      "typeLabel": {
+        "course": "Course",
+        "product": "Digital product"
+      },
+      "save": "Save {name}",
+      "signInToSave": "Sign in to save {name}",
+      "saveFailed": "Could not save. Try again."
+    },
     "removeFilter": "Remove filter {name}",
     "categories": {
       "discipleship": "Discipleship",

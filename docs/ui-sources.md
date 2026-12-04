@@ -821,3 +821,19 @@ The founder approved M3b on **4 Dec 2026** (`kitApprovals`, "Harvest Mobile M3b"
 | `avatar5` | `src/components/home/community-shortcuts.tsx` | 3 of 27 (11%) | 3 of 32 | The community's picture in the tile when set, initials otherwise. |
 
 Harvest-owned, no kit row: the Activity page (`src/app/workspaces/[tenantId]/home/activity/page.tsx`: the h1 and the shared `Empty`), the feed (`src/server/home-activity.ts`, one tenant query over existing records; no new table), Recently opened (`src/server/recent-items.ts`, table `recent_items`, migration 0188, recorded from the document, person, campaign and community detail pages and checked again on every read) and the community picture (`src/server/community-pictures.ts`, table `community_picture_files` and `communities.picture_file_id`, migration 0188), set in the community editor with the existing `EventCoverPicker` (square) and shown on the Home tiles and the staff communities list. The phone menu's Home › Overview section gains an Activity page beside Dashboard (`homeActivity` in `src/lib/navigation.ts`; no desktop sidebar row).
+
+### Public Discover, Harvest Mobile layout (4 Dec 2026)
+
+The founder approved the public Discover layout on **4 Dec 2026** (one search row, a filter sheet, saved listings, phone rows). **No new kit item**: every piece is an approved item already in Harvest, reused through its existing Harvest component. Layout from the founder's prototype (`src/harvest/personal-account.js` `discover()` and `filters()` in `bumbmatei-sys/harvest-mobile`; read only, no prototype code copied). Eden's social Discover feed is not a reference.
+
+| Kit item (approved) | Harvest file | Reused through | Use on Discover |
+| --- | --- | --- | --- |
+| `sheet6` (2026-12-01, M7 2026-12-03) | `src/components/discover/filter-popover.tsx` | shared `Sheet`, as in `phone-account-sheet.tsx` | Bottom filter sheet "Find your next thing": Price, Category, Language, Sort by (`NativeSelect`) and a full-width Show results pill; the same fields in the shared `Popover` from 1024px. |
+| `button-group15` (2026-12-01) | `src/components/discover/filter-popover.tsx`, `discover-browser.tsx` | `PhoneRoundButton` | 44px round filter button and Saved bookmark (`aria-pressed`; a sign-in link for visitors). |
+| `scroll-shadow11` (2026-12-01) | `src/components/phone-nav/page-pills.tsx` | `PillRow` (new export; `PhonePagePills` delegates to it) | Type pills: All, Communities, Courses, Products, no counts. |
+| `tabs7` (2026-12-01) | `src/components/discover/discover-top-bar.tsx` | `PhoneSectionPills` | Phone top-bar pill "Discover" in the public header; the h1 stays for screen readers. |
+| `list-block16` (2026-12-03) | `src/components/discover/discover-rows.tsx` | shared `Item` composition, as in `home-recent.tsx` | Phone rows: "Find your people" (communities) and "Made for your growth" (courses, products with type and price), a bookmark in place of the chevron. |
+| `avatar5` (2026-12-03) | `src/components/discover/discover-rows.tsx` | shared `Avatar`, as in `community-shortcuts.tsx` | 56px community tile: the picture when set, initials on the accent fill otherwise. |
+| `product-list7` (2026-11-25) | `src/components/discover/discover-browser.tsx` | `ListingCard` (`product-cards8`) grid | Desktop card grid (1024px and up) with the shelves, the result count and a bookmark on each card. |
+
+Harvest-owned, no kit row: the saved listings store (`discover_saves`, migration 0190, `src/server/discover/saves.ts`, `POST`/`DELETE /api/discover/saves`), the price sorts, the summary line with Clear (shared `Button` link variant), and the section headings (plain muted text from the prototype). Not shown on phones and left as follow-ups: member counts (not public anywhere yet; the row shows how to join instead), and the report action (desktop cards keep quick look and report).
