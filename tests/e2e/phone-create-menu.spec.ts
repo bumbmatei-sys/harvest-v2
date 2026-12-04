@@ -31,13 +31,21 @@ test("phone create menu: every kind from any tab, search, create intent and role
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
 
-  // From People the sheet offers several groups, People first, and kinds from other sections too.
+  // The + shows only on the Home tab's section home pages (founder, 4 Dec 2026); a section's other pages keep their own create control.
   await page.goto(`${root}/crm/people`);
+  await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
+  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add person");
+  await page.goto(`${root}/crm/tasks`);
+  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add task");
+  // From the Home dashboard the sheet offers several groups, Office first, and kinds from every other section too.
+  await page.goto(`${root}/home`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   let sheet = await openSheet(page);
   const groups = sheet.locator("[data-create-group]");
   expect(await groups.count()).toBeGreaterThanOrEqual(4);
-  await expect(groups.first()).toHaveAttribute("data-create-group", "people");
+  await expect(groups.first()).toHaveAttribute("data-create-group", "office");
   await expect(sheet.getByRole("link", { name: "Social post" })).toHaveAttribute("href", `${root}/social/compose`);
   await expect(sheet.getByRole("link", { name: "Article" })).toHaveAttribute("href", `${root}/blog?create=article`);
   await expect(sheet.getByRole("link", { name: "Form", exact: true })).toHaveAttribute("href", `${root}/crm/forms/new`);
@@ -54,7 +62,7 @@ test("phone create menu: every kind from any tab, search, create intent and role
     await scheme(page, mode);
     await settleForAxe(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `create ${mode} overflow`).toBe(true);
-    await page.screenshot({ path: `${dir}/phone-create-menu-people-390-${mode}.png` });
+    await page.screenshot({ path: `${dir}/phone-create-menu-home-390-${mode}.png` });
   }
 
   // Search filters by group and label, with an empty state.
@@ -92,7 +100,8 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // The same kind again from the same page opens it again.
+  // The same kind again opens it again.
+  await page.goto(`${root}/campaigns`);
   sheet = await openSheet(page);
   await sheet.getByRole("link", { name: "Person" }).click();
   await expect(page.getByRole("dialog", { name: "Add a person" })).toBeVisible();
@@ -103,9 +112,9 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(page.getByRole("button", { name: "New article" })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`${root}/blog$`));
 
-  // A viewer creates nothing (viewers have no People page since #345, so this uses Organizations), so the + button is absent and no Campaign or Product kind is offered.
+  // A viewer creates nothing, so the + button is absent even on the Home dashboard and no Campaign or Product kind is offered.
   const viewer = await addMember(page, browser, "viewer", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
-  await viewer.page.goto(`${root}/crm/companies`);
+  await viewer.page.goto(`${root}/home`);
   await expect(viewer.page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);
   await expect(viewer.page.getByRole("link", { name: "Campaign" })).toHaveCount(0);

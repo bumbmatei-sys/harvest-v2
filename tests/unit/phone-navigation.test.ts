@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreate, filterPhoneCreate, filterPhoneSearch, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
+import { canCreate, filterPhoneCreate, filterPhoneSearch, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, phoneSectionPage, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 import { phoneMenuEnabled } from "../../src/server/phone-menu";
 
@@ -19,6 +19,22 @@ describe("phone menu (Harvest Mobile M1)", () => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode }).groups.flatMap((group) => group.items.map((item) => item.id)));
     const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
+  });
+  it("marks a section's home page (founder, 4 Dec 2026): the pill names any other page, and the + belongs to the home pages", () => {
+    const home = phone("owner", `${root}/home`);
+    expect(home.landing).toBe(true);
+    expect(phoneSectionPage(home.section!)).toBeNull();
+    const office = phone("owner", `${root}/crm/tasks`);
+    expect(office.tab?.id).toBe("home");
+    expect(office.section?.id).toBe("office");
+    expect(office.landing).toBe(office.section!.href === `${root}/crm/tasks`);
+    const landingPage = phone("owner", office.section!.href);
+    expect(landingPage.landing).toBe(true);
+    const activity = phone("owner", `${root}/home/activity`);
+    expect(activity.landing).toBe(false);
+    expect(phoneSectionPage(activity.section!)?.id).toBe("homeActivity");
+    // A record page is no section home page.
+    expect(phone("owner", `${root}/crm/people/00000000-0000-4000-8000-000000000009`).landing).toBe(false);
   });
   it("orders the Social pills like the prototype: Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;

@@ -142,7 +142,11 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
   expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
 
-  // The + button opens the create sheet with the create pages this owner can see.
+  // The + button shows only on the Home tab's section home pages (founder, 4 Dec 2026): Organizations has its own Add organization button. On the
+  // Home dashboard the + opens the create sheet with the create pages this owner can see.
+  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  await expect(page.locator("[data-list-add]")).toHaveAccessibleName("Add organization");
+  await page.goto(`${root}/home`);
   await page.getByRole("button", { name: "Create" }).click();
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
