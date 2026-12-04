@@ -21,7 +21,7 @@ export function SocialHeader({ tenantId, active, zone, children }: { tenantId: s
     { id: "queue", href: `${base}/planner?view=queue`, label: t("queue"), icon: ListOrdered },
   ];
   return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone })}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full">
       <nav aria-label={t("label")} className="inline-flex rounded-lg bg-muted p-[3px]">
         {tabs.map(({ id, href, label, icon: Icon }) => <Link key={id} href={href} prefetch={false} aria-current={active === id ? "page" : undefined}

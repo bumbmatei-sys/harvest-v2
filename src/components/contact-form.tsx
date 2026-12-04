@@ -2,7 +2,8 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, UserPlus } from "lucide-react";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { contactInput } from "@/lib/contact-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
@@ -12,16 +13,19 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useRequest } from "@/hooks/use-request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 
 /**
  * Create a person. Editing happens inline on the record page. When opened from a
  * company, the new person is linked to it in the same transaction.
  */
-export function ContactForm({ tenantId, company, variant = "default" }: { tenantId: string; company?: { id: string; name: string }; variant?: "default" | "outline" }) {
+export function ContactForm({ tenantId, company, variant = "default", phoneTrigger = false }: { tenantId: string; company?: { id: string; name: string }; variant?: "default" | "outline"; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean }) {
   const crmRequest = useRequest();
   const t = useTranslations("ComponentsContactForm");
   const router = useRouter();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // The People list answers the phone create menu (`?create=person`); the company page's "New person" does not.
+  useCreateIntent("person", () => { setError(""); setOpen(true); }, !company);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
@@ -36,7 +40,8 @@ export function ContactForm({ tenantId, company, variant = "default" }: { tenant
     if (company) router.refresh(); else router.push(`/workspaces/${tenantId}/crm/people/${result.data.id}`);
   }
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) setError(""); }}>
-    <DialogTrigger asChild><Button size="responsive" variant={variant}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button></DialogTrigger>
+    {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("addContact")} data-list-add className="hidden phone-list:inline-flex"><UserPlus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]">
       <DialogHeader><DialogTitle>{company ? t("addAPersonAtCompany", { company: company.name }) : t("addAContact")}</DialogTitle><DialogDescription>{t("keepTheDetailsThatHelpYouStayConnected")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">

@@ -7,27 +7,27 @@ const ids = (v: SettingsViewer) => resolveSettingsSections(v).map((section) => s
 
 describe("settings sections by role", () => {
   it.each(["owner", "admin"])("shows You and Ministry to %s", (role) => {
-    expect(ids(viewer(role))).toEqual(["profile", "account", "ministry", "connections", "crm"]);
+    expect(ids(viewer(role))).toEqual(["profile", "account", "appearance", "ministry", "connections", "crm"]);
   });
   it.each(["member", "viewer"])("shows only You to %s", (role) => {
-    expect(ids(viewer(role))).toEqual(["profile", "account"]);
+    expect(ids(viewer(role))).toEqual(["profile", "account", "appearance"]);
   });
   it("shows only You when no ministry is open (the profile page, the ministry list)", () => {
-    expect(ids(viewer("owner", { hasMinistry: false }))).toEqual(["profile", "account"]);
-    expect(ids(viewer(undefined, { hasMinistry: false }))).toEqual(["profile", "account"]);
+    expect(ids(viewer("owner", { hasMinistry: false }))).toEqual(["profile", "account", "appearance"]);
+    expect(ids(viewer(undefined, { hasMinistry: false }))).toEqual(["profile", "account", "appearance"]);
   });
   it("hides Profile while the member-profile routes are off, and Connections while Social is off", () => {
     expect(ids(viewer("owner", { communities: false }))).not.toContain("profile");
-    expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "ministry", "crm"]);
+    expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "appearance", "ministry", "crm"]);
   });
   it("lists no section that has no screen yet (Privacy and data, Billing)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "ministry", "connections", "crm"]);
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "connections", "crm"]);
     expect(settingsGroups).toEqual(["you", "ministry"]);
   });
   it("gives every section its own icon and puts the groups in order", () => {
     const sections = resolveSettingsSections(viewer("owner"));
     expect(new Set(sections.map((section) => section.icon)).size).toBe(sections.length);
-    expect(sections.map((section) => section.group)).toEqual(["you", "you", "ministry", "ministry", "ministry"]);
+    expect(sections.map((section) => section.group)).toEqual(["you", "you", "you", "ministry", "ministry", "ministry"]);
   });
 });
 

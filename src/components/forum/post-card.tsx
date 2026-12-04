@@ -6,6 +6,7 @@ import { PinIcon, PlayCircleIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/status-badge";
 import {
   Card,
   CardContent,
@@ -18,6 +19,7 @@ import { memberInitials } from "@/lib/community-members";
 
 export type PostCardData = { id: string; title: string; excerpt: string; authorId: string | null; authorName: string | null; createdAt: Date; likes: number; comments: number;
   liked: boolean; likesOff: boolean; coverFileId: string | null; hasVideo: boolean; held: boolean; pinned: boolean;
+  /** Harvest staff hid it (seen by its author and the community's hosts only). */ harvestHidden?: boolean;
   /** Photos, location, feeling, tagged people and linked items (forum post details). */ postDetails?: PostDetailsData };
 
 type Translate = (key: "formerMember" | "unnamed") => string;
@@ -58,6 +60,7 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
                 {!detail && post.hasVideo && <PlayCircleIcon className="size-3.5" aria-label={t("hasVideo")} />}
                 {post.pinned && <Badge variant="secondary" className="px-1.5 py-0"><PinIcon className="size-3" aria-hidden="true" />{t("pinned")}</Badge>}
                 {post.held && <Badge variant="outline" className="px-1.5 py-0">{t("awaitingReview")}</Badge>}
+                {post.harvestHidden && <HiddenByHarvest />}
                 {meta}
               </p>
             </div>
@@ -101,4 +104,10 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
       </Card>
     </article>
   );
+}
+
+/** The "Hidden by Harvest" marker on a post or reply Harvest staff hid. */
+export function HiddenByHarvest() {
+  const t = useTranslations("CommunityTakedown");
+  return <span data-harvest-hidden className="inline-flex"><StatusBadge tone="danger" label={t("hiddenByHarvest")} dot /></span>;
 }

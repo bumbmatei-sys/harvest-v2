@@ -13,7 +13,7 @@ const render = (props: Partial<Parameters<typeof CommunityPageView>[0]>) => rend
 it("the public page and the editor preview share one render path: with the preview markers removed the markup is the same", () => {
   const publicHtml = render({}), previewHtml = render({ preview: true, layout: "narrow" });
   expect(publicHtml).not.toContain("data-preview-field");
-  const normalised = previewHtml.replace(/ data-preview-field="[a-z]+"/g, "").replace(/<details open="" /, "<details ").replace(/<p class="text-\[28px\]([^>]*)>(.*?)<\/p>/, '<h1 class="text-[28px]$1>$2</h1>')
+  const normalised = previewHtml.replace(/ data-preview-field="[a-z]+"/g, "").replace(/<details open="" /, "<details ").replace(/<p class="text-page-title([^>]*)>(.*?)<\/p>/, '<h1 class="text-page-title$1>$2</h1>')
     .replace(/<p class="text-center text-xs text-muted-foreground">Preview<\/p>/, "").replace('<div class="grid gap-8">', '<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">');
   expect(normalised).toBe(publicHtml);
 });

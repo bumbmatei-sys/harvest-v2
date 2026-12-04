@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, Settings2, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AccountProfileForm } from "@/components/account-profile-form";
 import { MinistrySettingsForm } from "@/components/ministry-settings-form";
@@ -44,21 +44,24 @@ export function AccountPanel() {
   </div>;
 }
 
-/** Ministry details: the ministry type (owners and admins) and a link to the appearance page. */
+/** Ministry details: the ministry type (owners and admins). The ministry theme is in the Appearance section. */
 export function MinistryPanel({ tenantId, name, role, audience, timeZone }: { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string }) {
   const t = useTranslations("SettingsDialog.ministry"), shell = useTranslations("ComponentsAppShell");
-  const appearance = entryFor("appearance");
   return <div className="max-w-xl space-y-6">
     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm"><dt className="text-muted-foreground">{t("name")}</dt><dd className="min-w-0 truncate font-medium">{name}</dd>
       <dt className="text-muted-foreground">{t("role")}</dt><dd className="font-medium">{shell(`roles.${role as "owner"}`)}</dd></dl>
     <MinistrySettingsForm tenantId={tenantId} current={audience} timeZone={timeZone} writable inline />
-    {appearance && <LinkRow href={`/workspaces/${tenantId}${appearance.path}`} label={shell(appearance.label)} icon={appearance.icon} />}
   </div>;
 }
 
-/** Connections: the social accounts board of `/social/accounts`, embedded. That page stays reachable at its own address. */
-export function ConnectionsPanel({ tenantId, testCredential }: { tenantId: string; testCredential?: string }) {
-  return <AccountsBoard tenantId={tenantId} testConnect={testCredential !== undefined} testCredential={testCredential ?? ""} embedded />;
+/** Connections: the social accounts board of `/social/accounts`, embedded (that page stays reachable at its own address), then a link to the inbox settings
+ * for viewers who can open the inbox (phones have no inbox settings button of their own). */
+export function ConnectionsPanel({ tenantId, testCredential, inbox = false }: { tenantId: string; testCredential?: string; inbox?: boolean }) {
+  const t = useTranslations("SettingsDialog");
+  return <div className="space-y-4">
+    <AccountsBoard tenantId={tenantId} testConnect={testCredential !== undefined} testCredential={testCredential ?? ""} embedded />
+    {inbox && <div className="max-w-xl" data-testid="inbox-settings-link"><LinkRow href={`/workspaces/${tenantId}/social/inbox?view=settings`} label={t("inboxSettings")} icon={Settings2} /></div>}
+  </div>;
 }
 
 /** CRM: the field and pipeline setup pages. */

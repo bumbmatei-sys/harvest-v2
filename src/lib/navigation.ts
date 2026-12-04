@@ -1,4 +1,4 @@
-import { Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -9,7 +9,10 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "connect" | "qrAndLinks" | "responses" | "events"
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage"
-  | "modeOperations" | "modePublic" | "modeAssistant";
+  | "modeOperations" | "modePublic" | "modeAssistant"
+  | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard"
+  | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser"
+  | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -17,8 +20,11 @@ export const navModes: readonly NavMode[] = ["operations", "public", "assistant"
 export type NavStatus = "live" | "planned";
 /** The three groups today's single sidebar shows; the other ids belong to the per-mode sidebars of slice 2. */
 export type LegacyNavGroupId = "crm" | "workspace" | "settings";
-/** `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up. */
-export type NavGroupId = LegacyNavGroupId | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
+/**
+ * `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up.
+ * `home` is phone-only: the Home tab's Overview section (Harvest Mobile M3); no desktop sidebar shows it.
+ */
+export type NavGroupId = LegacyNavGroupId | "home" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
 export type NavEntry = {
   id: string;
   /** Group inside the entry's mode (per-mode sidebar). */
@@ -52,6 +58,12 @@ export type NavEntry = {
    * exit route lives in this registry and never in the page.
    */
   exitTo?: string;
+  /** Harvest Mobile: a page only the phone menu lists (the desktop sidebars and mode switcher leave it out). */
+  phoneOnly?: boolean;
+  /** Harvest Mobile: the page pill's label when it differs from the sidebar label (the prototype's "Scheduled" for the Planner). */
+  phoneLabel?: NavLabelKey;
+  /** Harvest Mobile: the page pill order inside its phone section (the prototype's order); entries without one follow, in registry order. */
+  phoneRank?: number;
 };
 export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
@@ -124,11 +136,12 @@ export const navEntries: readonly NavEntry[] = [
   // Public > Discover (pinned above the groups) and Social media. Planner opens the page whose own tabs are Compose, Calendar and Queue.
   // Owners and admins; hidden unless the server reports unified Discover open (non-production gate, never in production).
   { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover" },
-  { id: "planner", group: "publishing", mode: "public", label: "planner", icon: CalendarDays, path: "/social/planner", match: (pathname) => under("/social/planner")(pathname) || under("/social/compose")(pathname), permission: "social:schedule", feature: "social" },
-  { id: "inbox", group: "publishing", mode: "public", label: "inbox", icon: MessageSquareText, path: "/social/inbox", match: under("/social/inbox"), permission: "social:inbox", feature: "social", exitTo: "planner" },
-  { id: "autoDm", group: "publishing", mode: "public", label: "autoDm", icon: MessageCircleReply, path: "/social/auto-dm", match: under("/social/auto-dm"), permission: "social:auto_dm", feature: "social" },
-  { id: "ads", group: "publishing", mode: "public", label: "ads", icon: Target, path: "/social/ads", match: under("/social/ads"), permission: "ads:manage", feature: "social" },
-  { id: "socialAnalytics", group: "publishing", mode: "public", label: "socialAnalytics", icon: ChartNoAxesCombined, path: "/social/analytics", match: under("/social/analytics"), permission: "social:analytics", feature: "social" },
+  { id: "socialPublish", group: "publishing", mode: "public", label: "phonePublish", icon: Send, path: "/social/publish", match: under("/social/publish"), permission: "social:schedule", feature: "social", phoneOnly: true, phoneRank: 1 },
+  { id: "planner", group: "publishing", mode: "public", label: "planner", icon: CalendarDays, path: "/social/planner", match: (pathname) => under("/social/planner")(pathname) || under("/social/compose")(pathname), permission: "social:schedule", feature: "social", phoneLabel: "phoneScheduled", phoneRank: 2 },
+  { id: "inbox", group: "publishing", mode: "public", label: "inbox", icon: MessageSquareText, path: "/social/inbox", match: under("/social/inbox"), permission: "social:inbox", feature: "social", exitTo: "planner", phoneRank: 4 },
+  { id: "autoDm", group: "publishing", mode: "public", label: "autoDm", icon: MessageCircleReply, path: "/social/auto-dm", match: under("/social/auto-dm"), permission: "social:auto_dm", feature: "social", phoneRank: 5 },
+  { id: "ads", group: "publishing", mode: "public", label: "ads", icon: Target, path: "/social/ads", match: under("/social/ads"), permission: "ads:manage", feature: "social", phoneRank: 6 },
+  { id: "socialAnalytics", group: "publishing", mode: "public", label: "socialAnalytics", icon: ChartNoAxesCombined, path: "/social/analytics", match: under("/social/analytics"), permission: "social:analytics", feature: "social", phoneRank: 3 },
   // Public > Newsletter, Website.
   { id: "newsletterAnalytics", group: "newsletter", mode: "public", label: "newsletterAnalytics", icon: ChartLine, path: "/newsletter/analytics", match: under("/newsletter/analytics"), permission: "newsletter:analytics", feature: "newsletter" },
   { id: "newsletterCampaigns", group: "newsletter", mode: "public", label: "newsletterCampaigns", icon: MailPlus, path: "/newsletter/campaigns", match: under("/newsletter/campaigns"), permission: "newsletter:campaigns", feature: "newsletter" },
@@ -156,6 +169,9 @@ export const navEntries: readonly NavEntry[] = [
   { id: "appearance", area: "settings", group: "settings", mode: "operations", label: "appearance", icon: Palette, path: "/appearance", match: (p) => p.endsWith("/appearance") },
   // Every member can open it; only owners and admins can change the ministry type (enforced by the API).
   { id: "ministrySettings", area: "settings", group: "settings", mode: "operations", label: "ministrySettings", icon: Settings, path: "/settings", match: (p) => p.endsWith("/settings") },
+  // Phone Home > Overview (Harvest Mobile M3), last so the sidebar ranks above keep their indexes: the ministry home. Phone only (no sidebar group).
+  // Every member opens it; each block on it checks its own module's read permission and switch, like the module's own pages.
+  { id: "homeOverview", group: "home", mode: "operations", label: "phoneDashboard", icon: LayoutDashboard, path: "/home", match: under("/home") },
 ];
 
 const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
@@ -173,7 +189,7 @@ const toItem = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: s
 export function resolveNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup[] {
   return legacyGroups.map((group) => ({
     ...group,
-    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
+    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
       .sort((a, b) => a.rank - b.rank).map(({ entry }) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
 }
@@ -194,7 +210,8 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
 export function modeAvailability({ role, audience, features = [] }: Omit<Viewer, "tenantId">, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && visibleTo(entry, role, audience, features));
+  // The phone-only Home overview has no sidebar row, so it never makes a desktop mode available on its own.
+  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
@@ -203,7 +220,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
   const resolved: ModeResolution = mode ? { mode, neutral: false } : resolveMode({ pathname, choice }, entries);
   const groups = groupsByMode[resolved.mode].map((group) => ({
     ...group,
-    items: entries.filter((entry) => entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
+    items: entries.filter((entry) => !entry.phoneOnly && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
   return { ...resolved, groups };
 }
@@ -222,4 +239,146 @@ export function sectionLabel(pathname: string, audience?: Audience | null, entri
 export function contextExit(tenantId: string, entryId: string, entries: readonly NavEntry[] = navEntries): { href: string; label: NavLabelKey } | null {
   const target = entries.find((entry) => entry.id === entries.find((item) => item.id === entryId)?.exitTo);
   return target ? { href: `/workspaces/${tenantId}${target.path}`, label: target.label } : null;
+}
+
+/**
+ * Phone menu (Harvest Mobile M1, founder-approved 1 Dec 2026): bottom tabs, each holding registry groups as its sections. The tabs only regroup
+ * what the registry already shows this viewer (same permissions, audiences and feature switches); a tab with nothing visible is left out.
+ */
+export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
+/**
+ * A tab's sections are the prototype's top pills (harvest-mobile `navs`, 3 Dec 2026): each has a short phone-only label and merges one or more
+ * registry groups, in order. Desktop sidebar groups and labels are unchanged. Social holds Discover as a page, and Selling holds Communities.
+ */
+export type PhoneSectionDef = { id: string; label: NavLabelKey; groups: readonly NavGroupId[] };
+export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly PhoneSectionDef[] }[] = [
+  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
+  { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
+  { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
+  { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },
+  { id: "store", label: "phoneStore", icon: ShoppingBag, sections: [{ id: "selling", label: "phoneSelling", groups: ["commerce", "community"] }] },
+];
+/**
+ * The phone menu's + sheet (founder's prototype, 3 Dec 2026): everything this viewer can create, from any tab, grouped like the prototype. A kind
+ * is listed only when it has a real create path today: its own create page, or its list page plus a create intent (`?create=<intent>`, which
+ * opens that page's existing create dialog once; see use-create-intent.ts). Kinds with no create path yet (donation, pledge, fund, coupon,
+ * coaching, membership, workshop, volunteer, livestream, spreadsheet, appointment, email, QR and link outside a campaign, single follow-up) stay out.
+ */
+export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store";
+/** Prototype order; `tab` is the bottom tab whose group comes first (Home puts Office first). */
+export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLabelKey; tab?: PhoneTabId }[] = [
+  { id: "office", label: "office", tab: "home" }, { id: "ministry", label: "workspace" }, { id: "people", label: "people", tab: "people" },
+  { id: "giving", label: "giving" }, { id: "publish", label: "phonePublish", tab: "publish" }, { id: "store", label: "phoneStore", tab: "store" },
+];
+/** A capability, or `files:upload`: the Files rule (owners, admins and members upload; a collaborator's effective role there is viewer). */
+export type CreateRule = Permission | "files:upload";
+export const canCreate = (role: string, rule: CreateRule) => rule === "files:upload" ? ["owner", "admin", "member"].includes(role) : can(role, rule);
+export type PhoneCreateKind = {
+  id: string; group: PhoneCreateGroupId; label: NavLabelKey; icon: LucideIcon;
+  /** The registry entry the create step belongs to: the kind shows only when the viewer can see it (role, area, audience, feature, not planned). */
+  entryId: string;
+  /** Route below `/workspaces/{tenantId}`. */
+  path: string;
+  /** Value of `?create=` that opens the list page's own create dialog; omitted for a dedicated create page. */
+  intent?: string;
+  /** The check the create page or dialog itself makes, so no pill opens the no-access page. */
+  permission: CreateRule;
+};
+export const phoneCreateKinds: readonly PhoneCreateKind[] = [
+  { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write" },
+  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "upload", group: "office", label: "createUpload", icon: FileUp, entryId: "files", path: "/files", intent: "upload", permission: "files:upload" },
+  { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage" },
+  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write" },
+  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write" },
+  { id: "organization", group: "people", label: "createOrganization", icon: Building2, entryId: "companies", path: "/crm/companies", intent: "organization", permission: "companies:write" },
+  { id: "pipeline", group: "people", label: "createPipeline", icon: Columns3, entryId: "pipelineSettings", path: "/crm/settings/pipelines", intent: "pipeline", permission: "crm:pipelines_write" },
+  { id: "form", group: "people", label: "createForm", icon: TextCursorInput, entryId: "crmForms", path: "/crm/forms/new", permission: "crm:forms_manage" },
+  { id: "fundraiser", group: "giving", label: "createFundraiser", icon: PiggyBank, entryId: "fundraising", path: "/giving/fundraising", intent: "fundraiser", permission: "fundraising:manage" },
+  { id: "socialPost", group: "publish", label: "createSocialPost", icon: Send, entryId: "planner", path: "/social/compose", permission: "social:schedule" },
+  { id: "newsletter", group: "publish", label: "createNewsletter", icon: MailPlus, entryId: "newsletterCampaigns", path: "/newsletter/campaigns", intent: "newsletter", permission: "newsletter:campaigns" },
+  { id: "automation", group: "publish", label: "createAutomation", icon: Zap, entryId: "newsletterAutomations", path: "/newsletter/automations", intent: "automation", permission: "newsletter:campaigns" },
+  { id: "article", group: "publish", label: "createArticle", icon: Newspaper, entryId: "articles", path: "/blog", intent: "article", permission: "blog:manage" },
+  // One page per ministry, created empty the first time an owner or admin opens it.
+  { id: "linkInBio", group: "publish", label: "createLinkInBio", icon: Link2, entryId: "linkInBio", path: "/link-in-bio", permission: "bio:manage" },
+  { id: "adCampaign", group: "publish", label: "createAdCampaign", icon: Target, entryId: "ads", path: "/social/ads/new", permission: "ads:manage" },
+  { id: "autoDm", group: "publish", label: "createAutoDm", icon: MessageCircleReply, entryId: "autoDm", path: "/social/auto-dm/new", permission: "social:auto_dm" },
+  { id: "course", group: "store", label: "createCourse", icon: BookOpen, entryId: "courses", path: "/products/new/course", permission: "catalog:manage" },
+  { id: "digitalProduct", group: "store", label: "createDigitalProduct", icon: Package, entryId: "products", path: "/products/new/download", permission: "catalog:manage" },
+  { id: "community", group: "store", label: "createCommunity", icon: MessagesSquare, entryId: "communities", path: "/communities", intent: "community", permission: "communities:manage" },
+];
+/** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
+export type PhoneCreateTone = 0 | 1 | 2 | 3;
+export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone };
+export type PhoneCreateGroup = { id: PhoneCreateGroupId; label: NavLabelKey; items: PhoneCreateItem[] };
+/** The + sheet for one viewer: visible kinds by group, the current tab's group first, then prototype order; empty groups left out. */
+export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId: string; role?: string; visible: readonly NavEntry[]; tab: PhoneTabId | null }): PhoneCreateGroup[] {
+  if (role === undefined) return [];
+  const groups = phoneCreateGroups.map((group) => ({
+    id: group.id, label: group.label, first: group.tab !== undefined && group.tab === tab,
+    items: phoneCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, tone: (index % 4) as PhoneCreateTone }] : []),
+  })).filter((group) => group.items.length > 0);
+  return [...groups.filter((group) => group.first), ...groups.filter((group) => !group.first)].map(({ id, label, items }) => ({ id, label, items }));
+}
+/** Search in the + sheet: an item matches when its group name and label together contain the query (case-insensitive), like the prototype. */
+export function filterPhoneCreate(groups: readonly PhoneCreateGroup[], query: string, label: (key: NavLabelKey) => string): PhoneCreateGroup[] {
+  const wanted = query.trim().toLocaleLowerCase();
+  if (!wanted) return [...groups];
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => `${label(group.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })).filter((group) => group.items.length > 0);
+}
+/** One section of the phone header's search sheet: its pages that match the query. */
+export type PhoneSearchGroup = { id: string; label: NavLabelKey; items: NavItem[] };
+/** Every page in the phone menu, grouped by section, matched by tab, section and page name (the phone header's search). An empty query lists them all. */
+export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, label: (key: NavLabelKey) => string): PhoneSearchGroup[] {
+  const wanted = query.trim().toLocaleLowerCase();
+  return tabs.flatMap((tab) => tab.sections.map((section) => ({ id: section.id, label: section.label,
+    items: section.items.filter((item) => !wanted || `${label(tab.label)} ${label(section.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })))
+    .filter((group) => group.items.length > 0);
+}
+export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
+export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
+export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
+const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
+/**
+ * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor
+ * and create pages keep their own bottom bars; Mail, which takes over the sidebar, never shows it (the social Inbox does, as in the prototype).
+ */
+export function resolvePhoneNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
+  const visible = entries.filter((entry) => visibleTo(entry, role, audience, features));
+  const tabs = phoneTabs.map((tab) => {
+    const sections = tab.sections.map((sectionDef): PhoneSection | null => {
+      const inGroup = sectionDef.groups.flatMap((groupId) => visible.filter((entry) => entry.group === groupId))
+        .map((entry, index) => ({ entry, rank: entry.phoneRank ?? 1000 + index })).sort((a, b) => a.rank - b.rank).map(({ entry }) => entry);
+      const items = inGroup.map((entry) => ({ ...toItem(entry, { tenantId, audience, pathname }), ...(entry.phoneLabel ? { label: entry.phoneLabel } : {}) }));
+      const def = sectionDef.groups.map((groupId) => groupDefs.get(groupId)).find((item) => item?.icon);
+      if (!items.length) return null;
+      // A section opens on its first page that keeps the phone menu (Mail and Inbox take over the whole screen).
+      const landing = inGroup.findIndex((entry) => !entry.exitTo);
+      return { id: sectionDef.id, label: sectionDef.label, icon: def?.icon, items, href: items[Math.max(landing, 0)].href, active: items.some((item) => item.active) };
+    }).filter((section): section is PhoneSection => section !== null);
+    return { id: tab.id, label: tab.label, icon: tab.icon, sections, href: sections[0]?.href ?? "", active: sections.some((section) => section.active) };
+  }).filter((tab) => tab.sections.length > 0);
+  const tab = tabs.find((item) => item.active) ?? null;
+  const section = tab?.sections.find((item) => item.active) ?? null;
+  const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
+  const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
+  // The social Inbox keeps the dock on phones (founder's prototype: the page pills with Inbox active); its desktop sidebar takeover does not apply there.
+  return { tabs, tab, section, create, dock: current !== undefined && (!current.exitTo || current.id === "inbox") && tab !== null };
+}
+
+/** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */
+export const SECTION_ACCENT_CYCLE = ["sage", "blue", "violet", "sand"] as const;
+export type SectionAccentName = typeof SECTION_ACCENT_CYCLE[number];
+/** Literal class names (so Tailwind generates them) for an accent's icon ink and soft fill. Text keeps the normal text colour. */
+export const sectionAccentClasses: Record<SectionAccentName, { icon: string; soft: string }> = {
+  sage: { icon: "text-accent-sage", soft: "bg-accent-sage-soft" },
+  blue: { icon: "text-accent-blue", soft: "bg-accent-blue-soft" },
+  violet: { icon: "text-accent-violet", soft: "bg-accent-violet-soft" },
+  sand: { icon: "text-accent-sand", soft: "bg-accent-sand-soft" },
+};
+/** The accent for the item at `index` (0-based) in a row of section pills, page pills, create-menu kinds or hold-menu rows. */
+export function sectionAccent(index: number): SectionAccentName {
+  const length = SECTION_ACCENT_CYCLE.length;
+  return SECTION_ACCENT_CYCLE[((Math.trunc(index) % length) + length) % length];
 }

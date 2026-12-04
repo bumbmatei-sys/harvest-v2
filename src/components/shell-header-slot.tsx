@@ -2,11 +2,12 @@
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const slotId = "shell-header-page";
 const none = () => () => {};
 /** The element a page fills in the shell's header bar (breadcrumb continuation, status, actions). Rendered once by AppShell, after its own breadcrumb. It never shrinks below its content, so the shell breadcrumb truncates first and page actions are never overlapped. */
-export function ShellHeaderSlot() { return <div id={slotId} data-shell-header-page className="flex min-w-min flex-1 items-center gap-1" />; }
+export function ShellHeaderSlot({ className }: { className?: string }) { return <div id={slotId} data-shell-header-page className={cn("flex min-w-min flex-1 items-center gap-1", className)} />; }
 /** Portals page content into the header slot. Renders nothing until the shell header exists (and on the server). */
 export function ShellHeaderPortal({ children }: { children: React.ReactNode }) {
   const target = useSyncExternalStore(none, () => document.getElementById(slotId), () => null);

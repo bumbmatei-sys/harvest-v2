@@ -23,7 +23,7 @@ export default async function DiscoverManagePage({ params }: { params: Promise<{
   if (!listings) return <AccessState />;
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><Compass className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-[28px] font-semibold tracking-tight">{t("owner.title")}</h1></div>
+      <div><Compass className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-page-title font-semibold tracking-tight">{t("owner.title")}</h1></div>
       <BrowseDiscoverLink />
     </div>
     <MyListings tenantId={tenantId} initial={listings.items} canEdit />

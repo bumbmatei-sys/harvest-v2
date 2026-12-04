@@ -8,7 +8,7 @@ import type { ComposerInput, DeliveryPayload, WeeklySlot } from "../lib/social/c
 import type { LandingDefinition } from "../lib/connect-landing";
 import type { RichDoc } from "../lib/rich-text";
 import { blogReservedHandles } from "../lib/blog";
-import type { BrandTheme } from "../lib/theme-registry";
+import { BRAND_THEMES, type BrandTheme } from "../lib/theme-registry";
 import type { Audience } from "../lib/audience";
 import type { AccessArea, AccessGrants, AccessLevel } from "../lib/access-areas";
 import type { campaignStructures, campaignTypes } from "../lib/campaigns";
@@ -87,14 +87,14 @@ export const otpCooldowns = pgTable("otp_cooldowns", {
 export const roles = pgTable("roles", { id: text("id").primaryKey() });
 export const workspaces = pgTable("workspaces", {
   tenantId: uuid("tenant_id").primaryKey().defaultRandom(), name: text("name").notNull(),
-  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("harvest"),
+  brandTheme: text("brand_theme").$type<BrandTheme>().notNull().default("original"),
   // Ministry audience; null means unspecified (ministries created before it existed).
   audience: text("audience").$type<Audience>(),
   // IANA time zone name (validated by the app): CRM report periods and labels are computed in it. Existing ministries read UTC.
   timeZone: text("time_zone").notNull().default("UTC"),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in ('harvest', 'studio')`),
+}, (t) => [check("workspace_time_zone", sql`length(${t.timeZone}) between 1 and 64`), check("workspace_name_length", sql`length(trim(${t.name})) BETWEEN 1 AND 100`), check("workspace_brand_theme", sql`${t.brandTheme} in (${sql.raw(BRAND_THEMES.map((id) => `'${id}'`).join(", "))})`),
   check("workspace_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`)]);
 export const workspaceMembers = pgTable("workspace_members", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -141,15 +141,23 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
   handlerId: text("handler_id").references(() => users.id, { onDelete: "set null" }),
-  kind: text("kind").$type<"access" | "erasure" | "correction">().notNull(),
+  kind: text("kind").$type<"access" | "erasure" | "correction" | "restriction" | "objection" | "portability">().notNull(),
   verification: text("verification").$type<"pending" | "verified" | "failed">().notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-  deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+  // Set by the trigger crm_rights_deadline_guard (0176) from received_at; the placeholder here is only to satisfy NOT NULL on insert.
+  deadline: timestamp("deadline", { withTimezone: true }).notNull().$defaultFn(() => new Date()),
   outcome: text("outcome").$type<"fulfilled" | "refused" | "withdrawn">(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
+  // 0176: the CRM person the request is about (optional). The FK (SQL only) follows an erasure re-key to the tombstone and is nulled
+  // if an import rollback deletes the person. Codes only below: never request text or identity documents.
+  contactId: uuid("contact_id"),
+  extensionReason: text("extension_reason").$type<"complexity" | "number_of_requests">(),
+  extendedAt: timestamp("extended_at", { withTimezone: true }),
+  refusalReason: text("refusal_reason").$type<"manifestly_unfounded" | "excessive" | "identity_not_verified" | "legal_exemption">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
-  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`)]);
+  index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`),
+  index("crm_rights_requests_contact").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`)]);
 
 export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -439,6 +447,14 @@ export const contacts = pgTable("contacts", {
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
+// 0176, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
+// audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
+export const crmContactRestrictions = pgTable("crm_contact_restrictions", {
+  tenantId: uuid("tenant_id").notNull(),
+  contactId: uuid("contact_id").notNull(),
+  restrictedAt: timestamp("restricted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.contactId] }),
+  foreignKey({ name: "crm_contact_restrictions_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade")]);
 export const contactIdentifiers = pgTable("contact_identifiers", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id").notNull(),
   kind: text("kind").$type<"email" | "phone" | "social">().notNull(), value: text("value").notNull(), normalizedValue: text("normalized_value").notNull(),
@@ -987,7 +1003,8 @@ export const aiToolApprovalStatuses = ["pending", "approved", "rejected", "consu
 export const aiToolApprovals = pgTable("ai_tool_approvals", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   tool: text("tool").notNull(),
-  // SHA-256 of the canonical, validated arguments. The arguments themselves are not stored.
+  // SHA-256 of the canonical, validated arguments, or for rows the person-only confirmation service records,
+  // its keyed binding (HMAC-SHA-256) of the reviewed action. The arguments themselves are not stored.
   argsHash: text("args_hash").notNull(),
   // The person on whose behalf the tool runs; only they can approve it and only they can use the approval.
   requestedBy: text("requested_by").notNull().references(() => users.id),
@@ -1063,13 +1080,48 @@ export const aiRuns = pgTable("ai_runs", {
   status: text("status").$type<typeof aiRunStatuses[number]>().notNull().default("queued"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // AI-1d. The lease token identifies the one process writing this run; nothing claims a run twice.
+  leaseToken: uuid("lease_token"),
+  leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
+  errorCode: text("error_code"),
+  replyMessageId: uuid("reply_message_id"),
 }, (t) => [
   primaryKey({ name: "ai_run_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.id] }),
+  foreignKey({ name: "ai_run_reply_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.replyMessageId],
+    foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
+  check("ai_run_error_code", sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-z_]{1,40}$'`),
   foreignKey({ name: "ai_run_message_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.messageId],
     foreignColumns: [aiMessages.tenantId, aiMessages.ownerId, aiMessages.conversationId, aiMessages.id] }).onDelete("cascade"),
   unique("ai_run_message_unique").on(t.tenantId, t.ownerId, t.conversationId, t.messageId),
   unique("ai_run_submission_unique").on(t.tenantId, t.ownerId, t.conversationId, t.submissionId),
   check("ai_run_status", sql`${t.status} in ('queued', 'running', 'succeeded', 'failed', 'cancelled')`),
+]);
+
+/**
+ * AI-1d: the ordered events of one run, persisted as they are produced so a reload or lost connection replays exactly what was
+ * streamed. Append-only for the app role; erased with the run.
+ */
+export const aiRunEvents = pgTable("ai_run_events", {
+  tenantId: uuid("tenant_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  runId: uuid("run_id").notNull(),
+  sequence: integer("sequence").notNull(),
+  type: text("type").$type<"text" | "finish" | "error">().notNull(),
+  text: text("text"),
+  code: text("code"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "ai_run_event_pk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId, t.sequence] }),
+  foreignKey({ name: "ai_run_event_run_fk", columns: [t.tenantId, t.ownerId, t.conversationId, t.runId],
+    foreignColumns: [aiRuns.tenantId, aiRuns.ownerId, aiRuns.conversationId, aiRuns.id] }).onDelete("cascade"),
+  check("ai_run_event_shape", sql`${t.sequence} >= 0 and (
+    (${t.type} = 'text' and octet_length(${t.text}) between 1 and 8192 and ${t.code} is null)
+    or (${t.type} = 'finish' and ${t.text} is null and ${t.code} is null)
+    or (${t.type} = 'error' and ${t.text} is null and ${t.code} ~ '^[a-z_]{1,40}$'))`),
 ]);
 
 /** Content-free submission timestamps for the hourly limit. Rooted in the membership, so deleting a conversation does not reset the count. */
@@ -1083,6 +1135,70 @@ export const aiSubmissionUsage = pgTable("ai_submission_usage", {
   foreignKey({ name: "ai_submission_usage_membership_fk", columns: [t.tenantId, t.ownerId],
     foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   index("ai_submission_usage_recent_idx").on(t.tenantId, t.ownerId, t.createdAt),
+]);
+
+/**
+ * AI-1c: one content-free budget reservation per run attempt. Usage totals are sums over these rows (the reserved amount while
+ * held, the charged amount once settled), so there is no counter the app could reset. Rooted in the membership, not the run,
+ * so deleting a conversation keeps its spend. The trigger sets reserved_at from the database clock and allows only forward moves.
+ */
+export const aiUsageReservationStatuses = ["held", "settled"] as const;
+export const aiUsageReservations = pgTable("ai_usage_reservations", {
+  tenantId: uuid("tenant_id").notNull(),
+  // Null once the person leaves the ministry: their spend stays in the ministry's month without identifying them.
+  ownerId: text("owner_id"),
+  id: uuid("id").notNull().defaultRandom(),
+  runId: uuid("run_id").notNull(),
+  attempt: integer("attempt").notNull(),
+  reservedAt: timestamp("reserved_at", { withTimezone: true }).notNull().defaultNow(),
+  day: date("day", { mode: "string" }).notNull().generatedAlwaysAs(sql`(timezone('UTC', reserved_at))::date`),
+  month: date("month", { mode: "string" }).notNull().generatedAlwaysAs(sql`(date_trunc('month', timezone('UTC', reserved_at)))::date`),
+  estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
+  estimatedOutputTokens: bigint("estimated_output_tokens", { mode: "number" }).notNull(),
+  outputTokenCap: bigint("output_token_cap", { mode: "number" }).notNull(),
+  inputMicroUsdPerMillion: bigint("input_micro_usd_per_million", { mode: "number" }).notNull(),
+  outputMicroUsdPerMillion: bigint("output_micro_usd_per_million", { mode: "number" }).notNull(),
+  toolSteps: integer("tool_steps").notNull(),
+  toolStepsUsed: integer("tool_steps_used").notNull().default(0),
+  reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull(),
+  reservedMicroUsd: bigint("reserved_micro_usd", { mode: "number" }).notNull(),
+  status: text("status").$type<typeof aiUsageReservationStatuses[number]>().notNull().default("held"),
+  runStatus: text("run_status").$type<"succeeded" | "failed" | "cancelled">(),
+  usage: text("usage").$type<"reported" | "expired_unknown">(),
+  actualInputTokens: bigint("actual_input_tokens", { mode: "number" }),
+  actualOutputTokens: bigint("actual_output_tokens", { mode: "number" }),
+  chargedTokens: bigint("charged_tokens", { mode: "number" }),
+  chargedMicroUsd: bigint("charged_micro_usd", { mode: "number" }),
+  settledAt: timestamp("settled_at", { withTimezone: true }),
+  slotReleasedAt: timestamp("slot_released_at", { withTimezone: true }),
+}, (t) => [
+  primaryKey({ name: "ai_usage_reservation_pk", columns: [t.tenantId, t.id] }),
+  // The migration narrows this to ON DELETE SET NULL (owner_id), which drizzle-kit cannot express.
+  foreignKey({ name: "ai_usage_reservation_membership_fk", columns: [t.tenantId, t.ownerId],
+    foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("set null"),
+  unique("ai_usage_reservation_attempt_unique").on(t.tenantId, t.runId, t.attempt),
+  index("ai_usage_reservation_person_day_idx").on(t.tenantId, t.ownerId, t.day),
+  index("ai_usage_reservation_ministry_month_idx").on(t.tenantId, t.month),
+  index("ai_usage_reservation_active_idx").on(t.tenantId, t.reservedAt).where(sql`slot_released_at is null`),
+  check("ai_usage_reservation_counts", sql`${t.attempt} between 1 and 100 and ${t.estimatedInputTokens} >= 0
+    and ${t.outputTokenCap} >= 0 and ${t.estimatedOutputTokens} >= ${t.outputTokenCap}
+    and ${t.inputMicroUsdPerMillion} >= 0 and ${t.outputMicroUsdPerMillion} >= 0
+    and ${t.toolSteps} >= 0 and ${t.toolStepsUsed} between 0 and ${t.toolSteps}`),
+  // The reserved totals are exactly the library's rounding: whole tokens, cost rounded up once to the next micro-USD (exact integer division).
+  check("ai_usage_reservation_reserved", sql`${t.reservedTokens} = ${t.estimatedInputTokens} + ${t.estimatedOutputTokens}
+    and ${t.reservedMicroUsd} = div(${t.estimatedInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+      + ${t.estimatedOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000)`),
+  check("ai_usage_reservation_settlement", sql`(${t.status} = 'held' and ${t.runStatus} is null and ${t.usage} is null
+      and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null and ${t.chargedTokens} is null
+      and ${t.chargedMicroUsd} is null and ${t.settledAt} is null)
+    or (${t.status} = 'settled' and ${t.runStatus} in ('succeeded', 'failed', 'cancelled') and ${t.settledAt} is not null and (
+      (${t.usage} = 'reported' and ${t.actualInputTokens} >= 0 and ${t.actualOutputTokens} >= 0
+        and ${t.chargedTokens} = ${t.actualInputTokens} + ${t.actualOutputTokens}
+        and ${t.chargedMicroUsd} = div(${t.actualInputTokens}::numeric * ${t.inputMicroUsdPerMillion}
+          + ${t.actualOutputTokens}::numeric * ${t.outputMicroUsdPerMillion} + 999999, 1000000))
+      or (${t.usage} = 'expired_unknown' and ${t.actualInputTokens} is null and ${t.actualOutputTokens} is null
+        and ${t.chargedTokens} = ${t.reservedTokens} and ${t.chargedMicroUsd} = ${t.reservedMicroUsd}
+        and ${t.settledAt} >= ${t.reservedAt} + interval '24 hours')))`),
 ]);
 
 // HC-02: canonical Forms storage (owned by Forms, reused by Connect and later registration forms)
@@ -1251,6 +1367,7 @@ export const campaignResponseConsents = pgTable("campaign_response_consents", {
   // What was presented: the published form version and its immutable notice version.
   formVersionId: uuid("form_version_id").notNull(), noticeVersionId: uuid("notice_version_id").notNull(),
   actorKind: text("actor_kind").$type<typeof responseConsentActors[number]>().notNull(),
+  assistedEvidence: jsonb("assisted_evidence").$type<{ method: "in_person" | "phone"; wordingVersion: string; recordedBy: string }>(),
   recordedBy: text("recorded_by").references(() => users.id),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1268,6 +1385,12 @@ export const campaignResponseConsents = pgTable("campaign_response_consents", {
     or (${t.actorKind} = 'staff' and (${t.recordedBy} is not null or ${t.redactedAt} is not null))`),
   // Grants come only from the person; staff can record a withdrawal on their behalf, never a grant.
   check("campaign_response_consent_grantor", sql`${t.status} = 'withdrawn' or ${t.actorKind} = 'subject'`),
+  check("campaign_response_consent_assisted", sql`${t.assistedEvidence} is null or (${t.status} = 'granted' and ${t.actorKind} = 'subject'
+    and ${t.redactedAt} is null and jsonb_typeof(${t.assistedEvidence}) = 'object'
+    and coalesce(${t.assistedEvidence}->>'method' in ('in_person','phone'), false)
+    and coalesce(${t.assistedEvidence}->>'wordingVersion' ~ '^[a-f0-9]{64}$', false)
+    and coalesce(length(${t.assistedEvidence}->>'recordedBy') between 1 and 200, false)
+    and ${t.assistedEvidence} - ARRAY['method','wordingVersion','recordedBy'] = '{}'::jsonb)`),
   check("campaign_response_consent_occurrence", sql`${t.occurredAt} <= ${t.recordedAt} + interval '5 minutes'`),
   check("campaign_response_consent_redaction", sql`${t.redactedAt} is null or (${t.channel} is null and ${t.recordedBy} is null)`)]);
 
@@ -1842,7 +1965,7 @@ export const communityReports = pgTable("community_reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
-  targetType: text("target_type", { enum: ["post", "comment", "member", "message", "dm_message"] }).notNull(),
+  targetType: text("target_type", { enum: ["post", "comment", "member", "message", "dm_message", "live_comment"] }).notNull(),
   targetId: text("target_id").notNull(),
   reason: text("reason", { enum: ["spam", "harassment", "inappropriate", "other"] }).notNull(),
   note: text("note"),
@@ -1859,7 +1982,7 @@ export const communityReports = pgTable("community_reports", {
   uniqueIndex("community_reports_open_idx").on(t.communityId, t.reporterId, t.targetType, t.targetId).where(sql`${t.status} = 'open'`),
   index("community_reports_queue_idx").on(t.communityId, t.status, t.targetType, t.targetId),
   index("community_reports_reporter_recent_idx").on(t.communityId, t.reporterId, t.createdAt),
-  check("community_report_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message') and length(${t.targetId}) between 1 and 200`),
+  check("community_report_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment') and length(${t.targetId}) between 1 and 200`),
   check("community_report_reason", sql`${t.reason} in ('spam', 'harassment', 'inappropriate', 'other')`),
   check("community_report_note", sql`${t.note} is null or length(${t.note}) between 1 and 500`),
   check("community_report_status", sql`${t.status} in ('open', 'dismissed', 'actioned', 'expired')`)]);
@@ -1877,8 +2000,8 @@ export const communityModerationActions = pgTable("community_moderation_actions"
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
   index("community_moderation_actions_idx").on(t.communityId, t.createdAt),
-  check("community_moderation_action", sql`${t.action} in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action')`),
-  check("community_moderation_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message')`)]);
+  check("community_moderation_action", sql`${t.action} in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action', 'live_comment_approve', 'live_comment_hold', 'live_comment_hide', 'live_comment_delete', 'live_comment_pin', 'live_comment_unpin')`),
+  check("community_moderation_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment')`)]);
 
 // C12b (migration 0040): warnings, appeals and edit history. Same model as reports: FORCE RLS, hosts and staff read,
 // every write through a definer. Members never read revisions or other people's warnings and appeals.
@@ -2165,6 +2288,19 @@ export const socialPosts = pgTable("social_posts", {
     and (${t.status} <> 'published' or (${t.providerPostRef} is not null and ${t.publishedAt} is not null))
     and (${t.status} <> 'failed' or ${t.lastErrorCode} is not null)`),
 ]);
+/**
+ * A person's private calendar subscription link for their ministry's scheduled social posts (title and time only). One per person per ministry,
+ * opt-in, revocable. Only the SHA-256 of the link's secret is stored; the secret is shown once. Leaving the ministry removes it.
+ */
+export const socialCalendarFeeds = pgTable("social_calendar_feeds", {
+  tenantId: uuid("tenant_id").notNull(), userId: text("user_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ name: "social_calendar_feed_pk", columns: [t.tenantId, t.userId] }),
+  uniqueIndex("social_calendar_feed_token_idx").on(t.tokenHash),
+  foreignKey({ name: "social_calendar_feed_membership_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("social_calendar_feed_token", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+]);
 export const socialWebhookEvents = pgTable("social_webhook_events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   connectionId: uuid("connection_id").notNull(), provider: text("provider").notNull(), providerEventId: text("provider_event_id").notNull(),
@@ -2300,7 +2436,7 @@ export const campaignScanDays = pgTable("campaign_scan_days", {
   check("campaign_scan_count", sql`${t.count} >= 0`),
 ]);
 
-// Community Live L1: member-only event metadata. Comments/prayer/payment storage is deliberately absent.
+// Community Live event metadata and the revision counter serialized by the event row lock.
 export const communityLiveEvents = pgTable("community_live_events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   communityId: uuid("community_id").notNull(), id: uuid("id").notNull().defaultRandom(),
@@ -2309,6 +2445,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   scheduledEnd: timestamp("scheduled_end", { withTimezone: true }),
   state: text("state", { enum: ["draft", "scheduled", "live", "ended", "replay", "cancelled"] }).notNull().default("draft"),
   commentsMode: text("comments_mode", { enum: ["held", "open", "off"] }).notNull().default("held"),
+  commentRev: bigint("comment_rev", { mode: "bigint" }).notNull().default(sql`0`),
   donationSlot: text("donation_slot"),
   startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
@@ -2316,6 +2453,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("community_live_event_scope").on(t.tenantId, t.communityId, t.id),
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }),
   index("community_live_schedule_idx").on(t.tenantId, t.communityId, t.scheduledStart, t.id),
   check("community_live_title", sql`length(trim(${t.title})) between 1 and 120`),
@@ -2327,6 +2465,36 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
+
+export const communityLiveComments = pgTable("community_live_comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+  clientId: uuid("client_id").notNull(),
+  body: text("body"),
+  bodyHash: text("body_hash"),
+  state: text("state", { enum: ["visible", "held", "hidden", "deleted"] }).notNull(),
+  heldReason: text("held_reason", { enum: ["mode", "banned_word", "first_post", "moderator"] }),
+  wasVisible: boolean("was_visible").notNull(),
+  pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+  seq: bigint("seq", { mode: "bigint" }).notNull(),
+  rev: bigint("rev", { mode: "bigint" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: "community_live_comment_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  unique("community_live_comment_client").on(t.tenantId, t.communityId, t.eventId, t.authorId, t.clientId),
+  uniqueIndex("community_live_comment_seq").on(t.tenantId, t.communityId, t.eventId, t.seq),
+  uniqueIndex("community_live_comment_rev").on(t.tenantId, t.communityId, t.eventId, t.rev),
+  uniqueIndex("community_live_comment_pinned").on(t.tenantId, t.communityId, t.eventId).where(sql`${t.pinnedAt} is not null`),
+  index("community_live_comment_author_recent").on(t.communityId, t.authorId, t.createdAt),
+  index("community_live_comment_recent").on(t.communityId, t.createdAt),
+  check("community_live_comment_revision", sql`${t.seq} > 0 and ${t.rev} >= ${t.seq}`),
+  check("community_live_comment_state", sql`${t.state} in ('visible', 'held', 'hidden', 'deleted') and (${t.state} <> 'visible' or ${t.wasVisible}) and (${t.pinnedAt} is null or ${t.state} = 'visible')`),
+  check("community_live_comment_hold", sql`(${t.state} = 'held') = (${t.heldReason} is not null) and (${t.heldReason} is null or ${t.heldReason} in ('mode', 'banned_word', 'first_post', 'moderator'))`),
+  check("community_live_comment_body", sql`(${t.state} = 'deleted' and ${t.body} is null and ${t.bodyHash} is null) or
+    (${t.state} <> 'deleted' and ${t.body} is not null and length(${t.body}) between 1 and 300 and octet_length(${t.body}) <= 1200 and ${t.bodyHash} ~ '^[0-9a-f]{64}$' and ${t.bodyHash} is not null)`),
+]);
 
 // NL-01 is identity-linked record keeping only; consent remains in contact_consents.
 export const newsletterAudiences = pgTable("newsletter_audiences", {
@@ -2959,6 +3127,8 @@ export const socialInboxItems = pgTable("social_inbox_items", {
   foreignKey({ name: "social_inbox_item_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
   foreignKey({ name: "social_inbox_item_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   index("social_inbox_item_activity_idx").on(t.tenantId, t.activityAt, t.id),
+  // CRM inactivity review (0175): a conversation linked to a person is activity for them.
+  index("social_inbox_item_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("social_inbox_item_shape", sql`${t.kind} in ('dm','comment','mention','story') and ${t.status} in ('open','done') and length(${t.providerRef}) between 1 and 200 and ${t.version} > 0`),
 ]);
 export const socialInboxReads = pgTable("social_inbox_reads", {
@@ -4167,6 +4337,52 @@ export const givingReportQuotas = pgTable("giving_report_quotas", {
   scope: text("scope").notNull(), minute: timestamp("minute", { withTimezone: true }).notNull(), attempts: integer("attempts").notNull(),
 }, (t) => [primaryKey({ columns: [t.scope, t.minute] }), index("giving_report_quota_expiry_idx").on(t.minute)]);
 
+// Harvest staff takedown of a community, a forum post or a reply (founder, 27 Nov: like the giving takedown). Reports go to Harvest, not to the
+// community's own hosts. No account, address or visitor key is stored with a report; staff admins hide and restore, every action is audited.
+export const communityHarvestReports = pgTable("community_harvest_reports", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  targetType: text("target_type").$type<"community" | "post" | "comment">().notNull(), targetId: uuid("target_id").notNull(),
+  reason: text("reason").notNull(), note: text("note"),
+  status: text("status").$type<"open" | "reviewed" | "dismissed">().notNull().default("open"),
+  resolvedBy: text("resolved_by").references(() => users.id), resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
+  index("community_harvest_reports_open_idx").on(t.status, t.createdAt), index("community_harvest_reports_target_idx").on(t.targetType, t.targetId),
+  check("community_harvest_reports_target", sql`${t.targetType} in ('community', 'post', 'comment') and (${t.targetType} <> 'community' or ${t.targetId} = ${t.communityId})`),
+  check("community_harvest_reports_reason", sql`${t.reason} in ('spam','harassment','inappropriate','impersonation','scam','other')`),
+  check("community_harvest_reports_note", sql`${t.note} is null or length(${t.note}) between 1 and 500`),
+  check("community_harvest_reports_status", sql`${t.status} in ('open','reviewed','dismissed') and ((${t.status} = 'open') = (${t.resolvedAt} is null))`)]);
+// What Harvest staff hid (and restored). One row per target; `hidden` false keeps the last restore on record.
+export const communityTakedowns = pgTable("community_takedowns", {
+  targetType: text("target_type").$type<"community" | "post" | "comment">().notNull(), targetId: uuid("target_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  hidden: boolean("hidden").notNull(), reason: text("reason"),
+  changedBy: text("changed_by").notNull().references(() => users.id), changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.targetType, t.targetId] }),
+  foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
+  index("community_takedowns_target_idx").on(t.targetId),
+  check("community_takedowns_target", sql`${t.targetType} in ('community', 'post', 'comment') and (${t.targetType} <> 'community' or ${t.targetId} = ${t.communityId})`),
+  check("community_takedowns_reason", sql`${t.reason} is null or length(${t.reason}) between 1 and 500`),
+  check("community_takedowns_hidden_reason", sql`not ${t.hidden} or ${t.reason} is not null`)]);
+// A ministry's request that Harvest review a paused community (founder, 27 Nov): a short message, one open at a time, rate limited in the database.
+export const communityTakedownAppeals = pgTable("community_takedown_appeals", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  message: text("message").notNull(), status: text("status").$type<"open" | "declined" | "restored">().notNull().default("open"),
+  // The appeal outlives an account deletion (set null), like the report it answers.
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }), decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [
+  foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
+  uniqueIndex("community_takedown_appeals_open_idx").on(t.communityId).where(sql`${t.status} = 'open'`),
+  index("community_takedown_appeals_recent_idx").on(t.communityId, t.createdAt),
+  check("community_takedown_appeals_message", sql`length(${t.message}) between 1 and 1000`),
+  check("community_takedown_appeals_status", sql`${t.status} in ('open','declined','restored') and ((${t.status} = 'open') = (${t.decidedAt} is null))`)]);
+// One-minute report counters for Harvest reports (the hashed visitor key lives here only, purged after two minutes).
+export const communityHarvestReportQuotas = pgTable("community_harvest_report_quotas", {
+  scope: text("scope").notNull(), minute: timestamp("minute", { withTimezone: true }).notNull(), attempts: integer("attempts").notNull(),
+}, (t) => [primaryKey({ columns: [t.scope, t.minute] }), index("community_harvest_report_quota_expiry_idx").on(t.minute)]);
+
 // Fundraising pledge campaigns (docs/superpowers/specs/2026-11-17-fundraising-pledge-campaigns-design.md). Record keeping only: Harvest moves no money.
 // Pledges are intentions; the append-only ledger holds gifts the ministry says it confirmed outside Harvest. Money is integer cents in one currency
 // per campaign. The composite (tenant, id, currency) key makes every pledge and ledger row carry the campaign's currency, and refuses a currency change
@@ -4213,6 +4429,8 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   unique("fundraising_pledges_campaign_key").on(t.tenantId, t.id, t.fundraisingId),
   uniqueIndex("fundraising_pledges_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("fundraising_pledges_campaign_idx").on(t.tenantId, t.fundraisingId, t.createdAt, t.id),
+  // CRM inactivity review (0175): a pledge is activity for its person.
+  index("fundraising_pledges_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   check("fundraising_pledge_amount", sql`${t.amountCents} between 1 and 1000000000000`),
@@ -4719,6 +4937,8 @@ export const volunteers = pgTable("volunteers", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  // CRM inactivity review (0175): a volunteer role is activity for its person.
+  index("volunteers_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   check("volunteer_person", sql`num_nonnulls(${t.userId}, ${t.contactId}) = 1`),
   check("volunteer_dates", sql`${t.endDate} >= ${t.startDate} and length(${t.note}) <= 2000`),
 ]);
@@ -4850,13 +5070,17 @@ export const retentionRuleRuns = pgTable("retention_rule_runs", {
   check("retention_rule_runs_error_code_check", sql`${t.errorCode} in ('row_failed','batch_limit','database_error')`),
 ]);
 
+// One row per live CRM contact (founder decision 1 Dec 2026): `verified_at` is the Connect verification, null when the person was never verified;
+// `review_due` is the 24-month inactivity flag and `flagged_at` when it was last raised (kept by a trigger, null while not flagged).
 export const retentionContactReviews = pgTable("retention_contact_reviews", {
   tenantId: uuid("tenant_id").notNull(),
   contactId: uuid("contact_id").notNull(),
-  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
   reviewDue: boolean("review_due").notNull().default(false),
+  flaggedAt: timestamp("flagged_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.tenantId, t.contactId] }),
+  check("retention_contact_review_flag", sql`${t.reviewDue} = (${t.flaggedAt} is not null)`),
   foreignKey({ name: "retention_contact_reviews_tenant_id_contact_id_fkey",
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);

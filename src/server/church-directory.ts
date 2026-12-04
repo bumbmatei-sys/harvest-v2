@@ -8,6 +8,14 @@ import { withUser } from "./tenancy";
 const searchText = z.string().trim().max(120).transform(value => value || null);
 const listingQuery = z.object({ name: searchText.nullable(), cityRegion: searchText.nullable(), after: z.uuid().nullable() });
 const optInInput = z.object({ optedIn: z.boolean() }).strict();
+
+/**
+ * The public directory search and the Harvest staff verification routes stay off in production until the founder decides the
+ * open listing rules (re-checking after changes, churches only or every audience). Development and tests have them on.
+ */
+export function churchDirectoryListingEnabled(env: Record<string, string | undefined> = process.env) {
+  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && env.HARVEST_ENV !== "production";
+}
 const pageSize = 50;
 
 type Entry = {

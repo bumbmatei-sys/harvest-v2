@@ -15,7 +15,9 @@ async function capture(page: Page, name: string) {
       const b = e.getBoundingClientRect(); return { label: e.getAttribute("aria-label") ?? e.id ?? e.textContent, width: b.width, height: b.height };
     }) }));
   expect(geometry.overflow, name).toBeLessThanOrEqual(0); expect(geometry.mainOverflow, name).toBeLessThanOrEqual(0);
-  for (const c of geometry.controls) { expect(c.height, c.label ?? name).toBeGreaterThanOrEqual(44); expect(c.width, c.label ?? name).toBeGreaterThanOrEqual(44); }
+  // 44px tap targets below 1024px; from 1024px the app's compact density (founder, 3 Dec 2026) draws buttons at 32px.
+  const minimum = page.viewportSize()!.width < 1024 ? 44 : 32;
+  for (const c of geometry.controls) { expect(c.height, c.label ?? name).toBeGreaterThanOrEqual(minimum); expect(c.width, c.label ?? name).toBeGreaterThanOrEqual(minimum); }
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true });
   return { name, geometry, axeViolations: 0 };
 }

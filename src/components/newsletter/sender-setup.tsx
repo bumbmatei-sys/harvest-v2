@@ -140,7 +140,7 @@ export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: st
   const checked = (value: string | null) => value ? t("lastChecked", { when: format.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
 
   return <div className="min-w-0 space-y-8" data-sender-setup>
-    <header className="space-y-1"><h1 className="text-[28px] font-semibold tracking-tight">{t("heading")}</h1></header>
+    <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
     <section id="sender-readiness" aria-labelledby="sender-readiness-title" className="space-y-3 rounded-lg border bg-card p-4 sm:p-6" data-readiness={data.readiness.ready ? "ready" : "missing"}>

@@ -31,7 +31,7 @@ export default async function EventRosterPage({ params, searchParams }: Props) {
   return <div className="min-w-0 space-y-6">
     <div className="space-y-3">
       <Link href={back} prefetch={false} className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" aria-hidden="true" />{event.title}</Link>
-      <div><Users className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-[28px] font-semibold tracking-tight">{t("rosterTitle")}</h1></div>
+      <div><Users className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-page-title font-semibold tracking-tight">{t("rosterTitle")}</h1></div>
     </div>
     <RosterTable entries={entries.map((entry) => ({ ...entry, name: names.get(entry.userId) ?? "" }))} next={next} />
   </div>;

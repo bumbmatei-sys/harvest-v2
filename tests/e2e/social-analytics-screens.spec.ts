@@ -97,9 +97,9 @@ async function seed(page: Page, admin: Client, owner: string, tenant: string): P
 const viewportsShort = [[1280, 900], [360, 800]] as const;
 const viewportsFull = [[1280, 2400], [360, 4200]] as const;
 /** Both colour schemes at 1280 and 360 (device scale 2): the page must be fully loaded (no skeleton, no busy region, entrance settled) before axe, the overflow check and the screenshot. */
-async function audit(page: Page, url: string, name: string, options: { after?: () => Promise<void>; locator?: string; full?: boolean } = {}) {
+async function audit(page: Page, url: string, name: string, options: { after?: () => Promise<void>; locator?: string; full?: boolean; desktopOnly?: boolean } = {}) {
   const session = await page.context().newCDPSession(page);
-  for (const scheme of ["light", "dark"] as const) for (const [width, height] of options.full === false ? viewportsShort : viewportsFull) {
+  for (const scheme of ["light", "dark"] as const) for (const [width, height] of (options.full === false ? viewportsShort : viewportsFull).filter(([width]) => !options.desktopOnly || width >= 1024)) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false });
     await page.setViewportSize({ width, height });
@@ -201,12 +201,13 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
   await page.getByTestId("heatmap-observed").click();
 
   await audit(page, url, "overview");
-  await audit(page, url, "heatmap", { locator: '[data-testid="heatmap-card"]' });
+  // Phones (below 1024px) show the stat pair, the views chart and the post lists only (Harvest Mobile M7): the heatmap is a desktop card.
+  await audit(page, url, "heatmap", { locator: '[data-testid="heatmap-card"]', desktopOnly: true });
   await audit(page, url, "top-posts", { locator: '[data-testid="posts-card"]' });
   await audit(page, url, "range-open", { after: async () => { await page.getByTestId("range-trigger").click(); await expect(page.getByTestId("range-popover")).toBeVisible(); }, full: false });
   await audit(page, url, "post-detail", { after: async () => { await page.locator('[data-testid="post-row"][data-linked="true"]').first().click(); await expect(page.getByTestId("post-detail")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("post-metrics")).toBeVisible(); }, full: false });
   // Unavailable metrics: a Reddit-only scope.
-  await audit(page, url, "unavailable", { after: async () => { await page.getByTestId("scope-select").selectOption(`account:${redditId}`); await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("stat-unavailable")).toHaveCount(2); } });
+  await audit(page, url, "unavailable", { after: async () => { if (await page.getByTestId("scope-select").isVisible()) await page.getByTestId("scope-select").selectOption(`account:${redditId}`); else await page.getByTestId("scope-chips").getByRole("radio", { name: /Grace Forum/ }).click(); await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-ready", "true"); await expect(page.getByTestId("stat-unavailable")).toHaveCount(2); } });
 
   // Range filter: a custom range reloads without a skeleton and an invalid one cannot be applied.
   await page.goto(url);
@@ -224,7 +225,8 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
 
   // Tap targets on a phone.
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const selector of ['[data-testid="range-trigger"]', '[data-testid="scope-select"]', '[data-testid="series-published"]', '[data-testid="posts-top"]', '[data-testid="heatmap-observed"]', '[data-testid="post-row"][data-linked="true"] >> nth=0']) {
+  // Phones show the scope as chips and the top or bottom order in the posts card's menu (Harvest Mobile M7).
+  for (const selector of ['[data-testid="range-trigger"]', '[data-testid="scope-chips"] [role="radio"]', '[data-testid="posts-order"]', '[data-testid="post-row"][data-linked="true"] >> nth=0']) {
     const target = page.locator(selector).first();
     await expect.poll(async () => (await target.boundingBox())?.height ?? 0, { message: selector }).toBeGreaterThanOrEqual(43.5);
   }

@@ -11,6 +11,7 @@ import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
+import { harvestDeleteOwn } from "./community-takedown";
 
 // PR 4b (C09/C10): the member forum. Reads run in withUser through community_can_read (RLS); every write goes
 // through a definer in migration 0038, which re-checks membership, roles, hosts-only categories and switches.
@@ -75,12 +76,16 @@ async function loadPostDetails(tx: Transaction, slug: string, ids: string[]) {
 }
 
 export type PostSummary = { id: string; title: string; excerpt: string; authorId: string | null; authorName: string | null; categoryId: string; pinned: boolean;
-  createdAt: Date; editedAt: Date | null; likes: number; comments: number; liked: boolean; likesOff: boolean; coverFileId: string | null; hasVideo: boolean; held: boolean; postDetails?: ForumPostDetails };
+  createdAt: Date; editedAt: Date | null; likes: number; comments: number; liked: boolean; likesOff: boolean; coverFileId: string | null; hasVideo: boolean; held: boolean; harvestHidden: boolean;
+  postDetails?: ForumPostDetails };
 
 const likeCount = (target: "post" | "comment", idColumn: typeof communityPosts.id | typeof communityComments.id, since?: Date) =>
   sql<number>`(select count(*)::int from ${communityLikes} l where l.target_type = ${target} and l.target_id = ${idColumn}${since ? sql` and l.created_at >= ${since}` : sql``})`;
 const likedBy = (target: "post" | "comment", idColumn: typeof communityPosts.id | typeof communityComments.id, userId: string) =>
   sql<boolean>`exists (select 1 from ${communityLikes} l where l.target_type = ${target} and l.target_id = ${idColumn} and l.user_id = ${userId})`;
+
+// 0184: Harvest staff hid it. Row security already limits such rows to their author and the community's staff, who see a marker.
+const harvestHidden = (idColumn: typeof communityPosts.id | typeof communityComments.id) => sql<boolean>`public.community_harvest_hidden(${idColumn})`;
 
 const listInput = z.object({ category: z.uuid().optional(), sort: z.enum(forumSorts).default("new"), page: z.coerce.number().int().min(1).max(1000).default(1) }).strict();
 export const forumPageSize = 50;
@@ -95,7 +100,7 @@ export async function listPosts(db: Database, userId: string, slug: string, raw:
       categoryId: communityPosts.categoryId, pinned: communityPosts.pinned, createdAt: communityPosts.createdAt, editedAt: communityPosts.editedAt,
       likes: likeCount("post", communityPosts.id), liked: likedBy("post", communityPosts.id, userId), likesOff: communityPosts.likesOff,
       comments: sql<number>`(select count(*)::int from ${communityComments} c where c.post_id = ${communityPosts.id} and c.removed_at is null and c.held_at is null)`,
-      coverFileId: communityPosts.coverFileId, videoUrl: communityPosts.videoUrl, held: sql<boolean>`${communityPosts.heldAt} is not null` })
+      coverFileId: communityPosts.coverFileId, videoUrl: communityPosts.videoUrl, held: sql<boolean>`${communityPosts.heldAt} is not null`, harvestHidden: harvestHidden(communityPosts.id) })
       .from(communityPosts).leftJoin(users, eq(users.id, communityPosts.authorId))
       // Held posts (C12a) are listed only for their author; hosts review them in the moderation page.
       .where(and(eq(communityPosts.communityId, ctx.id), isNull(communityPosts.removedAt), or(isNull(communityPosts.heldAt), eq(communityPosts.authorId, userId)),
@@ -122,7 +127,8 @@ export async function getPost(db: Database, userId: string, slug: string, postId
     const [post] = await tx.select({ id: communityPosts.id, title: communityPosts.title, body: communityPosts.body, authorId: communityPosts.authorId, authorName: users.name,
       categoryId: communityPosts.categoryId, pinned: communityPosts.pinned, createdAt: communityPosts.createdAt, editedAt: communityPosts.editedAt, videoUrl: communityPosts.videoUrl,
       coverFileId: communityPosts.coverFileId, commentsOff: communityPosts.commentsOff, likesOff: communityPosts.likesOff,
-      likes: likeCount("post", communityPosts.id), liked: likedBy("post", communityPosts.id, userId), held: sql<boolean>`${communityPosts.heldAt} is not null` })
+      likes: likeCount("post", communityPosts.id), liked: likedBy("post", communityPosts.id, userId), held: sql<boolean>`${communityPosts.heldAt} is not null`,
+      harvestHidden: harvestHidden(communityPosts.id) })
       .from(communityPosts).leftJoin(users, eq(users.id, communityPosts.authorId))
       .where(and(eq(communityPosts.communityId, ctx.id), eq(communityPosts.id, id.data), isNull(communityPosts.removedAt),
         ctx.canModerate ? undefined : or(isNull(communityPosts.heldAt), eq(communityPosts.authorId, userId))));
@@ -132,7 +138,7 @@ export async function getPost(db: Database, userId: string, slug: string, postId
       .orderBy(asc(communityFiles.createdAt));
     const comments = await tx.select({ id: communityComments.id, body: communityComments.body, authorId: communityComments.authorId, authorName: users.name,
       createdAt: communityComments.createdAt, updatedAt: communityComments.updatedAt, likes: likeCount("comment", communityComments.id),
-      liked: likedBy("comment", communityComments.id, userId), held: sql<boolean>`${communityComments.heldAt} is not null`,
+      liked: likedBy("comment", communityComments.id, userId), held: sql<boolean>`${communityComments.heldAt} is not null`, harvestHidden: harvestHidden(communityComments.id),
       // C12b: previous versions are readable only by hosts (RLS), so everyone else counts zero.
       edits: sql<number>`(select count(*)::int from community_comment_revisions r where r.comment_id = ${communityComments.id})` })
       .from(communityComments).leftJoin(users, eq(users.id, communityComments.authorId))
@@ -187,8 +193,15 @@ export function forumItemPicker(db: Database, userId: string, slug: string, raw:
   });
 }
 
+// A community Harvest paused answers "not found" here; its members may still delete their own content (community-takedown.ts).
+const orOwnPausedDelete = async (db: Database, userId: string, slug: string, type: "post" | "comment", id: string, run: () => Promise<Outcome>): Promise<Outcome> => {
+  try { return await run(); } catch (error) {
+    if (error instanceof AccessError && error.status === 404 && await harvestDeleteOwn(db, userId, slug, type, id)) return { outcome: "ok", id };
+    throw error;
+  }
+};
 export function deletePost(db: Database, userId: string, slug: string, postId: string) {
-  return forumDefiner(db, userId, sql`select public.community_post_delete(${communitySlug.parse(slug)}, ${z.uuid().parse(postId)}::uuid) as v`);
+  return orOwnPausedDelete(db, userId, slug, "post", postId, () => forumDefiner(db, userId, sql`select public.community_post_delete(${communitySlug.parse(slug)}, ${z.uuid().parse(postId)}::uuid) as v`));
 }
 
 export function saveComment(db: Database, userId: string, slug: string, postId: string, raw: unknown, commentId?: string) {
@@ -198,7 +211,7 @@ export function saveComment(db: Database, userId: string, slug: string, postId: 
 }
 
 export function deleteComment(db: Database, userId: string, slug: string, commentId: string) {
-  return forumDefiner(db, userId, sql`select public.community_comment_delete(${communitySlug.parse(slug)}, ${z.uuid().parse(commentId)}::uuid) as v`);
+  return orOwnPausedDelete(db, userId, slug, "comment", commentId, () => forumDefiner(db, userId, sql`select public.community_comment_delete(${communitySlug.parse(slug)}, ${z.uuid().parse(commentId)}::uuid) as v`));
 }
 
 const likeInput = z.object({ targetType: z.enum(["post", "comment"]), targetId: z.uuid() }).strict();

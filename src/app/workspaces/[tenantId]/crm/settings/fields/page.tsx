@@ -31,7 +31,7 @@ export default async function CrmFieldsPage({ params, searchParams }: { params: 
   const toSettings = (list: typeof people) => list.map((field) => ({ id: field.id, key: field.key, label: field.label, description: field.description, type: field.type, required: field.required, options: field.options, relationTarget: field.relationTarget, archived: !!field.archivedAt, version: field.version }));
   return <div className="space-y-4">
     <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><SlidersHorizontal className="size-3.5" aria-hidden="true" />{t("crm")}</div>
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("customFields")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("customFields")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("customFieldsDescription")}</p></div>
     {!writable && <Alert><AlertDescription>{t("viewOnlyFields")}</AlertDescription></Alert>}
     <Tabs defaultValue={object} className="gap-3">

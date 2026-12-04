@@ -1,0 +1,25 @@
+/** Derived from Shadcn UI Kit item button-group15 (free), registry retrieved 2026-12-01, approved 2026-12-01 (Harvest Mobile M1). Local changes: docs/ui-sources.md. */
+"use client";
+import { forwardRef } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+/**
+ * The round button of the phone menu (search, back, list add and more): the prototype's 38px circle (.hv-circle: card fill, 1px border) drawn on a
+ * ::before inside a 44px tap target. `dock` is the prototype's 44px create button beside the page pills (.hv-fab: control selection fill, control
+ * border, dock shadow).
+ */
+const circle = "relative isolate size-11 shrink-0 rounded-full border-0 bg-transparent p-0 shadow-none hover:bg-transparent dark:hover:bg-transparent before:absolute before:-z-10 before:rounded-full before:border before:transition-colors before:content-['']";
+export const PhoneRoundButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button> & { label: string; dock?: boolean }>(function PhoneRoundButton({ label, dock = false, className, children, ...props }, ref) {
+  return <Button ref={ref} type="button" variant="ghost" data-round="" aria-label={label} className={cn(circle, dock
+    ? "text-control-foreground before:inset-0 before:border-control-border before:bg-control-selected before:shadow-[0_3px_10px_color-mix(in_srgb,var(--shadow-color)_13%,transparent)] hover:before:bg-accent"
+    : "before:inset-[3px] before:border-border before:bg-card hover:before:bg-accent", className)} {...props}>
+    {children}
+  </Button>;
+});
+
+/** The round 44px create button beside the page pills; it opens the create menu (used as that sheet's trigger). */
+export const PhoneCreateButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button> & { label: string }>(function PhoneCreateButton(props, ref) {
+  return <PhoneRoundButton ref={ref} data-phone-create dock {...props}><Plus aria-hidden="true" className="size-[22px]" /></PhoneRoundButton>;
+});

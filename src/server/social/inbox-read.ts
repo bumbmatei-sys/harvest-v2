@@ -6,6 +6,7 @@ import { contacts, socialInboxItemLabels, socialInboxItems, socialInboxLabels, s
   socialInboxReads, socialInboxScanItems, socialWebhookEvents, users, workspaceMembers } from "../../db/schema";
 import { inboxKinds, socialPlatforms, type InboxKind } from "../../lib/social/platforms";
 import { likePattern } from "../crm-filters";
+import { userLabel } from "../docs-access";
 import { AccessError } from "../permissions";
 import { accountSet, accountView, digest, inboxAccounts, inboxItem, inboxModes, inboxText,
   providerAccess, readCapability, referenceInput, replyCapability, withInbox, type InboxConnection } from "./inbox-access";
@@ -15,7 +16,7 @@ import { SocialProviderError } from "./port";
 import { publishConflict, unavailable } from "./publish-access";
 import { defaultSocialDeps, type SocialDeps } from "./registry";
 
-const folders = ["all", "unread", "assigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
+const folders = ["all", "unread", "assigned", "unassigned", "open", "done", "starred", "mentions", "comments", "dms"] as const;
 type Folder = typeof folders[number];
 const filterInput = z.object({
   account: z.uuid().optional(), platform: z.enum(socialPlatforms).optional(), kind: z.enum(inboxKinds).optional(),
@@ -106,6 +107,7 @@ function matchesFolder(folder: Folder, row: ReturnType<typeof publicItem>, user:
   switch (folder) {
     case "unread": return !row.readInHarvest;
     case "assigned": return row.assigneeId === user;
+    case "unassigned": return row.assigneeId === null;
     case "open": return row.status === "open";
     case "done": return row.status === "done";
     case "starred": return row.starred;
@@ -296,6 +298,7 @@ export async function inboxSidebar(db: Database, user: string, workspace: string
       select i.connection_id, count(*)::int as "all",
         (count(*) filter (where r.reader_id is null or i.activity_at > r.read_through))::int as unread,
         (count(*) filter (where i.assignee_id = ${user}))::int as assigned,
+        (count(*) filter (where i.assignee_id is null))::int as unassigned,
         (count(*) filter (where i.status = 'open'))::int as open,
         (count(*) filter (where i.status = 'done'))::int as done,
         (count(*) filter (where i.starred))::int as starred,
@@ -322,9 +325,10 @@ export async function inboxSidebar(db: Database, user: string, workspace: string
     }
     const labels = await tx.select().from(socialInboxLabels).where(and(eq(socialInboxLabels.tenantId, tenant), eq(socialInboxLabels.archived, false)))
       .orderBy(asc(socialInboxLabels.name), asc(socialInboxLabels.id));
-    const assignees = await tx.select({ id: workspaceMembers.userId, name: users.name }).from(workspaceMembers)
+    // A member with no display name is shown by email, so the assign menu never offers a blank entry.
+    const assignees = await tx.select({ id: workspaceMembers.userId, name: userLabel }).from(workspaceMembers)
       .innerJoin(users, eq(workspaceMembers.userId, users.id)).where(and(eq(workspaceMembers.tenantId, tenant),
-        inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
+        inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(userLabel), asc(users.id));
     const [signal] = await tx.select({ latest: sql<string | null>`max(${socialWebhookEvents.receivedAt})::text`, total: sql<string>`count(*)::text` })
       .from(socialWebhookEvents).where(and(eq(socialWebhookEvents.tenantId, tenant), sql`${socialWebhookEvents.processedAt} is not null`,
         inArray(socialWebhookEvents.eventType, ["message.received", "message.sent", "message.failed", "comment.received", "mention.received"])));
@@ -351,6 +355,7 @@ export async function searchInboxMetadata(db: Database, user: string, workspace:
       eq(row.tenantId, tenant), inArray(row.connectionId, accounts.map(account => account.id)), kind, status,
       after ? gt(row.id, after) : undefined, filters.assignee ? eq(row.assigneeId, filters.assignee) : undefined,
       filters.folder === "assigned" ? eq(row.assigneeId, user) : undefined,
+      filters.folder === "unassigned" ? isNull(row.assigneeId) : undefined,
       filters.folder === "starred" ? eq(row.starred, true) : undefined,
       filters.folder === "unread" ? or(isNull(read.readerId), gt(row.activityAt, read.readThrough)) : undefined,
       filters.snoozed === true ? gt(row.snoozedUntil, now) : filters.snoozed === false ? or(isNull(row.snoozedUntil), lte(row.snoozedUntil, now)) : undefined,

@@ -57,8 +57,9 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         !hide.includes("company") && task.companyId && task.companyName ? { href: `${base}/companies/${task.companyId}`, label: task.companyName } : null,
         !hide.includes("deal") && task.opportunityId && task.dealName ? { href: `${base}/deals/${task.opportunityId}`, label: task.dealName } : null,
       ].filter((item): item is { href: string; label: string } => !!item);
-      return <li key={task.id} className="flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
-        <Checkbox className="mt-0.5 border-muted-foreground/50" checked={status === "done"} disabled={!writable || task.id in pending} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
+      // Phone list (prototype): a round check, and the whole row opens the task instead of the pencil; the check and links stay above that cover.
+      return <li key={task.id} className="relative flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
+        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full" checked={status === "done"} disabled={!writable || task.id in pending} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
           onCheckedChange={(checked) => void toggle(task, checked === true)} />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>
@@ -67,10 +68,10 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
             {overdue && <StatusBadge tone="warning" label={t("overdue")} />}
             {task.priority !== "none" && <StatusBadge tone={priorityTone(task.priority)} label={t(`priorities.${task.priority}`)} dot />}
             <span>{task.assigneeUserId ? task.assigneeUserId === currentUserId ? t("assignedToYou") : t("assignedTo", { name: task.assigneeName ?? t("formerMember") }) : t("unassigned")}</span>
-            {links.map((link) => <Link key={link.href} href={link.href} className="max-w-full truncate hover:text-foreground hover:underline">{link.label}</Link>)}
+            {links.map((link) => <Link key={link.href} href={link.href} className="relative z-10 max-w-full truncate hover:text-foreground hover:underline">{link.label}</Link>)}
           </div>
         </div>
-        {writable && <TaskDialog tenantId={tenantId} members={members} currentUserId={currentUserId} task={{
+        {writable && <TaskDialog tenantId={tenantId} members={members} currentUserId={currentUserId} rowCover task={{
           id: task.id, version: task.version, title: task.title, body: task.body, priority: task.priority, dueAt: task.dueAt, assigneeUserId: task.assigneeUserId,
           contact: task.contactId ? { id: task.contactId, label: task.contactName ?? t("unavailableRecord") } : null,
           company: task.companyId ? { id: task.companyId, label: task.companyName ?? t("unavailableRecord") } : null,

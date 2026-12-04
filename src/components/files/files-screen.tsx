@@ -169,7 +169,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
 
   return <div className="space-y-4 lg:space-y-6" data-testid="files-screen" data-marked={marked ? "true" : "false"}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <div className="flex flex-wrap items-center gap-2">
         {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} />}
         <UploadDialog tenantId={tenantId} canUpload={canUpload} />

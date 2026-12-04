@@ -9,6 +9,8 @@ import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { AccountPanel, ConnectionsPanel, CrmPanel, MinistryPanel } from "@/components/settings/settings-panels";
 import { ProfilePanel } from "@/components/settings/profile-panel";
+import { can } from "@/lib/permissions";
+import { AppearancePanel } from "@/components/appearance-panel";
 
 type Props = {
   open: boolean; section: SettingsSectionId | null; sections: readonly SettingsSection[]; shell: SettingsShell;
@@ -39,8 +41,9 @@ export function SettingsDialog({ open, section, sections, shell, onSection, onCl
           <h2 id={headingId} className="mb-5 text-xl font-semibold tracking-tight">{t(`sectionNames.${section}`)}</h2>
           {section === "profile" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && <AccountPanel />}
+          {section === "appearance" && <AppearancePanel tenantId={shell.tenantId} brandTheme={shell.brandTheme} role={shell.role} stacked />}
           {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
-          {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} />}
+          {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
           {section === "crm" && shell.tenantId && <CrmPanel tenantId={shell.tenantId} />}
         </>}
       </section>

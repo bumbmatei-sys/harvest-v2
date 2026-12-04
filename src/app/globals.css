@@ -3,18 +3,19 @@
 /* Screenshots and docs are not UI source: without this, every evidence screenshot an e2e run writes under docs/ rebuilds the CSS and reloads open dev pages. */
 @source not "../../docs";
 @custom-variant dark (&:is(.dark *));
+/* Section list pages on a phone with the phone menu on (AppShell sets data-phone-shell="list" below lg): the prototype's list layout. */
+@custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }
 
 :root, .theme-preview {
   --background: var(--surface); --foreground: var(--text-strong);
   --card: var(--surface-card); --card-foreground: var(--text-strong);
   --popover: var(--surface-raised); --popover-foreground: var(--text-strong);
-  --primary: var(--brand-color); --primary-foreground: var(--action-foreground);
   --secondary: var(--surface-tint); --secondary-foreground: var(--text-strong);
   --muted: var(--surface-sunken); --muted-foreground: var(--text-muted);
   --accent: var(--surface-tint); --accent-foreground: var(--text-strong);
   --border: var(--border-default); --input: var(--border-subtle);
   --sidebar-foreground: var(--text-body); --sidebar-accent-foreground: var(--text-strong);
-  --sidebar-primary: var(--brand-color); --sidebar-primary-foreground: var(--action-foreground); --sidebar-ring: var(--ring);
+  --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring);
   --selected: color-mix(in srgb, var(--brand-color) 12%, transparent);
 }
 @theme inline {
@@ -26,25 +27,119 @@
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
+  /* text-primary uses the theme's link ink (--brand-color, 5.5:1 on every surface); bg/border/ring keep the --primary fill. They differ only
+     where the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts). */
+  --color-primary: var(--primary); --text-color-primary: var(--brand-color); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-control: var(--control-surface); --color-control-border: var(--control-border); --color-control-selected: var(--control-selected);
+  --color-control-ring: var(--control-ring); --color-control-foreground: var(--control-fg); --color-control-muted: var(--control-muted);
   --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent); --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-primary: var(--sidebar-primary); --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-border: var(--sidebar-border); --color-sidebar-ring: var(--sidebar-ring);
   --color-success: var(--category-green-ink); --color-success-tint: var(--category-green-tint); --color-step-done: var(--success);
   --color-warning: var(--category-amber-ink); --color-warning-tint: var(--category-amber-tint);
+  /* Section accents (theme-registry SECTION_ACCENTS): icon ink and soft fills for section and page pills, the create menu and the hold menu. */
+  --color-accent-sage: var(--accent-sage); --color-accent-sage-soft: var(--accent-sage-soft);
+  --color-accent-blue: var(--accent-blue); --color-accent-blue-soft: var(--accent-blue-soft);
+  --color-accent-violet: var(--accent-violet); --color-accent-violet-soft: var(--accent-violet-soft);
+  --color-accent-sand: var(--accent-sand); --color-accent-sand-soft: var(--accent-sand-soft);
+  --color-accent-rose: var(--accent-rose); --color-accent-rose-soft: var(--accent-rose-soft);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
+}
+/* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
+   phone inputs (text-base below md) never trigger iOS zoom. Page titles and card padding follow the Harvest Mobile prototype on phones (22px, 14px). */
+:root { --page-title-size: 1.5rem; --card-pad: 18px; --card-gap: 18px; }
+@media (max-width: 1023.98px) { :root { --page-title-size: 1.375rem; --card-pad: 14px; --card-gap: 14px; } }
+@theme {
+  --text-lg: 1.0625rem; --text-xl: 1.125rem; --text-2xl: 1.375rem; --text-3xl: 1.6875rem; --text-4xl: 2rem; --text-5xl: 2.75rem;
+}
+@theme inline { --text-page-title: var(--page-title-size); --text-page-title--line-height: 1.25; }
+/* Compact density (founder, 3 Dec 2026: "Everything is too big", "Those filters are insanely big"). The AppShell content area is a
+   [data-density="compact"] region, so every screen's standard buttons (sizes default, responsive, lg and the icon sizes; not link buttons, not h-auto
+   multi-line buttons) draw at 32px with text-xs. Below lg the button box stays 44px (the tap target) and only its visible fill shrinks: a ::before inset
+   by 6px carries the variant's background and border, like the shadcn sidebar's enlarged hit area. From lg the button itself is 32px. A container can opt
+   out with data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. Their size changes at lg, so
+   they transition colours only (Button's transition-all would animate the 32px to 44px change when a window crosses the breakpoint). */
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; transition-property: color, background-color, border-color, box-shadow, opacity; }
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
+@media (min-width: 1024px) {
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { height: 2rem; min-height: 0; padding-inline: .625rem; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2rem; padding: 0; }
+}
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { height: 2.75rem; min-height: 0; min-width: 2.75rem; padding-inline: .625rem; position: relative; isolation: isolate; background: transparent; border-color: transparent; box-shadow: none; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2.75rem; padding: 0; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid transparent; border-radius: var(--radius-md); transition: background-color 150ms; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon])::before { inset: 6px; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is(.rounded-full)::before { border-radius: 9999px; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="default"]::before { background: var(--action-fill); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="default"]:hover::before { background: var(--action-hover); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: var(--background); border-color: var(--border); }
+  .dark :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: color-mix(in srgb, var(--input) 30%, transparent); border-color: var(--input); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-variant="outline"], [data-variant="ghost"]):hover::before { background: var(--accent); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="secondary"]::before { background: var(--secondary); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
+}
+/* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Pages without section pills ("page"): the h1 stays for screen readers but is
+   visually hidden, because the header shows it in the title pill. Section list pages ("list", founder decision to follow the prototype): the h1 shows at
+   the prototype's size (19px) with its own count line (`data-phone-count`, 12px) under it, and the count badge inside the h1 is left out. On both, the
+   descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
+   privacy line under a title must stay visible). */
+@media (max-width: 1023.98px) {
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.025rem; }
+  [data-phone-shell="list"] [data-shell-content] h1 [data-slot="badge"] { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [data-slot^="empty"] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
+/* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
+:where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
+/* Phone chips follow the prototype's .hx-segment (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) on the control surface with a
+   1px control border; the open chip on the control selection fill with the control ring as border and a 1px inset ring. The ::before is the visible
+   pill and the button stays a 44px tap target, like every compact button. */
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip] { padding-inline: 11px; color: var(--control-fg); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: var(--control-surface); border-color: var(--control-border); border-radius: 20px; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: var(--control-selected); border-color: var(--control-ring); box-shadow: inset 0 0 0 1px var(--control-ring); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
+}
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+/* Phone section swipe (stacked on PR 375's phone menu; src/components/phone-nav/section-swipe.ts). While html carries data-section-swipe the page,
+   the dock, the pill highlight and the pills are their own View Transition layers: the page slides out from where the finger left it and the new
+   section follows from the same side, the highlight glides to its pill, the pill labels and the dock cross-fade. "fade" (reduced motion) keeps
+   only the default short cross-fade. Transform and opacity only. */
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-swipe-surface] { view-transition-name: harvest-section-page; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-phone-dock] { view-transition-name: harvest-phone-dock; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-indicator] { view-transition-name: harvest-section-indicator; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="0"] { view-transition-name: harvest-section-pill-0; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="1"] { view-transition-name: harvest-section-pill-1; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="2"] { view-transition-name: harvest-section-pill-2; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="3"] { view-transition-name: harvest-section-pill-3; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="4"] { view-transition-name: harvest-section-pill-4; view-transition-class: harvest-section; }
+html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="5"] { view-transition-name: harvest-section-pill-5; view-transition-class: harvest-section; }
+html[data-section-swipe]::view-transition-group(*), html[data-section-swipe]::view-transition-old(*), html[data-section-swipe]::view-transition-new(*) {
+  animation-duration: var(--section-swipe-ms, 360ms); animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+html[data-section-swipe]::view-transition-group(harvest-section-page) { animation: none; overflow: clip; }
+html[data-section-swipe]::view-transition-old(harvest-section-page), html[data-section-swipe]::view-transition-new(harvest-section-page) { mix-blend-mode: normal; animation-fill-mode: both; }
+html[data-section-swipe="next"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-next; }
+html[data-section-swipe="next"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-next; }
+html[data-section-swipe="prev"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-prev; }
+html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-prev; }
+@keyframes harvest-section-out-next { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
+@keyframes harvest-section-in-next { from { transform: translate3d(calc(100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
+@keyframes harvest-section-out-prev { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes harvest-section-in-prev { from { transform: translate3d(calc(-100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }

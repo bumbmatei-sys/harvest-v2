@@ -45,7 +45,7 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   return <div className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><HeartHandshake className="size-3.5" aria-hidden="true" />{t("area")}</div>
-        <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1></div>
+        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {manage && <FollowUpOpenButton tenantId={tenantId} />}
     </div>
     <FollowUpQueue tenantId={tenantId} currentUserId={session.user.id} members={members} manage={manage} tabs={queueTabs(workspace.role)} state={query.state} campaign={query.campaign}

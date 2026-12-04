@@ -15,6 +15,7 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { useCrmRequest } from "@/components/crm/request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import type { StatusTone } from "@/lib/status-tone";
 import type { AutomationTrigger } from "@/lib/newsletter-automations";
 
@@ -26,6 +27,7 @@ const tones: Record<string, StatusTone> = { draft: "neutral", active: "success",
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
   const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest();
   const [rows, setRows] = useState(automations), [query, setQuery] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  useCreateIntent("automation", () => setOpen(true));
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");
   const base = `/workspaces/${tenantId}/newsletter/automations`;
   const shown = useMemo(() => { const needle = query.trim().toLowerCase(); return rows.filter((a) => !needle || a.name.toLowerCase().includes(needle)); }, [rows, query]);
@@ -64,7 +66,7 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
 
   return <div className="min-w-0 space-y-6" data-automations-list>
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("heading")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

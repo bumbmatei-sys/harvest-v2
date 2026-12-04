@@ -49,7 +49,7 @@ export default async function ImportStatusPage({ params }: { params: Promise<{ t
   return <div className="space-y-4">
     <div>
       <Link href={`/workspaces/${tenantId}/crm/imports`} className="mb-1.5 inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" aria-hidden="true" />{imports("imports")}</Link>
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
     </div>
     <DataTable label={t("title")} note={result ? t("note", { count: rows.length }) : undefined} columns={columns} rows={rows} state={result ? "ready" : "error"}
       empty={<EmptyState icon={FileUp} title={t("emptyTitle")} size="compact" />} error={<Alert variant="destructive"><AlertDescription>{t("error")}</AlertDescription></Alert>} />

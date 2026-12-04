@@ -5,15 +5,26 @@ import { contactInput } from "../../src/lib/contact-input";
 import { can } from "../../src/server/permissions";
 describe("appearance precedence and pre-paint script", () => {
   it.each([
-    [null, null, "harvest"], [null, "studio", "studio"], ["harvest", "studio", "harvest"],
-    ["studio", "harvest", "studio"], ["invalid", "studio", "studio"], ["invalid", "invalid", "harvest"],
+    [null, null, "original"], [null, "terracotta", "terracotta"], ["original", "terracotta", "original"],
+    ["emerald", "terracotta", "emerald"], ["invalid", "terracotta", "terracotta"], ["invalid", "invalid", "original"],
+    // Dropped themes (founder decision, 3 Dec 2026): a saved Harvest or Studio choice moves to Original, not to the ministry default.
+    ["harvest", "terracotta", "original"], ["studio", null, "original"], [null, "harvest", "original"],
+    // Renamed away from product names (founder decision, 3 Dec 2026): a saved source id moves to its Harvest name.
+    ["claude", "emerald", "terracotta"], ["discord-linen", null, "linen"], [null, "supabase", "emerald"],
   ])("resolves user %s and workspace %s", (user, workspace, expected) => {
     expect(resolveBrandTheme(user, workspace)).toBe(expected);
   });
   it.each([false, true])("initializes both axes before hydration with blocked storage = %s", (blocked) => {
     const root = { dataset: {} as Record<string, string>, classList: { toggle: () => {} } };
-    runInNewContext(themeBootstrap("studio"), { document: { documentElement: root }, localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return null; } }, matchMedia: () => ({ matches: true }) });
-    expect(root.dataset).toMatchObject({ workspaceTheme: "studio", brandTheme: "studio", theme: "dark" });
+    runInNewContext(themeBootstrap("terracotta"), { document: { documentElement: root }, localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return null; } }, matchMedia: () => ({ matches: true }) });
+    expect(root.dataset).toMatchObject({ workspaceTheme: "terracotta", brandTheme: "terracotta", theme: "dark" });
+  });
+  it.each([["harvest", "original"], ["studio", "original"], ["claude", "terracotta"], ["supabase", "emerald"], ["discord-linen", "linen"]])("moves a saved %s theme to %s before paint and rewrites the saved choice", (retired, replacement) => {
+    const root = { dataset: {} as Record<string, string>, classList: { toggle: () => {} } };
+    const stored: Record<string, string> = { "harvest-brand-theme": retired, "harvest-color-mode": "system" };
+    runInNewContext(themeBootstrap("terracotta"), { document: { documentElement: root }, localStorage: { getItem: (key: string) => stored[key] ?? null, setItem: (key: string, value: string) => { stored[key] = value; } }, matchMedia: () => ({ matches: false }) });
+    expect(root.dataset).toMatchObject({ workspaceTheme: "terracotta", brandOverride: replacement, brandTheme: replacement, modeOverride: "system", theme: "light" });
+    expect(stored["harvest-brand-theme"]).toBe(replacement);
   });
   it("preserves the documented AA contrast at rest and hover", () => {
     expect(contrastRatio("#C9963A", "#2D2519")).toBeGreaterThan(5.6);
@@ -43,7 +54,7 @@ describe("contact input and permissions", () => {
 import { BRAND_THEMES, CHART_TOKENS, COLOR_MODES, isBrandTheme, themeRegistry, themeStyles } from "../../src/lib/theme-registry";
 describe("theme registry", () => {
   it("defines complete palettes for each brand and color mode", () => {
-    const tokens = Object.keys(themeRegistry.harvest.light).sort();
+    const tokens = Object.keys(themeRegistry.original.light).sort();
     for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {
       const palette = themeRegistry[brand][mode];
       expect(Object.keys(palette).sort()).toEqual(tokens);
@@ -71,21 +82,15 @@ describe("theme registry", () => {
       expect(themeStyles).toContain(`--chart-5:${colors[4]}`);
     }
   });
-  it("paints Harvest primary buttons Desert Sun gold with dark olive text in both modes, and leaves the other themes' buttons alone", () => {
-    for (const mode of COLOR_MODES) {
-      const palette = themeRegistry.harvest[mode];
-      expect(palette["--action-fill"]).toBe("#d3a265");
-      expect(palette["--action-fill-foreground"]).toBe("#2b2a0c");
-      expect(contrastRatio(palette["--action-fill"], palette["--action-fill-foreground"])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(palette["--action-hover"], palette["--action-fill-foreground"])).toBeGreaterThanOrEqual(4.5);
-      // Links, selection and focus use the brand colour (dark olive in light, Desert Sun in dark), readable on cards and muted surfaces.
-      expect(contrastRatio(palette["--brand-color"], palette["--surface-sunken"])).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(palette["--ring"], palette["--surface-card"])).toBeGreaterThanOrEqual(3);
-    }
-    for (const mode of COLOR_MODES) {
-      const studio = themeRegistry.studio[mode];
-      expect(studio["--action-fill"]).toBe(studio["--brand-color"]);
-      expect(studio["--action-fill-foreground"]).toBe(studio["--action-foreground"]);
+  it("paints Original with the Harvest Mobile palette (Day and Night) and keeps focus rings visible in every palette", () => {
+    const day = themeRegistry.original.light, night = themeRegistry.original.dark;
+    expect([day["--surface"], day["--surface-card"], day["--action-fill"], day["--action-fill-foreground"], day["--border-default"]]).toEqual(["#f6f7f7", "#ffffff", "#166fe5", "#ffffff", "#dce1df"]);
+    expect([night["--surface"], night["--surface-card"], night["--surface-raised"], night["--action-fill"], night["--action-fill-foreground"], night["--border-default"], night["--text-strong"], night["--brand-color"]])
+      .toEqual(["#16181b", "#222427", "#292b2f", "#166fe5", "#ffffff", "#32353a", "#f0f0f2", "#9dc3f4"]);
+    for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {
+      const palette = themeRegistry[brand][mode];
+      expect(contrastRatio(palette["--ring"], palette["--surface-card"]), `${brand} ${mode}`).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(palette["--brand-color"], palette["--surface-sunken"]), `${brand} ${mode}`).toBeGreaterThanOrEqual(4.5);
     }
   });
   it("keeps the primary colour readable as link text (text-primary) on cards in every palette", () => {

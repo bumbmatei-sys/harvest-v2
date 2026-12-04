@@ -87,7 +87,7 @@ export function PostEngagement({ slug, postId, title, likes, liked, likesOff, li
 }
 
 /** The kit's "..." menu on a post: copy link for everyone, edit and delete for the author, pin and remove for hosts, report for other members. */
-export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean };
+export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean; harvestHidden?: boolean };
   isAuthor: boolean; canModerate: boolean; /** Author edit, offered on the post page only. */ edit?: { categories: ComposerCategory[]; initial: ComposerInitial; author: string; people?: ComposerPerson[] };
   /** On the post page: deleting or removing the post returns to the forum. */ detail?: boolean }) {
   const t = useTranslations("CommunityForum"), tr = useTranslations("Report"), { busy, run, router } = useAction();
@@ -103,7 +103,7 @@ export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, de
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(copyHref); notify.success(t("linkCopied")); } catch { notify.error(t("copyFailed")); }
   };
-  const canReport = !isAuthor && !post.held;
+  const canReport = !isAuthor && !post.held && !post.harvestHidden;
   return <>
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -142,7 +142,7 @@ export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, de
         </DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
-    {dialog === "report" && <ReportDialog slug={slug} targetType="post" targetId={post.id} name={post.title} defaultOpen onClose={closeDialog} />}
+    {dialog === "report" && <ReportDialog slug={slug} targetType="post" targetId={post.id} name={post.title} defaultOpen onClose={closeDialog} harvest />}
     {dialog === "edit" && edit && <PostComposer slug={slug} categories={edit.categories} canModerate={canModerate} initial={edit.initial} author={edit.author}
       people={edit.people} defaultOpen onClose={closeDialog} />}
   </>;
