@@ -58,15 +58,7 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
       </form>
     </div>
 
-    {view.status === "ready" && (problems.length > 0 || view.partial.length > 0 || view.refreshFailed) && <div className="space-y-2 border-b p-3" data-testid="list-notices">
-      {problems.length > 0 && <Alert variant="attention" role="status" data-testid="accounts-problem"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("partial.accountsTitle")}</AlertTitle><AlertDescription>
-        <ul className="list-disc pl-4">{problems.map((channel) => <li key={channel.id}>{t("partial.line", { name: channel.displayName ?? platformLabels[channel.platform], state: t(`partial.state.${accountProblem(channel)}`) })}</li>)}</ul>
-        <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="mt-1 inline-block font-medium underline underline-offset-2">{t("manageAccounts")}</Link></AlertDescription></Alert>}
-      {view.partial.length > 0 && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("partial.title")}</AlertTitle><AlertDescription>
-        <ul className="list-disc pl-4">{summarize(view).map((row) => <li key={row.key}>{t("partial.line", { name: row.name, state: t(`partial.state.${row.state}`) })}</li>)}</ul>
-        <Button type="button" variant="outline" size="responsive" className="mt-2" onClick={onRetry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert>}
-      {view.refreshFailed && <Alert variant="destructive" role="alert" data-testid="refresh-failed"><AlertDescription className="flex flex-wrap items-center gap-2">{t("list.refreshFailed")}<Button type="button" variant="outline" size="responsive" onClick={onRetry}>{t("retry")}</Button></AlertDescription></Alert>}
-    </div>}
+    <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />
 
     <div className="min-h-0 flex-1 md:overflow-y-auto" data-testid="list-scroll">
       {view.status === "loading" && <ul className="divide-y" aria-busy="true" aria-label={t("list.loading")} role="status">{[0, 1, 2, 3, 4, 5].map((row) => <li key={row} className="flex gap-3 p-3"><Skeleton className="size-10 shrink-0 rounded-lg" /><div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-4/5" /></div></li>)}</ul>}
@@ -83,6 +75,23 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
   </section>;
 }
 
+/** Account problems, partial results and a failed refresh above the list (shared by the desktop and phone lists). */
+export function ListNotices({ tenantId, view, onRetry }: { tenantId: string; view: ListView; onRetry: () => void }) {
+  const t = useTranslations("SocialInbox");
+  const problems = view.channels.filter((channel) => accountProblem(channel) !== null);
+  return <>
+  {view.status === "ready" && (problems.length > 0 || view.partial.length > 0 || view.refreshFailed) && <div className="space-y-2 border-b p-3" data-testid="list-notices">
+      {problems.length > 0 && <Alert variant="attention" role="status" data-testid="accounts-problem"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("partial.accountsTitle")}</AlertTitle><AlertDescription>
+        <ul className="list-disc pl-4">{problems.map((channel) => <li key={channel.id}>{t("partial.line", { name: channel.displayName ?? platformLabels[channel.platform], state: t(`partial.state.${accountProblem(channel)}`) })}</li>)}</ul>
+        <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="mt-1 inline-block font-medium underline underline-offset-2">{t("manageAccounts")}</Link></AlertDescription></Alert>}
+      {view.partial.length > 0 && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("partial.title")}</AlertTitle><AlertDescription>
+        <ul className="list-disc pl-4">{summarize(view).map((row) => <li key={row.key}>{t("partial.line", { name: row.name, state: t(`partial.state.${row.state}`) })}</li>)}</ul>
+        <Button type="button" variant="outline" size="responsive" className="mt-2" onClick={onRetry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert>}
+      {view.refreshFailed && <Alert variant="destructive" role="alert" data-testid="refresh-failed"><AlertDescription className="flex flex-wrap items-center gap-2">{t("list.refreshFailed")}<Button type="button" variant="outline" size="responsive" onClick={onRetry}>{t("retry")}</Button></AlertDescription></Alert>}
+    </div>}
+  </>;
+}
+
 function summarize(view: ListView) {
   const names = new Map(view.channels.map((channel) => [channel.id, channel.displayName ?? platformLabels[channel.platform]]));
   const rows = new Map<string, { key: string; name: string; state: ServiceState["state"] }>();
@@ -90,7 +99,7 @@ function summarize(view: ListView) {
   return [...rows.values()];
 }
 
-function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
+export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
   if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("empty.connect")}</Link></Button>} />;
   if (filtered) return <EmptyState icon={Search} title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid

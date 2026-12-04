@@ -68,7 +68,7 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
     : <header className="space-y-3">
       {breadcrumb}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3"><h1 tabIndex={-1} data-editor-heading className="truncate text-[28px] font-semibold tracking-tight outline-none">{title}</h1>{status}</div>
+        <div className="flex min-w-0 items-center gap-3"><h1 tabIndex={-1} data-editor-heading className="truncate text-page-title font-semibold tracking-tight outline-none">{title}</h1>{status}</div>
         <div className="flex flex-wrap items-center gap-2">{extra}{actions}</div>
       </div>
     </header>;

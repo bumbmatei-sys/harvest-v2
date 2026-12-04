@@ -107,10 +107,10 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await expect(rows).toHaveCount(1); await expect(row("Maria Santos")).toBeVisible();
   await audit(page, "filters", async (width) => { await expect(rows.first()).toBeVisible(); if (width >= 1280) await expect(page.getByTestId("platform-instagram")).toBeVisible(); },
     async (width) => {
-      const tab = page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Assigned to me", exact: true });
-      if (width < 768 && (await tab.getAttribute("aria-pressed")) === "true") return;
-      if (width >= 1280) { await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click(); }
-      if (width < 768) await tab.click(); else if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
+      // Below 1024px the phone list keeps the filters chosen at 1280 (folders are in the filter sheet; the filter button shows a dot).
+      if (width < 1024) { await expect(page.getByTestId("phone-inbox-filters").locator('[data-slot="badge"]')).toHaveCount(1); return; }
+      await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click();
+      if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
     });
   await page.reload(); await listReady();
 
@@ -183,7 +183,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
 
   // ---- Local note search: no provider content, results open the live conversation ------------------------------------------
   await page.goto(base); await listReady();
-  await page.getByRole("search").getByLabel("Search your notes").fill("zzz-no-note"); await page.keyboard.press("Enter");
+  await page.getByRole("search").getByLabel("Search inbox notes").fill("zzz-no-note"); await page.keyboard.press("Enter");
   await expect(page.getByTestId("list-empty")).toContainText("No notes match");
   await page.getByRole("button", { name: "Clear search" }).click(); await listReady();
 
@@ -286,29 +286,28 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(base); await listReady();
     await page.screenshot({ path: `${shots}/sidebar-after-inbox-360-light.png`, animations: "disabled" });
-    await page.getByRole("button", { name: "Filters" }).click();
-    const drawer = page.getByRole("dialog", { name: "Sidebar" });
-    await expect(drawer.getByRole("group", { name: "Inbox sidebar" })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "Back to Planner" })).toBeVisible();
-    // 44px targets below 1024px: the back arrow and the account group toggles in the drawer.
-    for (const target of [drawer.getByRole("link", { name: "Back to Planner" }), drawer.getByTestId("toggle-instagram"), drawer.getByTestId("folder-unread")]) {
-      expect((await target.boundingBox())!.height, "drawer target").toBeGreaterThanOrEqual(43.5);
+    // Below 1024px the filter button opens the phone filter sheet (channels, type, notes search, the other folders), not the sidebar drawer.
+    await page.getByTestId("phone-inbox-filters").click();
+    const drawer = page.getByRole("dialog", { name: "Filters" });
+    await expect(drawer.getByTestId("filter-pane")).toBeVisible();
+    for (const target of [drawer.getByTestId("channel-all"), drawer.getByTestId("type-comment"), drawer.getByTestId("folder-assigned")]) {
+      expect((await target.boundingBox())!.height, "sheet target").toBeGreaterThanOrEqual(43.5);
     }
     await page.screenshot({ path: `${shots}/sidebar-drawer-360-light.png`, animations: "disabled" });
-    await drawer.getByTestId("folder-unread").click();
+    await drawer.getByTestId("folder-assigned").click();
     await expect(drawer).toBeHidden();
-    await page.getByRole("button", { name: "Filters" }).click();
+    await page.getByTestId("phone-inbox-filters").click();
     await page.keyboard.press("Escape"); await expect(drawer).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 
-  // Tablet: the list collapse and expand toggles are 44px below 1024px.
+  // Tablet: below 1024px the inbox is the phone layout (Harvest Mobile M7): one list, no collapse toggle; the thread opens full screen.
   if (!off) {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(base); await listReady();
-    expect((await page.getByTestId("list-collapse").boundingBox())!.height, "list collapse").toBeGreaterThanOrEqual(43.5);
-    await page.getByTestId("list-collapse").click();
-    expect((await page.getByTestId("list-expand").boundingBox())!.height, "list expand").toBeGreaterThanOrEqual(43.5);
+    await expect(page.getByTestId("list-collapse")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Social inbox", level: 1 })).toHaveClass(/sr-only/);
+    await expect(page.getByTestId("status-chips")).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 

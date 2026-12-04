@@ -21,7 +21,7 @@ export default async function NewProductPage({ params }: { params: Promise<{ ten
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "catalog:manage")) return <AccessState href={`/workspaces/${tenantId}/products`} />;
   return <div className="min-w-0 space-y-6">
-    <h1 className="text-[28px] font-semibold tracking-tight">{t("newProduct")}</h1>
+    <h1 className="text-page-title font-semibold tracking-tight">{t("newProduct")}</h1>
     <h2 id="catalog-type-heading" className="text-base font-semibold">{t("types.heading")}</h2>
     <CatalogTypeCards tenantId={tenantId} />
   </div>;

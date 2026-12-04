@@ -10,7 +10,9 @@ import { matchPreset, presetRange, presets, rangeIsValid, type Preset } from "@/
 import { cn } from "@/lib/utils";
 
 /** Date range: three presets and a custom pair of dates (at most 366 days, as the route allows). */
-export function RangePicker({ range, today, onChange }: { range: { from: string; to: string }; today: string; onChange: (range: { from: string; to: string }) => void }) {
+export function RangePicker({ range, today, onChange, compact = false }: { range: { from: string; to: string }; today: string; onChange: (range: { from: string; to: string }) => void;
+  /** Phones (Harvest Mobile M7): a 32px pill inside a 44px tap area, as the phone section pills. */
+  compact?: boolean }) {
   const t = useTranslations("SocialAnalytics.range"), format = useFormatter();
   const [open, setOpen] = useState(false), [from, setFrom] = useState(range.from), [to, setTo] = useState(range.to);
   const active = matchPreset(range.from, range.to, today);
@@ -20,9 +22,15 @@ export function RangePicker({ range, today, onChange }: { range: { from: string;
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) { setFrom(range.from); setTo(range.to); } }}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="responsive" className="max-sm:w-full max-sm:justify-start" data-testid="range-trigger" aria-label={t("label")}>
-          <CalendarDays aria-hidden="true" />{active ? t("last", { days: active }) : t("span", { from: label(range.from), to: label(range.to) })}
-        </Button>
+        {compact
+          ? <button type="button" className="group inline-flex h-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50" data-testid="range-trigger" aria-label={t("label")}>
+              <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border bg-background px-3 text-xs font-medium shadow-xs transition-colors group-hover:bg-muted dark:bg-input/30">
+                <CalendarDays aria-hidden="true" className="size-3.5 opacity-70" />{active ? t("last", { days: active }) : t("span", { from: label(range.from), to: label(range.to) })}
+              </span>
+            </button>
+          : <Button type="button" variant="outline" size="responsive" className="max-sm:w-full max-sm:justify-start" data-testid="range-trigger" aria-label={t("label")}>
+              <CalendarDays aria-hidden="true" />{active ? t("last", { days: active }) : t("span", { from: label(range.from), to: label(range.to) })}
+            </Button>}
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-4" data-testid="range-popover">
         <div className="flex flex-col gap-1" role="group" aria-label={t("presets")}>

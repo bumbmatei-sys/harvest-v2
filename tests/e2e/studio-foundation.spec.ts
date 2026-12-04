@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 
 async function expectActionSizes(page: Page, width: number) {
+  // 44px below 1024px; from 1024px 36px, inside the compact density region too (phones only, founder 4 Dec 2026).
   const expected = width < 1024 ? 44 : 36;
   const actions = page.locator('[data-size="icon-responsive"]:visible');
   expect(await actions.count()).toBeGreaterThan(0);

@@ -1,5 +1,7 @@
 # Design: the Studio theme (second selectable theme)
 
+> **Superseded 3 Dec 2026:** the Studio and Harvest themes were dropped by the founder; Original and the 12 Harvest Mobile themes are the full list (`docs/design/themes.md`). This record is kept for history; the visual language notes below no longer describe a selectable theme.
+
 This document records the visual language extracted from Eden (app.eden.so and eden.so) on 3 Nov 2026 and turns it into **Studio**, a second selectable Harvest theme. Studio does not replace anything. The current Harvest look stays the default theme, and a tenant (optionally a user) can switch to Studio in settings. "Studio" is a placeholder name; the user-facing name must never mention Eden. It is the reference for all theme and component work described in [REBUILD-PLAN.md](./REBUILD-PLAN.md).
 
 > **01b follow-up decision (Matei, 4 Nov 2026):** Inner cards must differ from the large content panel by at least 1.1:1 in every palette and keep a border. Studio light's white cards are approved. This overrides the unchanged-palette/card-whiteness notes below where needed. Use dedicated card and shell tokens; app headings and sidebar branding use the palette UI font (Inter / Geist), with no Georgia override. See [the implementation and validation record](../acceptance/pr01b-followups.md).

@@ -82,7 +82,7 @@ export function OptionRows({ connections, type, mode, shared, onShared, tiktok, 
 }
 
 /** "Auto-DM people who comment a keyword": needs a keyword, the reply and the service-only confirmation; the rule is created off and is turned on from Auto-DM once the post is live. */
-function AutoDmRow({ id, tenantId, connections, type, value, onChange }: { id: string; tenantId: string; connections: readonly ConnectionView[]; type: DraftType; value: ComposerAutoDm; onChange: (next: ComposerAutoDm) => void }) {
+export function AutoDmRow({ id, tenantId, connections, type, value, onChange }: { id: string; tenantId: string; connections: readonly ConnectionView[]; type: DraftType; value: ComposerAutoDm; onChange: (next: ComposerAutoDm) => void }) {
   const t = useTranslations("SocialPublish.options"), applies = type === "post" ? connections.filter((connection) => supportsAutoDm(connection.platform)).map((connection) => connection.platform) : [];
   const none = applies.length === 0, flags = promotionalFlags(value.reply), field = "min-h-11 lg:min-h-9";
   return <OptionRow id={id} title={t("autoDm")} applies={applies} none={none} noneText={connections.length === 0 ? t("pickAccount") : t("autoDmNone")} checked={value.on} onChecked={(on) => onChange({ ...value, on })}

@@ -29,7 +29,7 @@ export function BioMessages({ tenantId, initial, available }: { tenantId: string
   }
   return <div className="space-y-6" data-bio-messages>
     <header className="space-y-2"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={`/workspaces/${tenantId}/link-in-bio`}>{t("back")}</Link></Button>
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1><p className="text-sm text-muted-foreground">{t("retention")}</p></header>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-sm text-muted-foreground">{t("retention")}</p></header>
     {!available && <Alert role="status"><AlertDescription>{t("off")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0 ? <EmptyState icon={Inbox} title={t("empty")} description={t("emptyBody")} />

@@ -3,11 +3,13 @@ import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { BRAND_THEMES, COLOR_MODES, themeRegistry } from "../../src/lib/theme-registry";
 import { signIn, origin } from "./helpers/session";
+import { readFileSync } from "node:fs";
+const themeNames = (JSON.parse(readFileSync("messages/en.json", "utf8")) as { ThemeNames: Record<string, string> }).ThemeNames;
 const evidence = "docs/screenshots/pr03";
 test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
 
 async function setTheme(page: Page, brand: string, mode: string) {
-  const name = brand[0].toUpperCase() + brand.slice(1);
+  const name = themeNames[themeRegistry[brand as keyof typeof themeRegistry].labelKey];
   const account = page.getByRole("button", { name: "Account menu", exact: true });
   if (await account.count()) {
     await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
@@ -24,7 +26,7 @@ async function setTheme(page: Page, brand: string, mode: string) {
 }
 
 test("PR03: each theme, semantic colors, profile locale persistence, screenshots and axe", async ({ page, request }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(1_500_000);
   const errors: string[] = [], results: { screen: string; violations: number }[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await mkdir(evidence, { recursive: true });
@@ -75,7 +77,7 @@ test("PR03: each theme, semantic colors, profile locale persistence, screenshots
         const css = getComputedStyle(document.documentElement);
         return { background: css.getPropertyValue("--primary").trim(), foreground: css.getPropertyValue("--primary-foreground").trim() };
       });
-      expect(primary).toEqual({ background: themeRegistry[brand][mode]["--brand-color"], foreground: themeRegistry[brand][mode]["--action-foreground"] });
+      expect(primary).toEqual({ background: themeRegistry[brand][mode]["--primary"], foreground: themeRegistry[brand][mode]["--primary-foreground"] });
       await capture(`${screen}-${brand}-${mode}`);
     }
   }

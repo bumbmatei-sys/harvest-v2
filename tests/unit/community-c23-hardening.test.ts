@@ -51,9 +51,11 @@ it("keeps audit metadata in community services to ids, field names and enums", (
 // Every community and Discover API route starts with the hard-off 404 (before authentication), then the origin check on
 // writes and the verified session. Either through a shared wrapper (each of which wraps communityRoute or discoverResponse),
 // or inline in that order. Anonymous routes are listed with what protects them; a new anonymous route fails here.
-const wrappers = /\b(communityRoute|communityChatRoute|dmRoute|communityLiveRoute|memberProfileRoute|discoverResponse)\b/;
+const wrappers = /\b(communityRoute|communityChatRoute|dmRoute|communityLiveRoute|communityLiveCommentsRoute|communityLiveControlRoute|memberProfileRoute|discoverResponse)\b/;
 const anonymous: Record<string, RegExp[]> = {
   "src/app/api/communities/[slug]/count/route.ts": [/status: 204/, /readBoundedJson\(request, 256/],
+  // Harvest report of a public page (0184): origin, JSON, 4 KiB, honeypot and the database minute limits live in the shared handler.
+  "src/app/api/communities/[slug]/harvest-report/route.ts": [/respondToCommunityHarvestReport\(request, context\)/],
   "src/app/api/communities/unsubscribe/route.ts": [/Response\.json\(\{ ok: true \}/, /content-length/],
   "src/app/api/communities/email-feedback/route.ts": [/!COMMUNITY_EMAIL_FEEDBACK_ENABLED/, /return communityEmailFeedback\(request\)/],
   "src/app/api/discover/route.ts": [/private, no-store/],
@@ -77,6 +79,12 @@ it("routes every community API call through the hard-off, origin and session che
   for (const route of Object.keys(anonymous)) expect(routes).toContain(route);
   for (const file of ["src/server/community-chat.ts", "src/server/community-live.ts", "src/server/community-profile-details.ts"])
     expect(readFileSync(file, "utf8")).toMatch(/communityRoute\(run, ?\{? ?write|communityRoute\(run,options\)|communityRoute\(run, options\)/);
+  const liveComments = readFileSync("src/server/community-live-comments.ts", "utf8");
+  expect(liveComments).toMatch(/communityRoute<P>\([\s\S]*?, \{ write, maxJsonBytes: 4096 \}\)/);
+  expect(liveComments).toMatch(/communityLiveCommentsEnabled\(\)\s*\? route\(request, context\) : Promise\.resolve\(new Response\(null, \{ status: 404/);
+  const liveControl = readFileSync("src/server/community-live-control.ts", "utf8");
+  expect(liveControl).toMatch(/communityLiveCommentsRoute<P>\(run, write\)/);
+  expect(liveControl).toMatch(/communityLiveControlEnabled\(\)\s*\? route\(request, context\) : Promise\.resolve\(new Response\(null, \{ status: 404/);
 });
 
 it("keeps Harvest Connect responses, consents and follow-up cases out of community services (PRD edge case 16)", () => {

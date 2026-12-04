@@ -46,7 +46,7 @@ async function api(page: Page, method: "get" | "post" | "put" | "patch", path: s
 }
 async function text(download: Download) { return (await readFile((await download.path())!, "utf8")).replace(/^﻿/, ""); }
 const lines = (csv: string) => csv.split(/\r\n/).filter(Boolean);
-/** Results-page actions must be comfortable to tap: at least 44px tall at every width. */
+/** Results-page actions must be comfortable to tap: at least 44px tall at every width (the compact density is phones only, founder 4 Dec 2026). */
 async function expectResultTargets(page: Page) {
   for (const link of [page.getByRole("link", { name: "Download problem report" }), page.getByRole("link", { name: "Open People" })]) {
     await expect(link).toBeVisible();

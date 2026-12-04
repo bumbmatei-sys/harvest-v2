@@ -1,7 +1,6 @@
 import type { getFormatter, getTranslations } from "next-intl/server";
 import { customFieldKey } from "@/lib/crm-fields";
 import { consentTone } from "@/lib/crm-consent-tone";
-import { mailtoHref, telHref } from "@/lib/copy-text";
 import type { listContacts } from "@/server/contacts";
 import { customCell } from "./list-parts";
 import type { GridRow } from "./record-grid";
@@ -26,8 +25,9 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
       updated: { text: format.dateTime(person.updatedAt, "date"), muted: true },
     };
     for (const field of list.definitions) cells[customFieldKey(field.key)] = customCell(t, format, tenantId, field, person.custom[field.key], list.related);
-    return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: primary?.name ?? email ?? t("notProvided"), cells,
-      summary: { status: { text: t(`marketing.${person.marketingEmail}`), tone: consentTone(person.marketingEmail) },
-        links: [...(email ? [{ kind: "email" as const, text: email, href: mailtoHref(email) }] : []), ...(phone && telHref(phone) ? [{ kind: "phone" as const, text: phone, href: telHref(phone)! }] : [])] } };
+    return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: email ?? primary?.name ?? t("notProvided"), cells,
+      caption: [t(`marketing.${person.marketingEmail}`), primary?.name].filter(Boolean).join(" · "),
+      // Phone rows show name, email and the consent badge only (founder, 3 Dec 2026); the whole row opens the person.
+      summary: { status: { text: t(`marketing.${person.marketingEmail}`), tone: consentTone(person.marketingEmail) } } };
   });
 }

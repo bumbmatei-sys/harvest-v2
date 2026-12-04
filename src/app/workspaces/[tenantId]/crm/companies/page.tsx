@@ -50,6 +50,7 @@ export default async function CompaniesPage({ params, searchParams }: { params: 
     };
     for (const field of list.definitions) cells[customFieldKey(field.key)] = customCell(t, format, tenantId, field, company.custom[field.key], list.related);
     return { id: company.id, version: company.version, name: company.name, href: `${companies}/${company.id}`, secondary: company.domain ?? t("noDomain"), cells,
+      caption: [company.domain ?? t("noDomain"), t("peopleCount", { count: company.peopleCount })].join(" · "),
       summary: { links: [...(company.domain ? [{ kind: "domain" as const, text: company.domain, href: `https://${company.domain}`, external: true }] : []),
         ...(company.peopleCount > 0 ? [{ kind: "people" as const, text: t("peopleCount", { count: company.peopleCount }), href: `${people}?${new URLSearchParams({ f: serializeFilter({ field: "company", op: "is", value: company.id }) })}`, label: t("viewPeopleAtCompany", { count: company.peopleCount, company: company.name }) }] : [])] } };
   });

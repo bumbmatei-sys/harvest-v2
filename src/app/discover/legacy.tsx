@@ -24,7 +24,7 @@ export async function LegacyDiscover({ searchParams, limited = false }: Props & 
   const tabs = [["communities", false], ["courses", true], ["products", true]] as const;
   return <PublicFrame personal notice={false}>
     <div className="space-y-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <nav aria-label={t("types")} className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
         {tabs.map(([id, soon]) => soon
           ? <span key={id} aria-disabled="true" className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground">{t(id)}<Badge variant="secondary">{t("comingSoon")}</Badge></span>

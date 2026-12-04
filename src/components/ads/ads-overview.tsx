@@ -60,7 +60,7 @@ export function AdsOverview({ tenantId }: { tenantId: string }) {
   };
 
   const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-    <div className="min-w-0"><h1 className="text-[28px] font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{l("subtitle", { zone: data.account?.timezone ?? timezone })}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{l("subtitle", { zone: data.account?.timezone ?? timezone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       {data.accounts.length > 0 && <NativeSelect value={data.account?.id ?? ""} onChange={(event) => data.selectAccount(event.target.value)} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={l("account.label")} data-ads-account>
         {data.accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{l("account.option", { name: account.name, network: l.has(`networks.${account.network}`) ? l(`networks.${account.network}`) : l("networks.other") })}</NativeSelectOption>)}</NativeSelect>}

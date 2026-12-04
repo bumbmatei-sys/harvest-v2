@@ -20,7 +20,7 @@ const credential = "harvest-test-credential";
 async function audit(page: Page, name: string, options: { shot?: boolean; disable?: string[]; restore?: () => Promise<void>; ready?: (width: number) => Promise<void>; check?: (width: number, scheme: string) => Promise<void> } = {}) {
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height, scale] of [[1280, 1900, 1], [360, 2600, 2]] as const) {
-    if (width === 1280) { await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
+    if (width === 1280) { await session.send("Emulation.clearDeviceMetricsOverride"); await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
     await page.setViewportSize({ width, height });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
@@ -43,13 +43,15 @@ async function audit(page: Page, name: string, options: { shot?: boolean; disabl
   await options.restore?.();
 }
 /** An overlay (popup, sheet, dialog) in both colour schemes at 1280 and 360 (device scale 2): the theme follows the system scheme at load, so each scheme reloads and rebuilds the page first. */
-async function overlayShots(page: Page, name: string, restore: () => Promise<void>, open: () => Promise<void>, close: () => Promise<void>) {
+// Composer overlays are desktop controls: below 1024px the composer is the phone layout, covered by social-phone-composer.spec.ts.
+const desktopOnly = [[1280, 900, 1]] as const;
+async function overlayShots(page: Page, name: string, restore: () => Promise<void>, open: () => Promise<void>, close: () => Promise<void>, sizes: readonly (readonly [number, number, number])[] = [[1280, 900, 1], [360, 800, 2]]) {
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 1280, height: 900 }); await session.send("Emulation.clearDeviceMetricsOverride");
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await restore();
-    for (const [width, height, scale] of [[1280, 900, 1], [360, 800, 2]] as const) {
+    for (const [width, height, scale] of sizes) {
       await page.setViewportSize({ width, height });
       await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
       await open(); await settleForAxe(page);
@@ -195,7 +197,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(popup("twitter")).toContainText("140 left");
   await page.mouse.move(0, 0);
   await expect(popup("twitter")).toBeHidden();
-  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("About 140 / 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); });
+  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("About 140 / 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); }, desktopOnly);
   await rebuild("x".repeat(140), []);
   // Keyboard: focus shows the same popup.
   await ring("bluesky").focus();
@@ -289,7 +291,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.getByTestId("draft-count")).toHaveText("1");
   const draftId = ((await (await page.request.get(`${api}/drafts`)).json()).drafts[0].id) as string;
   await overlayShots(page, "drafts-panel", async () => { await page.goto(`${base}/compose`); await expect(page.getByTestId("draft-count")).toHaveText("1"); },
-    async () => { await page.getByRole("button", { name: /^Drafts/ }).click(); await expect(page.getByTestId("draft-item")).toHaveCount(1); }, async () => { await page.keyboard.press("Escape"); });
+    async () => { await page.getByRole("button", { name: /^Drafts/ }).click(); await expect(page.getByTestId("draft-item")).toHaveCount(1); }, async () => { await page.keyboard.press("Escape"); }, desktopOnly);
   await page.goto(`${base}/compose?draft=${draftId}`);
   await expect(page.getByLabel("Post text")).toHaveValue(sunday);
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
@@ -297,7 +299,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // ---- Publish now: review step, then per-destination results ----------------------------------------------------------------
   const openReview = async () => { await page.getByRole("button", { name: "Publish now" }).click(); await expect(page.getByTestId("review-dialog")).toBeVisible(); };
   await overlayShots(page, "publish-review", async () => { await page.goto(`${base}/compose?draft=${draftId}`); await expect(page.getByLabel("Post text")).toHaveValue(sunday); },
-    openReview, async () => { await page.getByTestId("review-dialog").getByRole("button", { name: "Back" }).click(); });
+    openReview, async () => { await page.getByTestId("review-dialog").getByRole("button", { name: "Back" }).click(); }, desktopOnly);
   await page.goto(`${base}/compose?draft=${draftId}`);
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
   await openReview();
@@ -352,7 +354,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.locator("[data-queue-column=drafts]")).toContainText("Easter service planning");
   await snap(page, "queue-1280-light");
   await tapTargets(page, '[data-testid="queue-item"] button');
-  await audit(page, "queue", { ready: async () => {
+  await audit(page, "queue", { ready: async (width) => {
+    // Below 1024px the queue is the phone layout (Harvest Mobile M7, tests/e2e/social-phone-publish.spec.ts).
+    if (width < 1024) { await expect(page.getByTestId("phone-queue")).toBeVisible(); await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("drafts-row")).toBeVisible(); return; }
     const columns = page.locator("[data-queue-column]"); await expect(columns).toHaveCount(3);
     for (const name of ["drafts", "scheduled", "sent"]) await expect(page.locator(`[data-queue-column=${name}]`)).toBeVisible();
     await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("draft-item").first()).toBeVisible();

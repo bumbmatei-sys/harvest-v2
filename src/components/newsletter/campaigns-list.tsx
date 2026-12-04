@@ -16,6 +16,7 @@ import { StatusBadge } from "@/components/status-badge";
 import type { StatusTone } from "@/lib/status-tone";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import type { BrandKit } from "@/lib/email/blocks";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 
@@ -27,6 +28,7 @@ type Sort = "name" | "status";
 export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
   const t = useTranslations("NewsletterCampaigns"), router = useRouter(), request = useCrmRequest();
   const [query, setQuery] = useState(""), [sort, setSort] = useState<Sort>("name"), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
+  useCreateIntent("newsletter", () => setPicker(true));
   const base = `/workspaces/${tenantId}/newsletter/campaigns`;
 
   const rows = useMemo(() => {
@@ -66,7 +68,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
 
   return <div className="min-w-0 space-y-8" data-campaigns-list>
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-[28px] font-semibold tracking-tight">{t("heading")}</h1>
+      <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

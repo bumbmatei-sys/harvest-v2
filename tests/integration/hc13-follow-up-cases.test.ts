@@ -9,6 +9,7 @@ import { putMember } from "../../src/server/workspaces";
 import { changeMemberAccess } from "../../src/server/access";
 import { eraseContact, recordConsent } from "../../src/server/contacts";
 import { mayContact } from "../../src/server/consent-gate";
+import { setContactRestriction } from "../../src/server/crm-restrictions";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { eraseConnectResponse } from "../../src/server/connect-responses";
 import { createContact } from "../../src/server/contacts";
@@ -311,6 +312,28 @@ describe("follow-up consent agrees with mayContact: a withdrawal on any channel 
     expect(await move("d-member", second.caseId, "attempted").catch((error) => error)).toMatchObject({ status: 403 });
     // HC-14 has already withdrawn the case and removed the counselor's access.
     expect((await ctx.caseRow(second.caseId))?.state).toBe("withdrawn");
+  });
+
+  it("a restricted person (Art. 18) gets no new case and no attempt; lifting the restriction restores both", async () => {
+    const restrict = (contact: string, restricted: boolean) => setContactRestriction(ctx.f.db, "d-owner", ctx.tenantA, contact, { restricted });
+    const person = await ctx.seedAssociated();
+    await restrict(person.contactId, true);
+    expect(await effective(person.response)).toBe(false);
+    expect(await gate(person.contactId)).toMatchObject({ allowed: false, reason: "contact_restricted" });
+    await openEligibleFollowUpCases(ctx.f.db, "d-owner", ctx.tenantA, { limit: 200 });
+    expect(await ctx.caseOf(person.response)).toBeUndefined();
+    await expect(ctx.f.admin.query("insert into followup_cases (tenant_id, campaign_id, response_id, contact_id) values ($1,$2,$3,$4)", [ctx.tenantA, ctx.campaign, person.response, person.contactId])).rejects.toThrow("follow-up consent is not in effect");
+    const open = await assigned("d-member");
+    await restrict(open.contactId, true);
+    await expect(move("d-member", open.caseId, "attempted")).rejects.toBeTruthy();
+    expect((await ctx.caseRow(open.caseId))?.state).toBe("assigned");
+    await restrict(person.contactId, false);
+    await restrict(open.contactId, false);
+    expect(await effective(person.response)).toBe(true);
+    await openEligibleFollowUpCases(ctx.f.db, "d-owner", ctx.tenantA, { limit: 200 });
+    expect(await ctx.caseOf(person.response)).toBeDefined();
+    await move("d-member", open.caseId, "attempted");
+    expect((await ctx.caseRow(open.caseId))?.state).toBe("attempted");
   });
 
   it("a withdrawal is lifted only by a later grant on the same channel; a grant on another channel does not lift it", async () => {

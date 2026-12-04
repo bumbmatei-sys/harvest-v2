@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * Shell layout contract: content spans the full inset width with compact gutters
- * (24px from lg, 16px below), aligns with the breadcrumb and never scrolls sideways.
+ * (24px from lg, 16px below; the 3 Dec 2026 20px gutter is phones-only density, reverted on desktop 4 Dec 2026), aligns with the breadcrumb and never scrolls sideways.
  */
 export async function expectFullWidthShell(page: Page) {
   const metrics = await page.evaluate(() => {

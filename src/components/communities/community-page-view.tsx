@@ -22,7 +22,7 @@ export function CommunityPageView({ data, join, layout = "responsive", preview =
   return <div className={layouts[layout]}>
     <section className="min-w-0 space-y-6">
       <header className="space-y-2">
-        <Title {...mark("name")} className="text-[28px] font-semibold tracking-tight break-words">{data.name}</Title>
+        <Title {...mark("name")} className="text-page-title font-semibold tracking-tight break-words">{data.name}</Title>
         {data.tagline && <p {...mark("tagline")} className="text-muted-foreground break-words">{data.tagline}</p>}
       </header>
       {data.description && <p {...mark("description")} className="max-w-prose whitespace-pre-line break-words">{data.description}</p>}

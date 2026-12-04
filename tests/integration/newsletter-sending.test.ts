@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { users } from "../../src/db/schema";
 import { createContact, eraseContact, recordConsent } from "../../src/server/contacts";
 import { mergeContacts, previewMerge } from "../../src/server/crm-merge";
+import { setContactRestriction } from "../../src/server/crm-restrictions";
 import { addNewsletterSubscriber, createNewsletterAudience, createNewsletterList, setNewsletterSubscription } from "../../src/server/newsletter";
 import { cancelCampaign, dispatchCampaign, duplicateCampaign, getCampaign, reviewCampaign, testCampaign, writeCampaign } from "../../src/server/newsletter-campaigns/campaigns";
 import { createIdentity, updateIdentity } from "../../src/server/newsletter-campaigns/identities";
@@ -192,7 +193,7 @@ it("limits a scoped synthetic worker run to the selected campaign", async () => 
   expect(await status(unselected)).toBe("sent");
 });
 
-it.each(["withdraw", "erase", "disable", "merge"] as const)("lets %s win after claim and before authorization", async action => {
+it.each(["withdraw", "erase", "disable", "merge", "restrict"] as const)("lets %s win after claim and before authorization", async action => {
   const list = await makeList(), person = await subscribe([list]);
   const campaign = await queue(list);
   const provider = new FakeNewsletterProvider(), submit = vi.spyOn(provider, "submit");
@@ -206,6 +207,7 @@ it.each(["withdraw", "erase", "disable", "merge"] as const)("lets %s win after c
         targetVersion: preview.kept.version, sourceVersion: preview.merged.version });
     }
     if (action === "disable") await updateIdentity(fixture.db, owner, tenant, senderId, { enabled: false, version: senderVersion++ });
+    if (action === "restrict") await setContactRestriction(fixture.db, owner, tenant, person.contactId, { restricted: true });
   } });
   expect(result).toMatchObject({ claimed: 1, errors: 0 });
   expect(submit).not.toHaveBeenCalled();
@@ -297,6 +299,23 @@ it("recovers a lost lease and reconciles a lost receipt by delivery tag and acce
   expect((await estimateRecipients(fixture.db, owner, tenant, { listIds: [list] })).skipped).toEqual({ global_suppressed: 1 });
   const logs = await fixture.admin.query("select * from audit_logs where action like 'newsletter.%'");
   expect(JSON.stringify(logs.rows)).not.toContain(person.email);
+});
+
+it("sends nothing to a restricted person (Art. 18) and sends again once the restriction is lifted", async () => {
+  const list = await makeList(), person = await subscribe([list]);
+  await setContactRestriction(fixture.db, owner, tenant, person.contactId, { restricted: true });
+  const restricted = await queue(list);
+  const provider = new FakeNewsletterProvider(), submit = vi.spyOn(provider, "submit");
+  await worker(provider);
+  expect(submit).not.toHaveBeenCalled();
+  // The skip reasons are a fixed database list owned by the newsletter code, so a restriction is recorded as consent_missing.
+  expect((await rows(restricted))[0]).toMatchObject({ state: "skipped", skip_reason: "consent_missing", attempted_at: null });
+  // The person stays subscribed: the restriction pauses sending, it is not an unsubscribe.
+  await setContactRestriction(fixture.db, owner, tenant, person.contactId, { restricted: false });
+  const lifted = await queue(list);
+  await worker(provider);
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(await status(lifted)).toBe("sent");
 });
 
 it("cancels in-flight pending work and reports aggregate denominators and missing evidence", async () => {
