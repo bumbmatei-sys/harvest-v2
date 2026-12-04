@@ -2113,10 +2113,14 @@ export const discoverListings = pgTable("discover_listings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   // 0100: unified Discover. Sanitized public fields only; the approval state lives in discover_controls and is applied again at read time.
   summary: text("summary"), category: text("category"), language: text("language"), audience: text("audience"), isFree: boolean("is_free").notNull().default(true), contentHash: text("content_hash"),
+  // 0190: the list price the Discover price sorts order by and the phone rows show, in minor units with its currency. 0 (no currency) for a free listing;
+  // null when the amount is not known (a paid community), which sorts last. The same price the item's public page shows.
+  priceCents: integer("price_cents"), priceCurrency: text("price_currency"),
 }, (t) => [primaryKey({ columns: [t.resourceType, t.resourceId] }),
   index("discover_listings_order_idx").on(t.resourceType, t.updatedAt, t.resourceId),
   check("discover_resource_type", sql`${t.resourceType} in ('community','course','product')`),
-  check("discover_listing_public_fields", sql`(${t.summary} is null or length(${t.summary}) <= 280) and (${t.language} is null or ${t.language} ~ '^[a-z]{2,3}$')`)]);
+  check("discover_listing_public_fields", sql`(${t.summary} is null or length(${t.summary}) <= 280) and (${t.language} is null or ${t.language} ~ '^[a-z]{2,3}$')`),
+  check("discover_listing_price", sql`(${t.priceCents} is null or ${t.priceCents} >= 0) and (${t.priceCurrency} is null or ${t.priceCurrency} in ('USD','EUR','GBP'))`)]);
 
 // C15a (migration 0041): in-app notifications. Members read only their own rows; every write is a definer
 // (plus one staff INSERT for application decisions). Likes and the host queue are grouped into one unread row.
@@ -4244,6 +4248,13 @@ export const discoverReports = pgTable("discover_reports", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), resolvedBy: text("resolved_by"), resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("discover_reports_open_idx").on(t.reporterId, t.resourceType, t.resourceId).where(sql`${t.status} = 'open'`), index("discover_reports_queue_idx").on(t.status, t.createdAt),
   check("discover_reports_shape", sql`${t.resourceType} in ('community','course','product') and ${t.reason} in ('spam','inappropriate','misleading','impersonation','other') and ${t.status} in ('open','reviewed','dismissed') and (${t.note} is null or length(${t.note}) <= 500)`)]);
+// 0190: a signed-in person's saved Discover listings (founder, 4 Dec 2026). Only the person reads and writes their own rows; a save shows only
+// while the listing is publicly listed (discover_search applies the visibility rule). Exported and erased with the account.
+export const discoverSaves = pgTable("discover_saves", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), resourceType: text("resource_type").notNull(), resourceId: uuid("resource_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.resourceType, t.resourceId] }), index("discover_saves_user_idx").on(t.userId, t.createdAt),
+  check("discover_saves_type", sql`${t.resourceType} in ('community','course','product')`)]);
 export const discoverReviewEvents = pgTable("discover_review_events", {
   id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }), resourceType: text("resource_type").notNull(), resourceId: uuid("resource_id").notNull(),
   decision: text("decision").notNull(), reason: text("reason"), reviewer: text("reviewer").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

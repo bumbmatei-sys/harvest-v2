@@ -24,6 +24,7 @@ const exported = {
     community_message_reactions: "user_id",
     community_messages: "author_id",
     community_point_attendance: "user_id",
+    discover_saves: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     connect_claim_completions: "user_id",

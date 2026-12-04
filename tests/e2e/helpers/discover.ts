@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
+import type { Page } from "@playwright/test";
 
 // Seeds for the Discover browser tests. Everything goes through the disposable database's privileged connection (the one the other specs use for rows the app role cannot write):
 // reviewer decisions and staff grants exist only as ops functions and never as a web route. Synthetic data only.
@@ -24,4 +25,19 @@ export async function discoverAdmin() {
     /** Make a person's sessions look older than the 15 minute staff sign-in window. */
     async ageSessions(email: string, minutes: number) { await q("update sessions set created_at = now() - make_interval(mins => $2) where user_id = $1", [await userId(email), minutes]); },
   };
+}
+
+/**
+ * The buttons, links and fields inside `scope` whose tap target is under 44px, as "TAG name WxH". A Discover card's or phone row's title link
+ * covers the whole card or row through its ::after (the kit's stretched link), so its target is that card or row; a phone type pill's invisible
+ * ::after extends the 34px pill to 44px (page-pills.tsx). Hidden elements (the layout not shown at this width) are skipped.
+ */
+export function smallDiscoverTargets(page: Page, scope: string) {
+  return page.evaluate((selector) => [...document.querySelectorAll(`${selector} :is(a[href],button,select,input:not([type=hidden]),[role=switch],[role=tab],[role=radio])`)].filter((element) => {
+    const extended = getComputedStyle(element, "::after").position === "absolute";
+    const stretched = extended ? element.closest("[data-slot=listing-card], [data-discover-row]") : null;
+    const pad = extended && element.hasAttribute("data-phone-page-button") ? 10 : 0;
+    const box = (stretched ?? element).getBoundingClientRect(), style = getComputedStyle(element);
+    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && !element.closest("[aria-hidden=true]") && (box.height + pad < 43.5 || box.width < 43.5) && !element.classList.contains("sr-only") && element.getAttribute("type") !== "checkbox";
+  }).map((element) => `${element.tagName} ${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 30)} ${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`), scope);
 }

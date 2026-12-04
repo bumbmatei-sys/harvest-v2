@@ -1,13 +1,14 @@
 import { Compass, Footprints, Globe, HandHeart, HandHelping, BookOpen, House, LifeBuoy, Megaphone, Music, Shapes, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { defineStatusTones } from "./status-tone";
-import { discoverCategories, discoverSorts, discoverTypes, type DiscoverType, type ReviewState } from "./discover-taxonomy";
+import { formatMoney } from "./catalog-landing";
+import { discoverCategories, discoverSorts, discoverTypes, legacyDiscoverSorts, type DiscoverType, type ReviewState } from "./discover-taxonomy";
 
 // Pure helpers for the Discover screens (public, owner and staff). No Node imports: client components use this file. Rules live in src/lib/discover.ts and the server.
 
 export type DiscoverCategory = typeof discoverCategories[number];
 export type DiscoverSort = typeof discoverSorts[number];
-/** The search the page URL carries. Every field is optional; an absent one means "any". */
-export type DiscoverFilters = { q?: string; type?: DiscoverType; category?: DiscoverCategory; language?: string; free?: boolean; sort: DiscoverSort };
+/** The search the page URL carries. Every field is optional; an absent one means "any". `saved` (signed in only) shows just the viewer's saved listings. */
+export type DiscoverFilters = { q?: string; type?: DiscoverType; category?: DiscoverCategory; language?: string; free?: boolean; saved?: boolean; sort: DiscoverSort };
 
 export const categoryIcons: Record<DiscoverCategory, LucideIcon> = {
   discipleship: Footprints, prayer: HandHeart, worship: Music, bible_study: BookOpen, outreach: Megaphone, missions: Globe, youth: Sparkles, family: House,
@@ -28,14 +29,15 @@ type RawParams = Record<string, string | string[] | undefined>;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 /** Lenient page-URL parse: an unknown or malformed value is dropped (the page never answers 422 to a hand-edited link). */
 export function parseFilters(params: RawParams): DiscoverFilters {
-  const q = one(params.q)?.trim().slice(0, 80), type = one(params.type), category = one(params.category), language = one(params.language), free = one(params.free), sort = one(params.sort);
+  const q = one(params.q)?.trim().slice(0, 80), type = one(params.type), category = one(params.category), language = one(params.language), free = one(params.free), sort = one(params.sort), saved = one(params.saved);
   return {
     ...(q ? { q } : {}),
     ...(discoverTypes.includes(type as DiscoverType) ? { type: type as DiscoverType } : {}),
     ...(discoverCategories.includes(category as DiscoverCategory) ? { category: category as DiscoverCategory } : {}),
     ...(language && languagePattern.test(language) ? { language } : {}),
     ...(free === "1" ? { free: true } : free === "0" ? { free: false } : {}),
-    sort: discoverSorts.includes(sort as DiscoverSort) ? (sort as DiscoverSort) : "relevance",
+    ...(saved === "1" ? { saved: true } : {}),
+    sort: discoverSorts.includes(sort as DiscoverSort) ? (sort as DiscoverSort) : (sort && Object.hasOwn(legacyDiscoverSorts, sort) ? legacyDiscoverSorts[sort] : "relevance"),
   };
 }
 /** Query string for the page URL or the API: defaults (relevance sort) are left out so a clean URL stays clean. */
@@ -46,13 +48,24 @@ export function filtersToParams(filters: DiscoverFilters, cursor?: string | null
   if (filters.category) params.set("category", filters.category);
   if (filters.language) params.set("language", filters.language);
   if (filters.free !== undefined) params.set("free", filters.free ? "1" : "0");
+  if (filters.saved) params.set("saved", "1");
   if (filters.sort !== "relevance") params.set("sort", filters.sort);
   if (cursor) params.set("cursor", cursor);
   return params;
 }
 /** How many filters besides the search, type and sort are active (the badge on the filter button). */
 export const activeFilterCount = (filters: DiscoverFilters) => (filters.category ? 1 : 0) + (filters.language ? 1 : 0) + (filters.free !== undefined ? 1 : 0);
-export const hasAnyFilter = (filters: DiscoverFilters) => Boolean(filters.q || filters.type) || activeFilterCount(filters) > 0;
+export const hasAnyFilter = (filters: DiscoverFilters) => Boolean(filters.q || filters.type || filters.saved) || activeFilterCount(filters) > 0;
+/** The filter sheet's fields and Saved cleared (the summary line's Clear); the search words, the type and the sort stay. */
+export const clearFilters = ({ q, type, sort }: DiscoverFilters): DiscoverFilters => ({ ...(q ? { q } : {}), ...(type ? { type } : {}), sort });
+/** The listing's price for a row or card: "Free", the list price ("€49"), or null when Discover does not know the amount (the caller shows "Paid"). */
+export function listingPrice(item: { free: boolean; priceCents?: number | null; currency?: string | null }, freeLabel: string, locale = "en") {
+  if (item.free) return freeLabel;
+  if (item.priceCents == null || !item.currency) return null;
+  try { return formatMoney(item.priceCents, item.currency, locale); } catch { return null; }
+}
+/** The key the saved set and the bookmark toggles use for one listing. */
+export const saveKey = (item: { type: DiscoverType; id: string }) => `${item.type}:${item.id}`;
 
 /** Public page of a listing. Only communities have a public route today; courses and products open the quick look (see docs/acceptance/discover-screens.md P8). */
 export const publicHref = (card: { type: DiscoverType; slug: string }) => `/${card.type === "community" ? "communities" : card.type === "course" ? "courses" : "products"}/${card.slug}`;

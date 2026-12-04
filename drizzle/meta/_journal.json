@@ -1303,6 +1303,13 @@
       "when": 1796376499609,
       "tag": "0189_public_community_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796387080127,
+      "tag": "0190_discover_saves_price_sort",
+      "breakpoints": true
     }
   ]
 }
