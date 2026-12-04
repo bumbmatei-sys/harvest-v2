@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { EmptyState } from "@/components/empty-state";
+import { CardPrice } from "@/components/catalog/card-price";
 import { ShelfAction, ShelfBadges } from "@/components/communities/shelf-action";
 import type { ShelfItem } from "@/server/community-shelf";
 
@@ -125,7 +126,8 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
                         {course.summary}
                       </p>}
                     </div>
-                    <span className="sm:order-last">
+                    <span className="flex flex-col items-end gap-1 sm:order-last">
+                      <CardPrice price={course.price} />
                       <ShelfBadges item={course} />
                     </span>
                     <div className="col-span-2 sm:col-span-1">

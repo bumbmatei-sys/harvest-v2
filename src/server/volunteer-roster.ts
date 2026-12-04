@@ -79,7 +79,7 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       gte(volunteerAvailability.unavailableDate, from), lte(volunteerAvailability.unavailableDate, to)));
     const directory = can(role, "volunteers:manage") ? await tx.select().from(volunteers).where(eq(volunteers.tenantId, scope)) : undefined;
     return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: directory };
-  });
+  }, "volunteers:read");
 }
 
 export function changeVolunteerRoster(db: Database, actor: string, tenant: string, raw: unknown) {

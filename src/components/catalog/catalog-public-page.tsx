@@ -8,7 +8,7 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding } from "@/server/catalog-landing";
-import { formatMoney } from "@/lib/catalog-landing";
+import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { Button } from "@/components/ui/button";
@@ -57,9 +57,8 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
   if (!landing) notFound();
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
-  const money = (cents: number) => formatMoney(cents, landing.price?.currency ?? "USD");
-  const paid = landing.price !== null, price = landing.price ? money(landing.price.cents) : t("free");
-  const oldPrice = landing.price?.oldCents ? money(landing.price.oldCents) : null, saleEndsAt = landing.price?.saleEndsAt ?? null;
+  const shown = displayPrice(landing.price);
+  const paid = shown !== null, price = shown?.price ?? t("free"), oldPrice = shown?.oldPrice ?? null, saleEndsAt = shown?.saleEndsAt ?? null;
   const featured = landing.reviews.find((review) => review.body) ?? null;
   const cta = landing.cta.label || l(paid ? "seeOptions" : "getIt");
   const action = content
