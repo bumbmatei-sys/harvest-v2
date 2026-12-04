@@ -147,6 +147,8 @@ const reviewedNotExported = {
     community_dm_participants: "user_id",
     community_email_deliveries: "recipient_id",
     community_exits: "user_id",
+    // Harvest staff takedown (0184): staff decisions and a ministry's review request, ministry and staff records like giving_reports.
+    community_harvest_reports: "resolved_by",
     community_invites: "created_by redeemed_by",
     // Synthetic-only and hard-disabled. Author export and account erasure must be wired before activation.
     community_live_comments: "author_id",
@@ -156,6 +158,8 @@ const reviewedNotExported = {
     community_notifications: "actor_id recipient_id",
     community_posts: "removed_by",
     community_reports: "decided_by reporter_id",
+    community_takedown_appeals: "created_by decided_by",
+    community_takedowns: "changed_by",
     community_warnings: "issued_by user_id",
     discover_controls: "reviewed_by updated_by",
     discover_ministry_standing: "set_by",
