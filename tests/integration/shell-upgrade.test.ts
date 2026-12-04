@@ -18,7 +18,7 @@ it("adds contacts and controlled consent after main's files migration without ch
   try {
     expect((await fixture.admin.query("select name,status from files where id=$1", [file])).rows).toEqual([{ name: "existing.txt", status: "ready" }]);
     expect((await fixture.admin.query("select reservation_id,cardinality(issued_at) as count from otp_cooldowns where email='shell-upgrade'")).rows).toEqual([{ reservation_id: file, count: 1 }]);
-    expect((await fixture.admin.query("select brand_theme from workspaces where tenant_id=$1", [tenant])).rows[0].brand_theme).toBe("harvest");
+    expect((await fixture.admin.query("select brand_theme from workspaces where tenant_id=$1", [tenant])).rows[0].brand_theme).toBe("original");
     // Exercise the generated schema plus custom policies through the restricted app role.
     const workspace = await createWorkspace(fixture.db, "shell-upgrade", "New shell workspace");
     const contact = await createContact(fixture.db, "shell-upgrade", workspace.tenantId, { name: "Synthetic consent" });

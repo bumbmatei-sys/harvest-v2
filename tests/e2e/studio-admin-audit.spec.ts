@@ -48,11 +48,12 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(footer.getByText("Avery Sample", { exact: true })).toBeVisible();
   await shots(page, "events");
 
-  // Appearance: both palettes, each with a filled preview.
+  // Appearance: Original and the 12 Harvest Mobile themes, each with a filled miniature; Day, Night and System.
   await page.goto(`${base}/appearance`);
-  await expect(page.getByRole("radio")).toHaveCount(2);
-  await expect(page.getByRole("radio", { name: "Harvest", exact: true })).toBeChecked();
-  await expect(page.locator('[data-preview-brand="studio"] .bg-action')).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
+  await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
+  await expect(page.getByRole("radio", { name: "Original", exact: true })).toBeChecked();
+  await expect(page.locator('[data-preview-brand="terracotta"] .bg-action')).toBeVisible();
   await shots(page, "appearance");
 
   // Calendar and Email connect: full width, logo buttons, the privacy notice still on screen.

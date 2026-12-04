@@ -25,7 +25,7 @@ export default async function MemberLayout({ children, params }: { children: Rea
   const session = await pageSession("personal"), { slug } = await params;
   const ctx = await forumContext(getDb(), session.user.id, slug);
   if (!ctx) {
-    // 0173: a member of a community Harvest paused sees a notice (owners and admins also see the reason); everyone else gets the public page as before.
+    // 0184: a member of a community Harvest paused sees a notice (owners and admins also see the reason); everyone else gets the public page as before.
     const paused = await harvestPaused(getDb(), session.user.id, slug);
     if (!paused) redirect(`/communities/${encodeURIComponent(slug)}`);
     const t = await getTranslations("CommunityTakedown.paused");

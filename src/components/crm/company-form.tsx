@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useCrmRequest } from "./request";
 
 export function CompanyForm({ tenantId, variant = "default" }: { tenantId: string; variant?: "default" | "outline" }) {
@@ -19,6 +20,7 @@ export function CompanyForm({ tenantId, variant = "default" }: { tenantId: strin
   const t = useTranslations("Crm");
   const router = useRouter();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [existing, setExisting] = useState("");
+  useCreateIntent("organization", () => { setError(""); setExisting(""); setOpen(true); });
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setExisting("");
     const parsed = companyInput.safeParse(Object.fromEntries(new FormData(event.currentTarget)));

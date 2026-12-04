@@ -1,4 +1,4 @@
-import { House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -10,7 +10,9 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage"
   | "modeOperations" | "modePublic" | "modeAssistant"
-  | "phoneHome" | "phonePublish" | "phoneStore" | "phoneCreatePost" | "phoneCreateCampaign" | "phoneCreateEvent" | "phoneCreateProduct";
+  | "phoneHome" | "phonePublish" | "phoneStore"
+  | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser"
+  | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -238,18 +240,77 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
   { id: "store", label: "phoneStore", icon: ShoppingBag, groups: ["community", "commerce"] },
 ];
 /**
- * Create shortcuts behind the phone menu's + button: shown only when the viewer can see the entry the page belongs to and holds the permission the
- * create page itself checks, so nobody gets a tile that opens the no-access page.
+ * The phone menu's + sheet (founder's prototype, 3 Dec 2026): everything this viewer can create, from any tab, grouped like the prototype. A kind
+ * is listed only when it has a real create path today: its own create page, or its list page plus a create intent (`?create=<intent>`, which
+ * opens that page's existing create dialog once; see use-create-intent.ts). Kinds with no create path yet (donation, pledge, fund, coupon,
+ * coaching, membership, workshop, volunteer, livestream, spreadsheet, appointment, email, QR and link outside a campaign, single follow-up) stay out.
  */
-export const phoneCreateActions: readonly { entryId: string; label: NavLabelKey; path: string; permission: Permission }[] = [
-  { entryId: "planner", label: "phoneCreatePost", path: "/social/compose", permission: "social:schedule" },
-  { entryId: "campaigns", label: "phoneCreateCampaign", path: "/campaigns/new", permission: "campaigns:write" },
-  { entryId: "events", label: "phoneCreateEvent", path: "/events/new", permission: "communities:manage" },
-  { entryId: "products", label: "phoneCreateProduct", path: "/products/new", permission: "catalog:manage" },
+export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store";
+/** Prototype order; `tab` is the bottom tab whose group comes first (Home puts Office first). */
+export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLabelKey; tab?: PhoneTabId }[] = [
+  { id: "office", label: "office", tab: "home" }, { id: "ministry", label: "workspace" }, { id: "people", label: "people", tab: "people" },
+  { id: "giving", label: "giving" }, { id: "publish", label: "phonePublish", tab: "publish" }, { id: "store", label: "phoneStore", tab: "store" },
 ];
+/** A capability, or `files:upload`: the Files rule (owners, admins and members upload; a collaborator's effective role there is viewer). */
+export type CreateRule = Permission | "files:upload";
+export const canCreate = (role: string, rule: CreateRule) => rule === "files:upload" ? ["owner", "admin", "member"].includes(role) : can(role, rule);
+export type PhoneCreateKind = {
+  id: string; group: PhoneCreateGroupId; label: NavLabelKey; icon: LucideIcon;
+  /** The registry entry the create step belongs to: the kind shows only when the viewer can see it (role, area, audience, feature, not planned). */
+  entryId: string;
+  /** Route below `/workspaces/{tenantId}`. */
+  path: string;
+  /** Value of `?create=` that opens the list page's own create dialog; omitted for a dedicated create page. */
+  intent?: string;
+  /** The check the create page or dialog itself makes, so no pill opens the no-access page. */
+  permission: CreateRule;
+};
+export const phoneCreateKinds: readonly PhoneCreateKind[] = [
+  { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write" },
+  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "upload", group: "office", label: "createUpload", icon: FileUp, entryId: "files", path: "/files", intent: "upload", permission: "files:upload" },
+  { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage" },
+  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write" },
+  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write" },
+  { id: "organization", group: "people", label: "createOrganization", icon: Building2, entryId: "companies", path: "/crm/companies", intent: "organization", permission: "companies:write" },
+  { id: "pipeline", group: "people", label: "createPipeline", icon: Columns3, entryId: "pipelineSettings", path: "/crm/settings/pipelines", intent: "pipeline", permission: "crm:pipelines_write" },
+  { id: "form", group: "people", label: "createForm", icon: TextCursorInput, entryId: "crmForms", path: "/crm/forms/new", permission: "crm:forms_manage" },
+  { id: "fundraiser", group: "giving", label: "createFundraiser", icon: PiggyBank, entryId: "fundraising", path: "/giving/fundraising", intent: "fundraiser", permission: "fundraising:manage" },
+  { id: "socialPost", group: "publish", label: "createSocialPost", icon: Send, entryId: "planner", path: "/social/compose", permission: "social:schedule" },
+  { id: "newsletter", group: "publish", label: "createNewsletter", icon: MailPlus, entryId: "newsletterCampaigns", path: "/newsletter/campaigns", intent: "newsletter", permission: "newsletter:campaigns" },
+  { id: "automation", group: "publish", label: "createAutomation", icon: Zap, entryId: "newsletterAutomations", path: "/newsletter/automations", intent: "automation", permission: "newsletter:campaigns" },
+  { id: "article", group: "publish", label: "createArticle", icon: Newspaper, entryId: "articles", path: "/blog", intent: "article", permission: "blog:manage" },
+  // One page per ministry, created empty the first time an owner or admin opens it.
+  { id: "linkInBio", group: "publish", label: "createLinkInBio", icon: Link2, entryId: "linkInBio", path: "/link-in-bio", permission: "bio:manage" },
+  { id: "adCampaign", group: "publish", label: "createAdCampaign", icon: Target, entryId: "ads", path: "/social/ads/new", permission: "ads:manage" },
+  { id: "autoDm", group: "publish", label: "createAutoDm", icon: MessageCircleReply, entryId: "autoDm", path: "/social/auto-dm/new", permission: "social:auto_dm" },
+  { id: "course", group: "store", label: "createCourse", icon: BookOpen, entryId: "courses", path: "/products/new/course", permission: "catalog:manage" },
+  { id: "digitalProduct", group: "store", label: "createDigitalProduct", icon: Package, entryId: "products", path: "/products/new/download", permission: "catalog:manage" },
+  { id: "community", group: "store", label: "createCommunity", icon: MessagesSquare, entryId: "communities", path: "/communities", intent: "community", permission: "communities:manage" },
+];
+/** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
+export type PhoneCreateTone = 0 | 1 | 2 | 3;
+export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone };
+export type PhoneCreateGroup = { id: PhoneCreateGroupId; label: NavLabelKey; items: PhoneCreateItem[] };
+/** The + sheet for one viewer: visible kinds by group, the current tab's group first, then prototype order; empty groups left out. */
+export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId: string; role?: string; visible: readonly NavEntry[]; tab: PhoneTabId | null }): PhoneCreateGroup[] {
+  if (role === undefined) return [];
+  const groups = phoneCreateGroups.map((group) => ({
+    id: group.id, label: group.label, first: group.tab !== undefined && group.tab === tab,
+    items: phoneCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, tone: (index % 4) as PhoneCreateTone }] : []),
+  })).filter((group) => group.items.length > 0);
+  return [...groups.filter((group) => group.first), ...groups.filter((group) => !group.first)].map(({ id, label, items }) => ({ id, label, items }));
+}
+/** Search in the + sheet: an item matches when its group name and label together contain the query (case-insensitive), like the prototype. */
+export function filterPhoneCreate(groups: readonly PhoneCreateGroup[], query: string, label: (key: NavLabelKey) => string): PhoneCreateGroup[] {
+  const wanted = query.trim().toLocaleLowerCase();
+  if (!wanted) return [...groups];
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => `${label(group.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })).filter((group) => group.items.length > 0);
+}
 export type PhoneSection = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
 export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
-export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: NavItem[]; dock: boolean };
+export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
  * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor
@@ -272,9 +333,22 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
-  const create = phoneCreateActions.flatMap((action) => {
-    const entry = visible.find((item) => item.id === action.entryId);
-    return entry && role !== undefined && can(role, action.permission) ? [{ id: action.entryId, label: action.label, icon: entry.icon, href: `/workspaces/${tenantId}${action.path}`, active: false }] : [];
-  });
+  const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
   return { tabs, tab, section, create, dock: current !== undefined && !current.exitTo && tab !== null };
+}
+
+/** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */
+export const SECTION_ACCENT_CYCLE = ["sage", "blue", "violet", "sand"] as const;
+export type SectionAccentName = typeof SECTION_ACCENT_CYCLE[number];
+/** Literal class names (so Tailwind generates them) for an accent's icon ink and soft fill. Text keeps the normal text colour. */
+export const sectionAccentClasses: Record<SectionAccentName, { icon: string; soft: string }> = {
+  sage: { icon: "text-accent-sage", soft: "bg-accent-sage-soft" },
+  blue: { icon: "text-accent-blue", soft: "bg-accent-blue-soft" },
+  violet: { icon: "text-accent-violet", soft: "bg-accent-violet-soft" },
+  sand: { icon: "text-accent-sand", soft: "bg-accent-sand-soft" },
+};
+/** The accent for the item at `index` (0-based) in a row of section pills, page pills, create-menu kinds or hold-menu rows. */
+export function sectionAccent(index: number): SectionAccentName {
+  const length = SECTION_ACCENT_CYCLE.length;
+  return SECTION_ACCENT_CYCLE[((Math.trunc(index) % length) + length) % length];
 }

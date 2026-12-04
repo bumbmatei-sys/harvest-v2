@@ -139,7 +139,7 @@ The deal tools avoid `listDeals`, because it can seed a default pipeline as a si
 **Write tools:** `crm_create_task` (assigned to the caller) and `crm_move_deal`.
 
 **Approval gate** (`ai_tool_approvals`, plus guard trigger `guard_ai_tool_approval`)
-1. **Request.** `requestToolApproval` validates the arguments, checks the permission, and stores the tool, the SHA-256 of the canonical validated arguments (defaults included; the arguments themselves are not stored), the requesting person, and a 10-minute expiry.
+1. **Request.** `requestToolApproval` validates the arguments, checks the permission, and stores the tool, the SHA-256 of the canonical validated arguments (defaults included; the arguments themselves are not stored; rows recorded by the AI-3b confirmation service hold its keyed binding instead), the requesting person, and a 10-minute expiry.
 2. **Decide.** `decideToolApproval` lets **only that person** approve or reject a pending, unexpired approval. It must only be called from a human action in the product, never from a model tool call. No such screen exists yet.
 3. **Execute.** `executeCrmTool` for a write tool **fails closed**:
    - without an approval id → 403 `approval_required`;
@@ -231,8 +231,8 @@ A fresh, separate Claude session reviewed the PR read-only at `034f222`. It foun
   - The **human approval screen** that calls `decideToolApproval`. Until it exists, write tools cannot run in the product; that is deny-by-default by design.
   - Requirements for that screen (from the review):
     - The decision must come from a signal only a person can produce, such as a UI-only route with an origin check plus a one-time nonce or step-up confirmation. It must never be reachable from tool dispatch or by the model, which runs under the same user identity.
-    - The approval must hold the canonical arguments, or a server-made summary, so the person sees what they approve from server-held data. If it holds personal data, erasure must cover it.
-    - Cap or rate-limit pending approvals per person.
+    - The person must see what they approve from server-made data. Founder decision (3 Dec 2026, AI-3b): the server rebuilds the summary on every step and checks a keyed binding signed at review, instead of storing the arguments ([AI-3b confirmation](ai-3b-human-confirmation.md)).
+    - Rate-limit decisions per person (reviews store nothing, so there are no pending rows to cap).
     - Treat every tool output as untrusted data, not instructions (PRD 8.-05). Names, titles and descriptions are free text.
 - **Scheduled webhook delivery and a settings UI.**
   - There is no production scheduler for the job drain or the delivery pass; both are operator-run.

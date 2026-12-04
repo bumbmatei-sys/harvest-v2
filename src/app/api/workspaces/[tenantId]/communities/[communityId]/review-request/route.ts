@@ -6,7 +6,7 @@ import { readBoundedJson } from "@/server/request-json";
 import { AccessError } from "@/server/permissions";
 import { message } from "@/i18n/messages";
 export const runtime = "nodejs";
-// Owners and admins ask Harvest to review a community Harvest paused (0173). The database checks the role, the pause, one open request and the daily limit.
+// Owners and admins ask Harvest to review a community Harvest paused (0184). The database checks the role, the pause, one open request and the daily limit.
 export async function POST(request: Request, context: { params: Promise<{ tenantId: string; communityId: string }> }) {
   if (!communitiesEnabled()) return new Response(null, { status: 404 });
   try {
