@@ -1,6 +1,6 @@
 # Tasks in depth: projects, board, subtasks, repeat, assignment and calendar
 
-Design spec, 4 Dec 2026. Documentation only: no app code, migration, route or visual change ships with this file. The kit item approval list for the screens is [`docs/plans/tasks-in-depth-kit-list.md`](../../plans/tasks-in-depth-kit-list.md); nothing visual is built until the founder approves it.
+Design spec, 4 Dec 2026. Documentation only: no app code, migration, route or visual change ships with this file. The kit item approval list for the screens is [`docs/plans/tasks-in-depth-kit-list.md`](../../plans/tasks-in-depth-kit-list.md); the founder approved its 5 new items on 4 Dec 2026 (section 14); each PR that uses an item still records it in `kitApprovals` and the provenance files.
 
 Read with: `CLAUDE.md`, `docs/design-system.md`, `docs/plans/studio-admin-adoption.md`, `docs/plans/shadcnuikit-adoption.md`, `docs/plans/harvest-mobile-kit-item-list.md`, `docs/plans/harvest-mobile-port-plan.md`.
 
@@ -38,7 +38,7 @@ Open PRs that touch the same files and must land first or be rebased on: **#422*
 
 ## 3. Reuse decisions
 
-- **Campaign boards keep their own tables.** The 26 Nov approval keeps `campaign_tasks` campaign-scoped (departments, milestones, no CRM links). Moving them into `crm_tasks` would change an approved model and the campaign dashboard. Decision 3 ("a board for all tasks") is met by giving **Office tasks** a board, for all tasks and per project. Two kinds of task stay: campaign board tasks (inside a campaign) and Office tasks (which may *link* to a campaign, section 7). The board UI is the same shared `KanbanBoard`, so there is one board component, not two. Unifying the two task tables later is listed as an open decision (section 14).
+- **Campaign boards keep their own tables.** The 26 Nov approval keeps `campaign_tasks` campaign-scoped (departments, milestones, no CRM links). Moving them into `crm_tasks` would change an approved model and the campaign dashboard. Decision 3 ("a board for all tasks") is met by giving **Office tasks** a board, for all tasks and per project. Two kinds of task stay: campaign board tasks (inside a campaign) and Office tasks (which may *link* to a campaign, section 7). The board UI is the same shared `KanbanBoard`, so there is one board component, not two. Unifying the two task tables is left for later (founder decision 4 Dec, section 14).
 - **One task table.** Projects, subtasks, assignees, watchers and links extend `crm_tasks`; nothing duplicates it. Route and permissions stay (`/crm/tasks`, `tasks:*`).
 - **Shared components reused:** `KanbanBoard`, `MonthCalendar`, `AgendaView`, `WeekView` (Office Calendar only), `ChipRow`, `PhoneRoundButton`, `PhoneBackButton`, `Sheet` bottom sheets, `RecordPicker`, `SearchableSelect` (extended with option groups for the role picker), `StatusTracker`, `UserAvatar`, `EmptyState`, `ConfirmDialog`, `useUnsavedChangesGuard`, `StickySaveBar` (desktop), `RelatedTasks`, `NotificationsMenu`. No module-specific copy of any of these.
 - **Editor:** the current `TaskDialog` becomes `TaskEditor`: a right-side sheet on desktop (layout of the approved `todo-app6`) and a full-screen view on phones (prototype `taskForm`). Same form, same submit, two presentations.
@@ -58,7 +58,7 @@ All new tables are tenant-scoped with a composite `(tenant_id, id)` key, like th
 | `archived_at` | timestamptz | archive instead of delete |
 | `created_by`, `created_at`, `updated_at`, `version` | | as elsewhere |
 
-At most 100 active projects per ministry. No members list on a project: every member who can read tasks sees every project (same as tasks today). No seeded projects; the empty state offers Ministry, Outreach and Admin as one-tap suggestions (localized names), which the founder can veto.
+At most 100 active projects per ministry. No members list on a project: every member who can read tasks sees every project (same as tasks today). No seeded projects; the empty state offers Ministry, Outreach and Admin as one-tap suggestions (localized names) (founder decision 4 Dec: yes).
 
 ### 4.2 Changes to `crm_tasks`
 
@@ -140,13 +140,15 @@ Merged migrations are never renumbered; numbers are re-checked against `drizzle/
 - **Reading:** the label is shown only if the viewer may read that module; otherwise the row shows "Linked event" (or campaign, community, course) without a title. No new read path into those modules.
 - Linking an archived campaign, community or course is refused, like an archived deal.
 - Outbox and audit carry ids only.
-- **Reverse panels** (the linked event, campaign, community or course showing its tasks with the existing `RelatedTasks`) are proposed for T3b and listed as an open decision, so T3 stays reviewable.
+- **Reverse panels** (the linked event, campaign, community or course showing its tasks with the existing `RelatedTasks`) are in scope as T3b (founder decision 4 Dec), kept as a separate PR so T3 stays reviewable.
 
 ## 8. Permissions and RLS
 
-- Permissions unchanged: `tasks:read` to read, `tasks:write` to create, edit, move, assign, manage projects and subtasks; both in the **crm** area for collaborators. (Moving tasks to the **office** area is an open decision; it would change existing collaborator grants.)
+- **Tasks move to the office access area** (founder decision 4 Dec). `tasks:read` reads; `tasks:write` creates, edits, moves, assigns and manages projects and subtasks. Both map to the **office** area in `src/lib/access-areas.ts` / `src/lib/permissions.ts`, and `src/server/feature-access.ts` reports Tasks under office.
+- **Existing collaborator grants:** T1a migrates them so nobody gains or loses task access: a collaborator who today has `crm=view` gets at least `office=view` for tasks, and `crm=manage` gets at least `office=manage` for tasks, without widening any other office feature (mail, calendar, files). If the office area cannot express a tasks-only grant, T1a adds a tasks sub-grant rather than widening office; the mapping and its tests get senior review. Owners, admins and members are unchanged.
+- **Links to CRM records under office access:** a viewer with office access but no CRM read sees "Linked person", "Linked organization" or "Linked deal" without the name, the same rule section 7 applies to event, campaign, community and course links. The server resolves labels only after checking the viewer's CRM read; list, board, calendar and notification payloads follow the same rule.
 - Self-watch is the one write a reader may do: allowed by RLS when `user_id = app.user_id`, and by the server with `tasks:read`.
-- **New tables** (`task_projects`, `crm_task_subtasks`, `crm_task_assignees`, `crm_task_watchers`): `ENABLE` and `FORCE ROW LEVEL SECURITY`; SELECT for the tenant through `public.access_role(tenant, user, 'crm', role)` readers; INSERT / UPDATE / DELETE for writers (`owner`, `admin`, `member`, or a collaborator with crm manage), except the self-watch rule above. Column-level UPDATE grants only; `task_projects` has no DELETE grant (archived).
+- **New tables** (`task_projects`, `crm_task_subtasks`, `crm_task_assignees`, `crm_task_watchers`): `ENABLE` and `FORCE ROW LEVEL SECURITY`; SELECT for the tenant through `public.access_role(tenant, user, 'office', role)` readers (or the tasks sub-grant, per the mapping above); INSERT / UPDATE / DELETE for writers (`owner`, `admin`, `member`, or a collaborator with office/tasks manage), except the self-watch rule above. Column-level UPDATE grants only; `task_projects` has no DELETE grant (archived).
 - **`crm_tasks`** keeps its tenant policy; new columns get column UPDATE grants. Tightening `crm_tasks` itself to `access_role` (as campaign tables do) is recommended as a separate hardening PR, not mixed into T1.
 - Every server function runs through `withTenant(..., permission)` and checks: same-tenant project, members, volunteer role, link targets; row lock and version for every change.
 - Erasure: unchanged (erasing a person unlinks the task). Membership removal cascades assignees and watchers. Retention: unchanged.
@@ -230,17 +232,25 @@ Every screen: light and dark, 44px tap targets below 1024px, keyboard paths for 
 5. Creator auto-watch by default: **yes**.
 6. Office Calendar without a connected calendar shows Harvest sources, including due tasks: **yes**.
 
+### Decision record (4 Dec 2026)
+
+Answers given by the founder in this session's decision form, recorded verbatim:
+- "Tasks in depth: approve these 5 NEW kit items? …" → "Approve all 5 (Recommended)".
+- "Subtasks: which list block?" → "list-block26 (Recommended)".
+- "Tasks open choices (tick all you agree with):" → ticked "Keep campaign tasks separate", "Creator watches by default", "Starter projects"; not ticked "Tasks stay under CRM access".
+- "Two more Tasks choices:" → ticked "Task lists on events etc.", "Calendar shows tasks without email".
+
 ## 15. PR split
 
 Each PR is small, reviewed by a separate fresh session, and needs the founder's go-ahead to merge. T2 and T3 start only after the kit list is approved and #418 / #422 have landed or been rebased on.
 
 | PR | Scope | Migration | Main files | Tests |
 | --- | --- | --- | --- | --- |
-| **T1a** Server: projects, statuses, board, subtasks, repeat | `task_projects`, status `in_progress`, `project_id`, `board_position`, `repeat`, `series_id`, subtasks; list/board/calendar reads; move; projects API; repeat roll-forward | `0193` (candidate) | `schema.ts`, `src/server/crm-tasks.ts`, new `src/server/task-projects.ts`, `src/lib/crm-tasks.ts`, routes | Unit (repeat dates incl. month ends and time zones, status rules, limits), migrations + RLS tests, API tests |
+| **T1a** Server: projects, statuses, board, subtasks, repeat | `task_projects`, status `in_progress`, `project_id`, `board_position`, `repeat`, `series_id`, subtasks; list/board/calendar reads; move; projects API; repeat roll-forward | `0193` (candidate) | `schema.ts`, `src/server/crm-tasks.ts`, new `src/server/task-projects.ts`, `src/lib/crm-tasks.ts`, `src/lib/access-areas.ts`, `src/lib/permissions.ts`, `src/server/feature-access.ts`, routes | Unit (repeat dates incl. month ends and time zones, status rules, limits), crm→office grant mapping tests (no access gained or lost), CRM link label hiding, migrations + RLS tests, API tests |
 | **T1b** Server: assignment and watchers | assignees (copy from `assignee_user_id`), role assignment, definer functions, watchers, `task_updated`, readers moved off `assignee_user_id` | `0194` (candidate) | as T1a plus `crm-reports.ts`, `dashboard-data.ts`, `home-overview.ts`, `ai/crm-tools.ts`, `ai/page-context.ts` | RLS (self-watch, role members, cascade on member removal), notification fan-out and dedupe, "assigned to me" via role |
 | **T2a** Screens: list, toolbar, editor | phone header and one-row toolbar, filter sheet, list rows, `TaskEditor` (phone full screen, desktop sheet) with subtasks, repeat, assignees / role, watchers; shell rule for the floating + | none | `src/components/crm/tasks/*`, `src/components/phone-nav/*`, messages | Component tests, browser tests at 390 and 1280 px, light and dark, axe |
 | **T2b** Screens: projects, board, project calendar | projects page and phone grid, board views (all tasks and per project), calendar view | none | new `src/components/crm/tasks/task-board.tsx`, `task-calendar.tsx`, `projects-*.tsx` | Board drag and keyboard moves, browser tests, axe |
 | **T3** Calendar and links | link columns and pickers, Office Calendar Tasks source, calendar without a connection | `0195` (candidate) | `crm-tasks.ts`, `calendar-workspace.tsx`, `calendar.tsx`, `task-editor` | Link permission tests, overlay range reads, browser tests |
-| T3b (optional) | reverse Tasks panels on events, campaigns, communities, courses | none | module pages, `RelatedTasks` | browser tests |
+| T3b | reverse Tasks panels on events, campaigns, communities, courses | none | module pages, `RelatedTasks` | browser tests |
 
 Acceptance for every PR: no change to campaign boards' data; tasks never leave the ministry; no outbound message; provenance recorded for each kit item used (`src/lib/ui-provenance.ts`, `docs/ui-sources.md`) with the approval date; responsive and light/dark screenshots in the PR.

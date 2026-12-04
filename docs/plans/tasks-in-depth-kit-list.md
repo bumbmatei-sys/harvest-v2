@@ -6,7 +6,7 @@ Planning document, 4 Dec 2026. Documentation only: **nothing is built, installed
 
 Rule for every row: layout follows the founder's prototype (`harvest-mobile` `office.js` tasks, `b0e3015`) and the Eden references (`37-board-view-options`, `39-board-grid`); style is Studio Admin through Harvest's shared components; kit code is converted (messages catalogue, semantic tokens, 44px phone targets, no sample data, no remote images, no vendor names) and named in the PR and the provenance record.
 
-**Status key:** *Approved* = already approved by the founder for an earlier feature and reused here (no new decision needed, listed so you see it). *New* = needs your decision now.
+**Status key:** *Approved* = already approved by the founder for an earlier feature and reused here (no new decision needed, listed so you see it). *Approved 4 Dec* = new for Tasks, approved by the founder on 4 Dec 2026.
 
 ## 1. Tasks list (phone and desktop)
 
@@ -14,7 +14,7 @@ Rule for every row: layout follows the founder's prototype (`harvest-mobile` `of
 | --- | --- | --- | --- | --- | --- |
 | `todo-app6` (premium) | https://shadcnuikit.com/blocks/application-ui/todo-app#todo-app-6 | Approved 16 Nov | Row layout already used by today's task rows; kept | `todo-app2`, `todo-app1` | `TaskRows`, `StatusTracker` |
 | `list-block28` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/list#list-28 | Approved 1 Dec | Row details: due date highlighted for today, project tag badge, search field over the list | `list-block27` (subtask progress per task), `task-card1` (free) | `TaskRows`, `InputGroup` search |
-| `avatar20` (free) | https://shadcnuikit.com/components/avatar (item 20) | **New** | Several assignees on a row or card: overlapping initials with "+N" | `avatar9`, `avatar8` (free) | `UserAvatar`, `Avatar` |
+| `avatar20` (free) | https://shadcnuikit.com/components/avatar (item 20) | **Approved 4 Dec** | Several assignees on a row or card: overlapping initials with "+N" | `avatar9`, `avatar8` (free) | `UserAvatar`, `Avatar` |
 | `indicator1` (free) | https://shadcnuikit.com/components/indicator | Approved 3 Dec | Dot on the round filter button when a filter is on | none needed | `PhoneRoundButton` |
 | `sheet6` (free) | https://shadcnuikit.com/components/sheet (item 6) | Approved 1 Dec | Phone filter sheet: Layout, Project, Assigned, Sort | `drawer1` | `Sheet`, existing task filter sheet |
 
@@ -25,7 +25,7 @@ Not a kit item: the Today / Upcoming / All / Completed chips stay on the shared 
 | Kit item | Preview | Status | Used for in Harvest | Alternatives | Harvest component reused |
 | --- | --- | --- | --- | --- | --- |
 | `list-block22` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/list#list-22 | Approved 1 Dec | Desktop project cards: colour dot, name, open and done counts with a progress bar, assignee avatars; phone grid tiles follow Eden 39 with the same data | `list-block23` (master-detail project list), `list-block21` (project table) | `Card`, `Progress`, `EmptyState` |
-| `dashboard-modal18` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/modal-dialogs#modal-dialogs-18 | **New** | New project dialog: name and colour only (layout reference; its form library is not used) | `form-layout9` (client project form), `form-layout11` (create space card, approved) | `Dialog`, `Field`, `Input` |
+| `dashboard-modal18` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/modal-dialogs#modal-dialogs-18 | **Approved 4 Dec** | New project dialog: name and colour only (layout reference; its form library is not used) | `form-layout9` (client project form), `form-layout11` (create space card, approved) | `Dialog`, `Field`, `Input` |
 
 ## 3. Project board
 
@@ -47,10 +47,10 @@ The Office Calendar's Tasks source (T3) uses the existing source chips and switc
 | Kit item | Preview | Status | Used for in Harvest | Alternatives | Harvest component reused |
 | --- | --- | --- | --- | --- | --- |
 | `todo-app6` (premium) | https://shadcnuikit.com/blocks/application-ui/todo-app#todo-app-6 | Approved 16 Nov | Desktop right-side task sheet with the To do / In progress / Done tracker on top | `todo-app2` (create and review drawers), `kanban-board5` (task dialog) | `Sheet`, `StatusTracker`, `StickySaveBar` |
-| `form-layout18` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/form-layouts#form-layouts-18 | **New** | Field layout of the editor: title, due date with optional time, people chips, description, select rows (layout reference; its form library is not used) | `form-layout19` (approved 1 Dec), `form-layout8` (approved) | `Field`, `Input`, `Textarea`, `NativeSelect`, `PhoneBackButton` and the full-screen pattern of the phone event form |
+| `form-layout18` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/form-layouts#form-layouts-18 | **Approved 4 Dec** | Field layout of the editor: title, due date with optional time, people chips, description, select rows (layout reference; its form library is not used) | `form-layout19` (approved 1 Dec), `form-layout8` (approved) | `Field`, `Input`, `Textarea`, `NativeSelect`, `PhoneBackButton` and the full-screen pattern of the phone event form |
 | `list-block26` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/list#list-26 | Approved 27 Nov | Subtasks: checklist with an add field, drag handles to reorder, remove, completed items | `list-block27` (collapsible subtasks with done count and progress), `kanban-board6` (checklist groups) | `Checkbox`, `@dnd-kit/sortable` (already approved) |
 | `date-picker-example1` (tier to reconcile: provenance says premium, catalog map says free) | https://shadcnuikit.com/examples/date-picker/use-cases | Approved 3 Dec | Due date picker with Today, Tomorrow, Next week presets | `date-picker1` | `Calendar`, `Popover` |
-| `dashboard-modal3` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/modal-dialogs#modal-dialogs-3 | **New** | Assignees and watchers picker: searchable member list with check marks and the chosen people as an avatar group (full screen on phones) | `combobox3` (free, multi-select with badges), `dashboard-modal17` (member list with roles) | `Command`, `Popover`, `UserAvatar` |
+| `dashboard-modal3` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/modal-dialogs#modal-dialogs-3 | **Approved 4 Dec** | Assignees and watchers picker: searchable member list with check marks and the chosen people as an avatar group (full screen on phones) | `combobox3` (free, multi-select with badges), `dashboard-modal17` (member list with roles) | `Command`, `Popover`, `UserAvatar` |
 
 Repeat (None, Daily, Weekly, Monthly) has no kit item: it uses the existing `NativeSelect` (alternative: `select2`, free).
 
@@ -58,12 +58,12 @@ Repeat (None, Daily, Weekly, Monthly) has no kit item: it uses the existing `Nat
 
 | Kit item | Preview | Status | Used for in Harvest | Alternatives | Harvest component reused |
 | --- | --- | --- | --- | --- | --- |
-| `combobox4` (free) | https://shadcnuikit.com/components/combobox (item 4) | **New** | "Role" tab of Assigned to: grouped options, "Ministry roles" (Admins, Members) and "Volunteer teams" | `select8` (free, grouped select), `combobox3` (free) | **`SearchableSelect`** (from approved `select14`), extended with option groups |
+| `combobox4` (free) | https://shadcnuikit.com/components/combobox (item 4) | **Approved 4 Dec** | "Role" tab of Assigned to: grouped options, "Ministry roles" (Admins, Members) and "Volunteer teams" | `select8` (free, grouped select), `combobox3` (free) | **`SearchableSelect`** (from approved `select14`), extended with option groups |
 | `list-block16` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/list#list-16 | Approved 3 Dec | Small "who is in this role" preview under the chosen role (names only) | `dashboard-modal17` | `Item` rows as in Home "Recently opened" |
 
-## Summary for approval
+## Summary
 
-- **New items to approve (5):** `avatar20` (free), `combobox4` (free), `dashboard-modal3` (premium), `dashboard-modal18` (premium, layout reference), `form-layout18` (premium, layout reference).
+- **New items approved 4 Dec (5):** `avatar20` (free), `combobox4` (free), `dashboard-modal3` (premium), `dashboard-modal18` (premium, layout reference), `form-layout18` (premium, layout reference).
   Optional instead of an approved item: `list-block27` (premium) for subtasks if you prefer its progress bar to `list-block26`.
 - **Approved items reused (11):** `todo-app6`, `list-block28`, `list-block22`, `kanban-board3`, `tabs7`, `sheet6`, `indicator1`, `event-calendar4`, `list-block26`, `date-picker-example1`, `list-block16`.
 - **No new packages.** `form-layout18` (React Hook Form, zod 3) and `dashboard-modal18` (another form library) are layout references only; Harvest's own forms are used.
