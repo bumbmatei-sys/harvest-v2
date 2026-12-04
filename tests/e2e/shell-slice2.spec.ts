@@ -71,7 +71,9 @@ test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persi
   await expect(nav(page)).toHaveAccessibleName("Ministry navigation: Operations");
   await expect(nav(page).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("link", { name: "Ministries", exact: true })).toBeVisible();
-  await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toHaveCount(0);
+  // Home, Discover and Communities lead the desktop sidebar in every mode (founder, 4 Dec 2026); Public's own sections stay out of Operations.
+  await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toBeVisible();
+  await expect(nav(page).getByRole("button", { name: "Social media", exact: true })).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/desktop-1280-operations-light.png` });
 
   // Choosing a mode swaps the sidebar and announces it; the page and URL stay.
@@ -150,8 +152,8 @@ test("mode switcher keyboard: arrows, Home/End and Ctrl/Cmd+Alt shortcuts", asyn
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Control+Alt+Digit2");
   await expect(tab(page, "Public")).toHaveAttribute("aria-selected", "true");
-  // Discover (owners and admins, open in tests) is the first Public entry.
-  await expect(nav(page).getByRole("link", { name: "Discover", exact: true })).toBeFocused();
+  // The mode's own first row: Social media, Public's first section (Home, Discover and Communities above it are shared by every mode).
+  await expect(nav(page).getByRole("button", { name: "Social media", exact: true })).toBeFocused();
   await page.keyboard.press("Control+Alt+Digit3");
   await expect(tab(page, "Public")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Meta+Alt+Digit1");

@@ -16,7 +16,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(phone("owner").tabs.map((tab) => tab.id)).toEqual(["home", "people", "publish", "store"]);
   });
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
-    const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode }).groups.flatMap((group) => group.items.map((item) => item.id)));
+    const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode, keepTop: true }).groups.flatMap((group) => group.items.map((item) => item.id)));
     const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });

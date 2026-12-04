@@ -912,3 +912,13 @@ Layout from the founder's prototype (`src/harvest/people.js` `contactList()`, `c
 | Board | `kanban-board3` (approved 26 Nov; M4 row 29) | `src/components/board/kanban-board.tsx` (unchanged) | Already scrolls sideways with snap columns on phones. |
 
 Harvest-owned, no kit row: the record pages (`crm/people/[contactId]`, `crm/companies/[companyId]`, `crm/deals/[dealId]`) put their existing header in the centred phone profile and wrap their regions in `RecordPhoneTabs`; the phone header's title pill names the record kind (`data-phone-heading`: Person, Organization, Deal) while the record's own name stays the visible h1. Touch-target and type fixes from the Phase 0 audit (PR #415): 44px search fields on People, Organizations, Tasks and Fundraising, 44px New deal, Add stage, New pipeline, New field and the stage order arrows and menus, and 12px instead of 11px for the CRM privacy note, stage badges and record badges.
+
+### Calmer desktop sidebar (founder decisions, 4 Dec 2026)
+
+Founder decisions of 4 Dec 2026 (form): on the desktop (1024px and up) only the section headers carry icons, and each section's pages hang from a thin line with a small dot each, the open page's dot filled (Eden pattern, built from the shared sidebar's `SidebarMenuSub`; no new kit item). A Create button at the top of the sidebar opens the same create menu as the phone's + button, with the same role filtering. Home, Discover and Communities come next, in every mode, then the work sections. Phones keep the phone menu unchanged. The premium kit block `dashboard-shell8` (preview https://shadcnuikit.com/blocks/dashboard-ui/dashboard-shell#dashboard-shell-8) was approved again on 2026-12-04 for the quick-create button pattern only.
+
+| Kit item | Harvest file | Identical lines | Kit lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| `dashboard-shell8` (components/nav-main.tsx) | `src/components/app-shell.tsx` (`SidebarCreate`) | 12 of 24 (50%) | 61 | The group, menu and item around the primary `SidebarMenuButton` with its tooltip, fill classes and `CirclePlusIcon`. Changed: the label is Create; it opens the phone's create menu (`PhoneCreateMenu`, from the left beside the sidebar) with the phone's role filtering; hidden on phones and for viewers who can create nothing; the shared row height. The kit's Inbox button and link list are not used. |
+
+The icon rail keeps Create, the top rows and one icon per section (its name as a tooltip); a section's pages open in a flyout (the shared `DropdownMenu`). The single sidebar behind `HARVEST_SHELL_MODES=disabled` is unchanged.
