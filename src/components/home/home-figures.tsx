@@ -1,0 +1,29 @@
+/** Derived from Shadcn UI Kit item kpi-card1 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3). Kit code; local changes: docs/ui-sources.md. */
+import { type LucideIcon } from "lucide-react";
+
+import { Card } from "@/components/ui/card";
+
+export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon };
+
+/**
+ * The ministry's headline figures as the prototype's pair of cards (two columns, 10px apart): the kit's icon label, large value and the note under
+ * it. Only the figures this member may read are passed in; one figure takes the whole row.
+ */
+export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
+  return <div data-home-figures className="grid grid-cols-2 gap-2.5">
+    {figures.map((metric) => (
+      <Card key={metric.id} data-home-figure={metric.id} className="gap-0 rounded-2xl py-0 shadow-none only:col-span-2">
+        <div className="flex flex-col gap-1 px-[13px] pt-[13px] pb-2.5">
+          <div className="text-muted-foreground flex items-center gap-2 text-xs">
+            <metric.icon aria-hidden="true" className="size-3.5" />
+            {metric.label}
+          </div>
+          <span className="text-[26px] leading-tight font-semibold tracking-tight tabular-nums">
+            {metric.value}
+          </span>
+          <span className="text-accent-sage text-[11px]">{metric.note}</span>
+        </div>
+      </Card>
+    ))}
+  </div>;
+}
