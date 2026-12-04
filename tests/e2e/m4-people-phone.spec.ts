@@ -147,7 +147,18 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(main.locator('[data-record-region="history"]')).toBeVisible();
   await expect(main.locator('[data-record-region="profile"]')).toBeVisible();
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/m4-person-1440-${mode}.png` }); }
-  await page.goto(`${root}/crm/pipelines`);
-  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/m4-pipelines-1440-${mode}.png` }); }
+  // One desktop shot per changed page (light and dark), each without sideways scroll.
+  const desktop: [string, string, (() => Promise<unknown>)?][] = [
+    ["pipelines", "/crm/pipelines"], ["people", "/crm/people"], ["organizations", "/crm/companies"],
+    ["organization", "/crm/companies", () => main.getByRole("link", { name: "Hope Church" }).first().click().then(() => expect(main.getByRole("heading", { level: 1, name: "Hope Church" })).toBeVisible())],
+    ["deal", `/crm/deals/${deal}`], ["new-person", "/crm/people?create=person", () => expect(page.getByRole("dialog")).toBeVisible()],
+    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "New deal" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
+  ];
+  for (const [name, path, open] of desktop) {
+    await page.goto(`${root}${path}`);
+    if (open) await open();
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${name} desktop sideways scroll`).toBe(false);
+    for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/m4-${name}-1440-${mode}.png` }); }
+  }
   expect(errors).toEqual([]);
 });
