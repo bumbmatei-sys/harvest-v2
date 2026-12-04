@@ -70,9 +70,13 @@ it("unlinks every audit reference and breaks ID, timestamp, day/status and erasu
       or (a.metadata->>'status'=c.status and date_trunc('day',a.created_at,'UTC')=any(array[c.recorded_at,c.occurred_at,c.redacted_at]))
     ) where c.tenant_id=$1 and c.redacted_at is not null`, [tenant]);
   expect(joins.rows).toEqual([]);
-  // Physical transaction matches carry neither a contact target nor correlating metadata.
+  // Physical transaction matches carry neither a contact target nor correlating metadata. The one exception is the
+  // counts-only decrypt row that erasure must write before it opens the person's sealed details to scrub them (HC-DEC5):
+  // no target, exactly a purpose and a count, nothing that names the person.
   expect((await fixture.admin.query(`select a.id from contact_consents c join audit_logs a on a.xmin=c.xmin
-    where c.tenant_id=$1 and c.redacted_at is not null and (a.target_id is not null or a.metadata <> '{}'::jsonb)`, [tenant])).rows).toEqual([]);
+    where c.tenant_id=$1 and c.redacted_at is not null and (a.target_id is not null or a.metadata <> '{}'::jsonb)
+      and not (a.action = 'privacy.contact_decrypt' and a.target_id is null and a.metadata->>'purpose' = 'crm-erasure'
+        and a.metadata->>'count' ~ '^[0-9]+$' and (select count(*) from jsonb_object_keys(a.metadata)) = 2)`, [tenant])).rows).toEqual([]);
 });
 
 it("keeps audit UPDATE privileges and all other mutation paths closed", async () => {

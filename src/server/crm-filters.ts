@@ -1,3 +1,4 @@
+import { lookupHashes, searchHashes } from "./crm-contact-crypto";
 import { message } from "../i18n/messages";
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "../db/client";
@@ -97,7 +98,55 @@ function optionsCondition(expr: SQL, filter: Filter): SQL {
 const utcDate = (column: string) => sql.raw(`(${column} at time zone 'UTC')::date`);
 
 /** Compile one validated filter to a WHERE condition for the current row. */
-export function compileFilter(tenantId: string, objectType: ObjectType, filter: Filter, definitions: FieldDefinition[]): SQL {
+/**
+ * HC-DEC5: email and phone are stored as envelopes with fingerprints, so their filters match without plain text:
+ * "is" and "is not" by exact fingerprint (any capitals, any phone separators), "contains" by an email domain or the last
+ * four phone digits (or a whole value), empty and not empty by presence. Any other "contains" part makes the view invalid.
+ */
+export type IdentifierFilterHashes = Map<Filter, { lookup: string[]; part: string[]; whole: boolean }>;
+export async function identifierFilterHashes(tenantId: string, filters: Filter[]): Promise<IdentifierFilterHashes> {
+  const hashes: IdentifierFilterHashes = new Map();
+  for (const filter of filters) {
+    if ((filter.field !== "email" && filter.field !== "phone") || filter.op === "is_empty" || filter.op === "is_not_empty") continue;
+    const kind = filter.field, value = String(filter.value ?? "").trim();
+    if (!value) { hashes.set(filter, { lookup: [], part: [], whole: false }); continue; }
+    const domain = value.replace(/^@/, "").toLowerCase(), digits = value.replace(/[\s().-]/g, "");
+    const partInput = kind === "email" ? (/^[^@\s]+\.[^@\s]+$/.test(domain) && (value.startsWith("@") || !value.includes("@")) ? domain : null)
+      : (/^\d{4}$/.test(digits) ? digits : null);
+    hashes.set(filter, {
+      lookup: await lookupHashes(tenantId, kind, kind === "phone" && /^\d{7,15}$/.test(digits) ? `+${digits}` : value),
+      part: partInput ? await searchHashes(tenantId, kind, partInput) : [],
+      // A whole phone number is written with its country code (+...), so a bare run of digits is never mistaken for one.
+      whole: kind === "email" ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) : /^\+\d{7,15}$/.test(digits),
+    });
+  }
+  return hashes;
+}
+function identifierCondition(tenantId: string, kind: "email" | "phone", filter: Filter, hashes?: IdentifierFilterHashes): SQL {
+  const present = sql`exists (select 1 from contact_identifiers i where i.tenant_id = ${tenantId} and i.contact_id = contacts.id and i.kind = ${kind})`;
+  if (filter.op === "is_empty") return sql`not ${present}`;
+  if (filter.op === "is_not_empty") return present;
+  const found = hashes?.get(filter);
+  if (!found) throw invalidView();
+  const array = (values: string[]) => sql`${`{${values.join(",")}}`}::text[]`;
+  const matches = (column: "lookup_hash" | "search_hash", values: string[]) => values.length
+    ? sql`exists (select 1 from contact_identifiers i where i.tenant_id = ${tenantId} and i.contact_id = contacts.id and i.kind = ${kind} and i.${sql.raw(column)} = any(${array(values)}))`
+    : sql`false`;
+  switch (filter.op) {
+    case "is": return matches("lookup_hash", found.lookup);
+    case "is_not": return sql`not ${matches("lookup_hash", found.lookup)}`;
+    // A part that is neither a whole value, an email domain nor four phone digits cannot be matched without plain text:
+    // the view is reported as no longer valid instead of silently matching nobody (or everybody).
+    case "contains": case "not_contains": {
+      if (!found.part.length && !found.whole) throw invalidView();
+      const condition = sql`(${matches("lookup_hash", found.lookup)} or ${matches("search_hash", found.part)})`;
+      return filter.op === "contains" ? condition : sql`not ${condition}`;
+    }
+    default: throw invalidView();
+  }
+}
+
+export function compileFilter(tenantId: string, objectType: ObjectType, filter: Filter, definitions: FieldDefinition[], hashes?: IdentifierFilterHashes): SQL {
   if (filter.field.startsWith("cf:")) {
     const definition = definitions.find((field) => customFieldKey(field.key) === filter.field && !field.archivedAt);
     if (!definition) throw invalidView();
@@ -112,11 +161,10 @@ export function compileFilter(tenantId: string, objectType: ObjectType, filter: 
     }
   }
   if (objectType === "person") {
-    const identifier = (kind: string) => sql`(select i.value from contact_identifiers i where i.tenant_id = ${tenantId} and i.contact_id = contacts.id and i.kind = ${kind})`;
     switch (filter.field) {
       case "name": return textCondition(sql.raw("contacts.name"), filter);
-      case "email": return textCondition(identifier("email"), filter);
-      case "phone": return textCondition(identifier("phone"), filter);
+      case "email": return identifierCondition(tenantId, "email", filter, hashes);
+      case "phone": return identifierCondition(tenantId, "phone", filter, hashes);
       case "created": return scalarCondition(utcDate("contacts.created_at"), filter, "date");
       case "updated": return scalarCondition(utcDate("contacts.updated_at"), filter, "date");
       case "marketing": case "newsletter": case "followup_email": case "followup_sms": {

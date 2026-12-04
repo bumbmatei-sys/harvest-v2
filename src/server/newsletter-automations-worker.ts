@@ -9,6 +9,7 @@ import { newsletterOrigin } from "./newsletter-campaigns/access";
 import { FakeNewsletterProvider } from "./newsletter-campaigns/fake-provider";
 import { newsletterSuppressionKeys } from "./newsletter-campaigns/suppression-keys";
 import { newsletterWorkerEnabled } from "./newsletter-campaigns/worker";
+import { installWorkerOpened, releaseWorkerEmail } from "./crm-identifiers";
 
 type Job = { tenant: string; run: string; lease: string };
 type Authorized = { attempt: string; email: string; firstName: string; ministryName: string; subject: string; preheader: string | null; content: unknown; images: string[] };
@@ -32,11 +33,14 @@ export async function runNewsletterAutomations(pool: Pool, env: NodeJS.ProcessEn
   for (const job of jobs) {
     const nonce = randomBytes(32).toString("base64url");
     const unsubscribe = newsletterUnsubscribeLink(signNewsletterPreference(key, "list", nonce));
+    // The address is released (and its audit row committed) before the transaction that authorizes the send.
+    const address = await releaseWorkerEmail(pool, "newsletter_automation_address", [job.tenant, job.run, job.lease]);
     const client = await pool.connect();
     let payload: Authorized | null = null, destroy = false;
     try {
       await client.query("begin");
       await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
+      await installWorkerOpened(client, address);
       payload = (await client.query<{ payload: Authorized | null }>("select public.newsletter_automation_authorize($1,$2,$3,$4) as payload", [job.tenant, job.run, job.lease, nonce])).rows[0].payload;
       await client.query("commit");
     } catch (error) {

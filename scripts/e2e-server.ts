@@ -26,6 +26,8 @@ const formsKey=randomBytes(32).toString("hex");
 // Newsletter click-link specs sign a synthetic redirect token with the server's newsletter token key; the file never leaves this machine.
 const newsletterTokenKey = randomBytes(32).toString("hex");
 if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.newsletter-key`, newsletterTokenKey, { mode: 0o600 });
+const crmContactKey = randomBytes(32).toString("hex"), crmLookupKey = randomBytes(32).toString("hex");
+if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.crm-keys`, JSON.stringify({ CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey }), { mode: 0o600 });
 const bioKey=randomBytes(32).toString("hex");
 // Another port can be used when 3100 is busy: E2E_PORT here and in playwright.config.ts (the default stays 3100).
 const port = process.env.E2E_PORT ?? "3100";
@@ -45,6 +47,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   // Hosted newsletter sign-ups sign their confirmation links with this key; the message goes to the in-memory fake sink only.
   HARVEST_NEWSLETTER_TOKEN_KEY: newsletterTokenKey,
   HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
+  // CRM contact details are stored only sealed (HC-DEC5): random, test-only encryption and fingerprint keys for this run.
+  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey,
   HARVEST_E2E_MOCK_EMAIL: "1", NEXT_TELEMETRY_DISABLED: "1",
   // The dev server compiles routes on demand and holds them in memory for the whole run; give it room so a long shard is not killed or starved (ECONNRESET, "destination stream errored").
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),

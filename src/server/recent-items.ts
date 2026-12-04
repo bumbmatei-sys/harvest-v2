@@ -9,7 +9,7 @@ import { mayRead } from "./home-overview";
 import { withTenant } from "./tenancy";
 
 /**
- * "Recently opened" on the phone Home (Harvest Mobile M3b, 0186). The detail pages of documents, people, campaigns and communities record an
+ * "Recently opened" on the phone Home (Harvest Mobile M3b, 0188). The detail pages of documents, people, campaigns and communities record an
  * open for the signed-in member; Home lists the latest. Each item is recorded only when the member can read it, and checked again on every
  * read: rows the member can no longer read (access lost, module off, item deleted, archived or erased) are removed then. Rows also go with the
  * membership (foreign key) and with an erased contact (database trigger). Only the member's own rows are ever visible (row security).

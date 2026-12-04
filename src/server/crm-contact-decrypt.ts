@@ -11,7 +11,8 @@ import { identifierBinding, openIdentifierEnvelope, type CrmKeyEnvironment, type
 // commits (the audit row commits with it). Paths that send values out (email delivery, provider uploads) or run with no
 // signed-in person get their ciphertext from a database function that commits the audit row before release instead.
 export const crmDecryptPurposes = [
-  "crm-view", "crm-export", "crm-merge", "crm-erasure", "crm-assistant", "newsletter-preference", "subject-access",
+  "crm-view", "crm-export", "crm-merge", "crm-erasure", "crm-assistant", "crm-import", "newsletter-audience", "newsletter-preference",
+  "ads-hash", "subject-access",
 ] as const;
 export type CrmDecryptPurpose = typeof crmDecryptPurposes[number];
 export const CRM_DECRYPT_ACTION = "privacy.contact_decrypt";

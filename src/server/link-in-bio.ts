@@ -12,6 +12,7 @@ import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
+import { installSealedIdentifiers } from "./crm-identifiers";
 
 export function requireLinkInBioEnabled() { if (!linkInBioEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable")); }
 const uuid = z.uuid();
@@ -329,7 +330,11 @@ export async function submitBioMessage(db: Database, handle: string, raw: unknow
   if (!proof) return "invalid";
   if (input.website || proof.age < MINIMUM_FILL_TIME_MS) return "spam";
   const requestHash = createHmac("sha256", key).update(JSON.stringify(["bio-message", proof.receipt, input.name, input.email.toLowerCase(), input.message])).digest("hex");
-  const { rows: [row] } = await db.execute<{ result: MessageOutcome }>(sql`
-    select public.bio_submit_message(${handle}, ${proof.receipt}::uuid, ${proof.expiresAt}::timestamptz, ${input.name}, ${input.email}, ${input.message}, ${requestHash}, ${visitor}) as result`);
-  return row.result;
+  // A new person's address is stored only as the envelope sealed here; matching runs on fingerprints.
+  return db.transaction(async tx => {
+    await installSealedIdentifiers(tx, { email: input.email });
+    const { rows: [row] } = await tx.execute<{ result: MessageOutcome }>(sql`
+      select public.bio_submit_message(${handle}, ${proof.receipt}::uuid, ${proof.expiresAt}::timestamptz, ${input.name}, ${input.email}, ${input.message}, ${requestHash}, ${visitor}) as result`);
+    return row.result;
+  });
 }

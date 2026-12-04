@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
-import { adsConversionDestinations, adsConversionSends, adsLeads, contactConsents, contactIdentifiers } from "../../db/schema";
+import { adsConversionDestinations, adsConversionSends, adsLeads, contactConsents } from "../../db/schema";
 import { conversionSendInput, isEeaUkChPhone } from "../../lib/ads/ads";
 import { mayContact } from "../consent-gate";
+import { readIdentifiers } from "../crm-identifiers";
 import { audit, failureCode, invalid, loadAccount, parse, providerAccess, stale, unavailable, withAds } from "./access";
 import { hashedIdentity } from "./crm-audiences";
 import type { ConversionEventBatch } from "./contract";
@@ -28,8 +29,10 @@ export async function sendConversionEvents(db: Database, user: string, workspace
     const skipped: Record<string, number> = {}; const events: ConversionEventBatch["events"] = []; const digests: string[] = [];
     const skip = (reason: string) => { skipped[reason] = (skipped[reason] ?? 0) + 1; };
     skipped.not_a_contact = input.leadIds.length - leads.length;
+    // Opened through the audited opener; only one-way hashes leave, after this transaction commits.
+    const opened = await readIdentifiers(tx, { tenantId: tenant, userId: user }, "ads-hash", leads.map(lead => lead.contactId!), ["email", "phone"]);
     for (const lead of leads) {
-      const ids = await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenant), eq(contactIdentifiers.contactId, lead.contactId!)));
+      const ids = opened.filter(i => i.contactId === lead.contactId).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       const email = ids.find(i => i.kind === "email")?.value ?? null, phone = ids.find(i => i.kind === "phone")?.value ?? null;
       if (!email && !phone) { skip("no_identifier"); continue; }
       const decision = await mayContact(tx, tenant, lead.contactId!, "marketing", email ? "email" : "sms");

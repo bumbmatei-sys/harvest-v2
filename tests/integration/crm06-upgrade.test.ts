@@ -6,6 +6,7 @@ import { getTask } from "../../src/server/crm-tasks";
 import { commitImport, createImport, previewImport, rollbackImport } from "../../src/server/crm-imports";
 import { exportRecords } from "../../src/server/crm-export";
 import { mergeContacts } from "../../src/server/crm-merge";
+import { sealQuarantinedIdentifiers } from "../../src/server/crm-identifier-maintenance";
 
 it("upgrades a post-campaigns database: people, tasks and notes survive, then import, export, merge and rollback work", async () => {
   const tenant = "13131313-1313-4313-8313-131313131313", person = "24242424-2424-4424-8424-242424242424", twin = "35353535-3535-4535-8535-353535353535", task = "46464646-4646-4646-8646-464646464646";
@@ -25,6 +26,8 @@ it("upgrades a post-campaigns database: people, tasks and notes survive, then im
   try {
     expect((await fixture.admin.query("select count(*)::int as count from drizzle.__drizzle_migrations")).rows[0].count).toBe(migrationCount);
     expect((await listContacts(fixture.db, "crm06-upgrade", tenant)).total).toBe(2);
+    // The CRM encryption migration (`*_crm_contact_encryption`) quarantines plain identifiers; the operator backfill seals them before the ministry uses the CRM.
+    expect(await sealQuarantinedIdentifiers(fixture.admin, "run")).toMatchObject({ sealed: 1, remaining: 0 });
     // Import against pre-existing data: the existing email is matched (skipped), the new row is created.
     const created = await createImport(fixture.db, "crm06-upgrade", tenant, { entity: "person", clientKey: randomUUID(), fileName: "upgrade.csv", csv: "Name,Email\nSomeone,EXISTING@example.test\nNew Person,new@example.test" });
     await previewImport(fixture.db, "crm06-upgrade", tenant, created.id, { version: created.version });

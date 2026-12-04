@@ -173,7 +173,7 @@ describe("filters, sorts and columns", () => {
     expect(await ids({ field: "cf:stage", op: "none_of", value: ["member"] })).toEqual([personA2]);
     expect(await ids({ field: "cf:interests", op: "any_of", value: ["youth", "prayer"] })).toEqual([personA]);
     expect(await ids({ field: "cf:mentor", op: "is", value: personA2 })).toEqual([personA]);
-    expect(await ids({ field: "cf:mentor", op: "is_not_empty", value: null }, { field: "email", op: "contains", value: "ruth" })).toEqual([personA]);
+    expect(await ids({ field: "cf:mentor", op: "is_not_empty", value: null }, { field: "email", op: "contains", value: "ruth@example.test" })).toEqual([personA]);
     expect(await ids({ field: "name", op: "is", value: "synthetic boaz" })).toEqual([personA2]);
     await patchRecordFields(fixture.db, "member-a", tenantA, "person", personA2, { version: (await getContact(fixture.db, "member-a", tenantA, personA2)).version, values: { gifts: 10 } });
     expect(await ids({ field: "cf:gifts", op: "gte", value: "10" })).toEqual([personA2]);

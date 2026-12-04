@@ -137,7 +137,9 @@ it("refuses an owner or superuser connection and a database holding a real-looki
 it("runs as the npm command against the test database and prints only counts", async () => {
   const run = (env: Record<string, string>) => promisify(execFile)("npx", ["tsx", "--import", "./scripts/server-only-node.mjs", "scripts/qa-preview-seed.ts"], {
     env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env } as unknown as NodeJS.ProcessEnv, timeout: 120_000 });
-  const { stdout } = await run({ HARVEST_ENV: "test", DATABASE_URL: f.appURL, HARVEST_CONNECT_TEST_KEY: "45".repeat(32) });
+  // CRM people are sealed (the CRM encryption migration): the command gets the same test-only CRM keys as this process.
+  const { stdout } = await run({ HARVEST_ENV: "test", DATABASE_URL: f.appURL, HARVEST_CONNECT_TEST_KEY: "45".repeat(32),
+    CRM_CONTACT_KEK_V1: process.env.CRM_CONTACT_KEK_V1!, CRM_LOOKUP_KEY_V1: process.env.CRM_LOOKUP_KEY_V1! });
   expect(JSON.parse(stdout)).toMatchObject({ ministries: 3, people: 12, contacts: 18, posts: 9, chatMessages: 12, campaigns: 2, social: "seeded", socialDrafts: 2 });
   expect(stdout).not.toContain("example.invalid");
   await expect(run({ HARVEST_ENV: "production", DATABASE_URL: f.appURL })).rejects.toMatchObject({ stderr: "QA_SEED_ENV_REFUSED\n" });

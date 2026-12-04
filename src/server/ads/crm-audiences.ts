@@ -2,11 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { adsAudiences, adsAudienceUploads, contactConsents, contactIdentifiers, contacts, crmSavedViews } from "../../db/schema";
+import { adsAudiences, adsAudienceUploads, contactConsents, contacts, crmSavedViews } from "../../db/schema";
 import { audienceUploadInput, customerAudienceInput, isEeaUkChPhone, normaliseEmail, normalisePhone, uuidKey } from "../../lib/ads/ads";
 import { viewState } from "../../lib/crm-fields";
 import { peopleQuery } from "../contacts";
 import { resolveState } from "../crm-filters";
+import { readIdentifiers } from "../crm-identifiers";
 import { mayContact } from "../consent-gate";
 import { AccessError } from "../permissions";
 import { audit, derivedKey, failureCode, invalid, loadAccount, parse, providerAccess, stale, unavailable, withAds, type AccountContext } from "./access";
@@ -36,7 +37,7 @@ async function audienceView(tx: Transaction, tenant: string, viewId: string): Pr
     ((filter.field === "email" || filter.field === "phone") && !["is_empty", "is_not_empty"].includes(filter.op)))) return undefined;
   try {
     // Saved display sort and columns do not change the audience membership.
-    return peopleQuery(tx, tenant, resolveState("person", { ...state, sort: "name" }, []), [], false).where;
+    return (await peopleQuery(tx, tenant, resolveState("person", { ...state, sort: "name" }, []), [], false)).where;
   } catch (error) {
     if (error instanceof AccessError && error.details?.reason === "invalid_view") return undefined;
     throw error;
@@ -63,8 +64,12 @@ function fakeAccess(ctx: AccountContext, deps: AdsDeps) {
   return { ...access, minimum };
 }
 
-/** Eligibility is decided against the live ledger. The contact lock serializes checks with consent and erasure writes during a sync. */
-export async function computeEligibility(tx: Transaction, tenant: string, view?: SQL, lockContacts = false): Promise<Eligibility> {
+/**
+ * Eligibility is decided against the live ledger. The contact lock serializes checks with consent and erasure writes during a sync.
+ * Addresses are opened through the audited opener (purpose ads-hash) and leave this function only as one-way hashes; the
+ * caller sends them to the provider after the transaction (and its audit row) has committed.
+ */
+export async function computeEligibility(tx: Transaction, tenant: string, user: string, view?: SQL, lockContacts = false): Promise<Eligibility> {
   const query = tx.select({ id: contacts.id }).from(contacts)
     .where(and(eq(contacts.tenantId, tenant), isNull(contacts.erasedAt), view))
     .orderBy(asc(contacts.id)).limit(MAX_PEOPLE + 1);
@@ -74,7 +79,8 @@ export async function computeEligibility(tx: Transaction, tenant: string, view?:
   const skip = (reason: string) => { excluded[reason] = (excluded[reason] ?? 0) + 1; };
   const ids = people.slice(0, MAX_PEOPLE).map(person => person.id);
   if (!ids.length) return { members, eligible: 0, excluded };
-  const identifiers = await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenant), inArray(contactIdentifiers.contactId, ids))).orderBy(asc(contactIdentifiers.id));
+  const identifiers = (await readIdentifiers(tx, { tenantId: tenant, userId: user }, "ads-hash", ids, ["email", "phone"]))
+    .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const byPerson = new Map<string, { email: string | null; phone: string | null }>();
   for (const identifier of identifiers) {
     const entry = byPerson.get(identifier.contactId) ?? { email: null, phone: null };
@@ -116,7 +122,7 @@ export async function previewAudienceUpload(db: Database, user: string, workspac
     const { minimum } = fakeAccess(await loadAccount(tx, tenant, input.adAccountId), deps);
     const view = await audienceView(tx, tenant, input.savedViewId);
     if (!view) throw unavailableAudience();
-    const { eligible, excluded } = await computeEligibility(tx, tenant, view);
+    const { eligible, excluded } = await computeEligibility(tx, tenant, user, view);
     if (eligible < minimum) throw unavailableAudience();
     return { eligible, excluded };
   });
@@ -130,7 +136,7 @@ export async function createCustomerAudience(db: Database, user: string, workspa
     const access = fakeAccess(ctx, deps);
     const view = await audienceView(tx, tenant, input.savedViewId);
     if (!view) throw unavailableAudience();
-    const { eligible } = await computeEligibility(tx, tenant, view);
+    const { eligible } = await computeEligibility(tx, tenant, user, view);
     if (eligible < access.minimum) throw unavailableAudience();
     let remote;
     try {
@@ -187,7 +193,7 @@ export async function uploadCrmAudience(db: Database, user: string, workspace: s
     }
 
     const view = audience.crmSavedViewId ? await audienceView(tx, tenant, audience.crmSavedViewId) : undefined;
-    const { members, eligible, excluded } = view ? await computeEligibility(tx, tenant, view, true) : { members: [], eligible: 0, excluded: {} };
+    const { members, eligible, excluded } = view ? await computeEligibility(tx, tenant, user, view, true) : { members: [], eligible: 0, excluded: {} };
     const attemptId = randomUUID();
     const values = { eligible, excluded, status: "pending", attemptId, sent: 0, errorCode: null, updatedAt: sql`clock_timestamp()` };
     const [row] = prior

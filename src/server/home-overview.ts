@@ -44,7 +44,7 @@ export function overviewBlocks(may: (permission: Permission) => boolean, on: Ove
   };
 }
 
-/** `picture`: the community picture's image address (0186), or null (initials). */
+/** `picture`: the community picture's image address (0188), or null (initials). */
 export type OverviewCommunity = { id: string; name: string; picture: string | null };
 /**
  * A weekly trend for a figure card, oldest week first (weeks start on Monday in the ministry's time zone). A week before the ministry existed is

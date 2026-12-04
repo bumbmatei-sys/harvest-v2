@@ -1284,10 +1284,17 @@
       "breakpoints": true
     },
     {
-      "idx": 186,
+      "idx": 187,
       "version": "7",
-      "when": 1796367860184,
-      "tag": "0186_home_recent_items",
+      "when": 1796368104747,
+      "tag": "0187_crm_contact_encryption",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796370585547,
+      "tag": "0188_home_recent_items",
       "breakpoints": true
     }
   ]

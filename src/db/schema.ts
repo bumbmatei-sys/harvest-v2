@@ -136,7 +136,7 @@ export const auditLogs = pgTable("audit_logs", {
 }, (t) => [index("audit_logs_tenant_created_idx").on(t.tenantId, t.createdAt), foreignKey({ columns: [t.tenantId], foreignColumns: [workspaces.tenantId] }),
   index("retention_audit_expiry").on(t.createdAt, t.id),
   index("community_chat_mutations_idx").on(t.actorId,t.action,t.createdAt),
-  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome')`)]);
+  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt')`)]);
 export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -455,15 +455,25 @@ export const crmContactRestrictions = pgTable("crm_contact_restrictions", {
   restrictedAt: timestamp("restricted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.contactId] }),
   foreignKey({ name: "crm_contact_restrictions_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade")]);
+// HC-DEC5: values are application-sealed envelopes (crm-contact-crypto.ts); duplicate checks and search use keyed
+// fingerprints. The id is chosen by the application before sealing because the envelope binds it.
 export const contactIdentifiers = pgTable("contact_identifiers", {
-  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id").notNull(),
-  kind: text("kind").$type<"email" | "phone" | "social">().notNull(), value: text("value").notNull(), normalizedValue: text("normalized_value").notNull(),
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), contactId: uuid("contact_id").notNull(),
+  kind: text("kind").$type<"email" | "phone" | "social">().notNull(),
+  valueEnvelope: jsonb("value_envelope").notNull(), lookupHash: text("lookup_hash").notNull(), searchHash: text("search_hash"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
-  uniqueIndex("identifiers_tenant_kind_value_idx").on(t.tenantId, t.kind, t.normalizedValue),
+  uniqueIndex("identifiers_tenant_kind_lookup_idx").on(t.tenantId, t.kind, t.lookupHash),
+  index("identifiers_tenant_kind_search_idx").on(t.tenantId, t.kind, t.searchHash).where(sql`${t.searchHash} is not null`),
   uniqueIndex("identifiers_tenant_contact_kind_idx").on(t.tenantId, t.contactId, t.kind),
   check("identifier_kind", sql`${t.kind} in ('email', 'phone', 'social')`),
-  check("identifier_value_length", sql`length(${t.value}) between 1 and 254 and length(${t.normalizedValue}) between 1 and 254`)]);
+  check("identifier_envelope", sql`jsonb_typeof(${t.valueEnvelope}) = 'object' and ${t.valueEnvelope}->>'purpose' = 'crm-identifier' and ${t.valueEnvelope}->>'version' = '1' and ${t.valueEnvelope}->>'binding' = 'crm-identifier:' || ${t.id}::text || ':' || ${t.kind} and octet_length(${t.valueEnvelope}::text) <= 4000`),
+  check("identifier_fingerprints", sql`${t.lookupHash} ~ '^v[1-9]:[a-f0-9]{64}$' and (${t.searchHash} is null or ${t.searchHash} ~ '^v[1-9]:[a-f0-9]{64}$') and (${t.kind} <> 'social' or ${t.searchHash} is null)`)]);
+export const contactIdentifiersUnsealed = pgTable("contact_identifiers_unsealed", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), contactId: uuid("contact_id").notNull(),
+  kind: text("kind").notNull(), value: text("value").notNull(),
+  movedAt: timestamp("moved_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }), index("contact_identifiers_unsealed_contact_idx").on(t.tenantId, t.contactId)]);
 export const contactConsents = pgTable("contact_consents", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), contactId: uuid("contact_id"),
   recordedBy: text("recorded_by").references(() => users.id),
@@ -1702,7 +1712,7 @@ export const communities = pgTable("communities", {
   chatEnabled: boolean("chat_enabled").notNull().default(true),
   dmPolicy: text("dm_policy").notNull().default("channels_only"),
   discoverOptIn: boolean("discover_opt_in").notNull().default(false),
-  // 0186: the optional square picture (Home tiles, community lists); initials stand in when it is null. A ready file of this community only.
+  // 0188: the optional square picture (Home tiles, community lists); initials stand in when it is null. A ready file of this community only.
   pictureFileId: uuid("picture_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
   // Set the first time the community is published and never cleared (0128): once set, the address (slug) is locked for good.
   firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
@@ -1889,7 +1899,7 @@ export const communityFiles = pgTable("community_files", {
   check("community_file_key_scope", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/communities/' || ${t.communityId}::text || '/files/' || ${t.id}::text`),
   check("community_file_name", sql`length(${t.name}) between 1 and 200`)]);
 
-// 0186: uploads for a community's picture (the event cover's scanned-upload steps: pending, uploaded, quarantined, ready). Staff of the ministry only;
+// 0188: uploads for a community's picture (the event cover's scanned-upload steps: pending, uploaded, quarantined, ready). Staff of the ministry only;
 // a replaced picture is retired, not deleted (storage clean-up is not part of this table, as for event and give-page covers).
 export const communityPictureFiles = pgTable("community_picture_files", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2867,7 +2877,10 @@ export const newsletterPreferenceTokens = pgTable("newsletter_preference_tokens"
   scope: text("scope", { enum: ["list", "all"] }).notNull(),
   emailProof: text("email_proof").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  // HC-DEC5: the suppression fingerprint of the address the link was issued for, so unsubscribe needs no plain address.
+  suppressionHash: text("suppression_hash"), suppressionKeyVersion: text("suppression_key_version"),
 }, (t) => [
+  check("newsletter_preference_token_suppression", sql`(${t.suppressionHash} is null) = (${t.suppressionKeyVersion} is null) and (${t.suppressionHash} is null or ${t.suppressionHash} ~ '^[0-9a-f]{64}$')`),
   foreignKey({ columns: [t.tenantId, t.subscriberId], foreignColumns: [newsletterSubscribers.tenantId, newsletterSubscribers.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.listId, t.subscriberId], foreignColumns: [newsletterSubscriptions.tenantId, newsletterSubscriptions.listId, newsletterSubscriptions.subscriberId] }).onDelete("cascade"),
   index("newsletter_preference_tokens_expiry").on(t.expiresAt),
@@ -5113,7 +5126,7 @@ export const retentionContactReviews = pgTable("retention_contact_reviews", {
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);
 
-// 0186: "Recently opened" on the phone Home. One row per person, ministry and item; opening it again moves it up. The service keeps the latest 20 and
+// 0188: "Recently opened" on the phone Home. One row per person, ministry and item; opening it again moves it up. The service keeps the latest 20 and
 // shows only items the person can still read. Rows go with the membership (losing access, account deletion) and with an erased contact (trigger).
 export const recentItemKinds = ["doc", "contact", "campaign", "community"] as const;
 export const recentItems = pgTable("recent_items", {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
@@ -22,7 +23,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (restrictedRoleCreated) {
     await fixture.admin.query("do $$ begin execute format('alter function public.erase_contact(uuid,uuid) owner to %I', current_user); end $$");
-    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
+    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
       await fixture.admin.query(`drop policy if exists test_restricted_erasure on ${table}`);
     }
     await fixture.admin.query("drop owned by harvest_test_eraser");
@@ -78,7 +79,9 @@ describe("controlled contact erasure", () => {
     await expect(getContact(fixture.db, "eraser-a", tenantA, a.id)).rejects.toMatchObject({ status: 404 });
     await expect(updateContact(fixture.db, "eraser-a", tenantA, a.id, input)).rejects.toMatchObject({ status: 404 });
     await expect(recordConsent(fixture.db, "eraser-a", tenantA, a.id, proof)).rejects.toMatchObject({ status: 404 });
-    await expect(withTenant(fixture.db, "eraser-a", tenantA, "contacts:write", (tx) => tx.execute(sql`insert into contact_identifiers (tenant_id, contact_id, kind, value, normalized_value) values (${tenantA}, ${a.id}, 'email', 'new@example.test', 'new@example.test')`))).rejects.toThrow();
+    const blockedId = randomUUID();
+    await expect(withTenant(fixture.db, "eraser-a", tenantA, "contacts:write", (tx) => tx.execute(sql`insert into contact_identifiers (tenant_id, id, contact_id, kind, value_envelope, lookup_hash) values (${tenantA}, ${blockedId}, ${a.id}, 'email',
+      ${JSON.stringify({ version: 1, purpose: "crm-identifier", binding: `crm-identifier:${blockedId}:email` })}::jsonb, ${`v1:${"0".repeat(64)}`})`))).rejects.toThrow();
     await expect(fixture.admin.query("update contacts set name='Restored' where tenant_id=$1 and id=$2", [tenantA, contact.id])).rejects.toThrow("cannot be changed");
     expect(await getContact(fixture.db, "eraser-b", tenantB, b.id)).toEqual({ ...untouched, consents: [otherProof], effectiveConsents: [otherProof] });
   });
@@ -174,8 +177,9 @@ describe("controlled contact erasure", () => {
     await fixture.admin.query("create trigger test_erasure_audit_failure before insert on audit_logs for each row execute function test_erasure_audit_failure()");
     try { await expect(eraseContact(fixture.db, "eraser-a", tenantA, a.id)).rejects.toThrow(); }
     finally { await fixture.admin.query("drop trigger test_erasure_audit_failure on audit_logs"); }
-    expect(await getContact(fixture.db, "eraser-a", tenantA, a.id)).toEqual(before);
+    // Audit first: opening the person again below writes its own counts-only decrypt row (the CRM encryption migration).
     expect((await fixture.admin.query("select * from audit_logs where tenant_id=$1 order by id", [tenantA])).rows).toEqual(beforeAudit);
+    expect(await getContact(fixture.db, "eraser-a", tenantA, a.id)).toEqual(before);
   });
 
   it("supports a non-superuser definer with FORCE RLS and tenant checks active", async () => {
@@ -212,7 +216,11 @@ describe("controlled contact erasure", () => {
     await fixture.admin.query("grant execute on function public.access_role(uuid,text,text,text) to harvest_test_eraser");
     await fixture.admin.query("grant select on public.workspace_member_access to harvest_test_eraser");
     await fixture.admin.query("grant execute on function public.connect_scrub_response(uuid,uuid) to harvest_test_eraser");
-    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
+    // The CRM encryption migration (`*_crm_contact_encryption`): erasure opens the sealed identifiers to scrub import rows and records a counts-only audit row.
+    await fixture.admin.query("grant execute on function public.crm_opened_identifiers(uuid,uuid,text) to harvest_test_eraser");
+    await fixture.admin.query("grant execute on function public.crm_unsealed_identifiers(uuid,uuid), public.crm_identifier_normalize(text,text) to harvest_test_eraser");
+    await fixture.admin.query("grant select,delete on contact_identifiers_unsealed to harvest_test_eraser");
+    for (const table of ["contacts", "contact_consents", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "crm_field_values", "crm_saved_views", "opportunities", "crm_pipeline_stages", "crm_tasks", "crm_notes", "outbox_events", "jobs", "crm_import_rows", "crm_associations", "workspace_members", "audit_logs", "campaign_responses", "campaign_response_consents", "campaign_response_contact_methods"]) {
       await fixture.admin.query(`create policy test_restricted_erasure on ${table} to harvest_test_eraser using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
     }
     await fixture.admin.query("alter function public.erase_contact(uuid,uuid) owner to harvest_test_eraser");

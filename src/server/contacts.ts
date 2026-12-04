@@ -7,7 +7,9 @@ import { auditLogs, companies, contactCompanyLinks, contactConsents, contactIden
 import { contactInput, consentInput, uuidInput, type ContactInput, type ConsentInput } from "../lib/contact-input";
 import { CRM_PAGE_SIZE, DUPLICATE_MIN_LENGTH, contactPatch, linkInput, linkPatch, newContactInput, type ContactPatch, type LinkInput, type LinkPatch, type NewContactInput } from "../lib/crm-input";
 import { paramsToState } from "../lib/crm-fields";
-import { compileFilter, compileSourceRules, invalidView, isSourceLock, likePattern, loadDefinitions, marketingEmailState, relatedFilterNames, resolveSourceReferences, resolveState, sortOrder } from "./crm-filters";
+import { compileFilter, compileSourceRules, identifierFilterHashes, invalidView, isSourceLock, likePattern, loadDefinitions, marketingEmailState, relatedFilterNames, resolveSourceReferences, resolveState, sortOrder } from "./crm-filters";
+import { identifierSearch, insertIdentifiers as insertSealedIdentifiers, installOpenedIdentifiers, readIdentifiers, type OpenIdentifier } from "./crm-identifiers";
+import { lookupHashes } from "./crm-contact-crypto";
 import { loadRecordValues } from "./crm-fields";
 import { recordActivity } from "./activity";
 import { AccessError, can } from "./permissions";
@@ -27,7 +29,7 @@ type ListParams = import("../lib/crm-fields").RawParams;
 /** One People list row as the page renders it. */
 export type ListRow = typeof contacts.$inferSelect & {
   marketingEmail: "granted" | "withdrawn" | "none";
-  identifiers: (typeof contactIdentifiers.$inferSelect)[];
+  identifiers: OpenIdentifier[];
   companies: { contactId: string; companyId: string; name: string; isPrimary: boolean; title: string | null }[];
   custom: Record<string, import("../lib/crm-fields").FieldValue>;
   sourceKinds?: (typeof contactSourceEvents.$inferSelect.kind)[];
@@ -58,13 +60,13 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
       if (locked) return { rows: [] as ListRow[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
-    const { where: baseWhere, order } = peopleQuery(tx, tenantId, state, definitions, sourceAccess);
+    const { where: baseWhere, order } = await peopleQuery(tx, tenantId, state, definitions, sourceAccess);
     const lens = await extension.where?.(tx, tenantId), where = lens ? and(baseWhere, lens) : baseWhere;
     const extraColumns = extension.columns?.(tenantId) ?? {}, extraKeys = Object.keys(extraColumns);
     const [{ total }] = await tx.select({ total: count() }).from(contacts).where(where);
     const rows = await tx.select({ ...getTableColumns(contacts), marketingEmail: marketing, ...extraColumns }).from(contacts).where(where).orderBy(...order).limit(CRM_PAGE_SIZE).offset((page - 1) * CRM_PAGE_SIZE);
     const ids = rows.map((row) => row.id);
-    const identifiers = ids.length ? await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.contactId, ids))) : [];
+    const identifiers = await readIdentifiers(tx, { tenantId, userId }, "crm-view", ids);
     const links = ids.length ? await tx.select({ contactId: contactCompanyLinks.contactId, companyId: companies.id, name: companies.name, isPrimary: contactCompanyLinks.isPrimary, title: contactCompanyLinks.title })
       .from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
       .where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids)))
@@ -93,7 +95,7 @@ export function searchContactsByName(db: Database, userId: string, workspace: st
   return withTenant(db, userId, uuidInput.parse(workspace), "contacts:read", async (tx, tenantId, _role, access) => {
     const definitions = await loadDefinitions(tx, tenantId, "person");
     const state = resolveState("person", parsed.state, definitions);
-    const { where, order } = peopleQuery(tx, tenantId, state, definitions, can(access, "contacts:sources_read"), true);
+    const { where, order } = await peopleQuery(tx, tenantId, state, definitions, can(access, "contacts:sources_read"), true);
     const rows = await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(where).orderBy(...order).limit(cap + 1);
     const page = rows.slice(0, cap), ids = page.map((row) => row.id);
     const primaries = ids.length ? await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks)
@@ -109,14 +111,16 @@ export function searchContactsByName(db: Database, userId: string, workspace: st
  * The People list predicate and order. The CSV export (CRM-06) calls this same function, so
  * a list and its export always select the same people (v1 lesson: filters and exports agree).
  */
-export function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean, searchByNameOnly = false) {
+export async function peopleQuery(tx: Transaction, tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, sourceAccess: boolean, searchByNameOnly = false) {
   const pattern = likePattern(state.q);
+  // HC-DEC5: contact details are found by fingerprint only (whole value, email domain or last four phone digits).
+  const hashes = await identifierFilterHashes(tenantId, state.filters);
   const where = and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt),
     state.q ? or(ilike(contacts.name, pattern),
-      searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, contacts.id), ilike(contactIdentifiers.value, pattern)))),
+      searchByNameOnly ? undefined : await identifierSearch(tenantId, sql.raw("contacts.id"), state.q),
       searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
         .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.contactId, contacts.id), ilike(companies.name, pattern))))) : undefined,
-    ...state.filters.map((filter) => compileFilter(tenantId, "person", filter, definitions)),
+    ...state.filters.map((filter) => compileFilter(tenantId, "person", filter, definitions, hashes)),
     compileSourceRules(tenantId, state.sources, sourceAccess));
   const order = sortOrder("person", state.sort, tenantId, definitions, { name: sql.raw("contacts.normalized_name"), created: sql.raw("contacts.created_at"), updated: sql.raw("contacts.updated_at") }, sql.raw("contacts.id"));
   return { where, order };
@@ -139,7 +143,7 @@ export function getContact(db: Database, userId: string, workspace: string, cont
   return withTenant(db, userId, uuidInput.parse(workspace), "contacts:read", async (tx, tenantId, _role, access) => {
     const id = uuidInput.parse(contact);
     const row = await loadLiveContact(tx, tenantId, id);
-    const identifiers = await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, id)));
+    const identifiers = await readIdentifiers(tx, { tenantId, userId }, "crm-view", [id]);
     const grants = alias(contactConsents, "later_grants");
     // Compare in PostgreSQL so strict ordering retains sub-millisecond precision.
     const events = await tx.select({
@@ -187,12 +191,8 @@ export function getContact(db: Database, userId: string, workspace: string, cont
   });
 }
 
-function identifierValues(tenantId: string, contactId: string, input: Partial<Record<Kind, string>>) {
-  return kinds.filter((kind) => input[kind]).map((kind) => ({ tenantId, contactId, kind, value: input[kind]!, normalizedValue: kind === "social" ? input[kind]!.replace(/^@/, "").toLowerCase() : input[kind]! }));
-}
 async function insertIdentifiers(tx: Transaction, tenantId: string, contactId: string, input: Partial<Record<Kind, string>>) {
-  const values = identifierValues(tenantId, contactId, input);
-  if (values.length) await tx.insert(contactIdentifiers).values(values);
+  await insertSealedIdentifiers(tx, tenantId, contactId, Object.fromEntries(kinds.filter((kind) => input[kind]).map((kind) => [kind, input[kind]!])));
 }
 export function pgCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return;
@@ -253,11 +253,18 @@ export function patchContact(db: Database, userId: string, workspace: string, co
   return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
     const current = await loadLiveContact(tx, tenantId, id, "update");
     if (current.version !== version) throw stale();
-    const existing = await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, id)));
+    const existing = await tx.select({ kind: contactIdentifiers.kind, lookupHash: contactIdentifiers.lookupHash }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, id)));
     const changed: string[] = [];
     if (input.name !== undefined && input.name !== current.name) changed.push("name");
     if (input.notes !== undefined && input.notes !== current.notes) changed.push("notes");
-    const kindsChanged = kinds.filter((kind) => input[kind] !== undefined && input[kind] !== (existing.find((row) => row.kind === kind)?.value ?? ""));
+    // Compared by fingerprint, so an edit is recognised without opening the stored value.
+    const kindsChanged: Kind[] = [];
+    for (const kind of kinds) {
+      const next = input[kind];
+      if (next === undefined) continue;
+      const stored = existing.find((row) => row.kind === kind);
+      if (!next ? Boolean(stored) : !stored || !(await lookupHashes(tenantId, kind, next)).includes(stored.lookupHash)) kindsChanged.push(kind);
+    }
     changed.push(...kindsChanged);
     if (!changed.length) return current;
     if (kindsChanged.length) {
@@ -342,6 +349,8 @@ export function recordConsent(db: Database, userId: string, workspace: string, c
 export function eraseContact(db: Database, userId: string, workspace: string, contact: string) {
   const id = uuidInput.parse(contact);
   return withTenant(db, userId, uuidInput.parse(workspace), "contacts:erase", async (tx, tenantId) => {
+    // The erasure scrub matches the person's details in import rows and association text, so it gets them opened (audited).
+    await installOpenedIdentifiers(tx, { tenantId, userId }, "crm-erasure", [id]);
     const result = await tx.execute(sql`select public.erase_contact(${tenantId}::uuid, ${id}::uuid) as erased`);
     if (!result.rows[0]?.erased) throw contactMissing();
     return { erased: true };

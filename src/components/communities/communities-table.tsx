@@ -10,7 +10,7 @@ import { defineStatusTones } from "@/lib/status-tone";
 import { memberInitials } from "@/lib/community-members";
 
 const communityTone = defineStatusTones({ published: "success", draft: "neutral", archived: "pending" });
-/** `picture`: the community picture's image address (0186), or null for the initials. */
+/** `picture`: the community picture's image address (0188), or null for the initials. */
 export type CommunityListItem = { id: string; name: string; status: "draft" | "published" | "archived"; visibility: "listed" | "unlisted" | "hidden"; picture: string | null };
 
 /** The ministry's communities, as a table (cards on phones). Data and permissions come from the page. */

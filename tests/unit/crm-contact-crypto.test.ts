@@ -159,7 +159,11 @@ describe("audited opener", () => {
     expect(inserted).toEqual([]);
   });
   it("only the audited opener imports the raw opener", () => {
-    const offenders = sourceFiles("src").filter((file) => /\.tsx?$/.test(file) && file !== "src/server/crm-contact-crypto.ts" && file !== "src/server/crm-contact-decrypt.ts")
+    // Two audited exceptions: worker sends open ciphertext that a database function released after committing its own
+    // audit row (crm-identifiers.ts, releaseWorkerEmail), and the operator's seal and rotation command writes one audit
+    // row per batch (crm-identifier-maintenance.ts).
+    const allowed = ["src/server/crm-contact-crypto.ts", "src/server/crm-contact-decrypt.ts", "src/server/crm-identifiers.ts", "src/server/crm-identifier-maintenance.ts"];
+    const offenders = sourceFiles("src").filter((file) => /\.tsx?$/.test(file) && !allowed.includes(file))
       .filter((file) => /\bopenIdentifierEnvelope\b/.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
   });

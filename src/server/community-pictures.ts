@@ -14,7 +14,7 @@ import type { StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
 
 /**
- * A community's optional square picture (0186), shown on the phone Home tiles and the community lists; initials stand in without one. The
+ * A community's optional square picture (0188), shown on the phone Home tiles and the community lists; initials stand in without one. The
  * upload steps are the event cover's (signed slot, byte inspection, scan, then choose), so the shared cover picker drives them unchanged.
  * Owners and admins (communities:manage) upload and choose; every member who may read communities sees it.
  */

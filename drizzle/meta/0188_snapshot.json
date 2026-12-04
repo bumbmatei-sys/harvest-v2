@@ -1,6 +1,6 @@
 {
-  "id": "c9b61359-ef27-446a-b913-36fc0c9ea7cb",
-  "prevId": "0720aceb-d345-47c8-a681-3f669a055bba",
+  "id": "7d617df7-471f-4759-8ac2-d3a67362c670",
+  "prevId": "1bb4e723-0c6a-4a36-8155-a7ae460ecfff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4785,7 +4785,7 @@
       "checkConstraints": {
         "audit_system_actor": {
           "name": "audit_system_actor",
-          "value": "\"audit_logs\".\"actor_id\" is not null or \"audit_logs\".\"action\" in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome')"
+          "value": "\"audit_logs\".\"actor_id\" is not null or \"audit_logs\".\"action\" in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt')"
         }
       },
       "isRLSEnabled": false
@@ -22210,8 +22210,7 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+          "notNull": true
         },
         "contact_id": {
           "name": "contact_id",
@@ -22225,22 +22224,28 @@
           "primaryKey": false,
           "notNull": true
         },
-        "value": {
-          "name": "value",
+        "value_envelope": {
+          "name": "value_envelope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lookup_hash": {
+          "name": "lookup_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "normalized_value": {
-          "name": "normalized_value",
+        "search_hash": {
+          "name": "search_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         }
       },
       "indexes": {
-        "identifiers_tenant_kind_value_idx": {
-          "name": "identifiers_tenant_kind_value_idx",
+        "identifiers_tenant_kind_lookup_idx": {
+          "name": "identifiers_tenant_kind_lookup_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -22255,13 +22260,41 @@
               "nulls": "last"
             },
             {
-              "expression": "normalized_value",
+              "expression": "lookup_hash",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "identifiers_tenant_kind_search_idx": {
+          "name": "identifiers_tenant_kind_search_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "search_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"contact_identifiers\".\"search_hash\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22327,11 +22360,95 @@
           "name": "identifier_kind",
           "value": "\"contact_identifiers\".\"kind\" in ('email', 'phone', 'social')"
         },
-        "identifier_value_length": {
-          "name": "identifier_value_length",
-          "value": "length(\"contact_identifiers\".\"value\") between 1 and 254 and length(\"contact_identifiers\".\"normalized_value\") between 1 and 254"
+        "identifier_envelope": {
+          "name": "identifier_envelope",
+          "value": "jsonb_typeof(\"contact_identifiers\".\"value_envelope\") = 'object' and \"contact_identifiers\".\"value_envelope\"->>'purpose' = 'crm-identifier' and \"contact_identifiers\".\"value_envelope\"->>'version' = '1' and \"contact_identifiers\".\"value_envelope\"->>'binding' = 'crm-identifier:' || \"contact_identifiers\".\"id\"::text || ':' || \"contact_identifiers\".\"kind\" and octet_length(\"contact_identifiers\".\"value_envelope\"::text) <= 4000"
+        },
+        "identifier_fingerprints": {
+          "name": "identifier_fingerprints",
+          "value": "\"contact_identifiers\".\"lookup_hash\" ~ '^v[1-9]:[a-f0-9]{64}$' and (\"contact_identifiers\".\"search_hash\" is null or \"contact_identifiers\".\"search_hash\" ~ '^v[1-9]:[a-f0-9]{64}$') and (\"contact_identifiers\".\"kind\" <> 'social' or \"contact_identifiers\".\"search_hash\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.contact_identifiers_unsealed": {
+      "name": "contact_identifiers_unsealed",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moved_at": {
+          "name": "moved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "contact_identifiers_unsealed_contact_idx": {
+          "name": "contact_identifiers_unsealed_contact_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "contact_identifiers_unsealed_tenant_id_id_pk": {
+          "name": "contact_identifiers_unsealed_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.contact_source_events": {
@@ -38437,6 +38554,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "suppression_hash": {
+          "name": "suppression_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suppression_key_version": {
+          "name": "suppression_key_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -38494,6 +38623,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "newsletter_preference_token_suppression": {
+          "name": "newsletter_preference_token_suppression",
+          "value": "(\"newsletter_preference_tokens\".\"suppression_hash\" is null) = (\"newsletter_preference_tokens\".\"suppression_key_version\" is null) and (\"newsletter_preference_tokens\".\"suppression_hash\" is null or \"newsletter_preference_tokens\".\"suppression_hash\" ~ '^[0-9a-f]{64}$')"
+        },
         "newsletter_preference_token_scope": {
           "name": "newsletter_preference_token_scope",
           "value": "(\"newsletter_preference_tokens\".\"scope\" = 'list' and \"newsletter_preference_tokens\".\"list_id\" is not null) or (\"newsletter_preference_tokens\".\"scope\" = 'all' and \"newsletter_preference_tokens\".\"list_id\" is null)"

@@ -22,6 +22,7 @@ import { withTenant } from "../../src/server/tenancy";
 import { zonedSchedule } from "../../src/lib/newsletter-schedule";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { identifierRows } from "./crm-identifier-helpers";
 
 // NL-08: one ministry, end to end through the synthetic transport only. Sign-up form -> confirmation from the fake inbox -> campaign reviewed,
 // scheduled, rescheduled and delivered by the test worker to the fake provider -> one-click unsubscribe from that message -> the next campaign
@@ -102,7 +103,7 @@ async function confirmFromInbox(email: string) {
   expect(confirmed.status).toBe(202);
 }
 const subscription = async (email: string) => (await fixture.admin.query(`select s.state from newsletter_subscriptions s join newsletter_subscribers b on b.tenant_id=s.tenant_id and b.id=s.subscriber_id
-  join contact_identifiers i on i.tenant_id=b.tenant_id and i.contact_id=b.contact_id and i.kind='email' where i.normalized_value=$1 and s.list_id=$2`, [email, list])).rows[0]?.state;
+  where b.contact_id = any($1::uuid[]) and s.list_id=$2`, [(await identifierRows(fixture.admin, email)).map((row) => row.contact_id), list])).rows[0]?.state;
 const deliveries = async (campaign: string) => (await fixture.admin.query("select state, skip_reason, next_check_at from newsletter_deliveries where campaign_id=$1 order by id", [campaign])).rows;
 const draft = (name: string) => writeCampaign(fixture.db, people.owner, people.tenant, { name, subject: "Ministry news", preheader: "This week", content, senderId, replyToId, selection: { listIds: [list], segmentIds: [] } });
 const inSeconds = (seconds: number) => zonedSchedule(new Date(Date.now() + seconds * 1000).toISOString().slice(0, 16), "UTC")!;

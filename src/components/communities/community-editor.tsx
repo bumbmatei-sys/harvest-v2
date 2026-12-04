@@ -54,7 +54,7 @@ export type EditableCommunity = { id: string; slug: string; name: string; taglin
   forumPosting?: "everyone" | "hosts";
   /** Set the first time the community is published, never cleared: the address is then locked for good. */
   firstPublishedAt?: string | Date | null;
-  /** 0186: the optional square picture (a ready upload); it is chosen through its own route, not the Save bar. */
+  /** 0188: the optional square picture (a ready upload); it is chosen through its own route, not the Save bar. */
   pictureFileId?: string | null };
 export type CommunityMember = { userId: string; name: string; role: string; status: string };
 type Fields = Pick<EditableCommunity, "name" | "slug" | "tagline" | "visibility" | "allowOpen" | "allowApply" | "allowInvite" | "allowEntitlement" | "description" | "rulesList" | "joinQuestions" | "discoverOptIn" | "holdFirstPosts" | "bannedWords" | "welcomeMessage" | "introCategoryId" | "forumPosting">;

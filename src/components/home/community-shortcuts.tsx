@@ -9,7 +9,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
 /**
  * "Your communities" on the phone Home: one rounded-square avatar tile per community with its name under it, in the section accent cycle
  * (prototype `.hv-community-shortcut`: 56px tile, 18px corners, 11px label, 8px apart). Each tile opens the community. A community with a
- * picture (0186) shows it in the tile; the kit's fallback keeps the initials while it loads, or when there is none.
+ * picture (0188) shows it in the tile; the kit's fallback keeps the initials while it loads, or when there is none.
  */
 export function CommunityShortcuts({ tenantId, communities }: { tenantId: string; communities: readonly { id: string; name: string; picture: string | null }[] }) {
   return <ul data-home-communities className="-mx-1 flex gap-[18px] overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
