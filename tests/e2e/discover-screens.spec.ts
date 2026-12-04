@@ -1,9 +1,10 @@
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
-import { discoverAdmin, smallDiscoverTargets } from "./helpers/discover";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Discover screens: public /discover (search, filters, tiles, cards, quick look, report, load more), the owner's List in Discover card and My listings.
 // Runs against the disposable database with the unified Discover gate open (non-production). Reviewer decisions are made through the privileged connection (they are ops functions, never a web route).
@@ -41,7 +42,7 @@ async function audit(page: Page, name: string) {
 /** Visible buttons, links and fields of the main area reach 44px on a phone. */
 async function expectTouchTargets(page: Page, scope: string) {
   await page.setViewportSize({ width: 360, height: 740 });
-  const small = await smallDiscoverTargets(page, scope);
+  const small = await smallTouchTargets(page, { scope });
   expect(small, "targets under 44px").toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
 }

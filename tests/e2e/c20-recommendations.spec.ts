@@ -2,9 +2,10 @@ import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
-import { discoverAdmin, smallDiscoverTargets } from "./helpers/discover";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // C20: Discover "Recommended" and the QR page's recommended community (editor picker, guest card, normal join, count on the QR list). Synthetic data only.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -25,7 +26,7 @@ async function shot(page: Page, name: string, width: number, value: "light" | "d
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
   if (width < 1024) {
     // Shared with discover-screens: stretched card and phone-row title links count as the card or row.
-    const small = await smallDiscoverTargets(page, scope);
+    const small = await smallTouchTargets(page, { scope });
     expect(small, `${name} targets under 44px`).toEqual([]);
   }
   await page.screenshot({ path: `${folder}/${name}-${width}-${value}.png`, fullPage: true });
