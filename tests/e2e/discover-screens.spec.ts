@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
+import { expect as baseExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
@@ -52,6 +52,11 @@ async function person(browser: Browser) {
 }
 async function hydrated(page: Page) {
   await page.waitForFunction(() => { const control = document.querySelector("main button, main input, main select"); return !!control && Object.keys(control).some((key) => key.startsWith("__reactProps")); });
+}
+// The filter controls can hydrate before the streamed results and their handlers.
+async function hydratedLoadMore(button: Locator) {
+  await expect(button).toBeVisible();
+  await expect.poll(() => button.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
 }
 const lesson = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] };
 
@@ -223,8 +228,10 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await look.getByRole("button", { name: "Report" }).click();
   await expect(anon.getByRole("dialog").getByRole("link", { name: "Report", exact: false }).or(anon.getByRole("dialog").getByRole("link", { name: "Sign in to report" }))).toHaveAttribute("href", /\/sign-in\?next=%2Fdiscover/);
   await audit(anon, "public-report-signed-out");
-  await anon.keyboard.press("Escape");
-  await anon.getByRole("link", { name: "Grace Bible Study", exact: true }).click();
+  // Close the report itself after the viewport audit and wait for its modal layer to leave.
+  await anon.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(anon.locator('[data-slot="dialog-content"]')).toHaveCount(0);
+  await anon.getByRole("region", { name: "All", exact: true }).getByRole("link", { name: "Grace Bible Study", exact: true }).click();
   await expect(anon).toHaveURL(new RegExp(`/communities/grace-study-${suffix}$`));
 
   // Signed in: report, duplicate, and a rate-limit answer.
@@ -317,14 +324,21 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await hydrated(anon);
   await expect(anon.getByRole("heading", { level: 3 }).filter({ hasText: "Batch course" })).toHaveCount(24);
   await expect(anon.getByText("26 results")).toBeVisible();
-  await anon.getByRole("button", { name: "Load more" }).click();
+  const loadMore = anon.getByRole("button", { name: "Load more" });
+  await hydratedLoadMore(loadMore);
+  await loadMore.click();
   await expect(anon.getByRole("heading", { level: 3 }).filter({ hasText: "Batch course" })).toHaveCount(26);
   await expect(anon.getByRole("button", { name: "Load more" })).toHaveCount(0);
   // A failed page shows a retry, not a broken grid.
   await anon.goto("/discover?sort=newest&type=course");
   await hydrated(anon);
-  await anon.route("**/api/discover/listings*", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
-  await anon.getByRole("button", { name: "Load more" }).click();
+  const isNextPage = (url: URL) => url.pathname === "/api/discover/listings" && url.searchParams.has("cursor");
+  await anon.route(isNextPage, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await hydratedLoadMore(loadMore);
+  await Promise.all([
+    anon.waitForResponse((response) => isNextPage(new URL(response.url())) && response.status() === 500),
+    loadMore.click(),
+  ]);
   await expect(anon.getByRole("alert").filter({ hasText: "Could not load more results." })).toBeVisible();
   await audit(anon, "public-load-failed");
   await visitor.close();
