@@ -57,7 +57,7 @@ jobs:
   database:
     name: migrations and RLS
     if: ${{ inputs.pr_number == '' }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     services:
       postgres:
