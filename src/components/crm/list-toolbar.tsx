@@ -76,11 +76,11 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
       <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
       {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
       <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
-        {/* The label is the 44px tap area on phones; the field itself draws at 32px. */}
+        {/* The label is the 44px tap area on phones; the field itself draws at 32px (36px from lg). */}
         <label className="flex h-11 items-center lg:h-auto">
-        <InputGroup className="h-8 border-transparent bg-muted phone-list:h-11 phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
+        <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-11 phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>

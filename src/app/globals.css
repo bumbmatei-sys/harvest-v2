@@ -52,27 +52,29 @@
   --color-accent-rose: var(--accent-rose); --color-accent-rose-soft: var(--accent-rose-soft);
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: var(--ds-radius-card);
 }
-/* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"). Headings scale about 10% down from text-lg up; text-base stays 16px so
-   phone inputs (text-base below md) never trigger iOS zoom. Page titles and card padding follow the Harvest Mobile prototype on phones (22px, 14px). */
-:root { --page-title-size: 1.5rem; --card-pad: 18px; --card-gap: 18px; }
-@media (max-width: 1023.98px) { :root { --page-title-size: 1.375rem; --card-pad: 14px; --card-gap: 14px; } }
-@theme {
-  --text-lg: 1.0625rem; --text-xl: 1.125rem; --text-2xl: 1.375rem; --text-3xl: 1.6875rem; --text-4xl: 2rem; --text-5xl: 2.75rem;
+/* Density (founder, 3 Dec 2026: "make the fonts and cards just an idea smaller"; 4 Dec 2026: phones only). From lg (1024px, the phone shell's
+   breakpoint and useIsMobile) desktop keeps the pre-density sizes: Tailwind's type scale, 28px page titles, 24px card padding and gaps. Below lg headings
+   scale about 10% down from text-lg up (text-base stays 16px so phone inputs never trigger iOS zoom), and page titles and card padding follow the
+   Harvest Mobile prototype (22px, 14px). */
+:root { --page-title-size: 1.75rem; --card-pad: 24px; --card-gap: 24px; --card-header-gap: .5rem; }
+@media (max-width: 1023.98px) {
+  :root {
+    --page-title-size: 1.375rem; --card-pad: 14px; --card-gap: 14px; --card-header-gap: .375rem;
+    --text-lg: 1.0625rem; --text-xl: 1.125rem; --text-2xl: 1.375rem; --text-3xl: 1.6875rem; --text-4xl: 2rem; --text-5xl: 2.75rem;
+  }
 }
 @theme inline { --text-page-title: var(--page-title-size); --text-page-title--line-height: 1.25; }
 /* Compact density (founder, 3 Dec 2026: "Everything is too big", "Those filters are insanely big"). The AppShell content area is a
    [data-density="compact"] region, so every screen's standard buttons (sizes default, responsive, lg and the icon sizes; not link buttons, not h-auto
-   multi-line buttons) draw at 32px with text-xs. Below lg the button box stays 44px (the tap target) and only its visible fill shrinks: a ::before inset
-   by 6px carries the variant's background and border, like the shadcn sidebar's enlarged hit area. From lg the button itself is 32px. A container can opt
-   out with data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. Their size changes at lg, so
+   multi-line buttons) draw at 32px with text-xs below lg (phones only, founder 4 Dec 2026; from lg buttons keep their own sizes). The button box stays
+   44px (the tap target) and only its visible fill shrinks: a ::before inset by 6px carries the variant's background and border, like the shadcn sidebar's
+   enlarged hit area. A container can opt out with
+   data-density="comfortable". Radix triggers replace data-slot, so the rules key on Button's data-button marker. Their size changes at lg, so
    they transition colours only (Button's transition-all would animate the 32px to 44px change when a window crosses the breakpoint). */
-:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; transition-property: color, background-color, border-color, box-shadow, opacity; }
-:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
-@media (min-width: 1024px) {
-  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { height: 2rem; min-height: 0; padding-inline: .625rem; }
-  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2rem; padding: 0; }
-}
+:where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { transition-property: color, background-color, border-color, box-shadow, opacity; }
 @media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { font-size: var(--text-xs); gap: .375rem; }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) svg:not([class*="size-"]) { width: .875rem; height: .875rem; }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *) { height: 2.75rem; min-height: 0; min-width: 2.75rem; padding-inline: .625rem; position: relative; isolation: isolate; background: transparent; border-color: transparent; box-shadow: none; }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-size^="icon"], [data-phone-icon]) { width: 2.75rem; padding: 0; }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border: 1px solid transparent; border-radius: var(--radius-md); transition: background-color 150ms; }

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * Shell layout contract: content spans the full inset width with compact gutters
- * (20px from lg since 3 Dec 2026, 16px below), aligns with the breadcrumb and never scrolls sideways.
+ * (24px from lg, 16px below; the 3 Dec 2026 20px gutter is phones-only density, reverted on desktop 4 Dec 2026), aligns with the breadcrumb and never scrolls sideways.
  */
 export async function expectFullWidthShell(page: Page) {
   const metrics = await page.evaluate(() => {
@@ -24,7 +24,7 @@ export async function expectFullWidthShell(page: Page) {
       }).length,
     };
   });
-  const gutter = page.viewportSize()!.width >= 1024 ? 20 : 16;
+  const gutter = page.viewportSize()!.width >= 1024 ? 24 : 16;
   expect(metrics.maxWidth).toBe("none");
   expect(Math.abs(metrics.content - metrics.main)).toBeLessThanOrEqual(1);
   expect([metrics.padLeft, metrics.padRight]).toEqual([gutter, gutter]);
