@@ -6,8 +6,8 @@ Spec: `docs/superpowers/specs/2026-11-16-three-mode-shell-design.md` (section 6 
 
 `HARVEST_SHELL_MODES` (server, read in `src/server/shell-modes.ts`, passed to `AppShell` as the `modeSwitcher` prop by the ministry layout).
 
-- Production: off unless `HARVEST_SHELL_MODES=enabled`.
-- Development and tests: on. `HARVEST_SHELL_MODES=disabled` forces the old single sidebar anywhere; this is how flag-off parity is proved.
+- On in every environment, production included, since #412.
+- `HARVEST_SHELL_MODES=disabled` is the emergency off switch: it forces the old single sidebar anywhere; this is how flag-off parity is proved.
 - Off: `AppShell` renders the previous single sidebar, label and markup (no tablist, no live region, no extra DOM).
 
 ## What changed

@@ -7,7 +7,7 @@ Spec: `docs/superpowers/specs/2026-11-16-shell-editor-mode-design.md` (sections 
 `HARVEST_SHELL_MODES` (same flag as slice 2, read in `src/server/shell-modes.ts`, passed to `AppShell` as `modeSwitcher`).
 
 - Off: `AppShell` does not mount `EditorProvider`, so `useEditorHosted()` is false and the community editor renders exactly as before (in-page `Stepper` nav, `xl` 22rem preview column, no step bar, no sidebar block). Proved by the flag-off parity test and the unchanged `community-editor` spec run with `HARVEST_SHELL_MODES=disabled`.
-- On (development and tests; production only when `HARVEST_SHELL_MODES=enabled`): the editing sidebar, phone step bar and wider preview rules below apply.
+- On (every environment, production included, since #412; `HARVEST_SHELL_MODES=disabled` is the emergency off switch): the editing sidebar, phone step bar and wider preview rules below apply.
 
 ## What changed
 
