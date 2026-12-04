@@ -50,7 +50,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
         <Item variant="outline" className="relative flex-nowrap gap-3 rounded-2xl bg-card px-3 py-3 [a]:hover:bg-accent/50" data-discover-row="community">
           <ItemMedia>
             <Avatar aria-hidden="true" className="size-14 rounded-[13px]">
-              {item.coverUrl && <AvatarImage src={item.coverUrl} alt="" className="object-cover" />}
+              {item.coverUrl && <AvatarImage src={item.coverUrl} alt="" className="object-cover" data-community-picture="" />}
               <AvatarFallback className={cn("rounded-[13px] text-base font-semibold", tone.soft, tone.icon)}>{initials(item.name)}</AvatarFallback>
             </Avatar>
           </ItemMedia>
