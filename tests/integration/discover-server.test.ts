@@ -101,8 +101,9 @@ it("rejects with a reason and requires one", async () => {
   expect(await decide("community", id, a, { decision: "approve" })).toBe("approved");
   const items = (await search()).items;
   expect(items).toHaveLength(1);
-  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "currency", "free", "hostName", "id", "language", "name", "priceCents", "pricing", "slug", "summary", "type", "updatedAt"]);
-  expect(JSON.stringify(items)).not.toMatch(/tenant|member|email|owner/i);
+  expect(Object.keys(items[0]).sort()).toEqual(["admission", "audience", "category", "currency", "free", "hostName", "id", "language", "memberCount", "name", "priceCents", "pricing", "slug", "summary", "type", "updatedAt"]);
+  // The only member field is the count key (null below 5 active members, 0190); no member, tenant, email or owner data.
+  expect(JSON.stringify(items).replaceAll('"memberCount":null', "")).not.toMatch(/tenant|member|email|owner/i);
   expect(items[0]).toMatchObject({ type: "community", slug: "grace-study", hostName: "Grace Church", audience: "church", free: true, summary: "A place to grow" });
   expect((await q("select count(*)::int n from audit_logs where tenant_id=$1 and action in ('discover.review_reject','discover.review_approve')", [a])).rows[0].n).toBe(2);
 });

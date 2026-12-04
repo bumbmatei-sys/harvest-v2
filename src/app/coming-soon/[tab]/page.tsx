@@ -1,0 +1,33 @@
+import { notFound } from "next/navigation";
+import { Wheat } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { freeTabs, type FreeTabId } from "@/lib/navigation";
+import { communitiesEnabled } from "@/server/communities-mode";
+import { optionalSession } from "@/server/page-session";
+import { PublicFrame } from "@/components/connect/public-frame";
+import { EmptyState } from "@/components/empty-state";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+// Free app tabs that are not built yet (founder, 4 Dec 2026: all five tabs show). One shared screen for every such tab, inside the same phone menu.
+const soon = ["library", "bible", "events"] as const satisfies readonly FreeTabId[];
+
+export default async function ComingSoon({ params }: { params: Promise<{ tab: string }> }) {
+  const { tab } = await params;
+  if (!communitiesEnabled() || !(soon as readonly string[]).includes(tab)) notFound();
+  const id = tab as typeof soon[number], def = freeTabs.find((item) => item.id === id)!;
+  const t = await getTranslations("FreeApp"), shell = await getTranslations("ComponentsAppShell"), brand = (await getTranslations("Invitations"))("personalBrand");
+  const session = await optionalSession().catch(() => null);
+  const phone: FreePhoneProps = { tab: id, signedIn: session !== null, name: session?.user.name, returnTo: `/coming-soon/${id}` };
+  const header = <>
+    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
+    <FreePhoneHeader {...phone} />
+  </>;
+  return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <h1 className="sr-only">{shell(def.label)}</h1>
+    <div data-coming-soon={id}><EmptyState icon={def.icon} title={t("comingSoon")} description={t(`comingSoonBody.${id}`)} headingLevel={2} /></div>
+  </PublicFrame>;
+}

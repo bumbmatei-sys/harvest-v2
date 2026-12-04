@@ -1,4 +1,4 @@
-import { Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Download, Library, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -12,7 +12,10 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity"
   | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser"
-  | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity";
+  | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
+  // Free (personal) app phone menu (M2, prototype freeNavs).
+  | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
+  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -339,7 +342,7 @@ export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, labe
     .filter((group) => group.items.length > 0);
 }
 export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
-export type PhoneTab = { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
+export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
@@ -367,6 +370,66 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
   // The social Inbox keeps the dock on phones (founder's prototype: the page pills with Inbox active); its desktop sidebar takeover does not apply there.
   return { tabs, tab, section, create, dock: current !== undefined && (!current.exitTo || current.id === "inbox") && tab !== null };
+}
+
+/**
+ * Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype harvest-mobile store.js `freeNavs`): five bottom tabs, each with
+ * its top pills (sections) and dock pills (pages). The same M1 pieces draw it (tab bar, section pills, page pills, search sheet); only this
+ * definition differs. A page with `href: null` is not built yet: its tab opens the shared Coming soon screen and the search sheet leaves it out.
+ * Pages under /account need a signed-in person, so a visitor's link goes to sign-in first. A free account has nothing to create yet, so the menu
+ * has no + button (the prototype's personal create kinds, note, community post, prayer request and bookmark, have no create path in Harvest).
+ */
+export type FreeTabId = "home" | "discover" | "library" | "bible" | "events";
+export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; href: string | null };
+export type FreeSectionDef = { id: string; label: NavLabelKey; pages: readonly FreePageDef[] };
+export type FreeDiscoverPage = "all" | "community" | "course" | "product";
+export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
+  { id: "home", label: "phoneHome", icon: House, sections: [
+    { id: "overview", label: "overview", pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }, { id: "activity", label: "phoneActivity", icon: Activity, href: null }] },
+    { id: "communities", label: "communities", pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
+  ] },
+  // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
+  { id: "discover", label: "discover", icon: Compass, sections: [{ id: "browse", label: "discover", pages: [
+    { id: "all", label: "phoneAll", icon: LayoutDashboard, href: "/discover" }, { id: "community", label: "communities", icon: MessagesSquare, href: "/discover?type=community" },
+    { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
+  ] }] },
+  { id: "library", label: "phoneLibrary", icon: Library, sections: [{ id: "myLibrary", label: "phoneYourLibrary", pages: [
+    { id: "learning", label: "phoneLearning", icon: GraduationCap, href: null }, { id: "notes", label: "phoneNotes", icon: FileText, href: null },
+    { id: "resources", label: "phoneResources", icon: Package, href: null }, { id: "downloads", label: "phoneDownloads", icon: Download, href: null },
+  ] }] },
+  { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
+    { id: "read", label: "phoneRead", icon: BookOpen, href: null }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: null },
+  ] }] },
+  { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
+    { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: null }, { id: "past", label: "phonePast", icon: History, href: null },
+  ] }] },
+];
+export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);
+/** The shared screen of a tab that is not built yet. */
+export const freeComingSoonHref = (tab: FreeTabId) => `/coming-soon/${tab}`;
+const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}`;
+/**
+ * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
+ * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
+ */
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover }: { tab: FreeTabId; page?: string; signedIn: boolean;
+  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage } }): { nav: PhoneNavigation; search: PhoneTab[] } {
+  const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
+    const open = tab.id === current;
+    const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
+      const pages = sectionDef.pages.filter((page) => !builtOnly || page.href !== null);
+      const items = pages.map((page, pageIndex): NavItem => {
+        const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage] : page.href ?? freeComingSoonHref(tab.id);
+        const href = !signedIn && raw.startsWith("/account/") ? signInFirst(raw) : raw;
+        const active = open && (tab.id === "discover" && discover ? discover.active === page.id : currentPage ? currentPage === page.id : sectionIndex === 0 && pageIndex === 0);
+        return { id: page.id, label: page.label, icon: page.icon, href, active };
+      });
+      return { id: sectionDef.id, label: sectionDef.label, items, href: items[0]?.href ?? freeComingSoonHref(tab.id), active: items.some((item) => item.active) };
+    }).filter((section) => !builtOnly || section.items.length > 0);
+    return { id: tab.id, label: tab.label, icon: tab.icon, sections, href: sections[0]?.href ?? freeComingSoonHref(tab.id), active: open };
+  });
+  const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
+  return { nav: { tabs, tab, section: tab?.sections.find((item) => item.active) ?? null, create: [], dock: true }, search: build(true).filter((item) => item.sections.length > 0) };
 }
 
 /** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */

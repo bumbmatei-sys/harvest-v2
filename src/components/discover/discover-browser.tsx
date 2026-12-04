@@ -32,7 +32,8 @@ const peopleOnAll = 2;
 
 /**
  * The public Discover page (founder's Harvest Mobile prototype, personal `discover()`, 4 Dec 2026): one row with the search field, the round filter
- * button and the round Saved button; the active filters as one line with Clear; the type pills; then the results. On a phone the results are rows
+ * button and the round Saved button; the active filters as one line with Clear; the type pills (from 1024px; on a phone they are the free app
+ * dock's page pills, see free-phone-shell.tsx); then the results. On a phone the results are rows
  * ("Find your people", "Made for your growth"); from 1024px the card grid with the shelves. The page URL is the state (every change is a navigation
  * that the server answers), so a link, a reload and the back button all give the same results; "Load more" appends the next server page in place.
  */
@@ -84,7 +85,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
         <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
         <Button type="button" variant="link" className="h-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
       </div>}
-      <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full" items={([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
+      <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
         label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type }))} />
       {saveError && <Alert variant="destructive" role="alert"><AlertDescription>{t("phone.saveFailed")}</AlertDescription></Alert>}
     </div>

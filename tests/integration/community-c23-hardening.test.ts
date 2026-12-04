@@ -58,6 +58,8 @@ const scopedFlagDefiners: Record<string, string> = {
   discover_platform_resolve_report: "app.discover_platform", community_exit_record: "app.community_stats_write",
   // 0184: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
   community_harvest_hidden: "app.community_takedown",
+  // 0190: the Discover member count (5 or more active members) runs per result inside discover_search; it keys on the one community and restores its flag.
+  discover_member_count: "app.discover_member_count",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",

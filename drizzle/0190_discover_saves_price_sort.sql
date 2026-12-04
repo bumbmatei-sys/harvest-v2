@@ -24,7 +24,39 @@ DO $$ BEGIN
   DROP POLICY discover_price_backfill ON public.discover_listings;
   DROP POLICY discover_price_backfill ON public.catalog_landings;
 END $$;--> statement-breakpoint
--- discover_search takes two more sorts and returns the price. Price low to high and high to low order by the listing's list price (a free listing counts
+-- Member count on public Discover (founder, 4 Dec 2026): a community shows "N members" once it has 5 or more active members (the small-group rule of
+-- the fundraising page); below 5 nothing is returned. A count only: the helper reads active rows of the one community it is given under its own flag,
+-- restores the flag before it returns (so it is safe inside discover_search), and is not callable by the application role.
+DO $$ BEGIN
+  EXECUTE format($p$CREATE POLICY discover_member_count ON public.community_memberships FOR SELECT TO %I
+    USING (status = 'active' AND community_id::text = nullif(current_setting('app.discover_member_count', true), ''))$p$, current_user);
+END $$;--> statement-breakpoint
+CREATE FUNCTION public.discover_member_count(p_community uuid) RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result integer; previous text := current_setting('app.discover_member_count', true);
+BEGIN
+  IF p_community IS NULL THEN RETURN NULL; END IF;
+  PERFORM set_config('app.discover_member_count', p_community::text, true);
+  SELECT count(*)::integer INTO result FROM public.community_memberships m WHERE m.community_id = p_community AND m.status = 'active';
+  PERFORM set_config('app.discover_member_count', coalesce(previous, ''), true);
+  RETURN CASE WHEN result >= 5 THEN result END;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.discover_member_count(uuid) FROM PUBLIC, harvest_app;--> statement-breakpoint
+-- The definer entry resets blank the new flag too (0188 pattern; each must apply exactly once).
+DO $$
+DECLARE item record; original text; patched text; anchor text := '''app.recent_items_erase''';
+  replacement text := anchor || ',''app.discover_member_count''';
+BEGIN
+  FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
+    original := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
+    patched := pg_catalog.replace(original, anchor, replacement);
+    IF pg_catalog.length(patched) - pg_catalog.length(original) <> pg_catalog.length(replacement) - pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION '0190: expected one reset insertion point in %', item.signature;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;--> statement-breakpoint
+-- discover_search takes two more sorts and returns the price and the member count. Price low to high and high to low order by the listing's list price (a free listing counts
 -- as 0 even before a refresh); an unknown price sorts last in both directions. Ties keep the existing stable order (most recent change, then the id).
 -- The retired 'name' sort stays accepted here for any caller still sending it; the application maps it to relevance. Anchored exact-once patches.
 DO $$ DECLARE patch record; def text; updated text; BEGIN
@@ -37,7 +69,8 @@ DO $$ DECLARE patch record; def text; updated text; BEGIN
       CASE WHEN p_sort = 'price_desc' THEN CASE WHEN v.is_free THEN 0 ELSE v.price_cents END END DESC NULLS LAST, v.updated_at DESC, v.resource_id DESC$a$),
     (3, $a$'free', x.is_free, 'pricing', x.pricing,$a$,
       $a$'free', x.is_free, 'pricing', x.pricing, 'priceCents', CASE WHEN x.is_free THEN 0 ELSE x.price_cents END,
-      'currency', CASE WHEN x.is_free THEN NULL ELSE x.price_currency END,$a$)
+      'currency', CASE WHEN x.is_free THEN NULL ELSE x.price_currency END,
+      'memberCount', CASE WHEN x.resource_type = 'community' THEN public.discover_member_count(x.resource_id) END,$a$)
   ) AS p(n, anchor, replacement) ORDER BY n
   LOOP
     def := pg_catalog.pg_get_functiondef('public.discover_search(text,text,text,text,text,boolean,text,integer,integer)'::regprocedure);

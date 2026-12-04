@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
+import { createCommunity } from "../../src/server/communities";
 import { createCatalogItem, setCatalogState } from "../../src/server/free-catalog";
 import { saveLanding } from "../../src/server/catalog-landing";
 import { changeListing } from "../../src/server/discover/owner";
@@ -148,4 +149,51 @@ it("lists the saves in Download my data and removes them with the account", asyn
   expect(deleted.outcome).toBe("deleted");
   expect((await q("select count(*)::int n from discover_saves where user_id='s-me'")).rows[0].n).toBe(0);
   expect((await q("select count(*)::int n from discover_saves where user_id='s-peer'")).rows[0].n).toBeGreaterThan(0);
+});
+
+it("shows a community's member count only from 5 active members, never pending, banned or left ones, and never for a hidden community", async () => {
+  const club = (await createCommunity(f.db, "s-owner", a, { name: "Counted circle", slug: "counted-circle" })).id;
+  const slug = `counted-circle-${club.slice(0, 6)}`;
+  await q(`insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience,price_cents,updated_at)
+    values ('community',$1,$2,$3,'Counted circle','Example Host','free','{open}','counted circle',true,$4,'church',0,now())`, [club, a, slug, club]);
+  await q("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'community',$2,'approved','x',$3,$3,true)", [a, club, club]);
+  const count = async () => (await search({ q: "counted" })).items.find((i) => i.name === "Counted circle")?.memberCount;
+  const active = async () => (await q("select count(*)::int n from community_memberships where community_id=$1 and status='active'", [club])).rows[0].n as number;
+  const join = async (status: string, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const id = `m-${status}-${randomUUID().slice(0, 8)}`;
+      await f.db.insert(users).values({ id, name: id, email: `${id}@example.invalid`, emailVerified: true });
+      await q("insert into community_memberships(tenant_id,community_id,user_id,status,joined_at) values ($1,$2,$3,$4,now())", [a, club, id, status]);
+    }
+  };
+  // Four active members: no count (the small-group rule), so the row keeps how to join.
+  await join("active", 4 - await active());
+  expect(await active()).toBe(4);
+  expect(await count()).toBeNull();
+  // Pending, banned, left and removed members never count.
+  await join("pending", 2); await join("banned", 1); await join("left", 1); await join("removed", 1);
+  expect(await count()).toBeNull();
+  // The fifth active member: 5.
+  await join("active", 1);
+  expect(await count()).toBe(5);
+  // A count only: no member identity in the card.
+  const card = (await search({ q: "counted" })).items[0];
+  expect(Object.keys(card)).not.toContain("members");
+  expect(JSON.stringify(card)).not.toMatch(/m-active-/);
+  // Courses and products never carry one.
+  expect((await search({ type: "course" })).items.every((i) => i.memberCount === null || i.memberCount === undefined)).toBe(true);
+  // Hidden (suspended, or its ministry suspended): the listing and its count are gone.
+  await q("update discover_controls set review_state='suspended' where resource_id=$1", [club]);
+  expect(await count()).toBeUndefined();
+  await q("update discover_controls set review_state='approved' where resource_id=$1", [club]);
+  await q("insert into discover_ministry_standing(tenant_id, suspended) values ($1, true)", [a]);
+  expect(await count()).toBeUndefined();
+  await q("delete from discover_ministry_standing where tenant_id=$1", [a]);
+  expect(await count()).toBe(5);
+  // The application role cannot call the count helper directly, and the count flag opens no membership rows to it.
+  await expect(f.db.transaction((tx) => tx.execute(sql`select public.discover_member_count(${club}::uuid)`))).rejects.toThrow();
+  expect((await f.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.discover_member_count', ${club}, true)`); return tx.execute(sql`select * from community_memberships where community_id = ${club}::uuid`); })).rows).toEqual([]);
+  // The flag is restored after a search (the helper resets what it sets).
+  const flag = await f.db.transaction(async (tx) => { await tx.execute(sql`select public.discover_search('counted',null,null,null,null,null,'relevance',0,24,false)`); return (await tx.execute<{ v: string }>(sql`select coalesce(current_setting('app.discover_member_count', true), '') v`)).rows[0].v; });
+  expect(flag).toBe("");
 });

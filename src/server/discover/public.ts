@@ -11,7 +11,9 @@ import { assertDiscoverEnabled, type DiscoverDeps } from "./registry";
 export type DiscoverCard = { type: "community" | "course" | "product"; id: string; slug: string; name: string; summary: string | null; hostName: string; category: string | null; language: string | null;
   audience: string | null; free: boolean; pricing: string; admission: string[] | null; updatedAt: string;
   /** Search results only (0190): the list price in minor units (0 when free, null when unknown) and its currency (null when free or unknown). */
-  priceCents?: number | null; currency?: string | null };
+  priceCents?: number | null; currency?: string | null;
+  /** Communities in search results (0190): active members once there are 5 or more, otherwise null (the small-group rule); never who they are. */
+  memberCount?: number | null };
 
 /** Query-string form: `free` is "1" or "0", `saved` is "1"; a retired sort (`name`) opens as relevance; anything else unknown is refused rather than ignored. */
 export function parseSearch(params: URLSearchParams) {

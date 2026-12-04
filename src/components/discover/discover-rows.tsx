@@ -38,7 +38,7 @@ export function SaveToggle({ item, control }: { item: DiscoverRowItem; control: 
 
 /**
  * "Find your people" (prototype PersonalConnect `cards(true)`): one card per community with its 56px picture tile (the initials on the accent fill
- * when it has none), the name, how to join, two lines of description and the bookmark where the prototype has its arrow. The row opens the public page.
+ * when it has none), the name, "N members" from 5 active members or else how to join, two lines of description and the bookmark where the prototype has its arrow. The row opens the public page.
  */
 export function CommunityRows({ items, control }: { items: readonly DiscoverRowItem[]; control: SaveControl }) {
   const t = useTranslations("DiscoverScreens");
@@ -57,7 +57,8 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
           <ItemContent className="min-w-0 gap-0.5">
             <ItemTitle className="w-full text-[15px] leading-snug"><Link href={publicHref(item)} prefetch={false} className={stretched}>
               <span className="line-clamp-2 break-words">{item.name}</span></Link></ItemTitle>
-            {admission && <p className="text-xs text-muted-foreground">{t(`admission.${admission}`)}</p>}
+            {item.memberCount ? <p className="text-xs text-muted-foreground">{t("members", { count: item.memberCount })}</p>
+              : admission && <p className="text-xs text-muted-foreground">{t(`admission.${admission}`)}</p>}
             {item.summary && <ItemDescription className="line-clamp-2 text-xs break-words">{item.summary}</ItemDescription>}
           </ItemContent>
           <ItemActions><SaveToggle item={item} control={control} /></ItemActions>
