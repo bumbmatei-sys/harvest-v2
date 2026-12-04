@@ -6,7 +6,7 @@ import { settleForAxe } from "./helpers/settle";
 
 // Harvest Mobile M5a (4 Dec 2026): Office Mail and Calendar on phones, from the founder's harvest-mobile prototype (office.js mailbox(), thread(),
 // composer(), calendar(), eventDetail(), eventForm()) with already-approved kit-derived parts, plus the Phase 0 audit fixes in Office (Tasks search
-// and Add task, the task and upload dialogs, the dock tab labels). Preview behind the harvest-phone-menu cookie. The mailbox and calendar are
+// and Add task, the task and upload dialogs, the dock tab labels). The phone menu is on by default. The mailbox and calendar are
 // answered by route interception with synthetic @example.invalid data; nothing is sent. Desktop (1440) keeps the existing layout.
 // Screenshots go to M5_SHOTS (default audit-shots/, which CI uploads); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -120,7 +120,6 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
   await stubOffice(page);
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
   await page.setViewportSize(phone);
 
   // ---- Mail list: the dock stays (Mail is a page pill), folder name with chevron, search and new message round buttons, chat rows -----------------
@@ -286,7 +285,6 @@ test("Office on phones: Tasks, the task and upload dialogs and the dock labels a
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
   await page.setViewportSize(phone);
 
   // The dock's tab labels are 12px.
