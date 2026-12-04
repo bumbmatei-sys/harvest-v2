@@ -46,17 +46,22 @@ GRANT UPDATE (status, retired_at) ON public.community_picture_files TO harvest_a
 CREATE POLICY community_picture_files_staff ON public.community_picture_files TO harvest_app
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
--- A picture must be a ready, unretired upload of the same community.
+-- A picture must be a ready, unretired upload of the same community, on insert as on update (a new community has no upload yet, so it starts
+-- without a picture).
 CREATE FUNCTION public.community_picture_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF NEW.picture_file_id IS NOT NULL AND NEW.picture_file_id IS DISTINCT FROM OLD.picture_file_id AND NOT EXISTS (
+  IF NEW.picture_file_id IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.picture_file_id IS NOT DISTINCT FROM OLD.picture_file_id THEN RETURN NEW; END IF;
+  END IF;
+  IF NOT EXISTS (
     SELECT FROM public.community_picture_files f WHERE f.id = NEW.picture_file_id AND f.tenant_id = NEW.tenant_id
       AND f.community_id = NEW.id AND f.status = 'ready' AND f.retired_at IS NULL) THEN
     RAISE EXCEPTION 'community picture must be a ready upload of this community' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END $$;--> statement-breakpoint
-CREATE TRIGGER community_picture_guard BEFORE UPDATE OF picture_file_id ON public.communities
+CREATE TRIGGER community_picture_guard BEFORE INSERT OR UPDATE OF picture_file_id ON public.communities
   FOR EACH ROW EXECUTE FUNCTION public.community_picture_guard();--> statement-breakpoint
 -- Recently opened: each person reads and writes only their own rows in the ministry of the transaction.
 ALTER TABLE public.recent_items ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -89,3 +94,19 @@ REVOKE ALL ON FUNCTION public.recent_items_forget_erased_contact() FROM PUBLIC, 
 CREATE TRIGGER recent_items_forget_erased_contact AFTER UPDATE OF erased_at ON public.contacts
   FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL)
   EXECUTE FUNCTION public.recent_items_forget_erased_contact();
+--> statement-breakpoint
+-- The definer entry resets (blog, account and community definers) blank this migration's flag too. Patched on the live definitions; each must
+-- apply exactly once.
+DO $$
+DECLARE item record; original text; patched text; anchor text := '''app.church_directory_staff''';
+  replacement text := anchor || ',''app.recent_items_erase''';
+BEGIN
+  FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
+    original := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
+    patched := pg_catalog.replace(original, anchor, replacement);
+    IF pg_catalog.length(patched) - pg_catalog.length(original) <> pg_catalog.length(replacement) - pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION '0186: expected one reset insertion point in %', item.signature;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;

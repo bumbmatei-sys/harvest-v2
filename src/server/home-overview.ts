@@ -74,10 +74,11 @@ export function trendWeekStarts(day: string, count = trendWeeks) {
   const monday = moveDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
   return Array.from({ length: count }, (_, i) => moveDay(monday, (i - count + 1) * 7));
 }
-/** One value per week: a week with rows shows them (even before the ministry existed, e.g. back-dated gifts); an empty week is a real zero
- * from `firstWeek` (the ministry's first week) on and a gap before it. */
+/** One value per week. The series starts at the earlier of `firstWeek` (the ministry's first week) and the first week with rows (back-dated gifts,
+ * for instance): from there every week is its value or a real zero, so the line has no interior gaps; weeks before it are null (not drawn). */
 export function trendOf(weeks: readonly string[], firstWeek: string, values: ReadonlyMap<string, number>): OverviewTrend {
-  return weeks.map((week) => ({ week, value: values.has(week) ? values.get(week)! : week < firstWeek ? null : 0 }));
+  const start = [firstWeek, ...[...values.keys()].filter((week) => weeks.includes(week))].sort()[0];
+  return weeks.map((week) => ({ week, value: week < start ? null : values.get(week) ?? 0 }));
 }
 
 /**

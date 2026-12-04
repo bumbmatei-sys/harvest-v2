@@ -9,7 +9,7 @@ export type SparkPoint = { key: string; value: number | null };
 
 /**
  * The kit stat card's thin trend line, shared by the phone stat pair (social analytics) and the Home figure cards. Decorative: the card states
- * the figure in text. Missing values are gaps the line bridges, never zeros; with no value at all it draws nothing (`placeholder` keeps the
+ * the figure in text. Missing values are gaps that break the line (never bridged, never zeros); with no value at all it draws nothing (`placeholder` keeps the
  * card's height).
  */
 export function StatSparkline({ points, label, color, className = "pt-2", placeholder = "h-12" }: {
@@ -22,7 +22,7 @@ export function StatSparkline({ points, label, color, className = "pt-2", placeh
       <ChartContainer config={config} className="aspect-auto h-10 w-full">
         <LineChart accessibilityLayer={false} data={points.map((point) => ({ key: point.key, value: point.value }))} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
           <YAxis hide domain={["dataMin", "dataMax"]} />
-          <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.75} dot={false} connectNulls isAnimationActive={false} />
+          <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.75} dot={false} connectNulls={false} isAnimationActive={false} />
         </LineChart>
       </ChartContainer>
     </div>

@@ -59,11 +59,15 @@ describe("figure trend weeks", () => {
     expect(weeks[0]).toBe("2026-09-14");
     expect(trendWeekStarts("2026-11-30", 1)).toEqual(["2026-11-30"]);
   });
-  it("draws empty weeks before the ministry existed as gaps, empty weeks after it as zero, and keeps back-dated rows", () => {
+  it("starts at the earlier of the ministry's first week and the first week with rows, with zeros and no interior gaps after it", () => {
     const weeks = trendWeekStarts("2026-12-04", 4);
     expect(trendOf(weeks, "2026-11-16", new Map([["2026-11-23", 3]]))).toEqual([
       { week: "2026-11-09", value: null }, { week: "2026-11-16", value: 0 }, { week: "2026-11-23", value: 3 }, { week: "2026-11-30", value: 0 }]);
-    expect(trendOf(weeks, "2026-11-23", new Map([["2026-11-09", 5]]))[0]).toEqual({ week: "2026-11-09", value: 5 });
+    // Back-dated rows start the series earlier: the weeks after them are zeros, not gaps, so the line never bridges a hole.
+    expect(trendOf(weeks, "2026-11-30", new Map([["2026-11-09", 5]]))).toEqual([
+      { week: "2026-11-09", value: 5 }, { week: "2026-11-16", value: 0 }, { week: "2026-11-23", value: 0 }, { week: "2026-11-30", value: 0 }]);
+    // Rows older than the shown weeks do not move the start.
+    expect(trendOf(weeks, "2026-11-23", new Map([["2026-10-05", 2]])).map((point) => point.value)).toEqual([null, null, 0, 0]);
   });
 });
 

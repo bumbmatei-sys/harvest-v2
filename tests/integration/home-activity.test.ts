@@ -129,6 +129,11 @@ describe("figure trends", () => {
     expect(home.contactsTrend!.filter((point) => point.value === null).length).toBeGreaterThan(0);
     expect(home.giving?.trend.at(-1)?.value).toBe(2500);
     expect(home.giving?.trend.reduce((sum, point) => sum + (point.value ?? 0), 0)).toBe(12400);
+    // A back-dated gift (before the ministry's first week) starts the giving series there: no interior gaps for the line to bridge.
+    for (const trend of [home.contactsTrend!, home.giving!.trend]) {
+      const first = trend.findIndex((point) => point.value !== null);
+      expect(trend.slice(first).every((point) => point.value !== null)).toBe(true);
+    }
   });
   it("gives a viewer neither trend", async () => {
     const home = await ministryHomeOverview(f.db, viewer, tenant, now);
@@ -183,6 +188,13 @@ describe("recently opened", () => {
     expect(rows).toEqual([]);
   });
 
+  it("has every definer entry reset blank the erase flag", async () => {
+    for (const reset of ["blog_scope_clear()", "account_self_reset()", "community_definer_reset()"]) {
+      const { rows: [{ def }] } = await f.admin.query(`select pg_get_functiondef('public.${reset}'::regprocedure) def`);
+      expect(def, reset).toContain("'app.recent_items_erase'");
+    }
+  });
+
   it("removes rows the member can no longer read when access narrows", async () => {
     await recordRecentItem(f.db, leaver, tenant, "campaign", campaign);
     await recordRecentItem(f.db, leaver, tenant, "community", community);
@@ -224,6 +236,10 @@ describe("community picture", () => {
   it("is refused by the database for a file of another community or one not ready", async () => {
     const pending = await readyFile("pending");
     await expect(f.admin.query(`update communities set picture_file_id=$1 where id=$2`, [pending, community])).rejects.toThrow(/ready upload/);
+    // On insert too: a new community cannot borrow another community's ready picture.
+    const ready = await readyFile();
+    await expect(f.admin.query(`insert into communities (tenant_id, slug, name, created_by, picture_file_id) values ($1, $2, 'Borrowed', $3, $4)`,
+      [tenant, `borrowed-${randomUUID().slice(0, 6)}`, owner, ready])).rejects.toThrow(/ready upload/);
   });
 
   it("keeps another ministry from reading the files", async () => {
