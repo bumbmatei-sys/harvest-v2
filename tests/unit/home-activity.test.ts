@@ -10,7 +10,7 @@ import { resolvePhoneNavigation } from "../../src/lib/navigation";
 const tenant = "00000000-0000-4000-8000-000000000001";
 const on: ActivitySwitches = { communities: true, newsletter: true, giving: true, docs: true, blog: true };
 const feed = (access: string, switches = on) => activityAccess((permission) => mayRead(tenant, access, permission), switches);
-const recent = (access: string, switches = { communities: true, docs: true }) => recentAccess((permission) => mayRead(tenant, access, permission), switches);
+const recent = (access: string, switches = { communities: true, docs: true, blog: true, catalog: true }) => recentAccess((permission) => mayRead(tenant, access, permission), switches);
 
 describe("activity feed gates", () => {
   it("gives an owner every kind and member names", () => {
@@ -40,14 +40,19 @@ describe("activity feed gates", () => {
 
 describe("recently opened gates", () => {
   it("lets an owner keep every kind", () => {
-    expect(recent("owner")).toEqual({ doc: true, contact: true, campaign: true, community: true });
+    expect(recent("owner")).toEqual({ doc: true, contact: true, campaign: true, community: true, article: true, form: true, product: true });
   });
   it("keeps people from a viewer without contacts:read", () => {
     expect(recent("viewer")).toMatchObject({ contact: false, community: true, campaign: true });
+    // Articles and forms open only in their editors: a viewer has neither; products can be read.
+    expect(recent("viewer")).toMatchObject({ article: false, form: false, product: true });
   });
   it("follows a collaborator's grants and the module switches", () => {
     expect(recent(roleToken("collaborator", { crm: "view" }))).toMatchObject({ contact: true, community: false, campaign: false, doc: false });
-    expect(recent("owner", { communities: false, docs: false })).toMatchObject({ community: false, doc: false, contact: true });
+    expect(recent("owner", { communities: false, docs: false, blog: true, catalog: true })).toMatchObject({ community: false, doc: false, contact: true });
+    expect(recent("owner", { communities: true, docs: true, blog: false, catalog: false })).toMatchObject({ article: false, product: false, form: true });
+    expect(recent(roleToken("collaborator", { crm: "view" }))).toMatchObject({ article: false, product: false });
+    expect(recent(roleToken("collaborator", { website: "manage", catalog: "view" }))).toMatchObject({ article: true, product: true, form: false, contact: false });
   });
 });
 

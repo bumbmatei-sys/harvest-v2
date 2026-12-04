@@ -13,6 +13,12 @@ describe("discover rules", () => {
       expect(materialHash({ ...base, ...change })).not.toBe(materialHash(base));
     expect(materialHash({ ...base, summary: null })).toBe(materialHash({ ...base, summary: "" }));
   });
+  it("makes a community picture a reviewed field without moving listings that have none", () => {
+    expect(materialHash({ ...base, picture: null })).toBe(materialHash(base));
+    const one = materialHash({ ...base, picture: "0b9a1a8e-6c50-4c5e-9f4e-1b2b3c4d5e6f" });
+    expect(one).not.toBe(materialHash(base));
+    expect(materialHash({ ...base, picture: "1c9a1a8e-6c50-4c5e-9f4e-1b2b3c4d5e6f" })).not.toBe(one);
+  });
   it("bounds the cursor and refuses anything but an exact page offset", () => {
     expect(decodeCursor(undefined)).toBe(0); expect(decodeCursor(encodeCursor(24))).toBe(24); expect(decodeCursor(encodeCursor(960))).toBe(960);
     for (const bad of [encodeCursor(961), "!!", Buffer.from("-1").toString("base64url"), Buffer.from("1.5").toString("base64url"), Buffer.from("007").toString("base64url"), "x".repeat(60)])

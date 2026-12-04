@@ -65,7 +65,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
       <figure className="bg-muted relative aspect-video overflow-hidden">
         {item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
-          ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" />
+          ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" data-listing-cover />
           : <ListingCoverFallback item={item} />}
 
         <Badge className="absolute top-3 left-3 z-10">{t(`typeNames.${item.type}`)}</Badge>

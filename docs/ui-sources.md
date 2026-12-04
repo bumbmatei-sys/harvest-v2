@@ -821,3 +821,14 @@ The founder approved M3b on **4 Dec 2026** (`kitApprovals`, "Harvest Mobile M3b"
 | `avatar5` | `src/components/home/community-shortcuts.tsx` | 3 of 27 (11%) | 3 of 32 | The community's picture in the tile when set, initials otherwise. |
 
 Harvest-owned, no kit row: the Activity page (`src/app/workspaces/[tenantId]/home/activity/page.tsx`: the h1 and the shared `Empty`), the feed (`src/server/home-activity.ts`, one tenant query over existing records; no new table), Recently opened (`src/server/recent-items.ts`, table `recent_items`, migration 0188, recorded from the document, person, campaign and community detail pages and checked again on every read) and the community picture (`src/server/community-pictures.ts`, table `community_picture_files` and `communities.picture_file_id`, migration 0188), set in the community editor with the existing `EventCoverPicker` (square) and shown on the Home tiles and the staff communities list. The phone menu's Home › Overview section gains an Activity page beside Dashboard (`homeActivity` in `src/lib/navigation.ts`; no desktop sidebar row).
+
+### Public community pictures and more Recently opened kinds (founder decisions, 4 Dec 2026)
+
+No new kit item. The founder decided on 4 Dec 2026 that community pictures are also public and that Recently opened also records articles, forms and products. Reused only:
+
+| Surface | Reused | Local change |
+|---|---|---|
+| Public community page (`src/components/communities/community-page-view.tsx`, public page and editor preview) | The shared shadcn `Avatar` (`AvatarImage`, `AvatarFallback`) in the rounded-square tile of the approved `avatar5` item (`src/components/home/community-shortcuts.tsx`) | A 64px tile beside the name: the community's picture, or its initials. No kit code copied into this file. |
+| Legacy Discover card (`src/components/communities/discover-card.tsx`, `product-list7`, visual reference) | The card's own initials band | The band shows the picture (`object-cover`) when Discover may show it; initials otherwise. |
+| Unified Discover card (`src/components/discover/listing-card.tsx`, `product-cards8`) | The card's existing `coverUrl` slot | Search and recommendations fill `coverUrl` with the community's picture route; the token fallback cover stays for everything else. |
+| Recently opened (`src/components/home/home-recent.tsx`, `list-block16`) | The row's kind icon | Three more kinds with the navigation's own Lucide icons (Newspaper, TextCursorInput, Package). |

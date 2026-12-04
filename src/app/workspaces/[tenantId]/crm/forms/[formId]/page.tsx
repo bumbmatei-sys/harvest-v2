@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { getCrmForm } from "@/server/crm-forms";
 import { assignableMembers, destinationOptions } from "@/server/crm-form-options";
@@ -31,6 +32,8 @@ export default async function FormEditorPage({ params }: { params: Promise<{ ten
   if (!form) notFound();
   // A newsletter sign-up form is edited on its own screen, with the same builder.
   if (form.definition.newsletter) redirect(`/workspaces/${tenantId}/newsletter/forms/${formId}`);
+  // Only forms this screen edits are recorded (a sign-up form has its own screen and permission).
+  noteRecentOpen(session.user.id, tenantId, "form", formId);
   const [destinations, members] = await Promise.all([destinationOptions(db, session.user.id, tenantId), assignableMembers(db, session.user.id, tenantId)]);
   return <FormEditor origin={appOrigin()} ministryName={workspace.name} tenantId={tenantId} formId={formId} initial={form.definition} revision={form.definition.revision} destinations={destinations.options} members={members}
     responseCount={form.responseCount} publication={form.publication} unpublishedChanges={form.unpublishedChanges} hostedAvailable={syntheticCrmFormsKey() !== null} />;

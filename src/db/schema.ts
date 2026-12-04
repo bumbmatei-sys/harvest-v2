@@ -5128,7 +5128,8 @@ export const retentionContactReviews = pgTable("retention_contact_reviews", {
 
 // 0188: "Recently opened" on the phone Home. One row per person, ministry and item; opening it again moves it up. The service keeps the latest 20 and
 // shows only items the person can still read. Rows go with the membership (losing access, account deletion) and with an erased contact (trigger).
-export const recentItemKinds = ["doc", "contact", "campaign", "community"] as const;
+// 0189 adds articles, forms and products (founder, 4 Dec).
+export const recentItemKinds = ["doc", "contact", "campaign", "community", "article", "form", "product"] as const;
 export const recentItems = pgTable("recent_items", {
   tenantId: uuid("tenant_id").notNull(),
   userId: text("user_id").notNull(),
@@ -5139,5 +5140,5 @@ export const recentItems = pgTable("recent_items", {
   primaryKey({ columns: [t.tenantId, t.userId, t.kind, t.itemId] }),
   index("recent_items_latest_idx").on(t.tenantId, t.userId, t.openedAt),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
-  check("recent_item_kind", sql`${t.kind} in ('doc','contact','campaign','community')`),
+  check("recent_item_kind", sql`${t.kind} in ('doc','contact','campaign','community','article','form','product')`),
 ]);

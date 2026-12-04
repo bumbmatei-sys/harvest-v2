@@ -3,13 +3,17 @@ import { communityMemberships, entitlements } from "../../db/schema";
 import type { Database } from "../../db/client";
 import { decodeCursor, discoverPageSize, encodeCursor, reportInput, searchInput } from "../../lib/discover";
 import { withUser } from "../tenancy";
+import { withCommunityPictures } from "../community-pictures-public";
 import { AccessError } from "../permissions";
 import { message } from "../../i18n/messages";
 import { DiscoverValidationError, invalid } from "./owner";
 import { assertDiscoverEnabled, type DiscoverDeps } from "./registry";
 
 export type DiscoverCard = { type: "community" | "course" | "product"; id: string; slug: string; name: string; summary: string | null; hostName: string; category: string | null; language: string | null;
-  audience: string | null; free: boolean; pricing: string; admission: string[] | null; updatedAt: string };
+  audience: string | null; free: boolean; pricing: string; admission: string[] | null; updatedAt: string;
+  /** A community's public picture (its page's picture route), only when Discover may show it; absent for courses, products and communities without one. */
+  coverUrl?: string | null };
+
 
 /** Query-string form: `free` is "1" or "0"; anything unknown is refused rather than ignored. */
 export function parseSearch(params: URLSearchParams) {
@@ -33,7 +37,7 @@ export async function searchDiscover(db: Database, rawQuery: URLSearchParams | u
   const { rows } = await db.transaction(tx => tx.execute<{ v: { items: DiscoverCard[]; hasMore: boolean; facets: Record<string, number> } }>(sql`select public.discover_search(${q.q ?? ""}, ${q.type ?? null}, ${q.category ?? null}, ${q.language ?? null},
     ${q.audience ?? null}, ${q.free ?? null}, ${q.sort}, ${offset}, ${discoverPageSize}) as v`));
   const result = rows[0].v;
-  return { items: result.items, facets: { community: 0, course: 0, product: 0, ...result.facets }, next: result.hasMore ? encodeCursor(offset + discoverPageSize) : null };
+  return { items: await withCommunityPictures(db, result.items), facets: { community: 0, course: 0, product: 0, ...result.facets }, next: result.hasMore ? encodeCursor(offset + discoverPageSize) : null };
 }
 
 /** A signed-in person flags a visible listing for the platform. The ministry never learns who reported. */
@@ -56,8 +60,8 @@ export async function recommendDiscover(db: Database, user: string | null, type:
   assertDiscoverEnabled(deps);
   const run = async (tx: Parameters<Parameters<Database["transaction"]>[0]>[0], seed: string[]) =>
     (await tx.execute<{ v: DiscoverCard[] }>(sql`select public.discover_recommend(${type ?? null}, ${`{${seed.join(",")}}`}::uuid[], ${limit}) as v`)).rows[0].v;
-  if (!user) return { items: await db.transaction(tx => run(tx, [])), personal: false };
-  return withUser(db, user, async (tx) => {
+  if (!user) return { items: await withCommunityPictures(db, await db.transaction(tx => run(tx, []))), personal: false };
+  const picked = await withUser(db, user, async (tx) => {
     const joined = await tx.select({ id: communityMemberships.communityId }).from(communityMemberships)
       .where(and(eq(communityMemberships.userId, user), eq(communityMemberships.status, "active"))).limit(250);
     const enrolled = await tx.select({ id: entitlements.resourceId }).from(entitlements)
@@ -66,5 +70,6 @@ export async function recommendDiscover(db: Database, user: string | null, type:
     const seed = [...new Set([...joined, ...enrolled].map(r => r.id))];
     return { items: await run(tx, seed), personal: seed.length > 0 };
   });
+  return { items: await withCommunityPictures(db, picked.items), personal: picked.personal };
 }
 void DiscoverValidationError;
