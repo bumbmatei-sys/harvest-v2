@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Clock, Flag, Loader2, Mail, Pause, Play, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
@@ -46,7 +47,7 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
   const [blockSelected, setBlockSelected] = useState<string | null>(null);
   const [step, setStep] = useState("flow"), [selected, setSelected] = useState<string | null>(null), [state, setState] = useState(automation.state), [save, setSave] = useState<Save>("saved"), [announcement, setAnnouncement] = useState("");
   const [savedJson, setSavedJson] = useState(() => JSON.stringify({ name: automation.name, steps: automation.steps })), [addOpen, setAddOpen] = useState(false), [error, setError] = useState("");
-  const version = useRef(automation.version), busy = useRef(false);
+  const version = useRef(automation.version);
   const locked = state === "active";
   const dirty = JSON.stringify(draft) !== savedJson;
   const parsed = useMemo(() => stepsSchema.safeParse(draft.steps), [draft.steps]);
@@ -58,24 +59,28 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
   const changeSteps = useCallback((fn: (steps: AutomationStep[]) => AutomationStep[], key?: string) => change((x) => ({ ...x, steps: fn(x.steps) }), key), [change]);
   const patchStep = (id: string, patch: Record<string, unknown>, key?: string) => changeSteps((list) => list.map((s) => s.id === id ? { ...s, ...patch } as AutomationStep : s), key);
 
-  const flush = useCallback(async (value: Draft) => {
-    if (busy.current) return true;
-    busy.current = true; setSave("saving");
+  const saved = useRef(savedJson);
+  const persist = async (value: Draft): Promise<AutosaveResult> => {
+    const body = JSON.stringify(value);
+    if (body === saved.current) return true;
+    if (save === "conflict" || locked || !valid) return false;
+    setSave("saving");
     const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/automations/${automation.id}`, { method: "PATCH", body: { version: version.current, name: value.name.trim(), steps: value.steps } });
-    busy.current = false;
-    if (result.ok) { version.current = result.data.version; setSavedJson(JSON.stringify(value)); setSave("saved"); return true; }
-    setSave(result.status === 409 ? "conflict" : "error"); return false;
-  }, [request, tenantId, automation.id]);
+    if (result.ok) { version.current = result.data.version; saved.current = body; setSavedJson(body); setSave("saved"); return true; }
+    setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
+  };
+  const canAutosave = valid && !locked && save !== "conflict";
+  const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
-    if (!dirty || !valid || locked || save === "conflict") return;
-    const timer = setTimeout(() => void flush(draft), AUTOSAVE_MS);
-    return () => clearTimeout(timer);
-  }, [draft, dirty, valid, locked, save, flush]);
+    if (!canAutosave) return;
+    schedule();
+    return cancel;
+  }, [draft, canAutosave, schedule, cancel]);
 
   async function transition(next: "active" | "paused") {
     setError("");
-    if (next === "active" && dirty && valid && !(await flush(draft))) return;
+    if (next === "active" && dirty && valid && !(await flush())) return;
     const result = await request<{ version: number; state: string }>(`/api/workspaces/${tenantId}/newsletter/automations/${automation.id}`, { method: "PATCH", body: { version: version.current, state: next } });
     if (!result.ok) { setError(result.status === 409 ? e("conflict") : e("saveFailed")); return; }
     version.current = result.data.version; setState(result.data.state);
