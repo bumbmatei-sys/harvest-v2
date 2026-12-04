@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useMemo, useRef, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
@@ -19,9 +19,31 @@ function writeSection(section: SettingsSectionId | null) {
 function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null> }) {
   const params = useSearchParams();
   const sections = useMemo(() => resolveSettingsSections(settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId), features: shell.features, settings: shell.settings })), [shell.role, shell.tenantId, shell.features, shell.settings]);
-  const section = openSection(params.get(settingsParam), sections);
+  const fromUrl = params.get(settingsParam);
+  // The open section shows at once; the URL follows one write at a time. Each write renders in a router transition and the router writes its own
+  // URL back when that render commits, so several writes in flight (quick arrow, Home and End presses) could leave the pop-up on a stale section
+  // or the address on a different one than the pop-up shows.
+  const [shown, setShown] = useState(fromUrl);
+  const writing = useRef<{ value: string | null } | null>(null), seen = useRef(fromUrl);
+  useEffect(() => {
+    if (writing.current) {
+      if (writing.current.value !== fromUrl) return;
+      writing.current = null;
+    } else if (fromUrl !== seen.current) {
+      // Opened, closed or changed from elsewhere: the menu, a deep link, the back button.
+      seen.current = fromUrl;
+      setShown(fromUrl);
+      return;
+    }
+    seen.current = fromUrl;
+    if (shown !== fromUrl) {
+      writing.current = { value: shown };
+      writeSection(shown as SettingsSectionId | null);
+    }
+  }, [fromUrl, shown]);
+  const section = openSection(shown, sections);
   return <SettingsDialog open={section !== null} section={section} sections={sections} shell={shell}
-    onSection={writeSection} onClose={() => writeSection(null)}
+    onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
 }
 /** Provides the opener and renders the pop-up. The search-params reader sits in its own Suspense boundary so static pages still build. */

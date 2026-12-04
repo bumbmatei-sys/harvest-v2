@@ -124,7 +124,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.keyboard.press("ArrowUp");
   await expect(section(page, "CRM")).toBeFocused();
   await page.keyboard.press("Home");
-  await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page"); await expect(page).toHaveURL(/[?&]settings=profile/);
   // Focus is trapped: Tab never leaves the dialog.
   for (let step = 0; step < 14; step += 1) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true); }
   await page.keyboard.press("Escape");
