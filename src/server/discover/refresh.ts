@@ -3,7 +3,7 @@ import type { Transaction } from "../../db/client";
 import { catalogItems, catalogLandings, communities, discoverControls, discoverListings, workspaces } from "../../db/schema";
 import { materialHash, publicSummary, searchText, type DiscoverType } from "../../lib/discover";
 
-type Source = { name: string; summary: string | null; slug: string; free: boolean; published: boolean; optIn: boolean | null; pricing: string; admission: string[]; tagline: string | null };
+type Source = { name: string; summary: string | null; slug: string; free: boolean; published: boolean; optIn: boolean | null; pricing: string; admission: string[]; tagline: string | null; picture?: string | null };
 
 /**
  * Keeps the Discover control row and the unified projection in step with the canonical record, in the caller's transaction (communities and the free catalogue call this after
@@ -20,7 +20,7 @@ export async function refreshDiscoverListing(tx: Transaction, tenant: string, ty
   const [control] = await tx.select().from(discoverControls).where(and(eq(discoverControls.tenantId, tenant), eq(discoverControls.resourceType, type), eq(discoverControls.resourceId, id))).for("update");
   const optIn = type === "community" ? !!source.optIn : control.ownerOptIn;
   const qualifies = source.published && optIn;
-  const hash = materialHash({ type, name: source.name, summary: source.summary, category: control.category, language: control.language, free: source.free, host: host.name, audience: host.audience });
+  const hash = materialHash({ type, name: source.name, summary: source.summary, category: control.category, language: control.language, free: source.free, host: host.name, audience: host.audience, picture: source.picture });
   // The review state only ever moves toward review here; approving, rejecting and suspending belong to the platform.
   const reviewMoved = qualifies && (control.reviewState === "not_requested" || ((control.reviewState === "approved" || control.reviewState === "rejected") && control.reviewedHash !== hash));
   if (control.currentHash !== hash || reviewMoved) {
@@ -44,7 +44,7 @@ export async function refreshDiscoverListing(tx: Transaction, tenant: string, ty
 async function load(tx: Transaction, tenant: string, type: DiscoverType, id: string): Promise<Source | null> {
   if (type === "community") {
     const [c] = await tx.select().from(communities).where(and(eq(communities.tenantId, tenant), eq(communities.id, id)));
-    return c ? { name: c.name, summary: c.tagline, tagline: c.tagline, slug: c.slug, free: c.pricing === "free", pricing: c.pricing, admission: [], published: c.status === "published" && c.visibility === "listed", optIn: c.discoverOptIn } : null;
+    return c ? { name: c.name, summary: c.tagline, tagline: c.tagline, slug: c.slug, free: c.pricing === "free", pricing: c.pricing, admission: [], published: c.status === "published" && c.visibility === "listed", optIn: c.discoverOptIn, picture: c.pictureFileId } : null;
   }
   const [item] = await tx.select().from(catalogItems).where(and(eq(catalogItems.tenantId, tenant), eq(catalogItems.id, id), eq(catalogItems.kind, type === "course" ? "course" : "download")));
   if (!item) return null;

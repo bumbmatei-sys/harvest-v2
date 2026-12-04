@@ -91,7 +91,7 @@ it("is hard-off with the Discover switch and never shows hidden, unlisted, unapp
   await setMinistryStanding(f.workerPool, b, false, "r-platform");
   // Item shape: the public listing fields only, no tenant or member data.
   const item = (await recommendDiscover(f.db, null, "community", deps)).items[0];
-  expect(Object.keys(item).sort()).toEqual(["admission", "audience", "category", "free", "hostName", "id", "language", "name", "pricing", "slug", "summary", "type", "updatedAt"]);
+  expect(Object.keys(item).sort()).toEqual(["admission", "audience", "category", "coverUrl", "free", "hostName", "id", "language", "name", "pricing", "slug", "summary", "type", "updatedAt"]);
   expect(JSON.stringify(await recommendDiscover(f.db, null, undefined, deps, 12))).not.toContain(a);
 });
 

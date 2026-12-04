@@ -8,6 +8,9 @@ import { createCampaign } from "../../src/server/campaigns";
 import { setCommunityPicture } from "../../src/server/community-pictures";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { createDoc } from "../../src/server/docs";
+import { createBlogPost } from "../../src/server/blog";
+import { createCrmForm } from "../../src/server/crm-forms";
+import { createCatalogItem, setCatalogState } from "../../src/server/free-catalog";
 import { ministryActivity } from "../../src/server/home-activity";
 import { ministryHomeOverview } from "../../src/server/home-overview";
 import { listRecentItems, recordRecentItem, recentKeep } from "../../src/server/recent-items";
@@ -201,6 +204,43 @@ describe("recently opened", () => {
     await changeMemberAccess(f.db, owner, tenant, { userId: leaver, role: "collaborator", grants: { crm: "view" } });
     expect(await titles(leaver)).toEqual([]);
     const { rows } = await f.admin.query(`select kind from recent_items where tenant_id=$1 and user_id=$2`, [tenant, leaver]);
+    expect(rows).toEqual([]);
+  });
+
+  it("records articles, forms and products under their editors' permissions, and drops them once removed", async () => {
+    const article = (await createBlogPost(f.db, owner, tenant)).id;
+    await f.admin.query(`update blog_posts set title = 'Advent reflections', version = version + 1 where id = $1`, [article]);
+    const form = (await createCrmForm(f.db, owner, tenant, { destination: { type: "people" } })).id;
+    const product = (await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: `recent-${randomUUID().slice(0, 6)}`, title: "Prayer guide", summary: "A guide", visibility: "listed" })).id;
+    const course = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug: `recent-c-${randomUUID().slice(0, 6)}`, title: "Bible basics", summary: "Learn", visibility: "listed",
+      lessons: [{ title: "One", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] }, published: true }] });
+    const later = (s: number) => new Date(now.getTime() + 600_000 + s * 1000);
+    expect(await recordRecentItem(f.db, owner, tenant, "article", article, later(1))).toBe(true);
+    expect(await recordRecentItem(f.db, owner, tenant, "form", form, later(2))).toBe(true);
+    expect(await recordRecentItem(f.db, owner, tenant, "product", product, later(3))).toBe(true);
+    const top = (await listRecentItems(f.db, owner, tenant, 3)).map((item) => [item.kind, item.title, item.href]);
+    expect(top).toEqual([["product", "Prayer guide", `/workspaces/${tenant}/products/${product}`], ["form", expect.any(String), `/workspaces/${tenant}/crm/forms/${form}`],
+      ["article", "Advent reflections", `/workspaces/${tenant}/blog/${article}`]]);
+    // A viewer edits neither articles nor forms, and row security keeps a draft product from a member who is not an author.
+    expect(await recordRecentItem(f.db, viewer, tenant, "article", article)).toBe(false);
+    expect(await recordRecentItem(f.db, viewer, tenant, "form", form)).toBe(false);
+    expect(await recordRecentItem(f.db, viewer, tenant, "product", product)).toBe(false);
+    // Once published, the viewer may open it; an item of another ministry is never recorded.
+    await setCatalogState(f.db, owner, tenant, course.id, { version: course.version, state: "published" });
+    expect(await recordRecentItem(f.db, viewer, tenant, "product", course.id)).toBe(true);
+    const otherForm = (await createCrmForm(f.db, other, otherTenant, { destination: { type: "people" } })).id;
+    expect(await recordRecentItem(f.db, owner, tenant, "form", otherForm)).toBe(false);
+    // A collaborator with CRM view only loses nothing they could not open; a hidden (archived, deleted) item leaves the list for everyone.
+    expect(await recordRecentItem(f.db, crmGuest, tenant, "product", course.id)).toBe(false);
+    await f.admin.query(`update forms set archived_at = now() where id = $1`, [form]);
+    await f.admin.query(`update catalog_items set state = 'archived' where id = $1`, [course.id]);
+    await f.admin.query(`delete from blog_posts where id = $1`, [article]);
+    const kinds = (await listRecentItems(f.db, owner, tenant, 20)).map((item) => `${item.kind}:${item.id}`);
+    expect(kinds).toContain(`product:${product}`);
+    expect(kinds).not.toContain(`form:${form}`);
+    expect(kinds).not.toContain(`article:${article}`);
+    expect((await listRecentItems(f.db, viewer, tenant, 20)).map((item) => item.id)).not.toContain(course.id);
+    const { rows } = await f.admin.query(`select item_id from recent_items where tenant_id = $1 and item_id = any($2::uuid[])`, [tenant, [form, article, course.id]]);
     expect(rows).toEqual([]);
   });
 

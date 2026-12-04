@@ -11754,7 +11754,10 @@
       "doc": "Document",
       "contact": "Person",
       "campaign": "Campaign",
-      "community": "Community"
+      "community": "Community",
+      "article": "Article",
+      "form": "Form",
+      "product": "Product"
     },
     "activity": {
       "pageTitle": "Activity",

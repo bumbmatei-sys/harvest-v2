@@ -5,10 +5,14 @@ import {
   FileText,
   Flag,
   MessagesSquare,
+  Newspaper,
+  Package,
+  TextCursorInput,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 
+import type { RecentKind } from "@/server/recent-items";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,7 +27,7 @@ import {
 
 export type RecentRow = {
   key: string;
-  kind: "doc" | "contact" | "campaign" | "community";
+  kind: RecentKind;
   title: string;
   meta: string;
   href: string;
@@ -33,6 +37,9 @@ const icons: Record<RecentRow["kind"], LucideIcon> = {
   contact: UserRound,
   campaign: Flag,
   community: MessagesSquare,
+  article: Newspaper,
+  form: TextCursorInput,
+  product: Package,
 };
 
 /**

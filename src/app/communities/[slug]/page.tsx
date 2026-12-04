@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { getPublicCommunity } from "@/server/community-joining";
+import { publicCommunityPicture, publicCommunityPictureSrc } from "@/server/community-pictures-public";
 import { publicReadCharge } from "@/server/public-read-limit";
 import { communityCanJoin } from "@/lib/editor-preview";
 import { landingJoinCode } from "@/lib/connect-landing";
@@ -40,12 +41,14 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const community = await getPublicCommunity(getDb(), slug, invite);
   if (!community) notFound();
   const session = await optionalSession(), t = await getTranslations("CommunityPage");
+  // The picture follows the page's rule without an invitation: a hidden community opened through one shows the initials. A failed read does too.
+  const picture = publicCommunityPictureSrc(community.slug, (await publicCommunityPicture(getDb(), community.slug).catch(() => null))?.id);
   const invited = community.invited ? invite : undefined, canJoin = communityCanJoin({ invited: Boolean(invited), allowOpen: community.allowOpen, allowApply: community.allowApply });
   // C20: a QR page code (link-level, never a person) is kept through sign-in so a join from that page adds one to its count.
   const qr = !invited && typeof rawQr === "string" && landingJoinCode.safeParse(rawQr).success ? rawQr : undefined;
   const back = `/communities/${community.slug}${invited ? `?invite=${invited}` : qr ? `?qr=${qr}` : ""}`;
   return <PublicFrame personal notice={false}>
-    <CommunityPageView data={{ name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName }}
+    <CommunityPageView data={{ name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
       join={canJoin ? <JoinDialog slug={community.slug} name={community.name} rules={community.rulesList} rulesVersion={community.rulesVersion}
         questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} invite={invited} qr={qr}
         signedIn={Boolean(session)} signInHref={`/sign-in?personal=1&next=${encodeURIComponent(back)}`} />

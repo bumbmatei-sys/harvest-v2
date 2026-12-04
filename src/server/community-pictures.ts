@@ -7,6 +7,7 @@ import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { communityUploadInput } from "../lib/forum";
 import { communityUploadReleased } from "./community-files";
+import { refreshDiscoverListing } from "./discover/refresh";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
@@ -93,6 +94,8 @@ export async function setCommunityPicture(db: Database, user: string, scope: Sco
     if (!row) throw new AccessError(409, message("Errors.communityChanged"));
     if (current.pictureFileId) await tx.update(communityPictureFiles).set({ retiredAt: new Date() })
       .where(and(eq(communityPictureFiles.tenantId, tenantId), eq(communityPictureFiles.id, current.pictureFileId), isNull(communityPictureFiles.retiredAt)));
+    // The picture is a public Discover field: a new one sends an approved listing back to review (refresh compares the reviewed fields).
+    await refreshDiscoverListing(tx, tenantId, "community", communityId);
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "community.picture", targetId: communityId, metadata: { version: String(row.version), cleared: String(fileId === null) } });
     return { coverFileId: row.pictureFileId, version: row.version };
   });
@@ -128,3 +131,4 @@ export async function communityPictureRedirect(db: Database, user: string, scope
 /** The image address lists use for a community picture, or null when it has none (initials then). */
 export const communityPictureSrc = (tenantId: string, communityId: string, pictureFileId: string | null) =>
   pictureFileId ? `/api/workspaces/${tenantId}/communities/${communityId}/picture?v=${pictureFileId}` : null;
+
