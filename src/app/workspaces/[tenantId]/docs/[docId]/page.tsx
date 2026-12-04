@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { docsEnabled, getDoc, getPage } from "@/server/docs";
 import { AccessError } from "@/server/permissions";
@@ -33,5 +34,6 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   if (!wanted) notFound();
   const current = await getPage(db, user, tenantId, docId, wanted).catch(missing);
   if (!current) notFound();
+  noteRecentOpen(user, tenantId, "doc", docId);
   return <DocEditor origin={appOrigin()} key={wanted} tenantId={tenantId} detail={detail} page={current} userId={user} />;
 }

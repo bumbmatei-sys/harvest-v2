@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { getCommunity, listCategories, listCommunityMembers, listInvites } from "@/server/communities";
 import { communitiesEnabled } from "@/server/communities-mode";
@@ -25,6 +26,7 @@ export default async function CommunityEditPage({ params }: { params: Promise<{ 
   if (!workspace) return <AccessState />;
   const community = await getCommunity(db, session.user.id, tenantId, communityId).catch(denied);
   if (!community) return <AccessState />;
+  noteRecentOpen(session.user.id, tenantId, "community", communityId);
   const writable = can(workspace.role, "communities:manage");
   // Only managers see the roster; an access change between the two reads shows an empty roster rather than an error page.
   const members = writable ? (await listCommunityMembers(db, session.user.id, tenantId, communityId).catch(denied)) ?? [] : [];

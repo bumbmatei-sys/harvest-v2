@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AtSign, Building2, CalendarDays, Mail, Phone, ShieldCheck, SlidersHorizontal, StickyNote, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { getContact } from "@/server/contacts";
 import { getTimeline } from "@/server/activity";
@@ -63,6 +64,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const related = can(workspace.role, "opportunities:read") ? await listRelatedDeals(getDb(), session.user.id, tenantId, "person", contactId) : null;
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
+  noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
     <div className="space-y-4">
       <RecordHeader back={<RecordBackLink href={back} label={t("allPeople")} />}>

@@ -5,6 +5,7 @@ import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { listCommunities } from "@/server/communities";
 import { communitiesEnabled } from "@/server/communities-mode";
+import { communityPictureSrc } from "@/server/community-pictures";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -23,6 +24,6 @@ export default async function CommunitiesPage({ params }: { params: Promise<{ te
       <div><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {manage && <CreateCommunityDialog tenantId={tenantId} />}
     </div>
-    <CommunitiesTable tenantId={tenantId} manage={manage} communities={communities.map(({ id, name, status, visibility }) => ({ id, name, status, visibility }))} />
+    <CommunitiesTable tenantId={tenantId} manage={manage} communities={communities.map(({ id, name, status, visibility, pictureFileId }) => ({ id, name, status, visibility, picture: communityPictureSrc(tenantId, id, pictureFileId) }))} />
   </div>;
 }
