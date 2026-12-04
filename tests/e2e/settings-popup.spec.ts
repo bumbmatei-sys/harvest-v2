@@ -124,7 +124,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.keyboard.press("ArrowUp");
   await expect(section(page, "CRM")).toBeFocused();
   await page.keyboard.press("Home");
-  await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page"); await expect(page).toHaveURL(/[?&]settings=profile/);
   // Focus is trapped: Tab never leaves the dialog.
   for (let step = 0; step < 14; step += 1) { await page.keyboard.press("Tab"); expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true); }
   await page.keyboard.press("Escape");
@@ -220,4 +220,41 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.getByRole("button", { name: "Close" }).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+// Closing and reopening faster than the router renders: the pop-up must open on the section the URL names, never stay closed.
+test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens the named section", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=crm`); await ready(page);
+  await expect(section(page, "CRM")).toHaveAttribute("aria-current", "page");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 8 });
+  try {
+    for (let round = 0; round < 3; round += 1) {
+      // The profile menu's opener: Escape, then Account menu and Settings straight away.
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Account menu", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+      await expect(dialog(page), `menu round ${round}`).toBeVisible();
+      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=profile/);
+      await section(page, "CRM").click();
+      await expect(page).toHaveURL(/[?&]settings=crm/);
+      // The tightest case: the opener's URL write lands in the same task as the close, before the router has rendered either.
+      await page.evaluate(() => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const url = new URL(window.location.href);
+        url.searchParams.set("settings", "profile");
+        window.history.replaceState(null, "", url);
+      });
+      await expect(dialog(page), `same-task round ${round}`).toBeVisible();
+      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=profile/);
+      await section(page, "CRM").click();
+      await expect(page).toHaveURL(/[?&]settings=crm/);
+    }
+  } finally { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); }
 });
