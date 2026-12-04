@@ -27,15 +27,11 @@ const schemes = ["light", "dark"] as const;
  * Remove an entry when its screen is fixed: the combination then has to pass (an entry that starts passing fails as "expected to fail").
  */
 const todo: Record<string, string> = {
-  "discover@phone": "text 11px: \"0\"",
-  "autoDm@phone": "text 11px: \"Sending off\"",
   "newsletterSender@phone": "under 44px: unlabelled button 18px",
-  "linkInBio@phone": "text 11px: \"Draft\"",
   "appearance@phone": "under 44px: input \"Find a theme\" 36px",
   "ministrySettings@phone": "under 44px: unlabelled button 16px",
   "create-event@phone": "under 44px: a \"Events\" 20px",
   "create-automation@phone": "under 44px: select \"Someone joins a si\" 36px",
-  "create-linkInBio@phone": "text 11px: \"Draft\"",
   "create-adCampaign@phone": "under 44px: a \"Ads\" 20px",
   "create-course@phone": "under 44px: a \"Courses\" 20px, unlabelled input 36px",
   "create-digitalProduct@phone": "under 44px: a \"Products\" 20px, unlabelled input 36px",
