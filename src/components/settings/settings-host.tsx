@@ -24,23 +24,30 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   // URL back when that render commits, so several writes in flight (quick arrow, Home and End presses) could leave the pop-up on a stale section
   // or the address on a different one than the pop-up shows.
   const [shown, setShown] = useState(fromUrl);
-  const writing = useRef<{ value: string | null } | null>(null), seen = useRef(fromUrl);
+  // `known` is the address value this host last wrote or followed; `writing` is its own write the router has not rendered yet.
+  // The effect runs after every render: another writer can change the address while the rendered search value stays the same.
+  const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null);
+  // No dependency list on purpose (see above). Each branch changes state only when the address or the shown section differs, so it settles.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
+    const address = new URL(window.location.href).searchParams.get(settingsParam);
+    if (address !== known.current) {
+      // Another writer changed the address (the menu opener, a link, back): follow it and drop any write of ours it replaced.
+      known.current = address;
+      writing.current = null;
+      setShown(address);
+      return;
+    }
     if (writing.current) {
       if (writing.current.value !== fromUrl) return;
       writing.current = null;
-    } else if (fromUrl !== seen.current) {
-      // Opened, closed or changed from elsewhere: the menu, a deep link, the back button.
-      seen.current = fromUrl;
-      setShown(fromUrl);
-      return;
     }
-    seen.current = fromUrl;
-    if (shown !== fromUrl) {
+    if (shown !== address) {
+      known.current = shown;
       writing.current = { value: shown };
       writeSection(shown as SettingsSectionId | null);
     }
-  }, [fromUrl, shown]);
+  });
   const section = openSection(shown, sections);
   return <SettingsDialog open={section !== null} section={section} sections={sections} shell={shell}
     onSection={setShown} onClose={() => setShown(null)}
