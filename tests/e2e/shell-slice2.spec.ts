@@ -3,7 +3,7 @@ import { expect as playwrightExpect, test, type Browser, type Locator, type Page
 import AxeBuilder from "@axe-core/playwright";
 import { signIn, origin } from "./helpers/session";
 
-// Shell slice 2: the three-mode switcher and per-mode sidebar. Flag-off parity runs this file with HARVEST_SHELL_MODES=disabled.
+// The three-mode menu is the default. The parity run sets HARVEST_SHELL_MODES=disabled to exercise the emergency switch.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/shell-slice2";
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
