@@ -25,7 +25,7 @@ export async function RelatedTasks({ tenantId, userId, role, type, record, prefi
   const { tasks, members, now } = await listRelatedTasks(getDb(), userId, tenantId, type, record.id);
   const link: Relation = { id: record.id, label: record.name };
   const writable = can(role, "tasks:write") && !locked;
-  const open = tasks.filter((task) => task.status === "open").length;
+  const open = tasks.filter((task) => task.status !== "done").length;
   return <Card className="gap-3">
     <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ListChecks className="size-4 text-muted-foreground" aria-hidden="true" />{t("tasks")}
       <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(open, "integer")}</Badge></CardTitle>

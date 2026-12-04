@@ -19,6 +19,8 @@ export function featureAccessFor(permission: Permission): { key: Feature; level:
     case "newsletter":
     case "social":
     case "volunteers":
+    // Tasks is reported under Office as its Tasks sub-grant (accessAreaParent): the key checked is the sub-grant, never the whole Office area.
+    case "tasks":
       // The level a view grant answers, not the viewer role: viewers no longer read CRM people, but a CRM view grant does.
       return { key, level: can(roleToken("collaborator", { [key]: "view" }), permission) ? "view" : "manage" };
     default:

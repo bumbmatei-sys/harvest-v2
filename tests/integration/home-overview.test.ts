@@ -21,7 +21,7 @@ beforeAll(async () => {
   otherTenant = (await createWorkspace(f.db, other, "Other home ministry")).tenantId;
   await putMember(f.db, owner, tenant, `${viewer}@example.invalid`, "viewer");
   await putMember(f.db, owner, tenant, `${crmGuest}@example.invalid`, "member");
-  await changeMemberAccess(f.db, owner, tenant, { userId: crmGuest, role: "collaborator", grants: { crm: "view" } });
+  await changeMemberAccess(f.db, owner, tenant, { userId: crmGuest, role: "collaborator", grants: { crm: "view", tasks: "view" } });
   await f.admin.query(`insert into contacts(tenant_id,name) select $1::uuid,'Synthetic person' from generate_series(1,4)`, [tenant]);
   await f.admin.query(`insert into contacts(tenant_id,name,erased_at) values ($1::uuid,'Erased person',now())`, [tenant]);
   await f.admin.query(`insert into contacts(tenant_id,name) select $1::uuid,'Other ministry person' from generate_series(1,7)`, [otherTenant]);
