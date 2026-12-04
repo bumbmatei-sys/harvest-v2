@@ -1,4 +1,4 @@
-/** Harvest-owned. Layout: the founder's harvest-mobile prototype (`publishScreen`); the draft cards are PhoneDraftList (social-media-post3); notes in docs/ui-sources.md. */
+/** Harvest-owned. Layout: the founder's harvest-mobile prototype (`publishScreen`); the draft cards are PhoneDraftList (PhonePostCard, social-media-post2); notes in docs/ui-sources.md. */
 "use client";
 
 import Link from "next/link";

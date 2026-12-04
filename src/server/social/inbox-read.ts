@@ -6,6 +6,7 @@ import { contacts, socialInboxItemLabels, socialInboxItems, socialInboxLabels, s
   socialInboxReads, socialInboxScanItems, socialWebhookEvents, users, workspaceMembers } from "../../db/schema";
 import { inboxKinds, socialPlatforms, type InboxKind } from "../../lib/social/platforms";
 import { likePattern } from "../crm-filters";
+import { userLabel } from "../docs-access";
 import { AccessError } from "../permissions";
 import { accountSet, accountView, digest, inboxAccounts, inboxItem, inboxModes, inboxText,
   providerAccess, readCapability, referenceInput, replyCapability, withInbox, type InboxConnection } from "./inbox-access";
@@ -325,9 +326,9 @@ export async function inboxSidebar(db: Database, user: string, workspace: string
     const labels = await tx.select().from(socialInboxLabels).where(and(eq(socialInboxLabels.tenantId, tenant), eq(socialInboxLabels.archived, false)))
       .orderBy(asc(socialInboxLabels.name), asc(socialInboxLabels.id));
     // A member with no display name is shown by email, so the assign menu never offers a blank entry.
-    const assignees = await tx.select({ id: workspaceMembers.userId, name: sql<string>`coalesce(nullif(trim(${users.name}), ''), ${users.email})` }).from(workspaceMembers)
+    const assignees = await tx.select({ id: workspaceMembers.userId, name: userLabel }).from(workspaceMembers)
       .innerJoin(users, eq(workspaceMembers.userId, users.id)).where(and(eq(workspaceMembers.tenantId, tenant),
-        inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
+        inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(userLabel), asc(users.id));
     const [signal] = await tx.select({ latest: sql<string | null>`max(${socialWebhookEvents.receivedAt})::text`, total: sql<string>`count(*)::text` })
       .from(socialWebhookEvents).where(and(eq(socialWebhookEvents.tenantId, tenant), sql`${socialWebhookEvents.processedAt} is not null`,
         inArray(socialWebhookEvents.eventType, ["message.received", "message.sent", "message.failed", "comment.received", "mention.received"])));
