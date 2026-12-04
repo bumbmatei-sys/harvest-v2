@@ -1,12 +1,13 @@
-/** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2). Visual reference only; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Building2, ChevronRight, LogOut, Settings } from "lucide-react";
-import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
+import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
+import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
+import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
@@ -35,7 +36,7 @@ import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-p
 import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
 import { cn } from "@/lib/utils";
 import type { ShellSettings } from "@/lib/settings-sections";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 
 type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
@@ -60,6 +61,77 @@ function NavigationGroup({ label, icon, children }: { label: string; icon?: Reac
       </CollapsibleContent>
     </SidebarGroup>
   </Collapsible>;
+}
+/**
+ * Desktop section (lg and up; founder decision, 4 Dec 2026): only the section header carries an icon, and its pages hang from a thin line with a
+ * small dot each (Eden pattern), the open page's dot filled. Built from the shared sidebar's SidebarMenuSub. In the icon rail the section is its
+ * icon, with the name as a tooltip, and opens its pages in a flyout. Phones keep NavigationGroup.
+ */
+function SectionGroup({ label, icon: Icon, items }: { label: string; icon?: LucideIcon; items: (Omit<NavItem, "label"> & { label: string })[] }) {
+  const { state, setOpenMobile } = useSidebar();
+  const [open, setOpen] = useState(true);
+  const active = items.some((item) => item.active);
+  const icon = Icon ? <Icon aria-hidden="true" /> : null;
+  if (state === "collapsed") return <SidebarMenuItem data-nav-section={label}>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild><SidebarMenuButton tooltip={label} isActive={active} className={menuButton}>{icon}<span className="sr-only">{label}</span></SidebarMenuButton></DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48 rounded-[12px]">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{label}</DropdownMenuLabel>
+        {items.map((item) => <DropdownMenuItem key={item.id} asChild className={cn("gap-2.5", item.active && "bg-accent text-accent-foreground")}>
+          <Link href={item.href} aria-current={item.active ? "page" : undefined}><SectionDot active={item.active} />{item.label}</Link>
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </SidebarMenuItem>;
+  return <Collapsible open={open} onOpenChange={setOpen} asChild className="group/collapsible">
+    <SidebarMenuItem data-nav-section={label}>
+      <CollapsibleTrigger asChild><SidebarMenuButton className={menuButton}>{icon}<span className="min-w-0 flex-1 truncate">{label}</span>
+        <ChevronRight aria-hidden="true" className="ml-auto size-[13px]! text-sidebar-foreground/60 transition-transform group-data-[state=open]/collapsible:rotate-90" /></SidebarMenuButton></CollapsibleTrigger>
+      <CollapsibleContent>
+        {/* The line runs under the section icon's centre; each page's dot sits on it. */}
+        <SidebarMenuSub className="mx-0 ml-4 mt-0.5 mb-1 gap-px pl-3 pr-0">
+          {items.map((item) => <SidebarMenuSubItem key={item.id}>
+            <SectionDot active={item.active} className="absolute top-1/2 -left-4 -translate-y-1/2" />
+            <SidebarMenuSubButton asChild isActive={item.active} className="h-8 rounded-[8px] px-2 text-sm text-sidebar-foreground">
+              <Link href={item.href} aria-current={item.active ? "page" : undefined} onClick={() => setOpenMobile(false)}><span>{item.label}</span></Link>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>)}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </SidebarMenuItem>
+  </Collapsible>;
+}
+/** A page's dot on the section line: an outlined ring, filled with the primary colour for the open page. */
+function SectionDot({ active, className }: { active: boolean; className?: string }) {
+  return <span aria-hidden="true" data-nav-dot={active ? "active" : ""} className={cn("size-[7px] shrink-0 rounded-full border", active ? "border-primary bg-primary" : "border-sidebar-foreground/45 bg-sidebar", className)} />;
+}
+/**
+ * The desktop sidebar's Create button (Shadcn UI Kit dashboard-shell8's Quick Create button, approved 2026-12-04): it opens the same create menu as
+ * the phone's + button, with the same role filtering, from the left. Hidden on phones, where the phone menu has its own.
+ */
+function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  const { isMobile } = useSidebar();
+  if (isMobile || !groups.length) return null;
+  return (
+    <SidebarGroup className="px-[13px] pt-1 pb-2 group-data-[collapsible=icon]:px-0">
+      <SidebarGroupContent className="flex flex-col gap-2">
+        <SidebarMenu>
+          <SidebarMenuItem className="flex items-center gap-2">
+            <PhoneCreateMenu groups={groups} side="left" trigger={
+            <SidebarMenuButton
+              tooltip={t("phoneCreate")}
+              data-sidebar-create=""
+              className={cn(menuButton, "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear", "font-medium data-[state=open]:bg-primary data-[state=open]:hover:bg-primary data-[state=open]:hover:text-primary-foreground")}
+            >
+              <CirclePlusIcon aria-hidden="true" />
+              <span className="group-data-[collapsible=icon]:sr-only">{t("phoneCreate")}</span>
+            </SidebarMenuButton>} />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
 }
 /** Up to two initials from a display name (or the first letter of an email). */
 function initials(name: string) {
@@ -96,10 +168,11 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
 }
 const modeNavId = "shell-mode-navigation";
 /** Per-mode sidebar (shell slice 2, behind a flag): the switcher plus the groups of the shown mode. Choosing a mode never navigates. */
-function ModeNavigation({ selected, workspace, pathname, features, announce }: { selected: string; workspace?: Workspace; pathname: string; features: readonly NavFeature[]; announce: (message: string) => void }) {
+function ModeNavigation({ selected, workspace, pathname, features, create, announce }: { selected: string; workspace?: Workspace; pathname: string; features: readonly NavFeature[]; create: PhoneCreateGroup[]; announce: (message: string) => void }) {
   const t = useTranslations("ComponentsAppShell");
+  const { isMobile } = useSidebar();
   const viewer = { role: workspace?.role, audience: workspace?.audience, features };
-  const available = useMemo(() => availableModes(modeAvailability({ role: workspace?.role, audience: workspace?.audience, features })), [workspace?.role, workspace?.audience, features]);
+  const available = useMemo(() => availableModes(modeAvailability({ role: workspace?.role, audience: workspace?.audience, features, keepTop: isMobile })), [workspace?.role, workspace?.audience, features, isMobile]);
   const choice = useSyncExternalStore(subscribeMode, modeSnapshot, () => null);
   const [peek, setPeek] = useState<{ mode: NavMode; pathname: string } | null>(null);
   // A preview ends on every navigation, so Back to the page it was made on does not bring it back.
@@ -128,9 +201,13 @@ function ModeNavigation({ selected, workspace, pathname, features, announce }: {
   useEffect(() => {
     if (!focusNav.current) return;
     focusNav.current = false;
-    navRef.current?.querySelector<HTMLElement>("a[href]")?.focus();
+    // The mode's own first row (the top rows and Create are shared by every mode).
+    navRef.current?.querySelector<HTMLElement>("[data-mode-entries] :is(a[href], button)")?.focus();
   }, [mode]);
   const { groups } = resolveModeNavigation({ tenantId: selected, ...viewer, pathname, mode });
+  // Home, Discover and Communities lead every mode on the desktop (founder decision, 4 Dec 2026); phones keep each mode's own groups.
+  const top = isMobile ? null : resolveSidebarTop({ tenantId: selected, ...viewer, pathname });
+  const shown = top ? groups : resolveModeNavigation({ tenantId: selected, ...viewer, pathname, mode, keepTop: true }).groups;
   const modeLabel = t(modeLabelKey(mode));
   // An open editor swaps the entry list for the item's own sidebar while the owning mode is shown (mode === derived; previewing another mode shows
   // that mode's entries so the user is never trapped); the logo row and mode switcher stay.
@@ -150,16 +227,25 @@ function ModeNavigation({ selected, workspace, pathname, features, announce }: {
     target?.focus();
   }, [swapped]);
   const entries = <nav ref={navRef} id={modeNavId} aria-label={t("workspaceNavigationMode", { mode: modeLabel })} data-shell-mode={mode}>
+      <SidebarCreate groups={create} />
+      {top && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
+        {top.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
+      </SidebarMenu></SidebarGroup>}
+      <div data-mode-entries="">
       {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
         <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>}
-      {groups.map((group) => group.pinned
+      {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
+        {groups.filter((group) => !group.pinned).map((group) => <SectionGroup key={group.id} label={t(group.label)} icon={group.icon} items={group.items.map((item) => ({ ...item, label: t(item.label) }))} />)}
+      </SidebarMenu></SidebarGroup>}
+      {isMobile && shown.map((group) => group.pinned
         ? <SidebarGroup key={group.id} className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px">
           {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
         </SidebarMenu></SidebarGroup>
         : <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
           {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
         </NavigationGroup>)}
+      </div>
     </nav>;
   return <>
     {/* One compact header row: logo left, mode icons right (a single mode needs no switcher). */}
@@ -207,6 +293,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
   const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
   const dock = phone?.dock ? phone : null;
+  // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
+  const createGroups = useMemo(() => phone?.create ?? (selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).create : []),
+    [phone, selected, workspace?.role, workspace?.audience, pathname, features]);
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
@@ -235,7 +324,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
-        {modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} announce={setAnnouncement} />
+        {modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
             <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
