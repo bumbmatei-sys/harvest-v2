@@ -6,7 +6,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // Harvest Mobile M3 (4 Dec 2026): the ministry Home › Overview on phones, from the founder's prototype and the approved kit items (kpi-card1,
-// avatar5, dashboard-dropdown2, list-block30). Preview behind the harvest-phone-menu cookie. Synthetic data and the local test database only.
+// avatar5, dashboard-dropdown2, list-block30). The default phone layout. Synthetic data and the local test database only.
 // Screenshots go to HOME_SHOTS (default audit-shots/, which CI uploads); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -42,7 +42,6 @@ test("phone Home overview: communities, figures, notifications and today's focus
   expect((await post(page, `${api}/crm/tasks`, { title: "Prepare Sunday update", assigneeUserId: me, dueAt: ago(5) })).status()).toBe(201);
   expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: ago(26 * 60) })).status()).toBe(201);
 
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
   // The Home tab opens its first section, Overview, on the Dashboard page.
   await page.goto(`${root}/crm/people`);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home" }).click();

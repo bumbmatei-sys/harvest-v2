@@ -180,7 +180,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   settings?: ShellSettings;
   /** Shell slice 2 flag: three-mode switcher and per-mode sidebar. Off renders the single sidebar exactly as before. */
   modeSwitcher?: boolean;
-  /** Harvest Mobile M1 flag: the phone menu (bottom tabs, section and page pills, create button) below lg. Off keeps today's phone layout. */
+  /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   children: React.ReactNode; workspaces: Workspace[]; selected?: string; email: string;
   /** The person's display name; the account row falls back to the part of the email before the @ when it is blank. */

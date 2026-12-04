@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // Harvest Mobile M3b (4 Dec 2026): trend lines on the Home figure cards (stat-card12 sparkline), Recently opened (list-block16), the Activity
-// page (timeline-block3) and the community picture on the Home tiles (avatar5). Phone preview behind the harvest-phone-menu cookie; the desktop
+// page (timeline-block3) and the community picture on the Home tiles (avatar5). The phone menu is the default phone layout; the desktop
 // sidebar is unchanged. Synthetic data, the local test database and the loopback storage mock only. Screenshots go to HOME_SHOTS (default
 // audit-shots/); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -86,7 +86,6 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
   const task = await (await post(page, `${api}/crm/tasks`, { title: "Thank the new givers", assigneeUserId: me })).json();
   expect((await page.request.patch(`${api}/crm/tasks/${task.id}`, { headers: { origin }, data: { status: "done", version: task.version } })).ok()).toBe(true);
 
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
 
   await test.step("a square community picture, set in the editor, fills the Home tile", async () => {
     await page.goto(`${root}/communities/${groups[0]}/edit`);
@@ -152,7 +151,6 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
   }
 
   await test.step("desktop: no Activity row in the sidebar, the Home dashboard as before", async () => {
-    await page.context().clearCookies({ name: "harvest-phone-menu" });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${root}/home`);
     await expect(page.locator("[data-ministry-home]")).toBeVisible();

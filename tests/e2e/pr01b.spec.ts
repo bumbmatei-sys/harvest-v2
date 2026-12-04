@@ -201,12 +201,14 @@ async function shellMatrix(page: Page) {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(inset).toHaveCSS("margin-top", "0px");
     await expect(inset).toHaveCSS("border-radius", "0px");
-    await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
-    await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+    // Phones get the phone menu (founder default, 4 Dec 2026): no sidebar toggle in the top bar; the bottom tabs carry the navigation.
+    await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
+    const tabs = page.getByRole("navigation", { name: "Main menu" });
+    await expect(tabs).toBeVisible();
     await capture(page, `shell-mobile-${brand}-${mode}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("dialog", { name: "Sidebar" }).getByRole("link", { name: "People", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+    await tabs.getByRole("link", { name: "People", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   }
   // Flip the footer toggle itself and verify its stored mode survives reload.
@@ -401,19 +403,20 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await capture(page, "contacts-unauthorized-original-dark");
   await viewerContext.close();
   await page.goto(detail);
-  await page.setViewportSize({ width: 390, height: 844 });
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
-    await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+    // The brand and mode controls sit in the desktop sidebar footer; phones get the phone menu (founder default, 4 Dec 2026), so pick them wide.
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await theme(page, brand, mode);
-    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await capture(page, `contact-detail-mobile-${brand}-${mode}`);
-    await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-    const people = page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "People", exact: true });
-    await expect(people).toBeVisible();
-    await people.click();
-    await expect(page).toHaveURL(`${origin}${base}`);
+    // A record is a full-screen phone page (founder default phone menu, 4 Dec 2026): a 44px back button, no sidebar toggle and no bottom tabs.
+    const back = page.locator("[data-shell-header] [data-phone-back]");
+    await expect(back).toBeVisible();
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
+    await page.goto(base);
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();

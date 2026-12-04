@@ -25,13 +25,6 @@ const tab = (page: Page, name: string) => tablist(page).getByRole("tab", { name,
 // Icon-only tabs: the accessible name is the only label, and no text is visible.
 const tabNames = (list: Locator) => list.getByRole("tab").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label")));
 const nav = (page: Page) => page.getByRole("navigation", { name: /^Ministry navigation/ });
-async function openDrawer(page: Page) {
-  const trigger = page.locator('[data-shell-header] [data-sidebar="trigger"]');
-  await trigger.click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
-  return drawer;
-}
 async function setColorMode(page: Page, mode: string, url: string) {
   await page.goto(url);
   await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
@@ -90,7 +83,7 @@ test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persi
   await expect(nav(page).getByRole("link", { name: "People", exact: true })).toHaveCount(0);
   await expect(nav(page).getByRole("link", { name: "Ministries", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-mode-announcer]")).toHaveText("Public menu");
-  await expect(page.locator("[data-shell-header]").getByText("People", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("People", { exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/desktop-1280-public-light.png` });
   expect(await page.evaluate(() => localStorage.getItem("harvest.shell.mode"))).toBe("public");
 
@@ -106,14 +99,14 @@ test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persi
   await tab(page, "Public").click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toBeVisible();
-  await expect(page.locator("[data-shell-header]").getByText("Ministry settings", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Ministry settings", { exact: true })).toBeVisible();
   // Back to the page the preview was made on does not bring the preview back.
   await nav(page).getByRole("link", { name: "Communities", exact: true }).click();
   await expect(page).toHaveURL(/\/communities$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("[data-shell-header]").getByText("Ministry settings", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Ministry settings", { exact: true })).toBeVisible();
   await page.goto(`/workspaces/${id}/appearance`);
   await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
   await page.goto(`/workspaces/${id}/crm/settings/fields`);
@@ -203,7 +196,7 @@ test("icon rail: icons only with tooltips, vertical tablist", async ({ page }) =
   await axe(page);
 });
 
-test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, drawer switcher", async ({ page }) => {
+test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, phone menu", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
@@ -217,25 +210,23 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
     await page.reload();
     const phone = width < 1024;
     if (phone) {
-      const drawer = await openDrawer(page);
-      await expect(drawer.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
-      for (const name of ["Operations", "Public"]) {
-        const box = (await drawer.getByRole("tab", { name, exact: true }).boundingBox())!;
-        expect(box.height, `${width} ${mode} ${name} tab`).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
+      // Below 1024px the phone menu (founder default, 4 Dec 2026) replaces the drawer and its mode switcher: no sidebar toggle in the top bar;
+      // the bottom tabs, section pills and page pills carry the same pages.
+      await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
+      await expect(tablist(page)).toBeHidden();
+      const tabs = page.getByRole("navigation", { name: "Main menu" });
+      await expect(tabs).toBeVisible();
+      for (const link of await tabs.getByRole("link").all()) {
+        const box = (await link.boundingBox())!;
+        expect(box.height, `${width} ${mode} bottom tab`).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
       }
-      for (const link of await drawer.getByRole("link").all()) expect((await link.boundingBox())!.height, `${width} ${mode} drawer link`).toBeGreaterThanOrEqual(44);
       await axe(page);
-      if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-drawer-operations-${mode}.png` });
-      await drawer.getByRole("tab", { name: "Public", exact: true }).click();
-      await expect(drawer).toBeVisible();
-      await expect(drawer.getByRole("navigation", { name: "Ministry navigation: Public" }).getByRole("link", { name: "Communities", exact: true })).toBeVisible();
-      for (const link of await drawer.getByRole("navigation").getByRole("link").all()) expect((await link.boundingBox())!.height, `${width} ${mode} public link`).toBeGreaterThanOrEqual(44);
-      await axe(page);
-      if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-drawer-public-${mode}.png` });
-      // Following a link closes the drawer as before.
-      await drawer.getByRole("link", { name: "Communities", exact: true }).click();
+      if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-people-${mode}.png` });
+      await tabs.getByRole("link", { name: "Store", exact: true }).click();
+      await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Communities", exact: true }).click();
       await expect(page).toHaveURL(/\/communities$/);
-      await expect(drawer).toHaveCount(0);
+      await axe(page);
+      if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-store-${mode}.png` });
     } else {
       await expect(tablist(page)).toBeVisible();
       for (const name of ["Operations", "Public"]) await expect(tab(page, name)).toBeVisible();

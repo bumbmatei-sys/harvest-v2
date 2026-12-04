@@ -48,12 +48,6 @@ const steps = (page: Page) => page.getByRole("navigation", { name: "Community se
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 2 });
 /** Visible interactive controls under 44px tall (touch targets). */
 const short = (locator: Locator) => locator.evaluateAll((nodes) => nodes.filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map((n) => `${n.tagName} ${(n.textContent ?? "").trim().slice(0, 30)}`));
-async function openDrawer(page: Page) {
-  await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
-  return drawer;
-}
 
 test("flag off: the editor keeps its in-page step list and the single sidebar", async ({ page }) => {
   test.skip(!off, "parity run uses HARVEST_SHELL_MODES=disabled");
@@ -245,7 +239,7 @@ test("steps need attention when the name is cleared; keyboard path through the s
   await expect(heading(page, "Joining")).toBeFocused();
 });
 
-test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px targets, drawer sidebar", async ({ page }) => {
+test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px targets, phone menu", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
@@ -307,14 +301,14 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     await expect(heading(page, "Joining")).toBeFocused();
     expect(await short(page.getByRole("button", { name: /^(Next|Back)$/ }))).toEqual([]);
 
-    // The drawer shows the editing sidebar with 44px targets; choosing a step closes it.
-    const drawer = await openDrawer(page);
-    await expect(drawer.getByRole("group", { name: "Editing Grace Bible Study" })).toBeVisible();
-    await expect(drawer.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
-    expect(await short(drawer.locator("[data-editor-steps] button, [data-shell-editing] a"))).toEqual([]);
-    await axe(page);
-    if (scheme === "light") await page.screenshot({ path: `${evidence}/phone-360-drawer-light.png` });
-    await drawer.getByRole("button", { name: /Channels/ }).click();
+    // Phones get the phone menu (founder default, 4 Dec 2026): no sidebar toggle and no drawer, so the step bar's All steps sheet is the way to
+    // every step; choosing one closes it.
+    await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
+    await trigger.click();
+    const steps360 = page.getByRole("dialog", { name: "All steps" });
+    await expect(steps360).toBeVisible();
+    if (scheme === "light") await page.screenshot({ path: `${evidence}/phone-360-steps-sheet-light.png` });
+    await steps360.getByRole("button", { name: /Channels/ }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(heading(page, "Channels")).toBeFocused();
   }

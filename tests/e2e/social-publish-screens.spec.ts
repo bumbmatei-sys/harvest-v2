@@ -163,11 +163,12 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     await page.getByRole("tab", { name: "Public" }).click();
     await page.setViewportSize({ width: 360, height: 800 });
     await sidebarSession.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 2, mobile: false });
-    await page.getByRole("banner").getByRole("button", { name: "Toggle Sidebar" }).click();
-    await page.getByRole("dialog", { name: "Sidebar" }).getByRole("tab", { name: "Public" }).click();
-    await expect(page.getByRole("dialog", { name: "Sidebar" }).getByRole("link", { name: "Planner" })).toBeVisible();
+    // Phones get the phone menu (founder default, 4 Dec 2026) instead of the sidebar drawer: the Publish tab's page pills list the Planner
+    // (phone label Scheduled, as in the prototype).
+    await page.goto(`/workspaces/${tenant}/crm/people`);
+    await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
-    await page.keyboard.press("Escape");
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();
 

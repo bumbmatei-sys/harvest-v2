@@ -4,6 +4,7 @@ import { expect as baseExpect, test, type Locator, type Page } from "./helpers/t
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
+import { phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
 
 // CRM-07 browser proof: per-purpose opt-in, an association refused without consent, an opt-in
 // recorded from the card, a Zernio message linked and shown on the timeline, a withdrawal that
@@ -136,7 +137,7 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   expect((await api(page, "get", `/api/workspaces/${own}/contacts/${person}/timeline`)).status).toBe(403);
   await otherContext.close();
 
-  // Mobile: every new control is at least 44px tall, and Tab reaches every sidebar link.
+  // Mobile: every new control is at least 44px tall, and Tab reaches every phone menu link.
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoHydrated(page, `${root}/crm/people/${person}`);
   for (const button of await permissions.getByRole("button").all()) await expectTouchTarget(button);
@@ -147,18 +148,8 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   for (const control of [dialog.getByLabel("Source"), dialog.getByLabel("What happened"), dialog.getByLabel("Purpose"), dialog.getByLabel("When"), dialog.getByLabel("Reference"), dialog.getByRole("button", { name: "Link activity" }), dialog.getByRole("button", { name: "Cancel" })]) await expectTouchTarget(control);
   await capture(page, "log-activity-mobile-light");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  const sheet = page.getByRole("dialog", { name: "Sidebar", exact: true });
-  const navigation = sheet.getByRole("navigation", { name: "Ministry navigation" });
-  const expected = new Set(await navigation.getByRole("link").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))));
-  await sheet.getByRole("link", { name: "Harvest", exact: true }).focus();
-  for (let tab = 0; tab < 40 && expected.size; tab++) {
-    await page.keyboard.press("Tab");
-    const href = await navigation.evaluate((nav) => (nav.contains(document.activeElement) ? document.activeElement?.getAttribute("href") : null));
-    if (href) expected.delete(href);
-  }
-  expect([...expected], "sidebar links Tab never reached").toEqual([]);
-  await page.keyboard.press("Escape");
+  // Phones get the phone menu (founder default, 4 Dec 2026): Tab reaches every section pill, page pill and bottom tab, each a 44px target.
+  expect(await phoneMenuKeyboardAndTargets(page)).toEqual({ unreached: [], small: [] });
   await gotoHydrated(page, `${root}/crm/companies/${company}`);
   await capture(page, "company-mobile-light");
 

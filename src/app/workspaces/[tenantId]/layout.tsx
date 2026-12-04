@@ -19,13 +19,13 @@ import { docsEnabled } from "@/server/docs";
 import { officeScreensEnabled } from "@/server/office-gate";
 import { socialScreensEnabled } from "@/server/social-publish-gate";
 import { shellModesEnabled } from "@/server/shell-modes";
-import { phoneMenuCookie, phoneMenuEnabled } from "@/server/phone-menu";
+import { phoneMenuEnabled } from "@/server/phone-menu";
 import { shellSettings } from "@/server/shell-settings";
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ tenantId: string }> }) {
   const session = await pageSession(), { tenantId } = await params;
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
-  const phoneMenu = phoneMenuEnabled(cookieStore.get(phoneMenuCookie)?.value);
+  const phoneMenu = phoneMenuEnabled();
   const workspaces = await listWorkspaces(getDb(), session.user.id);
   const plain = await shellSettings(getDb(), session.user.id);
   if (!uuidInput.safeParse(tenantId).success) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;

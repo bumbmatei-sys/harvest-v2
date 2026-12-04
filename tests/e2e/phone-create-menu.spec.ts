@@ -5,11 +5,10 @@ import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
 
 // Phone create menu (founder's prototype, 3 Dec 2026): the + sheet lists everything the viewer can create, from any tab, grouped like the
-// prototype with the current tab's group first. Behind the harvest-phone-menu preview cookie. Synthetic data and the local test database only.
+// prototype with the current tab's group first. The default phone layout. Synthetic data and the local test database only.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const dir = "audit-shots";
-const phoneMenu = { name: "harvest-phone-menu", value: "on", url: origin };
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
@@ -31,7 +30,6 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
-  await page.context().addCookies([phoneMenu]);
 
   // From People the sheet offers several groups, People first, and kinds from other sections too.
   await page.goto(`${root}/crm/people`);
@@ -107,7 +105,6 @@ test("phone create menu: every kind from any tab, search, create intent and role
 
   // A viewer creates nothing (viewers have no People page since #345, so this uses Organizations), so the + button is absent and no Campaign or Product kind is offered.
   const viewer = await addMember(page, browser, "viewer", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
-  await viewer.context.addCookies([phoneMenu]);
   await viewer.page.goto(`${root}/crm/companies`);
   await expect(viewer.page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);

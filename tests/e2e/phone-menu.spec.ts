@@ -3,8 +3,8 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is a preview behind the
-// harvest-phone-menu cookie, so other specs keep today's phone layout. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
+// Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is the default phone
+// layout (founder approval, 4 Dec 2026); HARVEST_PHONE_MENU=disabled is the emergency off switch. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
 // (CI uploads them as an artifact). Synthetic data and the local test database only.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
@@ -38,13 +38,12 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
 
-  // Without the preview cookie nothing changes on a phone.
+  // The phone menu is the default phone layout: no cookie or flag, and no breadcrumb or sidebar toggle in the top bar.
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
-
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
-  await page.goto(`${root}/crm/people`);
+  await expect(page.locator("[data-phone-dock]")).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" })).toBeHidden();
+  await expect(page.locator("[data-shell-header]").getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   const tabs = page.getByRole("navigation", { name: "Main menu" });
   await expect(tabs).toBeVisible();
   await expect(tabs.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");

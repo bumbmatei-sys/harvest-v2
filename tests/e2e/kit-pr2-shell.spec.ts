@@ -179,7 +179,7 @@ test("switcher: 44px targets, axe and no overflow at five widths in light and da
     await axe();
     if (width === 360 || width === 1440) await page.screenshot({ path: `${evidence}/switcher-search-${width}-${mode}.png` });
     if (width === 390 && mode === "light") {
-      // On a phone the menu sits inside the sidebar sheet; choosing a ministry navigates and closes the sheet.
+      // On a phone the menu opens from the phone menu's avatar; choosing a ministry navigates and closes the dialog.
       await dialog.getByRole("option").filter({ hasText: "Bethel Mission" }).click();
       await expect(page).not.toHaveURL(new RegExp(current));
       await expect(page).toHaveURL(/\/workspaces\/.+\/crm\/people$/);

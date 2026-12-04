@@ -118,8 +118,6 @@ const audit = test.extend<object, { owner: Owner }>({
       expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Avery Sample", locale: null, cityRegion: null } })).ok()).toBe(true);
       const created = await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } });
       expect(created.ok()).toBe(true);
-      // The phone menu (Harvest Mobile) is the phone layout being audited; outside production it is a preview behind this cookie.
-      await context.addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
       owner = { storageState: await context.storageState(), tenant: (await created.json()).tenantId as string };
       await context.close();
       await writeFile(file, JSON.stringify(owner), { mode: 0o600 });

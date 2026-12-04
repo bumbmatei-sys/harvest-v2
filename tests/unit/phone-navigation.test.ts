@@ -163,12 +163,12 @@ describe("phone header search", () => {
 });
 
 describe("phone menu flag", () => {
-  it("is off in production unless enabled, and a preview cookie elsewhere", () => {
-    expect(phoneMenuEnabled("on", { NODE_ENV: "production" })).toBe(false);
-    expect(phoneMenuEnabled(undefined, { NODE_ENV: "production", HARVEST_PHONE_MENU: "enabled" })).toBe(true);
-    expect(phoneMenuEnabled(undefined, { NODE_ENV: "development" })).toBe(false);
-    expect(phoneMenuEnabled("on", { NODE_ENV: "test" })).toBe(true);
-    expect(phoneMenuEnabled("yes", { NODE_ENV: "test" })).toBe(false);
-    expect(phoneMenuEnabled("on", { NODE_ENV: "test", HARVEST_PHONE_MENU: "disabled" })).toBe(false);
+  it("is on by default everywhere, and off only with the emergency switch", () => {
+    expect(phoneMenuEnabled({ NODE_ENV: "production" })).toBe(true);
+    expect(phoneMenuEnabled({ NODE_ENV: "development" })).toBe(true);
+    expect(phoneMenuEnabled({ NODE_ENV: "test" })).toBe(true);
+    expect(phoneMenuEnabled({ NODE_ENV: "production", HARVEST_PHONE_MENU: "enabled" })).toBe(true);
+    expect(phoneMenuEnabled({ NODE_ENV: "production", HARVEST_PHONE_MENU: "disabled" })).toBe(false);
+    expect(phoneMenuEnabled({ NODE_ENV: "test", HARVEST_PHONE_MENU: "disabled" })).toBe(false);
   });
 });
