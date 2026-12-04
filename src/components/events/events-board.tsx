@@ -41,9 +41,9 @@ export function EventsBoard({ events, view, month, date, base, detail, now, mana
       className={cn("inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4 lg:min-h-9", view === item ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(item === "calendar" ? "month" : item)}</Link>)}
   </nav>;
   const time = (value: Date) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(value);
-  const line = (event: CalendarEvent) => <>
+  const line = (event: CalendarEvent, isOverlapLead = false) => <>
     <span className={cn("truncate font-medium", event.status === "cancelled" && "line-through")}>{event.title}</span>
-    <span className="truncate text-muted-foreground">{time(event.start)}</span>
+    <span className={cn("truncate text-muted-foreground", isOverlapLead && "max-sm:sr-only")}>{time(event.start)}</span>
   </>;
   const grid = () => {
     const first = view === "week" ? weekStart(day) : day, step = view === "week" ? 7 : 1;

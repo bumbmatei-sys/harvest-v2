@@ -46,6 +46,8 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
   const t = useTranslations("CommunityChat"), id = useId();
   const [picker, setPicker] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  // Set when a member is chosen: closing the picker then returns focus to the message field, not the @ button, so typing carries on in the message.
+  const chosen = useRef(false);
   // Start at one line and grow with the text. field-sizing does this natively where supported; this covers the rest.
   useLayoutEffect(() => {
     const element = field.current;
@@ -61,6 +63,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     const previous = draft.text.replace(/(^|\s)@[^@\s]*$/, "$1").trimEnd();
     const prefix = previous ? `${previous} ` : "";
     onChange({ text: `${prefix}@${person.name} `, mentions: [...mentions, person] });
+    chosen.current = true;
     setPicker(false);
   }
   return <form className="min-w-0 shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0 md:pb-3" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(); }}>
@@ -82,7 +85,15 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
         {mentionable && <Popover open={picker} onOpenChange={setPicker}>
           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("mention")}
             disabled={blocked || busy || !members.length || draft.mentions.length >= 10}><AtSign aria-hidden="true" /></Button></PopoverTrigger>
-          <PopoverContent align="end" className="p-0">
+          <PopoverContent align="end" className="p-0" onCloseAutoFocus={event => {
+            if (!chosen.current) return;
+            chosen.current = false;
+            event.preventDefault();
+            const element = field.current;
+            if (!element) return;
+            element.focus();
+            element.setSelectionRange(element.value.length, element.value.length);
+          }}>
             <Command><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
               <CommandList><CommandEmpty>{t("noMembers")}</CommandEmpty>
                 {members.map(person => <CommandItem className="min-h-11" value={`${person.name} ${person.id}`}

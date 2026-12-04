@@ -35,7 +35,7 @@ interface WeekViewProps {
   events: CalendarEvent[];
   onEventSelect: (event: CalendarEvent) => void;
   /** What a post looks like inside its block (platform marks, time and text). */
-  renderChip: (event: CalendarEvent) => React.ReactNode;
+  renderChip: (event: CalendarEvent, isOverlapLead: boolean) => React.ReactNode;
   /** A post or draft dropped on a quarter hour of a day. Omit for a read-only grid: nothing is draggable and no cell accepts a drop. */
   onDropAt?: (day: Date, time: number, data: DataTransfer) => void;
   /** `day` shows only the day of `currentDate` (Office Calendar); `week` is the Monday-first week (default). */
@@ -289,7 +289,8 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
             {(processedDayEvents[dayIndex] ?? []).map((positionedEvent) => (
               <div
                 key={positionedEvent.event.id}
-                className="absolute z-10 px-0.5"
+                // On narrow columns, leave 24px of the lead above the 44px overlap control.
+                className={cn("absolute z-10 px-0.5", positionedEvent.group && "min-h-[4.25rem] sm:min-h-11")}
                 style={{
                   top: `${positionedEvent.top}px`,
                   height: `${positionedEvent.height}px`,
@@ -301,7 +302,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
                 {positionedEvent.group && <Popover>
                   <PopoverTrigger asChild>
                     <button type="button" data-testid="overlap-more" aria-label={overlap.moreLabel(positionedEvent.group.length - 1)}
-                      className="bg-primary text-primary-foreground focus-visible:ring-ring/50 absolute inset-y-0 right-0.5 z-10 flex min-h-11 w-8 items-center justify-center rounded-md text-xs font-semibold outline-none focus-visible:ring-[3px]">
+                      className="bg-primary text-primary-foreground focus-visible:ring-ring/50 absolute right-0.5 bottom-0 z-10 flex min-h-11 w-8 items-center justify-center rounded-md text-xs font-semibold outline-none focus-visible:ring-[3px] sm:inset-y-0">
                       <span aria-hidden="true">{overlap.moreText(positionedEvent.group.length - 1)}</span>
                     </button>
                   </PopoverTrigger>
@@ -328,8 +329,8 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
                     e.dataTransfer.setData("application/x-harvest-post", positionedEvent.event.id);
                     e.dataTransfer.effectAllowed = "move";
                   }}
-                  className={cn("@container bg-card hover:bg-muted/60 focus-visible:ring-ring/50 flex size-full min-h-11 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md border p-1 text-left text-xs shadow-xs outline-none focus-visible:ring-[3px] sm:min-h-0", positionedEvent.group && "pe-9")}>
-                  {renderChip(positionedEvent.event)}
+                  className={cn("@container bg-card hover:bg-muted/60 focus-visible:ring-ring/50 flex size-full min-h-11 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md border p-1 text-left text-xs shadow-xs outline-none focus-visible:ring-[3px]", positionedEvent.group ? "sm:pe-9" : "sm:min-h-0")}>
+                  {renderChip(positionedEvent.event, Boolean(positionedEvent.group))}
                 </button>
               </div>
             ))}
