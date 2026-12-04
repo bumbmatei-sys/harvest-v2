@@ -33,8 +33,10 @@ beforeAll(async () => {
     { tenantId: tenant, title: "Viewer's own task", assigneeUserId: viewer, createdBy: owner, dueAt: soon },
   ]));
   await withTenant(f.db, owner, tenant, "communities:manage", (tx) => tx.insert(communities).values([
-    { tenantId: tenant, slug: "home-harvest", name: "Harvest", createdBy: owner },
-    { tenantId: tenant, slug: "home-prayer", name: "Prayer Room", createdBy: owner },
+    // Distinct creation times, so the oldest-first order is fixed (rows from one statement would share now()).
+    { tenantId: tenant, slug: "home-harvest", name: "Harvest", createdBy: owner, createdAt: new Date(now.getTime() - 3 * 60_000) },
+    { tenantId: tenant, slug: "home-prayer", name: "Prayer Room", createdBy: owner, createdAt: new Date(now.getTime() - 2 * 60_000) },
+    { tenantId: tenant, slug: "home-archived", name: "Archived group", createdBy: owner, status: "archived", createdAt: new Date(now.getTime() - 60_000) },
   ]));
   const client = await f.admin.connect();
   try {
@@ -61,6 +63,7 @@ it("refuses a member of another ministry", async () => {
 it("gives the owner every block from this ministry only", async () => {
   const home = await ministryHomeOverview(f.db, owner, tenant, now);
   expect(home.contacts).toBe(4);
+  // The archived community is left out.
   expect(home.communities?.map((row) => row.name)).toEqual(["Harvest", "Prayer Room"]);
   // 500 net of the reversal; the reversed gift no longer counts.
   expect(home.giving).toEqual({ currency: "EUR", totalCents: "50000", gifts: 2 });

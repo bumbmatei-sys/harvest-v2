@@ -75,7 +75,8 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     const home: MinistryHomeOverview = { timeZone };
     if (blocks.communities) {
       home.communities = await tx.select({ id: communities.id, name: communities.name }).from(communities)
-        .where(eq(communities.tenantId, tenant)).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
+        // Archived communities are left out; drafts stay, since staff may still be setting them up.
+        .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
     }
     if (blocks.contacts) {
       const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(eq(contacts.tenantId, tenant), isNull(contacts.erasedAt)));
