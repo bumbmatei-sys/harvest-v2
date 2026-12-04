@@ -83,7 +83,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
       </div>
       {summary.length > 0 && <div className="flex min-h-11 items-center justify-between gap-3 text-xs text-muted-foreground" data-discover-summary="">
         <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
-        <Button type="button" variant="link" className="h-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
+        <Button type="button" variant="link" className="h-11 min-w-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
       </div>}
       <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
         label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type }))} />

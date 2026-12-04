@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
-import { discoverAdmin } from "./helpers/discover";
+import { discoverAdmin, smallDiscoverTargets } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -41,15 +41,7 @@ async function audit(page: Page, name: string) {
 /** Visible buttons, links and fields of the main area reach 44px on a phone. */
 async function expectTouchTargets(page: Page, scope: string) {
   await page.setViewportSize({ width: 360, height: 740 });
-  const small = await page.evaluate((selector) => [...document.querySelectorAll(`${selector} :is(a[href],button,select,input:not([type=hidden]),[role=switch],[role=tab],[role=radio])`)].filter((element) => {
-    // A card's or a phone row's title link covers the whole card or row through its ::after (the kit's stretched link), so its target is the card or row.
-    const extended = getComputedStyle(element, "::after").position === "absolute";
-    const stretched = extended ? element.closest("[data-slot=listing-card], [data-discover-row]") : null;
-    // A type pill's invisible ::after extends the 34px pill to a 44px tap area (page-pills.tsx).
-    const pad = extended && element.hasAttribute("data-phone-page-button") ? 10 : 0;
-    const box = (stretched ?? element).getBoundingClientRect(), style = getComputedStyle(element);
-    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && !element.closest("[aria-hidden=true]") && (box.height + pad < 43.5 || box.width < 43.5) && !element.classList.contains("sr-only") && element.getAttribute("type") !== "checkbox";
-  }).map((element) => `${element.tagName} ${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 30)} ${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`), scope);
+  const small = await smallDiscoverTargets(page, scope);
   expect(small, "targets under 44px").toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
 }
@@ -186,6 +178,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(sheet.getByLabel("Sort by")).toHaveValue("price_asc");
   await expect(sheet.getByLabel("Category")).toHaveValue("prayer");
   await anon.keyboard.press("Escape");
+  // The summary line and its Clear are 44px targets too.
+  await expectTouchTargets(anon, "main");
   await anon.setViewportSize({ width: 1280, height: 900 });
   // Clear keeps the type and the sort and removes the filters.
   await anon.getByRole("button", { name: "Clear", exact: true }).click();
