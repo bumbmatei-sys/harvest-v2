@@ -91,26 +91,8 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await check(page, "05-comments", scheme);
     await comments.getByRole("button", { name: "Back" }).click();
 
-    // Share: this page or the entire doc, then the share sheet with Permissions and Public.
-    await bar.getByRole("button", { name: "Share" }).click();
-    const chooser = page.getByRole("dialog", { name: "Share" });
-    await expect(chooser.getByRole("button", { name: "Share this page" })).toBeVisible();
-    await check(page, "06-share-chooser", scheme);
-    await chooser.getByRole("button", { name: "Share entire doc" }).click();
-    const sheet = page.locator("[data-docs-share-sheet]");
-    await expect(sheet.getByRole("combobox", { name: "Who can open this doc" })).toBeVisible();
-    await expect(sheet.getByText("Owner", { exact: true })).toBeVisible();
-    await check(page, "07-share-permissions", scheme);
-    await sheet.getByRole("tab", { name: "Public" }).click();
-    await expect(sheet.getByRole("heading", { name: "Publish on the web" })).toBeVisible();
-    // Public links are off on this deployment: the action stays visible, disabled, and marked Coming soon.
-    await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
-    await expect(sheet.getByText("Coming soon")).toBeVisible();
-    await check(page, "08-share-public", scheme);
-    await sheet.getByRole("button", { name: "Done" }).click();
-    await expect(sheet).toBeHidden();
-
-    // Menu: one Share / Export item first, opening its options as a second level.
+    // No Share button in the top bar: every share option is in the menu under Share / Export, opening its second level.
+    await expect(bar.getByRole("button", { name: "Share", exact: true })).toHaveCount(0);
     await bar.getByRole("button", { name: "Doc settings" }).click();
     const menu = page.locator("[data-docs-menu]");
     await expect(menu.getByRole("tabpanel").getByRole("button").first()).toHaveText("Share / Export");
@@ -119,9 +101,28 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     const options = menu.locator("[data-docs-submenu]");
     for (const name of ["Share with other admins", "Share on the web", "Export as Word (.docx)", "PDF", "Markdown", "HTML"]) await expect(options.getByRole(name === "PDF" || name.startsWith("Export") || name === "Markdown" || name === "HTML" ? "link" : "button", { name, exact: true })).toBeVisible();
     await expect(options.locator("[data-coming-soon]")).toHaveCount(2);
+    await expect(options.locator("[data-coming-soon]").first()).toContainText("Share to Livestream");
     await targets(page, "[data-docs-menu]");
     await check(page, "10-menu-share-export", scheme);
-    await page.keyboard.press("Escape");
+
+    // Share with other admins opens the share sheet on Permissions; Share on the web opens it on Public.
+    await options.getByRole("button", { name: "Share with other admins", exact: true }).click();
+    const sheet = page.locator("[data-docs-share-sheet]");
+    await expect(sheet.getByRole("combobox", { name: "Who can open this doc" })).toBeVisible();
+    await expect(sheet.getByText("Owner", { exact: true })).toBeVisible();
+    await check(page, "07-share-permissions", scheme);
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(sheet).toBeHidden();
+    await bar.getByRole("button", { name: "Doc settings" }).click();
+    await menu.getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+    await options.getByRole("button", { name: "Share on the web", exact: true }).click();
+    await expect(sheet.getByRole("heading", { name: "Publish on the web" })).toBeVisible();
+    // Public links are off on this deployment: the action stays visible, disabled, and marked Coming soon.
+    await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+    await expect(sheet.getByText("Coming soon")).toBeVisible();
+    await check(page, "08-share-public", scheme);
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(sheet).toBeHidden();
 
     // Keyboard toolbar: shows while the text is edited; + opens the grouped insert drawer, and / opens the same list.
     await page.locator(".ProseMirror p").first().click();
