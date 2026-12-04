@@ -11,7 +11,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let tenant: string, otherTenant: string, campaign: string, otherCampaign: string;
-const owner = "dash-owner", other = "dash-other", staff = "dash-staff";
+const owner = "dash-owner", other = "dash-other", staff = "dash-staff", crmViewer = "dash-crm-viewer";
 const peopleName = "Synthetic private person";
 let now: Date;
 beforeAll(async () => {
@@ -20,11 +20,13 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "f".repeat(64));
   vi.stubEnv("DATABASE_URL", f.appURL);
   now = new Date();
-  await f.db.insert(users).values([owner, other, staff].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
+  await f.db.insert(users).values([owner, other, staff, crmViewer].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Dashboard ministry")).tenantId;
   otherTenant = (await createWorkspace(f.db, other, "Other dashboard ministry")).tenantId;
   await putMember(f.db, owner, tenant, `${staff}@example.invalid`, "member");
   await changeMemberAccess(f.db, owner, tenant, { userId: staff, role: "collaborator", grants: { campaigns: "view" } });
+  await putMember(f.db, owner, tenant, `${crmViewer}@example.invalid`, "member");
+  await changeMemberAccess(f.db, owner, tenant, { userId: crmViewer, role: "collaborator", grants: { crm: "view" } });
   campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic campaign", type: "conference" }, "dashboard-campaign")).id;
   otherCampaign = (await createCampaign(f.db, other, otherTenant, { name: "Other synthetic campaign", type: "conference" }, "other-dashboard-campaign")).id;
   await f.admin.query(`insert into contacts(tenant_id,name,created_at)
@@ -84,6 +86,16 @@ it("returns only the permitted blocks and masks every small chart count", async 
   for (const detail of [peopleName, "Synthetic newsletter", staff, owner, "@example.invalid", "assignee", "responseId"]) {
     expect(values).not.toContain(detail);
   }
+});
+
+it("shows contact stats to a collaborator with CRM view, and not to one without CRM access", async () => {
+  // contacts:read is a CRM view capability: the shared read check (mayRead) must not demand CRM manage.
+  const viewerHome = await workspaceHome(f.db, crmViewer, tenant, now);
+  expect(viewerHome.peopleAdded).toHaveLength(12);
+  expect(viewerHome.peopleAdded?.slice(-2).map(row => row.value)).toEqual([null, 5]);
+  for (const area of ["giving", "newsletter", "community", "social"]) expect(viewerHome).not.toHaveProperty(area);
+  const noCrmHome = await workspaceHome(f.db, staff, tenant, now);
+  expect(noCrmHome).not.toHaveProperty("peopleAdded");
 });
 
 it("leaves the restricted Connect tables inaccessible and omits the block when intake is disabled", async () => {

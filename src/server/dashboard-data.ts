@@ -3,18 +3,17 @@ import type { Database, Transaction } from "../db/client";
 import { campaignBoards, campaigns, campaignTasks, communityMemberships, communityPosts, contacts, crmTasks, newsletterCampaigns,
   socialPosts, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
-import { permissionAreaOf } from "../lib/access-areas";
 import { uuidInput } from "../lib/contact-input";
 import { CONNECT_RETENTION_POLICY, suppressSmall } from "../lib/connect-retention";
 import { dayKey } from "../lib/event-view";
-import { can, type Permission } from "../lib/permissions";
+import type { Permission } from "../lib/permissions";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { budgetSummaryOf } from "./campaign-budget";
 import { communitiesEnabled } from "./communities-mode";
 import { syntheticIntakeEnabled } from "./connect-intake-mode";
 import { eventsEnabled } from "./events";
-import { canAccessFeature } from "./feature-access";
 import { campaignFundraisingOf, fundraisingEnabled } from "./fundraising";
+import { mayRead } from "./home-overview";
 import { newsletterEnabled } from "./newsletter";
 import { periodRange } from "../lib/newsletter-analytics";
 import { AccessError } from "./permissions";
@@ -53,13 +52,6 @@ const monthStart = (date: string, offset = 0) => {
   const day = new Date(date);
   return utcDay(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + offset, 1)));
 };
-
-function allowed(tenant: string, access: string, permission: Permission) {
-  if (!can(access, permission)) return false;
-  const area = permissionAreaOf(permission);
-  if (area === "workspace" || area === "owner_admin") return true;
-  return canAccessFeature(tenant, { tenantId: tenant, access }, area, can("viewer", permission) ? "view" : "manage");
-}
 
 async function counts(tx: Transaction, dates: string[], query: SQL): Promise<Point[]> {
   const { rows } = await tx.execute<{ date: string; n: number }>(query);
@@ -100,7 +92,7 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     const from = weeks[0];
     const weekOf = (column: SQL) => sql`date_trunc('week', ${column} at time zone ${timeZone})::date::text`;
     const inWeeks = (column: SQL) => sql`${column} >= (${from}::timestamp at time zone ${timeZone}) and ${column} <= ${now.toISOString()}::timestamptz`;
-    const may = (permission: Permission) => allowed(tenant, access, permission);
+    const may = (permission: Permission) => mayRead(tenant, access, permission);
     const home: Home = { timeZone, smallGroupLabel: smallGroupLabel() };
     if (may("contacts:read")) {
       home.peopleAdded = await counts(tx, weeks, sql`
@@ -176,17 +168,17 @@ export function campaignSummary(db: Database, actor: string, workspace: string, 
       tasks: departments.map(row => ({ department: row.department, done: point(mask(row.done)), open: point(mask(row.open)) })) };
     const budget = await budgetSummaryOf(tx, tenant, campaignId);
     if (budget) result.budget = { currency: budget.currency, planned: point(budget.plannedCents), spent: point(budget.spentCents) };
-    if (fundraisingEnabled() && allowed(tenant, access, "fundraising:read")) {
+    if (fundraisingEnabled() && mayRead(tenant, access, "fundraising:read")) {
       const { fundraising } = await campaignFundraisingOf(tx, tenant, campaignId, access);
       if (fundraising) result.funding = { currency: fundraising.currency, goal: point(fundraising.goalCents),
         ...(fundraising.totals ? { raised: point(fundraising.totals.raisedCents) } : {}) };
     }
-    if (syntheticIntakeEnabled() && allowed(tenant, access, "connect:publish")) {
+    if (syntheticIntakeEnabled() && mayRead(tenant, access, "connect:publish")) {
       const { rows: [row] } = await tx.execute<{ result: CampaignSummary["connect"] | null }>(sql`
         select public.connect_campaign_chart(${tenant}::uuid,${campaignId}::uuid) as result`);
       if (row?.result) result.connect = row.result;
     }
-    if (eventsEnabled() && allowed(tenant, access, "communities:manage")) result.eventSignups = await eventsChart<Point[]>(tx, tenant, campaignId, now);
+    if (eventsEnabled() && mayRead(tenant, access, "communities:manage")) result.eventSignups = await eventsChart<Point[]>(tx, tenant, campaignId, now);
     return result;
   });
 }
