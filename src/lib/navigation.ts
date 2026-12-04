@@ -10,7 +10,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage"
   | "modeOperations" | "modePublic" | "modeAssistant"
-  | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling"
+  | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard"
   | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
@@ -20,8 +20,11 @@ export const navModes: readonly NavMode[] = ["operations", "public", "assistant"
 export type NavStatus = "live" | "planned";
 /** The three groups today's single sidebar shows; the other ids belong to the per-mode sidebars of slice 2. */
 export type LegacyNavGroupId = "crm" | "workspace" | "settings";
-/** `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up. */
-export type NavGroupId = LegacyNavGroupId | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
+/**
+ * `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up.
+ * `home` is phone-only: the Home tab's Overview section (Harvest Mobile M3); no desktop sidebar shows it.
+ */
+export type NavGroupId = LegacyNavGroupId | "home" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
 export type NavEntry = {
   id: string;
   /** Group inside the entry's mode (per-mode sidebar). */
@@ -166,6 +169,9 @@ export const navEntries: readonly NavEntry[] = [
   { id: "appearance", area: "settings", group: "settings", mode: "operations", label: "appearance", icon: Palette, path: "/appearance", match: (p) => p.endsWith("/appearance") },
   // Every member can open it; only owners and admins can change the ministry type (enforced by the API).
   { id: "ministrySettings", area: "settings", group: "settings", mode: "operations", label: "ministrySettings", icon: Settings, path: "/settings", match: (p) => p.endsWith("/settings") },
+  // Phone Home > Overview (Harvest Mobile M3), last so the sidebar ranks above keep their indexes: the ministry home. Phone only (no sidebar group).
+  // Every member opens it; each block on it checks its own module's read permission and switch, like the module's own pages.
+  { id: "homeOverview", group: "home", mode: "operations", label: "phoneDashboard", icon: LayoutDashboard, path: "/home", match: under("/home") },
 ];
 
 const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
@@ -204,7 +210,8 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
 export function modeAvailability({ role, audience, features = [] }: Omit<Viewer, "tenantId">, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && visibleTo(entry, role, audience, features));
+  // The phone-only Home overview has no sidebar row, so it never makes a desktop mode available on its own.
+  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
@@ -245,7 +252,7 @@ export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
  */
 export type PhoneSectionDef = { id: string; label: NavLabelKey; groups: readonly NavGroupId[] };
 export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly PhoneSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
+  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
   { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
   { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
   { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },

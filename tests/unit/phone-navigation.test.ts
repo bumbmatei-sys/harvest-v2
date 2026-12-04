@@ -15,10 +15,10 @@ describe("phone menu (Harvest Mobile M1)", () => {
     // The assistant entry is still planned, so its tab is hidden.
     expect(phone("owner").tabs.map((tab) => tab.id)).toEqual(["home", "people", "publish", "store"]);
   });
-  it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages", (role) => {
+  it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode }).groups.flatMap((group) => group.items.map((item) => item.id)));
     const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
-    expect(ids(role)).toEqual([...sidebar, ...phoneOnly].sort());
+    expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview"].sort());
   });
   it("orders the Social pills like the prototype: Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
@@ -36,7 +36,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it("labels and groups each tab's top pills like the prototype, with Discover a page under Social", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
     const pills = Object.fromEntries(phone("owner").tabs.map((tab) => [tab.id, tab.sections.map((section) => shellLabels[section.label])]));
-    expect(pills).toEqual({ home: ["Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
+    expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
     const social = phone("owner", `${root}/discover/manage`);
     expect([social.tab?.id, social.section?.id]).toEqual(["publish", "social"]);
     expect(social.section?.items.map((item) => item.id).at(-1)).toBe("discover");
