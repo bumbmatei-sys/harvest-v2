@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { PostEngagement } from "@/components/forum/forum-actions";
-import { forumAuthorName, type PostCardData } from "@/components/forum/post-card";
+import { forumAuthorName, HiddenByHarvest, type PostCardData } from "@/components/forum/post-card";
 import { LinkedItemCards, PostDetailsByline, PostLocation, PostPhotos } from "@/components/forum/post-details";
 import { memberInitials } from "@/lib/community-members";
 
@@ -55,6 +55,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
                 <span>{format.dateTime(post.createdAt, { dateStyle: "full", timeStyle: "short" })}</span>
                 {post.pinned && <Badge variant="secondary" className="px-1.5 py-0"><PinIcon className="size-3" aria-hidden="true" />{t("pinned")}</Badge>}
                 {post.held && <Badge variant="outline" className="px-1.5 py-0">{t("awaitingReview")}</Badge>}
+                {post.harvestHidden && <HiddenByHarvest />}
                 {meta}
               </p>
             </div>
