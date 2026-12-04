@@ -86,16 +86,18 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   const chips = main.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
   await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-  const maria = main.locator("[data-phone-rows] li", { hasText: "Maria Ionescu" });
-  await expect(maria).toContainText("Partner · Hope Church");
-  await expect(maria.getByRole("button", { name: "Remove star from Maria Ionescu" })).toHaveAttribute("aria-pressed", "true");
+  // The list is sorted by name, twenty to a page.
+  const daniel = main.locator("[data-phone-rows] li", { hasText: "Daniel Stan" });
+  await expect(daniel).toContainText("Partner · Bridge Ministry");
+  await expect(daniel.getByRole("button", { name: "Remove star from Daniel Stan" })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.locator("[data-phone-rows] li", { hasText: "Dora Rhodes" })).toContainText("Youth Network");
   await expect(main.locator("[data-phone-rows]")).not.toContainText(/Email (granted|withdrawn)|No email consent/);
   await audit(page, "people");
   await twinShots(browser, page, `${root}/crm/people`, "people", "[data-phone-rows] li");
 
   // The Starred chip lists the owner's own stars; starring another person adds it (optimistic, then saved).
   await chips.getByRole("button", { name: "Starred" }).click();
-  await expect(page).toHaveURL(/starred~is~true/);
+  await expect(page).toHaveURL(/starred(~|%7E)is(~|%7E)true/);
   await expect(main.locator("[data-phone-rows] li")).toHaveCount(demo.starred);
   await chips.getByRole("button", { name: "Partner" }).click();
   await expect(chips.getByRole("button", { name: "Partner" })).toHaveAttribute("aria-pressed", "true");
@@ -109,8 +111,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.reload();
   await expect(main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" }).getByRole("button", { name: "Remove star from Andrei Pop" })).toBeVisible();
   // Consent stays on the person page.
-  await maria.getByRole("link").click();
-  await expect(main.getByRole("heading", { level: 1, name: "Maria Ionescu" })).toBeVisible();
+  await main.locator("[data-phone-rows] li", { hasText: "Elena Radu" }).getByRole("link").click();
+  await expect(main.getByRole("heading", { level: 1, name: "Elena Radu" })).toBeVisible();
   const consent = main.getByRole("navigation", { name: "Record sections" }).getByRole("button", { name: "Consent history" });
   await consent.click();
   await expect(consent).toHaveAttribute("aria-pressed", "true");

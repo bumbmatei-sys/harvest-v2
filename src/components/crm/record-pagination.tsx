@@ -13,7 +13,7 @@ export function RecordPagination({ base, params, page, total, label, pageSize = 
   const first = (page - 1) * pageSize + 1, last = Math.min(page * pageSize, total);
   return <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
     <p className="text-xs text-muted-foreground tabular-nums">{total ? t("showingRange", { first: format.number(first, "integer"), last: format.number(last, "integer"), total: format.number(total, "integer") }) : t("noRecordsOnThisPage")}</p>
-    <Pagination aria-label={label} className="mx-0 w-auto"><PaginationContent>
+    <Pagination aria-label={label} className="mx-0 w-auto"><PaginationContent className="max-lg:[&_a]:min-h-11 max-lg:[&_a]:min-w-11">
       <PaginationItem><PaginationPrevious href={page > 1 ? href(page - 1) : href(page)} aria-disabled={page <= 1} tabIndex={page <= 1 ? -1 : undefined} className={page <= 1 ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
       {numbers.map((number, index) => <PaginationItem key={number} className="flex items-center">{index > 0 && number - numbers[index - 1] > 1 && <PaginationEllipsis />}<PaginationLink href={href(number)} isActive={page === number} aria-label={t("pageValue", { number: format.number(number, "integer") })}>{format.number(number, "integer")}</PaginationLink></PaginationItem>)}
       <PaginationItem><PaginationNext href={page < pages ? href(page + 1) : href(page)} aria-disabled={page >= pages} tabIndex={page >= pages ? -1 : undefined} className={page >= pages ? "pointer-events-none opacity-50" : ""} /></PaginationItem>
