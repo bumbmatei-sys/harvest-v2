@@ -103,7 +103,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
 
 function DealCardBody({ deal, href, stale, amount, close, relation }: { deal: BoardDeal; href: string; stale: string | null; amount: string | null; close: string | null; relation: string }) {
   return <>
-    <Link href={href} tabIndex={-1} className="block truncate text-sm font-medium hover:underline">{deal.name}</Link>
+    <Link href={href} tabIndex={-1} className="block truncate text-sm font-medium hover:underline phone-list:flex phone-list:min-h-11 phone-list:items-center">{deal.name}</Link>
     <p className="truncate text-xs text-muted-foreground">{relation}</p>
     {(amount || close || stale) && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
       {amount && <span className="font-medium tabular-nums">{amount}</span>}

@@ -24,7 +24,8 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
   useEffect(() => {
     const content = document.querySelector("[data-shell-content]");
     if (!content) return;
-    const read = () => setTitle(content.querySelector("h1")?.textContent?.trim() ?? "");
+    // A record page names its kind in the pill ("Person", prototype "Contact") and shows its own name large in the page (`data-phone-heading`).
+    const read = () => setTitle(content.querySelector("[data-phone-heading]")?.getAttribute("data-phone-heading") ?? content.querySelector("h1")?.textContent?.trim() ?? "");
     read();
     const observer = new MutationObserver(read);
     observer.observe(content, { childList: true, subtree: true, characterData: true });

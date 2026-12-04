@@ -71,7 +71,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   return <Dialog open={open} onOpenChange={change}>
     <DialogTrigger asChild>{task
       ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
-      : <Button type="button" size="sm" variant={variant} className={phoneTrigger ? "phone-list:hidden" : "max-lg:h-11"}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
+      : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
     {rowCover && task && <DialogTrigger asChild><button type="button" data-task-row-open aria-label={t("editTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></DialogTrigger>}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">

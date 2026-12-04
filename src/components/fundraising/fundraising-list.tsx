@@ -222,6 +222,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
             </InputGroupAddon>
             <InputGroupInput
               type="search"
+              className="max-lg:min-h-11"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("search")}

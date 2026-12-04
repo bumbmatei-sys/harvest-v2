@@ -1,0 +1,164 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// Harvest Mobile M4a (4 Dec 2026): People, Organizations, their records and Pipelines on phones, from the founder's prototype (people.js) with
+// approved kit items only (profile-block2 and list-block4 patterns on the shared record page, product-list5 chips, sheet6, button-group15,
+// kpi-card1, dashboard-modal19). Preview behind the harvest-phone-menu cookie. Synthetic @example.invalid data and the local test database only.
+// Screenshots go to M4_SHOTS (default audit-shots/, which CI uploads); they are never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+const dir = process.env.M4_SHOTS ?? "audit-shots";
+const post = (page: Page, url: string, data: unknown) => page.request.post(url, { headers: { origin }, data, timeout: 120_000 });
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+/** Visible text under 12px (the Phase 0 audit's rule). */
+const smallText = (page: Page) => page.evaluate(() => {
+  const found: string[] = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent?.trim(), parent = node.parentElement;
+    if (!text || !parent || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(parent.tagName)) continue;
+    if (parseFloat(getComputedStyle(parent).fontSize) >= 11.95 || parent.closest("[data-phone-dock]")) continue;
+    const box = parent.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1 || box.right <= 0 || box.left >= innerWidth || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    found.push(`${parent.tagName} "${text.slice(0, 24)}"`);
+  }
+  return found;
+});
+async function checkScreen(page: Page, name: string, { axe = true, dock = true }: { axe?: boolean; dock?: boolean } = {}) {
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.screenshot({ path: `${dir}/m4-${name}-390-${mode}.png` });
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
+    // The phone dock (bottom tabs and page pills) is the shared M1 menu, audited by its own specs.
+    expect.soft((await smallTouchTargets(page, { scope: dock ? "[data-shell-content]" : "body", heightOnly: true })), `${name} ${mode} targets under 44px`).toEqual([]);
+    expect.soft(await smallText(page), `${name} ${mode} text under 12px`).toEqual([]);
+    if (axe) {
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    }
+  }
+}
+
+test("phone People, Organizations, records and Pipelines follow the prototype, light and dark", async ({ page }) => {
+  test.setTimeout(900_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`, api = `/api${root}`;
+  const hope = (await (await post(page, `${api}/companies`, { name: "Hope Church", domain: "hope.example.invalid" })).json()).id as string;
+  expect((await post(page, `${api}/companies`, { name: "Mission Collective" })).ok()).toBe(true);
+  const tag = randomUUID().slice(0, 6);
+  const maria = (await (await post(page, `${api}/contacts`, { name: "Maria Ionescu", email: `maria-${tag}@example.invalid`, phone: "+40 700 123 456", companyId: hope, title: "Partner" })).json()).id as string;
+  for (const name of ["Andrei Pop", "Daniel Stan", "Elena Radu"]) expect((await post(page, `${api}/contacts`, { name, email: `${name.split(" ")[0]!.toLowerCase()}-${tag}@example.invalid` })).ok()).toBe(true);
+  const deal = (await (await post(page, `${api}/crm/deals`, { name: "Hope Church partnership", companyId: hope, contactId: maria, amount: "1200", expectedCloseDate: "2026-12-15" })).json()).id as string;
+  expect((await post(page, `${api}/crm/deals`, { name: "Volunteer team", contactId: maria })).ok()).toBe(true);
+  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+  const main = page.locator("main");
+
+  // People: title and count, round More and add buttons, a 44px search field, the views as chips and plain rows.
+  await page.goto(`${root}/crm/people`);
+  await expect(main.locator("[data-phone-count]")).toHaveText("4 people");
+  expect((await main.getByRole("searchbox", { name: "Search people" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(main.locator("[data-phone-rows] li")).toHaveCount(4);
+  await checkScreen(page, "people");
+
+  // A person: back in the header, "Person" in the title pill, a centred profile with the name, Email, Call and Note, then pill tabs.
+  await main.locator("[data-phone-rows] a", { hasText: "Maria Ionescu" }).click();
+  await expect(page).toHaveURL(new RegExp(`/crm/people/${maria}$`));
+  await expect(page.locator("[data-phone-title]")).toHaveText("Person");
+  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1, name: "Maria Ionescu" })).toBeVisible();
+  const actions = main.getByRole("group", { name: "Contact actions" });
+  await expect(actions.locator("a, button")).toHaveText(["Email", "Call", "Note"]);
+  const tabs = main.getByRole("navigation", { name: "Record sections" });
+  await expect(tabs.getByRole("button")).toHaveText(["Overview", "Activity", "Consent history"]);
+  await expect(main.locator('[data-record-region="profile"]')).toBeVisible();
+  await expect(main.locator('[data-record-region="history"]')).toBeHidden();
+  await checkScreen(page, "person");
+  // Note opens Activity with the cursor in the note composer; Consent history shows the consent panel.
+  await actions.getByRole("button", { name: "Note" }).click();
+  await expect(tabs.getByRole("button", { name: "Activity" })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.locator('[data-record-region="profile"]')).toBeHidden();
+  await expect(main.locator('[data-record-region="history"] textarea')).toBeFocused();
+  await checkScreen(page, "person-activity");
+  await tabs.getByRole("button", { name: "Consent history" }).click();
+  await expect(main.getByText("No consent recorded")).toBeVisible();
+
+  // Organizations and one organization.
+  await page.goto(`${root}/crm/companies`);
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 organizations");
+  expect((await main.getByRole("searchbox", { name: "Search organizations" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await checkScreen(page, "organizations");
+  await main.locator("[data-phone-rows] a", { hasText: "Hope Church" }).click();
+  await expect(page.locator("[data-phone-title]")).toHaveText("Organization");
+  await expect(main.getByRole("heading", { level: 1, name: "Hope Church" })).toBeVisible();
+  await expect(main.getByRole("navigation", { name: "Record sections" }).getByRole("button")).toHaveText(["Overview", "Activity"]);
+  await checkScreen(page, "organization");
+
+  // Pipelines: count, round add, the open and weighted figures, stage chips and the filter sheet; the board scrolls sideways inside itself.
+  await page.goto(`${root}/crm/pipelines`);
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 deals");
+  await expect(main.locator('[data-home-figure="open"]')).toContainText("$1,200");
+  const stages = main.getByRole("navigation", { name: "Filter by stage" });
+  await expect(stages.getByRole("button").first()).toHaveText("All");
+  await checkScreen(page, "pipelines");
+  await main.getByRole("button", { name: "Filter deals" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter deals" });
+  await sheet.getByLabel("View").selectOption("list");
+  await sheet.getByRole("button", { name: "Show deals" }).click();
+  await expect(page).toHaveURL(/mode=list/);
+  await expect(main.getByRole("table", { name: "Deals" }).or(main.locator("table")).first()).toBeVisible();
+  await page.goto(`${root}/crm/pipelines`);
+  await main.getByRole("button", { name: "New deal" }).click();
+  await checkScreen(page, "new-deal", { dock: false });
+  await page.keyboard.press("Escape");
+
+  // A deal: its name under the header, Overview and Activity.
+  await page.goto(`${root}/crm/deals/${deal}`);
+  await expect(page.locator("[data-phone-title]")).toHaveText("Deal");
+  await expect(main.getByRole("heading", { level: 1, name: "Hope Church partnership" })).toBeVisible();
+  await checkScreen(page, "deal");
+
+  // Create dialogs fill the screen with 44px fields; settings pages keep 44px controls.
+  await page.goto(`${root}/crm/people?create=person`);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const box = (await page.getByRole("dialog").boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(389);
+  await checkScreen(page, "new-person", { dock: false });
+  await page.goto(`${root}/crm/settings/pipelines`);
+  await checkScreen(page, "pipeline-settings");
+
+  // Desktop keeps the Studio Admin layout: no phone tabs, every record region side by side.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${root}/crm/people/${maria}`);
+  await expect(main.getByRole("navigation", { name: "Record sections" })).toBeHidden();
+  await expect(main.locator('[data-record-region="history"]')).toBeVisible();
+  await expect(main.locator('[data-record-region="profile"]')).toBeVisible();
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/m4-person-1440-${mode}.png` }); }
+  // One desktop shot per changed page (light and dark), each without sideways scroll.
+  const desktop: [string, string, (() => Promise<unknown>)?][] = [
+    ["pipelines", "/crm/pipelines"], ["people", "/crm/people"], ["organizations", "/crm/companies"],
+    ["organization", "/crm/companies", () => main.getByRole("link", { name: "Hope Church" }).first().click().then(() => expect(main.getByRole("heading", { level: 1, name: "Hope Church" })).toBeVisible())],
+    ["deal", `/crm/deals/${deal}`], ["new-person", "/crm/people?create=person", () => expect(page.getByRole("dialog")).toBeVisible()],
+    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "New deal" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
+  ];
+  for (const [name, path, open] of desktop) {
+    await page.goto(`${root}${path}`);
+    if (open) await open();
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${name} desktop sideways scroll`).toBe(false);
+    for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/m4-${name}-1440-${mode}.png` }); }
+  }
+  expect(errors).toEqual([]);
+});

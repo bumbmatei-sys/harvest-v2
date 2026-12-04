@@ -10,9 +10,9 @@ export function StageDot({ color, className }: { color: StageColor; className?: 
   return <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", stageDot[color], className)} />;
 }
 export function StageBadge({ name, color }: { name: string; color: StageColor }) {
-  return <Badge variant="secondary" className="h-5 max-w-full gap-1.5 rounded-md px-1.5 text-[11px] font-normal"><StageDot color={color} /><span className="truncate">{name}</span></Badge>;
+  return <Badge variant="secondary" className="h-5 max-w-full gap-1.5 rounded-md px-1.5 text-xs font-normal"><StageDot color={color} /><span className="truncate">{name}</span></Badge>;
 }
 /** Calm stale marker: open deals whose expected close date has passed. */
 export function StaleBadge({ label }: { label: string }) {
-  return <Badge variant="secondary" className="h-5 shrink-0 rounded-md bg-warning-tint px-1.5 text-[11px] font-normal text-warning">{label}</Badge>;
+  return <Badge variant="secondary" className="h-5 shrink-0 rounded-md bg-warning-tint px-1.5 text-xs font-normal text-warning">{label}</Badge>;
 }

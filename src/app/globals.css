@@ -5,6 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 /* Section list pages on a phone with the phone menu on (AppShell sets data-phone-shell="list" below lg): the prototype's list layout. */
 @custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }
+/* Every other page on a phone with the phone menu on (data-phone-shell="page": detail, editor and settings pages): the prototype's full-screen detail views. */
+@custom-variant phone-page { @media (width < 64rem) { [data-phone-shell="page"] & { @slot; } } }
 
 :root, .theme-preview {
   --background: var(--surface); --foreground: var(--text-strong);
@@ -95,11 +97,30 @@
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
    privacy line under a title must stay visible). */
 @media (max-width: 1023.98px) {
-  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.025rem; }
   [data-phone-shell="list"] [data-shell-content] h1 [data-slot="badge"] { display: none; }
   [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+}
+/* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
+   data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
+   become plain sections (the prototype's label-left, value-right rows under a section title), so a record reads as one page, not a stack of boxes. */
+@media (max-width: 1023.98px) {
+  [data-phone-shell="page"] [data-record-tab="overview"] [data-record-region="history"],
+  [data-phone-shell="page"] [data-record-tab]:not([data-record-tab="overview"]) :is([data-record-region="profile"], [data-record-region="context"], [data-record-overview]) { display: none; }
+  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; padding-block: 0; gap: .25rem; --card-pad: 0px; }
+  /* Every link, field and button of a record at the 44px tap height (prototype .pm-kv rows are 45px); inline links become 44px rows. */
+  [data-phone-shell="page"] [data-record-tab] :is(a[href], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"], [data-button]:not(.sr-only)) { min-height: 2.75rem; }
+  [data-phone-shell="page"] [data-record-tab] a[href]:not(.block, .flex, .grid, .inline-flex, .inline-block, [data-button]) { display: inline-flex; align-items: center; }
+}
+/* Phone create dialogs (`data-phone-form`, src/lib/phone-form.ts): every field and text button at the 44px tap height below lg. */
+@media (max-width: 1023.98px) {
+  [data-phone-form] :is([data-slot="input"], [data-slot="input-group-control"], [data-slot="native-select"], [data-slot="select-trigger"]) { min-height: 2.75rem; }
+  [data-phone-form] [data-button]:not([data-size^="icon"], .sr-only) { min-height: 2.75rem; }
+  [data-phone-form] [data-button][data-size^="icon"] { min-height: 2.75rem; min-width: 2.75rem; }
+  /* No helper paragraph under the title on a phone; it stays for screen readers. */
+  [data-phone-form] [data-slot="dialog-description"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
 /* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the shared step bar (EditorStepBar: sticky at 0.5rem, about 3.75rem tall) and the
    StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field that keyboard focus scrolls to an edge, so the scroll

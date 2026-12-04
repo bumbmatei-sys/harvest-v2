@@ -23,6 +23,7 @@ import { RelatedDeals } from "@/components/crm/deals/related-deals";
 import { RecordProvider } from "@/components/crm/record-context";
 import { RecordTitle } from "@/components/crm/record-title";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
+import { RecordPhoneTabBar, RecordPhoneTabs } from "@/components/crm/record-phone";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -46,20 +47,22 @@ export default async function CompanyPage({ params }: { params: Promise<{ tenant
   const [workspace, company, activity, custom] = result, writable = can(workspace.role, "companies:write");
   // Related deals are shown only to members who can read deals (every role today).
   const related = can(workspace.role, "opportunities:read") ? await listRelatedDeals(getDb(), session.user.id, tenantId, "company", companyId) : null;
+  // Phone (Harvest Mobile M4, prototype companyDetail): a centred profile, then Overview and Activity as pill tabs over the same regions.
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/companies/${companyId}`} version={company.version} writable={writable}>
-    <div className="space-y-4">
+    <RecordPhoneTabs heading={t("company")}>
       <RecordHeader back={<RecordBackLink href={back} label={t("allCompanies")} />}>
-      <div className="flex min-w-0 flex-1 items-center gap-3.5">
-        <Avatar className="size-12 rounded-xl border" aria-hidden="true"><AvatarFallback className="rounded-xl bg-selected text-lg font-medium">{initials(company.name)}</AvatarFallback></Avatar>
-        <div className="min-w-0 flex-1">
-          <RecordTitle field="name" value={company.name} label={t("fields.name")} maxLength={100} />
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-1 items-center gap-3.5 phone-page:flex-col phone-page:gap-2 phone-page:pt-1 phone-page:text-center">
+        <Avatar className="size-12 rounded-xl border phone-page:size-[54px] phone-page:rounded-[17px]" aria-hidden="true"><AvatarFallback className="rounded-xl bg-selected text-lg font-medium phone-page:rounded-[17px]">{initials(company.name)}</AvatarFallback></Avatar>
+        <div className="min-w-0 flex-1 phone-page:w-full">
+          <RecordTitle field="name" value={company.name} label={t("fields.name")} maxLength={100} phoneProfile />
+          <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground phone-page:justify-center">
             <span className="flex items-center gap-1.5"><UsersRound className="size-3.5" aria-hidden="true" />{t("peopleCount", { count: company.people.length })}</span>
             <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("addedOn", { date: format.dateTime(company.createdAt, "date") })}</span>
           </p>
         </div>
       </div>
       </RecordHeader>
+      <RecordPhoneTabBar label={t("recordSections")} tabs={[{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }]} />
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
       <PossibleDuplicates kind="company" items={company.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${back}/${item.id}`, hint: item.domain }))} />
@@ -81,6 +84,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ tenant
             <CardContent className="space-y-5">{can(workspace.role, "notes:write") && <NoteComposer tenantId={tenantId} target="company" targetId={companyId} />}
               <ActivityTimeline items={activity.items} nextCursor={activity.nextCursor} endpoint={`/api/workspaces/${tenantId}/companies/${companyId}/timeline`} tenantId={tenantId} subject="company" currentUserId={session.user.id}
                 customLabels={Object.fromEntries(custom.definitions.map((field) => [field.key, field.label]))} canWriteNotes={can(workspace.role, "notes:write")} canModerate={workspace.role === "owner" || workspace.role === "admin"} /></CardContent></Card>} />
-    </div>
+    </RecordPhoneTabs>
   </RecordProvider>;
 }

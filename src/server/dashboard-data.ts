@@ -22,7 +22,7 @@ import { withTenant } from "./tenancy";
 
 type Point<T = number | null> = { date: string; value: T };
 type UpcomingEvent = { id: string; title: string; startsAt: string; timeZone: string };
-type Home = {
+export type WorkspaceHome = {
   timeZone: string;
   smallGroupLabel: string;
   peopleAdded?: Point[];
@@ -30,10 +30,11 @@ type Home = {
   upcomingEvents?: UpcomingEvent[];
   community?: { posts: Point[]; newMembers: Point[] };
   newsletter?: { campaigns: { id: string; date: string; sends: number | null; clicks: number | null }[] };
-  tasks?: { id: string; title: string; due: string | null; source: "crm" | "campaign" }[];
+  /** The member's own open tasks; a campaign task also names its campaign (for its link). */
+  tasks?: { id: string; title: string; due: string | null; source: "crm" | "campaign"; campaignId?: string }[];
   social?: { scheduled: Point[] };
 };
-type CampaignSummary = {
+export type CampaignSummary = {
   campaignId: string;
   smallGroupLabel: string;
   funding?: { currency: string; goal: Point<string>[]; raised?: Point<string>[] };
@@ -65,13 +66,13 @@ async function eventsChart<T>(tx: Transaction, tenant: string, campaign: string 
   return row?.result ?? undefined;
 }
 
-async function newsletterChart(tx: Transaction, tenant: string, now: Date): Promise<NonNullable<Home["newsletter"]>> {
+async function newsletterChart(tx: Transaction, tenant: string, now: Date): Promise<NonNullable<WorkspaceHome["newsletter"]>> {
   const { from, until } = periodRange(90, now);
   const recent = await tx.execute<{ id: string; date: string }>(sql`
     select id, (frozen_at at time zone 'UTC')::date::text as date from ${newsletterCampaigns}
     where tenant_id=${tenant}::uuid and frozen_at is not null and state in ('sending','sent','partial','failed','cancelled')
     order by frozen_at desc,id desc limit 3`);
-  const campaigns: NonNullable<Home["newsletter"]>["campaigns"] = [];
+  const campaigns: NonNullable<WorkspaceHome["newsletter"]>["campaigns"] = [];
   for (const campaign of recent.rows) {
     const { rows: [row] } = await tx.execute<{ sends: number | null; clicks: number | null }>(sql`
       select case when bool_or(groups.counts is null) then null else sum((groups.counts->>'accepted')::int)::int end as sends,
@@ -82,7 +83,7 @@ async function newsletterChart(tx: Transaction, tenant: string, now: Date): Prom
   return { campaigns };
 }
 
-export function workspaceHome(db: Database, actor: string, workspace: string, now = new Date()): Promise<Home> {
+export function workspaceHome(db: Database, actor: string, workspace: string, now = new Date()): Promise<WorkspaceHome> {
   return withTenant(db, actor, uuidInput.parse(workspace), "workspace:read", async (tx, tenant, _role, access) => {
     const [ministry] = await tx.select({ tz: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
     const timeZone = timeZoneOrDefault(ministry?.tz);
@@ -93,7 +94,7 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     const weekOf = (column: SQL) => sql`date_trunc('week', ${column} at time zone ${timeZone})::date::text`;
     const inWeeks = (column: SQL) => sql`${column} >= (${from}::timestamp at time zone ${timeZone}) and ${column} <= ${now.toISOString()}::timestamptz`;
     const may = (permission: Permission) => mayRead(tenant, access, permission);
-    const home: Home = { timeZone, smallGroupLabel: smallGroupLabel() };
+    const home: WorkspaceHome = { timeZone, smallGroupLabel: smallGroupLabel() };
     if (may("contacts:read")) {
       home.peopleAdded = await counts(tx, weeks, sql`
         select ${weekOf(sql`created_at`)} as date, count(*)::int as n from ${contacts}
@@ -133,7 +134,7 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
       home.tasks = assigned.map(row => ({ ...row, due: row.due?.toISOString() ?? null, source: "crm" }));
     }
     if (may("campaigns:read")) {
-      const assigned = await tx.select({ id: campaignTasks.id, title: campaignTasks.title, due: campaignTasks.dueDate }).from(campaignTasks)
+      const assigned = await tx.select({ id: campaignTasks.id, title: campaignTasks.title, due: campaignTasks.dueDate, campaignId: campaignTasks.campaignId }).from(campaignTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, campaignTasks.tenantId), eq(campaigns.id, campaignTasks.campaignId)))
         .where(and(eq(campaignTasks.tenantId, tenant), eq(campaignTasks.assigneeId, actor), ne(campaignTasks.status, "done"), isNull(campaigns.archivedAt)))
         .orderBy(asc(campaignTasks.dueDate), desc(campaignTasks.createdAt), asc(campaignTasks.id));

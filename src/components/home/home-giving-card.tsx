@@ -1,0 +1,62 @@
+/** Derived from Shadcn UI Kit item chart26 (premium), registry retrieved 2026-12-04, approved 2026-12-01 (Studio Admin audit). Kit code; local changes: docs/ui-sources.md. */
+"use client";
+
+import { useFormatter, useTranslations } from "next-intl";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { ReportTrendCard, type TrendPoint } from "@/components/crm/reports/report-trend-card";
+
+/** Totals are minor units as decimal strings (the ledger's cents). `weeks`: net given per week in minor units, oldest first; null before the ministry existed. */
+export type HomeGiving = {
+  currency: string;
+  totalCents: string;
+  gifts: number;
+  thisMonthCents: string | null;
+  lastMonthCents: string | null;
+  weeks: { week: string; cents: number | null }[];
+};
+
+/**
+ * Giving on the desktop Home: the kit's revenue overview card (a divided row of figures over an area chart) with the ministry's real ledger figures:
+ * net raised, recorded gifts, this month and last month, and net given each week. No comparison period, period menu or series toggle (there is one
+ * series); the chart, tooltip and screen-reader table come from the shared report trend card. `giving` null: the ledger has no gift yet.
+ */
+export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; title: string }) {
+  const t = useTranslations("MinistryHome.dashboard"), format = useFormatter();
+  if (!giving) {
+    return (
+      <Card data-testid="report-card-home-giving" className="h-full">
+        <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+        <CardContent className="flex-1"><Empty className="h-full p-4 md:p-6"><EmptyHeader><EmptyTitle>{t("noGifts")}</EmptyTitle></EmptyHeader></Empty></CardContent>
+      </Card>
+    );
+  }
+  const money = (major: number) => format.number(major, { style: "currency", currency: giving.currency, maximumFractionDigits: 0 });
+  const major = (cents: string) => Number(BigInt(cents)) / 100;
+  const stats = [
+    { label: t("raised"), value: money(major(giving.totalCents)) },
+    { label: t("gifts"), value: format.number(giving.gifts) },
+    { label: t("thisMonth"), value: giving.thisMonthCents === null ? t("notAvailable") : money(major(giving.thisMonthCents)) },
+    { label: t("lastMonth"), value: giving.lastMonthCents === null ? t("notAvailable") : money(major(giving.lastMonthCents)) },
+  ];
+  const points: TrendPoint[] = giving.weeks.map((row) => ({ day: row.week, values: { given: row.cents === null ? null : row.cents / 100 }, noData: row.cents === null }));
+  return (
+    <ReportTrendCard id="home-giving" title={title} description={t("weeklyGiving")} caption={t("givingCaption")} dayHeader={t("week")} points={points}
+      series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} legend={false} noDataLabel={t("notAvailable")}>
+      <dl className="grid grid-cols-2 gap-y-4 border-b pb-4 lg:grid-cols-4" data-home-giving-stats>
+        {stats.map((stat) => (
+          <div
+            key={stat.label}
+            className="space-y-1 border-l px-3 odd:border-l-0 odd:pl-0 lg:nth-3:border-l lg:nth-3:pl-3"
+          >
+            <dt className="text-muted-foreground text-xs">{stat.label}</dt>
+            <dd className="text-xl font-semibold tracking-tight tabular-nums">
+              {stat.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </ReportTrendCard>
+  );
+}
