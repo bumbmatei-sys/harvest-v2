@@ -17,6 +17,7 @@ import { consentTone } from "@/lib/crm-consent-tone";
 import { StatusBadge } from "@/components/status-badge";
 import { initials } from "./format";
 import { RowSummary, type RowSummaryData } from "./list-row-summary";
+import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
 
 export type EditSpec = { kind: "text" | "email" | "tel" | "number" | "date" | "boolean" | "select"; value: string; options?: { value: string; label: string }[]; target: "builtin" | "custom"; field: string; maxLength?: number };
@@ -155,10 +156,12 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         <TableCell role="gridcell" data-cell={`${rowIndex}:0`} tabIndex={active.row === rowIndex && active.col === 0 ? 0 : -1} onFocus={() => setActive({ row: rowIndex, col: 0 })}
           className={cn("overflow-hidden pl-3.5 outline-none lg:pl-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", density === "compact" ? "py-0.5" : "py-1.5")}>
           {/* While the card is narrow (phone card rows) the name link covers the whole row, so tapping anywhere opens the record. */}
-          <Link href={row.href} tabIndex={-1} className="flex min-w-0 items-center gap-3 rounded-sm font-medium after:absolute after:inset-0 hover:underline @xl:after:hidden">
+          <div className="flex min-w-0 items-center gap-1"><Link href={row.href} tabIndex={-1} className="flex min-w-0 flex-1 items-center gap-3 rounded-sm font-medium after:absolute after:inset-0 hover:underline @xl:after:hidden">
             <Avatar className={cn(objectType === "company" && "rounded-md", density === "compact" ? "size-6" : "size-7 lg:size-8")} aria-hidden="true"><AvatarFallback className={cn("text-xs text-muted-foreground", objectType === "company" && "rounded-md")}>{initials(row.name)}</AvatarFallback></Avatar>
             <span className="min-w-0"><span className="block truncate">{row.name}</span>{row.secondary && <span className="block truncate text-xs font-normal text-muted-foreground @xl:hidden">{row.secondary}</span>}</span>
           </Link>
+          {/* Phase 0 S5: a person opens in the shared side pane beside the list (the record page stays one click on the name). */}
+          {objectType === "person" && <SidePaneButton target={{ view: "person", id: row.id }} name={row.name} className="relative z-10 -my-2 lg:size-7" />}</div>
           {row.summary && <RowSummary data={row.summary} indent={density === "compact" ? "pl-9" : "pl-10 lg:pl-11"} />}
         </TableCell>
         {columns.map((column, index) => {

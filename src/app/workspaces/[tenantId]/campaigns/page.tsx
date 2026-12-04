@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AccentIcon } from "@/components/accent-icon";
 import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
+import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
@@ -44,14 +45,16 @@ export default async function CampaignsPage({ params, searchParams }: {
       </div>
     </div>
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
-      {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem"><Item variant="outline" asChild>
-        <Link href={`${root}/${campaign.id}`} className="bg-card">
+      {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>
+        <Link href={`${root}/${campaign.id}`} className="min-w-0 flex-1 bg-card">
           <ItemMedia className="max-sm:hidden"><CampaignCoverPlaceholder type={campaign.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
           <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{campaign.name}</ItemTitle>
             <ItemDescription>{t(`types.${campaign.type}`)}</ItemDescription></ItemContent>
           <Badge variant="secondary">{t(`statuses.${campaign.status}`)}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
-      </Item></div>)}
+      </Item>
+        {/* Phase 0 S5: the campaign summary in the shared side pane, beside the list. */}
+        <SidePaneButton target={{ view: "campaign", id: campaign.id }} name={campaign.name} /></div>)}
     </ItemGroup> : <Empty className="border border-solid bg-card py-16">
       <EmptyHeader><EmptyMedia><AccentIcon icon={Flag} accent="primary" size="lg" /></EmptyMedia>
         <EmptyTitle><h2>{t(result.total ? "emptyPage" : "emptyTitle")}</h2></EmptyTitle><EmptyDescription>{t("emptyDescription")}</EmptyDescription>
