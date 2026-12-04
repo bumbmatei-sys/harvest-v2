@@ -307,7 +307,14 @@ describe("staff-assisted access export for one person", () => {
     await expect(exportContactForRequest(f.db, p.outsider, p.other, request.id)).rejects.toMatchObject({ status: 404 });
 
     const before = (await auditFor(request.id)).length;
+    const decrypts = async () => (await f.admin.query("select actor_id, target_id, metadata from audit_logs where tenant_id=$1 and action='privacy.contact_decrypt' and metadata->>'purpose'='subject-access' order by created_at, id", [p.tenant])).rows;
+    const decryptsBefore = (await decrypts()).length;
     const data = await exportContactForRequest(f.db, p.admin, p.tenant, request.id);
+    // Sealed contact details are opened only through the audited opener: one counts-only row, no target, no value (HC-DEC5).
+    const opened = await decrypts();
+    expect(opened.length).toBe(decryptsBefore + 1);
+    expect(opened.at(-1)).toEqual({ actor_id: p.admin, target_id: null, metadata: { purpose: "subject-access", count: "1" } });
+    expect((await f.admin.query("select count(*)::int as n from contact_identifiers where tenant_id=$1 and contact_id=$2 and value_envelope::text like '%subject@example.invalid%'", [p.tenant, subject.id])).rows[0].n).toBe(0);
     expect(data).toMatchObject({ format: "harvest-contact-data", version: 1, request: { id: request.id, type: "access" },
       person: { name: "Export subject", restrictedAt: null }, identifiers: [{ kind: "email", value: "subject@example.invalid" }],
       consents: [{ purpose: "marketing", channel: "email", status: "granted", source: "Synthetic signup", evidence: "Synthetic evidence" }],

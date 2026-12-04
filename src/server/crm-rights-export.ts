@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
-  auditLogs, companies, contactCompanyLinks, contactConsents, contactFirstSources, contactFormSources, contactIdentifiers, contactSourceEvents,
+  auditLogs, companies, contactCompanyLinks, contactConsents, contactFirstSources, contactFormSources, contactSourceEvents,
   contacts, crmContactRestrictions, crmNotes, crmPipelineStages, crmRightsRequests, crmTasks, followUpCases, newsletterLists, newsletterSubscribers,
   newsletterSubscriptions, opportunities,
 } from "../db/schema";
@@ -10,6 +10,7 @@ import type { FieldDefinition, FieldValue } from "../lib/crm-fields";
 import { message } from "../i18n/messages";
 import { loadRecordValues } from "./crm-fields";
 import { loadDefinitions } from "./crm-filters";
+import { readIdentifiers } from "./crm-identifiers";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -50,15 +51,15 @@ function customValues(definitions: FieldDefinition[], values: Record<string, Fie
   });
 }
 
-async function collect(tx: Transaction, tenant: string, contact: string, truncated: string[]) {
+async function collect(tx: Transaction, user: string, tenant: string, contact: string, truncated: string[]) {
   const limit = CONTACT_EXPORT_LIMIT + 1;
   const [person] = await tx.select({ name: contacts.name, notes: contacts.notes, formLabels: contacts.formLabels, createdAt: contacts.createdAt,
     updatedAt: contacts.updatedAt }).from(contacts).where(and(eq(contacts.tenantId, tenant), eq(contacts.id, contact), isNull(contacts.erasedAt)));
   if (!person) throw notReady("contact_unavailable");
-  // Contact details are read through the existing contact_identifiers select for now: a parallel change encrypts this table, and this read
-  // moves to its decrypting accessor when that lands.
-  const identifiers = await bounded(tx.select({ kind: contactIdentifiers.kind, value: contactIdentifiers.value }).from(contactIdentifiers)
-    .where(and(eq(contactIdentifiers.tenantId, tenant), eq(contactIdentifiers.contactId, contact))).orderBy(asc(contactIdentifiers.kind)).limit(limit), "identifiers", truncated);
+  // Contact details are sealed (HC-DEC5): they are opened only through the audited opener, which writes one counts-only
+  // privacy.contact_decrypt row in this transaction before releasing any value. At most one per kind, so no cap applies.
+  const identifiers = (await readIdentifiers(tx, { tenantId: tenant, userId: user }, "subject-access", [contact]))
+    .map(({ kind, value }) => ({ kind, value })).sort((a, b) => a.kind.localeCompare(b.kind));
   // The consent ledger with each row's own source and evidence (owner/admin definer), never staff user ids.
   const evidence = new Map((await tx.execute<{ id: string; source: string | null; evidence: string | null }>(
     sql`select id, source, evidence from public.crm_consent_evidence(${tenant}::uuid, ${contact}::uuid)`)).rows.map((row) => [row.id, row]));
@@ -124,7 +125,7 @@ export async function exportContactForRequest(db: Database, user: string, worksp
     if (request.outcome) throw notReady("closed");
     if (!request.contactId) throw notReady("no_contact");
     const truncated: string[] = [];
-    const data = await collect(tx, tenant, request.contactId, truncated);
+    const data = await collect(tx, user, tenant, request.contactId, truncated);
     const counts = {
       identifiers: data.identifiers.length, consents: data.consents.length, crmNotes: data.crmNotes.length, tasks: data.tasks.length, deals: data.deals.length,
       companies: data.companies.length, customFields: data.customFields.length, sourceEvents: data.sources.events.length, forms: data.sources.forms.length,
