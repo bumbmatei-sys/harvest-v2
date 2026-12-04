@@ -49,10 +49,10 @@ async function audit(page: Page, name: string, ready: () => Promise<void>, resto
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-/** Opens the folder pane wherever it lives: always visible at 1280, the shell drawer in the shell-modes layout, the sheet without it. */
+/** Opens the folder pane wherever it lives: always visible at 1280, the shell drawer in the shell-modes layout, the sheet without it (on phones, from the folder name). */
 async function folderPane(page: Page) {
   const pane = page.getByTestId("folder-pane");
-  const button = page.getByRole("button", { name: "Folders", exact: true });
+  const button = page.getByRole("button", { name: "Folders", exact: true }).or(page.getByTestId("phone-folder-picker"));
   const trigger = page.locator('[data-shell-header] [data-sidebar="trigger"]');
   // After a viewport change the layout settles a moment later (media queries, shell drawer). Wait for the layout to show the pane or a control that opens it
   // before toggling, so a click against the old layout cannot close what the new one shows. The final assertion is unchanged.

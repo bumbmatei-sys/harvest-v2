@@ -30,7 +30,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
   return <li className="relative min-w-0 flex-1">
     <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={tab.active ? "on" : "off"}
-      className={cn("flex h-14 w-full select-none flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+      className={cn("flex h-14 w-full select-none flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "text-control-muted hover:text-control-foreground data-[state=on]:bg-control-selected data-[state=on]:text-control-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]")}
       onPointerDown={(event) => {
         held.current = false;
