@@ -53,7 +53,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(phone("owner", `${root}/campaigns`).dock).toBe(true);
     expect(phone("owner", `${root}/campaigns/new`).dock).toBe(false);
     expect(phone("owner", `${root}/contacts/00000000-0000-4000-8000-0000000000aa`).dock).toBe(false);
-    expect(phone("owner", `${root}/mail`).dock).toBe(false);
+    expect(phone("owner", `${root}/mail`).dock).toBe(true);
     expect(phone("owner", `${root}/social/inbox`).dock).toBe(true);
     expect(phone("owner", `${root}/appearance`).dock).toBe(false);
     expect(phone("owner", root).dock).toBe(false);

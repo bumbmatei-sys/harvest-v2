@@ -1,13 +1,13 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/calendar/components/event-calendar.tsx (toolbar, view switch, month, week and day views); code written for Harvest, no kit code copied. The grids are the shared derived month, week and agenda components. Harvest notes: docs/ui-sources.md. */
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
-import { ChevronLeft, ChevronRight, Plus, RotateCw, TriangleAlert } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Layers, Plus, RotateCw, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -20,6 +20,9 @@ import { EventDialog } from "@/components/office/calendar/event-form";
 import { CalendarLogo } from "@/components/office/provider-logo";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { WeekView } from "@/components/calendar/week-view";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { getAgendaEventsForDay } from "@/lib/calendar-days";
 import type { CalendarEvent } from "@/lib/event-view";
 import { showMarks, toggleSource, shownSources, type Selection, type Source } from "@/lib/files-screen";
 import { calendarEvent, calendarLabel, calendarViews, isSocialId, overlayStatuses, rangeFor, shiftDate, socialEvent, writesAvailable, type CalendarApi, type CalendarItem, type CalendarView, type NamedCalendar } from "@/lib/office/calendar";
@@ -76,6 +79,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
   const [links, setLinks] = useState<Record<string, string>>({}), [version, setVersion] = useState(0);
   const events_ = view !== "availability";
   const [now, setNow] = useState(() => Date.now());
+  const mobile = useIsMobile(), [optionsOpen, setOptionsOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,7 +154,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
   const chipText = (event: CalendarEvent, post?: PlannerItem) => <>{post && !marks && post.platform && <PlatformLogo platform={post.platform} className="size-3.5 shrink-0" />}<span className="truncate">{!event.allDay && <span className="font-normal opacity-70">{time.format(event.start)} </span>}{event.title}</span></>;
   const monthChip = (event: CalendarEvent) => { const entry = entries.get(event.id); if (!entry) return null; return <>{mark(event.id, entry.item, entry.post)}{chipText(event, entry.post)}</>; };
   const weekChip = (event: CalendarEvent) => { const entry = entries.get(event.id); if (!entry) return null;
-    return <><span className="flex items-center gap-1 text-[11px] text-muted-foreground">{mark(event.id, entry.item, entry.post) ?? (entry.post?.platform && <PlatformLogo platform={entry.post.platform} className="size-3.5 shrink-0" />)}<span className="truncate">{time.format(event.start)}</span></span>
+    return <><span className="flex items-center gap-1 text-[11px] text-muted-foreground max-lg:text-xs">{mark(event.id, entry.item, entry.post) ?? (entry.post?.platform && <PlatformLogo platform={entry.post.platform} className="size-3.5 shrink-0" />)}<span className="truncate">{time.format(event.start)}</span></span>
       <span className="truncate font-medium">{event.title}</span></>; };
   const rowChip = (event: CalendarEvent) => { const entry = entries.get(event.id); return <>{entry && mark(event.id, entry.item, entry.post)}<span className="truncate">{event.title}</span></>; };
 
@@ -163,6 +167,95 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
   const loadingNow = events_ && events.status === "loading";
   const overlap = { moreText: (count: number) => t("overlapMore", { count }), moreLabel: (count: number) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: (event: CalendarEvent) => <>{rowChip(event)}<span className="ms-auto text-xs text-muted-foreground">{time.format(event.start)}</span></> };
   const none = events_ && events.status === "ready" && list.length === 0;
+
+  const notices = <>
+    {events_ && events.partial && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("partial")}</AlertDescription></Alert>}
+    {events_ && overlayOn && posts.status === "error" && <Alert variant="destructive" role="alert" data-testid="social-error"><AlertDescription>{t("socialFailed")}</AlertDescription></Alert>}
+    {events_ && overlayOn && posts.status === "unavailable" && <Alert role="status" data-testid="social-unavailable"><AlertDescription>{t("socialUnavailable")}</AlertDescription></Alert>}
+    {events_ && overlayOn && posts.partial && <Alert role="status" data-testid="social-partial"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("socialPartial")}</AlertDescription></Alert>}
+  </>;
+  const sourceChips = sources.length > 1 && events_ && <div role="group" aria-label={t("sourceFilter")} className="flex flex-wrap items-center gap-2" data-testid="source-filter">
+    <Button type="button" size="responsive" variant={selection.size === 0 ? "default" : "outline"} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
+    {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant={selection.has(source.id) ? "default" : "outline"} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
+      <CalendarLogo source={source.kind} />{source.name}</Button>)}
+  </div>;
+  const socialSwitch = socialOverlay && events_ && <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><Switch checked={overlayOn} onCheckedChange={(value) => go({ social: value ? "1" : null })} data-testid="social-toggle" />{t("showSocial")}</label>;
+  const accountChip = <span className="flex items-center gap-2" data-testid="account-chip"><CalendarLogo source={platform} className="size-4" /><span className="text-sm text-muted-foreground">{calendarLabel[platform]}</span>{disconnect}</span>;
+  const failure = events.status === "error" ? <Alert variant="destructive" role="alert" data-testid="events-error"><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadEventsFailed")}
+    <Button type="button" variant="outline" size="responsive" onClick={() => setVersion((value) => value + 1)}>{t("retry")}</Button></AlertDescription></Alert>
+    : events.status === "unavailable" ? <EmptyState icon={TriangleAlert} title={t("unavailableTitle")} description={t("unavailable")} solid /> : null;
+  const agendaRow = (event: CalendarEvent) => <>{rowChip(event)}<span className="ms-auto shrink-0 text-xs text-muted-foreground">{event.allDay ? t("allDay") : time.format(event.start)}</span></>;
+  const weekGrid = (view === "week" || view === "day") && <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("gridScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <WeekView mode={view === "day" ? "day" : "week"} currentDate={view === "day" ? date : range.from} events={list} label={t(`grid.${view}`)} overlap={overlap} renderChip={weekChip}
+      allDay={{ label: t("allDay"), render: rowChip }} onEventSelect={(event) => setSelected(event.id)} /></div></div>;
+  // Keyed so the open event and the form (with its typed fields and any conflict notice) survive a resize across the phone breakpoint.
+  const panels = <Fragment key="panels">
+    <Sheet open={detail !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+      <SheetContent side="right" showCloseButton={false} className="w-full gap-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:max-w-md max-lg:pt-0" data-testid="event-panel">
+        {detail?.item && <EventDetail key={detail.event.id} tenantId={tenantId} api={api} connectionId={connection.id} item={detail.item} calendarName={calendarName(detail.item.calendarRef)} platform={platform}
+          start={detail.event.start} end={detail.event.end} allDay={!!detail.event.allDay} contactId={links[detail.event.id] ?? null} writes={writes} phone={mobile}
+          onLinked={(contactId) => setLinks((current) => { const next = { ...current }; if (contactId) next[detail.event.id] = contactId; else delete next[detail.event.id]; return next; })} onEdit={() => { setForm({ item: detail.item! }); setSelected(null); }} onChanged={() => setVersion((value) => value + 1)} onClose={() => setSelected(null)} />}
+        {detail?.post && <SocialDetail tenantId={tenantId} item={detail.post} start={detail.event.start} onClose={() => setSelected(null)} phone={mobile} />}
+      </SheetContent>
+    </Sheet>
+    {form && <EventDialog key={form.item ? `${form.item.calendarRef}:${form.item.ref}:${form.item.version}` : "new"} event={form.item} isOpen onClose={() => setForm(null)} api={api} connection={connection} noticeVersion={noticeVersion}
+      onChanged={() => { setSelected(null); setVersion((value) => value + 1); }} onGranted={onGranted} />}
+  </Fragment>;
+
+  // Phones (below 1024px, Harvest Mobile M5), laid out as the founder's prototype (office.js calendar()): view chips with the round New event button,
+  // the period with round previous and next buttons around Today, the calendars sheet, then the grid. In Month a day tap selects it and its events
+  // list under the grid; the Day view is one chip away.
+  if (mobile) {
+    const shownName = selection.size === 0 ? t("phone.allCalendars") : shown.length === 1 ? shown[0].name : t("phone.calendarCount", { count: shown.length });
+    const dayEvents = view === "month" ? getAgendaEventsForDay(list, date) : [];
+    const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background";
+    return <div className="space-y-3" data-testid="calendar" data-view={view}>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ToggleGroup type="single" spacing={1} value={view} onValueChange={(value) => { if (value) go({ view: value === "month" ? null : value }); }} aria-label={t("viewLabel")} className="w-max" data-testid="view-switch">
+            {calendarViews.filter((value) => value !== "availability" || availabilityOn).map((value) => <ToggleGroupItem key={value} value={value} aria-label={t(`views.${value}`)} data-testid={`view-${value}`}
+              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
+          </ToggleGroup>
+        </div>
+        <PhoneRoundButton label={t("newEvent")} onClick={() => setForm({ item: null })} data-testid="new-event"><CalendarPlus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+      </div>
+      <div className="flex items-center gap-1" role="toolbar" aria-label={t("toolbar")}>
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold" aria-live="polite" data-testid="calendar-title">{title}</h2>
+        <PhoneRoundButton label={t(`previous.${view}`)} onClick={() => setDate(shiftDate(view, date, -1))} data-testid="prev"><ChevronLeft aria-hidden="true" className="size-4" /></PhoneRoundButton>
+        <Button type="button" variant="ghost" size="responsive" className="rounded-full" onClick={() => setDate(new Date())} data-testid="today">{t("today")}</Button>
+        <PhoneRoundButton label={t(`next.${view}`)} onClick={() => setDate(shiftDate(view, date, 1))} data-testid="next"><ChevronRight aria-hidden="true" className="size-4" /></PhoneRoundButton>
+      </div>
+      {events_ && <button type="button" onClick={() => setOptionsOpen(true)} aria-haspopup="dialog" aria-label={t("phone.calendarsPicker", { name: shownName })} className="-mx-1 flex min-h-11 items-center gap-2 rounded-md px-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-calendars">
+        <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 truncate">{shownName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>}
+      {notices}
+      {view === "availability" ? <AvailabilityView api={api} connectionId={connection.id} from={range.from} to={range.to} onReconnect={onReconnect} />
+        : failure ?? <div className={cn("min-w-0", loadingNow && "opacity-60")} aria-busy={loadingNow} data-testid="calendar-body">
+          {loadingNow && <div role="status" aria-label={t("loading")} className="mb-2"><Skeleton className="h-2 w-full" /></div>}
+          {none && view !== "month" && <p className="mb-2 text-sm text-muted-foreground" role="status" data-testid="empty-range">{t("emptyRange")}</p>}
+          {view === "month" && <>
+            <div className="overflow-hidden rounded-xl border bg-card"><MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={monthChip}
+              monthHref={() => pathname} onDaySelect={(day) => setDate(day)} /></div>
+            <section className="mt-4" aria-labelledby="phone-day-heading" data-testid="phone-day">
+              <h3 id="phone-day-heading" className="mb-2 text-xs font-medium text-muted-foreground">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date)}</h3>
+              {dayEvents.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="phone-day-empty">{t("agenda.emptyTitle")}</p>
+                : <div className="space-y-2">{dayEvents.map((event) => <button key={event.id} type="button" data-testid="agenda-row" onClick={() => setSelected(event.id)}
+                  className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border bg-card px-3 text-left text-sm outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">{agendaRow(event)}<ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /></button>)}</div>}
+            </section>
+          </>}
+          {view === "agenda" && <div className="overflow-hidden rounded-xl border bg-card"><AgendaView currentDate={date} events={list} renderRow={agendaRow} onEventSelect={(event) => setSelected(event.id)} /></div>}
+          {weekGrid}
+        </div>}
+      <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]" data-testid="phone-calendar-options">
+          <SheetHeader className="flex-row items-center justify-between gap-2"><SheetTitle className="text-[17px]">{t("phone.calendars")}</SheetTitle><SheetDescription className="sr-only">{t("phone.calendarsDescription")}</SheetDescription>
+            <Button type="button" variant="ghost" size="responsive" className="me-8" onClick={() => { setVersion((value) => value + 1); setOptionsOpen(false); }} data-testid="refresh"><RotateCw aria-hidden="true" />{t("refresh")}</Button></SheetHeader>
+          <div className="space-y-4 px-4 pb-4">{sourceChips}{socialSwitch}<div className="border-t pt-3">{accountChip}</div></div>
+        </SheetContent>
+      </Sheet>
+      {panels}
+    </div>;
+  }
 
   return <div className="space-y-3" data-testid="calendar" data-view={view}>
     <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("toolbar")}>
@@ -177,44 +270,23 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
       <ToggleGroup type="single" variant="outline" value={view} onValueChange={(value) => { if (value) go({ view: value === "month" ? null : value }); }} aria-label={t("viewLabel")} data-testid="view-switch">
         {calendarViews.filter((value) => value !== "availability" || availabilityOn).map((value) => <ToggleGroupItem key={value} value={value} aria-label={t(`views.${value}`)} data-testid={`view-${value}`}>{t(`views.${value}`)}</ToggleGroupItem>)}
       </ToggleGroup>
-      {socialOverlay && events_ && <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><Switch checked={overlayOn} onCheckedChange={(value) => go({ social: value ? "1" : null })} data-testid="social-toggle" />{t("showSocial")}</label>}
-      <span className="ms-auto flex items-center gap-2" data-testid="account-chip"><CalendarLogo source={platform} className="size-4" /><span className="text-sm text-muted-foreground">{calendarLabel[platform]}</span>{disconnect}</span>
+      {socialSwitch}
+      <span className="ms-auto">{accountChip}</span>
     </div>
-    {sources.length > 1 && events_ && <div role="group" aria-label={t("sourceFilter")} className="flex flex-wrap items-center gap-2" data-testid="source-filter">
-      <Button type="button" size="responsive" variant={selection.size === 0 ? "default" : "outline"} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
-      {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant={selection.has(source.id) ? "default" : "outline"} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
-        <CalendarLogo source={source.kind} />{source.name}</Button>)}
-    </div>}
+    {sourceChips}
 
-    {events_ && events.partial && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("partial")}</AlertDescription></Alert>}
-    {events_ && overlayOn && posts.status === "error" && <Alert variant="destructive" role="alert" data-testid="social-error"><AlertDescription>{t("socialFailed")}</AlertDescription></Alert>}
-    {events_ && overlayOn && posts.status === "unavailable" && <Alert role="status" data-testid="social-unavailable"><AlertDescription>{t("socialUnavailable")}</AlertDescription></Alert>}
-    {events_ && overlayOn && posts.partial && <Alert role="status" data-testid="social-partial"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("socialPartial")}</AlertDescription></Alert>}
+    {notices}
 
     {view === "availability" ? <AvailabilityView api={api} connectionId={connection.id} from={range.from} to={range.to} onReconnect={onReconnect} />
-      : events.status === "error" ? <Alert variant="destructive" role="alert" data-testid="events-error"><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadEventsFailed")}
-        <Button type="button" variant="outline" size="responsive" onClick={() => setVersion((value) => value + 1)}>{t("retry")}</Button></AlertDescription></Alert>
-        : events.status === "unavailable" ? <EmptyState icon={TriangleAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />
-          : <div className={cn("min-w-0", loadingNow && "opacity-60")} aria-busy={loadingNow} data-testid="calendar-body">
+      : failure ?? <div className={cn("min-w-0", loadingNow && "opacity-60")} aria-busy={loadingNow} data-testid="calendar-body">
             {loadingNow && <div role="status" aria-label={t("loading")} className="mb-2"><Skeleton className="h-2 w-full" /></div>}
             {none && <p className="mb-2 text-sm text-muted-foreground" role="status" data-testid="empty-range">{t("emptyRange")}</p>}
             {view === "month" && <MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={null} renderChip={monthChip}
               monthHref={() => pathname} onDaySelect={(day) => go({ view: "day", date: format(day, "yyyy-MM-dd") })} />}
-            {view === "agenda" && <div className="overflow-hidden rounded-xl border bg-card"><AgendaView currentDate={date} events={list} renderRow={(event) => <>{rowChip(event)}<span className="ms-auto shrink-0 text-xs text-muted-foreground">{event.allDay ? t("allDay") : time.format(event.start)}</span></>} onEventSelect={(event) => setSelected(event.id)} /></div>}
-            {(view === "week" || view === "day") && <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("gridScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <WeekView mode={view === "day" ? "day" : "week"} currentDate={view === "day" ? date : range.from} events={list} label={t(`grid.${view}`)} overlap={overlap} renderChip={weekChip}
-                allDay={{ label: t("allDay"), render: rowChip }} onEventSelect={(event) => setSelected(event.id)} /></div></div>}
+            {view === "agenda" && <div className="overflow-hidden rounded-xl border bg-card"><AgendaView currentDate={date} events={list} renderRow={agendaRow} onEventSelect={(event) => setSelected(event.id)} /></div>}
+            {weekGrid}
           </div>}
 
-    <Sheet open={detail !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-      <SheetContent side="right" showCloseButton={false} className="w-full gap-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:max-w-md" data-testid="event-panel">
-        {detail?.item && <EventDetail key={detail.event.id} tenantId={tenantId} api={api} connectionId={connection.id} item={detail.item} calendarName={calendarName(detail.item.calendarRef)} platform={platform}
-          start={detail.event.start} end={detail.event.end} allDay={!!detail.event.allDay} contactId={links[detail.event.id] ?? null} writes={writes}
-          onLinked={(contactId) => setLinks((current) => { const next = { ...current }; if (contactId) next[detail.event.id] = contactId; else delete next[detail.event.id]; return next; })} onEdit={() => { setForm({ item: detail.item! }); setSelected(null); }} onChanged={() => setVersion((value) => value + 1)} onClose={() => setSelected(null)} />}
-        {detail?.post && <SocialDetail tenantId={tenantId} item={detail.post} start={detail.event.start} onClose={() => setSelected(null)} />}
-      </SheetContent>
-    </Sheet>
-    {form && <EventDialog key={form.item ? `${form.item.calendarRef}:${form.item.ref}:${form.item.version}` : "new"} event={form.item} isOpen onClose={() => setForm(null)} api={api} connection={connection} noticeVersion={noticeVersion}
-      onChanged={() => { setSelected(null); setVersion((value) => value + 1); }} onGranted={onGranted} />}
+    {panels}
   </div>;
 }

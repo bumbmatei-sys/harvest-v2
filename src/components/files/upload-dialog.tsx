@@ -16,7 +16,8 @@ export function UploadDialog({ tenantId, canUpload }: { tenantId: string; canUpl
     <DialogTrigger asChild><Button type="button" size="responsive" data-testid="upload-open"><Upload aria-hidden="true" />{t("open")}</Button></DialogTrigger>
     <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
       <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("subtitle")}</DialogDescription></DialogHeader>
-      <UploadControl tenantId={tenantId} canUpload={canUpload} />
+      {/* Phones: the file field, the visibility choice and the buttons are 44px targets (the dialog sits outside the compact content region). */}
+      <div className="max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11"><UploadControl tenantId={tenantId} canUpload={canUpload} /></div>
     </DialogContent>
   </Dialog>;
 }

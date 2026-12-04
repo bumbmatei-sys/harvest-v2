@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PersonLink } from "@/components/office/mail/person-link";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { CalendarLogo } from "@/components/office/provider-logo";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { platformLabels } from "@/lib/social/labels";
@@ -28,9 +29,11 @@ export function whenText(start: Date, end: Date, allDay: boolean, locale: string
  * The event detail panel: time, calendar, join link and attendees the provider returned (live, held in component state only), the explicit link to a CRM person,
  * and Edit and Delete, which work only for events created in Harvest and only while the server says writes are available.
  */
-export function EventDetail({ tenantId, api, connectionId, item, calendarName, platform, start, end, allDay, contactId, writes, onLinked, onEdit, onChanged, onClose }: {
+export function EventDetail({ tenantId, api, connectionId, item, calendarName, platform, start, end, allDay, contactId, writes, onLinked, onEdit, onChanged, onClose, phone = false }: {
   tenantId: string; api: CalendarApi; connectionId: string; item: CalendarItem; calendarName: string; platform: OfficePlatform; start: Date; end: Date; allDay: boolean;
   contactId: string | null; writes: boolean; onLinked: (contactId: string | null) => void; onEdit: () => void; onChanged: () => void; onClose: () => void;
+  /** Phones (Harvest Mobile M5): the panel is a full-screen page with the prototype's round back button instead of the close button. */
+  phone?: boolean;
 }) {
   const t = useTranslations("OfficeCalendar.detail"), p = useTranslations("OfficeMail.person"), w = useTranslations("OfficeCalendar"), locale = useLocale();
   const [busy, setBusy] = useState(false);
@@ -61,10 +64,11 @@ export function EventDetail({ tenantId, api, connectionId, item, calendarName, p
     catch { notify.error(p("unlinkFailed")); } finally { setBusy(false); }
   }
   return <>
-    <SheetHeader className="flex-row items-start gap-2 pb-0">
+    {phone && <PhoneDetailHeader title={w("title")} backLabel={t("back")} onBack={onClose} />}
+    <SheetHeader className={phone ? "pt-0 pb-0" : "flex-row items-start gap-2 pb-0"}>
       <div className="min-w-0 flex-1"><SheetTitle className="break-words text-lg" data-testid="detail-title">{item.title || t("untitled")}</SheetTitle>
         <SheetDescription className="mt-1" data-testid="detail-when">{whenText(start, end, allDay, locale)}</SheetDescription></div>
-      <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("close")} onClick={onClose} data-testid="detail-close"><X aria-hidden="true" /></Button>
+      {!phone && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("close")} onClick={onClose} data-testid="detail-close"><X aria-hidden="true" /></Button>}
     </SheetHeader>
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
       <dl className="space-y-3 text-sm">
@@ -92,14 +96,15 @@ export function EventDetail({ tenantId, api, connectionId, item, calendarName, p
 }
 
 /** A scheduled social post on the overlay: read-only, time, network mark and a short title, with a link to the post in the planner. */
-export function SocialDetail({ tenantId, item, start, onClose }: { tenantId: string; item: PlannerItem; start: Date; onClose: () => void }) {
-  const t = useTranslations("OfficeCalendar.detail"), locale = useLocale();
+export function SocialDetail({ tenantId, item, start, onClose, phone = false }: { tenantId: string; item: PlannerItem; start: Date; onClose: () => void; phone?: boolean }) {
+  const t = useTranslations("OfficeCalendar.detail"), w = useTranslations("OfficeCalendar"), locale = useLocale();
   const when = new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(start);
   return <>
-    <SheetHeader className="flex-row items-start gap-2 pb-0">
+    {phone && <PhoneDetailHeader title={w("title")} backLabel={t("back")} onBack={onClose} />}
+    <SheetHeader className={phone ? "pt-0 pb-0" : "flex-row items-start gap-2 pb-0"}>
       <div className="min-w-0 flex-1"><SheetTitle className="break-words text-lg" data-testid="detail-title">{item.summary.trim().slice(0, 60) || t("socialUntitled")}</SheetTitle>
         <SheetDescription className="mt-1" data-testid="detail-when">{when}</SheetDescription></div>
-      <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("close")} onClick={onClose} data-testid="detail-close"><X aria-hidden="true" /></Button>
+      {!phone && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("close")} onClick={onClose} data-testid="detail-close"><X aria-hidden="true" /></Button>}
     </SheetHeader>
     <div className="space-y-4 px-4 pb-4">
       <p className="flex items-center gap-2 text-sm">{item.platform ? <><PlatformLogo platform={item.platform} /><span>{platformLabels[item.platform]}</span></> : <CalendarDays className="size-4" aria-hidden="true" />}<span className="text-muted-foreground">{t("socialReadOnly")}</span></p>

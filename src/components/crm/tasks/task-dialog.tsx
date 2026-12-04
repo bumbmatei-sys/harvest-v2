@@ -56,14 +56,14 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
   }
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
-    return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2">
+    return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
       {kind === "contact" ? <UserRound className="size-4 text-muted-foreground" aria-hidden="true" /> : <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />}
       <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "contact" ? t("noPerson") : t("noCompany"))}</span>
       <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "contact" ? "contacts" : "companies"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
         title={t("chooseRecord", { kind: label })} placeholder={kind === "contact" ? t("searchPeople") : t("searchCompanies")} emptyLabel={t("noRecordsFound")} align="end"
-        trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-label={value ? t("changeRecord", { kind: label }) : t("chooseRecord", { kind: label })}>{value ? t("change") : t("choose")}</Button>}
+        trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changeRecord", { kind: label }) : t("chooseRecord", { kind: label })}>{value ? t("change") : t("choose")}</Button>}
         onSelect={(item) => { setLinks((current) => ({ ...current, [kind]: { id: item.id, label: item.label } })); }} />
-      {value && <Button type="button" size="icon-sm" variant="ghost" aria-label={t("removeRecord", { kind: label })} onClick={() => setLinks((current) => ({ ...current, [kind]: null }))}><X aria-hidden="true" /></Button>}
+      {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: label })} onClick={() => setLinks((current) => ({ ...current, [kind]: null }))}><X aria-hidden="true" /></Button>}
     </div>;
   };
   const due = task?.dueAt ? instantToZoned(new Date(task.dueAt)) : "";
@@ -76,7 +76,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{t("taskDialogDescription")}</DialogDescription></DialogHeader>
-      <form onSubmit={submit} className="space-y-4">
+      {/* Phones: every field and button is a 44px target (the dialog sits outside the compact content region). */}
+      <form onSubmit={submit} className="space-y-4 max-lg:[&_input]:h-11 max-lg:[&_select]:h-11 max-lg:[&_button]:min-h-11">
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -96,7 +97,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task = null, cont
           <Textarea id="task-body" name="body" maxLength={5000} defaultValue={task?.body ?? ""} className="min-h-20" /></Field>
         <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">{t("linkedTo")}</legend>
           {links.deal && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{links.deal.label}</span>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("removeRecord", { kind: t("deal") })} onClick={() => setLinks((current) => ({ ...current, deal: null }))}><X aria-hidden="true" /></Button></div>}
+            <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: t("deal") })} onClick={() => setLinks((current) => ({ ...current, deal: null }))}><X aria-hidden="true" /></Button></div>}
           {picker("contact", links.contact)}{picker("company", links.company)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>

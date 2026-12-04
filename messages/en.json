@@ -6511,7 +6511,8 @@
       "markUnread": "Mark as unread",
       "markerFailed": "Could not save that change.",
       "reply": "Reply",
-      "readAt": "{value}"
+      "readAt": "{value}",
+      "actions": "Message actions"
     },
     "person": {
       "link": "Link to a person",
@@ -6556,7 +6557,8 @@
       "discardTitle": "Discard this message?",
       "discardBody": "Unsaved changes are lost.",
       "discard": "Discard"
-    }
+    },
+    "folderPicker": "Folders: {name}"
   },
   "OfficeCalendar": {
     "title": "Calendar",
@@ -6666,7 +6668,8 @@
       "deleted": "Event deleted",
       "deleteFailed": "Could not delete this event. Try again.",
       "changedElsewhere": "This event changed elsewhere. Close this to reload it.",
-      "readOnlyEvent": "Harvest can change only events it created."
+      "readOnlyEvent": "Harvest can change only events it created.",
+      "back": "Back to calendar"
     },
     "form": {
       "newTitle": "New event",
@@ -6720,6 +6723,13 @@
       "partial": "Only the first free times are shown.",
       "none": "No free time in this period",
       "past": "This period is in the past"
+    },
+    "phone": {
+      "calendars": "Calendars",
+      "calendarsDescription": "Choose which calendars to show.",
+      "allCalendars": "All calendars",
+      "calendarCount": "{count, plural, one {# calendar} other {# calendars}}",
+      "calendarsPicker": "Calendars: {name}"
     }
   },
   "Docs": {
