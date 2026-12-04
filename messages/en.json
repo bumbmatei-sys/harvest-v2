@@ -6543,7 +6543,8 @@
       "discardTitle": "Discard this message?",
       "discardBody": "Unsaved changes are lost.",
       "discard": "Discard"
-    }
+    },
+    "folderPicker": "Folders: {name}"
   },
   "OfficeCalendar": {
     "title": "Calendar",
@@ -6713,7 +6714,8 @@
       "calendars": "Calendars",
       "calendarsDescription": "Choose which calendars to show.",
       "allCalendars": "All calendars",
-      "calendarCount": "{count, plural, one {# calendar} other {# calendars}}"
+      "calendarCount": "{count, plural, one {# calendar} other {# calendars}}",
+      "calendarsPicker": "Calendars: {name}"
     }
   },
   "Docs": {

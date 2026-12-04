@@ -46,8 +46,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
 
   return <section className="flex w-full min-w-0 flex-col gap-2" aria-label={t("list.label")} data-testid="list-pane">
     <div className="flex items-center gap-1">
-      <button type="button" onClick={onFolderPane} aria-haspopup="dialog" className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-folder-picker">
-        <span className="sr-only">{t("folders")}: </span>
+      <button type="button" onClick={onFolderPane} aria-haspopup="dialog" aria-label={t("folderPicker", { name: folderName })} className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-folder-picker">
         <span className="truncate text-[17px] font-semibold tracking-tight" data-testid="list-title">{folderName}</span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>

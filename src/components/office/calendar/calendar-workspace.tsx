@@ -1,6 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/calendar/components/event-calendar.tsx (toolbar, view switch, month, week and day views); code written for Harvest, no kit code copied. The grids are the shared derived month, week and agenda components. Harvest notes: docs/ui-sources.md. */
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Layers, Plus, RotateCw, TriangleAlert } from "lucide-react";
@@ -188,7 +188,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
   const weekGrid = (view === "week" || view === "day") && <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("gridScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
     <WeekView mode={view === "day" ? "day" : "week"} currentDate={view === "day" ? date : range.from} events={list} label={t(`grid.${view}`)} overlap={overlap} renderChip={weekChip}
       allDay={{ label: t("allDay"), render: rowChip }} onEventSelect={(event) => setSelected(event.id)} /></div></div>;
-  const panels = <>
+  // Keyed so the open event and the form (with its typed fields and any conflict notice) survive a resize across the phone breakpoint.
+  const panels = <Fragment key="panels">
     <Sheet open={detail !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <SheetContent side="right" showCloseButton={false} className="w-full gap-3 pt-[calc(1rem+env(safe-area-inset-top))] sm:max-w-md max-lg:pt-0" data-testid="event-panel">
         {detail?.item && <EventDetail key={detail.event.id} tenantId={tenantId} api={api} connectionId={connection.id} item={detail.item} calendarName={calendarName(detail.item.calendarRef)} platform={platform}
@@ -199,7 +200,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
     </Sheet>
     {form && <EventDialog key={form.item ? `${form.item.calendarRef}:${form.item.ref}:${form.item.version}` : "new"} event={form.item} isOpen onClose={() => setForm(null)} api={api} connection={connection} noticeVersion={noticeVersion}
       onChanged={() => { setSelected(null); setVersion((value) => value + 1); }} onGranted={onGranted} />}
-  </>;
+  </Fragment>;
 
   // Phones (below 1024px, Harvest Mobile M5), laid out as the founder's prototype (office.js calendar()): view chips with the round New event button,
   // the period with round previous and next buttons around Today, the calendars sheet, then the grid. In Month a day tap selects it and its events
@@ -224,8 +225,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
         <Button type="button" variant="ghost" size="responsive" className="rounded-full" onClick={() => setDate(new Date())} data-testid="today">{t("today")}</Button>
         <PhoneRoundButton label={t(`next.${view}`)} onClick={() => setDate(shiftDate(view, date, 1))} data-testid="next"><ChevronRight aria-hidden="true" className="size-4" /></PhoneRoundButton>
       </div>
-      {events_ && <button type="button" onClick={() => setOptionsOpen(true)} aria-haspopup="dialog" className="-mx-1 flex min-h-11 items-center gap-2 rounded-md px-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-calendars">
-        <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="sr-only">{t("phone.calendars")}: </span><span className="min-w-0 truncate">{shownName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {events_ && <button type="button" onClick={() => setOptionsOpen(true)} aria-haspopup="dialog" aria-label={t("phone.calendarsPicker", { name: shownName })} className="-mx-1 flex min-h-11 items-center gap-2 rounded-md px-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-calendars">
+        <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 truncate">{shownName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>}
       {notices}
       {view === "availability" ? <AvailabilityView api={api} connectionId={connection.id} from={range.from} to={range.to} onReconnect={onReconnect} />

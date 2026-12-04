@@ -142,7 +142,8 @@ function PhoneMessage({ message }: { message: Message }) {
       <Avatar className="size-9" aria-hidden="true"><AvatarFallback className="text-xs">{memberInitials(message.from.replace(/<[^>]*>/, "").trim() || message.from)}</AvatarFallback></Avatar>
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-medium" data-testid="message-from">{message.from}</p>
-        <p className="break-words text-xs text-muted-foreground">{th("to")} {message.to.join(", ")}{when && <> · <time dateTime={message.date}>{when}</time></>}</p>
+        <p className="break-words text-xs text-muted-foreground">{th("to")} {message.to.join(", ")}</p>
+        {when && <p className="text-xs text-muted-foreground"><time dateTime={message.date}>{when}</time></p>}
       </div>
     </div>
     {message.bodyUnavailable

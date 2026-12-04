@@ -34,7 +34,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const exit = contextExit(tenantId, "mail");
   const { hosted, slot } = useContextualSidebar(exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
   const { listOpen, toggleList, listToggle, reopen } = useCollapsibleList();
-  const mobile = useIsMobile();
+  const small = useIsMobile();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const threadRef = params.get("thread"), folderParam = params.get("folder"), drafts = params.get("view") === "drafts";
   const draftsAvailable = connection.capabilities.drafts === "available" && connection.capabilities.createDraft === "available";
@@ -44,6 +44,10 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const [threads, setThreads] = useState<ListView<ThreadSummary>>(emptyView), [draftList, setDraftList] = useState<ListView<Draft>>(emptyView);
   const [search, setSearch] = useState(""), [paneOpen, setPaneOpen] = useState(false);
   const [composer, setComposer] = useState<(ComposeSeed & { key: number }) | null>(null), [pending, setPending] = useState<(() => void) | null>(null);
+  // The phone and desktop layouts are different trees, so crossing 1024px (a tablet turning) remounts an open composer. The layout waits while the
+  // composer has unsaved changes; a saved draft reopens from the mailbox (onSaved points the composer at it).
+  const [unsaved, setUnsaved] = useState(false), [mobile, setMobile] = useState(small);
+  if (mobile !== small && !(composer && unsaved)) setMobile(small);
   const dirty = useRef(false), keyCounter = useRef(0), run = useRef(0), abort = useRef<AbortController | null>(null);
   const markerRevision = useRef(0);
   const savedMarkers = useRef(new Map<string, { revision: number; marker: Marker }>());
@@ -127,10 +131,10 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
 
   // Leaving an unsaved composer asks first; every path that replaces the right pane goes through here.
   const guard = useCallback((action: () => void) => { if (composer && dirty.current) setPending(() => action); else action(); }, [composer]);
-  const closeComposer = useCallback(() => { dirty.current = false; setComposer(null); }, []);
-  const openComposer = (seed: ComposeSeed) => guard(() => { dirty.current = false; setComposer({ ...seed, key: ++keyCounter.current }); go({ thread: null }); });
+  const closeComposer = useCallback(() => { dirty.current = false; setUnsaved(false); setComposer(null); }, []);
+  const openComposer = (seed: ComposeSeed) => guard(() => { dirty.current = false; setUnsaved(false); setComposer({ ...seed, key: ++keyCounter.current }); go({ thread: null }); });
   const selectThread = (ref: string) => guard(() => { closeComposer(); go({ thread: ref }); });
-  const selectDraft = (ref: string) => guard(() => { dirty.current = false; setComposer({ draftRef: ref, key: ++keyCounter.current }); go({ thread: null }); });
+  const selectDraft = (ref: string) => guard(() => { dirty.current = false; setUnsaved(false); setComposer({ draftRef: ref, key: ++keyCounter.current }); go({ thread: null }); });
   const choosePlace = (next: Place) => guard(() => {
     closeComposer(); setSearch("");
     go(next.kind === "drafts" ? { view: "drafts", folder: null, thread: null } : { view: null, folder: next.ref, thread: null });
@@ -142,7 +146,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     savedMarkers.current.set(marker.ref, { revision: ++markerRevision.current, marker });
     setThreads((current) => ({ ...current, items: current.items.map((item) => item.ref === marker.ref ? { ...item, marker } : item) }));
   }, []);
-  const onSaved = useCallback((draft: Draft) => { setDraftList((current) => current.status !== "ready" ? current : { ...current, items: [draft, ...current.items.filter((item) => item.ref !== draft.ref)] }); }, []);
+  const onSaved = useCallback((draft: Draft) => { setComposer((current) => current && { draftRef: draft.ref, reply: current.reply, key: current.key }); setDraftList((current) => current.status !== "ready" ? current : { ...current, items: [draft, ...current.items.filter((item) => item.ref !== draft.ref)] }); }, []);
   const onDeleted = useCallback((ref: string) => { setDraftList((current) => ({ ...current, items: current.items.filter((item) => item.ref !== ref) })); closeComposer(); }, [closeComposer]);
 
   const selectedId = composer?.draftRef ?? threadRef;
@@ -150,8 +154,8 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const placeKey = place.kind === "drafts" ? "drafts" : `folder:${place.ref ?? ""}`;
   const refresh = () => { void loadFirst(); void loadFolders(); };
   const discardDialog = <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive" title={t("compose.discardTitle")} description={t("compose.discardBody")}
-    confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; action?.(); }} />;
-  const composerPane = composer && <MailComposer key={composer.key} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; }} phone={mobile} />;
+    confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; setUnsaved(false); action?.(); }} />;
+  const composerPane = composer && <MailComposer key={composer.key} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; setUnsaved(value); }} phone={mobile} />;
   const threadPane = threadRef && <MailThread key={threadRef} tenantId={tenantId} api={api} connectionId={connection.id} threadRef={threadRef} canReply={canReply} onBack={() => go({ thread: null })} onMarker={onMarker} onReconnect={onReconnect}
     onReply={(thread, message) => openComposer({ reply: true, to: [senderAddress(message.from)], subject: replySubject(thread.subject), body: "" })} phone={mobile} />;
 
