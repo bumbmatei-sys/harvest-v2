@@ -110,7 +110,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit --pass-with-no-tests' || format('--grep-invert @phase0-audit --shard={0}/6', matrix.shard) }}
+      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/6', matrix.shard) }}
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
       - name: Publish browser counts and failing specs
