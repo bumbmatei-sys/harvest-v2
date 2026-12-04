@@ -89,7 +89,6 @@ const todo: Record<string, string> = {
   "autoDm@desktop": "text 11px: \"Sending off\"",
   "newsletterAudience@desktop": "text 11px: \"Subscribed means a r...\"",
   "linkInBio@desktop": "console: a resource answers 404 (Not Found); text 11px: \"Draft\"",
-  "homeOverview@desktop": "text 11px: \"In this ministry\"",
   "create-event@desktop": "text 11px: \"Draft\"",
   "create-person@desktop": "text 11px: \"People are private t...\"",
   "create-organization@desktop": "text 11px: \"Organizations are pr...\"",
