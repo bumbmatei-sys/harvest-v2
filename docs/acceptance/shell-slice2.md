@@ -63,4 +63,4 @@ Spec: `docs/superpowers/specs/2026-11-16-three-mode-shell-design.md` (section 6 
 
 1. Accept hiding Assistant (and the switcher when only one mode exists) until it has a live entry, or show Assistant disabled with a tooltip.
 2. Accept the preview-then-reset behaviour on pages that own their path, or make a mode tap on such a page do nothing.
-3. When to switch `HARVEST_SHELL_MODES=enabled` in production (founder acceptance; this PR does not).
+3. Decided: #412 turned the menu on in production; `HARVEST_SHELL_MODES=disabled` is the emergency off switch.

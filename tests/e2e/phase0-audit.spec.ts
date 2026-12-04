@@ -9,7 +9,8 @@ import { navEntries, phoneCreateKinds } from "../../src/lib/navigation";
 // ministry at 390x844 and 1440x900, light and dark. Each combination must have no console or page errors, no sideways scroll, no visible
 // text under 12px and, on a phone, every visible button, link and field at least 44px tall. Screens are not fixed here: a failing
 // combination is listed in `todo` with its reason and marked test.fail(), so the list is the to-do list. Synthetic data, local test database.
-// Every case is its own test (parallel mode), so CI's --shard spreads them over the six browser shards instead of giving the file to one.
+// CI runs this file in its own browser job (tag @phase0-audit; the six shards leave it out with --grep-invert). Playwright shards by test
+// count in contiguous blocks, so its 244 short cases would otherwise fill two or three shards and push the other specs onto the rest.
 
 // `dialog`: the create intent opens a dialog or menu on the list page (the article intent only focuses the New article field).
 type Page0 = { id: string; path: string; dialog?: boolean };
@@ -99,6 +100,10 @@ const todo: Record<string, string> = {
   "create-digitalProduct@desktop": "text 11px: \"Draft\", \"Download\", \"Free\"",
 };
 const reasonFor = (id: string, viewport: string, scheme: string) => todo[`${id}@${viewport}-${scheme}`] ?? todo[`${id}@${viewport}`] ?? todo[id];
+type Check = "console" | "scroll" | "size" | "text";
+/** The checks a todo reason names; a listed case must fail exactly these, so a new or unrelated failure still fails the run. */
+const checksIn = (reason: string): Check[] => ([["console", "console:"], ["scroll", "scroll:"], ["size", "under 44px:"], ["text", "text 11px:"]] as const)
+  .filter(([, marker]) => reason.includes(marker)).map(([check]) => check);
 
 type Owner = { storageState: Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>>; tenant: string };
 // One owner and one ministry per run: the first worker signs in and saves the session beside the run's mailbox; later workers (and a worker
@@ -123,7 +128,6 @@ const audit = test.extend<object, { owner: Owner }>({
   }, { scope: "worker" }],
   storageState: async ({ owner }, provide) => provide(owner.storageState),
 });
-audit.describe.configure({ mode: "parallel" });
 
 /** Visible text under 12px, as "TAG text size" lines (screen-reader-only and hidden text excluded). */
 function smallText(page: Page) {
@@ -145,26 +149,39 @@ function smallText(page: Page) {
   });
 }
 
-for (const viewport of viewports) for (const scheme of schemes) audit.describe(`${viewport.name} ${scheme}`, () => {
-  audit.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme, reducedMotion: "reduce" });
-  for (const target of pages) audit(`${target.id} ${viewport.name} ${scheme}`, async ({ page, owner }) => {
-    const reason = reasonFor(target.id, viewport.name, scheme);
-    audit.fail(reason !== undefined, reason);
-    const errors: string[] = [];
-    page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text().slice(0, 160)}`); });
-    page.on("pageerror", (error) => errors.push(`page: ${error.message.slice(0, 160)}`));
-    const response = await page.goto(`/workspaces/${owner.tenant}${target.path}`);
-    expect(response?.status(), "status").toBeLessThan(400);
-    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
-    // The same theme switch the other specs use: the attributes the theme bootstrap sets for the emulated scheme.
-    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, scheme);
-    if (target.dialog) await expect(page.getByRole("dialog").or(page.getByRole("menu")).first()).toBeVisible({ timeout: 15_000 });
-    await settleForAxe(page);
+audit.describe("phase 0 audit", { tag: "@phase0-audit" }, () => {
+  audit("every todo entry names a page in the audit", () => {
+    expect(Object.keys(todo).map((key) => key.split("@")[0]).filter((id) => !pages.some((target) => target.id === id))).toEqual([]);
+  });
+  for (const viewport of viewports) for (const scheme of schemes) audit.describe(`${viewport.name} ${scheme}`, () => {
+    audit.use({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme, reducedMotion: "reduce" });
+    for (const target of pages) audit(`${target.id} ${viewport.name} ${scheme}`, async ({ page, owner }) => {
+      const errors: string[] = [];
+      page.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 160)); });
+      page.on("pageerror", (error) => errors.push(`page: ${error.message.slice(0, 160)}`));
+      // Loading the page and opening its create dialog are hard requirements for every case, listed or not.
+      const response = await page.goto(`/workspaces/${owner.tenant}${target.path}`);
+      expect(response?.status(), "status").toBeLessThan(400);
+      await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+      // The same theme switch the other specs use: the attributes the theme bootstrap sets for the emulated scheme.
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, scheme);
+      if (target.dialog) await expect(page.getByRole("dialog").or(page.getByRole("menu")).first()).toBeVisible({ timeout: 15_000 });
+      await settleForAxe(page);
 
-    expect.soft(errors, "console and page errors").toEqual([]);
-    const scroll = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
-    expect.soft(scroll.scrollWidth, "horizontal scroll").toBeLessThanOrEqual(scroll.clientWidth + 1);
-    if (viewport.name === "phone") expect.soft(await smallTouchTargets(page, { heightOnly: true }), "targets under 44px").toEqual([]);
-    expect.soft(await smallText(page), "text under 12px").toEqual([]);
+      const scroll = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+      const found: Record<Check, string[]> = {
+        console: errors,
+        scroll: scroll.scrollWidth > scroll.clientWidth + 1 ? [`scrollWidth ${scroll.scrollWidth} > clientWidth ${scroll.clientWidth}`] : [],
+        size: viewport.name === "phone" ? await smallTouchTargets(page, { heightOnly: true }) : [],
+        text: await smallText(page),
+      };
+      const failing = (Object.keys(found) as Check[]).filter((check) => found[check].length > 0);
+      const reason = reasonFor(target.id, viewport.name, scheme);
+      if (reason !== undefined) {
+        expect(failing, `checks failing against the todo entry "${reason}"`).toEqual(checksIn(reason));
+        audit.fail(true, reason);
+      }
+      expect(failing.map((check) => `${check}: ${found[check].join(" | ")}`)).toEqual([]);
+    });
   });
 });

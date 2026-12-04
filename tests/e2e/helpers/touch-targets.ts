@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Visible buttons, links and fields under 44px, as "TAG label WxH" lines (extracted from discover-screens, shared with phase0-audit).
- * A control's tap area includes an absolutely positioned ::after or ::before: a card's title link that covers the whole card (the kit's
- * stretched link, measured on the card) and the phone menu's invisible extension around its 32px and 34px pills.
+ * The one shared 44px check (discover-screens, c20-recommendations, phase0-audit): visible buttons, links and fields under 44px, as
+ * "TAG label WxH" lines. A control's tap area includes an absolutely positioned ::after or ::before that takes pointer events and fully
+ * contains the control (an inset of 0 or a negative inset): a Discover card's or phone row's title link that covers the whole card or row
+ * (the kit's stretched link) and the phone menu's invisible extension around its 32px and 34px pills. A pseudo-element smaller than the
+ * control, offset from it or ignoring the pointer never counts. Hidden, off-canvas and inert controls are skipped.
  * `heightOnly` checks the height alone; by default both sides must reach 44px.
  */
 export async function smallTouchTargets(page: Page, { scope = "body", heightOnly = false }: { scope?: string; heightOnly?: boolean } = {}) {
@@ -14,16 +16,19 @@ export async function smallTouchTargets(page: Page, { scope = "body", heightOnly
       let width = own.width, height = own.height;
       for (const pseudo of ["::after", "::before"]) {
         const style = getComputedStyle(element, pseudo);
-        if (style.position !== "absolute" || style.content === "none" || style.content === "normal") continue;
-        // The pseudo-element is placed in the control itself when it is positioned, otherwise in the card (or nearest positioned ancestor) it stretches over.
+        if (style.position !== "absolute" || style.content === "none" || style.content === "normal" || style.pointerEvents === "none") continue;
+        // The pseudo-element is placed in the control itself when it is positioned, otherwise in the card or row it stretches over.
         const block = getComputedStyle(element).position !== "static" ? element
-          : element.closest("[data-slot=listing-card]") ?? (element as HTMLElement).offsetParent ?? document.documentElement;
+          : element.closest("[data-slot=listing-card], [data-discover-row]") ?? (element as HTMLElement).offsetParent;
+        if (!block) continue;
+        const [top, right, bottom, left] = [style.top, style.right, style.bottom, style.left].map(px);
+        if ([top, right, bottom, left].some(Number.isNaN)) continue;
         const box = block.getBoundingClientRect();
-        const [top, bottom, left, right] = [style.top, style.bottom, style.left, style.right].map(px);
-        const h = Number.isNaN(top) || Number.isNaN(bottom) ? px(style.height) : box.height - top - bottom;
-        const w = Number.isNaN(left) || Number.isNaN(right) ? px(style.width) : box.width - left - right;
-        if (!Number.isNaN(h)) height = Math.max(height, h);
-        if (!Number.isNaN(w)) width = Math.max(width, w);
+        const area = { top: box.top + top, right: box.right - right, bottom: box.bottom - bottom, left: box.left + left };
+        // Only an extension counts: the pseudo-element's box must hold the control's own box.
+        if (area.top > own.top + 0.5 || area.left > own.left + 0.5 || area.bottom < own.bottom - 0.5 || area.right < own.right - 0.5) continue;
+        height = Math.max(height, area.bottom - area.top);
+        width = Math.max(width, area.right - area.left);
       }
       return { width, height };
     };
