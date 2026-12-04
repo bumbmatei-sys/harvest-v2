@@ -101,6 +101,12 @@
   [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
 }
+/* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the shared step bar (EditorStepBar: sticky at 0.5rem, about 3.75rem tall) and the
+   StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field that keyboard focus scrolls to an edge, so the scroll
+   container keeps that room clear. One rule for every editor, keyed to the shell's own bar; never per screen. */
+@media (max-width: 1023.98px) {
+  :is(html, #main-content):has([data-editor-hosted] > [data-slot="editor-step-bar"]) { scroll-padding-top: 5rem; scroll-padding-bottom: 5.5rem; }
+}
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
