@@ -113,7 +113,11 @@ describe("phone create menu (founder's prototype)", () => {
     ["member", ["task", "document", "upload", "campaign", "person", "organization"]],
     ["viewer", []],
     ["guest", []],
-    ["collaborator;crm=manage", ["task", "person", "organization", "pipeline", "form"]],
+    // Tasks moved to Office as its Tasks sub-grant (0193 copied every CRM grant to it): CRM alone no longer creates tasks, Office alone never did.
+    ["collaborator;crm=manage", ["person", "organization", "pipeline", "form"]],
+    ["collaborator;crm=manage;tasks=manage", ["task", "person", "organization", "pipeline", "form"]],
+    ["collaborator;tasks=manage", ["task"]],
+    ["collaborator;tasks=view", []],
     ["collaborator;campaigns=view;catalog=view", []],
     ["collaborator;catalog=manage;website=manage", ["article", "linkInBio", "course", "digitalProduct"]],
     ["collaborator;office=manage", ["document"]],

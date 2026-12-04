@@ -18,7 +18,7 @@ Written before coding; the status column is filled at the end of the work.
 | `guest` | NEW. Read-only, explicitly shared items only. | No area. Sees an item only when it was shared with them by name (Docs shares today). |
 | `campaign_guest` | Exists in open PR #251 (campaign invitations). Aligned, not duplicated: the migration inserts the role id with `ON CONFLICT DO NOTHING`, and every rule treats it exactly like `guest`. | Same as `guest`. |
 
-Areas (the founder's list; code name `area` because `feature` already means an activation flag in the navigation registry): `crm`, `giving`, `campaigns`, `communities`, `catalog` (Courses & products), `social` (planner, inbox, Auto-DM, ads, analytics), `newsletter`, `website` (Website / link in bio), `office` (mail, calendar, docs, storage, tasks), `connect`, `settings`.
+Areas (the founder's list; code name `area` because `feature` already means an activation flag in the navigation registry): `crm`, `giving`, `campaigns`, `communities`, `catalog` (Courses & products), `social` (planner, inbox, Auto-DM, ads, analytics), `newsletter`, `website` (Website / link in bio), `office` (mail, calendar, docs, storage), `connect`, `settings`, and `tasks` (the Office tasks sub-grant, added by Tasks T1a, migration 0193: Office `view` also opens docs and Office `manage` also opens mail, calendar and files, so Office cannot express a tasks-only grant; the migration copied every `crm` grant to `tasks` at the same level, so nobody gained or lost task access).
 
 Levels: `view` (read-only where the module has a read-only capability) and `manage` (everything the area offers to an administrator, except the owner/admin-only list below).
 

@@ -111,7 +111,7 @@ export const navEntries: readonly NavEntry[] = [
   // Office Calendar: each owner or admin's own calendar. Hidden unless the server reports the Office screens open (never in production).
   { id: "calendar", group: "office", mode: "operations", label: "calendar", icon: Calendar, path: "/calendar", match: under("/calendar"), permission: "office:calendar", feature: "office" },
   // Office Tasks (moved from CRM, 24 Nov): same route, data and permissions; the CRM person and deal pages keep their own tasks panels.
-  { id: "tasks", area: "crm", group: "office", legacyGroup: "crm", legacyRank: 2.5, mode: "operations", label: "tasks", icon: ListChecks, path: "/crm/tasks", match: has("/crm/tasks") },
+  { id: "tasks", area: "tasks", group: "office", legacyGroup: "crm", legacyRank: 2.5, mode: "operations", label: "tasks", icon: ListChecks, path: "/crm/tasks", match: has("/crm/tasks") },
   // Office Docs: every ministry role opens the list (viewers read); hidden unless the server reports Docs enabled (never in production).
   { id: "documents", group: "office", mode: "operations", label: "documents", icon: FileText, path: "/docs", match: under("/docs"), permission: "docs:read", feature: "docs" },
   { id: "spreadsheets", group: "office", mode: "operations", status: "planned", label: "spreadsheets", icon: Sheet, path: "/sheets", match: under("/sheets") },

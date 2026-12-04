@@ -23,7 +23,7 @@ export const inboxModes: Record<InboxKind, readonly InboxReplyMode[]> = {
 };
 
 export async function withInbox<T>(db: Database, user: string, workspace: string, deps: SocialDeps,
-  run: (tx: Transaction, tenant: string, role: string) => Promise<T>, permission: Permission = "social:inbox") {
+  run: (tx: Transaction, tenant: string, role: string, access: string) => Promise<T>, permission: Permission = "social:inbox") {
   assertEnabled(deps);
   try {
     return await withTenant(db, user, recordId(workspace), permission, run);
