@@ -11777,6 +11777,87 @@
         "article_updated": "Article updated",
         "task_completed": "Task completed"
       }
+    },
+    "dashboard": {
+      "range": "Time range",
+      "ranges": {
+        "4w": {
+          "short": "4W",
+          "long": "Last 4 weeks"
+        },
+        "12w": {
+          "short": "12W",
+          "long": "Last 12 weeks"
+        }
+      },
+      "week": "Week",
+      "addedWeeks": "+{count} in 12 weeks",
+      "openTasks": "Your open tasks",
+      "overdue": "{count, plural, =0 {None overdue} one {# overdue} other {# overdue}}",
+      "upcomingEvents": "Upcoming events",
+      "fivePlus": "5+",
+      "next": "Next {when}",
+      "yourTasks": "Your tasks",
+      "noTasks": "No open tasks",
+      "noEvents": "No upcoming events",
+      "event": "Event",
+      "taskKinds": {
+        "crm": "Task",
+        "campaign": "Campaign task"
+      },
+      "noDueDate": "No due date",
+      "dueToday": "Due today",
+      "dueOn": "Due {when}",
+      "overdueOn": "Overdue since {when}",
+      "peopleTitle": "People added",
+      "peopleAdded": "People added",
+      "peopleCaption": "People added each week",
+      "noPeople": "No people yet",
+      "communityTitle": "Community activity",
+      "communityCaption": "Community posts and new members each week",
+      "posts": "Posts",
+      "newMembers": "New members",
+      "noCommunityActivity": "Not enough activity to show yet",
+      "noGifts": "No gifts recorded yet",
+      "raised": "Raised",
+      "gifts": "Gifts",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "notAvailable": "Not available",
+      "weeklyGiving": "Net given each week",
+      "givingCaption": "Net given each week",
+      "given": "Given"
     }
+  },
+  "CampaignCharts": {
+    "title": "Campaign charts",
+    "range": "Date range",
+    "lastDays": "Last {days} days",
+    "day": "Day",
+    "eventDay": "Event day",
+    "shownDaysOnly": "Days under 5 not counted",
+    "allWithheld": "Under 5 a day",
+    "connect": "Scans and responses",
+    "connectCaption": "QR scans and responses each day",
+    "noConnect": "No day with 5 or more yet",
+    "scans": "Scans",
+    "responses": "Responses",
+    "budget": "Budget",
+    "ofPlanned": "of {planned} planned",
+    "budgetBar": "{percent}% of the planned budget spent",
+    "spent": "Spent",
+    "remaining": "Remaining",
+    "over": "Over budget",
+    "noBudget": "No budget yet",
+    "signups": "Event sign-ups",
+    "signupsCaption": "People signed up for the campaign's events, by event day",
+    "signedUp": "Signed up",
+    "noSignups": "No linked events yet",
+    "tasks": "Tasks by department",
+    "noBoards": "No boards yet",
+    "done": "Done",
+    "open": "Open",
+    "tasksBar": "{done} done, {open} open",
+    "doneOpen": "{done} done · {open} open"
   }
 }

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { ArrowRight, HandCoins, LayoutDashboard, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, HandCoins, LayoutDashboard, ListChecks, UsersRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
 import { AccessError } from "@/server/permissions";
+import { workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
+import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
@@ -15,6 +17,12 @@ import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
+import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
+import { HomeGivingCard, type HomeGiving } from "@/components/home/home-giving-card";
+import { HomeKpiStrip, type HomeKpi } from "@/components/home/home-kpi-strip";
+import { HomeListCard, type HomeListRow } from "@/components/home/home-list-card";
+import { HomeTrendCard } from "@/components/home/home-trend-card";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,7 +45,8 @@ function BlockHeading({ id, title, href, seeAll }: { id: string; title: string; 
  * (`src/harvest/core.js` `home()` in bumbmatei-sys/harvest-mobile): your communities, the ministry's figures with their weekly trend lines,
  * notifications, today's focus and recently opened.
  * Every block reads through `ministryHomeOverview`, which checks each module's own read permission; a block the member may not see, or one with
- * nothing in it, is left out.
+ * nothing in it, is left out. From 1024px the page is the desktop Home dashboard (`HomeDashboard`): the KPI row, people and giving charts, the
+ * member's open tasks, the next events and community activity, each also behind its module's own permission (`workspaceHome`).
  */
 export default async function MinistryHomePage({ params }: { params: Promise<{ tenantId: string }> }) {
   const t = await getTranslations("MinistryHome");
@@ -45,7 +54,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const [home, recentItems] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied), listRecentItems(getDb(), session.user.id, tenantId).catch(denied)]);
+  const [home, recentItems, dash] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
+    listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId).catch(denied)]);
   if (!home) return <AccessState />;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
   const root = `/workspaces/${tenantId}`;
@@ -62,28 +72,79 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
   const communities = home.communities?.length ? home.communities : null;
   const empty = !communities && figures.length === 0 && !notices && focus.length === 0 && recent.length === 0;
-  return <div data-ministry-home className="flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5">
-    <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
-    {communities && <section aria-labelledby="home-communities">
-      <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
-      <CommunityShortcuts tenantId={tenantId} communities={communities} />
-    </section>}
-    {figures.length > 0 && <section aria-labelledby="home-figures">
-      <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
-      <HomeFigures figures={figures} />
-    </section>}
-    {notices && <section aria-labelledby="home-notifications">
-      <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} />
-      <HomeNotifications tenantId={tenantId} initial={notices} />
-    </section>}
-    {focus.length > 0 && <section aria-labelledby="home-focus">
-      <BlockHeading id="home-focus" title={t("todaysFocus")} href={`${root}/crm/tasks?assignee=me`} seeAll={t("seeAll")} />
-      <HomeFocus rows={focus} />
-    </section>}
-    {recent.length > 0 && <section aria-labelledby="home-recent">
-      <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
-      <HomeRecent rows={recent} />
-    </section>}
-    {empty && <Empty className="mt-6"><EmptyHeader><EmptyMedia variant="icon"><LayoutDashboard aria-hidden="true" /></EmptyMedia><EmptyTitle>{t("empty")}</EmptyTitle></EmptyHeader></Empty>}
-  </div>;
+
+  // Desktop dashboard (Studio Admin audit, kit items dashboards-block9, kpi-card1, chart9, chart26): the same figures as the phone, plus the member's
+  // open tasks, the next events and community activity from `workspaceHome`, which checks each module's own permission and switch.
+  const d = await getTranslations("MinistryHome.dashboard");
+  const today = dayKey(new Date().toISOString(), home.timeZone), nowIso = new Date().toISOString();
+  const kpis: HomeKpi[] = [];
+  const weekly = (trend: OverviewTrend | undefined) => (trend ?? []).reduce((sum, point) => sum + (point.value ?? 0), 0);
+  if (home.contacts !== undefined) kpis.push({ id: "contacts", label: t("contacts"), icon: UsersRound, value: format.number(home.contacts, "integer"),
+    note: d("addedWeeks", { count: weekly(home.contactsTrend) }) });
+  if (home.giving) kpis.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }),
+    value: format.number(Number(home.giving.totalCents) / 100, { style: "currency", currency: home.giving.currency, maximumFractionDigits: 0 }) });
+  const taskOverdue = (task: NonNullable<WorkspaceHome["tasks"]>[number]) => task.due !== null && (task.source === "crm" ? task.due < nowIso : task.due < today);
+  const taskDay = (task: NonNullable<WorkspaceHome["tasks"]>[number]) => task.due === null ? null : task.source === "crm" ? dayKey(task.due, home.timeZone) : task.due;
+  if (dash?.tasks) kpis.push({ id: "tasks", label: d("openTasks"), icon: ListChecks, value: format.number(dash.tasks.length),
+    note: d("overdue", { count: dash.tasks.filter(taskOverdue).length }) });
+  if (dash?.upcomingEvents) kpis.push({ id: "events", label: d("upcomingEvents"), icon: CalendarDays,
+    // The server lists at most five upcoming events.
+    value: dash.upcomingEvents.length >= 5 ? d("fivePlus") : format.number(dash.upcomingEvents.length),
+    note: dash.upcomingEvents[0] ? d("next", { when: format.dateTime(new Date(dash.upcomingEvents[0].startsAt), { month: "short", day: "numeric", timeZone: dash.upcomingEvents[0].timeZone }) }) : undefined });
+  const taskRows: HomeListRow[] = [...dash?.tasks ?? []].sort((a, b) => (taskDay(a) ?? "9999").localeCompare(taskDay(b) ?? "9999")).slice(0, 5).map((task) => {
+    const day = taskDay(task), overdue = taskOverdue(task);
+    return { id: `${task.source}-${task.id}`, title: task.title, badge: d(`taskKinds.${task.source}`), tone: overdue ? "overdue" : day === today ? "today" : "later",
+      when: day === null ? d("noDueDate") : overdue ? d("overdueOn", { when: format.dateTime(new Date(`${day}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) })
+        : day === today ? d("dueToday") : d("dueOn", { when: format.dateTime(new Date(`${day}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) }),
+      href: task.source === "campaign" && task.campaignId ? `${root}/campaigns/${task.campaignId}` : `${root}/crm/tasks?assignee=me` };
+  });
+  const eventRows: HomeListRow[] = (dash?.upcomingEvents ?? []).map((event) => ({ id: event.id, title: event.title, badge: d("event"),
+    tone: dayKey(event.startsAt, event.timeZone) === dayKey(nowIso, event.timeZone) ? "today" : "later",
+    when: format.dateTime(new Date(event.startsAt), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: event.timeZone }),
+    href: `${root}/events/${event.id}` }));
+  const people: TrendPoint[] = (home.contactsTrend ?? []).map((point) => ({ day: point.week, values: { people: point.value }, noData: point.value === null }));
+  const activity: TrendPoint[] = (dash?.community?.posts ?? []).map((point, index) => ({ day: point.date,
+    values: { posts: point.value, members: dash?.community?.newMembers[index]?.value ?? null } }));
+  const month = (date: string) => dash?.giving?.find((entry) => entry.currency === home.giving?.currency)?.raised.find((row) => row.date === date)?.value ?? null;
+  const months = dash?.giving?.[0]?.raised.map((row) => row.date) ?? [];
+  const giving: HomeGiving | null = home.giving ? { currency: home.giving.currency, totalCents: home.giving.totalCents, gifts: home.giving.gifts,
+    lastMonthCents: months[0] ? month(months[0]) : null, thisMonthCents: months[1] ? month(months[1]) : null,
+    weeks: home.giving.trend.map((point) => ({ week: point.week, cents: point.value })) } : null;
+  const desktop = kpis.length > 0 || dash?.tasks !== undefined || dash?.upcomingEvents !== undefined || dash?.community !== undefined;
+
+  const blocks: HomeBlock[] = [];
+  if (communities) blocks.push({ id: "communities", on: "both", labelledBy: "home-communities", node: <>
+    <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
+    <CommunityShortcuts tenantId={tenantId} communities={communities} />
+  </> });
+  if (figures.length > 0) blocks.push({ id: "figures", on: "phone", labelledBy: "home-figures", node: <>
+    <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
+    <HomeFigures figures={figures} />
+  </> });
+  if (notices) blocks.push({ id: "notifications", on: "both", span: 1, labelledBy: "home-notifications", node: <>
+    <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} />
+    <HomeNotifications tenantId={tenantId} initial={notices} />
+  </> });
+  if (focus.length > 0) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
+    <BlockHeading id="home-focus" title={t("todaysFocus")} href={`${root}/crm/tasks?assignee=me`} seeAll={t("seeAll")} />
+    <HomeFocus rows={focus} />
+  </> });
+  if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
+    <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
+    <HomeRecent rows={recent} />
+  </> });
+  if (empty) blocks.push({ id: "empty", on: desktop ? "phone" : "both", node: <Empty className="mt-6 lg:mt-0"><EmptyHeader><EmptyMedia variant="icon"><LayoutDashboard aria-hidden="true" /></EmptyMedia><EmptyTitle>{t("empty")}</EmptyTitle></EmptyHeader></Empty> });
+  if (kpis.length > 0) blocks.push({ id: "kpis", on: "desktop", label: t("analytics"), node: <HomeKpiStrip metrics={kpis} label={t("analytics")} /> });
+  if (home.contacts !== undefined) blocks.push({ id: "people", on: "desktop", span: 2, label: d("peopleTitle"), node: <HomeTrendCard id="home-people" title={d("peopleTitle")}
+    caption={d("peopleCaption")} points={people} empty={home.contacts === 0 ? d("noPeople") : undefined}
+    series={[{ key: "people", label: d("peopleAdded"), color: "var(--accent-sage)" }]} /> });
+  if (dash?.tasks) blocks.push({ id: "tasks", on: "desktop", span: 1, labelledBy: "home-tasks", node: <HomeListCard id="tasks" title={d("yourTasks")} rows={taskRows}
+    empty={d("noTasks")} emptyIcon={ListChecks} seeAll={{ href: `${root}/crm/tasks?assignee=me`, label: t("seeAll") }} /> });
+  if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: 2, label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
+  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: 1, labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
+    empty={d("noEvents")} emptyIcon={CalendarDays} seeAll={{ href: `${root}/events`, label: t("seeAll") }} /> });
+  if (dash?.community) blocks.push({ id: "community", on: "desktop", span: 2, label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
+    caption={d("communityCaption")} points={activity} empty={activity.every((point) => point.values.posts === null && point.values.members === null) ? d("noCommunityActivity") : undefined}
+    series={[{ key: "posts", label: d("posts"), color: "var(--primary)" }, { key: "members", label: d("newMembers"), color: "var(--chart-2)" }]} /> });
+  return <HomeDashboard title={t("pageTitle")} blocks={blocks} />;
 }
