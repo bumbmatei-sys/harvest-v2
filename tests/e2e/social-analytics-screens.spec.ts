@@ -156,15 +156,28 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
 
   // ---- Loading, then the data (reduced motion): skeletons first, then the settled page with no animation --------------------------------------------------
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route(`**${api}?*`, async (route) => { await new Promise((resolve) => setTimeout(resolve, 600)); await route.continue(); });
-  await page.goto(url);
-  await expect(page.getByTestId("analytics-loading")).toBeVisible();
-  await expect(page.getByTestId("analytics-page")).toHaveAttribute("aria-busy", "true");
+  const reportReady = Promise.withResolvers<void>();
+  await page.route(`**${api}?*`, async (route) => { await reportReady.promise; await route.continue(); });
+  const animations = () => page.evaluate(() => document.getAnimations().map((animation) => {
+    const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+    const name = animation instanceof CSSAnimation ? animation.animationName :
+      animation instanceof CSSTransition ? animation.transitionProperty : animation.constructor.name;
+    return { name, target: target?.getAttribute("data-slot") ?? target?.getAttribute("class") };
+  }));
+  try {
+    await page.goto(url);
+    await expect(page.getByTestId("analytics-loading")).toBeVisible();
+    await expect(page.getByTestId("analytics-page")).toHaveAttribute("aria-busy", "true");
+    // The 22 loading skeletons share the CSS pulse animation.
+    expect(await animations()).toEqual([]);
+  } finally {
+    reportReady.resolve();
+  }
   await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-ready", "true");
   await page.unroute(`**${api}?*`);
-  // Reduced motion: the entrance never plays. No running animation, no entrance classes, and the numbers are the final ones at once.
+  // The entrance never plays and the numbers are the final ones at once.
   await expect(page.getByTestId("analytics-page")).toHaveAttribute("data-entrance", "off");
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect(await animations()).toEqual([]);
   await expect(page.locator(".animate-in")).toHaveCount(0);
   await expect(page.getByTestId("stat-card")).toHaveCount(4);
   const published = Number(body.summary.published.value);

@@ -146,7 +146,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* Phone section swipe (stacked on PR 375's phone menu; src/components/phone-nav/section-swipe.ts). While html carries data-section-swipe the page,
    the dock, the pill highlight and the pills are their own View Transition layers: the page slides out from where the finger left it and the new
    section follows from the same side, the highlight glides to its pill, the pill labels and the dock cross-fade. "fade" (reduced motion) keeps

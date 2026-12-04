@@ -31,6 +31,8 @@ import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-sw
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { useSettings } from "@/components/settings/settings-context";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
+import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-pane";
+import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
 import { cn } from "@/lib/utils";
 import type { ShellSettings } from "@/lib/settings-sections";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -174,7 +176,7 @@ function ModeNavigation({ selected, workspace, pathname, features, announce }: {
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -182,6 +184,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   modeSwitcher?: boolean;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
+  /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
+  assistant?: boolean;
   children: React.ReactNode; workspaces: Workspace[]; selected?: string; email: string;
   /** The person's display name; the account row falls back to the part of the email before the @ when it is blank. */
   name?: string; brandTheme?: BrandTheme; defaultOpen?: boolean;
@@ -193,6 +197,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [announcement, setAnnouncement] = useState("");
   const [busy, setBusy] = useState(false);
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
+  const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
   // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
   const displayName = name?.trim() || email.split("@")[0];
@@ -269,6 +274,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
           {header?.search && <div role="search" aria-label={t("pageSearch")} data-shell-header-search className="min-w-0 max-w-64 flex-1">{header.search}</div>}
           {header?.actions && <div role="group" aria-label={t("pageActions")} data-shell-header-actions className="flex shrink-0 items-center gap-2">{header.actions}</div>}
+          {workspace && <SidePaneAssistantButton className={phone ? "max-lg:hidden" : undefined} />}
           {workspace && <div className={cn("flex", phone && "max-lg:hidden")}><NotificationsMenu tenantId={workspace.tenantId} /></div>}
         </div>}
         {phone && pills && <PhoneSearch tabs={phone.tabs} />}
@@ -286,9 +292,12 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         </div>
       </main>
     </SidebarInset>
+    <SidePane />
     {dock && <PhoneDock nav={dock} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
-  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withEditor}</SettingsProvider>;
+  // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
+  const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
+  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
 }

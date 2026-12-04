@@ -447,6 +447,19 @@ Premium kit repository `bumbmatei-sys/admin-dashboard` (commit `1631106`, no sec
 
 Everything else on the screen (platform table, ranked posts, heatmap, range picker, banners, post drawer, data hook, entrance hook) is written for Harvest on shared components and has no kit source. New dependencies: `recharts` 3.10.1 and `motion` 13.1.1, both approved (16 Nov and 20 Nov). Chart colours are the existing `--chart-1..5` tokens.
 
+### Side pane and assistant panel (Phase 0 S5 and S6, 4 Dec 2026)
+
+Founder decisions of 4 Dec 2026 (form): S6 uses the premium kit block `ai-chat18` (preview https://shadcnuikit.com/blocks/application-ui/ai-chat#ai-chat-18); S5 extends Harvest's existing preview panel into one shared right-side pane with no new kit item; the assistant is one view of that pane and stays hidden until it really works (standing rule, 19 Nov).
+
+| Kit item | Harvest file | Identical lines | Kit lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| `ai-chat18` (index.tsx) | `src/components/assistant/assistant-panel.tsx` | 43 of 82 (52%) | 389 | Header with the thread menu, conversation area and composer. The assistant does not work yet: no threads, an honest not-available-yet state, disabled textarea and submit; no demo answers, source chips, follow-ups, related questions, model menu, Improve prompt, settings or footnote. Close (desktop) and back (phones) come from the side pane. |
+| `ai-chat18` (components/ui/prompt-input.tsx) | `src/components/ui/prompt-input.tsx` | 247 of 264 (94%) | 1285 | The form, body, textarea (Enter to send, IME-safe), footer, tools, button and submit parts. Attachment, screenshot, source, controller, menu, select, hover-card, tab and command parts left out, so `ai` and `nanoid` are not added; submit labels come from the catalogue. |
+
+Not adopted from the block: `attachments.tsx`, `conversation.tsx` (needs `use-stick-to-bottom`), `shimmer.tsx`, `suggestion.tsx` and the kit `message` item; they come back with real answers. No new dependency.
+
+Harvest-owned, no kit item (founder: no new kit item for the pane itself): the side pane frame `src/components/side-pane/side-pane.tsx` follows the editor preview panel's pattern (`src/components/editor/preview-panel.tsx`, `EditorShell`'s preview column and full-screen sheet): docked beside the page from 1024px (the floating, rounded, bordered surface of the AppShell inset), a full-screen `Sheet` on phones with the phone header's round back button (`PhoneRoundButton`, `button-group15`) and title pill (`tabs7` pattern). Record views (`src/components/side-pane/record-views.tsx`) reuse `Item`, `Avatar`, `StatusBadge`, `Badge`, `Empty`, `Skeleton` and `Separator`; the open button (`SidePaneButton`) is the stock icon `Button`.
+
 ## CRM forms builder (21 Nov 2026)
 
 Layout follows a reference form builder shown to the founder in screenshots (forms list with a template row, new-form template grid and "where do submissions go" picker, Build / Settings / Preview tabs, the add-question menu with submenus, a Start page and End page rail, the Settings sidebar). **No code, text, icon, colour or brand from that product is used**: the structure was rebuilt from Harvest's shared shadcn components and Studio Admin tokens, "Create task in list" became "Save to CRM", and the hosting-vendor branding toggle was left out.

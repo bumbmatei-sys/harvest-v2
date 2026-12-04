@@ -209,8 +209,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.getByTestId("preview-text")).toContainText("Come and see");
   await tapTargets(page, 'button[data-platform]');
 
-  // Over limit on X (280), fine elsewhere.
-  await page.getByLabel("Post text").fill("a".repeat(290));
+  // The viewport change can return before the phone composer has unmounted.
+  // Fill the desktop field so an edit cannot land on the outgoing textarea.
+  await page.getByTestId("composer").getByLabel("Post text").fill("a".repeat(290));
   await expect(ring("twitter")).toContainText("About 290 / 280");
   await expect(ring("twitter")).toHaveAttribute("data-tone", "over");
   await expect(ring("instagram")).toHaveAttribute("data-tone", "ok");

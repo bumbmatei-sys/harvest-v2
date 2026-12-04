@@ -589,6 +589,27 @@
     "currentStep": "Current step",
     "upcoming": "Upcoming"
   },
+  "SidePane": {
+    "openInPane": "Open {name} in side pane",
+    "close": "Close side pane",
+    "back": "Back",
+    "openFullPage": "Open full page",
+    "loading": "Loading",
+    "noAccess": "You don't have access to this",
+    "notAvailable": "Not available",
+    "couldNotLoad": "Could not load",
+    "tryAgain": "Close the pane and try again.",
+    "person": "Person",
+    "campaign": "Campaign",
+    "assistant": "Assistant",
+    "newThread": "New thread",
+    "recentThreads": "Recent threads",
+    "noThreads": "No threads yet",
+    "assistantUnavailable": "The assistant isn't available yet",
+    "assistantComposer": "Message the assistant",
+    "askAssistant": "Ask the assistant",
+    "send": "Send"
+  },
   "EditorMode": {
     "editing": "Editing {title}",
     "backTo": "Back to {label}",
