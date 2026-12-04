@@ -148,6 +148,9 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await expectTouchTarget(page.getByRole("button", { name: "Log activity" }));
   await capture(page, "person-mobile-activity-light");
   await page.getByRole("button", { name: "Log activity" }).click();
+  // Measure once the dialog's zoom-in has finished (mid-animation a 44px control reads about 42px).
+  await expect(dialog).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   for (const control of [dialog.getByLabel("Source"), dialog.getByLabel("What happened"), dialog.getByLabel("Purpose"), dialog.getByLabel("When"), dialog.getByLabel("Reference"), dialog.getByRole("button", { name: "Link activity" }), dialog.getByRole("button", { name: "Cancel" })]) await expectTouchTarget(control);
   await capture(page, "log-activity-mobile-light");
   await page.keyboard.press("Escape");
