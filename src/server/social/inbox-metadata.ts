@@ -248,7 +248,7 @@ export function createInboxFollowUp(db: Database, user: string, workspace: strin
     requirePermission(access, "tasks:write");
     const item = await checkVersion(tx, tenant, id, input.version);
     // The task is authored explicitly. No participant identity or live message content enters CRM.
-    const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId });
+    const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId }, access);
     const version = await touchItem(tx, tenant, id, item.version);
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user,
       action: "social.inbox.follow_up", targetId: id, metadata: { taskId: result.id, version: String(version) } });
