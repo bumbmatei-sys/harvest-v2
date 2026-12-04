@@ -1,3 +1,4 @@
+/** Derived from Shadcn UI Kit item list-block4 (premium), registry retrieved 2026-11-28, approved 2026-11-27 (newsletter review; reused for Harvest Mobile M4 row 27). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
@@ -53,25 +54,26 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
   const empty = !shown.trim();
   // The accessible name always matches the visible text (WCAG 2.5.3).
   const visible = empty ? (emptyLabel ?? t("empty")) : display ? display(shown) : shown;
-  return <div className={cn("group/field grid items-start gap-x-3 py-0.5", hideLabel ? "grid-cols-1" : "grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)]")}>
-    <label htmlFor={editing ? id : undefined} title={description || undefined} className={cn("flex min-h-8 items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0", hideLabel && "sr-only")}>{icon}<span className="truncate">{label}</span>{required && <span aria-hidden="true" className="text-destructive">{t("requiredMark")}</span>}</label>
+  // Phone record pages (M4, prototype `.pm-kv`): a 44px row with the label left, the value right and a hairline under it.
+  return <div className={cn("group/field grid items-start gap-x-3 py-0.5", hideLabel ? "grid-cols-1" : "grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] sm:grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] phone-page:items-center phone-page:border-b phone-page:py-0")}>
+    <label htmlFor={editing ? id : undefined} title={description || undefined} className={cn("flex min-h-8 items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0 phone-page:min-h-11 phone-page:[&_svg]:hidden", hideLabel && "sr-only")}>{icon}<span className="truncate">{label}</span>{required && <span aria-hidden="true" className="text-destructive">{t("requiredMark")}</span>}</label>
     <div className="min-w-0">
       {editing ? <div className="space-y-1">
         {multiline
           ? <Textarea id={id} autoFocus value={draft} maxLength={maxLength} disabled={busy} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : `${id}-hint`} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} onBlur={() => void commit()} className="min-h-24 text-sm" />
-          : <Input id={id} autoFocus type={type} value={draft} maxLength={maxLength} disabled={busy} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} onBlur={() => void commit()} className="h-8 text-sm" placeholder={placeholder} />}
+          : <Input id={id} autoFocus type={type} value={draft} maxLength={maxLength} disabled={busy} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} onBlur={() => void commit()} className="h-8 text-sm phone-page:h-11 phone-page:text-base" placeholder={placeholder} />}
         {multiline && !error && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t("saveWithCtrlEnter")}</p>}
         {busy && <p role="status" className="text-xs text-muted-foreground">{t("saving")}</p>}
         {error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>}
-      </div> : href && !empty ? <div className="flex min-h-8 items-center gap-1">
+      </div> : href && !empty ? <div className="flex min-h-8 items-center gap-1 phone-page:min-h-11 phone-page:justify-end">
         <a href={href} className="min-w-0 rounded-sm px-2 py-1 text-sm [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" rel="noreferrer" target={href.startsWith("http") ? "_blank" : undefined}>{shown}</a>
         {(writable || copyLabel) && <span className="flex shrink-0 items-center">
           {copyLabel && <CopyButton value={shown} label={copyLabel} />}
-          {writable && <Button type="button" variant="ghost" size="icon-sm" onClick={start} aria-label={t("editField", { field: label })} className="opacity-0 transition-opacity group-hover/field:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"><Pencil aria-hidden="true" /></Button>}</span>}
+          {writable && <Button type="button" variant="ghost" size="icon-sm" onClick={start} aria-label={t("editField", { field: label })} className="opacity-0 transition-opacity group-hover/field:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 phone-page:size-11 phone-page:opacity-100"><Pencil aria-hidden="true" /></Button>}</span>}
       </div> : writable ? <button type="button" onClick={start} aria-label={t("editFieldValue", { field: label, value: visible })}
-        className={cn("flex min-h-8 w-full items-start rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", multiline ? "whitespace-pre-wrap break-words" : "truncate", empty && "text-muted-foreground")}>
+        className={cn("flex min-h-8 w-full items-start rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none phone-page:min-h-11 phone-page:items-center", multiline ? "whitespace-pre-wrap break-words" : "truncate", !hideLabel && "phone-page:justify-end phone-page:text-right", empty && "text-muted-foreground")}>
         {visible}
-      </button> : <p className={cn("min-h-8 px-2 py-1.5 text-sm", multiline ? "whitespace-pre-wrap break-words" : "truncate", empty && "text-muted-foreground")}>{visible}</p>}
+      </button> : <p className={cn("min-h-8 px-2 py-1.5 text-sm phone-page:flex phone-page:min-h-11 phone-page:items-center", multiline ? "whitespace-pre-wrap break-words" : "truncate", !hideLabel && "phone-page:justify-end phone-page:text-right", empty && "text-muted-foreground")}>{visible}</p>}
     </div>
   </div>;
 }

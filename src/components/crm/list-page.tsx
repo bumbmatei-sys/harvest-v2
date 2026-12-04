@@ -74,6 +74,6 @@ export async function ListPage({ tenantId, objectType, icon: Icon, title, descri
       </ListResults>
       <RecordPagination base={base} params={query} page={page} total={total} label={copy.pages} /></div>
     </div>
-    <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground max-lg:hidden"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
+    <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground max-lg:hidden"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
   </div></ListState>;
 }

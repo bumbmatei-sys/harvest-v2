@@ -44,6 +44,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
+import { phoneFormDialog } from "@/lib/phone-form";
 
 type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -78,7 +79,7 @@ function FormDialog({ trigger, open: controlled, onOpenChange, title, descriptio
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!isSubmitting) { setOpen(value); setError(""); } }}>
     {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-2xl", phoneFormDialog)}>
       <DialogHeader className="border-b pb-4">
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}

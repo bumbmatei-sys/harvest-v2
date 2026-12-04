@@ -3,9 +3,9 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-/** The back link sits at the content's left edge, directly under the shell breadcrumb. */
+/** The back link sits at the content's left edge, directly under the shell breadcrumb. On a phone the header's round back button replaces it. */
 export function RecordBackLink({ href, label }: { href: string; label: string }) {
-  return <Button asChild variant="ghost" size="sm" className="-ml-2.5 h-7 gap-1.5 px-2.5 has-[>svg]:px-2.5 text-muted-foreground"><Link href={href}><ArrowLeft aria-hidden="true" />{label}</Link></Button>;
+  return <Button asChild variant="ghost" size="sm" className="-ml-2.5 h-7 gap-1.5 px-2.5 has-[>svg]:px-2.5 text-muted-foreground phone-page:hidden"><Link href={href}><ArrowLeft aria-hidden="true" />{label}</Link></Button>;
 }
 export function RecordHeader({ back, children }: { back: React.ReactNode; children: React.ReactNode }) {
   return <div className="space-y-2">{back}<div className="flex flex-wrap items-center justify-between gap-3">{children}</div></div>;

@@ -24,7 +24,7 @@ export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
           <span className="text-[26px] leading-tight font-semibold tracking-tight tabular-nums">
             {metric.value}
           </span>
-          <span className="text-accent-sage text-[11px]">{metric.note}</span>
+          <span className="text-accent-sage text-xs">{metric.note}</span>
           {metric.trend && <StatSparkline points={metric.trend.points} label={metric.label} color={metric.trend.color} className="pt-3" placeholder="" />}
         </div>
       </Card>

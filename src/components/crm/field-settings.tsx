@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "./request";
+import { phoneFormDialog } from "@/lib/phone-form";
 
 export type SettingsField = { id: string; key: string; label: string; description: string; type: FieldType; required: boolean; options: FieldOption[]; relationTarget: ObjectType | null; archived: boolean; version: number };
 type DraftOption = FieldOption & { existing: boolean };
@@ -58,7 +59,7 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
     onOpenChange(false); router.refresh();
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]">
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{field ? t("editFieldTitle", { field: field.label }) : t("newField")}</DialogTitle><DialogDescription>{field ? t("editFieldDescription") : t("newFieldDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -113,7 +114,7 @@ export function FieldSettings({ tenantId, objectType, fields, writable }: { tena
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted-foreground">{t("fieldCount", { count: fields.filter((field) => !field.archived).length, object: objectLabel })}</p>
-      {writable && <Button size="sm" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button>}
+      {writable && <Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button>}
     </div>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {fields.length ? <Card className="@container gap-0 overflow-hidden py-0"><Table aria-label={t("customFieldsFor", { object: objectLabel })} className="table-fixed">
@@ -129,7 +130,7 @@ export function FieldSettings({ tenantId, objectType, fields, writable }: { tena
         <TableCell className="hidden text-xs @2xl:table-cell">{field.required ? t("yes") : t("no")}</TableCell>
         <TableCell className="hidden @lg:table-cell">{field.archived ? <Badge variant="secondary" className="text-muted-foreground">{t("archived")}</Badge> : <Badge variant="secondary" className="bg-success-tint text-success">{t("active")}</Badge>}</TableCell>
         {writable && <TableCell className="pr-4 text-right"><DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={busy === field.id} aria-label={t("fieldActions", { field: field.label })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-responsive" className="lg:size-8" disabled={busy === field.id} aria-label={t("fieldActions", { field: field.label })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {!field.archived && <DropdownMenuItem onSelect={() => setEditing(field)}><Pencil aria-hidden="true" />{t("editFieldMenu")}</DropdownMenuItem>}
             {field.archived ? <DropdownMenuItem onSelect={() => void archive(field, false)}><RotateCcw aria-hidden="true" />{t("restoreField")}</DropdownMenuItem>
@@ -140,7 +141,7 @@ export function FieldSettings({ tenantId, objectType, fields, writable }: { tena
     </Table></Card> : <Empty className="min-h-[240px] border border-solid bg-card p-7 sm:p-10">
       <EmptyHeader><EmptyMedia variant="icon"><SlidersHorizontal aria-hidden="true" /></EmptyMedia><EmptyTitle><h2>{t("noCustomFieldsTitle", { object: objectLabel })}</h2></EmptyTitle>
         <EmptyDescription>{writable ? t("noCustomFieldsHelp") : t("noCustomFieldsViewer")}</EmptyDescription></EmptyHeader>
-      {writable && <EmptyContent><Button size="sm" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button></EmptyContent>}
+      {writable && <EmptyContent><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button></EmptyContent>}
     </Empty>}
     <p className="text-xs leading-relaxed text-muted-foreground">{t("archiveHelp")}</p>
     {creating && <FieldDialog key="new" tenantId={tenantId} objectType={objectType} field={null} open onOpenChange={setCreating} />}

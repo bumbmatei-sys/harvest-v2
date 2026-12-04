@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { ChevronDown, Kanban } from "lucide-react";
+import { ChevronDown, Kanban, Scale, WalletCards } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { HomeFigures } from "@/components/home/home-figures";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -46,24 +47,31 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
   const filtered = !!(query.q || query.stage || query.owner || query.stale || query.min || query.max);
   const stageOf = (id: string) => pipeline?.stages.find((stage) => stage.id === id);
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    {/* Phone list (Harvest Mobile M4, prototype pipelines()): the title with a count line and a round add button, the open and weighted values as
+        a pair of figure cards, then the stage chips and the filter sheet (DealToolbar). */}
+    <div className="flex flex-wrap items-end justify-between gap-3 phone-list:flex-nowrap phone-list:items-start">
       <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
           {pipeline && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge>}</h1>
-        {pipeline ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {pipeline && <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneDealCount", { count: result.total })}</p>}
+        {pipeline ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground phone-list:mt-0 phone-list:text-xs">
           {result.pipelines.length > 1 ? <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="-ml-2 h-7 gap-1 px-2 text-sm font-medium text-foreground">{pipeline.name}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="start"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("switchPipeline")}</DropdownMenuLabel>
-              {result.pipelines.map((item) => <DropdownMenuItem key={item.id} asChild><Link href={`/workspaces/${tenantId}/crm/pipelines/${item.id}`}>{item.name}{item.isDefault && <Badge variant="secondary" className="ml-auto h-5 text-[11px] font-normal">{t("default")}</Badge>}</Link></DropdownMenuItem>)}
+              {result.pipelines.map((item) => <DropdownMenuItem key={item.id} asChild><Link href={`/workspaces/${tenantId}/crm/pipelines/${item.id}`}>{item.name}{item.isDefault && <Badge variant="secondary" className="ml-auto h-5 text-xs font-normal">{t("default")}</Badge>}</Link></DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu> : <span className="font-medium text-foreground">{pipeline.name}</span>}
-          <span>{t("openValue", { value: money(result.openTotal) })}</span>
-          <span>{t("weightedValue", { value: money(result.weightedTotal) })}</span>
+          <span className="phone-list:hidden">{t("openValue", { value: money(result.openTotal) })}</span>
+          <span className="phone-list:hidden">{t("weightedValue", { value: money(result.weightedTotal) })}</span>
           {result.staleCount > 0 && <span className="text-warning">{t("staleCount", { count: result.staleCount })}</span>}
         </div> : <p className="mt-1 text-sm text-muted-foreground">{t("pipelinesDescription")}</p>}
       </div>
-      {writable && pipeline && <DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} />}
+      {writable && pipeline && <div className="flex shrink-0 items-center"><DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} phoneTrigger /></div>}
     </div>
+    {pipeline && <div className="hidden phone-list:block"><HomeFigures figures={[
+      { id: "open", label: t("phoneOpenValue"), value: money(result.openTotal), note: t("phoneOpenNote"), icon: WalletCards },
+      { id: "weighted", label: t("phoneWeightedValue"), value: money(result.weightedTotal), note: t("phoneWeightedNote"), icon: Scale },
+    ]} /></div>}
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidViewNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyDeals")}</AlertDescription></Alert>}
     {!pipeline ? <Empty className="min-h-[280px] border border-solid bg-card p-7 sm:p-10">

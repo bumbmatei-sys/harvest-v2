@@ -17,6 +17,7 @@ import { RelatedTasks } from "@/components/crm/tasks/related-tasks";
 import { RecordProvider } from "@/components/crm/record-context";
 import { RecordTitle } from "@/components/crm/record-title";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
+import { RecordPhoneTabBar, RecordPhoneTabs } from "@/components/crm/record-phone";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { DealAmountField, DealArchiveControl, DealCloseDateField, DealOwnerControl, DealReasonField, DealRelationControl, DealStageControl } from "@/components/crm/deals/deal-controls";
 import { StaleBadge, StageBadge } from "@/components/crm/deals/stage-badge";
@@ -45,12 +46,13 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
   const notesWritable = can(workspace.role, "notes:write") && !deal.archivedAt;
   const late = isStale(stage.kind, deal.expectedCloseDate, today);
   const tracker = dealTrackerSteps(pipeline.stages.map((item) => ({ id: item.id, name: item.name, kind: item.kind, archived: !!item.archivedAt })), deal.stageId);
+  // Phone (Harvest Mobile M4, prototype opportunityDetail): the deal's name stays visible under the header, then Overview and Activity as pill tabs.
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}`} version={deal.version} writable={writable}>
-    <div className="space-y-4">
+    <RecordPhoneTabs heading={t("deal")}>
       <RecordHeader back={<RecordBackLink href={board} label={t("backToPipeline", { pipeline: pipeline.name })} />}>
         <div className="min-w-0 flex-1">
-          <RecordTitle field="name" value={deal.name} label={t("dealName")} maxLength={200} />
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <RecordTitle field="name" value={deal.name} label={t("dealName")} maxLength={200} phoneProfile />
+          <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <StageBadge name={stage.name} color={stage.color} />
             <span className="flex items-center gap-1.5"><Kanban className="size-3.5" aria-hidden="true" />{pipeline.name}</span>
             <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("createdOn", { date: format.dateTime(deal.createdAt, "date") })}</span>
@@ -58,7 +60,8 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
           </p>
         </div>
       </RecordHeader>
-      {tracker.steps.length > 1 && <Card><CardContent><StatusTracker steps={tracker.steps} current={deal.stageId} tone={tracker.tone} label={t("stageProgress")} /></CardContent></Card>}
+      <RecordPhoneTabBar label={t("recordSections")} tabs={[{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }]} />
+      {tracker.steps.length > 1 && <Card data-record-overview><CardContent><StatusTracker steps={tracker.steps} current={deal.stageId} tone={tracker.tone} label={t("stageProgress")} /></CardContent></Card>}
       {deal.archivedAt && <Alert><AlertDescription className="flex flex-wrap items-center gap-3">{t("archivedDealNotice")}{can(workspace.role, "opportunities:write") && <RecordProvider endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}`} version={deal.version} writable><DealArchiveControl archived board={board} /></RecordProvider>}</AlertDescription></Alert>}
       {!can(workspace.role, "opportunities:write") && <Alert><AlertDescription>{t("viewOnlyDeal")}</AlertDescription></Alert>}
       {late && <Alert><AlertDescription>{t("staleDealNotice")}</AlertDescription></Alert>}
@@ -86,7 +89,7 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
           <CardContent className="space-y-5">{notesWritable && <NoteComposer tenantId={tenantId} target="deal" targetId={dealId} />}
             <ActivityTimeline items={timeline.items} nextCursor={timeline.nextCursor} endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}/timeline`} tenantId={tenantId} subject="deal" currentUserId={session.user.id}
               canWriteNotes={notesWritable} canModerate={notesWritable && (workspace.role === "owner" || workspace.role === "admin")} /></CardContent></Card></div>} />
-      {!deal.archivedAt && <div className="flex justify-end"><DealArchiveControl archived={false} board={board} /></div>}
-    </div>
+      {!deal.archivedAt && <div data-record-overview className="flex justify-end"><DealArchiveControl archived={false} board={board} /></div>}
+    </RecordPhoneTabs>
   </RecordProvider>;
 }
