@@ -1,7 +1,7 @@
 import { message } from "../i18n/messages";
-import { and, asc, count, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { companies, contactCompanyLinks, contactIdentifiers, contacts } from "../db/schema";
+import { companies, contactCompanyLinks, contacts } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { CRM_PAGE_SIZE, DUPLICATE_MIN_LENGTH, companyInput, companyPatch, type CompanyInput, type CompanyPatch } from "../lib/crm-input";
 import { paramsToState, type RawParams } from "../lib/crm-fields";
@@ -11,6 +11,7 @@ import { recordActivity } from "./activity";
 import { pgCode, stale } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { readIdentifiers } from "./crm-identifiers";
 
 const missing = () => new AccessError(404, message("Errors.thisCompanyIsNotAvailableInThisWorkspace"));
 
@@ -76,8 +77,8 @@ export function getCompany(db: Database, userId: string, workspace: string, comp
       .from(contactCompanyLinks).innerJoin(contacts, and(eq(contacts.tenantId, contactCompanyLinks.tenantId), eq(contacts.id, contactCompanyLinks.contactId)))
       .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.companyId, id), isNull(contacts.erasedAt)))
       .orderBy(asc(contacts.normalizedName), asc(contacts.id));
-    const emails = people.length ? await tx.select({ contactId: contactIdentifiers.contactId, value: contactIdentifiers.value }).from(contactIdentifiers)
-      .where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.kind, "email"), inArray(contactIdentifiers.contactId, people.map((person) => person.id)))) : [];
+    const emails = (await readIdentifiers(tx, { tenantId, userId }, "crm-view", people.map((person) => person.id), ["email"]))
+      .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     const possibleDuplicates = row.normalizedName.length >= DUPLICATE_MIN_LENGTH ? await tx.select({ id: companies.id, name: companies.name, domain: companies.domain }).from(companies)
       .where(and(eq(companies.tenantId, tenantId), eq(companies.normalizedName, row.normalizedName), ne(companies.id, id))).orderBy(asc(companies.createdAt), asc(companies.id)).limit(5) : [];
     return { ...row, people: people.map((person) => ({ ...person, email: emails.find((item) => item.contactId === person.id)?.value ?? null })), possibleDuplicates };

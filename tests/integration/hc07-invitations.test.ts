@@ -233,11 +233,16 @@ it("rewraps an HC-05 staging receipt and durably audits its authorized open", as
   await f.admin.query("update connect_invitations set issued_at=ARRAY[now()-interval '61 seconds'] where response_id=$1", [response_id]);
   expect(await requestInvitation(f.db, { receiptToken: keyed.input.receiptToken })).toEqual({ acknowledged: true });
   expect((await row(keyed.input.receiptToken)).generation).toBe(2);
+  const renewed = await row(keyed.input.receiptToken);
+  await f.admin.query("update connect_invitations set available_at=now()+interval '1 day' where status='queued' and id<>$1", [renewed.id]);
+  await f.admin.query("update connect_invitations set available_at=now() where id=$1", [renewed.id]);
+  expect(await dispatchInvitation(f.db, async (mail) => { expect(mail.to).toBe(keyed.input.email); })).toEqual({ status: "sent" });
   const audit = await listContactDecryptAudit(f.db, "hc07-owner", tenant, null);
   expect(audit.items).toContainEqual(expect.objectContaining({
     tenantId: tenant, recordId: response_id, purpose: "invitation_request", actorKind: "receipt", actorId: null,
   }));
-  expect(audit.items).toContainEqual(expect.objectContaining({ purpose: "invitation_dispatch", actorKind: "worker" }));
+  // The dispatch row names the response whose contact was opened, not the invitation row (Codex v22 finding 2).
+  expect(audit.items).toContainEqual(expect.objectContaining({ recordId: response_id, purpose: "invitation_dispatch", actorKind: "worker" }));
   const rows = (await f.admin.query("select * from public.connect_contact_decrypt_audit")).rows;
   expect(Object.keys(rows[0]).sort()).toEqual(["actor_id", "actor_kind", "created_at", "id", "purpose", "record_id", "tenant_id"]);
   for (const privateValue of [keyed.input.email, before.ciphertext, before.wrappedKey, keyed.input.receiptToken]) {

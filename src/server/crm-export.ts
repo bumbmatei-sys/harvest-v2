@@ -1,7 +1,8 @@
 import { message } from "../i18n/messages";
 import { and, count, eq, getTableColumns, inArray, isNull } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { auditLogs, companies, contactCompanyLinks, contactIdentifiers, contactFormSources, contactSourceEvents, contacts } from "../db/schema";
+import { auditLogs, companies, contactCompanyLinks, contactFormSources, contactSourceEvents, contacts } from "../db/schema";
+import { readIdentifiers } from "./crm-identifiers";
 import { uuidInput } from "../lib/contact-input";
 import { defaultColumns, paramsToState, type FieldDefinition, type FieldValue, type RawParams, type ViewState } from "../lib/crm-fields";
 import { CSV_BOM, csvLine } from "../lib/csv";
@@ -59,7 +60,7 @@ export function exportRecords(db: Database, userId: string, workspace: string, e
     const lines: string[] = [];
     let total = 0;
     if (entity === "person") {
-      const { where, order } = peopleQuery(tx, tenantId, state, definitions, sources.access);
+      const { where, order } = await peopleQuery(tx, tenantId, state, definitions, sources.access);
       lines.push(csvLine([message("Exports.columns.name"), message("Exports.columns.email"), message("Exports.columns.phone"), message("Exports.columns.social"),
         message("Exports.columns.company"), message("Exports.columns.title"), message("Exports.columns.emailMarketing"), message("Exports.columns.created"), message("Exports.columns.updated"),
         ...(sensitive ? [message("Exports.columns.notes")] : []), ...(sources.column ? [message("Exports.columns.sources")] : []), ...active.map((field) => field.label)]));
@@ -69,7 +70,7 @@ export function exportRecords(db: Database, userId: string, workspace: string, e
         total += rows.length;
         if (total > EXPORT_MAX_ROWS) throw new AccessError(400, message("Errors.thisExportIsTooLarge"));
         const ids = rows.map((row) => row.id);
-        const identifiers = await tx.select().from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.contactId, ids)));
+        const identifiers = await readIdentifiers(tx, { tenantId, userId }, "crm-export", ids);
         const links = await tx.select({ contactId: contactCompanyLinks.contactId, name: companies.name, title: contactCompanyLinks.title }).from(contactCompanyLinks)
           .innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
           .where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids), eq(contactCompanyLinks.isPrimary, true)));
@@ -121,7 +122,7 @@ export function exportCount(db: Database, userId: string, workspace: string, ent
     const definitions = await loadDefinitions(tx, tenantId, entity);
     const state = resolveState(entity, parsed.state, definitions);
     const sources = await sourcePolicy(tx, tenantId, role, entity, state);
-    const { where } = entity === "person" ? peopleQuery(tx, tenantId, state, definitions, sources.access) : companiesQuery(tenantId, state, definitions);
+    const { where } = entity === "person" ? await peopleQuery(tx, tenantId, state, definitions, sources.access) : companiesQuery(tenantId, state, definitions);
     const table = entity === "person" ? contacts : companies;
     const [{ total }] = await tx.select({ total: count() }).from(table).where(where);
     return { total, notes: entity === "person" && can(role, "crm:export_sensitive"), sources: sources.column, max: EXPORT_MAX_ROWS };

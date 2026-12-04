@@ -2,8 +2,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { auditLogs, newsletterLists, newsletterSignupForms } from "../db/schema";
+import { auditLogs, newsletterLists, newsletterSignupForms, newsletterSubscribers } from "../db/schema";
 import { message } from "../i18n/messages";
+import { installCrmLookupKeys, installOpenedIdentifiers, installSealedIdentifiers } from "./crm-identifiers";
 import { installNewsletterSuppressionKeys } from "./newsletter-campaigns/suppression-keys";
 import { requireNewsletterEnabled } from "./newsletter";
 import { AccessError } from "./permissions";
@@ -68,22 +69,30 @@ export async function startNewsletterSignup(db: Database, raw: unknown) {
   const { formId, email } = input.data;
   const token = randomBytes(32).toString("base64url");
   const emailKey = signedDigest(key, "newsletter-address-limit", email).toString("hex");
-  const { rows: [row] } = await db.execute<{ queued: boolean }>(
-    sql`select public.newsletter_signup_start(${formId}::uuid,${email},${token},${emailKey}) as queued`);
-  return row.queued ? token : null;
+  // Matching an existing person runs on fingerprints, so the database gets the derived lookup keys for this transaction.
+  const queued = await db.transaction(async tx => {
+    await installCrmLookupKeys(tx);
+    const { rows: [row] } = await tx.execute<{ queued: boolean }>(
+      sql`select public.newsletter_signup_start(${formId}::uuid,${email},${token},${emailKey}) as queued`);
+    return row.queued;
+  });
+  return queued ? token : null;
 }
 
 export async function confirmNewsletterSignup(db: Database, raw: unknown) {
   requireNewsletterEnabled();
   const input = confirmationInput.safeParse(raw);
   if (!input.success || !newsletterKey()) return;
+  // A confirmed address may become a new CRM identifier; it is stored only as the envelope sealed here.
   await db.transaction(async tx => {
     await installNewsletterSuppressionKeys(tx);
+    await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_signup_confirm(${input.data.email},${input.data.token})`);
   });
   // A link from a hosted sign-up form is checked by its own function (the same grant rules, several lists); an unknown token does nothing in either.
   await db.transaction(async tx => {
     await installNewsletterSuppressionKeys(tx);
+    await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_form_signup_confirm(${input.data.email},${input.data.token})`);
   });
 }
@@ -97,6 +106,13 @@ export function issueNewsletterPreference(db: Database, actor: string, workspace
   return withTenant(db, actor, z.uuid().parse(workspace), "newsletter:manage", async (tx, tenantId) => {
     const nonce = randomBytes(32).toString("base64url");
     const listId = input.scope === "list" ? input.listId : null;
+    // The token stores a proof of the identifier id and the suppression fingerprint, so unsubscribing later needs no
+    // address. The address is opened once here (audited) and checked by the database against its fingerprint.
+    const [person] = await tx.select({ contactId: newsletterSubscribers.contactId }).from(newsletterSubscribers)
+      .where(and(eq(newsletterSubscribers.tenantId, tenantId), eq(newsletterSubscribers.id, subscriber)));
+    if (!person) throw missing();
+    await installNewsletterSuppressionKeys(tx);
+    await installOpenedIdentifiers(tx, { tenantId, userId: actor }, "newsletter-preference", [person.contactId], ["email"]);
     const { rows: [row] } = await tx.execute<{ issued: boolean }>(
       sql`select public.newsletter_preference_issue(${tenantId}::uuid,${subscriber}::uuid,${listId}::uuid,${input.scope},${nonce}) as issued`);
     if (!row.issued) throw missing();

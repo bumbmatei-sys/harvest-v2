@@ -196,8 +196,9 @@ Explicit consent is already how the code works: purposes are separate, unchecked
 - Provider-neutral key provider with a local test key and a hard-disabled managed stub: `src/server/connect-key-provider.ts`.
 - One audited opener, fail-closed; rotation over an injectable store: `docs/acceptance/hc-dec5-keys.md`.
 - Source guard that only the audited wrapper imports the raw opener: `tests/unit/connect-crypto-guard.test.ts`.
+- CRM email addresses, phone numbers and handles: separate key families `CRM_CONTACT_KEK_V<n>` and `CRM_LOOKUP_KEY_V<n>` in Cloudflare secrets, hard-off in production (#376); stored only as envelopes and keyed fingerprints, with protected search by full value, email domain and last four phone digits, a seal command for existing rows and a rotation command (the CRM encryption migration): `docs/acceptance/crm-contact-encryption.md`, `docs/runbooks/crm-contact-keys.md`.
 
-**Still to build.** Hosted staging configuration, protected search, recovery rehearsal, the independent security review and rollout beyond HC-05 staging.
+**Still to build.** Hosted staging configuration, recovery rehearsal, the independent security review and rollout beyond HC-05 staging.
 
 **Text the founder approves (Gate 5).**
 > I approve Gate 5 as drafted: application-level AES-256-GCM encryption, Cloudflare secrets with manual rotation (founder decision 27 Nov), separate keys per purpose, yearly rotation, audited decryption, a rehearsed recovery runbook and an independent security review before real addresses are stored. I understand this is an engineering best-practice draft, not legal advice.

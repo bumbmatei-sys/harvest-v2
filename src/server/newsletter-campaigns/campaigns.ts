@@ -124,7 +124,7 @@ export function duplicateCampaign(db: Database, actor: string, workspace: string
   });
 }
 
-async function reviewData(tx: Transaction, tenant: string, row: Awaited<ReturnType<typeof readCampaign>>, dispatch: NewsletterSchedule) {
+async function reviewData(tx: Transaction, tenant: string, actor: string, row: Awaited<ReturnType<typeof readCampaign>>, dispatch: NewsletterSchedule) {
   const { campaign, revision, listPins, segmentPins } = row;
   if (!revision.senderId || !revision.replyToId) throw conflict("IDENTITY_REQUIRED");
   const from = await identity(tx, tenant, revision.senderId);
@@ -138,7 +138,7 @@ async function reviewData(tx: Transaction, tenant: string, row: Awaited<ReturnTy
   const pins = await selectionPins(tx, tenant, selection);
   if (pins.lists.some((list, index) => list.version !== listPins[index].listVersion) ||
       pins.segments.some((segment, index) => segment.version !== segmentPins[index].segmentVersion)) throw conflict("SELECTION_CHANGED");
-  const { recipients, estimate } = await resolveRecipients(tx, tenant, selection, pins);
+  const { recipients, estimate } = await resolveRecipients(tx, tenant, actor, selection, pins);
   const preview = { subject: revision.subject, preheader: revision.preheader, ...(await campaignPreview(tx, tenant, revision.content, revision.preheader, await countsClicks(tx, tenant))) };
   if (dispatch.mode === "schedule" && Date.parse(dispatch.schedule.at) <= Date.now()) throw conflict("SCHEDULE_IN_PAST");
   const identities = {
@@ -156,7 +156,7 @@ export function reviewCampaign(db: Database, actor: string, workspace: string, c
     const input = parseReviewInput(reviewInput, raw);
     const row = await readCampaign(tx, tenant, campaignId, true);
     if (row.campaign.version !== input.version || !["draft", "reviewed"].includes(row.campaign.state)) throw conflict("STALE_VERSION");
-    const review = await reviewData(tx, tenant, row, input.dispatch);
+    const review = await reviewData(tx, tenant, actor, row, input.dispatch);
     const token = randomBytes(32).toString("base64url");
     const [saved] = await tx.update(campaigns).set({ version: input.version + 1, state: "reviewed", ...review.identities,
       reviewExpiresAt: sql`statement_timestamp() + ${newsletterReviewLifetimeMs} * interval '1 millisecond'`,
@@ -178,7 +178,7 @@ export function dispatchCampaign(db: Database, actor: string, workspace: string,
     const row = await readCampaign(tx, tenant, campaignId, true);
     if (input.dispatch.mode !== mode || row.campaign.version !== input.version ||
         row.campaign.state !== "reviewed" || !row.campaign.reviewDigest) throw conflict("REVIEW_REQUIRED");
-    const review = await reviewData(tx, tenant, row, input.dispatch);
+    const review = await reviewData(tx, tenant, actor, row, input.dispatch);
     if (!row.campaign.reviewExpiresAt || row.campaign.reviewExpiresAt.getTime() <= Date.now() ||
         !timingSafeEqual(Buffer.from(row.campaign.reviewDigest, "hex"), Buffer.from(digest(input.token + review.fingerprint), "hex"))) {
       throw conflict("REVIEW_REQUIRED");

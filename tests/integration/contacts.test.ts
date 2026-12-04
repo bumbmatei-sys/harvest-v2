@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { testDatabase } from "../database";
@@ -52,7 +53,7 @@ describe("contact persistence, evidence and tenant isolation", () => {
       expect((await tx.select().from(contactIdentifiers)).every((row) => row.tenantId === tenantA)).toBe(true);
     });
     await expect(withTenant(fixture.db, "owner-a", tenantA, "contacts:write", (tx) => tx.insert(contacts).values({ tenantId: tenantB, name: "Forbidden" }))).rejects.toThrow();
-    await expect(withTenant(fixture.db, "owner-a", tenantA, "contacts:write", (tx) => tx.insert(contactIdentifiers).values({ tenantId: tenantA, contactId: contactB, kind: "email", value: "bad@example.test", normalizedValue: "bad@example.test" }))).rejects.toThrow();
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "contacts:write", (tx) => (async () => { const id = randomUUID(); return tx.insert(contactIdentifiers).values({ id, tenantId: tenantA, contactId: contactB, kind: "email", valueEnvelope: { version: 1, purpose: "crm-identifier", binding: `crm-identifier:${id}:email` }, lookupHash: `v1:${"0".repeat(64)}` }); })())).rejects.toThrow();
     await expect(withTenant(fixture.db, "owner-a", tenantA, "contacts:write", (tx) => tx.insert(contactConsents).values({ tenantId: tenantA, contactId: contactB, recordedBy: "owner-a", purpose: "marketing", noticeVersion: "notice-v1", channel: "email", status: "granted", source: "Test", evidence: "Test" }))).rejects.toThrow();
   });
   it("lets CRM members edit and denies viewer access", async () => {
@@ -103,7 +104,11 @@ describe("contact persistence, evidence and tenant isolation", () => {
     expect((await getContact(fixture.db, "owner-a", workspace, contact.id)).effectiveConsents.find((event) => event.channel === "sms")?.status).toBe("withdrawn");
   });
   it("searches tenant-qualified identifiers and escapes wildcard text", async () => {
-    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ada@example" })).total).toBe(1);
+    // Sealed identifiers (HC-DEC5): a whole address, its domain or a phone's last four digits match; part of an address does not.
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ADA@example.test" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "@example.test" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "6789" })).total).toBe(1);
+    expect((await listContacts(fixture.db, "writer", tenantA, { q: "ada@example" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { q: "%" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { q: "Synthetic Ada B" })).total).toBe(0);
     expect((await listContacts(fixture.db, "writer", tenantA, { page: 2 })).rows).toEqual([]);

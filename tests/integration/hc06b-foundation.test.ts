@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { sealedIdentifierSettings } from "../../src/server/crm-identifiers";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import { randomUUID } from "node:crypto";
@@ -15,6 +16,7 @@ import { eraseConnectResponse } from "../../src/server/connect-responses";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { recordConsent, eraseContact, getContact, createContact } from "../../src/server/contacts";
 import { receiptHash } from "../../src/server/connect-intake-crypto";
+import { identifierRows } from "./crm-identifier-helpers";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, response: string, token: string;
 beforeAll(async () => {
   f = await testDatabase();
@@ -107,6 +109,8 @@ async function associate(invitation: { response_id: string; recipient_hash: stri
   await f.admin.query("begin");
   try {
     await f.admin.query("select set_config('app.tenant_id',$1,true),set_config('app.user_id','hc06b-owner',true),set_config('app.connect_intake_mode','synthetic',true)", [tenant]);
+    const settings = await sealedIdentifierSettings({ email: "hc06b@example.test" });
+    await f.admin.query("select set_config('app.crm_lookup_keys',$1,true),set_config('app.crm_sealed',$2,true)", [settings.lookupKeys, settings.sealed]);
     const result = await f.admin.query("select public.connect_associate_verified($1,$2,$3,'hc06b@example.test',null) as id", [tenant, invitation.response_id, recipient]);
     await f.admin.query("select set_config('app.tenant_id','',true)");
     await f.admin.query("commit");
@@ -125,7 +129,7 @@ it("reuses the existing verified email and preserves original grant time and imm
   const { invitation } = await verifiedFixture(["account_communications", "newsletter"]);
   await expect(associate(invitation, "c".repeat(64))).rejects.toMatchObject({ code: "42501" });
   const id = await associate(invitation);
-  expect((await f.admin.query("select count(*)::int as count from contact_identifiers where tenant_id=$1 and normalized_value='hc06b@example.test'", [tenant])).rows[0].count).toBe(1);
+  expect(await identifierRows(f.admin, "hc06b@example.test", "email", tenant)).toHaveLength(1);
   expect((await f.admin.query("select c.purpose,c.recorded_by,c.notice_version,c.occurred_at=r.occurred_at as original_time from connect_consent_origins o join contact_consents c on c.tenant_id=o.tenant_id and c.id=o.consent_id join campaign_response_consents r on r.tenant_id=o.tenant_id and r.id=o.response_consent_id where o.response_id=$1", [invitation.response_id])).rows)
     .toEqual([{ purpose: "newsletter", recorded_by: null, notice_version: "connect-immutable", original_time: true }]);
   expect((await f.admin.query("select outcome from contact_source_events where contact_id=$1 and response_id=$2", [id, invitation.response_id])).rows).toEqual([{ outcome: "updated" }]);

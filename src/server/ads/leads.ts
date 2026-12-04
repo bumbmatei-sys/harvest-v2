@@ -6,6 +6,7 @@ import { leadFormInput, leadStatuses, leadStatusInput, uuidKey } from "../../lib
 import { audit, failureCode, invalid, loadAccount, parse, providerAccess, recordId, stale, unavailable, withAds } from "./access";
 import type { RemoteLead } from "./contract";
 import type { AdsDeps } from "./registry";
+import { installSealedIdentifiers } from "../crm-identifiers";
 
 export async function listLeadForms(db: Database, user: string, workspace: string, adAccountId: string, deps: AdsDeps) {
   return withAds(db, user, workspace, deps, async (tx, tenant) => ({ forms: await tx.select({ id: adsLeadForms.id, name: adsLeadForms.name, status: adsLeadForms.status, questions: adsLeadForms.questions, consentText: adsLeadForms.consentText })
@@ -103,7 +104,11 @@ type ConvertOutcome = { outcome: "converted" | "already" | "not_found" | "invali
  */
 export async function convertLeadToContact(db: Database, user: string, workspace: string, leadId: string, deps: AdsDeps) {
   const id = recordId(leadId);
-  return withAds(db, user, workspace, deps, async (tx) => {
+  return withAds(db, user, workspace, deps, async (tx, tenant) => {
+    // A new person's email and phone are stored only as envelopes sealed here from the lead's own answers.
+    const [lead] = await tx.select({ fields: adsLeads.fields }).from(adsLeads).where(and(eq(adsLeads.tenantId, tenant), eq(adsLeads.id, id)));
+    const answer = (name: string) => { const value = lead?.fields?.[name]; return typeof value === "string" && value.trim() ? value.trim() : undefined; };
+    await installSealedIdentifiers(tx, { email: answer("email"), phone: answer("phone") });
     const r = (await tx.execute<{ r: ConvertOutcome }>(sql`select public.ads_lead_convert(${id}::uuid) as r`)).rows[0].r;
     if (r.outcome === "not_found") throw unavailable();
     if (r.outcome === "invalid_lead" || r.outcome === "conflict") throw invalid(r.outcome === "conflict" ? "CONTACT_CONFLICT" : "LEAD_NOT_CONVERTIBLE");

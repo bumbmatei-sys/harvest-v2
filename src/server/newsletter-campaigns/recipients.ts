@@ -9,6 +9,7 @@ import { loadDefinitions } from "../crm-filters";
 import { segmentState } from "../newsletter";
 import { conflict, unavailable, withNewsletter } from "./access";
 import { installNewsletterSuppressionKeys } from "./suppression-keys";
+import { readIdentifiers } from "../crm-identifiers";
 
 const ids = z.array(z.uuid()).max(20).transform(values => [...new Set(values)].sort());
 export const selectionInput = z.object({ listIds: ids.refine(values => values.length > 0), segmentIds: ids.default([]) }).strict();
@@ -34,7 +35,7 @@ export async function selectionPins(tx: Transaction, tenant: string, selection: 
 }
 
 const maximumMemberships = 5000;
-export async function resolveRecipients(tx: Transaction, tenant: string, selection: Selection,
+export async function resolveRecipients(tx: Transaction, tenant: string, actor: string, selection: Selection,
   pins: Awaited<ReturnType<typeof selectionPins>>) {
   await installNewsletterSuppressionKeys(tx);
   const base = and(eq(newsletterSubscriptions.tenantId, tenant), inArray(newsletterSubscriptions.listId, selection.listIds));
@@ -42,15 +43,11 @@ export async function resolveRecipients(tx: Transaction, tenant: string, selecti
   for (const segment of pins.segments) {
     const state = await segmentState(tx, tenant, segment.id);
     filters.push(and(inArray(newsletterSubscriptions.listId, pins.lists.filter(list => list.audienceId === segment.audienceId).map(list => list.id)),
-      peopleQuery(tx, tenant, state, await loadDefinitions(tx, tenant, "person"), false).where));
+      (await peopleQuery(tx, tenant, state, await loadDefinitions(tx, tenant, "person"), false)).where));
   }
   const rows = await tx.select({ subscriberId: newsletterSubscribers.id, contactId: contacts.id, listId: newsletterSubscriptions.listId,
     globalSuppressed: newsletterSubscribers.suppressed, state: newsletterSubscriptions.state, subscriptionVersion: newsletterSubscriptions.version,
     addressId: sql<string | null>`(select ${contactIdentifiers.id} from ${contactIdentifiers}
-      where ${contactIdentifiers.tenantId}=${tenant}::uuid and ${contactIdentifiers.contactId}=${contacts.id}
-      and ${contactIdentifiers.kind}='email')`,
-    addressBlock: sql<"global_suppressed" | "list_suppressed" | null>`(select public.newsletter_address_block(
-      ${tenant}::uuid,${contactIdentifiers.normalizedValue},${newsletterSubscriptions.listId}) from ${contactIdentifiers}
       where ${contactIdentifiers.tenantId}=${tenant}::uuid and ${contactIdentifiers.contactId}=${contacts.id}
       and ${contactIdentifiers.kind}='email')`,
     hasAddress: exists(tx.select({ id: contactIdentifiers.id }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenant),
@@ -62,7 +59,21 @@ export async function resolveRecipients(tx: Transaction, tenant: string, selecti
     .where(and(base, filters.length ? or(...filters) : undefined))
     .orderBy(asc(contacts.id), asc(newsletterSubscriptions.listId)).limit(maximumMemberships + 1);
   if (rows.length > maximumMemberships) throw conflict("SELECTION_LIMIT");
-  const groups = Map.groupBy(rows, row => row.contactId);
+  // HC-DEC5: the suppression check needs each address, so the selected people's addresses are opened (one audit row)
+  // and checked in one database call. The sender checks again at delivery.
+  const opened = await readIdentifiers(tx, { tenantId: tenant, userId: actor }, "newsletter-audience", [...new Set(rows.map(row => row.contactId))], ["email"]);
+  const address = new Map(opened.map(row => [row.contactId, row.value]));
+  const blocks = new Map<string, "global_suppressed" | "list_suppressed" | null>();
+  const checks = rows.filter(row => address.has(row.contactId));
+  if (checks.length) {
+    const result = await tx.execute<{ contact: string; list: string; block: "global_suppressed" | "list_suppressed" | null }>(sql`
+      select c.contact, c.list, public.newsletter_address_block(${tenant}::uuid, c.address, c.list) as block
+      from unnest(${`{${checks.map(row => row.contactId).join(",")}}`}::uuid[], ${`{${checks.map(row => JSON.stringify(address.get(row.contactId)!)).join(",")}}`}::text[],
+        ${`{${checks.map(row => row.listId).join(",")}}`}::uuid[]) as c(contact, address, list)`);
+    for (const item of result.rows) blocks.set(`${item.contact}:${item.list}`, item.block);
+  }
+  const withBlocks = rows.map(row => ({ ...row, addressBlock: blocks.get(`${row.contactId}:${row.listId}`) ?? null }));
+  const groups = Map.groupBy(withBlocks, row => row.contactId);
   const recipients = [];
   const skipped: Partial<Record<Skip, number>> = {};
   let eligible = 0;
@@ -87,6 +98,6 @@ export async function resolveRecipients(tx: Transaction, tenant: string, selecti
 export function estimateRecipients(db: Database, actor: string, workspace: string, raw: unknown) {
   return withNewsletter(db, actor, workspace, "newsletter:campaigns", async (tx, tenant) => {
     const selection = selectionInput.parse(raw);
-    return (await resolveRecipients(tx, tenant, selection, await selectionPins(tx, tenant, selection))).estimate;
+    return (await resolveRecipients(tx, tenant, actor, selection, await selectionPins(tx, tenant, selection))).estimate;
   });
 }

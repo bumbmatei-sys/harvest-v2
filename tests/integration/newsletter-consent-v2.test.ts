@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { sqlLookupKeys } from "../../src/server/crm-contact-crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET } from "../../src/app/f/[slug]/route";
 import { POST } from "../../src/app/f/[slug]/submit/route";
@@ -12,6 +13,7 @@ import { createNewsletterSignupFormDraft } from "../../src/server/newsletter-for
 import { confirmNewsletterSignup } from "../../src/server/newsletter-public";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { identifierRows } from "./crm-identifier-helpers";
 
 // Founder decision 27 Nov 2026: the "links are counted" line is part of the recorded consent wording. A hosted sign-up records newsletter-consent-v2
 // while the ministry counts link clicks and newsletter-consent-v1 otherwise; earlier v1 sign-ups and grants are never rewritten.
@@ -75,7 +77,7 @@ async function confirm(email: string) {
 }
 /** The newest sign-ups of the form, newest first (the address is never stored, so rows cannot be found by it). */
 const signup = async () => (await fixture.admin.query("select wording_version, state from newsletter_form_signups where form_id=$1 order by created_at desc", [formId])).rows;
-const person = async (email: string) => (await fixture.admin.query("select contact_id from contact_identifiers where normalized_value=$1", [email])).rows[0]?.contact_id as string | undefined;
+const person = async (email: string) => (await identifierRows(fixture.admin, email))[0]?.contact_id as string | undefined;
 const grants = async (contact: string) => (await fixture.admin.query("select * from contact_consents where contact_id=$1 order by recorded_at, id", [contact])).rows;
 const subscription = async (contact: string) => (await fixture.admin.query(`select s.* from newsletter_subscriptions s join newsletter_subscribers b on b.tenant_id=s.tenant_id
   and b.id=s.subscriber_id where b.contact_id=$1`, [contact])).rows;
@@ -84,9 +86,19 @@ const setClicks = async (on: boolean) => {
   return saveNewsletterClickSettings(fixture.db, people.owner, people.tenant, { clickTracking: on, version: current.version });
 };
 const consentBlock = (body: Manifest) => body.blocks.find((block) => block.type === "consent")!;
-const start = (version: string, email: string, wording: string) => fixture.pool.query<{ queued: boolean }>(
-  "select public.newsletter_form_signup_start($1,$2::uuid,$3::uuid,$4,'','',$5,$6,$7) as queued",
-  [at, version, randomUUID(), email, randomBytes(32).toString("base64url"), randomBytes(32).toString("hex"), wording]);
+// The function matches the address by fingerprint (the CRM encryption migration), so the call installs the lookup keys as the app does.
+const start = async (version: string, email: string, wording: string) => {
+  const client = await fixture.pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select set_config('app.crm_lookup_keys', $1, true)", [await sqlLookupKeys()]);
+    const result = await client.query<{ queued: boolean }>(
+      "select public.newsletter_form_signup_start($1,$2::uuid,$3::uuid,$4,'','',$5,$6,$7) as queued",
+      [at, version, randomUUID(), email, randomBytes(32).toString("base64url"), randomBytes(32).toString("hex"), wording]);
+    await client.query("commit");
+    return result;
+  } catch (error) { await client.query("rollback"); throw error; } finally { client.release(); }
+};
 
 let earlier: { email: string; contact: string; grants: unknown[]; subscription: unknown[] };
 

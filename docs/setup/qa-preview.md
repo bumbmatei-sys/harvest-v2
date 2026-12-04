@@ -36,7 +36,7 @@ How it behaves:
   database holding any account outside `example.invalid`, `qa.harvest.invalid` or `example.test`.
 - **Output.** Counts as JSON, or one error identifier (`QA_SEED_ENV_REFUSED`, `QA_SEED_TARGET_REFUSED`,
   `QA_SEED_ROLE_REFUSED`, `QA_SEED_NON_SYNTHETIC_USERS`, ...). Never a connection string, name or address.
-- It reads only `HARVEST_ENV`, `DATABASE_URL` and the optional `HARVEST_CONNECT_TEST_KEY`, never `.env` files.
+- It reads only `HARVEST_ENV`, `DATABASE_URL`, the target app's CRM keys (`CRM_CONTACT_KEK_V<n>` and `CRM_LOOKUP_KEY_V<n>`, because CRM email addresses and phone numbers are sealed; see `docs/runbooks/crm-contact-keys.md`) and the optional `HARVEST_CONNECT_TEST_KEY`, never `.env` files.
 
 ### Seeding the Cloudflare staging copy
 

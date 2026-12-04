@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { Database } from "../src/db/request";
-import { communities, contacts, users, workspaceMembers } from "../src/db/schema";
+import { communities, contactConsents, contacts, users, workspaceMembers } from "../src/db/schema";
 import { qaAcceptedUserDomains, qaSyntheticEmail } from "../src/server/qa-preview-gate";
 import { createWorkspace, listWorkspaces, putMember } from "../src/server/workspaces";
-import { createContact, getContact, recordConsent } from "../src/server/contacts";
+import { createContact, recordConsent } from "../src/server/contacts";
 import { createCommunity, getCommunity, listCategories, listCommunities, publishCommunity, updateCommunity } from "../src/server/communities";
 import { enterCommunity } from "../src/server/community-joining";
 import { listPosts, saveComment, savePost } from "../src/server/community-forum";
@@ -127,7 +127,9 @@ async function seedContacts(db: Database, owner: string, tenant: string, key: st
       { name, email: `${qaUuid(`contact-${key}-${n}`)}@example.invalid`, notes: "Fake record for testing." });
     // The church needs a visible newsletter cohort. The two other ministries show a mix of consent states.
     if ((key === "church" || n <= 4) &&
-        (!found.length || !(await getContact(db, owner, tenant, contact.id)).consents.some((event) => event.purpose === "newsletter"))) {
+        // Reads the consent rows only: opening the person would add a decrypt audit row on every rerun.
+        (!found.length || !(await withTenant(db, owner, tenant, "contacts:read", (tx, tenantId) => tx.select({ id: contactConsents.id }).from(contactConsents)
+          .where(and(eq(contactConsents.tenantId, tenantId), eq(contactConsents.contactId, contact.id), eq(contactConsents.purpose, "newsletter"))).limit(1))).length)) {
       await recordConsent(db, owner, tenant, contact.id, { noticeVersion: "notice-v1", purpose: "newsletter", channel: "email", status: "granted",
         source: "QA fake data", evidence: "Synthetic consent for testing only.", occurredAt: "2026-10-01T09:00:00Z" });
     }

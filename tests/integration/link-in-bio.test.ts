@@ -9,6 +9,7 @@ import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../..
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { identifierValue } from "./crm-identifier-helpers";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -173,8 +174,9 @@ describe("Message me", () => {
     const [row] = await messageRows();
     expect(row).toMatchObject({ name: "Ana", email: "ana@example.test", body: "Hello there", status: "new", created_contact: true, notice: "Your details go to bio ministry. You can ask them to delete them." });
     expect(new Date(row.expires_at).getTime() - new Date(row.created_at).getTime()).toBe(90 * 86_400_000);
-    const contact = (await fixture.admin.query("select c.name, i.normalized_value from contacts c join contact_identifiers i on i.contact_id=c.id and i.tenant_id=c.tenant_id where c.id=$1", [row.contact_id])).rows;
-    expect(contact).toEqual([{ name: "Ana", normalized_value: "ana@example.test" }]);
+    const contact = (await fixture.admin.query("select c.tenant_id, c.name from contacts c join contact_identifiers i on i.contact_id=c.id and i.tenant_id=c.tenant_id where c.id=$1", [row.contact_id])).rows;
+    expect(contact.map(({ name }) => ({ name }))).toEqual([{ name: "Ana" }]);
+    expect(await identifierValue(fixture.admin, contact[0].tenant_id, row.contact_id)).toBe("ana@example.test");
     expect((await fixture.admin.query("select count(*)::int n from contact_consents where tenant_id=$1", [people.tenant])).rows[0].n).toBe(0);
     expect((await fixture.admin.query("select actor_id from audit_logs where action='bio.message.submit' and tenant_id=$1", [people.tenant])).rows).toEqual([{ actor_id: null }]);
     expect(fetchSpy).not.toHaveBeenCalled();

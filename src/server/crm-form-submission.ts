@@ -7,6 +7,7 @@ import { formDefinitionSchema, validateBlock, type FormAnswers, type FormBlock, 
 import { NEWSLETTER_BLOCK_IDS, signupWording } from "../lib/newsletter-signup";
 import { newsletterFormCountsClicks } from "./newsletter-clicks";
 import { crmFormNoticeAcknowledgement } from "./consent-gate";
+import { installSealedIdentifiers } from "./crm-identifiers";
 import { deliverNewsletterConfirmation } from "./newsletter-confirmation";
 import { newsletterKey, signedDigest } from "./newsletter-public";
 
@@ -93,11 +94,15 @@ function validAnswer(block: FormBlock, value: string | string[] | undefined) {
   }
 }
 
-function mappedAnswers(form: FormDefinition, answers: FormAnswers) {
-  const fields = Object.fromEntries(form.blocks.flatMap(block => {
+function mappedFields(form: FormDefinition, answers: FormAnswers): Record<string, string> {
+  return Object.fromEntries(form.blocks.flatMap(block => {
     const value = answers[block.id];
     return block.mapTo && typeof value === "string" ? [[block.mapTo, value.trim()]] : [];
   }));
+}
+
+function mappedAnswers(form: FormDefinition, answers: FormAnswers) {
+  const fields = mappedFields(form, answers);
   const { organization, ...person } = fields;
   const parsed = contactInput.safeParse(person);
   if (!parsed.success || (!parsed.data.email && !parsed.data.phone)) return false;
@@ -126,10 +131,15 @@ export async function submitCrmForm(db: Database, form: PublishedForm, slug: str
   const requestHash = createHmac("sha256", key)
     .update(JSON.stringify(["crm-form-response", proof.receipt, sortedAnswers, input.campaign ?? null, input.qr ?? null]))
     .digest("hex");
-  const { rows: [row] } = await db.execute<{ result: string }>(sql`
-    select public.crm_form_submit(${slug}, ${form.versionId}, ${proof.receipt}, ${proof.expiresAt}::timestamptz,
-      ${JSON.stringify(answers)}::jsonb, ${acknowledgement}, ${input.campaign ?? null}, ${input.qr ?? null}, ${requestHash}) as result`);
-  return row.result;
+  // A new person's email, phone and handle are stored only as envelopes sealed here; matching runs on fingerprints.
+  const fields = mappedFields(definition, answers);
+  return db.transaction(async tx => {
+    await installSealedIdentifiers(tx, { email: fields.email || undefined, phone: fields.phone || undefined, social: fields.social || undefined });
+    const { rows: [row] } = await tx.execute<{ result: string }>(sql`
+      select public.crm_form_submit(${slug}, ${form.versionId}, ${proof.receipt}, ${proof.expiresAt}::timestamptz,
+        ${JSON.stringify(answers)}::jsonb, ${acknowledgement}, ${input.campaign ?? null}, ${input.qr ?? null}, ${requestHash}) as result`);
+    return row.result;
+  });
 }
 
 
@@ -152,8 +162,11 @@ async function submitNewsletterSignup(db: Database, form: PublishedForm, slug: s
   const [first, last] = [name(NEWSLETTER_BLOCK_IDS.first), name(NEWSLETTER_BLOCK_IDS.last)];
   const token = randomBytes(32).toString("base64url");
   const addressKey = signedDigest(tokenKey, "newsletter-address-limit", email).toString("hex");
-  const { rows: [row] } = await db.execute<{ queued: boolean }>(sql`
-    select public.newsletter_form_signup_start(${slug}, ${form.versionId}::uuid, ${receipt}::uuid, ${email}, ${first}, ${last}, ${token}, ${addressKey}, ${wording}) as queued`);
+  const row = await db.transaction(async tx => {
+    await installSealedIdentifiers(tx, { email });
+    return (await tx.execute<{ queued: boolean }>(sql`
+      select public.newsletter_form_signup_start(${slug}, ${form.versionId}::uuid, ${receipt}::uuid, ${email}, ${first}, ${last}, ${token}, ${addressKey}, ${wording}) as queued`)).rows[0];
+  });
   if (row.queued) deliverNewsletterConfirmation({ to: email, token, ministryName: form.ministryName, formTitle: form.definition.title });
   // The setting changed between the check above and the database's own check: ask the page to reload rather than report a sign-up that was not recorded.
   else if (wording !== signupWording(frozen, await newsletterFormCountsClicks(db, slug))) return "conflict";
