@@ -51,7 +51,12 @@ async function expectBoardShell(page: Page) {
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth, mainScroll: main.scrollWidth - main.clientWidth,
       maxWidth: getComputedStyle(content).maxWidth,
-      clipped: [...content.querySelectorAll("*")].filter((element) => !board?.contains(element) && element !== board && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > right + 1).length,
+      // A sideways scroller that itself fits (the board, the phone menu's chip rows) may hold content past the edge.
+      clipped: [...content.querySelectorAll("*")].filter((element) => {
+        if (board?.contains(element) || element === board || !(element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > right + 1)) return false;
+        for (let node = element.parentElement; node && node !== content; node = node.parentElement) if (["auto", "scroll"].includes(getComputedStyle(node).overflowX) && node.getBoundingClientRect().right <= right + 1) return false;
+        return true;
+      }).length,
       boardInside: board ? board.getBoundingClientRect().right <= right + 1 : null, boardScrolls: board ? board.scrollWidth > board.clientWidth : null,
     };
   });

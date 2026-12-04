@@ -3,8 +3,8 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is a preview behind the
-// harvest-phone-menu cookie, so other specs keep today's phone layout. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
+// Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is the default phone
+// layout (founder approval, 4 Dec 2026); HARVEST_PHONE_MENU=disabled is the emergency off switch. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
 // (CI uploads them as an artifact). Synthetic data and the local test database only.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
@@ -38,27 +38,27 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
 
-  // Without the preview cookie nothing changes on a phone.
+  // The phone menu is the default phone layout: no cookie or flag, and no breadcrumb or sidebar toggle in the top bar.
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
-
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
-  await page.goto(`${root}/crm/people`);
+  await expect(page.locator("[data-phone-dock]")).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" })).toBeHidden();
+  await expect(page.locator("[data-shell-header]").getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   const tabs = page.getByRole("navigation", { name: "Main menu" });
   await expect(tabs).toBeVisible();
   await expect(tabs.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  // The top pills are the prototype's: text only, equal width, all visible at 390 without scrolling.
+  // The top pills are the prototype's: text only, each from its text width plus an equal share (founder, 4 Dec 2026), all visible at 390 without scrolling.
   const sections = page.getByRole("navigation", { name: "Sections" });
   await expect(sections.getByRole("link", { name: "CRM" })).toHaveAttribute("aria-current", "page");
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  // Section list pages keep the prototype's title (19px) and a count line under it; the privacy note sits in the More menu.
+  // Section list pages leave out the title row (founder, 4 Dec 2026, a deviation from the prototype): the section pill names the page instead. The
+  // h1 stays for screen readers (visually hidden), the count line is hidden, and the privacy note sits in the More menu.
   const title = page.locator("main h1").first();
-  await expect(title).toBeVisible();
-  expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("19px");
-  await expect(page.locator("main [data-phone-count]").first()).toHaveText(/^\d+ (person|people)$/);
+  await expect(title).toHaveText(/People/);
+  expect(await title.evaluate((el) => ({ width: el.getBoundingClientRect().width, clip: getComputedStyle(el).clip }))).toEqual({ width: 1, clip: "rect(0px, 0px, 0px, 0px)" });
+  await expect(page.locator("main [data-phone-count]").first()).toBeHidden();
   // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
   const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
     const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
@@ -123,11 +123,30 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
+  // Away from the section's home page the open section segment names the page (screen readers also hear the section); the others keep theirs.
+  // The longest name fits at 360px without truncating, with text no smaller than 12px.
+  const segments = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
+  await expect(segments).toHaveText(["Organizations (CRM)", "Connect", "Giving"]);
+  await expect(segments.first()).toHaveAccessibleName("Organizations (CRM)");
+  await page.setViewportSize({ width: 360, height: 800 });
+  const fit = await segments.evaluateAll((links) => links.map((link) => { const text = link.querySelector("span.truncate")!; return { cut: text.scrollWidth > text.clientWidth, size: parseFloat(getComputedStyle(text).fontSize) }; }));
+  expect(fit.every((item) => !item.cut && item.size >= 12), JSON.stringify(fit)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Tapping the open segment opens the section's home page, which shows the section name again.
+  await segments.first().click();
+  await expect(page).toHaveURL(new RegExp(`${root}/crm/people$`));
+  await expect(segments.first()).toHaveText("CRM");
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" }).click();
+  await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
   expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
   expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
 
-  // The + button opens the create sheet with the create pages this owner can see.
+  // The + button shows only on the Home tab's section home pages (founder, 4 Dec 2026): Organizations has its own Add organization button. On the
+  // Home dashboard the + opens the create sheet with the create pages this owner can see.
+  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add organization");
+  await page.goto(`${root}/home`);
   await page.getByRole("button", { name: "Create" }).click();
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);

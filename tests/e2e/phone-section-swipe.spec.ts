@@ -43,7 +43,6 @@ async function settled(page: Page) {
 async function setUp(page: Page) {
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
   await page.goto(`/workspaces/${tenant}/crm/people`);
   const pills = page.getByRole("navigation", { name: "Sections" });
   await expect(pills.getByRole("link").first()).toHaveAttribute("aria-current", "page");
@@ -142,6 +141,13 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await swipeLeft(page, cdp);
   await at(1);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // A tab with one section (Store) after a tab with several: no highlight is left over from the previous tab; the one pill draws its own fill.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Store", exact: true }).click();
+  await expect(pills.getByRole("link")).toHaveCount(1);
+  await expect(pills.locator("ul")).not.toHaveAttribute("data-indicator", /.*/);
+  const fill = await pills.getByRole("link").evaluate((link) => getComputedStyle(link).backgroundColor);
+  expect(fill).not.toBe("rgba(0, 0, 0, 0)");
 
   expect(errors).toEqual([]);
 });

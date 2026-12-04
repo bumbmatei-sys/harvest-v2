@@ -1,6 +1,7 @@
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { openRecordTab } from "./helpers/phone-menu";
 
 // PR 0a: the person page shows consent controls by permission. The server stays the real enforcement.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -45,7 +46,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await page.goto(`${root}/crm/people/${person}`);
   await expect(withdrawal(page)).toHaveCount(3); // granted row + two rows with nothing recorded
   await expect(optIn(page)).toHaveCount(2);
-  await page.getByRole("tab", { name: "Consent history" }).click();
+  await openRecordTab(page, "Consent history");
   await recordConsent(page).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await expect(page.getByRole("option")).toHaveText(["Unknown", "Granted", "Withdrawn"]);
@@ -60,7 +61,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await other.goto(`${root}/crm/people/${person}`);
   await expect(withdrawal(other)).toHaveCount(3);
   await expect(optIn(other)).toHaveCount(2);
-  await other.getByRole("tab", { name: "Consent history" }).click();
+  await openRecordTab(other, "Consent history");
   await expect(recordConsent(other)).toBeVisible();
 
   // Member: withdraw only.
@@ -83,7 +84,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await other.reload();
   await expect(withdrawal(other)).toHaveCount(2); // the two rows with nothing recorded still offer one
   await expect(other.getByRole("list", { name: "Contact permissions" }).getByText("Withdrawn", { exact: true })).toBeVisible();
-  await other.getByRole("tab", { name: "Consent history" }).click();
+  await openRecordTab(other, "Consent history");
   await recordConsent(other).click();
   await other.getByRole("combobox", { name: "Status", exact: true }).click();
   await expect(other.getByRole("option")).toHaveText(["Withdrawn"]);
@@ -96,7 +97,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await expect(other.getByRole("list", { name: "Contact permissions" }).getByText("Withdrawn", { exact: true })).toBeVisible();
   await expect(withdrawal(other)).toHaveCount(0);
   await expect(optIn(other)).toHaveCount(0);
-  await other.getByRole("tab", { name: "Consent history" }).click();
+  await openRecordTab(other, "Consent history");
   await expect(recordConsent(other)).toHaveCount(0);
   // Source and evidence are owner/admin only (before-real-data); a CRM view grant sees the state, not the text.
   await expect(other.getByText("Synthetic opt-out reply", { exact: true })).toHaveCount(0);

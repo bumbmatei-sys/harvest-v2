@@ -18,9 +18,12 @@ export async function expectFullWidthShell(page: Page) {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       // A table that scrolls sideways inside its card hides columns (for example row actions).
       scrollingTables: [...content.querySelectorAll('[data-slot="table-container"]')].filter((element) => element.scrollWidth > element.clientWidth + 1).length,
+      // Anything past the content edge counts, except inside a sideways scroller that itself fits (the phone menu's chip rows scroll by design).
       clipped: [...content.querySelectorAll("*")].filter((element) => {
-        const box = element.getBoundingClientRect();
-        return box.width > 0 && box.right > content.getBoundingClientRect().right + 1 && getComputedStyle(element).position !== "fixed";
+        const box = element.getBoundingClientRect(), right = content.getBoundingClientRect().right;
+        if (!(box.width > 0 && box.right > right + 1 && getComputedStyle(element).position !== "fixed")) return false;
+        for (let node = element.parentElement; node && node !== content; node = node.parentElement) if (["auto", "scroll"].includes(getComputedStyle(node).overflowX) && node.getBoundingClientRect().right <= right + 1) return false;
+        return true;
       }).length,
     };
   });

@@ -119,9 +119,10 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   await page.goto(people);
   await look(page, null, "light");
 
-  // Phone menu (preview cookie): section pills, page pills and create-menu icons take the section accents, Original Day and Night at 390.
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
+  // Phone menu (the default phone layout): section pills, page pills and create-menu icons take the section accents, Original Day and Night at 390.
+  // The Home dashboard, because the + shows only on the Home tab's section home pages (founder, 4 Dec 2026).
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/home`);
   for (const mode of ["light", "dark"] as const) {
     await look(page, null, mode);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
@@ -140,7 +141,6 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await page.screenshot({ path: `${evidence}/phone-create-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
   }
-  await page.context().clearCookies({ name: "harvest-phone-menu" });
 
   // Every theme paints the shell in both modes without axe violations on the People list.
   await page.setViewportSize({ width: 1280, height: 900 });

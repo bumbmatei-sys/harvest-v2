@@ -4,6 +4,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
+import { openRecordTab } from "./helpers/phone-menu";
 
 // CRM-05 browser proof: follow-up task from a deal, my tasks, keyboard completion,
 // unified timeline (task + note + audit), person note after reload, notifications,
@@ -190,10 +191,13 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     await expectFullWidthShell(page);
     await capture(page, `tasks-${viewport.width}-light`);
+    // On a phone the timeline is on the record's Activity tab.
     await page.goto(`${root}/crm/people/${person}`);
+    await openRecordTab(page, "Activity");
     await expect(page.getByRole("list", { name: "Timeline" })).toBeVisible();
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/deals/${deal}`);
+    await openRecordTab(page, "Activity");
     await expect(page.getByRole("list", { name: "Timeline" })).toBeVisible();
     await expectFullWidthShell(page);
   }

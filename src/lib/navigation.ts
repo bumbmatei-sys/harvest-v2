@@ -343,7 +343,14 @@ export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, labe
 }
 export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
 export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
-export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
+/**
+ * `landing` is true on the open section's own home page (its first page, `section.href`: the Overview dashboard, and for now the first page of
+ * Office and of Ministry, which have no dashboard of their own yet). Founder decisions of 4 Dec 2026: the section pill names the open page
+ * everywhere else, and the floating + shows only on the Home tab's section home pages.
+ */
+export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean };
+/** The open section's current page when it is not the section's home page (the page the section pill names), else null. */
+export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
  * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor
@@ -369,7 +376,8 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab?.id ?? null });
   // The social Inbox and Office Mail keep the dock on phones (founder's prototype: the page pills with Inbox or Mail active); their desktop sidebar takeover does not apply there.
-  return { tabs, tab, section, create, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null };
+  return { tabs, tab, section, create, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+    landing: section !== null && pathname === section.href };
 }
 
 /**
@@ -429,7 +437,8 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
     return { id: tab.id, label: tab.label, icon: tab.icon, sections, href: sections[0]?.href ?? freeComingSoonHref(tab.id), active: open };
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
-  return { nav: { tabs, tab, section: tab?.sections.find((item) => item.active) ?? null, create: [], dock: true }, search: build(true).filter((item) => item.sections.length > 0) };
+  const section = tab?.sections.find((item) => item.active) ?? null;
+  return { nav: { tabs, tab, section, create: [], dock: true, landing: section !== null && phoneSectionPage(section) === null }, search: build(true).filter((item) => item.sections.length > 0) };
 }
 
 /** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */

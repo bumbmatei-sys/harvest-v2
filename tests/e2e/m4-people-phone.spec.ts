@@ -8,7 +8,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Harvest Mobile M4a (4 Dec 2026): People, Organizations, their records and Pipelines on phones, from the founder's prototype (people.js) with
 // approved kit items only (profile-block2 and list-block4 patterns on the shared record page, product-list5 chips, sheet6, button-group15,
-// kpi-card1, dashboard-modal19). Preview behind the harvest-phone-menu cookie. Synthetic @example.invalid data and the local test database only.
+// kpi-card1, dashboard-modal19). The default phone layout. Synthetic @example.invalid data and the local test database only.
 // Screenshots go to M4_SHOTS (default audit-shots/, which CI uploads); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -64,7 +64,6 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   for (const name of ["Andrei Pop", "Daniel Stan", "Elena Radu"]) expect((await post(page, `${api}/contacts`, { name, email: `${name.split(" ")[0]!.toLowerCase()}-${tag}@example.invalid` })).ok()).toBe(true);
   const deal = (await (await post(page, `${api}/crm/deals`, { name: "Hope Church partnership", companyId: hope, contactId: maria, amount: "1200", expectedCloseDate: "2026-12-15" })).json()).id as string;
   expect((await post(page, `${api}/crm/deals`, { name: "Volunteer team", contactId: maria })).ok()).toBe(true);
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
   const main = page.locator("main");
 
   // People: title and count, round More and add buttons, a 44px search field, the views as chips and plain rows.

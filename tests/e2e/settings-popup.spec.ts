@@ -211,13 +211,11 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 360, height: 800 });
 
-  // ---- Phone: open from the profile menu inside the sidebar sheet ----------------------------------------------------------------------------
+  // ---- Phone: open from the profile menu behind the phone menu's avatar ----------------------------------------------------------------------
   await page.goto(`${base}/crm/people`); await ready(page);
-  await page.getByRole("banner").getByRole("button", { name: "Toggle Sidebar" }).click();
-  await page.getByRole("dialog", { name: "Sidebar" }).getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(dialog(page)).toHaveCount(0);

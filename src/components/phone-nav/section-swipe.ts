@@ -91,12 +91,20 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
 
   // The highlight sits on the open section's pill; it slides there after a tap or a swipe, and jumps when the tab itself changed.
   useLayoutEffect(() => {
-    if (!enabled || index < 0) { placed.current = null; return; }
+    if (!enabled || index < 0) {
+      // A tab with one section (Store) reuses the same row: drop the highlight left from the previous tab, so the open pill draws its own fill.
+      placed.current = null;
+      const list = listRef.current, indicator = indicatorRef.current;
+      if (list) delete list.dataset.indicator;
+      if (indicator) { indicator.style.transition = "none"; indicator.style.width = ""; indicator.style.transform = ""; }
+      return;
+    }
     const pills = measure();
     const sameTab = placed.current !== null && placed.current.split(":")[0] === key.split(":")[0];
     placeIndicator(pills, index, sameTab && !transitioning.current && !matches(REDUCED));
     placed.current = key;
-  }, [enabled, index, key, measure, placeIndicator]);
+    // The page is a dependency too: the open segment names the open page, so its width can change within one section.
+  }, [enabled, index, key, measure, placeIndicator, pathname]);
 
   // Labels load their font and the row can change width: keep the highlight on its pill.
   useEffect(() => {

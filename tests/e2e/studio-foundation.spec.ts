@@ -5,9 +5,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 
 async function expectActionSizes(page: Page, width: number) {
-  // 44px below 1024px; from 1024px 36px, inside the compact density region too (phones only, founder 4 Dec 2026).
+  // 44px below 1024px; from 1024px 36px, inside the compact density region too (phones only, founder 4 Dec 2026). Below 1024px the phone menu
+  // (founder default, 4 Dec 2026) replaces the sidebar toggle, so its round buttons (search, back, +) are the shell's icon actions there.
   const expected = width < 1024 ? 44 : 36;
-  const actions = page.locator('[data-size="icon-responsive"]:visible');
+  const actions = page.locator(width < 1024 ? '[data-size="icon-responsive"]:visible, [data-round]:visible' : '[data-size="icon-responsive"]:visible');
   expect(await actions.count()).toBeGreaterThan(0);
   for (const action of await actions.all()) {
     const box = await action.boundingBox();
@@ -41,15 +42,17 @@ test("Studio foundation: shared CRM and Connect shell across responsive modes", 
       await page.screenshot({ path: `/tmp/studio-foundation/${name}-${width}-${mode}.png` });
     }
     const trigger = page.locator('[data-shell-header] [data-sidebar=trigger]');
-    await trigger.click();
     if (width < 1024) {
-      const drawer = page.getByRole('dialog');
-      await expect(drawer).toBeVisible();
-      await expectActionSizes(page, width);
-      await page.keyboard.press('Escape');
-      await expect(drawer).not.toBeVisible();
-      await expect(trigger).toBeFocused();
+      // Below 1024px the phone menu (founder default, 4 Dec 2026) replaces the sidebar drawer: no toggle, bottom tabs of 44px or more.
+      await expect(trigger).toBeHidden();
+      // The Connect page is a full-screen detail page (back button, no tabs); the CRM list carries the bottom tabs.
+      await expect(page.locator('[data-shell-header] [data-phone-back]')).toBeVisible();
+      await page.goto(base + '/crm/people');
+      const tabs = page.getByRole('navigation', { name: 'Main menu' });
+      await expect(tabs).toBeVisible();
+      for (const link of await tabs.getByRole('link').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     } else {
+      await trigger.click();
       await expect(page.locator('[data-variant=floating][data-state=collapsed]')).toBeVisible();
       await expectActionSizes(page, width);
       await trigger.click();

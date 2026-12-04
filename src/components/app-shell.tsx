@@ -182,7 +182,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   settings?: ShellSettings;
   /** Shell slice 2 flag: three-mode switcher and per-mode sidebar. Off renders the single sidebar exactly as before. */
   modeSwitcher?: boolean;
-  /** Harvest Mobile M1 flag: the phone menu (bottom tabs, section and page pills, create button) below lg. Off keeps today's phone layout. */
+  /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
   assistant?: boolean;
@@ -268,7 +268,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><Link href={homeHref}>{workspace.name}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList></Breadcrumb>
-        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
+        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} pageNames />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>

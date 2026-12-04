@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
+import { phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
 
 test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
 const evidence = "docs/screenshots/cw01";
@@ -21,7 +22,7 @@ async function expectTouchTarget(link: Locator) {
   return { label: await link.innerText(), width: box!.width, height: box!.height };
 }
 
-test("CW-01: mobile shell Tab reaches every navigation link and campaign targets are at least 44px", async ({ page }) => {
+test("CW-01: mobile phone menu Tab reaches every navigation link and campaign targets are at least 44px", async ({ page }) => {
   test.setTimeout(180_000);
   await mkdir(evidence, { recursive: true });
   await signIn(page);
@@ -38,28 +39,10 @@ test("CW-01: mobile shell Tab reaches every navigation link and campaign targets
     const measurements = [];
     await page.setViewportSize({ width, height: 844 });
     await page.goto(root);
-    await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-    const sheet = page.getByRole("dialog", { name: "Sidebar", exact: true });
-    await expect(sheet).toBeVisible();
-    const navigation = sheet.getByRole("navigation", { name: "Ministry navigation" });
-    const links = navigation.getByRole("link");
-    // Ministries entry plus the CRM, Connect, Office and Ministry links. The Settings group left the sidebar (Settings pop-up, 20 Nov): five fewer links than before.
-    // Follow-up (followup:work) and Communities (ADR 0013, while the flag is on) are the 14th and 15th links, after Email and Calendar (Office, non-production; only in the shell-modes sidebar, so 13 with shell modes on and 12 with HARVEST_SHELL_MODES=disabled before Reports (crm:reports, every non-viewer role) adds one: 14 and 13, where Email and Calendar are not in the sidebar); with the mode switcher on, Communities moves to the Public sidebar and Social accounts (Settings) is the 15th Operations link. Operations "Events" (feature "events", C14) adds one more link in both modes.
-    // Docs (Office, non-production), Ways to give (Operations > Giving, giving:manage; CW-10) and Fundraising (Operations > Giving, fundraising:read) are one more link each, only in the shell-modes sidebar (non-production).
-    await expect(links).toHaveCount(process.env.HARVEST_SHELL_MODES === "disabled" ? 13 : 17);
-    const expected = new Set(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))));
-    await sheet.getByRole("link", { name: "Harvest", exact: true }).focus();
-    for (let tab = 0; tab < 30 && expected.size; tab++) {
-      await page.keyboard.press("Tab");
-      const href = await navigation.evaluate((nav) => nav.contains(document.activeElement) ? document.activeElement?.getAttribute("href") : null);
-      if (href === root) await expect(navigation.getByRole("link", { name: "Campaigns", exact: true })).toBeFocused();
-      if (href) expected.delete(href);
-    }
-    expect([...expected], `unreachable navigation links at ${width}px`).toEqual([]);
-    for (const link of await links.all()) measurements.push(await expectTouchTarget(link));
-    await page.screenshot({ path: `${evidence}/mobile-sidebar-${width}.png`, fullPage: true });
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
+    // Phones get the phone menu (founder default, 4 Dec 2026): Tab reaches every section pill, page pill and bottom tab, each a 44px target.
+    expect(await phoneMenuKeyboardAndTargets(page), `phone menu at ${width}px`).toEqual({ unreached: [], small: [] });
+    for (const link of await page.getByRole("navigation", { name: "Main menu" }).getByRole("link").all()) measurements.push(await expectTouchTarget(link));
+    await page.screenshot({ path: `${evidence}/mobile-phone-menu-${width}.png`, fullPage: true });
     measurements.push(await expectTouchTarget(page.getByRole("link", { name: "Next", exact: true })));
     await page.getByRole("link", { name: "Next", exact: true }).click();
     await expect(page).toHaveURL(`${origin}${root}?page=2`);

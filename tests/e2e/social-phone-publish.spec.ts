@@ -62,7 +62,6 @@ async function adminDb() {
   return admin;
 }
 /** The founder's phone layout: the phone menu shell (top bar with the section pills, page pills and tabs), as in harvest-mobile. */
-const phoneMenu = (page: Page) => page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
 
 // Screenshots are named after the founder's prototype screens they pair with (/home/user/mobile-audit/prototype/<name>.png).
 test("phone Publish and Scheduled follow the prototype: start card, drafts, schedule box, Drafts row, Upcoming, Sent; desktop unchanged", async ({ page }) => {
@@ -71,7 +70,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const email = await signIn(page);
-  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church");
   const api = `/api/workspaces/${tenant}/social`, publishUrl = `/workspaces/${tenant}/social/publish`, url = `/workspaces/${tenant}/social/planner?view=queue`;
   const accounts = [await link(page, tenant, "twitter"), await link(page, tenant, "bluesky")];
@@ -232,7 +230,6 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const email = await signIn(page);
-  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church"), empty = await workspace(page, "Hope Fellowship");
   const admin = await adminDb();
   const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
@@ -320,7 +317,6 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
-  await phoneMenu(page);
   const tenant = await workspace(page, "Grace Community Church");
   for (const platform of ["instagram", "facebook"]) await link(page, tenant, platform);
   const url = `/workspaces/${tenant}/social/inbox`;

@@ -46,7 +46,6 @@ test("desktop: CRM people and campaigns open in the docked side pane; reload kee
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   const { root, maria, campaign } = await ministry(page);
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
 
   // The assistant is hidden by default: no header button, and its address opens nothing.
   await page.goto(`${root}/crm/people`);
@@ -139,7 +138,6 @@ test("phone: the side pane is a full-screen view with the round back button; Bac
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   const { root, maria } = await ministry(page);
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }]);
 
   await page.goto(`${root}/campaigns`);
   await expect(page.locator("[data-assistant-open]")).toHaveCount(0);
@@ -183,7 +181,7 @@ test("assistant switch on: the kit side panel shows an honest not-available stat
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   const { root } = await ministry(page);
-  await page.context().addCookies([{ name: "harvest-phone-menu", value: "on", url: origin }, { name: "harvest-assistant-panel", value: "on", url: origin }]);
+  await page.context().addCookies([{ name: "harvest-assistant-panel", value: "on", url: origin }]);
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("grid")).toBeVisible();
   const requests: string[] = [];

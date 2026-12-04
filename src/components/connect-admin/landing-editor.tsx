@@ -59,7 +59,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
       {dirty && <Badge variant="secondary">{t("unsaved")}</Badge>}
     </div>
     {!data.permissions.edit && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
-    {!data.permissions.publish && data.permissions.edit && <p className="text-sm text-muted-foreground">{t("ownerOnly")}</p>}
+    {!data.permissions.publish && data.permissions.edit && <p data-phone-keep className="text-sm text-muted-foreground">{t("ownerOnly")}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}{conflict && <Button variant="outline" className="mt-3 min-h-11 self-start" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     <p role="status" aria-live="polite" className="text-sm">{notice}</p>
     <div className="grid min-w-0 gap-8 xl:grid-cols-2">
