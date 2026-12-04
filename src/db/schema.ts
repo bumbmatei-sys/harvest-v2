@@ -1965,7 +1965,7 @@ export const communityReports = pgTable("community_reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
   reporterId: text("reporter_id").references(() => users.id, { onDelete: "set null" }),
-  targetType: text("target_type", { enum: ["post", "comment", "member", "message", "dm_message"] }).notNull(),
+  targetType: text("target_type", { enum: ["post", "comment", "member", "message", "dm_message", "live_comment"] }).notNull(),
   targetId: text("target_id").notNull(),
   reason: text("reason", { enum: ["spam", "harassment", "inappropriate", "other"] }).notNull(),
   note: text("note"),
@@ -1982,7 +1982,7 @@ export const communityReports = pgTable("community_reports", {
   uniqueIndex("community_reports_open_idx").on(t.communityId, t.reporterId, t.targetType, t.targetId).where(sql`${t.status} = 'open'`),
   index("community_reports_queue_idx").on(t.communityId, t.status, t.targetType, t.targetId),
   index("community_reports_reporter_recent_idx").on(t.communityId, t.reporterId, t.createdAt),
-  check("community_report_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message') and length(${t.targetId}) between 1 and 200`),
+  check("community_report_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment') and length(${t.targetId}) between 1 and 200`),
   check("community_report_reason", sql`${t.reason} in ('spam', 'harassment', 'inappropriate', 'other')`),
   check("community_report_note", sql`${t.note} is null or length(${t.note}) between 1 and 500`),
   check("community_report_status", sql`${t.status} in ('open', 'dismissed', 'actioned', 'expired')`)]);
@@ -2000,8 +2000,8 @@ export const communityModerationActions = pgTable("community_moderation_actions"
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
   index("community_moderation_actions_idx").on(t.communityId, t.createdAt),
-  check("community_moderation_action", sql`${t.action} in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action')`),
-  check("community_moderation_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message')`)]);
+  check("community_moderation_action", sql`${t.action} in ('report_dismiss', 'report_remove', 'held_approve', 'held_reject', 'mute', 'unmute', 'ban', 'unban', 'warn', 'appeal_approve', 'appeal_decline', 'message_remove', 'message_restore', 'message_pin', 'message_unpin', 'dm_evidence_view', 'report_expire', 'report_action', 'live_comment_approve', 'live_comment_hold', 'live_comment_hide', 'live_comment_delete', 'live_comment_pin', 'live_comment_unpin')`),
+  check("community_moderation_target", sql`${t.targetType} in ('post', 'comment', 'member', 'message', 'dm_message', 'live_comment')`)]);
 
 // C12b (migration 0040): warnings, appeals and edit history. Same model as reports: FORCE RLS, hosts and staff read,
 // every write through a definer. Members never read revisions or other people's warnings and appeals.
@@ -2436,7 +2436,7 @@ export const campaignScanDays = pgTable("campaign_scan_days", {
   check("campaign_scan_count", sql`${t.count} >= 0`),
 ]);
 
-// Community Live L1: member-only event metadata. Comments/prayer/payment storage is deliberately absent.
+// Community Live event metadata and the revision counter serialized by the event row lock.
 export const communityLiveEvents = pgTable("community_live_events", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   communityId: uuid("community_id").notNull(), id: uuid("id").notNull().defaultRandom(),
@@ -2445,6 +2445,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   scheduledEnd: timestamp("scheduled_end", { withTimezone: true }),
   state: text("state", { enum: ["draft", "scheduled", "live", "ended", "replay", "cancelled"] }).notNull().default("draft"),
   commentsMode: text("comments_mode", { enum: ["held", "open", "off"] }).notNull().default("held"),
+  commentRev: bigint("comment_rev", { mode: "bigint" }).notNull().default(sql`0`),
   donationSlot: text("donation_slot"),
   startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
@@ -2452,6 +2453,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("community_live_event_scope").on(t.tenantId, t.communityId, t.id),
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }),
   index("community_live_schedule_idx").on(t.tenantId, t.communityId, t.scheduledStart, t.id),
   check("community_live_title", sql`length(trim(${t.title})) between 1 and 120`),
@@ -2463,6 +2465,36 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
+
+export const communityLiveComments = pgTable("community_live_comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+  clientId: uuid("client_id").notNull(),
+  body: text("body"),
+  bodyHash: text("body_hash"),
+  state: text("state", { enum: ["visible", "held", "hidden", "deleted"] }).notNull(),
+  heldReason: text("held_reason", { enum: ["mode", "banned_word", "first_post", "moderator"] }),
+  wasVisible: boolean("was_visible").notNull(),
+  pinnedAt: timestamp("pinned_at", { withTimezone: true }),
+  seq: bigint("seq", { mode: "bigint" }).notNull(),
+  rev: bigint("rev", { mode: "bigint" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: "community_live_comment_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  unique("community_live_comment_client").on(t.tenantId, t.communityId, t.eventId, t.authorId, t.clientId),
+  uniqueIndex("community_live_comment_seq").on(t.tenantId, t.communityId, t.eventId, t.seq),
+  uniqueIndex("community_live_comment_rev").on(t.tenantId, t.communityId, t.eventId, t.rev),
+  uniqueIndex("community_live_comment_pinned").on(t.tenantId, t.communityId, t.eventId).where(sql`${t.pinnedAt} is not null`),
+  index("community_live_comment_author_recent").on(t.communityId, t.authorId, t.createdAt),
+  index("community_live_comment_recent").on(t.communityId, t.createdAt),
+  check("community_live_comment_revision", sql`${t.seq} > 0 and ${t.rev} >= ${t.seq}`),
+  check("community_live_comment_state", sql`${t.state} in ('visible', 'held', 'hidden', 'deleted') and (${t.state} <> 'visible' or ${t.wasVisible}) and (${t.pinnedAt} is null or ${t.state} = 'visible')`),
+  check("community_live_comment_hold", sql`(${t.state} = 'held') = (${t.heldReason} is not null) and (${t.heldReason} is null or ${t.heldReason} in ('mode', 'banned_word', 'first_post', 'moderator'))`),
+  check("community_live_comment_body", sql`(${t.state} = 'deleted' and ${t.body} is null and ${t.bodyHash} is null) or
+    (${t.state} <> 'deleted' and ${t.body} is not null and length(${t.body}) between 1 and 300 and octet_length(${t.body}) <= 1200 and ${t.bodyHash} ~ '^[0-9a-f]{64}$' and ${t.bodyHash} is not null)`),
+]);
 
 // NL-01 is identity-linked record keeping only; consent remains in contact_consents.
 export const newsletterAudiences = pgTable("newsletter_audiences", {

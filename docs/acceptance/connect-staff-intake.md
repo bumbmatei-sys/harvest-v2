@@ -14,6 +14,7 @@ method, wording version, staff identity, and server time.
 Give the person the same receipt used for per-purpose withdrawal and
 erasure. Pending expiry and retention use the existing intake path.
 Erasure removes the assisted evidence along with the identifying data.
+Deleting the recording staff member's account keeps `recordedBy` as the ministry's accountability record (founder, 3 Dec 2026).
 Only reserved synthetic contact details are accepted, with
 `@example.invalid` addresses. The feature uses the existing production
 hard-off gate.

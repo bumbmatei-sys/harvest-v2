@@ -67,7 +67,7 @@ export function moderationQueue(db: Database, userId: string, slug: string) {
       reports: sql<number>`count(*)::int`, firstReportedAt: sql<Date>`min(${communityReports.createdAt})`,
       reasons: sql<ReportReason[]>`array_agg(distinct ${communityReports.reason})`,
       notes: sql<string[]>`coalesce(array_agg(${communityReports.note}) filter (where ${communityReports.note} is not null), '{}')` })
-      .from(communityReports).where(and(eq(communityReports.communityId, ctx.id), eq(communityReports.status, "open")))
+      .from(communityReports).where(and(eq(communityReports.communityId, ctx.id), eq(communityReports.status, "open"), inArray(communityReports.targetType, reportTargets)))
       .groupBy(communityReports.targetType, communityReports.targetId).orderBy(desc(sql`count(*)`), sql`min(${communityReports.createdAt})`).limit(200);
     const targets = await describeTargets(tx, ctx.id, groups);
     // A host never sees (or decides) reports about themselves or their own content (review on #63).
