@@ -53,7 +53,14 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await expect(page.locator("[data-phone-title]")).toContainText("Order of service");
     await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
-    await expect(page.locator("[data-docs-subpages]")).toContainText("Announcements");
+    // Title first: no link row, page icon or subpages card on a phone (the pages button opens the tree); the meta line is only "Last updated".
+    await expect(page.locator("[data-docs-link-row]")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Page icon" })).toBeHidden();
+    await expect(page.locator("[data-docs-subpages]")).toBeHidden();
+    await expect(page.locator("[data-docs-meta]")).toContainText("Last updated");
+    await expect(page.locator("[data-docs-meta-owner]")).toBeHidden();
+    const titleX = (await page.locator("[data-docs-title]").boundingBox())!.x, bodyX = (await page.locator(".ProseMirror p").first().boundingBox())!.x;
+    expect(Math.abs(titleX - bodyX), "title starts on the body text's gutter").toBeLessThanOrEqual(2);
     await targets(page, "[data-docs-phone-bar]");
     await check(page, "01-doc-top-bar", scheme);
 
@@ -125,6 +132,7 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await keys.getByRole("button", { name: "Insert" }).click();
     const insert = page.getByRole("dialog", { name: "Insert" });
     for (const group of ["Attachments", "Text", "Lists", "Rich blocks", "Media"]) await expect(insert.getByText(group, { exact: true })).toBeVisible();
+    await expect(insert.getByRole("option", { name: "Link a task, person or doc" })).toBeVisible();
     await check(page, "12-insert-drawer", scheme);
     await page.keyboard.press("Escape");
     if (scheme === "light") {
@@ -135,6 +143,12 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
       await expect(page.getByRole("dialog", { name: "Insert" })).toBeVisible();
       await page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: /Checklist/ }).click();
       await expect(page.locator(".ProseMirror ul[data-type='taskList']")).toHaveCount(1);
+      // Link a task, person or doc moved from above the title into + and /: it opens the existing Relationships panel.
+      await page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Insert" }).click();
+      await page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: "Link a task, person or doc" }).click();
+      await expect(page.getByRole("button", { name: "Link a task, person or doc" })).toBeVisible();
+      await check(page, "17-link-relationships", scheme);
+      await page.keyboard.press("Escape");
     }
   }
 
@@ -173,6 +187,11 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await page.goto(`/workspaces/${tenant}/docs/${doc.id}?page=${first}`);
     await expect(page.locator("[data-docs-phone-bar]")).toBeHidden();
     await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+    // Desktop keeps the link row above the title, the page icon, the owner and the subpages card.
+    await expect(page.locator("[data-docs-link-row]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Page icon" })).toBeVisible();
+    await expect(page.locator("[data-docs-meta-owner]")).toBeVisible();
+    await expect(page.locator("[data-docs-subpages]")).toContainText("Announcements");
     await page.getByRole("button", { name: "Doc settings" }).click();
     await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
     await expect(page.locator("[data-docs-submenu]").getByRole("link", { name: "Export as Word (.docx)" })).toBeVisible();

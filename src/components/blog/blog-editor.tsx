@@ -47,7 +47,7 @@ const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: po
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
-const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc"];
+const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
 /** Tomorrow at 9:00 in the ministry's zone, as a datetime-local value. */
 const defaultSlot = (zone: string) => `${scheduleInputValue(new Date(Date.now() + 86_400_000), zone).slice(0, 10)}T09:00`;
 
@@ -166,7 +166,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             {fields.coverFileId && <Button type="button" variant="ghost" className="min-h-11 px-2 text-muted-foreground lg:min-h-9" onClick={() => set({ coverFileId: null })}>{t("removeCover")}</Button>}
           </div>
         </div>}
-        onChange={(read) => { readBody.current = read; setBodyDirty(true); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template") setInsertMode(kind); }}
+        onChange={(read) => { readBody.current = read; setBodyDirty(true); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
     </div>}
     {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>

@@ -6950,6 +6950,7 @@
       "layout4": "Layout: 4 columns",
       "button": "Button",
       "websiteLink": "Website link",
+      "linkRelated": "Link a task, person or doc",
       "markdown": "Markdown",
       "template": "Template",
       "mention": "Mention",
