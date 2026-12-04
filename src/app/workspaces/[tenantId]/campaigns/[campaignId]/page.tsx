@@ -12,6 +12,8 @@ import { AccessError, can } from "@/server/permissions";
 import { getChecklist } from "@/server/campaign-checklist";
 import { getCampaignOverview } from "@/server/campaign-overview";
 import { CampaignDashboard } from "@/components/campaigns/campaign-dashboard";
+import { CampaignCharts } from "@/components/campaigns/campaign-charts";
+import { campaignSummary } from "@/server/dashboard-data";
 import { CampaignFollowUp } from "@/components/campaigns/campaign-follow-up";
 import { CampaignEvents } from "@/components/campaigns/campaign-events";
 import { campaignEventCandidates, listCampaignEvents } from "@/server/campaign-events";
@@ -56,6 +58,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   // Campaign events: people who can write campaigns see the linked events Events shows them; Events owners/admins also get the add/remove controls.
   const campaignEvents = overview ? await listCampaignEvents(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const eventCandidates = campaignEvents?.manage ? await campaignEventCandidates(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
+  // Campaign charts: anyone who can read the campaign; each chart checks its own module's permission and switch (`campaignSummary`).
+  const summary = await campaignSummary(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const format = await getFormatter(), boards = await getTranslations("CampaignBoards"), budget = await getTranslations("CampaignBudget");
   const details = [
     [t("location"), [campaign.cityRegion, campaign.country].filter(Boolean).join(", ") || t("notSet")],
@@ -73,6 +77,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     </div>
     {canActivate && <CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} />}
     {overview && <CampaignDashboard overview={overview} connectHref={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
+    {summary && <CampaignCharts summary={summary} />}
     {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={campaignEvents} candidates={eventCandidates} now={serverNow()} />}
     {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
     {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={can(workspace!.role, "fundraising:manage")} />}
