@@ -32,6 +32,7 @@ import { ExportPanel, useImport } from "@/components/docs/panels/export-panel";
 import { HistoryPanel } from "@/components/docs/panels/history-panel";
 import { RelationshipsPanel, linkHref } from "@/components/docs/panels/relationships-panel";
 import { SaveTemplateDialog, TemplatesPanel } from "@/components/docs/panels/templates-panel";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
@@ -85,70 +86,75 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
   const pendingStyle = useRef<PageStyle | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), queue = useRef<Promise<unknown>>(Promise.resolve()), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
+  const conflict = useRef(false), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
   const growTitle = useAutoGrow(title);
   const titleField = useCallback((node: HTMLTextAreaElement | null) => { titleInput.current = node; growTitle(node); }, [growTitle]);
 
-  const newPage = useRef<(child: boolean) => void>(() => {});
   const surface = useRef<SurfaceHandle | null>(null);
   const [insertMode, setInsertMode] = useState<InsertMode | null>(null), [templatesTick, setTemplatesTick] = useState(0), [outline, setOutline] = useState<Heading[]>([]), [stats, setStats] = useState<SurfaceStats>({ words: 0, characters: 0, readingMinutes: 0 });
-  const onChange = useCallback(() => { edits.current++; schedule(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  async function patch(fields: Record<string, unknown>) {
+    const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body: { version: version.current, ...fields } });
+    if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
+    return result;
+  }
 
-  /** Every change to the page goes through one queue so each request carries the version the previous one returned. */
-  const patch = useCallback((build: () => Record<string, unknown> | null) => {
-    const run = queue.current.then(async () => {
-      const fields = build(); if (!fields) return { ok: true as const, skipped: true };
-      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body: { version: version.current, ...fields } });
-      if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
-      return result;
-    });
-    queue.current = run.catch(() => undefined);
-    return run;
-  }, [api, page.id, request]);
+  const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
+    edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current,
+    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current,
+    getContent: () => surface.current?.getContent() ?? fallbackContent,
+  }), []);
 
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    if (!rights.write) return true;
-    let sentEdits = 0, sentTitle: string | null = null, sentSubtitle: string | null = null, sentStyle: PageStyle | null = null;
-    const result = await patch(() => {
-      sentEdits = edits.current; sentTitle = titleRef.current !== savedTitle.current ? titleRef.current : null; sentSubtitle = subtitleRef.current !== savedSubtitle.current ? subtitleRef.current : null; sentStyle = pendingStyle.current;
-      const fields = pendingPageFields({ edits: sentEdits, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current, subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: sentStyle, getContent: () => surface.current?.getContent() });
-      if (!fields) return null;
-      setSave("saving");
-      return fields;
-    });
+  async function persist(): Promise<AutosaveResult> {
+    if (!rights.write || locked || conflict.current) return !conflict.current;
+    const fields = fieldsToSave();
+    if (!fields) { setSave("saved"); setError(""); return true; }
+    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+    setSave("saving");
+    const result = await patch(fields);
     if (!result.ok) {
-      setSave(result.status === 409 && result.details?.reason !== "protected" ? "conflict" : "error"); setError(result.error);
-      if (result.status === 409 && result.details?.reason === "protected") { setLocked(true); }
-      return false;
+      conflict.current = result.status === 409 && result.details?.reason !== "protected";
+      setSave(conflict.current ? "conflict" : "error"); setError(result.error);
+      if (result.status === 409 && result.details?.reason === "protected") setLocked(true);
+      return result.status === 0 ? "retry" : false;
     }
-    if ("skipped" in result) { setSave((s) => s === "saving" ? "saved" : s); return true; }
     savedEdits.current = sentEdits;
-    if (sentStyle !== null && pendingStyle.current === sentStyle) pendingStyle.current = null;
-    if (sentSubtitle !== null) savedSubtitle.current = sentSubtitle;
-    if (sentTitle !== null) { savedTitle.current = sentTitle; router.refresh(); }
-    if (edits.current !== sentEdits || titleRef.current !== savedTitle.current || subtitleRef.current !== savedSubtitle.current || pendingStyle.current !== null) schedule(); else { setSave("saved"); setError(""); }
+    if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+    savedSubtitle.current = sentSubtitle;
+    if (savedTitle.current !== sentTitle) { savedTitle.current = sentTitle; router.refresh(); }
+    setSave(fieldsToSave() ? "unsaved" : "saved");
+    setError("");
     return true;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patch, rights.write, router]);
-  function schedule() { setSave((s) => s === "conflict" ? s : "unsaved"); clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), AUTOSAVE_MS); }
+  }
+  const { schedule, flush, serialize } = useAutosave(persist, AUTOSAVE_MS, editable && save !== "conflict");
+  const markChanged = useCallback(() => { if (!conflict.current) { setSave("unsaved"); schedule(); } }, [schedule]);
+  const onChange = useCallback(() => { edits.current++; markChanged(); }, [markChanged]);
 
-  // Leaving the page (a link, the sidebar, closing the tab) sends what is still unsaved: text, title, subtitle and a style change.
-  // When the tab is only hidden (a phone switching apps) the normal save runs, which keeps the version in step.
-  const latest = useRef({ flush: async () => true as boolean }); latest.current.flush = flush;
+  // A hidden tab uses the normal versioned save. On page exit, keepalive lets the last write finish.
   useEffect(() => {
     const send = () => {
       if (!rights.write || locked) return;
-      const fields = pendingPageFields({ edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current, subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current, getContent: () => surface.current?.getContent() });
-      if (!fields) return;
-      void fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: version.current, ...fields }), keepalive: true });
+      const content = surface.current?.getContent();
+      void serialize(async () => {
+        const fields = fieldsToSave(content);
+        if (!fields || conflict.current) return;
+        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+        try {
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: version.current, ...fields }), keepalive: true });
+          if (response.ok) {
+            version.current = (await response.json()).version;
+            savedEdits.current = sentEdits;
+            savedTitle.current = sentTitle;
+            savedSubtitle.current = sentSubtitle;
+            if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+          }
+        } catch { /* The page may have closed before the request could finish. */ }
+      });
     };
-    const hide = () => { if (document.visibilityState === "hidden") void latest.current.flush(); };
+    const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     window.addEventListener("pagehide", send);
     document.addEventListener("visibilitychange", hide);
-    return () => { window.removeEventListener("pagehide", send); document.removeEventListener("visibilitychange", hide); clearTimeout(timer.current); send(); };
-  }, [api, locked, page.id, rights.write]);
+    return () => { window.removeEventListener("pagehide", send); document.removeEventListener("visibilitychange", hide); send(); };
+  }, [api, fieldsToSave, flush, locked, page.id, rights.write, serialize]);
 
   /** A style change is saved at once through the shared save (so the status shows Saving, then Saved) and is also sent if the page is left first. */
   async function changeStyle(next: PageStyle) {
@@ -157,7 +163,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   }
   async function setProtection(on: boolean) {
     await flush();
-    const result = await patch(() => ({ protected: on }));
+    const result = await serialize(() => patch({ protected: on }));
     if (!result.ok) { setError(result.error); return; }
     setLocked(on); router.refresh();
   }
@@ -170,7 +176,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   }, [api, request]);
   const pageHref = (id: string) => docHref(tenantId, doc.id, id);
   const topPage = () => pages.filter((p) => !p.archivedAt && p.parentId === null).sort((a, b) => a.position - b.position)[0];
-  newPage.current = async (child) => { await flush(); const r = await call<{ id: string }>("POST", "/pages", { parentId: child ? page.id : null }); if (r.ok) router.push(pageHref(r.data.id)); };
+  async function newPage(child: boolean) { await flush(); const r = await call<{ id: string }>("POST", "/pages", { parentId: child ? page.id : null }); if (r.ok) router.push(pageHref(r.data.id)); }
 
   // Links, attachments and the cover image of this page.
   const loadLinks = useCallback(async () => { const r = await request<{ links: LinkRow[] }>(`${api}/links?scope=page&pageId=${page.id}`, { method: "GET" }); if (r.ok) setLinks(r.data.links); }, [api, page.id, request]);
@@ -233,7 +239,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
       case "duplicatePage": await treeAction("duplicate", current); return;
       case "archivePage": await treeAction("archive", current); return;
       case "deletePage": setDeleteTarget(current); setDialog("deletePage"); return;
-      case "addSubpage": newPage.current(true); return;
+      case "addSubpage": newPage(true); return;
       case "moveUp": case "moveDown": case "makeSubpage": case "moveOut": await treeAction(action === "moveUp" ? "moveUp" : action === "moveDown" ? "moveDown" : action === "makeSubpage" ? "indent" : "outdent", current); return;
       case "attachStorage": setDialog("attach"); return;
       case "attachUpload": window.open(`/workspaces/${tenantId}/files`, "_blank", "noopener"); return;
@@ -251,7 +257,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   const docName = doc.title || t("untitled");
   const current = pages.find((p) => p.id === page.id);
   const children = pages.filter((p) => !p.archivedAt && p.parentId === page.id).sort((a, b) => a.position - b.position);
-  const treeEl = <PageTree tenantId={tenantId} favorites={detail.sidebarFavorites} docTitle={docName} pages={pages} current={page.id} canEdit={rights.write && !pageOnly} onOpen={(id) => { setPagesOpen(false); if (id !== page.id) void leaveTo(pageHref(id)); }} onAdd={() => newPage.current(false)} onAction={(a, p) => { setPagesOpen(false); void treeAction(a, p); }} />;
+  const treeEl = <PageTree tenantId={tenantId} favorites={detail.sidebarFavorites} docTitle={docName} pages={pages} current={page.id} canEdit={rights.write && !pageOnly} onOpen={(id) => { setPagesOpen(false); if (id !== page.id) void leaveTo(pageHref(id)); }} onAdd={() => newPage(false)} onAction={(a, p) => { setPagesOpen(false); void treeAction(a, p); }} />;
   const closePanel = () => setPanel(null);
   const pageVersion = () => version.current;
   const panelBody = panel === "comments" ? <CommentsPanel tenantId={tenantId} docId={doc.id} pageId={page.id} userId={userId} canComment={rights.comment} canManage={rights.manage} getSelection={() => surface.current?.selectionText() ?? ""} onJump={(q) => surface.current?.jumpToText(q)} onClose={closePanel} />
@@ -309,7 +315,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
     <section className="flex min-w-0 flex-1 flex-col" aria-label={t("pageContent")}>
       {!focusPage && <div className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 lg:hidden"><Button type="button" variant="ghost" className="min-h-11 shrink-0 px-2" onClick={() => setPagesOpen(true)}><Menu aria-hidden="true" />{t("pages")}</Button><div className="flex md:hidden">{leading}</div><div className="flex items-center">{rail}</div><div className="flex md:hidden ms-auto">{trailing}</div></div>}
       {alerts}
-      <DocEditorSurface content={page.content} readOnly={!editable} showToolbar={editable} focusBlock={focusBlock} handleRef={surface} onChange={onChange} onNewPage={(child) => newPage.current(child)} onInsert={(kind) => (kind === "template" ? setPanel("templates") : setInsertMode(kind))} mentionSource={mentionSource} onOutline={setOutline} onStats={setStats}
+      <DocEditorSurface content={page.content} readOnly={!editable} showToolbar={editable} focusBlock={focusBlock} handleRef={surface} onChange={onChange} onNewPage={newPage} onInsert={(kind) => (kind === "template" ? setPanel("templates") : setInsertMode(kind))} mentionSource={mentionSource} onOutline={setOutline} onStats={setStats}
         bodyClassName={cn("mx-auto px-4 py-6 sm:px-8", widthClass[resolved.width], fontClass[resolved.font], sizeClass[resolved.size])}
         header={<>
           {resolved.header.cover && coverUrl && <div className="-mx-4 mb-4 h-40 overflow-hidden rounded-lg sm:-mx-8" data-docs-cover>
@@ -320,15 +326,15 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
           <div className="flex items-start gap-3">
             {resolved.header.icon && (editable
               ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
-                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await patch(() => ({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
-                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await patch(() => ({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
+                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await serialize(() => patch({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
+                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await serialize(() => patch({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
               : icon ? <span className="text-3xl" aria-hidden="true">{icon}</span> : null)}
             <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"
-              onChange={(e) => { const next = e.target.value.replace(/\n/g, " "); setTitle(next); titleRef.current = next; schedule(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }} />
+              onChange={(e) => { const next = e.target.value.replace(/\n/g, " "); setTitle(next); titleRef.current = next; markChanged(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }} />
           </div>
           {resolved.header.subtitle && <input aria-label={t("subtitleField")} placeholder={t("subtitlePlaceholder")} value={subtitle} maxLength={200} readOnly={!editable} className="mt-1 w-full bg-transparent text-lg text-muted-foreground outline-none placeholder:text-muted-foreground/50"
-            onChange={(e) => { setSubtitle(e.target.value); subtitleRef.current = e.target.value; schedule(); }} />}
+            onChange={(e) => { setSubtitle(e.target.value); subtitleRef.current = e.target.value; markChanged(); }} />}
           {(resolved.header.owner || resolved.header.updated || (resolved.header.contributors && page.contributors.length > 0)) && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-docs-meta>
             {resolved.header.owner && <><UserAvatar name={doc.ownerName} className="size-6 text-xs" /><span className="max-w-64 truncate">{doc.ownerName}</span></>}
             {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />}
@@ -347,7 +353,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
             <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-accent" onClick={() => surface.current?.insertBlock("table")}><Table2 className="size-4" aria-hidden="true" />{t("slash.table")}</button>
             <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-accent" onClick={() => surface.current?.insertBlock("columns")}><Columns2 className="size-4" aria-hidden="true" />{t("slash.columns")}</button>
             <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-accent" onClick={() => surface.current?.insertBlock("checklist")}><ListChecks className="size-4" aria-hidden="true" />{t("slash.checklist")}</button>
-            <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-accent" onClick={() => newPage.current(true)}><CheckSquare className="size-4" aria-hidden="true" />{t("slash.suggestSubpage")}</button></div>}
+            <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start hover:bg-accent" onClick={() => newPage(true)}><CheckSquare className="size-4" aria-hidden="true" />{t("slash.suggestSubpage")}</button></div>}
         </>} />
       {resolved.showStats && <p className="shrink-0 border-t px-4 py-2 text-xs text-muted-foreground" data-docs-stats>{t("statsLine", { words: stats.words, characters: stats.characters, reading: readingLabel(stats.words, (k, v) => t(`styles.${k}`, v)) })}</p>}
     </section>

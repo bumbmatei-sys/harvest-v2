@@ -22,6 +22,7 @@ import { ToolsStep } from "@/components/campaigns/tools-step";
 import { BudgetStep } from "@/components/campaigns/budget-step";
 import { ConnectStep } from "@/components/campaigns/connect-step";
 import { ReviewStep } from "@/components/campaigns/review-step";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { wizardSteps, type Issue, type WizardStep } from "@/lib/campaign-wizard";
@@ -56,12 +57,12 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
   const [step, setStep] = useState<WizardStep>(() => { const at = wizardSteps[Math.min(Math.max(initial.currentStep, 1), wizardSteps.length) - 1]; return isAvailable(at) ? at : "tools"; });
   const [saveState, setSaveState] = useState<SaveState>("saved"), [error, setError] = useState(""), [attempted, setAttempted] = useState<Partial<Record<EditableStep, boolean>>>({});
   const [serverIssues, setServerIssues] = useState<Issue[]>([]), [finishing, setFinishing] = useState(false), [discarding, setDiscarding] = useState(false), [coverBusy, setCoverBusy] = useState(false), [confirmLeave, setConfirmLeave] = useState(false);
-  const formRef = useRef(form), draftRef = useRef(draft), locked = useRef(false), chain = useRef<Promise<boolean>>(Promise.resolve(true)), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const formRef = useRef(form), draftRef = useRef(draft), locked = useRef(false);
   const conflict = saveState === "conflict", disabled = conflict;
 
   const stale = useCallback(() => { locked.current = true; setSaveState("conflict"); }, []);
   /** Save every step whose answers differ from the server's copy, one at a time so each PATCH carries the version the last one returned. */
-  const save = useCallback(async (): Promise<boolean> => {
+  const save = useCallback(async (): Promise<AutosaveResult> => {
     if (locked.current) return false;
     const skipped = new Set<EditableStep>();
     for (let round = 0; round < 8; round++) {
@@ -73,7 +74,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
       const result = await request<DraftView>(endpoint, { method: "PATCH", body: { version: draftRef.current.version, step: next, data: payload.data } });
       if (!result.ok) {
         if (result.status === 409) stale(); else { setError(result.error); setSaveState("error"); }
-        return false;
+        return result.status === 0 ? "retry" : false;
       }
       draftRef.current = result.data; setDraft(result.data);
       const merged = adoptServer(formRef.current, before, formFromDraft(result.data), next);
@@ -83,22 +84,17 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     setSaveState("saved");
     return true;
   }, [endpoint, request, stale]);
-  const flush = useCallback((): Promise<boolean> => {
-    clearTimeout(timer.current);
-    const run = chain.current.then(save);
-    chain.current = run.catch(() => false);
-    return run;
-  }, [save]);
+  const { schedule, flush } = useAutosave(save, 800, !conflict);
   const set: SetStep = (_step, update, delay = 800) => {
     if (disabled) return;
     const next = update(formRef.current);
     formRef.current = next; setForm(next); setSaveState("dirty"); setError("");
-    clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), delay);
+    schedule(delay);
   };
   useEffect(() => {
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     document.addEventListener("visibilitychange", hide);
-    return () => { document.removeEventListener("visibilitychange", hide); clearTimeout(timer.current); };
+    return () => document.removeEventListener("visibilitychange", hide);
   }, [flush]);
 
   // Leaving the page saves first; only a save that cannot complete asks.

@@ -20,6 +20,7 @@ import { useAdsError } from "@/components/ads/ads-error";
 import { useAdLookups } from "@/components/ads/use-ad-lookups";
 import { adsApi, AdsApiError, newKey, type LaunchRequestView } from "@/lib/ads/api";
 import { createSteps, emptyDraft, fromPayload, problems, stepGroup, stepsFor, toPayload, type CreateStep, type Draft, type Mode } from "@/lib/ads/create";
+import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 type Save = "idle" | "saving" | "saved" | "local" | "error";
@@ -40,7 +41,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
   const [step, setStep] = useState<CreateStep>("create"), [visited, setVisited] = useState<ReadonlySet<CreateStep>>(() => new Set<CreateStep>()), [touched, setTouched] = useState(false), [previews, setPreviews] = useState<Record<string, string>>({});
   const [save, setSave] = useState<Save>("idle"), [phase, setStage] = useState<Phase>("editing"), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [problemsFromServer, setServerProblems] = useState<string[]>([]), [confirming, setConfirming] = useState(false), [ready, setReady] = useState(false);
-  const lookups = useAdLookups(tenantId, raw.adAccountId), key = useRef<string | null>(null), savedSig = useRef(""), chain = useRef<Promise<unknown>>(Promise.resolve()), requestRef = useRef<LaunchRequestView | null>(null);
+  const lookups = useAdLookups(tenantId, raw.adAccountId), key = useRef<string | null>(null), savedSig = useRef(""), requestRef = useRef<LaunchRequestView | null>(null);
   const draft = useMemo(() => ({ ...raw, adAccountId: lookups.adAccountId }), [raw, lookups.adAccountId]);
   const dirty = ready && phase === "editing" && JSON.stringify(draft) !== JSON.stringify({ ...emptyDraft(initialMode), adAccountId: draft.adAccountId });
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty && save !== "saved");
@@ -65,32 +66,35 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
   const bad = (field: string) => touched && issues.some((p) => p.field === field || p.field.startsWith(`${field}.`));
   const applicable = stepsFor(draft.mode), go = (id: string) => { setTouched(true); setVisited((current) => new Set(current).add(step)); setStep(id as CreateStep); };
 
-  // Autosave: local always, the server once the form is valid. Writes go one after another so each carries the version the last one returned.
-  const persist = useCallback((current: Draft): Promise<void> => {
-    const sig = JSON.stringify(current);
-    if (sig === savedSig.current && requestRef.current) return chain.current.then(() => undefined);
+  // Keep incomplete drafts on this device. A complete one also saves its current server version.
+  async function persist(): Promise<AutosaveResult> {
+    const sig = JSON.stringify(draft);
+    if (sig === savedSig.current && requestRef.current) return true;
+    writeLocal(tenantId, draft);
+    if (issues.length) { if (dirty) setSave("local"); return false; }
     setSave("saving");
-    const payload = toPayload(current), kind = current.mode;
-    chain.current = chain.current.then(async () => {
-      try {
-        let saved = requestRef.current;
-        if (saved && (saved.kind !== kind || saved.adAccountId !== current.adAccountId)) { await api.cancelRequest(saved.id).catch(() => undefined); saved = null; }
-        const result = saved ? await api.updateRequest(saved.id, payload, saved.version) : await api.createRequest(kind, payload);
-        requestRef.current = result.request; savedSig.current = sig; setSave("saved");
-      } catch { setSave("error"); }
-    });
-    return chain.current.then(() => undefined);
-  }, [api]);
+    try {
+      let saved = requestRef.current;
+      if (saved && (saved.kind !== draft.mode || saved.adAccountId !== draft.adAccountId)) {
+        await api.cancelRequest(saved.id).catch(() => undefined);
+        saved = null;
+      }
+      const payload = toPayload(draft);
+      const result = saved ? await api.updateRequest(saved.id, payload, saved.version) : await api.createRequest(draft.mode, payload);
+      requestRef.current = result.request; savedSig.current = sig; setSave("saved");
+      return true;
+    } catch (cause) {
+      setSave("error");
+      return cause instanceof AdsApiError && cause.status === 0 ? "retry" : false;
+    }
+  }
+  const canAutosave = ready && phase !== "launched" && phase !== "launching" && phase !== "checking";
+  const { schedule, flush, cancel, serialize } = useAutosave(persist, 800, canAutosave);
   useEffect(() => {
-    if (!ready || phase === "launched" || phase === "launching" || phase === "checking") return;
-    if (JSON.stringify(draft) === savedSig.current) return;
-    const timer = setTimeout(() => {
-      writeLocal(tenantId, draft);
-      if (issues.length) { if (dirty) setSave("local"); return; }
-      void persist(draft);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [draft, ready, phase, tenantId, issues, dirty, persist]);
+    if (!canAutosave) return;
+    schedule();
+    return cancel;
+  }, [draft, canAutosave, schedule, cancel]);
 
   const addPreview = useCallback((ref: string, url: string) => setPreviews((p) => ({ ...p, [ref]: url })), []);
   const account = lookups.accounts.find((a) => a.id === draft.adAccountId);
@@ -101,8 +105,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
 
   async function savedRequest() {
     if (issues.length) throw new Error("NOT_SAVED");
-    writeLocal(tenantId, draft);
-    await persist(draft);
+    if (!(await flush())) throw new Error("NOT_SAVED");
     const current = requestRef.current;
     if (!current) throw new Error("NOT_SAVED");
     return current;
@@ -133,7 +136,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
       else { setError(t("errors.launchFailed")); setStage("failed"); }
     } catch (cause) { setError(explain(cause)); setStage("failed"); }
   }
-  const startOver = () => { writeLocal(tenantId, null); if (requestRef.current) void api.cancelRequest(requestRef.current.id).catch(() => undefined); requestRef.current = null; setDraft(emptyDraft(draft.mode, draft.adAccountId)); setStep("create"); setVisited(new Set()); setTouched(false); setSave("idle"); setNotice(""); };
+  const startOver = () => { cancel(); writeLocal(tenantId, null); void serialize(async () => { const current = requestRef.current; requestRef.current = null; savedSig.current = ""; if (current) await api.cancelRequest(current.id).catch(() => undefined); }); setDraft(emptyDraft(draft.mode, draft.adAccountId)); setStep("create"); setVisited(new Set()); setTouched(false); setSave("idle"); setNotice(""); };
 
   const base = `/workspaces/${tenantId}/social/ads`;
   const title = draft.name.trim() || t(draft.mode === "boost" ? "titleBoost" : "title");
