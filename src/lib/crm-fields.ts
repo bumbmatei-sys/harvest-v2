@@ -105,6 +105,8 @@ export const builtinFields: Record<ObjectType, FilterField[]> = {
   person: [
     { key: "name", type: "text", builtin: true }, { key: "email", type: "text", builtin: true }, { key: "phone", type: "text", builtin: true },
     { key: "company", type: "relation", relationTarget: "company", builtin: true },
+    // 0194: the caller's own starred people (per member; the People list's Starred chip).
+    { key: "starred", type: "boolean", builtin: true },
     { key: "marketing", type: "select", builtin: true, options: consentOptions() },
     // HC-06C: distinct operational purposes, one filter per channel (consent is per channel).
     ...permissionFields.map((key) => ({ key, type: "select" as const, builtin: true, options: consentOptions() })),

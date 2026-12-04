@@ -53,12 +53,20 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  // Section list pages leave out the title row (founder, 4 Dec 2026, a deviation from the prototype): the section pill names the page instead. The
-  // h1 stays for screen readers (visually hidden), the count line is hidden, and the privacy note sits in the More menu.
+  // No phone page shows its title (founder, 4 Dec 2026): the section pill and the page pill say where you are. The h1 stays for screen readers
+  // (visually hidden); a list page keeps its count line and round More and add buttons as one row, with no empty band above the toolbar.
   const title = page.locator("main h1").first();
   await expect(title).toHaveText(/People/);
   expect(await title.evaluate((el) => ({ width: el.getBoundingClientRect().width, clip: getComputedStyle(el).clip }))).toEqual({ width: 1, clip: "rect(0px, 0px, 0px, 0px)" });
-  await expect(page.locator("main [data-phone-count]").first()).toBeHidden();
+  const count = page.locator("main [data-phone-count]").first();
+  await expect(count).toBeVisible();
+  const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  const countRow = await count.evaluate((el) => { const r = el.parentElement!.parentElement!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  for (const button of [page.getByRole("button", { name: "More actions" }), page.locator("main [data-list-actions] a:visible, main [data-list-actions] button:visible").last()]) {
+    const y = await middle(button);
+    expect(y > countRow.top && y < countRow.bottom, "round action on the count row").toBe(true);
+  }
+  expect(Math.abs(await middle(count) - await middle(page.getByRole("button", { name: "More actions" }))), "count and actions share a row").toBeLessThan(12);
   // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
   const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
     const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
@@ -123,21 +131,15 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
-  // Away from the section's home page the open section segment names the page (screen readers also hear the section); the others keep theirs.
-  // The longest name fits at 360px without truncating, with text no smaller than 12px.
+  // The section pill always names the sections, on feature pages too (founder, 4 Dec 2026); the page pill names the open page. The longest names
+  // fit at 360px without truncating, with text no smaller than 12px.
   const segments = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
-  await expect(segments).toHaveText(["Organizations (CRM)", "Connect", "Giving"]);
-  await expect(segments.first()).toHaveAccessibleName("Organizations (CRM)");
+  await expect(segments).toHaveText(["CRM", "Connect", "Giving"]);
+  await expect(segments.first()).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 360, height: 800 });
   const fit = await segments.evaluateAll((links) => links.map((link) => { const text = link.querySelector("span.truncate")!; return { cut: text.scrollWidth > text.clientWidth, size: parseFloat(getComputedStyle(text).fontSize) }; }));
   expect(fit.every((item) => !item.cut && item.size >= 12), JSON.stringify(fit)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  // Tapping the open segment opens the section's home page, which shows the section name again.
-  await segments.first().click();
-  await expect(page).toHaveURL(new RegExp(`${root}/crm/people$`));
-  await expect(segments.first()).toHaveText("CRM");
-  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" }).click();
-  await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
   expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
   expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });

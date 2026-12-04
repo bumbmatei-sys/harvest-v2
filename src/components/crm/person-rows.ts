@@ -3,6 +3,7 @@ import { customFieldKey } from "@/lib/crm-fields";
 import { consentTone } from "@/lib/crm-consent-tone";
 import type { listContacts } from "@/server/contacts";
 import { customCell } from "./list-parts";
+import { firstTag, personCaption } from "@/lib/people-chips";
 import type { GridRow } from "./record-grid";
 
 type List = Awaited<ReturnType<typeof listContacts>>;
@@ -26,7 +27,9 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
     };
     for (const field of list.definitions) cells[customFieldKey(field.key)] = customCell(t, format, tenantId, field, person.custom[field.key], list.related);
     return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: email ?? primary?.name ?? t("notProvided"), cells,
-      caption: [t(`marketing.${person.marketingEmail}`), primary?.name].filter(Boolean).join(" · "),
+      // Phone row caption (founder, 4 Dec 2026): the person's first tag and primary organization ("Partner · Hope Church"); consent stays on the
+      // person page. With neither, the row falls back to `secondary`.
+      caption: personCaption(firstTag(list.definitions, person.custom), primary?.name) ?? undefined, starred: person.starred,
       // Phone rows show name, email and the consent badge only (founder, 3 Dec 2026); the whole row opens the person.
       summary: { status: { text: t(`marketing.${person.marketingEmail}`), tone: consentTone(person.marketingEmail) } } };
   });

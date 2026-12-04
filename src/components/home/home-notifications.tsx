@@ -51,7 +51,8 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
                   <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
                     <span className="truncate">{type}</span>
                     <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
-                    <span className="shrink-0">{format.relativeTime(new Date(item.createdAt))}</span>
+                    {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
+                    <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(item.createdAt))}</span>
                   </div>
                 </div>
                 {item.unread && <span data-unread-dot className="bg-accent-sage size-[5px] shrink-0 rounded-full"><span className="sr-only">{t("unread")}</span></span>}
