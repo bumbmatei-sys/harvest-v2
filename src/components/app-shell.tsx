@@ -263,7 +263,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><Link href={homeHref}>{workspace.name}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList></Breadcrumb>
-        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
+        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} pageNames />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>

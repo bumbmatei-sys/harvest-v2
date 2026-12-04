@@ -344,6 +344,11 @@ export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, labe
 export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
 export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean };
+/**
+ * The open section's current page when it is not the section's home page (its first page, `section.href`: the Overview dashboard, and for now
+ * the first page of every other section, which has no dashboard of its own yet), else null. The section pill names this page (founder, 4 Dec 2026).
+ */
+export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
 /**
  * The phone menu for one viewer and page. `dock` is true only on a section's own list page (a registry entry's path exactly), so detail, editor

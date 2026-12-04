@@ -103,7 +103,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const sameTab = placed.current !== null && placed.current.split(":")[0] === key.split(":")[0];
     placeIndicator(pills, index, sameTab && !transitioning.current && !matches(REDUCED));
     placed.current = key;
-  }, [enabled, index, key, measure, placeIndicator]);
+    // The page is a dependency too: the open segment names the open page, so its width can change within one section.
+  }, [enabled, index, key, measure, placeIndicator, pathname]);
 
   // Labels load their font and the row can change width: keep the highlight on its pill.
   useEffect(() => {

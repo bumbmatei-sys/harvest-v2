@@ -227,5 +227,5 @@ test("CRM-07 copy: organizations wording and vendor-free screens at 390 and 1440
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoHydrated(page, `${root}/crm/companies`);
   await expect(page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Organizations" })).toBeVisible();
-  await expect(page.locator("[data-shell-header]").getByText("Organizations")).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Organizations")).toBeVisible();
 });
