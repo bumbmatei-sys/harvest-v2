@@ -5195,3 +5195,18 @@ export const recentItems = pgTable("recent_items", {
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   check("recent_item_kind", sql`${t.kind} in ('doc','contact','campaign','community','article','form','product')`),
 ]);
+
+// 0194: starred people (founder, 4 Dec 2026: the People list's star toggle and Starred chip). Per person: each member stars for themselves only,
+// never for the ministry. Rows go with the membership (losing access, account deletion), with a deleted contact (cascade) and with an erased
+// contact (trigger, as recent_items).
+export const crmContactStars = pgTable("crm_contact_stars", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  contactId: uuid("contact_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.contactId] }),
+  index("crm_contact_stars_contact_idx").on(t.tenantId, t.contactId),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
+]);

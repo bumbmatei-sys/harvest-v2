@@ -912,3 +912,14 @@ Layout from the founder's prototype (`src/harvest/people.js` `contactList()`, `c
 | Board | `kanban-board3` (approved 26 Nov; M4 row 29) | `src/components/board/kanban-board.tsx` (unchanged) | Already scrolls sideways with snap columns on phones. |
 
 Harvest-owned, no kit row: the record pages (`crm/people/[contactId]`, `crm/companies/[companyId]`, `crm/deals/[dealId]`) put their existing header in the centred phone profile and wrap their regions in `RecordPhoneTabs`; the phone header's title pill names the record kind (`data-phone-heading`: Person, Organization, Deal) while the record's own name stays the visible h1. Touch-target and type fixes from the Phase 0 audit (PR #415): 44px search fields on People, Organizations, Tasks and Fundraising, 44px New deal, Add stage, New pipeline, New field and the stage order arrows and menus, and 12px instead of 11px for the CRM privacy note, stage badges and record badges.
+
+### Harvest Mobile phone gaps: list title row, People rows and chips, Home sections (4 Dec 2026)
+
+Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece reuses an item the founder already approved, so `kitApprovals` and `kitProvenance` are unchanged.
+
+| Piece | Reused item (approval) | Harvest file | What changed |
+| --- | --- | --- | --- |
+| Title, count and round add button on one row | `button-group15` (free, approved 1 Dec; phone menu row 4) | `src/app/globals.css` (phone header block) | A list page whose title is followed by a `data-phone-count` line (People, Organizations, catalog lists, Pipelines, Tasks) shows the title again at 19px with the count beside it, instead of the empty band; the section pill still names the page for screen readers. Desktop unchanged. |
+| People row star | Office mail star toggle (Harvest-owned, `src/components/office/mail-thread.tsx`) | `src/components/crm/person-star.tsx`, `src/components/crm/record-grid.tsx` | A 44px ghost icon button with `aria-pressed` after the row link; the chevron stays on rows without a star (Organizations). `toggle7` (row 21, not approved) is not used. |
+| People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
+| Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |

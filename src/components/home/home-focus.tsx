@@ -39,3 +39,17 @@ export function HomeFocus({ rows }: { rows: readonly FocusRow[] }) {
     </Card>
   );
 }
+
+/**
+ * An empty Home section on the phone (founder rule, 4 Dec 2026: show the section, never hide it for having no data): the same rounded card as
+ * the focus list holding one short muted line, so an empty section keeps the page's rhythm.
+ */
+export function HomeEmptyCard({ id, text }: { id: string; text: string }) {
+  return (
+    <Card data-home-empty={id} className="gap-0 rounded-2xl py-0 shadow-none">
+      <CardContent className="flex min-h-[54px] items-center px-3.5 py-2.5">
+        <p className="text-muted-foreground text-sm">{text}</p>
+      </CardContent>
+    </Card>
+  );
+}

@@ -598,3 +598,11 @@ Measured from the prototype's appearance code (Original theme):
   - Recommendation: launch M14 with BSB, WEB and KJV stored in Harvest (no API costs, works offline). Add Romanian only with written permission or a paid licence.
 - **Question 10, decided 3 Dec:** build the Bible (M14) with the Berean Standard Bible, the World English Bible and the King James Version only, stored in Harvest. No Romanian or licensed translations for now. M14 still needs its kit list approved before it is built.
 
+
+## 9. Founder decisions (4 Dec 2026), phone gaps
+
+- **Phone list pages:** no empty band at the top. Title, count line, round add button and the "…" menu sit on one row (shared CSS keyed on the page's `data-phone-count` line; pages without a count line are unchanged).
+- **People rows:** the subtitle is "role · organization" (the person's first tag and primary organization); consent stays on the person page. Each row has a star; stars are per member (migration 0194, `crm_contact_stars`).
+- **People chips:** All, the ministry's two most used tags, Starred. Harvest has no built-in tags: a tag is an option of a select or multi-select person field. The consent filters stay in the filter popover; saved views move to the More menu on phones.
+- **Home always shows its sections** (Your communities, Ministry analytics, Notifications, Today's focus) with a short empty line when there is no data; a section is hidden only without permission. The same rule applies to every phone section changed later.
+- **Demo ministry** for screenshots: `npm run demo:seed` (docs/setup/demo-ministry.md), local test databases only.

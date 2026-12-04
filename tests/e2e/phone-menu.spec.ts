@@ -53,12 +53,19 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  // Section list pages leave out the title row (founder, 4 Dec 2026, a deviation from the prototype): the section pill names the page instead. The
-  // h1 stays for screen readers (visually hidden), the count line is hidden, and the privacy note sits in the More menu.
+  // Section list pages with a count line show the prototype's title row (founder, 4 Dec 2026, reversing the hidden title row of the same morning):
+  // the 19px title and the count on the left, the round More and add buttons on the right of the same row, and no empty band above the toolbar.
   const title = page.locator("main h1").first();
   await expect(title).toHaveText(/People/);
-  expect(await title.evaluate((el) => ({ width: el.getBoundingClientRect().width, clip: getComputedStyle(el).clip }))).toEqual({ width: 1, clip: "rect(0px, 0px, 0px, 0px)" });
-  await expect(page.locator("main [data-phone-count]").first()).toBeHidden();
+  await expect(title).toBeVisible();
+  expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("19px");
+  await expect(page.locator("main [data-phone-count]").first()).toBeVisible();
+  const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  const titleBlock = await title.evaluate((el) => { const r = el.parentElement!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  for (const button of [page.getByRole("button", { name: "More actions" }), page.locator("main [data-list-actions] a, main [data-list-actions] button").last()]) {
+    const y = await middle(button);
+    expect(y > titleBlock.top && y < titleBlock.bottom, "round action on the title row").toBe(true);
+  }
   // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
   const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
     const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
