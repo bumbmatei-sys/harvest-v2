@@ -5,13 +5,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 
 async function expectActionSizes(page: Page, width: number) {
+  // 44px below 1024px; from 1024px 36px, inside the compact density region too (phones only, founder 4 Dec 2026).
+  const expected = width < 1024 ? 44 : 36;
   const actions = page.locator('[data-size="icon-responsive"]:visible');
   expect(await actions.count()).toBeGreaterThan(0);
   for (const action of await actions.all()) {
-    // 44px below 1024px. From 1024px the page content is the compact density region (founder, 3 Dec 2026: "Everything is too big"), whose icon
-    // actions are 32px; the shell's own header actions outside it stay 36px.
-    const compact = await action.evaluate((el) => el.closest('[data-density="compact"]') !== null);
-    const expected = width < 1024 ? 44 : compact ? 32 : 36;
     const box = await action.boundingBox();
     expect(box?.width).toBe(expected);
     expect(box?.height).toBe(expected);
