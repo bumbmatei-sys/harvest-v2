@@ -70,6 +70,7 @@ const reviewedNotExported = {
     social_approval_settings: "updated_by",
     social_approvals: "decided_by requested_by",
     social_auto_dm_rules: "enabled_by",
+    social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
     social_inbox_items: "assignee_id",
@@ -146,13 +147,19 @@ const reviewedNotExported = {
     community_dm_participants: "user_id",
     community_email_deliveries: "recipient_id",
     community_exits: "user_id",
+    // Harvest staff takedown (0184): staff decisions and a ministry's review request, ministry and staff records like giving_reports.
+    community_harvest_reports: "resolved_by",
     community_invites: "created_by redeemed_by",
+    // Synthetic-only and hard-disabled. Author export and account erasure must be wired before activation.
+    community_live_comments: "author_id",
     community_live_events: "created_by",
     community_messages: "deleted_by pinned_by",
     community_moderation_actions: "actor_id subject_user_id",
     community_notifications: "actor_id recipient_id",
     community_posts: "removed_by",
     community_reports: "decided_by reporter_id",
+    community_takedown_appeals: "created_by decided_by",
+    community_takedowns: "changed_by",
     community_warnings: "issued_by user_id",
     discover_controls: "reviewed_by updated_by",
     discover_ministry_standing: "set_by",
@@ -202,8 +209,10 @@ const notYetExported = {
     ai_conversations: "owner_id",
     ai_message_parts: "owner_id",
     ai_messages: "owner_id",
+    ai_run_events: "owner_id",
     ai_runs: "owner_id",
     ai_submission_usage: "owner_id",
+    ai_usage_reservations: "owner_id",
 };
 
 // Text "_by" columns that name a worker or process, not a person.

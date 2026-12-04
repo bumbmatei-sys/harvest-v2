@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { companyInput } from "@/lib/crm-input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useCrmRequest } from "./request";
 
-export function CompanyForm({ tenantId, variant = "default" }: { tenantId: string; variant?: "default" | "outline" }) {
+export function CompanyForm({ tenantId, variant = "default", phoneTrigger = false }: { tenantId: string; variant?: "default" | "outline"; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean }) {
   const crmRequest = useCrmRequest();
   const t = useTranslations("Crm");
   const router = useRouter();
@@ -32,7 +33,8 @@ export function CompanyForm({ tenantId, variant = "default" }: { tenantId: strin
     setOpen(false); router.push(`/workspaces/${tenantId}/crm/companies/${result.data.id}`);
   }
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setError(""); setExisting(""); } }}>
-    <DialogTrigger asChild><Button size="responsive" variant={variant}><Plus aria-hidden="true" />{t("addCompany")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("addCompany")}</Button></DialogTrigger>
+    {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("addCompany")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]">
       <DialogHeader><DialogTitle>{t("addACompany")}</DialogTitle><DialogDescription>{t("companiesGroupThePeopleYouWorkWith")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">

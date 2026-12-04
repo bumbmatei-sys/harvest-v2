@@ -16,8 +16,23 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useListState } from "./list-state";
 import { useCrmRequest } from "./request";
+import { ChipRow } from "@/components/discover/discover-chips";
 
 export type ViewSummary = { id: string; name: string; kind: "system" | "workspace" | "personal"; state: ViewState; version: number };
+
+/**
+ * The phone list's view chips (prototype, founder 3 Dec 2026): every saved view as a chip, the open one filled; the first built-in view reads "All".
+ * Saving, updating and deleting views stay on the desktop view menu.
+ */
+export function ViewChips({ views, current, className }: { views: ViewSummary[]; current: ViewSummary; className?: string }) {
+  const t = useTranslations("Crm");
+  const { navigate } = useListState();
+  const first = views.find((view) => view.kind === "system");
+  return <ChipRow label={t("phoneViews")} labelHidden className={className} chips={views.map((view) => ({
+    id: view.id, active: view.id === current.id, onSelect: () => navigate(view.state, { view: view.id }),
+    label: view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name,
+  }))} />;
+}
 
 /**
  * Saved views: personal or shared with the workspace. Applying a view writes its state
@@ -58,8 +73,8 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
     setDeleteOpen(false); navigate({ q: "", sort: "name", filters: [], columns: null, density: "comfortable" }, { view: null });
   }
   const groups = [["system", t("builtInViews")], ["workspace", t("workspaceViews")], ["personal", t("myViews")]] as const;
-  return <div className="flex min-w-0 flex-wrap items-center gap-1 lg:gap-2">
-    <ButtonGroup>
+  return <div className="flex min-w-0 flex-wrap items-center gap-1 lg:gap-2 phone-list:contents">
+    <ButtonGroup className="phone-list:hidden">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-[11px] font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">

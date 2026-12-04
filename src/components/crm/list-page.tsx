@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Children, Fragment, isValidElement } from "react";
+import { Children, Fragment, cloneElement, isValidElement } from "react";
 import { Ellipsis, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import type { ViewNotice } from "@/server/crm-list-view";
@@ -11,7 +11,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { EmptyState } from "@/components/empty-state";
 import type { FieldMeta } from "./filter-builder";
 import { ListResults, ListState } from "./list-state";
-import { ListToolbar } from "./list-toolbar";
+import { ListSortOptions, ListToolbar } from "./list-toolbar";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { RecordGrid, type GridColumn, type GridRow } from "./record-grid";
 import { RecordPagination } from "./record-pagination";
 import type { ViewSummary } from "./view-menu";
@@ -40,27 +41,31 @@ export async function ListPage({ tenantId, objectType, icon: Icon, title, descri
   const format = await getFormatter();
   const base = basePath ?? `/workspaces/${tenantId}/crm/${objectType === "person" ? "people" : "companies"}`;
   const filtered = state.q !== "" || state.filters.length > 0 || state.sources.length > 0;
-  return <div className="space-y-4">
+  // The header's create button also gets the phone list's round add button (prototype); the empty state keeps the text button.
+  const headerCreate = isValidElement<{ phoneTrigger?: boolean }>(create) ? cloneElement(create, { phoneTrigger: true }) : create;
+  return <ListState state={state} viewId={viewId}><div className="space-y-4">
     {/* Header (founder, 3 Dec 2026): compact 32px actions (44px tap area below lg). On a phone the eyebrow and the description are left out, the
-        secondary actions (import, export) move into a More menu beside the primary create button, and the privacy note opens from a shield button. */}
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:items-end">
+        title shows with a count line under it (prototype), and the secondary actions (import, export) and the privacy note move into a More menu
+        beside the primary create button. */}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><Icon className="size-3.5" aria-hidden="true" />{eyebrow ?? t("crm")}</div>
-        <div className="flex items-center gap-1"><h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1>
-          <div data-density="compact" className="lg:hidden"><Popover><PopoverTrigger asChild><Button variant="ghost" size="icon-responsive" aria-label={t("privacyInfo")} className="text-muted-foreground"><ShieldCheck aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] text-xs leading-relaxed text-muted-foreground">{copy.privacy}</PopoverContent></Popover></div></div>
-        {description && <p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{description}</p>}</div>
-      <div data-density="compact" data-list-actions className="flex items-center gap-1 lg:gap-2">
-        {hasContent(actions) && <><div className="hidden lg:contents">{actions}</div>
-          <Popover><PopoverTrigger asChild><Button variant="outline" size="icon-responsive" aria-label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="end" className="flex w-auto min-w-44 flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">{actions}</PopoverContent></Popover></>}
-        {writable && create}</div>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{description}</p>}
+        <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { type: objectType === "company" ? "organization" : "person", count: total })}</p></div>
+      <div data-density="compact" data-list-actions className="flex shrink-0 items-center gap-1 lg:gap-2">
+        {hasContent(actions) && <div className="hidden lg:contents">{actions}</div>}
+        <Popover><PopoverTrigger asChild><PhoneRoundButton label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></PopoverTrigger>
+          <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">
+            <ListSortOptions sorts={parts.sorts} />{hasContent(actions) && actions}
+            <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
+        {writable && headerCreate}</div>
     </div>
     {notice && <Alert variant={notice === "sourceLocked" ? "default" : "destructive"}><AlertDescription>{t(({ viewUnavailable: "viewUnavailableNotice", invalidView: "invalidViewNotice", sourceLocked: "sourceLockedNotice", sourceInvalid: "sourceInvalidNotice" } as const)[notice])}</AlertDescription></Alert>}
     {viewOnly && <Alert><AlertDescription>{viewOnly}</AlertDescription></Alert>}
     {lens}
-    <ListState state={state} viewId={viewId}>
+    <div>
       <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
-        views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} sourceAccess={sourceAccess} leading={toolbarExtra} />
+        views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} />
       <div className="mt-3 space-y-3"><ListResults>
         {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} />
           : <EmptyState solid className="min-h-[280px]" icon={Icon} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
@@ -68,7 +73,7 @@ export async function ListPage({ tenantId, objectType, icon: Icon, title, descri
             action={filtered || page > 1 ? <Button variant="outline" asChild><Link href={base}>{t("resetView")}</Link></Button> : writable ? create : undefined} />}
       </ListResults>
       <RecordPagination base={base} params={query} page={page} total={total} label={copy.pages} /></div>
-    </ListState>
+    </div>
     <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground max-lg:hidden"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
-  </div>;
+  </div></ListState>;
 }

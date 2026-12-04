@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -54,13 +54,42 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // Section list pages keep the prototype's title (19px) and a count line under it; the privacy note sits in the More menu.
+  const title = page.locator("main h1").first();
+  await expect(title).toBeVisible();
+  expect(await title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("19px");
+  await expect(page.locator("main [data-phone-count]").first()).toHaveText(/^\d+ (person|people)$/);
+  // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
+  const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
+    const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
+    h1.after(line); const shown = getComputedStyle(line).display !== "none"; line.remove(); return shown;
+  }));
+  expect(underTitle).toEqual([false, true]);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.locator("[data-list-privacy]")).toBeVisible();
+  await page.keyboard.press("Escape");
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  // Every tab and pill is a 44px target or larger.
+  // The open tab and page draw their icon filled (iOS-style); closed ones stay outlined. Organizations' building keeps its windows: a soft fill.
+  const iconFill = (link: Locator) => link.locator("svg").evaluate((svg) => ({ kind: svg.getAttribute("data-nav-icon"), fill: getComputedStyle(svg).fill, opacity: getComputedStyle(svg).fillOpacity }));
+  const ink = (link: Locator) => link.locator("svg").evaluate((svg) => getComputedStyle(svg).color);
+  for (const open of [tabs.getByRole("link", { name: "People" }), pages.getByRole("link", { name: "People" })]) expect(await iconFill(open)).toEqual({ kind: "solid", fill: await ink(open), opacity: "1" });
+  for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) expect(await iconFill(closed)).toEqual({ kind: "outline", fill: "none", opacity: "1" });
+  // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
+  // through an invisible extension, so the check hits the element 21px above and below its centre.
   for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
-    const box = await link.boundingBox();
-    expect(box && box.height >= 44, await link.getAttribute("href") ?? "create").toBe(true);
+    const reach = await link.evaluate((el) => {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const box = el.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return [y - 21.5, y + 21.5].every((at) => { const hit = document.elementFromPoint(x, at); return hit === el || el.contains(hit); }) && box.width >= 44;
+    });
+    expect(reach, await link.getAttribute("href") ?? "create").toBe(true);
   }
+  // The prototype's sizes: a 40px section bar with 32px segments 4px inside it, and a 44px page pill with 34px buttons.
+  const bar = await page.locator("[data-phone-sections] ul").boundingBox(), segment = await page.locator("[data-phone-sections] a[aria-current=page]").boundingBox();
+  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([40, 32, 4]);
+  expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
+  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
   // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
   const header = page.locator("[data-shell-header]");
   await expect(header.locator("[data-phone-sections]")).toBeVisible();
@@ -94,6 +123,9 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
+  const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
+  expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
+  expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
 
   // The + button opens the create sheet with the create pages this owner can see.
   await page.getByRole("button", { name: "Create" }).click();

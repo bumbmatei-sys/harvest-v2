@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Building2, ChevronRight, LogOut, Settings } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, sectionLabel, type NavFeature, type NavMode } from "@/lib/navigation";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
+import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -75,7 +76,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
-        <Avatar className="size-8 shrink-0 border border-sidebar-border" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
+        <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
       </Button>
     </DropdownMenuTrigger><DropdownMenuContent container={container ?? undefined} side={side} align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
       onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
@@ -205,6 +206,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
   const pills = Boolean(dock?.tab && dock.tab.sections.length > 0);
+  const swipe = useSectionSwipe(dock?.tab ?? null, pathname);
+  const { attachSurface, enabled: swipeEnabled } = swipe;
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -249,10 +252,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </div>
       <SidebarRail />
     </Sidebar>
-    <SidebarInset data-phone-shell={phone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
+    <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills and a search button. No breadcrumb, sidebar trigger or notification bell on the phone; desktop is unchanged. */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-5", phone && "max-lg:h-14 max-lg:border-b-0")}>
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-5", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
@@ -260,7 +263,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><Link href={homeHref}>{workspace.name}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList></Breadcrumb>
-        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} />}
+        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
@@ -272,7 +275,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
-      <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
+      {/* Phone section swipe: sideways drags belong to the page, up-and-down and pinch stay with the browser. The pills it moves sit in the header. */}
+      <main ref={attachSurface} id="main-content" data-section-swipe-surface={swipeEnabled ? "" : undefined} className={cn("min-h-0 flex-1 overflow-y-auto", swipeEnabled && "max-lg:touch-pan-y max-lg:touch-pinch-zoom")}>
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 20px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}

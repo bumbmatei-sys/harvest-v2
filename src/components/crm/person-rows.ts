@@ -26,6 +26,7 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
     };
     for (const field of list.definitions) cells[customFieldKey(field.key)] = customCell(t, format, tenantId, field, person.custom[field.key], list.related);
     return { id: person.id, version: person.version, name: person.name, href: `${people}/${person.id}`, secondary: email ?? primary?.name ?? t("notProvided"), cells,
+      caption: [t(`marketing.${person.marketingEmail}`), primary?.name].filter(Boolean).join(" · "),
       // Phone rows show name, email and the consent badge only (founder, 3 Dec 2026); the whole row opens the person.
       summary: { status: { text: t(`marketing.${person.marketingEmail}`), tone: consentTone(person.marketingEmail) } } };
   });

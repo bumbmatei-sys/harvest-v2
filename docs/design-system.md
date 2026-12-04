@@ -60,12 +60,15 @@ Do not introduce competing design systems without explicit justification.
 
 The final themes are the Harvest Mobile prototype's: **Original** (the mobile palette, the default for new ministries and people) plus Terracotta, Sage Garden, Amber Slate, Emerald, Indigo Mono, Amber Hearth, Darkmatter, Meridian Blue, Linen, Honey Glow, Honey Glow Gold and Taranom Emerald Gold, each in Day and Night, with Day, Night and System as a separate choice. The earlier Harvest (Desert Sun gold, 25 Nov) and Studio themes and the planned Petrol & Ember are dropped; saved choices move to Original. Three themes take Harvest names instead of their source product names (Terracotta = Claude, Emerald = Supabase, Linen = Discord Linen; same colours, founder decision 3 Dec 2026). Sources and normalisation: `docs/ui-sources.md`, "Themes from Harvest Mobile".
 
+**Original primary: Facebook blue, adjusted for AA (founder decision, 3 December 2026).** Facebook blue `#1877F2` adjusted to `#166FE5` for AA: the default theme's main buttons are `#166FE5` with white text in Day and Night (4.73:1): `--primary`, `--action-fill`, `--ring`, `--sidebar-primary` (through `--primary`) and `--chart-1` (Night lifts the series to `#1870E5` for 3:1 on every surface). Text in the primary colour uses the same blue lifted to the link-ink rule (Day `#0F4A99`, Night `#9DC3F4`). Section accents (sage first), success, warning, destructive and the other 12 themes are unchanged. Set in `PRIMARY_FILLS`, `scripts/themes/build-palettes.ts`.
+
 `src/lib/theme-registry.ts` holds the generated values (`npx tsx scripts/generate-themes.ts`). Roles in every theme:
 
 | Role | Token | Rule |
 | --- | --- | --- |
 | Primary button fill / text / hover | `--action-fill` / `--action-fill-foreground` / `--action-hover` | The source primary, unchanged; its paired text at 4.5:1; hover moves away from the text colour |
-| Links, selection, focus (`--primary`, `--ring`) | `--brand-color` / `--action-foreground` | The primary lifted to 5.5:1 on every painted surface (the prototype's link ink) |
+| Primary fill (`--primary` / `--primary-foreground`) | `--primary` / `--primary-foreground` | The theme's primary fill and its text; equal to `--brand-color` / `--action-foreground` except where the founder chose a fill (`PRIMARY_FILLS`, `scripts/themes/build-palettes.ts`) |
+| Links, selection, focus (`text-primary`, `--ring`) | `--brand-color` / `--action-foreground` | The primary lifted to 5.5:1 on every painted surface (the prototype's link ink); `text-primary` always uses this ink |
 | Body and supporting text | `--text-strong`, `--text-muted` | 7:1 and 6:1 on page, card, popover, muted and tinted fills, sidebar, active nav and soft fills |
 | Section accents | `--accent-sage`, `--accent-blue`, `--accent-violet`, `--accent-sand`, `--accent-rose` and `-soft` | Sage from the primary, the others from the theme's `chart-2..5`; 5.5:1 ink; soft fills blend the card 9% (Day) or 16% (Night) toward the hue |
 | Success, warning, error | `--success`, `--category-*`, `--destructive` | Fixed green, amber and red seeds per mode, lifted to 5.5:1, so their meaning never changes with the theme |

@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { NAME_MIN_WIDTH, type Density, type ObjectType } from "@/lib/crm-fields";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { UserMinus } from "lucide-react";
+import { Building2, ChevronRight, UserMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,8 @@ export type GridCell = { text: string; muted?: boolean; href?: string; external?
   /** A row action rendered as an icon button: one request, then the page refreshes (the newsletter Audience uses it to remove a person from a list). */
   action?: { label: string; url: string; method: "POST" | "PATCH" | "DELETE"; body: unknown } };
 export type GridRow = { id: string; version: number; name: string; href: string; secondary: string; cells: Record<string, GridCell>;
-  /** Phone card details (status and contact links) shown under the name while the grid is narrow. */ summary?: RowSummaryData };
+  /** Phone card details (status and contact links) shown under the name while the grid is narrow. */ summary?: RowSummaryData;
+  /** The phone list row's caption under the name (prototype: "decision · organization"); falls back to `secondary`. */ caption?: string };
 export type GridColumn = { key: string; label: string; width: number; numeric?: boolean };
 
 const CELL_PADDING = 16;
@@ -131,7 +132,17 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
     if (event.key === "Tab") { event.preventDefault(); void commit(() => move(0, event.shiftKey ? -1 : 1)); }
   }
   const rowHeight = density === "compact" ? "h-9" : "h-12";
-  return <Card ref={cardRef} className="@container gap-0 overflow-hidden py-0">
+  // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
+  const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
+    {rows.map((row) => <li key={row.id} className="border-b last:border-b-0">
+      <Link href={row.href} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
+          : <Avatar className="size-9 border bg-card" aria-hidden="true"><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      </Link></li>)}
+  </ul>;
+  return <>{phoneRows}<Card ref={cardRef} className="@container gap-0 overflow-hidden py-0 phone-list:hidden">
     <style>{columnRules(gridId, columns)}</style>
     {hiddenCount > 0 && <p aria-live="polite" className="border-b px-4 py-1.5 text-xs text-muted-foreground max-lg:hidden">{t("columnsHiddenAtThisWidth", { count: hiddenCount })}</p>}
     {error && <p role="alert" className="border-b bg-destructive/5 px-4 py-1.5 text-xs text-destructive">{error}</p>}
@@ -172,5 +183,5 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         })}
       </TableRow>)}</TableBody>
     </Table>
-  </Card>;
+  </Card></>;
 }

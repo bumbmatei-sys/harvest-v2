@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
-import { ArrowDownUp, Search, X } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDownUp, Check, Search, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,15 +11,23 @@ import { ColumnsMenu } from "./columns-menu";
 import { FilterBuilder, type FieldMeta, type FilterTarget } from "./filter-builder";
 import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
-import { ViewMenu, type ViewSummary } from "./view-menu";
+import { ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, sourceAccess = false, leading }: {
+const phoneListQuery = "(width < 64rem)";
+/** True on a phone list page (the phone menu's section list layout), where the search shows a short placeholder that fits. */
+function usePhoneList() {
+  return useSyncExternalStore((change) => { const media = window.matchMedia(phoneListQuery); media.addEventListener("change", change); return () => media.removeEventListener("change", change); },
+    () => window.matchMedia(phoneListQuery).matches && document.querySelector('[data-phone-shell="list"]') !== null, () => false);
+}
+
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
-  views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string;
+  views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
 }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
+  const phoneList = usePhoneList();
   const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
   // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
@@ -63,14 +71,16 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
     <div className="flex flex-wrap items-center gap-1 lg:gap-2">
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
+      {/* Phone list (prototype): the full-width search above, then the views as chips and the filter button; sort sits in the More menu. */}
+      {!leading && <ViewChips views={views} current={currentView} className="mx-0 hidden min-w-0 flex-1 px-0 phone-list:flex" />}
       <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
-      {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
-      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
+      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px. */}
         <label className="flex h-11 items-center lg:h-auto">
-        <InputGroup className="h-8 border-transparent bg-muted">
+        <InputGroup className="h-8 border-transparent bg-muted phone-list:h-11 phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>
@@ -80,7 +90,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
       <div className="flex shrink-0 items-center gap-1 lg:gap-2">
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" data-phone-icon><ArrowDownUp aria-hidden="true" /><span className="sr-only lg:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" data-phone-icon className="phone-list:hidden"><ArrowDownUp aria-hidden="true" /><span className="sr-only lg:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sortBy")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sortKey} onValueChange={(value) => navigate({ sort: descending ? `-${value}` : value })}>
@@ -92,7 +102,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ColumnsMenu available={columns} visible={visibleColumns} density={state.density} onChange={(next) => navigate(next)} />
+        <span className="contents phone-list:hidden"><ColumnsMenu available={columns} visible={visibleColumns} density={state.density} onChange={(next) => navigate(next)} /></span>
       </div>
     </div>
     {(chips.length > 0 || state.q) && <ul aria-label={t("activeFilters")} className="flex flex-wrap items-center gap-1.5">
@@ -105,5 +115,20 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
       {chips.length > 3 && <li><Button variant="ghost" size="responsive" onClick={() => { setEditing(null); setFilterOpen(true); }}>{t("moreFilters", { count: chips.length - 3 })}</Button></li>}
       <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => navigate({ filters: [], sources: [], q: "" })}>{t("clearFilters")}</Button></li>
     </ul>}
+  </div>;
+}
+
+/** The phone list's sort choices inside the More menu (prototype: no sort button in the toolbar). Shared Button rows, one per field and direction. */
+export function ListSortOptions({ sorts }: { sorts: { value: string; label: string }[] }) {
+  const t = useTranslations("Crm");
+  const { state, navigate } = useListState();
+  const sortKey = state.sort.replace(/^-/, ""), descending = state.sort.startsWith("-");
+  const row = (key: string, label: string, active: boolean, onClick: () => void) => <Button key={key} type="button" variant="ghost" size="responsive" aria-pressed={active} className="justify-start" onClick={onClick}>
+    <Check aria-hidden="true" className={cn(!active && "invisible")} />{label}</Button>;
+  return <div role="group" aria-label={t("sortBy")} className="flex flex-col items-stretch gap-0.5 border-b pb-1">
+    <p className="px-2 pt-1 text-xs text-muted-foreground">{t("sortBy")}</p>
+    {sorts.map((option) => row(option.value, option.label, option.value === sortKey, () => navigate({ sort: descending ? `-${option.value}` : option.value })))}
+    {row("asc", t("ascending"), !descending, () => navigate({ sort: sortKey }))}
+    {row("desc", t("descending"), descending, () => navigate({ sort: `-${sortKey}` }))}
   </div>;
 }

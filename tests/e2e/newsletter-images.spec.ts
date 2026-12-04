@@ -37,7 +37,12 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
       await page.setViewportSize({ width, height });
       await settleForAxe(page);
       await page.screenshot({ path: `${evidence}/${name}-${label}-${scheme}.png`, fullPage: true });
+      // The phone editor's sticky step bar covers whatever the content scroll leaves under it, so axe's target-size result depended on where the last
+      // scroll-into-view landed. Axe checks the whole page at the top of the scroll (nothing under the bar), then the scroll is restored.
+      const main = page.locator("main"), scrolled = await main.evaluate((m) => m.scrollTop);
+      await main.evaluate((m) => { m.scrollTop = 0; });
       const result = await new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+      await main.evaluate((m, top) => { m.scrollTop = top; }, scrolled);
       expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${scheme} ${width}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${scheme} ${width} overflow`).toBe(true);
     }
