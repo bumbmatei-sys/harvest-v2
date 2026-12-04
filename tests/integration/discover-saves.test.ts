@@ -72,19 +72,23 @@ it("sorts by price both ways: free as 0 first when rising, an unknown price last
   expect((await search({ type: "community", sort: "price_desc" })).items.find((i) => i.name === "Paid circle")).toMatchObject({ priceCents: null, currency: null });
 });
 
-it("takes the list price from the sales page through the canonical refresh", async () => {
+it("projects a RON list price through the canonical refresh and rejects an unknown currency", async () => {
   const draft = await createCatalogItem(f.db, "s-owner", a, { kind: "course", slug: "priced-course", title: "Priced course", summary: "Learn", visibility: "listed", lessons: [{ title: "One", body: lesson, published: true }] });
   await setCatalogState(f.db, "s-owner", a, draft.id, { version: draft.version, state: "published" });
   const c = (await q("select version from discover_controls where resource_id=$1", [draft.id])).rows[0];
   await changeListing(f.db, "s-owner", a, "course", draft.id, { version: c?.version ?? 0, optIn: true, category: "prayer", language: "en" }, deps);
   let row = (await q("select is_free, price_cents, price_currency from discover_listings where resource_id=$1", [draft.id])).rows[0];
   expect(row).toEqual({ is_free: true, price_cents: 0, price_currency: null });
-  await saveLanding(f.db, "s-owner", a, draft.id, { version: 0, price: { cents: 2500, currency: "GBP" } });
+  await saveLanding(f.db, "s-owner", a, draft.id, { version: 0, price: { cents: 2500, currency: "RON" } });
   row = (await q("select is_free, price_cents, price_currency from discover_listings where resource_id=$1", [draft.id])).rows[0];
-  expect(row).toEqual({ is_free: false, price_cents: 2500, price_currency: "GBP" });
+  expect(row).toEqual({ is_free: false, price_cents: 2500, price_currency: "RON" });
+  await expect(q("update discover_listings set price_currency=$1 where resource_id=$2", ["ZZZ", draft.id]))
+    .rejects.toMatchObject({ code: "23514", constraint: "discover_listing_price" });
   const control = (await q("select version from discover_controls where resource_id=$1", [draft.id])).rows[0];
   await decideReview(f.workerPool, { tenantId: a, type: "course", id: draft.id, version: control.version, reviewer: "s-other" }, { decision: "approve" });
-  expect((await names({ sort: "price_asc", free: "0" }))).toEqual(["Short course", "Priced course", "Deep course", "Paid circle"]);
+  const priced = await search({ sort: "price_asc", free: "0" });
+  expect(priced.items.map(item => item.name)).toEqual(["Short course", "Priced course", "Deep course", "Paid circle"]);
+  expect(priced.items[1]).toMatchObject({ priceCents: 2500, currency: "RON" });
   await q("delete from discover_listings where resource_id=$1", [draft.id]);
 });
 
