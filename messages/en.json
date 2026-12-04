@@ -266,6 +266,7 @@
     "phoneStore": "Store",
     "phoneSocial": "Social",
     "phoneSelling": "Selling",
+    "phoneDashboard": "Dashboard",
     "createTask": "Task",
     "createDocument": "Document",
     "createUpload": "Upload file",
@@ -11621,5 +11622,31 @@
   "SocialCalendarFeed": {
     "untitled": "{platform} post",
     "calendarName": "{ministry} social posts"
+  },
+  "MinistryHome": {
+    "pageTitle": "Overview",
+    "yourCommunities": "Your communities",
+    "seeAll": "See all",
+    "analytics": "Ministry analytics",
+    "contacts": "Contacts",
+    "contactsNote": "In this ministry",
+    "giving": "Giving",
+    "givingNote": "{count, plural, one {# recorded gift} other {# recorded gifts}}",
+    "notifications": "Notifications",
+    "notice": {
+      "task_assigned": "Assigned by {actor}",
+      "task_due": "Task due",
+      "task_overdue": "Task overdue"
+    },
+    "someone": "Someone",
+    "unread": "Unread",
+    "markAllRead": "Mark all as read",
+    "allCaughtUp": "All caught up",
+    "todaysFocus": "Today’s focus",
+    "focusDue": "Today · {when}",
+    "focusToday": "Today",
+    "focusEvent": "{when} · Event",
+    "focusOverdue": "Overdue · {when}",
+    "empty": "Nothing here yet"
   }
 }

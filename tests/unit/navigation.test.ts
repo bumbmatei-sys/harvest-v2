@@ -91,8 +91,8 @@ describe("three-mode registry (slice 1)", () => {
     expect(new Set(navEntries.map((entry) => entry.id)).size).toBe(navEntries.length);
     for (const entry of navEntries) {
       expect(navModes).toContain(entry.mode);
-      // Settings entries belong to no sidebar group on purpose: the Settings pop-up links to them.
-      if (entry.group !== "settings") expect(groupsByMode[entry.mode].map((group) => group.id)).toContain(entry.group);
+      // Settings entries belong to no sidebar group on purpose: the Settings pop-up links to them. The Home overview is phone-only (M3).
+      if (entry.group !== "settings" && entry.group !== "home") expect(groupsByMode[entry.mode].map((group) => group.id)).toContain(entry.group);
     }
   });
   it("assigns the founder's modes", () => {
@@ -105,7 +105,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "responses", "connectLinks", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "volunteers", "livestream", "churchProfile"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned").map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned").map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -192,7 +192,8 @@ describe("contextual sidebar exit", () => {
 describe("sidebar icons", () => {
   it("gives every row and every group header its own icon, across the whole registry", () => {
     const seen = new Map<unknown, string>();
-    for (const entry of navEntries) {
+    // The phone-only Home overview (M3) has no sidebar row, so its icon is not a sidebar icon.
+    for (const entry of navEntries.filter((item) => item.group !== "home")) {
       expect(seen.get(entry.icon), `${entry.id} reuses the icon of ${seen.get(entry.icon)}`).toBeUndefined();
       seen.set(entry.icon, `row ${entry.id}`);
     }
