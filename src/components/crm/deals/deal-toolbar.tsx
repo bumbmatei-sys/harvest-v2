@@ -11,6 +11,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DealPhoneFilters } from "./deal-phone-filters";
 
 /** URL-backed board/list state: mode, search, stage, owner, stale, amount range and sort. */
 export function DealToolbar({ query, stages, members }: { query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[] }) {
@@ -27,7 +28,9 @@ export function DealToolbar({ query, stages, members }: { query: DealQuery; stag
   }
   const filtered = !!(query.q || query.stage || query.owner || query.stale || query.min || query.max);
   const [sortKey, descending] = [query.sort.replace(/^-/, ""), query.sort.startsWith("-")];
-  return <div className="flex flex-wrap items-center gap-2" aria-busy={pending}>
+  // Phone list (prototype): stage chips and a filter sheet instead of the toolbar row.
+  return <><DealPhoneFilters query={query} stages={stages} members={members} navigate={navigate} />
+  <div className="flex flex-wrap items-center gap-2 phone-list:hidden" aria-busy={pending}>
     <ButtonGroup aria-label={t("viewMode")}>
       <Button size="sm" variant={query.mode === "board" ? "secondary" : "outline"} className="h-9" aria-pressed={query.mode === "board"} onClick={() => navigate({ mode: "board" })}><Columns3 aria-hidden="true" />{t("boardMode")}</Button>
       <Button size="sm" variant={query.mode === "list" ? "secondary" : "outline"} className="h-9" aria-pressed={query.mode === "list"} onClick={() => navigate({ mode: "list" })}><List aria-hidden="true" />{t("listMode")}</Button>
@@ -65,5 +68,5 @@ export function DealToolbar({ query, stages, members }: { query: DealQuery; stag
       {dealSorts.flatMap((key) => (["asc", "desc"] as const).map((direction) => <NativeSelectOption key={`${key}:${direction}`} value={`${key}:${direction}`}>{t(`sorts.${key}.${direction}`)}</NativeSelectOption>))}
     </NativeSelect>}
     {filtered && <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" onClick={() => { setText(""); setMin(""); setMax(""); navigate({ q: "", stage: "", owner: "", stale: "", min: "", max: "" }); }}>{t("clearFilters")}</Button>}
-  </div>;
+  </div></>;
 }

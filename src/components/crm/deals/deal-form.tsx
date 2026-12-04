@@ -12,13 +12,17 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "../record-picker";
 import { useCrmRequest } from "../request";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { cn } from "@/lib/utils";
 
 type Relation = { id: string; label: string } | null;
 
 /** New deal: name, stage, amount, expected close, owner, and a company and/or a person. */
-export function DealForm({ tenantId, pipelineId, stages, members, company = null, person = null, variant = "default" }: {
+export function DealForm({ tenantId, pipelineId, stages, members, company = null, person = null, variant = "default", phoneTrigger = false }: {
   tenantId: string; pipelineId?: string; stages?: { id: string; name: string }[]; members: { id: string; name: string }[];
   company?: Relation; person?: Relation; variant?: "default" | "outline";
+  /** On the phone Pipelines page, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
 }) {
   const t = useTranslations("Deals");
   const router = useRouter();
@@ -41,18 +45,19 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
     if (!result.ok) { setError(result.error); return; }
     setOpen(false); router.refresh();
   }
-  const picker = (kind: "company" | "person", value: Relation, set: (value: Relation) => void) => <div className="flex min-h-9 items-center gap-2 rounded-md border px-2">
+  const picker = (kind: "company" | "person", value: Relation, set: (value: Relation) => void) => <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
     {kind === "company" ? <Building2 className="size-4 text-muted-foreground" aria-hidden="true" /> : <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />}
     <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "company" ? t("noCompany") : t("noPerson"))}</span>
     <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "company" ? "companies" : "contacts"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
       title={kind === "company" ? t("chooseCompany") : t("choosePerson")} placeholder={kind === "company" ? t("searchCompanies") : t("searchPeople")} emptyLabel={t("noRecordsFound")} align="end"
-      trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-label={value ? (kind === "company" ? t("changeCompany") : t("changePerson")) : kind === "company" ? t("chooseCompany") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>}
+      trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? (kind === "company" ? t("changeCompany") : t("changePerson")) : kind === "company" ? t("chooseCompany") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>}
       onSelect={(item: PickerItem) => { set({ id: item.id, label: item.label }); }} />
-    {value && <Button type="button" size="icon-sm" variant="ghost" aria-label={kind === "company" ? t("clearCompany") : t("clearPerson")} onClick={() => set(null)}><X aria-hidden="true" /></Button>}
+    {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={kind === "company" ? t("clearCompany") : t("clearPerson")} onClick={() => set(null)}><X aria-hidden="true" /></Button>}
   </div>;
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) reset(value); }}>
-    <DialogTrigger asChild><Button size="sm" variant={variant}><Plus aria-hidden="true" />{t("newDeal")}</Button></DialogTrigger>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]">
+    <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("newDeal")}</Button></DialogTrigger>
+    {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("newDeal")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{t("newDeal")}</DialogTitle><DialogDescription>{t("newDealDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

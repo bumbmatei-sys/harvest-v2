@@ -76,7 +76,7 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
   return <div className="flex min-w-0 flex-wrap items-center gap-1 lg:gap-2 phone-list:contents">
     <ButtonGroup className="phone-list:hidden">
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-[11px] font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
           {groups.map(([kind, heading]) => { const list = views.filter((view) => view.kind === kind); return list.length ? <DropdownMenuGroup key={kind}>
             <DropdownMenuLabel className="text-xs text-muted-foreground">{heading}</DropdownMenuLabel>

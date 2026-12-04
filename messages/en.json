@@ -1377,6 +1377,9 @@
       "retry": "Try again"
     },
     "quickActions": "Contact actions",
+    "overviewTab": "Overview",
+    "recordSections": "Record sections",
+    "noteAction": "Note",
     "copyEmail": "Copy email address",
     "copyPhone": "Copy phone number",
     "copyDomain": "Copy domain",
@@ -1591,7 +1594,18 @@
     "changeCompany": "Change organization",
     "changePerson": "Change person",
     "you": "You",
-    "stageProgress": "Stage progress"
+    "stageProgress": "Stage progress",
+    "phoneDealCount": "{count, plural, one {# deal} other {# deals}}",
+    "phoneOpenValue": "Open value",
+    "phoneOpenNote": "Across open stages",
+    "phoneWeightedValue": "Weighted value",
+    "phoneWeightedNote": "By stage probability",
+    "phoneAllStages": "All",
+    "phoneFilters": "Filter deals",
+    "phoneShowDeals": "Show deals",
+    "overviewTab": "Overview",
+    "activityTab": "Activity",
+    "recordSections": "Deal sections"
   },
   "Tasks": {
     "crm": "Office",

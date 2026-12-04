@@ -177,7 +177,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
               : <span className="flex min-w-0 items-center gap-1.5">{cell.href
                 ? <a href={cell.href} tabIndex={-1} aria-label={cell.label} target={cell.external ? "_blank" : undefined} rel={cell.external ? "noreferrer" : undefined} className={cn("block min-w-0 truncate hover:underline", cell.muted && "text-muted-foreground")}>{cell.text}</a>
                 : <span className={cn("block min-w-0 truncate", cell.muted && "text-muted-foreground")}>{cell.text}</span>}
-                {cell.more ? <Badge variant="outline" className="h-5 shrink-0 rounded-md px-1.5 text-[11px] font-normal">{t("moreCount", { count: cell.more })}</Badge> : null}
+                {cell.more ? <Badge variant="outline" className="h-5 shrink-0 rounded-md px-1.5 text-xs font-normal">{t("moreCount", { count: cell.more })}</Badge> : null}
                 {cell.action && writable && <Button type="button" variant="ghost" size="icon" tabIndex={-1} disabled={busy} aria-label={cell.action.label} title={cell.action.label} onClick={() => void runAction(cell.action!)} className="-my-2 size-11 shrink-0 lg:size-7"><UserMinus aria-hidden="true" /></Button>}</span>}
           </TableCell>;
         })}
