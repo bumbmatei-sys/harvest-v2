@@ -4,7 +4,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
-import { createWorkspace } from "../../src/server/workspaces";
+import { changeMemberAccess } from "../../src/server/access";
+import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeVolunteerRoster, getVolunteerRoster, volunteerNotifications } from "../../src/server/volunteer-roster";
 import { withUser } from "../../src/server/tenancy";
 
@@ -165,4 +166,35 @@ it("resolves swap and decline requests, queues data-only reminders and hides arc
   expect(visible.slots).toEqual([]);
   await expect(run(member, { action: "signup", slotId: shift.id })).rejects.toMatchObject(missing);
   await expect(f.workerPool.query("select * from volunteer_slots")).rejects.toMatchObject({ code: "42501" });
+});
+
+it("enforces the collaborator grant in roster row policies and the assignment operation", async () => {
+  const manager = "roster-manager", reader = "roster-reader", noGrant = "roster-no-grant";
+  await f.db.insert(users).values([manager, reader, noGrant].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
+  for (const userId of [manager, reader, noGrant]) await putMember(f.db, owner, tenant, `${userId}@example.invalid`, "member");
+  await changeMemberAccess(f.db, owner, tenant, { userId: manager, role: "collaborator", grants: { volunteers: "manage" } });
+  await changeMemberAccess(f.db, owner, tenant, { userId: reader, role: "collaborator", grants: { volunteers: "view" } });
+  await changeMemberAccess(f.db, owner, tenant, { userId: noGrant, role: "collaborator", grants: { campaigns: "view" } });
+
+  const role = await run(manager, { action: "role", name: "Synthetic setup team" });
+  const shift = await run(manager, { action: "slot", roleId: role.id, title: "Synthetic setup shift", startsAt, endsAt, needed: 2 });
+  await run(manager, { action: "assign", slotId: shift.id, userId: member });
+
+  const readAssignments = (actor: string) => withUser(f.db, actor, async tx => {
+    await tx.execute(sql`select set_config('app.tenant_id',${tenant},true)`);
+    return tx.execute(sql`select user_id from volunteer_assignments where tenant_id=${tenant}::uuid and slot_id=${shift.id}::uuid`);
+  });
+  for (const actor of [owner, admin, manager]) {
+    expect((await readAssignments(actor)).rows).toEqual([{ user_id: member }]);
+    expect((await roster(actor)).slots.find(row => row.id === shift.id)).toMatchObject({ filled: 1 });
+  }
+  for (const actor of [reader, noGrant]) {
+    expect((await readAssignments(actor)).rows).toEqual([]);
+    await expect(run(actor, { action: "role", id: role.id, name: "Refused update" })).rejects.toMatchObject(missing);
+  }
+  const visible = await roster(reader);
+  expect(visible.roles).toContainEqual(expect.objectContaining({ id: role.id, name: "Synthetic setup team" }));
+  expect(visible.slots.find(row => row.id === shift.id)).toMatchObject({ filled: 1 });
+  expect(visible.volunteers).toBeUndefined();
+  await expect(roster(noGrant)).rejects.toMatchObject(missing);
 });
