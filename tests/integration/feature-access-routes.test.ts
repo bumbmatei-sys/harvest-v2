@@ -89,22 +89,31 @@ it("gives a collaborator exactly the Volunteers level granted: manage manages, v
     startsAt: "2026-11-28T12:00:00Z", endsAt: "2026-11-28T13:00:00Z", open: true });
   expect(created.status).toBe(200);
   const slotId = (await created.json()).id as string;
-  // Manage: the staff view, with the volunteer directory.
-  const managed = await (await call(roster, coordinator)).json();
-  expect(managed.slots.map((slot: { id: string }) => slot.id)).toContain(slotId);
-  expect(managed.volunteers).toBeDefined();
+  expect((await call(changeRoster, coordinator, { action: "assign", slotId, userId: member })).status).toBe(200);
+  // Manage: the staff view, with assignments and the volunteer directory.
+  const response = await call(roster, coordinator);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    slots: expect.arrayContaining([expect.objectContaining({ id: slotId, filled: 1 })]),
+    assignments: expect.arrayContaining([expect.objectContaining({ slotId, userId: member })]),
+    volunteers: expect.any(Array),
+  });
   // View: the roles and shifts with their fill counts, no directory, and no change of any kind.
   const view = await call(roster, rosterViewer);
   expect(view.status).toBe(200);
   const read = await view.json();
   expect(read.roles.map((row: { id: string }) => row.id)).toContain(role.id);
-  expect(read.slots.find((slot: { id: string; filled: number }) => slot.id === slotId)).toMatchObject({ filled: 0 });
+  expect(read.slots.find((slot: { id: string; filled: number }) => slot.id === slotId)).toMatchObject({ filled: 1 });
+  expect(read.assignments).toEqual([]);
   expect(read.volunteers).toBeUndefined();
   for (const body of [{ action: "role", name: "Refused" }, { action: "signup", slotId }, { action: "availability", date: "2026-11-28", unavailable: true }]) {
     expect((await call(changeRoster, rosterViewer, body)).status).toBe(404);
   }
   // None: collaborators without the area get the same "not found" as an outsider.
-  for (const actor of [wrong, viewer, outsider]) expect((await call(roster, actor)).status).toBe(404);
+  for (const actor of [wrong, viewer, outsider]) {
+    expect((await call(roster, actor)).status).toBe(404);
+    expect((await call(changeRoster, actor, { action: "role", id: role.id, name: "Refused update" })).status).toBe(404);
+  }
 });
 
 it("keeps admin finance reads and reserves payout-account writes for the owner", async () => {
