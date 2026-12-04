@@ -258,7 +258,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
       </div>
 
       {allDay && spanning.length > 0 && <div className={cn("border-border/70 grid border-b", cols)} data-testid="all-day-row">
-        <div className="text-muted-foreground flex items-center justify-end pe-2 text-[10px] sm:pe-4 sm:text-xs">{allDay.label}</div>
+        <div className="text-muted-foreground flex items-center justify-end pe-2 text-xs sm:pe-4">{allDay.label}</div>
         {days.map((day) => <div key={day.toString()} className="border-border/70 flex min-w-0 flex-col gap-1 border-r p-1 last:border-r-0">
           {spanning.filter((event) => event.start <= endOfDay(day) && event.end >= day).map((event) => <button key={event.id} type="button" onClick={() => onEventSelect(event)}
             className="bg-card hover:bg-muted/60 focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-xs outline-none focus-visible:ring-[3px] sm:min-h-6">{allDay.render(event)}</button>)}
@@ -272,7 +272,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
               data-hour-row={index}
               className="border-border/70 relative min-h-[var(--week-cells-height)] border-b last:border-b-0">
               {index > 0 && (
-                <span className="bg-card text-muted-foreground absolute -top-3 left-0 flex h-6 w-16 max-w-full items-center justify-end pe-2 text-[10px] sm:pe-4 sm:text-xs">
+                <span className="bg-card text-muted-foreground absolute -top-3 left-0 flex h-6 w-16 max-w-full items-center justify-end pe-2 text-xs sm:pe-4">
                   {format(hour, "h a")}
                 </span>
               )}

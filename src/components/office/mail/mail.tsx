@@ -50,5 +50,6 @@ export function OfficeMail({ tenantId }: { tenantId: string }) {
 
   const { overview } = load, healthy = connection?.health === "healthy" && connection.platform !== null && connection.grants === 1;
   if (!connection || !healthy) return <div className="space-y-4">{header}<MailConnect api={api} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} connection={connection} onConnected={() => void refresh(true)} onRefresh={reconnect} disconnect={disconnect} /></div>;
-  return <div className="space-y-4">{header}<MailWorkspace key={connection.id} tenantId={tenantId} api={api} connection={connection} disconnect={disconnect} onReconnect={reconnect} /></div>;
+  // Phones: the open folder's name heads the list (prototype), so the page title stays for screen readers only.
+  return <div className="space-y-4"><header className="min-w-0 max-lg:sr-only"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p></header><MailWorkspace key={connection.id} tenantId={tenantId} api={api} connection={connection} disconnect={disconnect} onReconnect={reconnect} /></div>;
 }

@@ -2,9 +2,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { MailOpen, PanelLeftOpen } from "lucide-react";
+import { MailOpen, PanelLeftOpen, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useContextualSidebar } from "@/components/editor/editor-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -14,6 +15,8 @@ import { MailComposer, type ComposeSeed } from "@/components/office/mail/mail-co
 import { MailFolders, type FolderView, type Place } from "@/components/office/mail/mail-folders";
 import { emptyView, MailList, type ListView } from "@/components/office/mail/mail-list";
 import { MailThread } from "@/components/office/mail/mail-thread";
+import { PhoneMailList } from "@/components/office/mail/phone-mail-list";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { contextExit } from "@/lib/navigation";
 import { OfficeApiError, replySubject, senderAddress, type Draft, type MailApi, type Marker, type OfficeConnection, type ThreadSummary } from "@/lib/office/mail";
 
@@ -31,6 +34,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const exit = contextExit(tenantId, "mail");
   const { hosted, slot } = useContextualSidebar(exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
   const { listOpen, toggleList, listToggle, reopen } = useCollapsibleList();
+  const mobile = useIsMobile();
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const threadRef = params.get("thread"), folderParam = params.get("folder"), drafts = params.get("view") === "drafts";
   const draftsAvailable = connection.capabilities.drafts === "available" && connection.capabilities.createDraft === "available";
@@ -144,6 +148,29 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const selectedId = composer?.draftRef ?? threadRef;
   const filterPane = <MailFolders view={folders} place={place} onPlace={choosePlace} onRetry={() => { setFolders({ status: "loading", items: [] }); void loadFolders(); }} connection={connection} draftsAvailable={draftsAvailable} disconnect={disconnect} />;
   const placeKey = place.kind === "drafts" ? "drafts" : `folder:${place.ref ?? ""}`;
+  const refresh = () => { void loadFirst(); void loadFolders(); };
+  const discardDialog = <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive" title={t("compose.discardTitle")} description={t("compose.discardBody")}
+    confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; action?.(); }} />;
+  const composerPane = composer && <MailComposer key={composer.key} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; }} phone={mobile} />;
+  const threadPane = threadRef && <MailThread key={threadRef} tenantId={tenantId} api={api} connectionId={connection.id} threadRef={threadRef} canReply={canReply} onBack={() => go({ thread: null })} onMarker={onMarker} onReconnect={onReconnect}
+    onReply={(thread, message) => openComposer({ reply: true, to: [senderAddress(message.from)], subject: replySubject(thread.subject), body: "" })} phone={mobile} />;
+
+  // Phones (below 1024px, Harvest Mobile M5): the prototype's list with the folders in a bottom sheet, then the open message or draft full screen over the page.
+  if (mobile) return <div data-testid="mail">
+    <div hidden={!!threadRef || !!composer}>
+      <PhoneMailList key={placeKey} mode={mode} threads={threads} drafts={draftList} search={search} folderName={folderName} onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread}
+        onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} />
+    </div>
+    <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
+      <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]">
+        <SheetHeader className="flex-row items-center justify-between gap-2"><SheetTitle className="text-[17px]">{t("folders")}</SheetTitle><SheetDescription className="sr-only">{t("foldersDescription")}</SheetDescription>
+          <Button type="button" variant="ghost" size="responsive" className="me-8" onClick={() => { refresh(); setPaneOpen(false); }} data-testid="refresh"><RotateCw aria-hidden="true" />{t("refresh")}</Button></SheetHeader>
+        {filterPane}
+      </SheetContent>
+    </Sheet>
+    {(composerPane || threadPane) && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">{composerPane || threadPane}</section>}
+    {discardDialog}
+  </div>;
 
   return <>
     <InboxFrame testId="mail" hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("folders"), filtersDescription: t("foldersDescription"), thread: t("thread.label") }}
@@ -151,15 +178,9 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
       reopenBar={<Button ref={reopen} type="button" variant="outline" size="responsive" aria-expanded={false} aria-controls="inbox-list-pane" onClick={() => toggleList(true)} data-testid="list-expand"><PanelLeftOpen aria-hidden="true" />{t("list.expand")}</Button>}
       list={<MailList key={placeKey} mode={mode} threads={threads} drafts={draftList} search={search} selected={selectedId}
         onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread} onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }}
-        onRefresh={() => { void loadFirst(); void loadFolders(); }} onCompose={() => openComposer({})} onFolderPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)}
+        onRefresh={refresh} onCompose={() => openComposer({})} onFolderPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)}
         onCollapse={() => toggleList(false)} collapseRef={listToggle} hosted={hosted} folderName={folderName} />}
-      thread={composer
-        ? <MailComposer key={composer.key} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; }} />
-        : threadRef
-          ? <MailThread key={threadRef} tenantId={tenantId} api={api} connectionId={connection.id} threadRef={threadRef} canReply={canReply} onBack={() => go({ thread: null })} onMarker={onMarker} onReconnect={onReconnect}
-            onReply={(thread, message) => openComposer({ reply: true, to: [senderAddress(message.from)], subject: replySubject(thread.subject), body: "" })} />
-          : <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
-    <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive" title={t("compose.discardTitle")} description={t("compose.discardBody")}
-      confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; action?.(); }} />
+      thread={composerPane || threadPane || <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
+    {discardDialog}
   </>;
 }
