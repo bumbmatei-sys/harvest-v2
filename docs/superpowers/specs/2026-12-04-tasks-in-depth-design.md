@@ -20,7 +20,7 @@ Phone decisions, same day:
 - The Tasks phone toolbar is **one row**: the Today / Upcoming / All / Completed chips, a filter button and a + button, with search under it.
 - The floating + next to the bottom page pills shows **only on section dashboards**. Tasks has its own +.
 
-## 2. What exists today (main at `49bbc4b`)
+## 2. What exists today (main at `dcc11d1`)
 
 | Area | Today | File |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Phone decisions, same day:
 | Roles and teams | Ministry roles: owner, admin, member, viewer, collaborator (+ per-area grants), guest. Volunteer roles (`volunteer_roles`, with `volunteers.user_id` for people who have an account). Campaign departments (leader/member) and the campaign follow-up team. Community membership roles. No general "team" table. | `src/db/schema.ts` |
 | Prototype | `harvest-mobile` `src/harvest/office.js` at `b0e3015`: tasks with project, repeat, subtasks, notes, assignee; Today / Upcoming / All / Completed filter; project sheet; full-screen task editor with Save pill, subtasks checklist with add row, Delete. | read-only reference |
 
-Open PRs that touch the same files and must land first or be rebased on: **#422** (M5a Office Mail and Calendar on phones: `task-dialog.tsx`, `task-toolbar.tsx`, `calendar-workspace.tsx`, `week-view.tsx`), **#418** (phone menu default layout). Migration `0192` is used by open PR #420, so this work's migrations are candidates from **`0193`** onwards (candidates, not reservations; reconcile with the journal and open PRs before each PR).
+Open PRs that touch the same files and must land first or be rebased on: **#422** (M5a Office Mail and Calendar on phones: `task-dialog.tsx`, `task-toolbar.tsx`, `calendar-workspace.tsx`, `week-view.tsx`), **#418** (phone menu default layout). Migration `0192_discover_price_ron` (merged with #420) is the last journal entry on main, so this work's migrations are candidates from **`0193`** onwards (candidates, not reservations; reconcile with the journal and open PRs before each PR).
 
 ## 3. Reuse decisions
 
@@ -68,7 +68,7 @@ At most 100 active projects per ministry. No members list on a project: every me
 | `project_id` | uuid, nullable, FK `(tenant_id, project_id)` → `task_projects`. A task in an archived project keeps the link; the project is shown as archived. |
 | `board_position` | integer ≥ 0, default 0. Order inside a column of a **project** board. Index `(tenant_id, project_id, status, board_position)`. |
 | `repeat` | text `none` / `daily` / `weekly` / `monthly`, default `none`. Check: `repeat = 'none' or due_at is not null`. |
-| `series_id` | uuid, nullable. The first task of a repeating series; set on every occurrence. Partial unique index `(tenant_id, series_id) where status <> 'done' and archived_at is null`: one open occurrence per series. |
+| `series_id` | uuid, nullable. Set when repeat is turned on: the first task's `series_id` is its own `id`, and every later occurrence copies it. Partial unique index `(tenant_id, series_id) where status <> 'done' and archived_at is null`: one open occurrence per series. |
 | `assignee_role` | text, nullable: `admins` (owners and admins) or `members` (owners, admins and members). |
 | `assignee_volunteer_role_id` | uuid, nullable, FK `(tenant_id, assignee_volunteer_role_id)` → `volunteer_roles`. |
 | `assignee_user_id` | **Kept, no longer written** after T1b. Its values are copied into `crm_task_assignees` by the migration; every reader moves to the join table in the same PR (`crm-tasks.ts`, `crm-reports.ts`, `dashboard-data.ts`, `home-overview.ts`, `ai/crm-tools.ts`, `ai/page-context.ts`). A later cleanup migration drops it, so a rollback of T1b stays safe. |
@@ -221,14 +221,14 @@ Every screen: light and dark, 44px tap targets below 1024px, keyboard paths for 
 - Drag to reschedule in the Office Calendar.
 - Offline or on-device task drafts.
 
-## 14. Open decisions for the founder
+## 14. Founder decisions on the open questions (4 Dec 2026, decision form)
 
-1. Unify campaign board tasks with Office tasks later (one table, a project per campaign department), or keep them separate (recommended now).
-2. Keep Tasks in the **crm** access area (recommended for now; no grant changes) or move it to **office**.
-3. Reverse "Tasks" panels on events, campaigns, communities and courses (T3b).
-4. Seeded project suggestions (Ministry, Outreach, Admin) in the empty state: yes or no.
-5. Creator auto-watch by default: yes (proposed) or no.
-6. Office Calendar without a connected calendar shows Harvest sources (proposed) or keeps today's connect-only page.
+1. Campaign board tasks stay **separate** from Office tasks; unifying them is a later decision.
+2. Tasks **move to the office access area** (the founder did not keep the crm option). T1a must include the grant change and tests showing that existing crm task access is mapped without anyone losing or gaining access unexpectedly; senior review covers it.
+3. Reverse "Tasks" panels on events, campaigns, communities and courses: **yes** (T3b is in scope).
+4. Seeded project suggestions (Ministry, Outreach, Admin) in the empty state: **yes**.
+5. Creator auto-watch by default: **yes**.
+6. Office Calendar without a connected calendar shows Harvest sources, including due tasks: **yes**.
 
 ## 15. PR split
 

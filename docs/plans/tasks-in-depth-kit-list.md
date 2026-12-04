@@ -49,7 +49,7 @@ The Office Calendar's Tasks source (T3) uses the existing source chips and switc
 | `todo-app6` (premium) | https://shadcnuikit.com/blocks/application-ui/todo-app#todo-app-6 | Approved 16 Nov | Desktop right-side task sheet with the To do / In progress / Done tracker on top | `todo-app2` (create and review drawers), `kanban-board5` (task dialog) | `Sheet`, `StatusTracker`, `StickySaveBar` |
 | `form-layout18` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/form-layouts#form-layouts-18 | **New** | Field layout of the editor: title, due date with optional time, people chips, description, select rows (layout reference; its form library is not used) | `form-layout19` (approved 1 Dec), `form-layout8` (approved) | `Field`, `Input`, `Textarea`, `NativeSelect`, `PhoneBackButton` and the full-screen pattern of the phone event form |
 | `list-block26` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/list#list-26 | Approved 27 Nov | Subtasks: checklist with an add field, drag handles to reorder, remove, completed items | `list-block27` (collapsible subtasks with done count and progress), `kanban-board6` (checklist groups) | `Checkbox`, `@dnd-kit/sortable` (already approved) |
-| `date-picker-example1` (free) | https://shadcnuikit.com/examples/date-picker/use-cases | Approved 3 Dec | Due date picker with Today, Tomorrow, Next week presets | `date-picker1` | `Calendar`, `Popover` |
+| `date-picker-example1` (tier to reconcile: provenance says premium, catalog map says free) | https://shadcnuikit.com/examples/date-picker/use-cases | Approved 3 Dec | Due date picker with Today, Tomorrow, Next week presets | `date-picker1` | `Calendar`, `Popover` |
 | `dashboard-modal3` (premium) | https://shadcnuikit.com/blocks/dashboard-ui/modal-dialogs#modal-dialogs-3 | **New** | Assignees and watchers picker: searchable member list with check marks and the chosen people as an avatar group (full screen on phones) | `combobox3` (free, multi-select with badges), `dashboard-modal17` (member list with roles) | `Command`, `Popover`, `UserAvatar` |
 
 Repeat (None, Daily, Weekly, Monthly) has no kit item: it uses the existing `NativeSelect` (alternative: `select2`, free).
@@ -70,4 +70,4 @@ Repeat (None, Daily, Weekly, Monthly) has no kit item: it uses the existing `Nat
 
 ## Approval
 
-Not yet approved. Record the founder's decision and date here and in `kitApprovals` (`src/lib/ui-provenance.ts`) in the first PR that uses an item; each copied file gets a `kitProvenance` row and the provenance header.
+**Approved by the founder on 4 Dec 2026** (decision form): all 5 new items (`avatar20`, `combobox4`, `dashboard-modal3`, `dashboard-modal18`, `form-layout18`). Subtasks keep the approved `list-block26`; `list-block27` was not chosen. Record the approval in `kitApprovals` (`src/lib/ui-provenance.ts`) in the first PR that uses an item; each copied file gets a `kitProvenance` row and the provenance header.
