@@ -75,3 +75,19 @@ export function filterSlash(query: string, labelOf: (item: SlashItem) => string,
   if (!needle) return offered.slice();
   return offered.filter((item) => item.section !== "suggestions" && (labelOf(item).toLowerCase().includes(needle) || item.keywords.includes(needle)));
 }
+
+/**
+ * The phone insert menu (the + of the keyboard toolbar, and "/" on a phone): the same items as the slash menu, grouped as in the founder's reference.
+ * Text, lists and rich blocks name slash items above (one source of truth); attachments and media are actions of the editor that hosts the surface
+ * (`InsertMediaKind`), offered disabled when the host has none.
+ */
+export type InsertMediaKind = "file" | "camera" | "picture" | "video";
+export type PhoneInsertEntry = { slash: string } | { media: InsertMediaKind };
+export const phoneInsertGroups: readonly { id: "attachments" | "text" | "lists" | "rich" | "media"; entries: readonly PhoneInsertEntry[] }[] = [
+  { id: "attachments", entries: [{ media: "file" }, { media: "camera" }] },
+  { id: "text", entries: [{ slash: "h1" }, { slash: "h2" }, { slash: "h3" }, { slash: "h4" }] },
+  { id: "lists", entries: [{ slash: "bulleted" }, { slash: "numbered" }, { slash: "checklist" }] },
+  { id: "rich", entries: [{ slash: "codeBlock" }, { slash: "quote" }] },
+  { id: "media", entries: [{ media: "picture" }, { media: "video" }, { media: "file" }] },
+];
+export const slashItem = (id: string) => slashItems.find((item) => item.id === id);

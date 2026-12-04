@@ -50,7 +50,8 @@ const SlashList = forwardRef<ListHandle, ListProps>(function SlashList({ items, 
 });
 
 const key = new PluginKey("docsSlash");
-export type SlashOptions = { actions: PageActions; labelOf: (item: SlashItem) => string; exclude?: readonly string[] };
+/** `phone` and `openPhone`: on a phone, "/" opens the editor's insert drawer (the same grouped items) with the range to replace, instead of this popup. */
+export type SlashOptions = { actions: PageActions; labelOf: (item: SlashItem) => string; exclude?: readonly string[]; phone?: () => boolean; openPhone?: (range: Range) => void };
 /** "/" opens the block menu. Not offered inside a code block. */
 export const SlashCommand = Extension.create<SlashOptions>({
   name: "docsSlash",
@@ -76,15 +77,17 @@ export const SlashCommand = Extension.create<SlashOptions>({
           if (!props) { dom.removeAttribute("aria-controls"); return; }
           dom.setAttribute("aria-controls", listId);
         };
+        let phone = false;
         return {
           onStart: (props) => {
+            if (options.phone?.() && options.openPhone) { phone = true; options.openPhone(props.range); return; }
             host = document.createElement("div"); host.style.cssText = "position:fixed;z-index:60"; host.setAttribute("data-slash-host", ""); document.body.appendChild(host);
             renderer = new ReactRenderer(SlashList, { props: { ...props, listId }, editor: props.editor });
             host.appendChild(renderer.element); aria(props); requestAnimationFrame(() => place(props));
           },
-          onUpdate: (props) => { renderer?.updateProps({ ...props, listId }); requestAnimationFrame(() => place(props)); },
-          onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
-          onExit: () => { renderer?.destroy(); host?.remove(); renderer = null; host = null; aria(null); },
+          onUpdate: (props) => { if (phone) return; renderer?.updateProps({ ...props, listId }); requestAnimationFrame(() => place(props)); },
+          onKeyDown: (props) => phone ? false : renderer?.ref?.onKeyDown(props) ?? false,
+          onExit: () => { phone = false; renderer?.destroy(); host?.remove(); renderer = null; host = null; aria(null); },
         };
       },
     })];

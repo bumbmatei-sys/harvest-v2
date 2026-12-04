@@ -1,0 +1,192 @@
+import { mkdir } from "node:fs/promises";
+import { expect as baseExpect, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+const expect = baseExpect.configure({ timeout: 20000 });
+// Phone Docs and blog editor (founder's layout, 4 Dec 2026): below 1024px the doc page has a top bar (back, title, pages, comments, share, menu),
+// drawers for pages, sharing and the menu, a full-screen comments sheet and a formatting row above the keyboard; the desktop keeps its layout and
+// gains the Share / Export menu item. Screenshots go to DOC_EDITOR_SHOTS when it is set (outside the repository).
+test.use({ actionTimeout: 20000, reducedMotion: "reduce" });
+const shots = process.env.DOC_EDITOR_SHOTS;
+const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
+
+async function workspace(page: Page) {
+  await signIn(page);
+  return (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+}
+/** axe (WCAG 2.0 to 2.2 A and AA) and no sideways scroll, then the screenshot for the founder when asked for. */
+async function check(page: Page, name: string, scheme: "light" | "dark") {
+  await settleForAxe(page);
+  const found = (await new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+  expect(found.map((v) => `${name}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (shots) await page.screenshot({ path: `${shots}/${name}-${scheme}.png` });
+}
+/** Every visible button in `scope` has a 44px tap target. */
+async function targets(page: Page, scope: string) {
+  const small = await page.locator(scope).first().evaluate((root) => [...root.querySelectorAll("button:not([role=switch]), a[href], [role=tab]")].filter((n) => (n as HTMLElement).offsetParent !== null)
+    .map((n) => { const r = n.getBoundingClientRect(); return { name: n.getAttribute("aria-label") ?? n.textContent?.trim() ?? "", size: Math.min(r.width, r.height) }; }).filter((b) => b.size < 44 - 0.5));
+  expect(small).toEqual([]);
+}
+
+test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard toolbar and insert drawer; desktop Share / Export", async ({ page }) => {
+  test.setTimeout(600000);
+  if (shots) await mkdir(shots, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await workspace(page);
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await post(page, api, { title: "Sunday service" })).json() as { id: string };
+  const first = (await (await page.request.get(`${api}/${doc.id}`)).json()).pages[0].id as string;
+  const intro = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Welcome" }] }, { type: "paragraph", content: [{ type: "text", text: "Order of service for this Sunday." }] }] };
+  expect((await page.request.patch(`${api}/${doc.id}/pages/${first}`, { headers: { origin }, data: { version: 1, title: "Order of service", content: intro } })).ok()).toBe(true);
+  await post(page, `${api}/${doc.id}/pages`, { title: "Announcements", parentId: first });
+  await post(page, `${api}/${doc.id}/pages`, { title: "Prayer list" });
+
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(`/workspaces/${tenant}/docs/${doc.id}?page=${first}`);
+    const bar = page.locator("[data-docs-phone-bar]");
+    await expect(bar).toBeVisible();
+    // Top bar: the shell's back button and title pill, then pages (with the count), comments, share and the menu. No breadcrumb, no fixed toolbar.
+    await expect(page.locator("[data-phone-back]")).toBeVisible();
+    await expect(page.locator("[data-phone-title]")).toContainText("Order of service");
+    await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
+    await expect(page.locator("[data-docs-subpages]")).toContainText("Announcements");
+    await targets(page, "[data-docs-phone-bar]");
+    await check(page, "01-doc-top-bar", scheme);
+
+    // Pages drawer: the doc's name, search and the tree; it grows to full height.
+    await bar.getByRole("button", { name: "3 pages" }).click();
+    const pages = page.locator("[data-docs-pages-drawer]");
+    await expect(pages.getByRole("button", { name: "Prayer list", exact: true })).toBeVisible();
+    await check(page, "02-pages-drawer", scheme);
+    await pages.getByRole("searchbox", { name: "Search pages" }).fill("pray");
+    await expect(pages.getByRole("button", { name: "Order of service", exact: true })).toBeHidden();
+    await expect(pages.getByRole("button", { name: "Prayer list", exact: true })).toBeVisible();
+    await pages.getByRole("button", { name: "Expand to full height" }).click();
+    await check(page, "03-pages-drawer-full", scheme);
+    await page.keyboard.press("Escape");
+
+    // Comments: full screen, three tabs, an empty state, and Add a comment at the bottom.
+    await bar.getByRole("button", { name: "Comments" }).click();
+    const comments = page.getByRole("dialog", { name: "Comments" });
+    await expect(comments.getByRole("tab", { name: "Assigned to me" })).toBeVisible();
+    if (scheme === "light") {
+      await check(page, "04-comments-empty", scheme);
+      await comments.getByRole("button", { name: "Add a comment" }).click();
+      await comments.getByRole("textbox").fill("Can we add the youth choir?");
+      await comments.getByRole("button", { name: "Send comment" }).click();
+    }
+    await expect(comments.locator("[data-comment-threads]")).toContainText("Can we add the youth choir?");
+    await targets(page, "[data-docs-comments-sheet]");
+    await check(page, "05-comments", scheme);
+    await comments.getByRole("button", { name: "Back" }).click();
+
+    // Share: this page or the entire doc, then the share sheet with Permissions and Public.
+    await bar.getByRole("button", { name: "Share" }).click();
+    const chooser = page.getByRole("dialog", { name: "Share" });
+    await expect(chooser.getByRole("button", { name: "Share this page" })).toBeVisible();
+    await check(page, "06-share-chooser", scheme);
+    await chooser.getByRole("button", { name: "Share entire doc" }).click();
+    const sheet = page.locator("[data-docs-share-sheet]");
+    await expect(sheet.getByRole("combobox", { name: "Who can open this doc" })).toBeVisible();
+    await expect(sheet.getByText("Owner", { exact: true })).toBeVisible();
+    await check(page, "07-share-permissions", scheme);
+    await sheet.getByRole("tab", { name: "Public" }).click();
+    await expect(sheet.getByRole("heading", { name: "Publish on the web" })).toBeVisible();
+    // Public links are off on this deployment: the action stays visible, disabled, and marked Coming soon.
+    await expect(sheet.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+    await expect(sheet.getByText("Coming soon")).toBeVisible();
+    await check(page, "08-share-public", scheme);
+    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(sheet).toBeHidden();
+
+    // Menu: one Share / Export item first, opening its options as a second level.
+    await bar.getByRole("button", { name: "Doc settings" }).click();
+    const menu = page.locator("[data-docs-menu]");
+    await expect(menu.getByRole("tabpanel").getByRole("button").first()).toHaveText("Share / Export");
+    await check(page, "09-menu", scheme);
+    await menu.getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+    const options = menu.locator("[data-docs-submenu]");
+    for (const name of ["Share with other admins", "Share on the web", "Export as Word (.docx)", "PDF", "Markdown", "HTML"]) await expect(options.getByRole(name === "PDF" || name.startsWith("Export") || name === "Markdown" || name === "HTML" ? "link" : "button", { name, exact: true })).toBeVisible();
+    await expect(options.locator("[data-coming-soon]")).toHaveCount(2);
+    await targets(page, "[data-docs-menu]");
+    await check(page, "10-menu-share-export", scheme);
+    await page.keyboard.press("Escape");
+
+    // Keyboard toolbar: shows while the text is edited; + opens the grouped insert drawer, and / opens the same list.
+    await page.locator(".ProseMirror p").first().click();
+    const keys = page.locator("[data-docs-keyboard-bar]");
+    await expect(keys.getByRole("button", { name: "Undo" })).toBeVisible();
+    await targets(page, "[data-docs-keyboard-bar]");
+    await check(page, "11-keyboard-toolbar", scheme);
+    await keys.getByRole("button", { name: "Insert" }).click();
+    const insert = page.getByRole("dialog", { name: "Insert" });
+    for (const group of ["Attachments", "Text", "Lists", "Rich blocks", "Media"]) await expect(insert.getByText(group, { exact: true })).toBeVisible();
+    await check(page, "12-insert-drawer", scheme);
+    await page.keyboard.press("Escape");
+    if (scheme === "light") {
+      await page.locator(".ProseMirror p").first().click();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/");
+      await expect(page.getByRole("dialog", { name: "Insert" })).toBeVisible();
+      await page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: /Checklist/ }).click();
+      await expect(page.locator(".ProseMirror ul[data-type='taskList']")).toHaveCount(1);
+    }
+  }
+
+  // Schedule as blog copies the open page into a blog draft and opens its schedule step.
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}?page=${first}`);
+  await page.locator("[data-docs-phone-bar]").getByRole("button", { name: "Doc settings" }).click();
+  await page.locator("[data-docs-menu]").getByRole("tab", { name: "This page" }).click();
+  await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+  await page.locator("[data-docs-submenu]").getByRole("button", { name: "Schedule as blog" }).click();
+  await expect(page).toHaveURL(/\/blog\/[0-9a-f-]{36}\?step=publish/);
+  const postUrl = page.url().replace(/\?.*$/, "");
+
+  // Blog article editor on a phone: back and title in the shell, the actions in one menu, the same keyboard toolbar and insert drawer.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(postUrl);
+    await expect(page.locator("#blog-title")).toHaveValue("Order of service");
+    await expect(page.locator("[data-phone-back]")).toBeVisible();
+    await check(page, "13-blog-editor", scheme);
+    await page.locator("[data-blog-phone-menu]").click();
+    await expect(page.getByRole("menuitem", { name: "Schedule" })).toBeVisible();
+    await check(page, "14-blog-menu", scheme);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-blog-body] .ProseMirror").click();
+    await page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Insert" }).click();
+    await expect(page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: /Picture/ })).toBeVisible();
+    await check(page, "15-blog-insert", scheme);
+    await page.keyboard.press("Escape");
+  }
+
+  // Desktop: unchanged layout; the menu's first item is Share / Export with the same options in a fly-out.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(`/workspaces/${tenant}/docs/${doc.id}?page=${first}`);
+    await expect(page.locator("[data-docs-phone-bar]")).toBeHidden();
+    await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+    await page.getByRole("button", { name: "Doc settings" }).click();
+    await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+    await expect(page.locator("[data-docs-submenu]").getByRole("link", { name: "Export as Word (.docx)" })).toBeVisible();
+    await check(page, "16-desktop-share-export", scheme);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+  // Share with other admins opens the existing share dialog on the desktop.
+  await page.getByRole("button", { name: "Doc settings" }).click();
+  await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+  await page.locator("[data-docs-submenu]").getByRole("button", { name: "Share with other admins" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // The Word file downloads with the right type.
+  const word = await page.request.get(`${api}/${doc.id}/export?scope=doc&format=docx`);
+  expect(word.status()).toBe(200);
+  expect(word.headers()["content-type"]).toContain("wordprocessingml");
+});
