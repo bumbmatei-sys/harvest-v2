@@ -673,8 +673,29 @@ export const crmDealStageMoves = pgTable("crm_deal_stage_moves", {
 }, (t) => [foreignKey({ name: "crm_deal_stage_moves_deal_fk", columns: [t.tenantId, t.dealId], foreignColumns: [opportunities.tenantId, opportunities.id] }).onDelete("cascade"),
   index("crm_deal_stage_moves_period_idx").on(t.tenantId, t.movedAt), index("crm_deal_stage_moves_deal_idx").on(t.tenantId, t.dealId, t.movedAt)]);
 // CRM-05: tasks (ownership), notes and per-recipient in-app notifications.
-export const crmTaskStatuses = ["open", "done"] as const;
+// Stored `open` is To do; "open" in filters and counts means not done (open or in_progress).
+export const crmTaskStatuses = ["open", "in_progress", "done"] as const;
 export const crmTaskPriorities = ["none", "low", "medium", "high"] as const;
+export const crmTaskRepeats = ["none", "daily", "weekly", "monthly"] as const;
+/** Accent support token keys from the theme registry (no hex), so every palette colours projects. */
+export const taskProjectColors = ["accent-support-1", "accent-support-2", "accent-support-3"] as const;
+// Tasks T1a: projects group Office tasks. Archived, never deleted; no members list (everyone who reads tasks sees every project).
+export const taskProjects = pgTable("task_projects", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
+  name: text("name").notNull(), color: text("color").$type<typeof taskProjectColors[number]>().notNull().default("accent-support-1"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: text("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  version: integer("version").notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  uniqueIndex("task_projects_active_name_idx").on(t.tenantId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null`),
+  index("task_projects_order_idx").on(t.tenantId, t.position),
+  check("task_project_name", sql`length(btrim(${t.name})) between 1 and 80 and ${t.name} = btrim(${t.name})`),
+  check("task_project_color", sql`${t.color} in ('accent-support-1', 'accent-support-2', 'accent-support-3')`),
+  check("task_project_position", sql`${t.position} >= 0`),
+  check("task_project_version", sql`${t.version} >= 1`)]);
 export const crmTasks = pgTable("crm_tasks", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   title: text("title").notNull(), body: text("body").notNull().default(""),
@@ -689,10 +710,19 @@ export const crmTasks = pgTable("crm_tasks", {
   version: integer("version").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  projectId: uuid("project_id"),
+  boardPosition: integer("board_position").notNull().default(0),
+  repeat: text("repeat").$type<typeof crmTaskRepeats[number]>().notNull().default("none"),
+  seriesId: uuid("series_id"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   foreignKey({ columns: [t.tenantId, t.companyId], foreignColumns: [companies.tenantId, companies.id] }),
   foreignKey({ columns: [t.tenantId, t.opportunityId], foreignColumns: [opportunities.tenantId, opportunities.id] }),
+  foreignKey({ name: "crm_tasks_project_fk", columns: [t.tenantId, t.projectId], foreignColumns: [taskProjects.tenantId, taskProjects.id] }),
+  index("crm_tasks_board_idx").on(t.tenantId, t.projectId, t.status, t.boardPosition),
+  uniqueIndex("crm_tasks_series_open_idx").on(t.tenantId, t.seriesId).where(sql`${t.status} <> 'done' and ${t.archivedAt} is null`),
+  check("crm_task_board_position", sql`${t.boardPosition} >= 0`),
+  check("crm_task_repeat", sql`${t.repeat} in ('none', 'daily', 'weekly', 'monthly') and (${t.repeat} = 'none' or (${t.dueAt} is not null and ${t.seriesId} is not null))`),
   index("crm_tasks_assignee_idx").on(t.tenantId, t.assigneeUserId, t.status, t.dueAt),
   index("crm_tasks_due_idx").on(t.tenantId, t.status, t.dueAt),
   index("crm_tasks_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
@@ -700,10 +730,22 @@ export const crmTasks = pgTable("crm_tasks", {
   index("crm_tasks_opportunity_idx").on(t.tenantId, t.opportunityId).where(sql`${t.opportunityId} is not null`),
   check("crm_task_title", sql`length(btrim(${t.title})) between 1 and 200 and ${t.title} = btrim(${t.title})`),
   check("crm_task_body", sql`length(${t.body}) <= 5000`),
-  check("crm_task_status", sql`${t.status} in ('open', 'done')`),
+  check("crm_task_status", sql`${t.status} in ('open', 'in_progress', 'done')`),
   check("crm_task_priority", sql`${t.priority} in ('none', 'low', 'medium', 'high')`),
   check("crm_task_completed", sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
   check("crm_task_version", sql`${t.version} >= 1`)]);
+// A checklist inside a task, saved with the task (full list under the task's version). At most 50 per task (server).
+export const crmTaskSubtasks = pgTable("crm_task_subtasks", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), taskId: uuid("task_id").notNull(),
+  title: text("title").notNull(), done: boolean("done").notNull().default(false),
+  doneAt: timestamp("done_at", { withTimezone: true }), doneBy: text("done_by").references(() => users.id),
+  position: integer("position").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "crm_task_subtasks_task_fk", columns: [t.tenantId, t.taskId], foreignColumns: [crmTasks.tenantId, crmTasks.id] }).onDelete("cascade"),
+  index("crm_task_subtasks_task_idx").on(t.tenantId, t.taskId, t.position),
+  check("crm_task_subtask_title", sql`length(btrim(${t.title})) between 1 and 200 and ${t.title} = btrim(${t.title})`),
+  check("crm_task_subtask_done", sql`${t.done} = (${t.doneAt} is not null) and ${t.done} = (${t.doneBy} is not null)`),
+  check("crm_task_subtask_position", sql`${t.position} >= 0`)]);
 export const crmNotes = pgTable("crm_notes", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   body: text("body").notNull(),
@@ -4318,7 +4360,7 @@ export const workspaceMemberAccess = pgTable("workspace_member_access", {
   grantedBy: text("granted_by").notNull().references(() => users.id), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.area] }),
   foreignKey({ name: "workspace_member_access_member_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
-  check("workspace_member_access_area", sql`${t.area} in ('crm','giving','campaigns','communities','catalog','social','newsletter','website','office','connect','settings','volunteers')`),
+  check("workspace_member_access_area", sql`${t.area} in ('crm','giving','campaigns','communities','catalog','social','newsletter','website','office','connect','settings','volunteers','tasks')`),
   check("workspace_member_access_level", sql`${t.level} in ('view','manage')`)]);
 // An invitation carries the intended role and area set; nothing is added until the invited account accepts. Only the hash of the token is stored.
 export const workspaceInvitationRoles = ["admin", "member", "viewer", "collaborator", "guest"] as const;

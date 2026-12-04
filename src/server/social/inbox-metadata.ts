@@ -243,8 +243,9 @@ export function saveInboxHours(db: Database, user: string, workspace: string, co
 
 export function createInboxFollowUp(db: Database, user: string, workspace: string, id: string, body: unknown, deps = defaultSocialDeps()) {
   const input = z.object({ version: versionInput, task: taskInput.omit({ contactId: true, companyId: true, opportunityId: true }) }).strict().parse(body);
-  return withInbox(db, user, workspace, deps, async (tx, tenant, role) => {
-    requirePermission(role, "tasks:write");
+  return withInbox(db, user, workspace, deps, async (tx, tenant, _role, access) => {
+    // The role token, not the inbox's effective role: a collaborator with Social at manage writes tasks only with the Tasks grant.
+    requirePermission(access, "tasks:write");
     const item = await checkVersion(tx, tenant, id, input.version);
     // The task is authored explicitly. No participant identity or live message content enters CRM.
     const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId });

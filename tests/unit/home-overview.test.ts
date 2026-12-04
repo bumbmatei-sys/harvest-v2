@@ -22,9 +22,12 @@ describe("ministry Home overview blocks (Harvest Mobile M3)", () => {
   it("gives a member contacts and tasks but not the giving ledger", () => {
     expect(blocks("member")).toMatchObject({ contacts: true, crmTasks: true, giving: false });
   });
-  it("follows a collaborator's area grants: CRM view reads contacts and tasks, nothing else", () => {
-    const crm = blocks(roleToken("collaborator", { crm: "view" }));
+  it("follows a collaborator's area grants: CRM view reads contacts, the Tasks grant reads tasks, nothing else", () => {
+    // 0193 copied every CRM grant to the Tasks sub-grant under Office, so a former CRM viewer holds both.
+    const crm = blocks(roleToken("collaborator", { crm: "view", tasks: "view" }));
     expect(crm).toMatchObject({ contacts: true, crmTasks: true, notifications: true, communities: false, campaignTasks: false, giving: false });
+    expect(blocks(roleToken("collaborator", { crm: "view" }))).toMatchObject({ contacts: true, crmTasks: false, notifications: false });
+    expect(blocks(roleToken("collaborator", { office: "manage" }))).toMatchObject({ contacts: false, crmTasks: false });
     const campaigns = blocks(roleToken("collaborator", { campaigns: "view" }));
     expect(campaigns).toMatchObject({ contacts: false, crmTasks: false, notifications: false, campaignTasks: true });
   });

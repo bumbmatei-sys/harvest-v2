@@ -129,7 +129,7 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     if (newsletterEnabled() && may("newsletter:analytics")) home.newsletter = await newsletterChart(tx, tenant, now);
     if (may("tasks:read")) {
       const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
-        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), eq(crmTasks.status, "open"), isNull(crmTasks.archivedAt)))
+        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt)))
         .orderBy(asc(crmTasks.dueAt), desc(crmTasks.createdAt), asc(crmTasks.id));
       home.tasks = assigned.map(row => ({ ...row, due: row.due?.toISOString() ?? null, source: "crm" }));
     }

@@ -26,7 +26,7 @@ beforeAll(async () => {
   await putMember(f.db, owner, tenant, `${staff}@example.invalid`, "member");
   await changeMemberAccess(f.db, owner, tenant, { userId: staff, role: "collaborator", grants: { campaigns: "view" } });
   await putMember(f.db, owner, tenant, `${crmViewer}@example.invalid`, "member");
-  await changeMemberAccess(f.db, owner, tenant, { userId: crmViewer, role: "collaborator", grants: { crm: "view" } });
+  await changeMemberAccess(f.db, owner, tenant, { userId: crmViewer, role: "collaborator", grants: { crm: "view", tasks: "view" } });
   campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic campaign", type: "conference" }, "dashboard-campaign")).id;
   otherCampaign = (await createCampaign(f.db, other, otherTenant, { name: "Other synthetic campaign", type: "conference" }, "other-dashboard-campaign")).id;
   await f.admin.query(`insert into contacts(tenant_id,name,created_at)

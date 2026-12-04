@@ -34,7 +34,7 @@ beforeAll(async () => {
   await putMember(f.db, owner, tenant, `${viewer}@example.invalid`, "viewer");
   await putMember(f.db, owner, tenant, `${crmGuest}@example.invalid`, "member");
   await putMember(f.db, owner, tenant, `${leaver}@example.invalid`, "member");
-  await changeMemberAccess(f.db, owner, tenant, { userId: crmGuest, role: "collaborator", grants: { crm: "view" } });
+  await changeMemberAccess(f.db, owner, tenant, { userId: crmGuest, role: "collaborator", grants: { crm: "view", tasks: "view" } });
   community = await withTenant(f.db, owner, tenant, "communities:manage", async (tx) => {
     const [row] = await tx.insert(communities).values({ tenantId: tenant, slug: `act-${randomUUID().slice(0, 8)}`, name: "Harvest Community", createdBy: owner }).returning();
     // The owner's own membership (created with the community) is not "a new member"; Maria's is.

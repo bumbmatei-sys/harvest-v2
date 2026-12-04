@@ -5,8 +5,15 @@
 import type { Permission } from "./permissions";
 
 /** The founder's list (25 Nov). Code says "area" because `feature` already means an activation flag in the navigation registry. */
-export const accessAreas = ["crm", "giving", "campaigns", "communities", "catalog", "social", "newsletter", "website", "office", "connect", "settings", "volunteers"] as const;
+// `tasks` is last so existing role tokens keep their text. It is the Office area's Tasks sub-grant (see `accessAreaParent`).
+export const accessAreas = ["crm", "giving", "campaigns", "communities", "catalog", "social", "newsletter", "website", "office", "connect", "settings", "volunteers", "tasks"] as const;
 export type AccessArea = typeof accessAreas[number];
+/**
+ * Sub-grants and the area they belong to (founder decision, 4 Dec: Tasks moved to Office). An Office grant also covers mail, calendar,
+ * files and docs, so it cannot express "tasks only": Tasks is its own grant shown under Office, and an Office grant alone gives no tasks
+ * (nobody gained task access when Tasks moved; migration 0193 copied each CRM grant to the Tasks sub-grant at the same level).
+ */
+export const accessAreaParent: Partial<Record<AccessArea, AccessArea>> = { tasks: "office" };
 export const accessLevels = ["view", "manage"] as const;
 export type AccessLevel = typeof accessLevels[number];
 export type AccessGrants = Partial<Record<AccessArea, AccessLevel>>;
@@ -20,7 +27,7 @@ export const permissionArea = {
   "contacts:erase": "owner_admin", "contacts:attest_consent": "owner_admin", "crm:export_sensitive": "owner_admin", "webhooks:manage": "owner_admin",
   "contacts:merge": "owner_admin", "contacts:consent_evidence": "owner_admin", "contacts:sources_read": "owner_admin", "connect:privacy": "owner_admin", "social:approvals_settings": "owner_admin",
   "contacts:read": "crm", "contacts:write": "crm", "companies:read": "crm", "companies:write": "crm", "opportunities:read": "crm", "opportunities:write": "crm",
-  "tasks:read": "crm", "tasks:write": "crm", "notes:read": "crm", "notes:write": "crm", "crm:fields_write": "crm", "crm:pipelines_write": "crm",
+  "notes:read": "crm", "notes:write": "crm", "crm:fields_write": "crm", "crm:pipelines_write": "crm",
   "crm:import": "crm", "crm:export": "crm", "crm:forms_manage": "crm", "crm:reports": "crm", "crm:reports_export": "crm",
   "crm:read_diagnostics": "crm", "contacts:record_withdrawal": "crm", "jobs:read": "crm", "jobs:operate": "crm",
   "campaigns:read": "campaigns", "campaigns:write": "campaigns", "campaigns:activate": "campaigns",
@@ -32,6 +39,8 @@ export const permissionArea = {
   "newsletter:read": "newsletter", "newsletter:manage": "newsletter", "newsletter:campaigns": "newsletter", "newsletter:delivery": "newsletter", "newsletter:analytics": "owner_admin",
   "bio:manage": "website", "blog:manage": "website",
   "giving:manage": "giving",
+  // Office › Tasks sub-grant: `view` reads tasks and projects, `manage` also writes them.
+  "tasks:read": "tasks", "tasks:write": "tasks",
   "office:connect": "office", "office:mail": "office", "office:calendar": "office", "office:files": "office", "docs:read": "office", "docs:write": "office", "docs:manage": "office",
   "connect:publish": "connect", "followup:manage": "connect", "followup:work": "connect",
   "settings:write": "settings",

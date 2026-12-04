@@ -1,9 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { message } from "../i18n/messages";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTasks, opportunities, users, workspaceMembers } from "../db/schema";
+import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
-import { RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, noteInput, notePatch, taskInput, taskPatch, zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskInput, type TaskPatch, type TaskQuery } from "../lib/crm-tasks";
+import {
+  BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
+  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus,
+} from "../lib/crm-tasks";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
 import { AccessError, can } from "./permissions";
@@ -12,20 +16,26 @@ import { withTenant } from "./tenancy";
 const missingTask = () => new AccessError(404, message("Errors.thisTaskIsNotAvailable"));
 const missingNote = () => new AccessError(404, message("Errors.thisNoteIsNotAvailable"));
 const missingRelated = () => new AccessError(404, message("Errors.theRelatedRecordIsNotAvailable"));
+const missingProject = () => new AccessError(404, message("Errors.thisProjectIsNotAvailable"));
+const archivedProject = () => new AccessError(409, message("Errors.restoreTheProjectToAddTasks"), { reason: "project_archived" });
 const notMember = () => new AccessError(400, message("Errors.theAssigneeMustBeAWorkspaceMember"));
+const invalidTask = () => new AccessError(400, message("Errors.checkTheTaskDetails"));
 // Tasks and notes cannot be added to (or relinked onto) an archived deal; restore it first.
 const archivedDeal = () => new AccessError(409, message("Errors.restoreTheDealToAddTasksOrNotes"), { reason: "parent_archived" });
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
+const seriesOpen = () => new AccessError(409, message("Errors.theNextOccurrenceIsOpen"), { reason: "series_open" });
 function pgMessage(error: unknown): string {
   if (!error || typeof error !== "object") return "";
   const own = "message" in error && typeof error.message === "string" ? error.message : "";
-  return "cause" in error ? `${own} ${pgMessage(error.cause)}` : own;
+  const constraint = "constraint" in error && typeof error.constraint === "string" ? ` ${error.constraint}` : "";
+  return "cause" in error ? `${own}${constraint} ${pgMessage(error.cause)}` : `${own}${constraint}`;
 }
 function guarded(error: unknown): never {
   const text = pgMessage(error);
   if (text.includes("assignee is not a member")) throw notMember();
   if (text.includes("contact is unavailable")) throw missingRelated();
   if (text.includes("deal is archived")) throw archivedDeal();
+  if (text.includes("crm_tasks_series_open_idx")) throw seriesOpen();
   throw error;
 }
 
@@ -58,10 +68,32 @@ export async function readTaskRelations(tx: Transaction, tenantId: string, relat
   }
   return targets;
 }
+/**
+ * Linking a task to a CRM record needs CRM read on that kind of record (tasks now sit under Office): a person or organization or deal the
+ * writer cannot read is refused as unavailable, before any CRM row is read.
+ */
+function requireLinkRead(access: string, relations: Partial<Relations>) {
+  if ((relations.contactId && !can(access, "contacts:read")) || (relations.companyId && !can(access, "companies:read"))
+    || (relations.opportunityId && !can(access, "opportunities:read"))) throw missingRelated();
+}
 async function checkMember(tx: Transaction, tenantId: string, userId: string | null | undefined) {
   if (!userId) return;
   const [row] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, userId)));
   if (!row) throw notMember();
+}
+/** A task can join an active project only; the share lock keeps the project from being archived until this transaction ends. */
+async function checkProject(tx: Transaction, tenantId: string, projectId: string | null | undefined) {
+  if (!projectId) return;
+  const [row] = await tx.select({ archivedAt: taskProjects.archivedAt }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, projectId))).for("share");
+  if (!row) throw missingProject();
+  if (row.archivedAt) throw archivedProject();
+}
+/** The next free board position at the end of a project's column (0 for a task without a project). */
+async function endOfColumn(tx: Transaction, tenantId: string, projectId: string | null, status: TaskStatus, except?: string) {
+  if (!projectId) return 0;
+  const [{ last }] = await tx.select({ last: sql<number | null>`max(${crmTasks.boardPosition})` }).from(crmTasks)
+    .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), except ? ne(crmTasks.id, except) : undefined));
+  return last === null ? 0 : Number(last) + 1;
 }
 async function audit(tx: Transaction, tenantId: string, actorId: string, action: string, targetId: string, metadata: Record<string, string> = {}) {
   await tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
@@ -73,90 +105,227 @@ async function notifyAssignee(tx: Transaction, tenantId: string, actorId: string
 }
 
 type TaskRow = typeof crmTasks.$inferSelect;
+type SubtaskCounts = { total: number; done: number };
 /**
  * Outbox payloads carry ids and small enums only. Task bodies may hold sensitive
- * ministry text, so they are reported as redacted with their length.
+ * ministry text, so they are reported as redacted with their length; subtasks as counts.
  */
-function taskPayload(task: TaskRow, actorId: string) {
+function taskPayload(task: TaskRow, actorId: string, subtasks?: SubtaskCounts) {
   return {
     taskId: task.id, tenantId: task.tenantId, actorId, version: task.version, status: task.status, priority: task.priority,
     dueAt: task.dueAt ? task.dueAt.toISOString() : null, assigneeId: task.assigneeUserId,
     contactId: task.contactId, companyId: task.companyId, opportunityId: task.opportunityId,
     body: { redacted: true as const, length: task.body.length },
+    projectId: task.projectId, repeat: task.repeat, seriesId: task.seriesId, ...(subtasks ? { subtasks } : {}),
   };
 }
 
 export function createTask(db: Database, userId: string, workspace: string, data: TaskInput) {
   const parsed = taskInput.safeParse(data);
-  if (!parsed.success) throw new AccessError(400, message("Errors.checkTheTaskDetails"));
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId) =>
-    createTaskInTenant(tx, userId, tenantId, parsed.data));
+  if (!parsed.success) throw invalidTask();
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
+    createTaskInTenant(tx, userId, tenantId, parsed.data, access));
 }
 
-/** Called with an authorized tenant transaction and tasks:write permission. */
-export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>) {
+/** Called with an authorized tenant transaction and tasks:write permission. `access` is the caller's role token (CRM read decides links). */
+export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>, access?: string) {
   const relations = { contactId: input.contactId ?? null, companyId: input.companyId ?? null, opportunityId: input.opportunityId ?? null };
+  const repeat = input.repeat ?? "none", status = input.status ?? "open", projectId = input.projectId ?? null;
+  if (repeat !== "none" && !input.dueAt) throw invalidTask();
+  if (access) requireLinkRead(access, relations);
   await readTaskRelations(tx, tenantId, relations);
   await checkMember(tx, tenantId, input.assigneeUserId);
+  await checkProject(tx, tenantId, projectId);
+  const id = randomUUID();
   const [task] = await tx.insert(crmTasks).values({
-    tenantId, title: input.title, body: input.body, priority: input.priority, dueAt: input.dueAt ?? null,
+    id, tenantId, title: input.title, body: input.body, priority: input.priority, dueAt: input.dueAt ?? null,
     assigneeUserId: input.assigneeUserId ?? null, ...relations, createdBy: userId,
+    status, projectId, boardPosition: await endOfColumn(tx, tenantId, projectId, status), repeat, seriesId: repeat === "none" ? null : id,
   }).returning().catch(guarded);
-  await audit(tx, tenantId, userId, "task.create", task.id, relationMetadata(relations));
+  const titles = input.subtasks ?? [];
+  if (titles.length) await tx.insert(crmTaskSubtasks).values(titles.map((title, position) => ({ tenantId, taskId: id, title, position })));
+  await audit(tx, tenantId, userId, "task.create", task.id, { ...relationMetadata(relations), ...(projectId ? { projectId } : {}) });
   await notifyAssignee(tx, tenantId, userId, task.id, task.assigneeUserId);
-  await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${task.id}:created`, taskPayload(task, userId));
+  await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${task.id}:created`, taskPayload(task, userId, titles.length ? { total: titles.length, done: 0 } : undefined));
   return { id: task.id, version: task.version };
 }
 
 /**
- * Edit, complete, reopen, reassign, re-link or archive a task under its version.
- * Each kind of change writes its own audit action (task.complete, task.reassign, …)
- * and outbox event, in this transaction.
+ * Completing a repeating task, in the completing transaction: the next occurrence with the same title, notes, priority, project, assignee and
+ * links, its subtasks copied unticked and the series kept; due on the next repeat day on or after today. An archived deal link or an assignee who
+ * left the ministry is not carried forward.
+ */
+async function rollForward(tx: Transaction, userId: string, tenantId: string, done: TaskRow) {
+  if (done.repeat === "none" || !done.dueAt || !done.seriesId) return null;
+  const repeat = done.repeat as Exclude<TaskRepeat, "none">;
+  let opportunityId = done.opportunityId, assigneeUserId = done.assigneeUserId;
+  if (opportunityId) {
+    const [deal] = await tx.select({ archivedAt: opportunities.archivedAt }).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.id, opportunityId))).for("share");
+    if (!deal || deal.archivedAt) opportunityId = null;
+  }
+  if (assigneeUserId) {
+    const [member] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, assigneeUserId)));
+    if (!member) assigneeUserId = null;
+  }
+  const id = randomUUID();
+  const [next] = await tx.insert(crmTasks).values({
+    id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat), assigneeUserId,
+    contactId: done.contactId, companyId: done.companyId, opportunityId, createdBy: userId,
+    status: "open", projectId: done.projectId, boardPosition: await endOfColumn(tx, tenantId, done.projectId, "open"), repeat, seriesId: done.seriesId,
+  }).returning().catch(guarded);
+  const subtasks = await tx.select({ title: crmTaskSubtasks.title, position: crmTaskSubtasks.position }).from(crmTaskSubtasks)
+    .where(and(eq(crmTaskSubtasks.tenantId, tenantId), eq(crmTaskSubtasks.taskId, done.id))).orderBy(asc(crmTaskSubtasks.position), asc(crmTaskSubtasks.id));
+  if (subtasks.length) await tx.insert(crmTaskSubtasks).values(subtasks.map((item, position) => ({ tenantId, taskId: id, title: item.title, position })));
+  const relations = relationMetadata({ contactId: next.contactId, companyId: next.companyId, opportunityId: next.opportunityId });
+  await audit(tx, tenantId, userId, "task.create", id, { ...relations, ...(next.projectId ? { projectId: next.projectId } : {}), seriesId: done.seriesId, repeatOf: done.id });
+  await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${id}:created`, taskPayload(next, userId, subtasks.length ? { total: subtasks.length, done: 0 } : undefined));
+  return id;
+}
+
+type SubtaskInput = ReturnType<typeof subtaskList.parse>;
+/** Replaces a task's subtasks with `list` (ids for kept rows). Returns null when nothing changed, else counts for the audit row. */
+async function replaceSubtasks(tx: Transaction, userId: string, tenantId: string, taskId: string, list: SubtaskInput) {
+  const current = await tx.select().from(crmTaskSubtasks).where(and(eq(crmTaskSubtasks.tenantId, tenantId), eq(crmTaskSubtasks.taskId, taskId)))
+    .orderBy(asc(crmTaskSubtasks.position), asc(crmTaskSubtasks.id));
+  const byId = new Map(current.map((row) => [row.id, row]));
+  if (list.some((item) => item.id && !byId.has(item.id))) throw invalidTask();
+  const kept = new Set(list.flatMap((item) => (item.id ? [item.id] : [])));
+  const removed = current.filter((row) => !kept.has(row.id)).map((row) => row.id);
+  let added = 0, changed = removed.length;
+  if (removed.length) await tx.delete(crmTaskSubtasks).where(and(eq(crmTaskSubtasks.tenantId, tenantId), eq(crmTaskSubtasks.taskId, taskId), inArray(crmTaskSubtasks.id, removed)));
+  const now = new Date();
+  for (const [position, item] of list.entries()) {
+    const row = item.id ? byId.get(item.id)! : null;
+    if (!row) {
+      added += 1; changed += 1;
+      await tx.insert(crmTaskSubtasks).values({ tenantId, taskId, title: item.title, position, done: item.done, doneAt: item.done ? now : null, doneBy: item.done ? userId : null });
+      continue;
+    }
+    if (row.title === item.title && row.done === item.done && row.position === position) continue;
+    changed += 1;
+    await tx.update(crmTaskSubtasks).set({
+      title: item.title, position, done: item.done,
+      ...(row.done === item.done ? {} : { doneAt: item.done ? now : null, doneBy: item.done ? userId : null }),
+    }).where(and(eq(crmTaskSubtasks.tenantId, tenantId), eq(crmTaskSubtasks.id, row.id)));
+  }
+  if (!changed) return null;
+  return { total: list.length, done: list.filter((item) => item.done).length, added, removed: removed.length };
+}
+
+type Change = Omit<ReturnType<typeof taskPatch.parse>, "version" | "archived" | "subtasks">;
+/**
+ * The one write path for a task: edit, complete, reopen, move between columns, reassign, re-link, re-project, repeat, subtasks or archive, under
+ * its version. Each kind of change writes its own audit action and outbox event in this transaction. `position` places a project task in its
+ * column (the board move); otherwise a task that changes column or project goes to the end of its new column.
+ */
+async function applyTaskChange(tx: Transaction, userId: string, tenantId: string, access: string, id: string, version: number,
+  input: Change, archived: boolean | undefined, subtasks: SubtaskInput | undefined, position?: number) {
+  const [current] = await tx.select().from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+  if (!current) throw missingTask();
+  if (current.version !== version) throw stale();
+  const same = (key: keyof Change) => key === "dueAt" ? (input.dueAt?.getTime() ?? null) === (current.dueAt?.getTime() ?? null) : input[key] === current[key as keyof TaskRow];
+  const keys = ["title", "body", "priority", "dueAt", "assigneeUserId", "status", "contactId", "companyId", "opportunityId", "projectId", "repeat"] as const;
+  const changed = keys.filter((key) => input[key] !== undefined && !same(key));
+  const archive = archived === undefined ? null : archived && !current.archivedAt ? "archive" : !archived && current.archivedAt ? "restore" : null;
+  const status = changed.includes("status") ? input.status! : current.status;
+  const projectId = changed.includes("projectId") ? input.projectId ?? null : current.projectId;
+  const repeat = changed.includes("repeat") ? input.repeat! : current.repeat;
+  const dueAt = changed.includes("dueAt") ? input.dueAt ?? null : current.dueAt;
+  if (repeat !== "none" && !dueAt) throw invalidTask();
+  const relationKeys = changed.filter((key) => key === "contactId" || key === "companyId" || key === "opportunityId");
+  const relationInput = Object.fromEntries(relationKeys.map((key) => [key, input[key]]));
+  requireLinkRead(access, relationInput);
+  await readTaskRelations(tx, tenantId, relationInput);
+  if (changed.includes("assigneeUserId")) await checkMember(tx, tenantId, input.assigneeUserId);
+  if (changed.includes("projectId")) await checkProject(tx, tenantId, projectId);
+  const subtaskChange = subtasks ? await replaceSubtasks(tx, userId, tenantId, id, subtasks) : null;
+  const moved = changed.includes("status") || changed.includes("projectId");
+  const boardPosition = position !== undefined ? position : moved ? await endOfColumn(tx, tenantId, projectId, status, id) : current.boardPosition;
+  const repositioned = boardPosition !== current.boardPosition;
+  if (!changed.length && !archive && !subtaskChange && !repositioned) return { id, version: current.version };
+  const completing = changed.includes("status") && status === "done" && current.status !== "done";
+  const reopening = changed.includes("status") && current.status === "done" && status !== "done";
+  const [row] = await tx.update(crmTasks).set({
+    ...Object.fromEntries(changed.map((key) => [key, input[key]])),
+    ...(completing ? { completedAt: new Date() } : reopening ? { completedAt: null } : {}),
+    ...(archive ? { archivedAt: archive === "archive" ? new Date() : null } : {}),
+    ...(repeat !== "none" && !current.seriesId ? { seriesId: id } : {}),
+    boardPosition, updatedAt: new Date(), version: sql`${crmTasks.version} + 1`,
+  }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id), eq(crmTasks.version, version))).returning().catch(guarded);
+  if (!row) throw stale();
+  const counts = subtaskChange ? { total: subtaskChange.total, done: subtaskChange.done } : undefined;
+  const relations = relationMetadata({ contactId: row.contactId, companyId: row.companyId, opportunityId: row.opportunityId });
+  const key = (event: string) => `crm:task:${id}:v${row.version}:${event}`;
+  let next: string | null = null;
+  if (completing || reopening) {
+    await audit(tx, tenantId, userId, completing ? "task.complete" : "task.reopen", id, relations);
+    if (completing) await emitCrmEvent(tx, tenantId, "crm.task.completed", key("completed"), taskPayload(row, userId, counts));
+    // Archiving an occurrence never creates the next one; completing an archived one does not either.
+    if (completing && !row.archivedAt) next = await rollForward(tx, userId, tenantId, row);
+  }
+  if (changed.includes("assigneeUserId")) {
+    await audit(tx, tenantId, userId, "task.reassign", id, { ...relations, ...(row.assigneeUserId ? { toUserId: row.assigneeUserId } : {}), ...(current.assigneeUserId ? { fromUserId: current.assigneeUserId } : {}) });
+    await notifyAssignee(tx, tenantId, userId, id, row.assigneeUserId);
+    await emitCrmEvent(tx, tenantId, "crm.task.reassigned", key("reassigned"), { ...taskPayload(row, userId, counts), previousAssigneeId: current.assigneeUserId });
+  }
+  if (subtaskChange) {
+    await audit(tx, tenantId, userId, "task.subtasks", id, { total: String(subtaskChange.total), done: String(subtaskChange.done), added: String(subtaskChange.added), removed: String(subtaskChange.removed) });
+  }
+  // Moving between To do and In progress (no completion either way) is an ordinary field change.
+  const other = changed.filter((item) => item !== "assigneeUserId" && (item !== "status" || (!completing && !reopening)));
+  if (other.length || archive || (repositioned && !moved)) {
+    const fields = [...other, ...(repositioned && !moved ? ["boardPosition"] : [])];
+    await audit(tx, tenantId, userId, archive === "archive" ? "task.archive" : archive === "restore" ? "task.restore" : "task.update", id, { ...relations, ...(fields.length ? { fields: fields.join(",") } : {}) });
+  }
+  if (other.length || archive || reopening || subtaskChange || (repositioned && !moved)) {
+    const fields = [...other.filter((item) => item !== "status"), ...(changed.includes("status") && !completing ? ["status"] : []), ...(archive ? ["archived"] : []),
+      ...(subtaskChange ? ["subtasks"] : []), ...(repositioned && !moved ? ["boardPosition"] : [])];
+    await emitCrmEvent(tx, tenantId, "crm.task.updated", key("updated"), { ...taskPayload(row, userId, counts), fields: fields.join(",") });
+  }
+  return { id, version: row.version, ...(next ? { nextTaskId: next } : {}) };
+}
+
+/**
+ * Edit, complete, reopen, reassign, re-link, re-project, repeat, subtasks (full list) or archive a task under its version.
  */
 export function updateTask(db: Database, userId: string, workspace: string, task: string, data: TaskPatch) {
   const id = uuidInput.parse(task);
   const parsed = taskPatch.safeParse(data);
-  if (!parsed.success) throw new AccessError(400, message("Errors.checkTheTaskDetails"));
-  const { version, archived, ...input } = parsed.data;
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId) => {
-    const [current] = await tx.select().from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
-    if (!current) throw missingTask();
+  if (!parsed.success) throw invalidTask();
+  const { version, archived, subtasks, ...input } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
+    applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks));
+}
+
+/**
+ * Board drag and keyboard move: one request with the target column and, for a project task, the index in that column, under the task's version.
+ * Moving into Done completes the task (and creates the next occurrence of a repeating one); out of Done reopens it. Done is ordered by completion,
+ * so an index there is ignored, and a task without a project has no position (the all-tasks board orders by due date).
+ */
+export function moveTask(db: Database, userId: string, workspace: string, task: string, data: TaskMove) {
+  const id = uuidInput.parse(task);
+  const parsed = taskMove.safeParse(data);
+  if (!parsed.success) throw invalidTask();
+  const { status, index, version } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    if (!current || current.archivedAt) throw missingTask();
     if (current.version !== version) throw stale();
-    const same = (key: keyof typeof input) => key === "dueAt" ? (input.dueAt?.getTime() ?? null) === (current.dueAt?.getTime() ?? null) : input[key] === current[key as keyof TaskRow];
-    const keys = ["title", "body", "priority", "dueAt", "assigneeUserId", "status", "contactId", "companyId", "opportunityId"] as const;
-    const changed = keys.filter((key) => input[key] !== undefined && !same(key));
-    const archive = archived === undefined ? null : archived && !current.archivedAt ? "archive" : !archived && current.archivedAt ? "restore" : null;
-    if (!changed.length && !archive) return { id, version: current.version };
-    const relationKeys = changed.filter((key) => key === "contactId" || key === "companyId" || key === "opportunityId");
-    await readTaskRelations(tx, tenantId, Object.fromEntries(relationKeys.map((key) => [key, input[key]])));
-    if (changed.includes("assigneeUserId")) await checkMember(tx, tenantId, input.assigneeUserId);
-    const status = changed.includes("status") ? input.status! : current.status;
-    const [row] = await tx.update(crmTasks).set({
-      ...Object.fromEntries(changed.map((key) => [key, input[key]])),
-      ...(changed.includes("status") ? { completedAt: status === "done" ? new Date() : null } : {}),
-      ...(archive ? { archivedAt: archive === "archive" ? new Date() : null } : {}),
-      updatedAt: new Date(), version: sql`${crmTasks.version} + 1`,
-    }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id), eq(crmTasks.version, version))).returning().catch(guarded);
-    if (!row) throw stale();
-    const relations = relationMetadata({ contactId: row.contactId, companyId: row.companyId, opportunityId: row.opportunityId });
-    const key = (event: string) => `crm:task:${id}:v${row.version}:${event}`;
-    if (changed.includes("status")) {
-      await audit(tx, tenantId, userId, status === "done" ? "task.complete" : "task.reopen", id, relations);
-      if (status === "done") await emitCrmEvent(tx, tenantId, "crm.task.completed", key("completed"), taskPayload(row, userId));
+    let position: number | undefined;
+    if (current.projectId && status !== "done" && index !== undefined) {
+      // Serialises moves inside one project, then renumbers the target column in one statement (only rows whose position changes).
+      await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, current.projectId))).for("update");
+      const column = await tx.select({ id: crmTasks.id }).from(crmTasks)
+        .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, current.projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), ne(crmTasks.id, id)))
+        .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
+      const order = column.map((row) => row.id);
+      position = Math.min(index, order.length);
+      order.splice(position, 0, id);
+      await tx.execute(sql`update crm_tasks t set board_position = o.position - 1 from unnest(${`{${order.join(",")}}`}::uuid[]) with ordinality as o(id, position)
+        where t.tenant_id = ${tenantId}::uuid and t.id = o.id and t.id <> ${id}::uuid and t.board_position <> o.position - 1`);
     }
-    if (changed.includes("assigneeUserId")) {
-      await audit(tx, tenantId, userId, "task.reassign", id, { ...relations, ...(row.assigneeUserId ? { toUserId: row.assigneeUserId } : {}), ...(current.assigneeUserId ? { fromUserId: current.assigneeUserId } : {}) });
-      await notifyAssignee(tx, tenantId, userId, id, row.assigneeUserId);
-      await emitCrmEvent(tx, tenantId, "crm.task.reassigned", key("reassigned"), { ...taskPayload(row, userId), previousAssigneeId: current.assigneeUserId });
-    }
-    const other = changed.filter((item) => item !== "status" && item !== "assigneeUserId");
-    if (other.length || archive) {
-      await audit(tx, tenantId, userId, archive === "archive" ? "task.archive" : archive === "restore" ? "task.restore" : "task.update", id, { ...relations, ...(other.length ? { fields: other.join(",") } : {}) });
-    }
-    if (other.length || archive || (changed.includes("status") && status === "open")) {
-      await emitCrmEvent(tx, tenantId, "crm.task.updated", key("updated"), { ...taskPayload(row, userId), fields: [...other, ...(changed.includes("status") ? ["status"] : []), ...(archive ? ["archived"] : [])].join(",") });
-    }
-    return { id, version: row.version };
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined, position);
   });
 }
 
@@ -166,25 +335,37 @@ const taskColumns = {
   id: crmTasks.id, title: crmTasks.title, body: crmTasks.body, status: crmTasks.status, priority: crmTasks.priority, dueAt: crmTasks.dueAt,
   assigneeUserId: crmTasks.assigneeUserId, contactId: crmTasks.contactId, companyId: crmTasks.companyId, opportunityId: crmTasks.opportunityId,
   completedAt: crmTasks.completedAt, archivedAt: crmTasks.archivedAt, version: crmTasks.version, createdAt: crmTasks.createdAt, updatedAt: crmTasks.updatedAt, createdBy: crmTasks.createdBy,
+  projectId: crmTasks.projectId, boardPosition: crmTasks.boardPosition, repeat: crmTasks.repeat, seriesId: crmTasks.seriesId,
 };
 type TaskSelect = { [K in keyof typeof taskColumns]: TaskRow[K] };
-/** Names for the assignee (current members only) and linked records, tenant-scoped. */
-async function attachTaskNames(tx: Transaction, tenantId: string, rows: TaskSelect[]) {
-  const ids = (key: "contactId" | "companyId" | "opportunityId" | "assigneeUserId") => [...new Set(rows.map((row) => row[key]).filter((value): value is string => !!value))];
-  const [contactIds, companyIds, dealIds, assigneeIds] = [ids("contactId"), ids("companyId"), ids("opportunityId"), ids("assigneeUserId")];
-  const people = contactIds.length ? await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, contactIds), isNull(contacts.erasedAt))) : [];
-  const orgs = companyIds.length ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.id, companyIds))) : [];
-  const deals = dealIds.length ? await tx.select({ id: opportunities.id, name: opportunities.name }).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), inArray(opportunities.id, dealIds))) : [];
+/**
+ * Names for the assignee (current members only), the project and linked records, tenant-scoped, plus subtask counts. A linked person,
+ * organization or deal is named only for a viewer with CRM read on that kind of record (Tasks sit under Office, so a reader may have no CRM
+ * access): otherwise the id stays and the name is null, and screens show "Linked person" and so on.
+ */
+async function attachTaskNames(tx: Transaction, tenantId: string, rows: TaskSelect[], access: string) {
+  const ids = (key: "contactId" | "companyId" | "opportunityId" | "assigneeUserId" | "projectId") => [...new Set(rows.map((row) => row[key]).filter((value): value is string => !!value))];
+  const [contactIds, companyIds, dealIds, assigneeIds, projectIds, taskIds] = [ids("contactId"), ids("companyId"), ids("opportunityId"), ids("assigneeUserId"), ids("projectId"), rows.map((row) => row.id)];
+  const people = contactIds.length && can(access, "contacts:read") ? await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, contactIds), isNull(contacts.erasedAt))) : [];
+  const orgs = companyIds.length && can(access, "companies:read") ? await tx.select({ id: companies.id, name: companies.name }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.id, companyIds))) : [];
+  const deals = dealIds.length && can(access, "opportunities:read") ? await tx.select({ id: opportunities.id, name: opportunities.name }).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), inArray(opportunities.id, dealIds))) : [];
   const assignees = assigneeIds.length ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, assigneeIds))) : [];
+  const projects = projectIds.length ? await tx.select({ id: taskProjects.id, name: taskProjects.name, color: taskProjects.color, archivedAt: taskProjects.archivedAt }).from(taskProjects)
+    .where(and(eq(taskProjects.tenantId, tenantId), inArray(taskProjects.id, projectIds))) : [];
+  const counts = taskIds.length ? await tx.select({ taskId: crmTaskSubtasks.taskId, total: count(), done: sql<number>`count(*) filter (where ${crmTaskSubtasks.done})` }).from(crmTaskSubtasks)
+    .where(and(eq(crmTaskSubtasks.tenantId, tenantId), inArray(crmTaskSubtasks.taskId, taskIds))).groupBy(crmTaskSubtasks.taskId) : [];
   return rows.map((row) => {
-    const assignee = assignees.find((item) => item.id === row.assigneeUserId);
+    const assignee = assignees.find((item) => item.id === row.assigneeUserId), project = projects.find((item) => item.id === row.projectId);
+    const subtasks = counts.find((item) => item.taskId === row.id);
     return {
       ...row,
       contactName: people.find((item) => item.id === row.contactId)?.name ?? null,
       companyName: orgs.find((item) => item.id === row.companyId)?.name ?? null,
       dealName: deals.find((item) => item.id === row.opportunityId)?.name ?? null,
       assigneeName: assignee ? assignee.name || assignee.email : null,
+      projectName: project?.name ?? null, projectColor: project?.color ?? null, projectArchived: !!project?.archivedAt,
+      subtasksTotal: Number(subtasks?.total ?? 0), subtasksDone: Number(subtasks?.done ?? 0),
     };
   });
 }
@@ -194,62 +375,128 @@ async function loadMembers(tx: Transaction, tenantId: string) {
     .where(eq(workspaceMembers.tenantId, tenantId)).orderBy(asc(users.name), asc(users.id));
   return rows.map((row) => ({ id: row.id, name: row.name || row.email }));
 }
+/** Start of a day (YYYY-MM-DD) in the CRM time zone, as an instant. */
+function dayStart(day: string) { return zonedToInstant(`${day}T00:00`); }
+function dayAfter(day: string) { const next = new Date(`${day}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); return next.toISOString().slice(0, 10); }
 /** Start of today and of tomorrow in the CRM time zone, as instants. */
 function dayBounds(now = new Date()) {
-  const today = zonedDay(now), next = new Date(`${today}T12:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return { start: zonedToInstant(`${today}T00:00`)!, end: zonedToInstant(`${next.toISOString().slice(0, 10)}T00:00`)! };
+  const today = zonedDay(now);
+  return { start: dayStart(today)!, end: dayStart(dayAfter(today))! };
 }
+const notDone = ne(crmTasks.status, "done");
 const prioritySort = sql`case ${crmTasks.priority} when 'high' then 3 when 'medium' then 2 when 'low' then 1 else 0 end`;
 const sortColumns = { due: crmTasks.dueAt, created: crmTasks.createdAt, updated: crmTasks.updatedAt, priority: prioritySort, title: sql`lower(${crmTasks.title})` };
 
-/** The Tasks page: one server query with URL filters, 20 per page. "me" means the signed-in member. */
+type Filters = Omit<TaskQuery, "status" | "sort" | "page">;
+/** The shared list and board filters. "me" means the signed-in member; a project filter names a project of this ministry. */
+async function taskFilters(tx: Transaction, userId: string, tenantId: string, query: Filters, members: { id: string }[], now: Date) {
+  const { start, end } = dayBounds(now);
+  const assignee = query.assignee === "me" ? userId : query.assignee;
+  if (assignee !== "any" && assignee !== "none" && !members.some((member) => member.id === assignee)) throw notMember();
+  if (query.project !== "all" && query.project !== "none") {
+    const [project] = await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, query.project)));
+    if (!project) throw missingProject();
+  }
+  const pattern = likePattern(query.q);
+  return [
+    assignee === "any" ? undefined : assignee === "none" ? isNull(crmTasks.assigneeUserId) : eq(crmTasks.assigneeUserId, assignee),
+    query.due === "overdue" ? and(notDone, lt(crmTasks.dueAt, now))
+      : query.due === "today" ? and(gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end), or(eq(crmTasks.status, "done"), gte(crmTasks.dueAt, now)))
+      : query.due === "by_today" ? and(lt(crmTasks.dueAt, end), or(notDone, gte(crmTasks.dueAt, start)))
+      : query.due === "upcoming" ? gte(crmTasks.dueAt, end) : query.due === "none" ? isNull(crmTasks.dueAt) : undefined,
+    query.related === "person" ? isNotNull(crmTasks.contactId) : query.related === "company" ? isNotNull(crmTasks.companyId) : query.related === "deal" ? isNotNull(crmTasks.opportunityId)
+      : query.related === "none" ? and(isNull(crmTasks.contactId), isNull(crmTasks.companyId), isNull(crmTasks.opportunityId)) : undefined,
+    query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project),
+    query.q ? or(ilike(crmTasks.title, pattern), ilike(crmTasks.body, pattern)) : undefined,
+  ];
+}
+function statusFilter(status: TaskQuery["status"]) {
+  return status === "all" ? undefined : status === "open" ? notDone : eq(crmTasks.status, status === "todo" ? "open" : status);
+}
+
+/** The Tasks page: one server query with URL filters, 20 per page. */
 export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery) {
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
-    const now = new Date(), { start, end } = dayBounds(now), members = await loadMembers(tx, tenantId);
-    const assignee = query.assignee === "me" ? userId : query.assignee;
-    if (assignee !== "any" && assignee !== "none" && !members.some((member) => member.id === assignee)) throw notMember();
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
+    const now = new Date(), members = await loadMembers(tx, tenantId);
     const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
-    const pattern = likePattern(query.q);
-    const filters: (SQL | undefined)[] = [
-      assignee === "any" ? undefined : assignee === "none" ? isNull(crmTasks.assigneeUserId) : eq(crmTasks.assigneeUserId, assignee),
-      query.status === "all" ? undefined : eq(crmTasks.status, query.status),
-      query.due === "overdue" ? and(eq(crmTasks.status, "open"), lt(crmTasks.dueAt, now))
-        : query.due === "today" ? and(gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end), or(eq(crmTasks.status, "done"), gte(crmTasks.dueAt, now)))
-        : query.due === "upcoming" ? gte(crmTasks.dueAt, end) : query.due === "none" ? isNull(crmTasks.dueAt) : undefined,
-      query.related === "person" ? isNotNull(crmTasks.contactId) : query.related === "company" ? isNotNull(crmTasks.companyId) : query.related === "deal" ? isNotNull(crmTasks.opportunityId)
-        : query.related === "none" ? and(isNull(crmTasks.contactId), isNull(crmTasks.companyId), isNull(crmTasks.opportunityId)) : undefined,
-      query.q ? or(ilike(crmTasks.title, pattern), ilike(crmTasks.body, pattern)) : undefined,
-    ];
-    const where = and(base, ...filters);
+    const where = and(base, statusFilter(query.status), ...await taskFilters(tx, userId, tenantId, query, members, now));
     const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(where);
     const [direction, key] = query.sort.startsWith("-") ? ["desc", query.sort.slice(1)] as const : ["asc", query.sort] as const;
     const rows = await tx.select(taskColumns).from(crmTasks).where(where)
       .orderBy(sql`${sortColumns[key as keyof typeof sortColumns]} ${sql.raw(direction)} nulls last`, desc(crmTasks.createdAt), asc(crmTasks.id))
       .limit(TASK_PAGE_SIZE).offset((query.page - 1) * TASK_PAGE_SIZE);
     const [{ any }] = await tx.select({ any: count() }).from(crmTasks).where(base);
-    return { tasks: await attachTaskNames(tx, tenantId, rows), total, page: query.page, members, empty: any === 0, now: now.toISOString() };
+    return { tasks: await attachTaskNames(tx, tenantId, rows, access), total, page: query.page, members, empty: any === 0, now: now.toISOString() };
   });
 }
 
+/**
+ * The board: To do, In progress and Done over the list filters. A project board orders each open column by board position; the all-tasks board
+ * by due date. Open columns show up to 200 cards; Done the 50 most recently completed per page (`donePage`). `total` counts the whole column.
+ */
+export function getTaskBoard(db: Database, userId: string, workspace: string, query: TaskBoardQuery) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
+    const now = new Date(), members = await loadMembers(tx, tenantId);
+    const where = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), ...await taskFilters(tx, userId, tenantId, query, members, now));
+    const project = query.project !== "all" && query.project !== "none";
+    const columns = [];
+    for (const status of boardColumns) {
+      const inColumn = and(where, eq(crmTasks.status, status));
+      const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(inColumn);
+      const order = status === "done" ? [sql`${crmTasks.completedAt} desc nulls last`, desc(crmTasks.id)]
+        : project ? [asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id)] : [sql`${crmTasks.dueAt} asc nulls last`, desc(crmTasks.createdAt), asc(crmTasks.id)];
+      const rows = await tx.select(taskColumns).from(crmTasks).where(inColumn).orderBy(...order)
+        .limit(status === "done" ? BOARD_DONE_PAGE : BOARD_COLUMN_LIMIT).offset(status === "done" ? (query.donePage - 1) * BOARD_DONE_PAGE : 0);
+      columns.push({ status, tasks: await attachTaskNames(tx, tenantId, rows, access), total });
+    }
+    return { columns, members, now: now.toISOString() };
+  });
+}
+
+/**
+ * Due tasks for a calendar range (Office Calendar and project calendar): not archived, due in [from, to] (days in the task time zone).
+ * `mine` = assigned to me (T1b adds roles and watching). Title, status, due, project colour and priority only: no notes and no CRM labels.
+ */
+export function listTaskCalendar(db: Database, userId: string, workspace: string, query: TaskCalendarQuery) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+    const start = dayStart(query.from), end = dayStart(dayAfter(query.to));
+    if (!start || !end) throw new AccessError(400, message("Errors.checkTheCalendarRange"));
+    if (query.project !== "all" && query.project !== "none") {
+      const [project] = await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, query.project)));
+      if (!project) throw missingProject();
+    }
+    const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, status: crmTasks.status, dueAt: crmTasks.dueAt, priority: crmTasks.priority, repeat: crmTasks.repeat,
+      projectId: crmTasks.projectId, projectColor: taskProjects.color })
+      .from(crmTasks).leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
+      .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
+        query.scope === "mine" ? eq(crmTasks.assigneeUserId, userId) : undefined,
+        query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project)))
+      .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(CALENDAR_LIMIT + 1);
+    return { tasks: rows.slice(0, CALENDAR_LIMIT), truncated: rows.length > CALENDAR_LIMIT };
+  });
+}
+
+/** One task with its subtasks (in order) and names. */
 export function getTask(db: Database, userId: string, workspace: string, task: string) {
   const id = uuidInput.parse(task);
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const [row] = await tx.select(taskColumns).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id)));
     if (!row) throw missingTask();
-    return (await attachTaskNames(tx, tenantId, [row]))[0];
+    const subtasks = await tx.select({ id: crmTaskSubtasks.id, title: crmTaskSubtasks.title, done: crmTaskSubtasks.done, doneAt: crmTaskSubtasks.doneAt, position: crmTaskSubtasks.position })
+      .from(crmTaskSubtasks).where(and(eq(crmTaskSubtasks.tenantId, tenantId), eq(crmTaskSubtasks.taskId, id))).orderBy(asc(crmTaskSubtasks.position), asc(crmTaskSubtasks.id));
+    return { ...(await attachTaskNames(tx, tenantId, [row], access))[0], subtasks };
   });
 }
 
-/** Tasks linked to a person, company or deal: open first (by due date), then recently done. */
+/** Tasks linked to a person, company or deal: not done first (by due date), then recently done. */
 export function listRelatedTasks(db: Database, userId: string, workspace: string, type: "person" | "company" | "deal", record: string) {
   const id = uuidInput.parse(record);
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const column = type === "person" ? crmTasks.contactId : type === "company" ? crmTasks.companyId : crmTasks.opportunityId;
     const rows = await tx.select(taskColumns).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(column, id), isNull(crmTasks.archivedAt)))
-      .orderBy(sql`case when ${crmTasks.status} = 'open' then 0 else 1 end`, sql`${crmTasks.dueAt} asc nulls last`, desc(crmTasks.completedAt), desc(crmTasks.createdAt))
+      .orderBy(sql`case when ${crmTasks.status} <> 'done' then 0 else 1 end`, sql`${crmTasks.dueAt} asc nulls last`, desc(crmTasks.completedAt), desc(crmTasks.createdAt))
       .limit(RELATED_TASKS_LIMIT);
-    return { tasks: await attachTaskNames(tx, tenantId, rows), members: await loadMembers(tx, tenantId), now: new Date().toISOString() };
+    return { tasks: await attachTaskNames(tx, tenantId, rows, access), members: await loadMembers(tx, tenantId), now: new Date().toISOString() };
   });
 }
 
@@ -325,7 +572,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
   ] as const) {
     if (!enabled) continue;
     const candidates = tx.select({ tenantId: crmTasks.tenantId, recipientUserId: crmTasks.assigneeUserId, taskId: crmTasks.id, dueAt: crmTasks.dueAt, kind: sql<string>`${kind}` })
-      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.status, "open"), isNull(crmTasks.archivedAt), window,
+      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), window,
         // Skip tasks that already have this notice, so a backlog larger than the cap drains over repeated loads.
         sql`not exists (select 1 from crm_notifications n where n.tenant_id = ${crmTasks.tenantId} and n.task_id = ${crmTasks.id} and n.recipient_user_id = ${userId} and n.kind = ${kind} and n.due_at = ${crmTasks.dueAt})`))
       .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(200);
@@ -335,7 +582,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
 /** Due/overdue notices follow the task: completing, archiving, rescheduling or reassigning it hides them. */
 function visibleNotice(userId: string, preferences: NotificationPreferences) {
   const kinds = (["due", "overdue"] as const).filter((key) => preferences[key]).map((key) => `task_${key}` as const);
-  return or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), eq(crmTasks.status, "open"), isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined);
+  return or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined);
 }
 export function listNotifications(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
@@ -352,7 +599,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const actors = actorIds.length ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, actorIds))) : [];
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, join).where(and(mine, isNull(crmNotifications.readAt)));
-    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.status, "open"), isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
+    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
     return {
       items: rows.map((row) => { const actor = actors.find((item) => item.id === row.actorUserId); return { ...row, actorName: actor ? actor.name || actor.email : null }; }),
       unread, overdue, preferences,

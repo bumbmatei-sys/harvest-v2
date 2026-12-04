@@ -133,7 +133,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     const focus: OverviewFocus[] = [];
     if (blocks.crmTasks) {
       const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
-        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), eq(crmTasks.status, "open"), isNull(crmTasks.archivedAt),
+        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
           sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
         .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "task", title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
