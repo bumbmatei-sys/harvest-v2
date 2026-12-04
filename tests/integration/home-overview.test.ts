@@ -66,7 +66,8 @@ it("gives the owner every block from this ministry only", async () => {
   // The archived community is left out.
   expect(home.communities?.map((row) => row.name)).toEqual(["Harvest", "Prayer Room"]);
   // 500 net of the reversal; the reversed gift no longer counts.
-  expect(home.giving).toEqual({ currency: "EUR", totalCents: "50000", gifts: 2 });
+  expect(home.giving).toMatchObject({ currency: "EUR", totalCents: "50000", gifts: 2 });
+  expect(home.giving?.trend).toHaveLength(12);
   expect(home.focus?.map((row) => [row.title, row.overdue])).toEqual([["Overdue task", true], ["Due a moment ago", true]]);
   expect(home.notifications?.items.map((row) => row.taskTitle)).toEqual(expect.arrayContaining(["Due a moment ago"]));
   expect(home.notifications?.unread).toBeGreaterThan(0);

@@ -2,12 +2,15 @@
 import { type LucideIcon } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { StatSparkline, type SparkPoint } from "@/components/stat-sparkline";
 
-export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon };
+/** `trend`: the weekly line under the figure (the shared stat-card12 sparkline) in the figure's accent colour; absent, no line. */
+export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string } };
 
 /**
  * The ministry's headline figures as the prototype's pair of cards (two columns, 10px apart): the kit's icon label, large value and the note under
- * it. Only the figures this member may read are passed in; one figure takes the whole row.
+ * it, then the figure's weekly trend line (prototype `.hv-metric` sparkline). Only the figures this member may read are passed in; one figure
+ * takes the whole row.
  */
 export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
   return <div data-home-figures className="grid grid-cols-2 gap-2.5">
@@ -22,6 +25,7 @@ export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
             {metric.value}
           </span>
           <span className="text-accent-sage text-[11px]">{metric.note}</span>
+          {metric.trend && <StatSparkline points={metric.trend.points} label={metric.label} color={metric.trend.color} className="pt-3" placeholder="" />}
         </div>
       </Card>
     ))}

@@ -1712,6 +1712,8 @@ export const communities = pgTable("communities", {
   chatEnabled: boolean("chat_enabled").notNull().default(true),
   dmPolicy: text("dm_policy").notNull().default("channels_only"),
   discoverOptIn: boolean("discover_opt_in").notNull().default(false),
+  // 0188: the optional square picture (Home tiles, community lists); initials stand in when it is null. A ready file of this community only.
+  pictureFileId: uuid("picture_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
   // Set the first time the community is published and never cleared (0128): once set, the address (slug) is locked for good.
   firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
   // Cleared if the creator's account is deleted, so account erasure is never blocked by a community.
@@ -1896,6 +1898,32 @@ export const communityFiles = pgTable("community_files", {
   check("community_file_mime", sql`${t.mime} in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain') and (${t.kind} = 'attachment' or ${t.mime} in ('image/jpeg', 'image/png', 'image/webp'))`),
   check("community_file_key_scope", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/communities/' || ${t.communityId}::text || '/files/' || ${t.id}::text`),
   check("community_file_name", sql`length(${t.name}) between 1 and 200`)]);
+
+// 0188: uploads for a community's picture (the event cover's scanned-upload steps: pending, uploaded, quarantined, ready). Staff of the ministry only;
+// a replaced picture is retired, not deleted (storage clean-up is not part of this table, as for event and give-page covers).
+export const communityPictureFiles = pgTable("community_picture_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  communityId: uuid("community_id").notNull(),
+  uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  mime: text("mime", { enum: ["image/jpeg", "image/png", "image/webp"] }).notNull(),
+  size: integer("size").notNull(),
+  checksum: text("checksum").notNull(),
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready"] }).notNull().default("pending"),
+  retiredAt: timestamp("retired_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
+  index("community_picture_files_parent").on(t.tenantId, t.communityId),
+  check("community_picture_file_mime", sql`${t.mime} in ('image/jpeg','image/png','image/webp')`),
+  check("community_picture_file_name", sql`length(btrim(${t.name})) between 1 and 200`),
+  check("community_picture_file_size", sql`${t.size} between 1 and 10485760`),
+  check("community_picture_file_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
+  check("community_picture_file_status", sql`${t.status} in ('pending','uploaded','quarantined','ready')`),
+  check("community_picture_file_key", sql`${t.key} = 'workspaces/' || ${t.tenantId}::text || '/communities/' || ${t.communityId}::text || '/picture/' || ${t.id}::text`),
+]);
 
 export const communityPosts = pgTable("community_posts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -5096,4 +5124,20 @@ export const retentionContactReviews = pgTable("retention_contact_reviews", {
   check("retention_contact_review_flag", sql`${t.reviewDue} = (${t.flaggedAt} is not null)`),
   foreignKey({ name: "retention_contact_reviews_tenant_id_contact_id_fkey",
     columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
+]);
+
+// 0188: "Recently opened" on the phone Home. One row per person, ministry and item; opening it again moves it up. The service keeps the latest 20 and
+// shows only items the person can still read. Rows go with the membership (losing access, account deletion) and with an erased contact (trigger).
+export const recentItemKinds = ["doc", "contact", "campaign", "community"] as const;
+export const recentItems = pgTable("recent_items", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  kind: text("kind", { enum: recentItemKinds }).notNull(),
+  itemId: uuid("item_id").notNull(),
+  openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.kind, t.itemId] }),
+  index("recent_items_latest_idx").on(t.tenantId, t.userId, t.openedAt),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("recent_item_kind", sql`${t.kind} in ('doc','contact','campaign','community')`),
 ]);

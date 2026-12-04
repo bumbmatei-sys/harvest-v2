@@ -6,6 +6,7 @@ import { dayKey } from "../lib/event-view";
 import { can, type Permission } from "../lib/permissions";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { communitiesEnabled } from "./communities-mode";
+import { communityPictureSrc } from "./community-pictures";
 import { listNotifications } from "./crm-tasks";
 import { eventsEnabled } from "./events";
 import { canAccessFeature, featureAccessFor } from "./feature-access";
@@ -43,8 +44,14 @@ export function overviewBlocks(may: (permission: Permission) => boolean, on: Ove
   };
 }
 
-export type OverviewCommunity = { id: string; name: string };
-export type OverviewGiving = { currency: string; totalCents: string; gifts: number };
+/** `picture`: the community picture's image address (0188), or null (initials). */
+export type OverviewCommunity = { id: string; name: string; picture: string | null };
+/**
+ * A weekly trend for a figure card, oldest week first (weeks start on Monday in the ministry's time zone). A week before the ministry existed is
+ * null, so the line starts where the data does; nothing missing is ever drawn as zero.
+ */
+export type OverviewTrend = { week: string; value: number | null }[];
+export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
 export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string };
 export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
@@ -52,11 +59,27 @@ export type MinistryHomeOverview = {
   timeZone: string;
   communities?: OverviewCommunity[];
   contacts?: number;
+  /** Contacts added each week (erased contacts left out); present with `contacts`. */
+  contactsTrend?: OverviewTrend;
   giving?: OverviewGiving | null;
   notifications?: { items: OverviewNotification[]; unread: number };
   focus?: OverviewFocus[];
 };
 const focusLimit = 5, communityLimit = 8, noticeLimit = 3;
+/** Weeks in a figure card's trend line. */
+export const trendWeeks = 12;
+const moveDay = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+/** The Monday of `day`'s week and the `count - 1` Mondays before it, oldest first (ISO weeks, like the dashboard charts). */
+export function trendWeekStarts(day: string, count = trendWeeks) {
+  const monday = moveDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return Array.from({ length: count }, (_, i) => moveDay(monday, (i - count + 1) * 7));
+}
+/** One value per week. The series starts at the earlier of `firstWeek` (the ministry's first week) and the first week with rows (back-dated gifts,
+ * for instance): from there every week is its value or a real zero, so the line has no interior gaps; weeks before it are null (not drawn). */
+export function trendOf(weeks: readonly string[], firstWeek: string, values: ReadonlyMap<string, number>): OverviewTrend {
+  const start = [firstWeek, ...[...values.keys()].filter((week) => weeks.includes(week))].sort()[0];
+  return weeks.map((week) => ({ week, value: week < start ? null : values.get(week) ?? 0 }));
+}
 
 /**
  * Ministry Home overview (Harvest Mobile M3): one read for the phone Home's Overview section. Every figure runs in the member's own tenant
@@ -68,19 +91,26 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   const switches: OverviewSwitches = { communities: communitiesEnabled(), events: eventsEnabled(), giving: fundraisingEnabled() };
   const { home, blocks } = await withTenant(db, actor, tenantId, "workspace:read", async (tx, tenant, _role, access) => {
     const blocks = overviewBlocks((permission) => mayRead(tenant, access, permission), switches);
-    const [ministry] = await tx.select({ tz: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
+    const [ministry] = await tx.select({ tz: workspaces.timeZone, createdAt: workspaces.createdAt }).from(workspaces).where(eq(workspaces.tenantId, tenant));
     const timeZone = timeZoneOrDefault(ministry?.tz);
     const today = dayKey(now.toISOString(), timeZone);
     const root = `/workspaces/${tenant}`;
     const home: MinistryHomeOverview = { timeZone };
+    const weeks = trendWeekStarts(today), firstWeek = trendWeekStarts(dayKey((ministry?.createdAt ?? now).toISOString(), timeZone), 1)[0];
+    const weekly = async (query: ReturnType<typeof sql>) =>
+      new Map((await tx.execute<{ week: string; n: string }>(query)).rows.map((row) => [row.week, Number(row.n)] as const));
     if (blocks.communities) {
-      home.communities = await tx.select({ id: communities.id, name: communities.name }).from(communities)
+      const rows = await tx.select({ id: communities.id, name: communities.name, pictureFileId: communities.pictureFileId }).from(communities)
         // Archived communities are left out; drafts stay, since staff may still be setting them up.
         .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
+      home.communities = rows.map((row) => ({ id: row.id, name: row.name, picture: communityPictureSrc(tenant, row.id, row.pictureFileId) }));
     }
     if (blocks.contacts) {
       const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(eq(contacts.tenantId, tenant), isNull(contacts.erasedAt)));
       home.contacts = row?.n ?? 0;
+      home.contactsTrend = trendOf(weeks, firstWeek, await weekly(sql`
+        select date_trunc('week', created_at at time zone ${timeZone})::date::text as week, count(*)::text as n from public.contacts
+        where tenant_id=${tenant}::uuid and erased_at is null and created_at >= (${weeks[0]}::timestamp at time zone ${timeZone}) group by 1`));
     }
     if (blocks.giving) {
       // Net of reversals; a gift counts once unless it was reversed. The currency with the most gifts is shown.
@@ -90,7 +120,15 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
             where r.tenant_id=l.tenant_id and r.kind='reversal' and r.correction_of=l.id))::int as gifts
         from public.giving_ledger_entries l where l.tenant_id=${tenant}::uuid
         group by 1 order by 3 desc, 1 limit 1`);
-      home.giving = rows[0] ? { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts } : null;
+      if (rows[0]) {
+        // Net given each week in the shown currency; a reversal counts in the week of the gift it corrects (as on the dashboard).
+        const trend = trendOf(weeks, firstWeek, await weekly(sql`
+          select date_trunc('week', coalesce(original.gift_date, l.gift_date))::date::text as week, sum(l.amount_cents)::text as n
+          from public.giving_ledger_entries l left join public.giving_ledger_entries original
+            on l.kind='reversal' and original.tenant_id=l.tenant_id and original.id=l.correction_of
+          where l.tenant_id=${tenant}::uuid and l.currency=${rows[0].currency} and coalesce(original.gift_date, l.gift_date) >= ${weeks[0]}::date group by 1`));
+        home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend };
+      } else home.giving = null;
     }
     const focus: OverviewFocus[] = [];
     if (blocks.crmTasks) {

@@ -1,7 +1,6 @@
 /** Derived from Shadcn UI Kit item stat-card12 (premium), registry retrieved 2026-12-03, approved 2026-11-27, again 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import { Line, LineChart, YAxis } from "recharts";
 import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
@@ -9,7 +8,7 @@ import {
   Card,
   CardContent,
 } from "@/components/ui/card";
-import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
+import { StatSparkline } from "@/components/stat-sparkline";
 import { StatusBadge } from "@/components/status-badge";
 import type { Delta, Reading, SeriesPoint } from "@/lib/social/analytics-view";
 
@@ -27,8 +26,6 @@ export function PhoneStatPair({ stats, format, periodLabel }: { stats: readonly 
         const value = stat.reading.value;
         const shown = value === null ? null : stat.signed && value > 0 ? `+${format(value)}` : format(value);
         const change = stat.delta === null ? null : stat.delta.percent !== null ? `${stat.delta.percent > 0 ? "+" : ""}${Math.round(stat.delta.percent * 10) / 10}%` : `${stat.delta.difference > 0 ? "+" : ""}${format(stat.delta.difference)}`;
-        const trend = stat.points.map((point) => ({ day: point.day, value: point.value }));
-        const config = { value: { label: stat.label, color: stat.color } } satisfies ChartConfig;
         return (
           <Card key={stat.key} className="gap-2 rounded-2xl py-3.5 shadow-none" data-testid="stat-card" data-metric={stat.label}>
             <CardContent className="space-y-1 px-3.5">
@@ -44,16 +41,7 @@ export function PhoneStatPair({ stats, format, periodLabel }: { stats: readonly 
                 </span>
               </dd>
               </dl>
-              {trend.some((point) => point.value !== null) ? (
-                <div aria-hidden="true" className="pt-2">
-                  <ChartContainer config={config} className="aspect-auto h-10 w-full">
-                    <LineChart accessibilityLayer={false} data={trend} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-                      <YAxis hide domain={["dataMin", "dataMax"]} />
-                      <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={1.75} dot={false} connectNulls isAnimationActive={false} />
-                    </LineChart>
-                  </ChartContainer>
-                </div>
-              ) : <div className="h-12" aria-hidden="true" />}
+              <StatSparkline points={stat.points.map((point) => ({ key: point.day, value: point.value }))} label={stat.label} color={stat.color} />
             </CardContent>
           </Card>
         );

@@ -18,7 +18,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode }).groups.flatMap((group) => group.items.map((item) => item.id)));
     const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
-    expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview"].sort());
+    expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });
   it("orders the Social pills like the prototype: Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;

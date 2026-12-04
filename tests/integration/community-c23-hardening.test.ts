@@ -39,7 +39,7 @@ const appGrants: Record<string, string> = {
   community_channel_reads: "S", community_channels: "S", community_chat_purge_runs: "", community_chat_state: "S", community_comment_revisions: "S",
   community_comments: "SIU", community_daily_counts: "S", community_dm_blocks: "S", community_dm_conversations: "S", community_dm_messages: "S",
   community_dm_participants: "S", community_dm_report_evidence: "", community_email_deliveries: "", community_email_feedback: "", community_email_feedback_grants: "", community_email_suppressions: "", community_event_links: "", community_exits: "S",
-  community_files: "SIU", community_harvest_report_quotas: "", community_harvest_reports: "", community_invites: "SIU", community_likes: "SIU", community_live_comments: "", community_live_events: "S", community_member_profiles: "",
+  community_files: "SIU", community_picture_files: "SI", community_harvest_report_quotas: "", community_harvest_reports: "", community_invites: "SIU", community_likes: "SIU", community_live_comments: "", community_live_events: "S", community_member_profiles: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.

@@ -299,7 +299,8 @@
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
-    "phoneBack": "Back"
+    "phoneBack": "Back",
+    "phoneActivity": "Activity"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -3227,6 +3228,44 @@
     "forumPostingValues": {
       "everyone": "Everyone",
       "hosts": "Only hosts"
+    },
+    "picture": {
+      "label": "Picture",
+      "alt": "Community picture",
+      "drop": "Drop a picture here",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
+      "select": "Select picture",
+      "replace": "Replace",
+      "remove": "Remove",
+      "saveFirst": "Save the community to add a picture.",
+      "saved": "Picture updated.",
+      "removed": "Picture removed.",
+      "removeTitle": "Remove the picture?",
+      "removeBody": "The community will show its initials instead.",
+      "keep": "Keep picture",
+      "progressLabel": "Upload progress",
+      "cancel": "Cancel",
+      "scanning": "Waiting for the safety check.",
+      "checkAgain": "Check again",
+      "dismiss": "Dismiss",
+      "tryAgain": "Try again",
+      "chooseAnother": "Choose another",
+      "reload": "Reload",
+      "phases": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "uploadingPercent": "Uploading {percent}%",
+        "verifying": "Checking the image"
+      },
+      "problems": {
+        "type": "Use a JPG, PNG or WebP image.",
+        "size": "The image must be larger than 0 and at most {mb} MB.",
+        "rejected": "This image was not accepted. Choose another.",
+        "interrupted": "The upload was interrupted. Try again.",
+        "failed": "The image could not be uploaded. Try again.",
+        "scan": "The image failed the safety check. Choose another.",
+        "stale": "This community changed since you opened it. Reload, then try again."
+      }
     }
   },
   "CommunityPage": {
@@ -11708,6 +11747,33 @@
     "focusToday": "Today",
     "focusEvent": "{when} · Event",
     "focusOverdue": "Overdue · {when}",
-    "empty": "Nothing here yet"
+    "empty": "Nothing here yet",
+    "recentlyOpened": "Recently opened",
+    "untitled": "Untitled",
+    "recentKind": {
+      "doc": "Document",
+      "contact": "Person",
+      "campaign": "Campaign",
+      "community": "Community"
+    },
+    "activity": {
+      "pageTitle": "Activity",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "untitled": "Untitled",
+      "seeMore": "See more",
+      "empty": "No activity yet",
+      "joined": "Someone joined {community}.",
+      "joinedNamed": "{person} joined {community}.",
+      "gift": "{amount} to {fund}.",
+      "kinds": {
+        "member_joined": "New community member",
+        "newsletter_sent": "Newsletter sent",
+        "gift_recorded": "Gift recorded",
+        "doc_updated": "Document updated",
+        "article_updated": "Article updated",
+        "task_completed": "Task completed"
+      }
+    }
   }
 }

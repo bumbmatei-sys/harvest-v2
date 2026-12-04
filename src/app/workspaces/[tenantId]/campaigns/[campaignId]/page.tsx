@@ -6,6 +6,7 @@ import { ArrowLeft, Flag, Kanban, PiggyBank, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
+import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { AccessError, can } from "@/server/permissions";
 import { getChecklist } from "@/server/campaign-checklist";
@@ -38,6 +39,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const campaign = await getCampaign(getDb(), session.user.id, tenantId, campaignId)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!campaign) notFound();
+  noteRecentOpen(session.user.id, tenantId, "campaign", campaignId);
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const canActivate = workspace ? can(workspace.role, "campaigns:activate") : false;
   // The setup checklist is for the people who set the campaign up (they can write campaigns), not for read-only members.
