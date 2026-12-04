@@ -7,6 +7,7 @@ describe("Discover shelves", () => {
   it("show only on the plain browse view with enough listings", () => {
     expect(shelvesAllowed(browse, shelfMinTotal)).toBe(true);
     expect(shelvesAllowed({ ...browse, type: "course" }, shelfMinTotal)).toBe(true);
+    expect(shelvesAllowed({ ...browse, saved: true }, shelfMinTotal)).toBe(false);
     expect(shelvesAllowed(browse, shelfMinTotal - 1)).toBe(false);
     for (const filters of [{ q: "prayer" }, { category: "prayer" as const }, { language: "en" }, { free: true }, { free: false }, { sort: "newest" as const }])
       expect(shelvesAllowed({ ...browse, ...filters }, 50), JSON.stringify(filters)).toBe(false);

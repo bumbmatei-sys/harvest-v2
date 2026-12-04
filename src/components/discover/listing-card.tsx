@@ -19,6 +19,8 @@ import { SaleLine } from "./sale-line";
 export type ListingCardItem = Pick<DiscoverCard, "type" | "id" | "slug" | "name" | "summary" | "hostName" | "category" | "language" | "audience" | "free" | "pricing" | "admission" | "updatedAt"> & {
   /** Optional data a surface may carry: a cover image from Harvest's own file route, a formatted price, the old price and the end of a running sale. */
   coverUrl?: string | null; price?: string | null; oldPrice?: string | null; saleEndsAt?: string | null;
+  /** A community's active members, only when Discover returns it (5 or more); shown instead of the joining route. */
+  memberCount?: number | null;
 };
 const admissionKeys = ["open", "apply", "invite", "entitlement"] as const;
 const contentIcons = { course: BookOpen, product: FileText, community: MessagesSquare } as const;
@@ -118,7 +120,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
             <Category aria-hidden="true" className="size-3.5" />
             {t(`categories.${item.category as DiscoverCategory}`)}
           </span>}
-          {admission && <span className="flex items-center gap-1 rounded-md border px-1.5 py-0.5">{t(`admission.${admission}`)}</span>}
+          {(item.memberCount || admission) && <span className="flex items-center gap-1 rounded-md border px-1.5 py-0.5">{item.memberCount ? t("members", { count: item.memberCount }) : t(`admission.${admission}`)}</span>}
           {status && <span className="flex items-center gap-1">{status}</span>}
         </div>
 

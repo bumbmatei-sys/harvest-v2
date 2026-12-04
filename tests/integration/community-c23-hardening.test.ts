@@ -46,7 +46,7 @@ const appGrants: Record<string, string> = {
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
   community_points_hidden_members: "",
   retention_rule_status: "", retention_rule_runs: "", retention_contact_reviews: "",
-  connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "",
+  connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "", discover_saves: "SID",
 };
 
 // Reviewed definers that do not clear every app.* flag on entry. Each sets only its own single-purpose flag, keys every read on
@@ -58,6 +58,8 @@ const scopedFlagDefiners: Record<string, string> = {
   discover_platform_resolve_report: "app.discover_platform", community_exit_record: "app.community_stats_write",
   // 0184: the yes/no Harvest-hidden check runs inside row policies and other definers, so it restores its one flag instead of resetting.
   community_harvest_hidden: "app.community_takedown",
+  // 0190: the Discover member count (5 or more active members) runs per result inside discover_search; it keys on the one community and restores its flag.
+  discover_member_count: "app.discover_member_count",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",
