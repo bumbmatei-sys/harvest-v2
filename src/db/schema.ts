@@ -3087,7 +3087,7 @@ export const catalogLandings = pgTable("catalog_landings", {
   check("catalog_landing_lists", sql`jsonb_typeof(${t.faq}) = 'array' and jsonb_array_length(${t.faq}) <= 12
     and (${t.body} is null or (jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= 65536))`),
   check("catalog_landing_price", sql`(${t.priceCents} is null and ${t.currency} is null and ${t.saleCents} is null)
-    or (${t.priceCents} between 100 and 10000000 and ${t.currency} in ('USD','EUR','GBP'))`),
+    or (${t.priceCents} between 100 and 10000000 and ${t.currency} in ('USD','EUR','GBP','RON'))`),
   check("catalog_landing_sale", sql`(${t.saleCents} is null and ${t.saleStartsAt} is null and ${t.saleEndsAt} is null)
     or (${t.saleCents} > 0 and ${t.saleCents} < ${t.priceCents} and ${t.saleStartsAt} is not null and ${t.saleEndsAt} > ${t.saleStartsAt})`),
   check("catalog_landing_version", sql`${t.version} > 0`),

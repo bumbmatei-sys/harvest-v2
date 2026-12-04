@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { can, legacyRules } from "../../src/lib/permissions";
 import { everyPermission, parseRoleToken, permissionArea, roleToken, withinGrants } from "../../src/lib/access-areas";
 import { resolveModeNavigation } from "../../src/lib/navigation";
+import { featureAccessFor } from "../../src/server/feature-access";
 
 // The legacy role matrix with the approved exception for CRM contact visibility.
 function frozen(role: string, p: string): boolean {
@@ -13,7 +14,7 @@ function frozen(role: string, p: string): boolean {
   if (p === "social:approvals_settings") return role === "owner";
   return role === "owner" || role === "admin";
 }
-const addedPermissions = new Set(["volunteers:participate", "volunteers:manage", "payments:finance", "payments:manage"]);
+const addedPermissions = new Set(["volunteers:read", "volunteers:participate", "volunteers:manage", "payments:finance", "payments:manage"]);
 
 describe("feature access, code capabilities", () => {
   it("applies the legacy role matrix and the CRM contact visibility rule", () => {
@@ -31,6 +32,19 @@ describe("feature access, code capabilities", () => {
     expect(can("admin", "payments:finance")).toBe(true);
     expect(can("admin", "payments:manage")).toBe(false);
     expect(can("owner", "payments:manage")).toBe(true);
+  });
+  it("gives a collaborator the Volunteers level granted: manage manages, view only reads, none nothing", () => {
+    const manage = roleToken("collaborator", { volunteers: "manage" }), view = roleToken("collaborator", { volunteers: "view" }), none = roleToken("collaborator", { crm: "manage" });
+    for (const p of ["volunteers:read", "volunteers:participate", "volunteers:manage"] as const) expect(can(manage, p), p).toBe(true);
+    expect(can(view, "volunteers:read")).toBe(true);
+    expect(can(view, "volunteers:participate")).toBe(false);
+    expect(can(view, "volunteers:manage")).toBe(false);
+    for (const p of ["volunteers:read", "volunteers:participate", "volunteers:manage"] as const) expect(can(none, p), p).toBe(false);
+    // A plain viewer keeps the original rule; members read and take part.
+    expect(can("viewer", "volunteers:read")).toBe(false);
+    expect(can("member", "volunteers:read")).toBe(true);
+    expect(featureAccessFor("volunteers:read")).toEqual({ key: "volunteers", level: "view" });
+    expect(featureAccessFor("volunteers:manage")).toEqual({ key: "volunteers", level: "manage" });
   });
   it("maps every permission to an area (exhaustive at compile time)", () => { expect(everyPermission.length).toBe(Object.keys(permissionArea).length); });
   it("collaborator with Social manage holds social and nothing else", () => {

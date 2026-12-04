@@ -90,6 +90,12 @@ it("applies a sale only while it runs, refuses a sale that is not lower or alrea
   // Removing the price restores free enrolment.
   await saveLanding(f.db, owner, tenant, courseId, landing(2));
   expect((await publicLanding(f.db, "pray-daily"))?.price).toBeNull();
+  // A price in Romanian lei (4 Dec) is accepted and projected like any other currency; an unsupported one is refused by the schema and the database.
+  await saveLanding(f.db, owner, tenant, courseId, landing(3, { price: { cents: 4900, currency: "RON" }, sale: running }));
+  expect((await publicLanding(f.db, "pray-daily"))?.price).toMatchObject({ currency: "RON", cents: 1900, oldCents: 4900 });
+  await expect(saveLanding(f.db, owner, tenant, courseId, landing(4, { price: { cents: 4900, currency: "SEK" } }))).rejects.toMatchObject({ status: 400 });
+  await expect(f.admin.query("update catalog_landings set currency = 'SEK' where item_id = $1", [courseId])).rejects.toThrow(/catalog_landing_price/);
+  await saveLanding(f.db, owner, tenant, courseId, landing(4));
 });
 
 it("lets only people who have the item review it, once each and editable, and masks small groups", async () => {

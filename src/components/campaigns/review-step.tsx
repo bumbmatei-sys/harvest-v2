@@ -1,11 +1,12 @@
 "use client";
 import { CircleAlert } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { departmentKeys, moduleKeys, type WizardStep } from "@/lib/campaign-wizard";
 import { currencyDigits, outreachKeys, parseMoney, type DraftView, type WizardForm } from "@/lib/campaign-wizard-form";
 import type { Issue } from "@/lib/campaign-wizard";
+import { formatCurrency } from "@/lib/money";
 import type { WizardPerson } from "@/components/campaigns/teams-step";
 
 /**
@@ -16,7 +17,7 @@ import type { WizardPerson } from "@/components/campaigns/teams-step";
 export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit }: {
   form: WizardForm; draft: DraftView; people: WizardPerson[]; issues: readonly Issue[]; serverIssues: readonly Issue[]; onEdit: (step: WizardStep) => void;
 }) {
-  const t = useTranslations("CampaignWizard"), tr = useTranslations("CampaignWizard.review"), format = useFormatter();
+  const t = useTranslations("CampaignWizard"), tr = useTranslations("CampaignWizard.review"), format = useFormatter(), locale = useLocale();
   const blocking = issues.length ? issues : serverIssues;
   const nameOf = (userId: string) => people.find((person) => person.id === userId)?.name || t("aMember");
   const owner = nameOf(draft.createdBy);
@@ -25,7 +26,7 @@ export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit }
   const place = [[t("place.structure"), form.place.structure ? t(`place.structures.${form.place.structure}`) : notSet],
     [t("place.country"), form.place.country || notSet], [t("place.cityRegion"), form.place.cityRegion || notSet],
     [tr("dates"), form.place.startDate && form.place.endDate ? `${date(form.place.startDate)} – ${date(form.place.endDate)}` : notSet], [t("place.timeZone"), form.place.timeZone || notSet]];
-  const money = (text: string) => { const parsed = parseMoney(text, form.budget.currency); return parsed.ok && parsed.minor !== null ? format.number(parsed.minor / 10 ** currencyDigits(form.budget.currency), { style: "currency", currency: form.budget.currency }) : notSet; };
+  const money = (text: string) => { const parsed = parseMoney(text, form.budget.currency); return parsed.ok && parsed.minor !== null ? formatCurrency(parsed.minor / 10 ** currencyDigits(form.budget.currency), form.budget.currency, locale) : notSet; };
   const yesNo = (on: boolean) => tr(on ? "yes" : "no");
   const departments = departmentKeys.filter((key) => form.leaders.departments.includes(key));
   const connected = outreachKeys.filter((key) => form.connect[key]);

@@ -6,11 +6,12 @@ import { useTranslations } from "next-intl";
 import { PackageOpen } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
+import { CardPrice } from "@/components/catalog/card-price";
 import { ShelfAction, ShelfBadges } from "@/components/communities/shelf-action";
 import { publicPath } from "@/lib/catalog";
 import type { ShelfItem } from "@/server/community-shelf";
 
-/** C16 Products as the kit's product grid: a tile per free download, its name and summary, Free, its marks and the access step. */
+/** C16 Products as the kit's product grid: a tile per download, its name and summary, its price (CardPrice), its marks and the access step. */
 export function CommunityProducts({ items }: { items: ShelfItem[] }) {
   const t = useTranslations("CommunityShelf");
   const title = t("productsTitle");
@@ -36,7 +37,7 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
                   </h3>
                   {product.summary && <p className="text-muted-foreground text-sm">{product.summary}</p>}
                 </div>
-                <p className="font-medium">{t("free")}</p>
+                <CardPrice price={product.price} />
               </div>
               <div className="relative z-10 space-y-3">
                 <ShelfBadges item={product} />
