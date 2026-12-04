@@ -15,6 +15,8 @@ import { notify } from "@/lib/toast";
 import { CalendarLogo } from "@/components/office/provider-logo";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const StartHour = 0, EndHour = 24;
 import { Button } from "@/components/ui/button";
@@ -68,6 +70,8 @@ export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api,
   const editing = event !== null;
   const [calendars, setCalendars] = useState<NamedCalendar[] | null>(null), [calendarRef, setCalendarRef] = useState(event?.calendarRef ?? "");
   const [title, setTitle] = useState(event?.title ?? "");
+  // Phones (Harvest Mobile M5): a full-screen page with the prototype's round back button and Save in the top bar, and 44px fields.
+  const phone = useIsMobile();
   const [description, setDescription] = useState(event?.description ?? "");
   const zone = event?.timezone || calendars?.find((calendar) => calendar.ref === calendarRef)?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const initial = useMemo(() => {
@@ -153,8 +157,10 @@ export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api,
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && !busy && onClose()}>
       <SheetContent side="right" showCloseButton={false} className="w-full gap-0 sm:max-w-md" data-testid="event-form">
-        <SheetHeader className="border-b">
-          <SheetTitle>{editing ? t("editTitle") : t("newTitle")}</SheetTitle>
+        {phone && <PhoneDetailHeader title={editing ? t("editTitle") : t("newTitle")} backLabel={t("close")} onBack={() => { if (!busy) onClose(); }}
+          action={!(writes && !granted) && <Button type="button" size="responsive" className="rounded-full" disabled={off || !valid} onClick={() => void save()} data-testid="form-save">{busy && <Spinner />}{t("save")}</Button>} />}
+        <SheetHeader className={phone ? "border-b pt-0" : "border-b"}>
+          <SheetTitle className={phone ? "sr-only" : undefined}>{editing ? t("editTitle") : t("newTitle")}</SheetTitle>
           {!writes && <SheetDescription data-testid="form-writes-note">{w("writesOff")}</SheetDescription>}
           {writes && <SheetDescription className="sr-only">{editing ? t("editTitle") : t("newTitle")}</SheetDescription>}
         </SheetHeader>
@@ -172,7 +178,7 @@ export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api,
           {t(`problem.${problem}`)}
           {problem === "changed" && <Button type="button" variant="outline" size="responsive" onClick={() => { onChanged(); onClose(); }} data-testid="form-reload">{t("reload")}</Button>}
         </AlertDescription></Alert></div>}
-        <fieldset disabled={off} className="grid gap-4 border-0 p-4">
+        <fieldset disabled={off} className="grid gap-4 border-0 p-4 max-lg:[&_input:not([type=checkbox])]:h-11 max-lg:[&_[data-slot=select-trigger]]:h-11 max-lg:[&_button[id$=-date]]:h-11">
           <div className="*:not-first:mt-1.5">
             <Label htmlFor="title">{t("title")}</Label>
             <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -307,9 +313,10 @@ export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api,
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-lg:min-h-11 max-lg:gap-3">
             <Checkbox
               id="all-day"
+              className="relative after:absolute after:-inset-[15px] after:content-[''] lg:after:hidden"
               checked={allDay}
               onCheckedChange={(checked) => setAllDay(checked === true)}
             />
@@ -331,18 +338,18 @@ export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api,
             <p id="attendees-note" className="text-sm text-muted-foreground" data-testid="form-attendees-note">{t("invitesOff")}</p>
           </div>
           <div className="*:not-first:mt-1.5">
-            <div className="flex items-center gap-2">
-              <Switch id="meeting-link" checked={meeting && meetingOk} onCheckedChange={setMeeting} disabled={off || !meetingOk} aria-describedby={meetingOk ? undefined : "meeting-note"} data-testid="form-meeting" />
+            <div className="flex items-center gap-2 max-lg:min-h-11 max-lg:gap-3">
+              <Switch id="meeting-link" className="relative after:absolute after:-inset-y-[14px] after:-inset-x-1.5 after:content-[''] lg:after:hidden" checked={meeting && meetingOk} onCheckedChange={setMeeting} disabled={off || !meetingOk} aria-describedby={meetingOk ? undefined : "meeting-note"} data-testid="form-meeting" />
               <Label htmlFor="meeting-link">{t("meetingLink")}</Label>
             </div>
             {!meetingOk && <p id="meeting-note" className="text-sm text-muted-foreground" data-testid="form-meeting-note">{t("meetingOff")}</p>}
           </div>
         </fieldset>
         </div>
-        <SheetFooter className="flex-row border-t sm:justify-end">
+        {!phone && <SheetFooter className="flex-row border-t sm:justify-end">
           <Button type="button" variant="outline" size="responsive" onClick={onClose} disabled={busy} data-testid="form-close">{t("close")}</Button>
           <Button type="button" size="responsive" disabled={off || !valid} onClick={() => void save()} data-testid="form-save">{busy && <Spinner />}{t("save")}</Button>
-        </SheetFooter>
+        </SheetFooter>}
         </>}
       </SheetContent>
     </Sheet>
