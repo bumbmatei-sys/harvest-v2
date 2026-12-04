@@ -55,7 +55,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
   // The prototype's order: communities, figures, notifications, today's focus.
   const main = page.locator("main");
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Ministry analytics", "Notifications", "Today’s focus"]);
-  await expect(main.locator("[data-home-communities] a")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
+  await expect(main.locator("[data-home-communities] a > span:last-child")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
   await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("3 recorded gifts");
@@ -64,6 +64,8 @@ test("phone Home overview: communities, figures, notifications and today's focus
 
   // Every link and button on the page is a 44px target (the See all links reach it through an invisible extension).
   for (const target of await main.locator("a, button").all()) {
+    // Centre each target first, so the floating dock never covers what is measured.
+    await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const box = await target.boundingBox();
     if (!box) continue;
     const hit = await target.evaluate((el, y) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2;
@@ -71,6 +73,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
     expect(hit || box.height >= 44, `${await target.textContent()} tap target`).toBe(true);
   }
 
+  await main.evaluate((el) => el.scrollTo(0, 0));
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${mode} overflow`).toBe(true);
