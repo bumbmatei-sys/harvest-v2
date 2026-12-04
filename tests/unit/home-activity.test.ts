@@ -22,7 +22,9 @@ describe("activity feed gates", () => {
     expect(viewer.memberNames).toBe(false);
   });
   it("follows a collaborator's area grants", () => {
-    const crm = feed(roleToken("collaborator", { crm: "view" }));
+    // 0193 copied every CRM grant to the Tasks sub-grant under Office: task activity follows the Tasks grant.
+    expect(feed(roleToken("collaborator", { crm: "view" })).kinds).toMatchObject({ task_completed: false });
+    const crm = feed(roleToken("collaborator", { crm: "view", tasks: "view" }));
     expect(crm.kinds).toMatchObject({ task_completed: true, member_joined: false, gift_recorded: false, doc_updated: false });
     expect(crm.memberNames).toBe(false);
   });

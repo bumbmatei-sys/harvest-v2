@@ -23,6 +23,7 @@ const actor = { tenantId: z.uuid(), actorId: z.string().min(1).max(200) };
 const contactRef = z.uuid().nullable();
 const optionalId = z.uuid().nullable();
 const fieldNames = <const T extends readonly [string, ...string[]]>(names: T) => z.array(z.enum(names)).max(names.length);
+const count = z.number().int().min(0);
 const redacted = z.object({ redacted: z.literal(true), length: z.number().int().min(0) }).strict();
 
 const personFields = ["name", "notes", "email", "phone", "social"] as const;
@@ -31,12 +32,14 @@ const linkFields = ["title", "primary"] as const;
 const dealFields = ["name", "amount", "currency", "expectedCloseDate", "ownerUserId", "companyId", "contactId", "closedReason"] as const;
 
 const taskData = z.object({
-  ...actor, taskId: z.uuid(), version: z.number().int().min(1), status: z.enum(["open", "done"]), priority: z.enum(["none", "low", "medium", "high"]),
+  ...actor, taskId: z.uuid(), version: z.number().int().min(1), status: z.enum(["open", "in_progress", "done"]), priority: z.enum(["none", "low", "medium", "high"]),
   dueAt: z.iso.datetime({ offset: true }).nullable(), assigneeId: z.string().max(200).nullable(),
   contactId: contactRef, companyId: optionalId, opportunityId: optionalId, body: redacted,
+  // Tasks T1a, additive: project, repeat and series ids, and subtask counts (never titles). `in_progress` is the new board status.
+  projectId: optionalId.optional(), repeat: z.enum(["none", "daily", "weekly", "monthly"]).optional(), seriesId: optionalId.optional(),
+  subtasks: z.object({ total: count, done: count }).strict().optional(),
 });
 const noteData = z.object({ ...actor, noteId: z.uuid(), version: z.number().int().min(1), contactId: contactRef, companyId: optionalId, opportunityId: optionalId, archived: z.boolean(), body: redacted }).strict();
-const count = z.number().int().min(0);
 const importCounts = z.object({ ...actor, importId: z.uuid(), entity: z.enum(["person", "company"]), total: count, created: count, updated: count, skipped: count, failed: count }).strict();
 
 export const crmEventContracts = {
