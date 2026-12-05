@@ -17,7 +17,7 @@ export function PhoneBackButton({ fallback }: { fallback: string }) {
 
 /**
  * The page's own title, small, in one pill in the middle of the phone header (founder's prototype: no big page titles on the phone). It mirrors the
- * page's h1, which stays in the page for screen readers (visually hidden below lg by globals.css), so every screen gets it without its own change.
+ * page's h1, which stays in the page for screen readers (visually hidden below lg by globals.css), so every screen gets it without its own change. A page that shows its own title (or none) marks its h1 `data-phone-untitled` and the bar keeps only the back button and the page's actions.
  */
 export function PhonePageTitle({ pathname }: { pathname: string }) {
   const [title, setTitle] = useState("");
@@ -25,7 +25,7 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
     const content = document.querySelector("[data-shell-content]");
     if (!content) return;
     // A record page names its kind in the pill ("Person", prototype "Contact") and shows its own name large in the page (`data-phone-heading`).
-    const read = () => setTitle(content.querySelector("[data-phone-heading]")?.getAttribute("data-phone-heading") ?? content.querySelector("h1")?.textContent?.trim() ?? "");
+    const read = () => setTitle(content.querySelector("[data-phone-untitled]") ? "" : content.querySelector("[data-phone-heading]")?.getAttribute("data-phone-heading") ?? content.querySelector("h1")?.textContent?.trim() ?? "");
     read();
     const observer = new MutationObserver(read);
     observer.observe(content, { childList: true, subtree: true, characterData: true });

@@ -19,8 +19,10 @@ import { challengeFilters, challengePercent, challengePhase, challengeStanding, 
  * The challenges list: on phones one toolbar row (search, add and more for hosts), then filter pills, then the count, then the rows; on wide screens the
  * same controls in one row. `base` is the points page the rows belong to (member or ministry side); rows link to the challenge's own screen below it. Hosts get "New challenge" and the points settings; members get neither control.
  */
-export function ChallengeList({ base, challenges, now, host, target, settings }: {
+export function ChallengeList({ base, challenges, now, host, target, settings, shell = false }: {
   base: string; challenges: ChallengeRow[]; now: number; host: boolean; target: PointsTarget; settings: PointsSettingsValue;
+  /** In the ministry shell the phone top bar holds the settings button, so the ⋯ menu is left to wide screens. */
+  shell?: boolean;
 }) {
   const t = useTranslations("CommunityPoints.challenges"), h = useTranslations("CommunityPoints.host"), format = useFormatter();
   const [query, setQuery] = useState(""), [filter, setFilter] = useState<ChallengeFilter>("all"), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false);
@@ -40,7 +42,7 @@ export function ChallengeList({ base, challenges, now, host, target, settings }:
         <Button className="hidden lg:inline-flex" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{h("new")}</Button>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <PhoneRoundButton label={h("more")} className="lg:size-9"><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+            <PhoneRoundButton label={h("more")} className={shell ? "max-lg:hidden lg:size-9" : "lg:size-9"}><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => setEditing(true)}><Settings2 aria-hidden="true" />{h("settings")}</DropdownMenuItem>

@@ -38,12 +38,12 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
     {!shell && <div className="lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>}
     <div className={shell ? "space-y-4 lg:space-y-6" : "space-y-4 p-4 lg:space-y-6 lg:p-6"}>
       <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
-        {shell ? <h1 className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1> : <h2 className="text-xl font-semibold break-words">{challenge.title}</h2>}
+        {shell ? <h1 data-phone-untitled className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1> : <h2 className="text-xl font-semibold break-words">{challenge.title}</h2>}
         <Button asChild variant="outline" className="min-h-11"><Link href={list} prefetch={false}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
       </div>
       <Card>
         <CardHeader>
-          {!shell && <CardTitle className="text-lg font-semibold break-words lg:hidden"><h2>{challenge.title}</h2></CardTitle>}
+          <CardTitle className="text-lg font-semibold break-words lg:hidden"><h2>{challenge.title}</h2></CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={phase === "active" ? "secondary" : "outline"}>{c(`phase.${phase}`)}</Badge>
             {standing !== "open" && <Badge variant={standing === "completed" ? "default" : "outline"}>{c(`standing.${standing}`)}</Badge>}

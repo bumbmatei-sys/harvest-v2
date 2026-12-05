@@ -4,6 +4,7 @@ import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { addMember } from "./helpers/follow-up";
 
 // C19: points, levels, leaderboard, challenges and the activity heat map, on desktop (1280) and phone (390), light and dark.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
@@ -214,21 +215,43 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await owner.getByRole("link", { name: "All challenges" }).click();
     await expect(owner).toHaveURL(/tab=challenges/);
     expect((await owner.goto(`${hostPage}/challenges/${randomUUID()}`))?.status()).toBe(404);
-    // Phone: the shell's own header carries back and the title pill; the page keeps its h1 for screen readers; 44px round add and more beside the search.
+    // Phone: the top bar holds only the round back button and the round 44px settings button at the right (no title pill); the page keeps its h1 for
+    // screen readers; the content starts right under the bar; 44px round add beside the search (settings moved to the bar).
     await owner.goto(`${hostPage}?tab=challenges`);
     await owner.setViewportSize({ width: 390, height: 844 });
-    for (const name of ["New challenge", "More"]) {
-      const box = await owner.getByRole("button", { name }).boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(owner.locator("[data-phone-title] span")).toHaveCount(0);
     await expect(owner.getByRole("heading", { name: "Points", level: 1 })).toHaveCSS("position", "absolute");
-    await expect(owner.locator("[data-phone-title]")).toContainText("Points");
+    const header = (await owner.locator("[data-shell-header]").boundingBox())!, back = (await owner.locator("[data-phone-back]").boundingBox())!;
+    const bar = (await owner.locator("[data-shell-header]").getByRole("button", { name: "Points settings" }).boundingBox())!;
+    expect(bar.width).toBeGreaterThanOrEqual(44); expect(bar.height).toBeGreaterThanOrEqual(44);
+    expect(bar.x + bar.width).toBeGreaterThan(390 - 24); expect(Math.abs(bar.y - back.y)).toBeLessThan(2);
+    await expect(owner.getByRole("button", { name: "More" })).toBeHidden();
+    const add = (await owner.getByRole("button", { name: "New challenge" }).boundingBox())!;
+    expect(add.width).toBeGreaterThanOrEqual(44); expect(add.height).toBeGreaterThanOrEqual(44);
+    expect((await owner.getByTestId("activity-heatmap").boundingBox())!.y - (header.y + header.height)).toBeLessThan(24);
+    await owner.locator("[data-shell-header]").getByRole("button", { name: "Points settings" }).click();
+    await expect(owner.getByRole("dialog", { name: "Points settings" })).toBeVisible();
+    await owner.keyboard.press("Escape");
+    await owner.goto(`${hostPage}/challenges/${first.id}`);
+    await expect(owner.locator("[data-phone-title] span")).toHaveCount(0);
+    await expect(owner.getByRole("heading", { name: "Write a post", level: 2 })).toBeVisible();
     await owner.setViewportSize({ width: 1280, height: 900 });
     // A member cannot open the ministry-side page.
     await ruth.goto(hostPage);
     await expect(ruth.getByTestId("activity-heatmap")).toHaveCount(0);
     await expect(ruth.getByRole("heading", { name: "Points", level: 1 })).toHaveCount(0);
+    // A ministry member who is only a plain member of the community gets the access notice, not host controls (the database would refuse them anyway).
+    const reader = await addMember(owner, browser, "member", `/api/workspaces/${tenant}`, { width: 1280, height: 900 });
+    try {
+      expect((await reader.page.request.put("/api/account/profile", { headers, data: { name: "Mary Reader", locale: null, cityRegion: null } })).ok()).toBe(true);
+      await join(reader.page, slug);
+      for (const path of [hostPage, `${hostPage}/challenges/${first.id}`]) {
+        await reader.page.goto(path);
+        await expect(reader.page.getByRole("button", { name: /Points settings|Turn on points|New challenge|Join challenge/ })).toHaveCount(0);
+        await expect(reader.page.getByTestId("activity-heatmap")).toHaveCount(0);
+        await expect(reader.page.getByTestId("challenge-detail")).toHaveCount(0);
+      }
+    } finally { await reader.context.close(); }
 
     // Members cannot use host actions even by calling the API.
     expect((await ruth.request.post(points, { headers, data: { action: "create", input: { title: "Mine", goal: "post", target: 1, startsAt: day(-1, 0), endsAt: day(0, 1) } } })).status()).toBe(404);
