@@ -64,8 +64,10 @@ it("answers not found while points are off, to non-members and across communitie
   const other = await GET(new Request("http://localhost/points?view=summary", { headers: { "x-test-user": member } }), { params: Promise.resolve({ tenantId, communityId: randomUUID() }) });
   expect(other.status).toBe(404);
   // Bad input is a client error, never a server error.
-  expect((await get(member, "view=days&scope=everyone")).status).toBeGreaterThanOrEqual(400);
-  expect((await get(member, "view=days&scope=member")).status).toBeGreaterThanOrEqual(400);
+  expect((await get(member, "view=days&scope=bogus")).status).toBe(400);
+  expect((await get(member, "view=days&scope=member")).status).toBe(400);
+  expect((await get(member, `view=days&scope=member&userId=${"x".repeat(300)}`)).status).toBe(400);
+  expect((await get(member, "view=days&scope=member&userId=")).status).toBe(400);
 });
 
 it("sums a member's own points and level, and counts only visible activity", async () => {
