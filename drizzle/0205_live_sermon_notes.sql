@@ -47,47 +47,59 @@ DO $$ BEGIN
       AND archived_at IS NULL AND EXISTS (SELECT FROM public.docs d WHERE d.id=doc_pages.doc_id AND d.tenant_id=doc_pages.tenant_id))$p$, current_user);
 END $$;
 --> statement-breakpoint
+CREATE FUNCTION public.community_live_notes_done(p_result jsonb,p_tenant text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+  PERFORM set_config('app.live_notes_doc','',true);
+  PERFORM set_config('app.tenant_id',coalesce(p_tenant,''),true);
+  RETURN public.community_live_comment_done(p_result);
+END $$;
+REVOKE ALL ON FUNCTION public.community_live_notes_done(jsonb,text) FROM PUBLIC;
+--> statement-breakpoint
 CREATE FUNCTION public.community_live_notes_operate(p_slug text,p_event uuid,p_action text,p_doc uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp SET app.live_notes_doc='' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id',true),''); ctx record;
+  prior_tenant text := current_setting('app.tenant_id',true);
   scope_tenant uuid; scope_community uuid; selected uuid; published timestamptz; copy jsonb;
 BEGIN
   PERFORM public.community_definer_reset();
+  PERFORM set_config('app.live_notes_doc','',true);
   IF p_action='read' THEN
     SELECT * INTO ctx FROM public.community_live_comment_context(p_slug,false);
     IF ctx.tenant IS NULL OR NOT public.community_user_can_read(ctx.tenant,ctx.community,actor) THEN
-      RETURN public.community_live_comment_done(NULL);
+      RETURN public.community_live_notes_done(NULL,prior_tenant);
     END IF;
     SELECT jsonb_build_object('publishedAt',n.published_at,'document',n.snapshot) INTO copy
       FROM public.community_live_notes n JOIN public.community_live_events e
         ON (e.tenant_id,e.community_id,e.id)=(n.tenant_id,n.community_id,n.event_id)
       WHERE n.tenant_id=ctx.tenant AND n.community_id=ctx.community AND n.event_id=p_event
         AND n.published_at IS NOT NULL AND public.community_live_in_window(e.state,e.scheduled_start,e.ended_at,now());
-    RETURN public.community_live_comment_done(copy);
+    RETURN public.community_live_notes_done(copy,prior_tenant);
   END IF;
 
   IF p_action IS NULL OR p_action NOT IN ('select','config','publish','unpublish') THEN
-    RETURN public.community_live_comment_done(NULL);
+    RETURN public.community_live_notes_done(NULL,prior_tenant);
   END IF;
   SELECT * INTO ctx FROM public.community_live_manager_context(p_slug);
   scope_tenant := ctx.o_tenant;
   scope_community := ctx.o_community;
   -- The event lock serializes selecting, publishing and unpublishing, including when no notes row exists.
   PERFORM 1 FROM public.community_live_events e WHERE e.tenant_id=scope_tenant AND e.community_id=scope_community AND e.id=p_event FOR UPDATE;
-  IF NOT FOUND THEN RETURN public.community_live_comment_done(NULL); END IF;
+  IF NOT FOUND THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
 
   SELECT doc_id,published_at INTO selected,published FROM public.community_live_notes
     WHERE tenant_id=scope_tenant AND community_id=scope_community AND event_id=p_event;
   IF p_action='select' THEN selected := p_doc; END IF;
   IF p_action IN ('select','publish','config') THEN
+    PERFORM set_config('app.tenant_id',scope_tenant::text,true);
     PERFORM set_config('app.live_notes_doc',coalesce(selected::text,''),true);
     IF selected IS NOT NULL AND NOT EXISTS (SELECT FROM public.docs d WHERE d.tenant_id=scope_tenant AND d.id=selected) THEN
-      IF p_action<>'config' THEN RETURN public.community_live_comment_done(NULL); END IF;
+      IF p_action<>'config' THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
       selected := NULL;
     END IF;
   END IF;
   IF p_action='config' THEN
-    RETURN public.community_live_comment_done(jsonb_build_object('docId',selected,'publishedAt',published));
+    RETURN public.community_live_notes_done(jsonb_build_object('docId',selected,'publishedAt',published),prior_tenant);
   END IF;
 
   IF p_action='select' THEN
@@ -104,16 +116,16 @@ BEGIN
         ORDER BY p.parent_id NULLS FIRST,p.position,p.id)
       FROM public.doc_pages p WHERE p.tenant_id=d.tenant_id AND p.doc_id=d.id AND p.archived_at IS NULL
     ),'[]'::jsonb)) INTO copy FROM public.docs d WHERE d.tenant_id=scope_tenant AND d.id=selected;
-    IF copy IS NULL THEN RETURN public.community_live_comment_done(NULL); END IF;
+    IF copy IS NULL THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
     IF octet_length(copy::text)>4194304 THEN RAISE EXCEPTION 'live_notes_size' USING ERRCODE='22023'; END IF;
     UPDATE public.community_live_notes SET snapshot=copy,published_at=clock_timestamp()
       WHERE tenant_id=scope_tenant AND community_id=scope_community AND event_id=p_event RETURNING published_at INTO published;
   END IF;
   INSERT INTO public.audit_logs(tenant_id,actor_id,action,target_id,metadata)
     VALUES(scope_tenant,actor,'community.live.notes.update',p_event::text,jsonb_build_object('decision',p_action));
-  RETURN public.community_live_comment_done(jsonb_build_object('publishedAt',published));
+  RETURN public.community_live_notes_done(jsonb_build_object('publishedAt',published),prior_tenant);
 EXCEPTION WHEN insufficient_privilege THEN
-  RETURN public.community_live_comment_done(NULL);
+  RETURN public.community_live_notes_done(NULL,prior_tenant);
 END $$;
 REVOKE ALL ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid) TO harvest_app;
