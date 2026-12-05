@@ -15,13 +15,23 @@ export type PageAction = "addSubpage" | "rename" | "duplicate" | "moveUp" | "mov
  * The Pages tree of a doc: nesting by indentation with collapse, the current page highlighted, and per-page actions in a menu. Reordering and nesting are menu actions
  * (move up or down, make a subpage of the page above, move out one level), so they work from the keyboard and on a touch screen without dragging.
  */
-export function PageTree({ docTitle, pages, current, canEdit, onOpen, onAdd, onAction, tenantId, favorites = [] }: {
+/** `query` narrows the tree to pages whose title matches, shown flat; `bare` leaves out the doc title, the heading and Add page (the phone drawer shows its own). */
+export function PageTree({ docTitle, pages, current, canEdit, onOpen, onAdd, onAction, tenantId, favorites = [], query = "", bare = false }: {
   tenantId: string; favorites?: readonly { id: string; title: string }[]; docTitle: string; pages: readonly TreePage[]; current: string; canEdit: boolean; onOpen: (id: string) => void; onAdd: () => void; onAction: (action: PageAction, page: TreePage) => void;
+  query?: string; bare?: boolean;
 }) {
   const t = useTranslations("Docs");
   const active = useMemo(() => pages.filter((p) => !p.archivedAt), [pages]);
   const archived = useMemo(() => pages.filter((p) => p.archivedAt && !pages.some((q) => q.id === p.parentId && q.archivedAt)), [pages]);
-  const tree = useMemo(() => buildPageTree(active), [active]);
+  const needle = query.trim().toLowerCase();
+  const tree = useMemo(() => {
+    const full = buildPageTree(active);
+    if (!needle) return full;
+    const out: PageTreeNode[] = [];
+    const walk = (nodes: readonly PageTreeNode[]) => nodes.forEach((n) => { if ((n.title || t("untitled")).toLowerCase().includes(needle)) out.push({ ...n, depth: 0, children: [] }); walk(n.children); });
+    walk(full);
+    return out;
+  }, [active, needle, t]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -56,11 +66,12 @@ export function PageTree({ docTitle, pages, current, canEdit, onOpen, onAdd, onA
     </li>;
   }
   return <nav aria-label={t("pages")} className="flex min-h-0 flex-col gap-2" data-docs-pages>
-    <h2 className="truncate border-b pb-2 text-sm font-semibold">{docTitle || t("untitled")}</h2>
-    <h3 className="text-xs font-medium text-muted-foreground">{t("pages")}</h3>
+    {!bare && <><h2 className="truncate border-b pb-2 text-sm font-semibold">{docTitle || t("untitled")}</h2>
+    <h3 className="text-xs font-medium text-muted-foreground">{t("pages")}</h3></>}
     <ul className="space-y-0.5">{tree.map((n) => row(n, tree, null))}</ul>
-    {canEdit && <Button type="button" variant="ghost" className="min-h-11 w-full justify-start gap-2 px-2 text-muted-foreground" onClick={onAdd}><Plus aria-hidden="true" />{t("addPage")}</Button>}
-    {archived.length > 0 && <div className="mt-2 space-y-1"><h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("archivedPages")}</h3>
+    {needle && tree.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted-foreground">{t("noPagesMatch")}</p>}
+    {canEdit && !bare && <Button type="button" variant="ghost" className="min-h-11 w-full justify-start gap-2 px-2 text-muted-foreground" onClick={onAdd}><Plus aria-hidden="true" />{t("addPage")}</Button>}
+    {archived.length > 0 && !needle && <div className="mt-2 space-y-1"><h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("archivedPages")}</h3>
       <ul>{archived.map((p) => <li key={p.id} className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground lg:min-h-9"><span className="min-w-0 flex-1 truncate">{p.title || t("untitled")}</span>
         {canEdit && <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-label={t("restorePage", { name: p.title || t("untitled") })} onClick={() => onAction("restore", p)}><ArchiveRestore aria-hidden="true" /></Button>}</li>)}</ul></div>}
     {favorites.length > 0 && <div className="mt-2 space-y-1 border-t pt-2" data-docs-sidebar-favorites><h3 className="text-xs font-medium text-muted-foreground">{t("favoritesSidebar")}</h3>

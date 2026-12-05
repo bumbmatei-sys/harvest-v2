@@ -1,6 +1,6 @@
 {
   "id": "d8fa82b9-f81a-44a5-811d-2c48c0b8a8a7",
-  "prevId": "0fb68ebe-9d6e-4ada-8b1b-334b42a668e9",
+  "prevId": "0a8b00e4-9981-4c81-ad28-6deafb004dc2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -34853,6 +34853,227 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ministry_expenses": {
+      "name": "ministry_expenses",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "spent_on": {
+          "name": "spent_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "voided_at": {
+          "name": "voided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ministry_expenses_idempotency_idx": {
+          "name": "ministry_expenses_idempotency_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ministry_expenses_spent_idx": {
+          "name": "ministry_expenses_spent_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "spent_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ministry_expenses_campaign_idx": {
+          "name": "ministry_expenses_campaign_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "spent_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ministry_expenses_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_expenses_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_expenses",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ministry_expenses_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "ministry_expenses_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "ministry_expenses",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ministry_expenses_tenant_id_id_pk": {
+          "name": "ministry_expenses_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_expense_currency": {
+          "name": "ministry_expense_currency",
+          "value": "\"ministry_expenses\".\"currency\" in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')"
+        },
+        "ministry_expense_amount": {
+          "name": "ministry_expense_amount",
+          "value": "\"ministry_expenses\".\"amount_cents\" between 1 and 1000000000000"
+        },
+        "ministry_expense_category": {
+          "name": "ministry_expense_category",
+          "value": "length(btrim(\"ministry_expenses\".\"category\")) between 1 and 80"
+        },
+        "ministry_expense_note": {
+          "name": "ministry_expense_note",
+          "value": "length(\"ministry_expenses\".\"note\") <= 500"
+        },
+        "ministry_expense_version": {
+          "name": "ministry_expense_version",
+          "value": "\"ministry_expenses\".\"version\" >= 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.ministry_locations": {

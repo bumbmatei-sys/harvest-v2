@@ -1,11 +1,11 @@
 import type { Editor, Range } from "@tiptap/core";
 import { Bold, Bookmark, CornerDownRight, Code, Code2, Columns2, FilePlus2, Heading1, Heading2, Heading3, Heading4, Highlighter, Italic, List, ListChecks, ListCollapse, ListOrdered, ListTree, Minus, Palette, Quote, RemoveFormatting, Strikethrough, Table, Type, Underline, type LucideIcon } from "lucide-react";
 import { docColors, docHighlights } from "@/lib/docs";
-import { AtSign, BadgeCheck, Layout, Link2, MousePointerClick, Pin, TextQuote, Eraser, FileText } from "lucide-react";
+import { AtSign, BadgeCheck, Layout, Link2, Network, MousePointerClick, Pin, TextQuote, Eraser, FileText } from "lucide-react";
 
 export type SlashSection = "suggestions" | "text" | "formatting" | "advanced" | "badges" | "colors" | "highlights";
 export const slashSections: readonly SlashSection[] = ["suggestions", "text", "formatting", "advanced", "badges", "colors", "highlights"];
-export type InsertKind = "button" | "link" | "markdown" | "template";
+export type InsertKind = "button" | "link" | "markdown" | "template" | "relationship";
 export type PageActions = { newPage: (child: boolean) => void; insert: (kind: InsertKind) => void };
 export type SlashItem = { id: string; section: SlashSection; icon: LucideIcon; keywords: string; swatch?: string; run: (editor: Editor, range: Range, actions: PageActions) => void };
 const colorNames = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "gray"] as const;
@@ -57,6 +57,7 @@ export const slashItems: readonly SlashItem[] = [
   { id: "layout4", section: "advanced", icon: Layout, keywords: "layout four columns 4", run: layout(4) },
   { id: "button", section: "advanced", icon: MousePointerClick, keywords: "button call to action", run: (e, r, a) => { chain(e, r).run(); a.insert("button"); } },
   { id: "websiteLink", section: "advanced", icon: Link2, keywords: "website link url address", run: (e, r, a) => { chain(e, r).run(); a.insert("link"); } },
+  { id: "linkRelated", section: "advanced", icon: Network, keywords: "link task person doc relationship related", run: (e, r, a) => { chain(e, r).run(); a.insert("relationship"); } },
   { id: "markdown", section: "advanced", icon: FileText, keywords: "markdown paste md", run: (e, r, a) => { chain(e, r).run(); a.insert("markdown"); } },
   { id: "template", section: "advanced", icon: FilePlus2, keywords: "template starter", run: (e, r, a) => { chain(e, r).run(); a.insert("template"); } },
   { id: "mention", section: "advanced", icon: AtSign, keywords: "mention person page task at", run: (e, r) => chain(e, r).insertContent("@").run() },
@@ -75,3 +76,19 @@ export function filterSlash(query: string, labelOf: (item: SlashItem) => string,
   if (!needle) return offered.slice();
   return offered.filter((item) => item.section !== "suggestions" && (labelOf(item).toLowerCase().includes(needle) || item.keywords.includes(needle)));
 }
+
+/**
+ * The phone insert menu (the + of the keyboard toolbar, and "/" on a phone): the same items as the slash menu, grouped as in the founder's reference.
+ * Text, lists and rich blocks name slash items above (one source of truth); attachments and media are actions of the editor that hosts the surface
+ * (`InsertMediaKind`), offered disabled when the host has none.
+ */
+export type InsertMediaKind = "file" | "camera" | "picture" | "video";
+export type PhoneInsertEntry = { slash: string } | { media: InsertMediaKind };
+export const phoneInsertGroups: readonly { id: "attachments" | "text" | "lists" | "rich" | "media"; entries: readonly PhoneInsertEntry[] }[] = [
+  { id: "attachments", entries: [{ media: "file" }, { media: "camera" }, { slash: "linkRelated" }] },
+  { id: "text", entries: [{ slash: "h1" }, { slash: "h2" }, { slash: "h3" }, { slash: "h4" }] },
+  { id: "lists", entries: [{ slash: "bulleted" }, { slash: "numbered" }, { slash: "checklist" }] },
+  { id: "rich", entries: [{ slash: "codeBlock" }, { slash: "quote" }] },
+  { id: "media", entries: [{ media: "picture" }, { media: "video" }, { media: "file" }] },
+];
+export const slashItem = (id: string) => slashItems.find((item) => item.id === id);

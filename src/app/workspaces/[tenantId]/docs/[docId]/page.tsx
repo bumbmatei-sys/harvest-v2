@@ -7,6 +7,8 @@ import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { docsEnabled, getDoc, getPage } from "@/server/docs";
+import { blogEnabled } from "@/server/blog-mode";
+import { can } from "@/lib/permissions";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -35,5 +37,5 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   const current = await getPage(db, user, tenantId, docId, wanted).catch(missing);
   if (!current) notFound();
   noteRecentOpen(user, tenantId, "doc", docId);
-  return <DocEditor origin={appOrigin()} key={wanted} tenantId={tenantId} detail={detail} page={current} userId={user} />;
+  return <DocEditor origin={appOrigin()} key={wanted} tenantId={tenantId} detail={detail} page={current} userId={user} blogOffered={blogEnabled() && can(workspace.role, "blog:manage")} />;
 }

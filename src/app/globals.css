@@ -94,16 +94,34 @@
 /* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Founder decision of 4 Dec 2026 (replacing the page-name pill and the title
    row of the same day): the top pills always name the sections and the floating page pills name the open page, so no phone page shows its title.
    The h1 stays for screen readers (visually hidden) on every page. Section list pages ("list") keep the count line (`data-phone-count`) and the
-   page's round actions (More, add) as one row, without the title text, so no empty band is left above the toolbar. On both, the
+   page's round actions (More, add), ordered by the phone list header block below. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
    privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  /* The count line is the visible start of the actions row: 14px, the prototype's count-line colour. */
+  /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
   [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
   [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+}
+/* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
+   the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the
+   removable filter chips, then the count line; every other child keeps its order after them, full width. Wrappers marked `data-phone-flat` add no
+   box, so places rendered by different components (a server header, a client toolbar) share one grid and each piece is rendered once. The grid gap
+   replaces the children's own vertical margins. Desktop is unchanged. */
+@media (width < 64rem) {
+  [data-phone-shell="list"] [data-phone-list-head] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.25rem; row-gap: 0.75rem; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] { display: contents; }
+  [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="filters"] { order: -2; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="count"] { order: -1; }
+  [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"],
+  [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 1 / -1; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
