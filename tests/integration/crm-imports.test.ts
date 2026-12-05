@@ -12,6 +12,7 @@ import { createFieldDefinition, patchRecordFields } from "../../src/server/crm-f
 import { commitImport, createImport, getImport, importReport, listImports, previewImport, rollbackImport, updateImport } from "../../src/server/crm-imports";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
 import { mergeContacts, previewMerge } from "../../src/server/crm-merge";
+import { setContactStar } from "../../src/server/crm-stars";
 import { withTenant } from "../../src/server/tenancy";
 import { parseCsvRecords } from "../../src/lib/csv";
 
@@ -470,6 +471,13 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query(`grant select, insert, update, delete on newsletter_subscribers, newsletter_subscriptions to ${role}`);
       for (const table of ["newsletter_subscribers", "newsletter_subscriptions"]) await fixture.admin.query(`create policy test_crm06_nl02 on ${table} to ${role} using (tenant_id = nullif(current_setting('app.nl02_tenant',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.nl02_tenant',true),'')::uuid)`);
       for (const table of tables) await fixture.admin.query(`create policy test_crm06_definer on ${table} to ${role} using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
+      // This fixture reassigns the merge definer without reassigning the stars table.
+      await fixture.admin.query(`grant select, insert on crm_contact_stars to ${role}`);
+      await fixture.admin.query(`create policy test_crm06_star_read on crm_contact_stars for select to ${role}
+        using (tenant_id::text = current_setting('app.crm_contact_stars_erase', true))`);
+      await fixture.admin.query(`create policy test_crm06_star_insert on crm_contact_stars for insert to ${role}
+        with check (tenant_id::text = current_setting('app.crm_contact_stars_erase', true)
+          and tenant_id::text = current_setting('app.tenant_id', true))`);
       // The private merge steps share the wrapper's restricted owner. The
       // consent guards also identify the merge definer by that owner.
       for (const name of mergeFunctions) {
@@ -492,9 +500,11 @@ describe("definers without superuser or BYPASSRLS", () => {
       await fixture.admin.query("set session_replication_role = replica");
       await fixture.admin.query("insert into ads_leads (tenant_id,id,ad_account_id,network,lead_ref,contact_id) values ($1,$2,$3,'meta','restricted-lead',$4)", [tenant, adLead, crypto.randomUUID(), dup.id]);
       await fixture.admin.query("set session_replication_role = origin");
+      await setContactStar(fixture.db, "owner-a", tenant, dup.id, { starred: true });
       const versions = { targetVersion: (await getContact(fixture.db, "owner-a", tenant, kept.id)).version, sourceVersion: (await getContact(fixture.db, "owner-a", tenant, dup.id)).version };
       const merged = await mergeContacts(fixture.db, "owner-a", tenant, kept.id, { sourceId: dup.id, ...versions });
       expect(merged.moved).toMatchObject({ identifiers: 1, consents: 1, notes: 1, values: 1 });
+      expect((await fixture.admin.query("select contact_id from crm_contact_stars where tenant_id=$1", [tenant])).rows).toEqual([{ contact_id: kept.id }]);
       expect((await fixture.admin.query("select target_id from doc_links where doc_id=$1", [linkedDoc])).rows).toEqual([{ target_id: kept.id }]);
       expect((await fixture.admin.query("select contact_id from ads_leads where id=$1", [adLead])).rows).toEqual([{ contact_id: kept.id }]);
       expect((await getContact(fixture.db, "owner-a", tenant, kept.id)).effectiveConsents).toMatchObject([{ status: "withdrawn" }]);
@@ -512,6 +522,8 @@ describe("definers without superuser or BYPASSRLS", () => {
       for (const table of ["newsletter_subscribers", "newsletter_subscriptions"]) await fixture.admin.query(`drop policy if exists test_crm06_nl02 on ${table}`);
       await fixture.admin.query("drop policy if exists test_crm06_newsletter_deliveries on newsletter_deliveries");
       await fixture.admin.query("drop policy if exists test_crm06_retention on retention_contact_reviews");
+      await fixture.admin.query("drop policy if exists test_crm06_star_read on crm_contact_stars");
+      await fixture.admin.query("drop policy if exists test_crm06_star_insert on crm_contact_stars");
       for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`drop policy if exists test_crm06_rights on ${table}`);
       await fixture.admin.query(`drop owned by ${role}`);
       await fixture.admin.query(`drop role ${role}`);

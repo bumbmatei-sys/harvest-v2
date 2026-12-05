@@ -1345,6 +1345,13 @@
       "when": 1796457784613,
       "tag": "0195_ministry_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796458573661,
+      "tag": "0196_crm_contact_merge_stars",
+      "breakpoints": true
     }
   ]
 }
