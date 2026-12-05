@@ -1352,6 +1352,13 @@
       "when": 1796458573661,
       "tag": "0196_crm_contact_merge_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796460000001,
+      "tag": "0198_community_points_member_visibility",
+      "breakpoints": true
     }
   ]
 }
