@@ -115,9 +115,12 @@ describe("demo ministry seed", () => {
   it("never writes history in the future when seeded just after midnight UTC", async () => {
     const earlyOwner = "star-demo-early";
     await f.db.insert(users).values({ id: earlyOwner, name: earlyOwner, email: `${earlyOwner}@example.invalid` });
-    const summary = await seedDemoMinistry(f.db, earlyOwner, { admin: f.admin, slugSuffix: "early", now: new Date("2026-12-05T00:30:00.000Z") });
+    const early = new Date("2026-12-04T00:30:00.000Z"); // a past day, so the real-clock consent check passes; 09:00 and 10:00 are after this `now`
+    const summary = await seedDemoMinistry(f.db, earlyOwner, { admin: f.admin, slugSuffix: "early", now: early });
     expect(summary).toMatchObject({ people: demoPeople.length, backdated: true });
     const { rows } = await f.admin.query("select max(created_at) as latest from public.contacts where tenant_id = $1", [summary.tenantId]);
-    expect(new Date(rows[0].latest).getTime()).toBeLessThanOrEqual(new Date("2026-12-05T00:30:00.000Z").getTime());
+    expect(new Date(rows[0].latest).getTime()).toBeLessThanOrEqual(early.getTime());
+    const consents = await f.admin.query("select max(occurred_at) as latest from public.contact_consents where tenant_id = $1", [summary.tenantId]);
+    expect(new Date(consents.rows[0].latest).getTime()).toBeLessThanOrEqual(early.getTime());
   }, 240_000);
 });
