@@ -1373,6 +1373,13 @@
       "when": 1796460000003,
       "tag": "0200_volunteer_contact_names",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796460000004,
+      "tag": "0201_workspace_invitation_links",
+      "breakpoints": true
     }
   ]
 }
