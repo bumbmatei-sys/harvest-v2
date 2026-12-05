@@ -89,17 +89,21 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
 
   // Access: any visibility can be published (hidden then shows only on community shelves); the shelf waits for publication.
   await openStep(page, "Access");
-  await expect(page.getByText("Publish this item to add it to a community shelf.")).toBeVisible();
-  await page.getByRole("radio", { name: /Unlisted/ }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByRole("dialog").getByText("Publish this item to choose communities.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  await page.getByRole("option", { name: /Link only/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
   await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();
 
   // Community shelf: one switch per community; the link confers no access (the learner content stays closed).
   await openStep(page, "Access");
-  await page.getByRole("switch", { name: "Course community" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog").getByRole("option", { name: /Course community/ }).click();
   await expect.poll(async () => ((await (await page.request.get(`/api/workspaces/${tenant}/catalog/${itemId}`)).json()).communityIds as string[])).toEqual([community]);
-  await expect(page.getByText("A shelf shows the item. People still sign in and enrol to open it.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   expect((await page.request.get("/api/catalog/bible-basics/content")).status()).toBe(404);
 
   // Download: files come from the private file service; only a ready file lets it publish.
@@ -119,7 +123,10 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(chosen.getByText("Ready")).toBeVisible();
   await expect(page.getByRole("button", { name: "Move guide.txt up" })).toBeDisabled();
   await openStep(page, "Access");
-  await page.getByRole("radio", { name: /Listed/ }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  await page.getByRole("option", { name: /Public/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
 
