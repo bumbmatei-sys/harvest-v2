@@ -11476,6 +11476,216 @@
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}"
   },
+  "Volunteers": {
+    "title": "Volunteers",
+    "tabsLabel": "Volunteer views",
+    "tabs": {
+      "rota": "Rota",
+      "teams": "Teams",
+      "requests": "Requests",
+      "availability": "Away"
+    },
+    "newShift": "New shift",
+    "newRole": "New team",
+    "moreActions": "More actions",
+    "back": "Back",
+    "loadFailed": "Could not load the rota.",
+    "retry": "Try again",
+    "week": {
+      "label": "Week",
+      "previous": "Previous week",
+      "next": "Next week",
+      "current": "This week",
+      "grid": "Shifts this week",
+      "scroll": "Week of shifts",
+      "zone": "Ministry time",
+      "moreText": "{count} more",
+      "moreLabel": "{count, plural, one {# more shift} other {# more shifts}} at this time",
+      "overlapTitle": "Shifts at this time",
+      "range": "{from} – {to}"
+    },
+    "viewLabel": "Rota view",
+    "views": {
+      "list": "List",
+      "week": "Week"
+    },
+    "search": "Search shifts",
+    "phoneCount": "{count, plural, =0 {No shifts} one {# shift} other {# shifts}}",
+    "listLabel": "Shifts",
+    "dayHeading": "{day}",
+    "columns": {
+      "shift": "Shift",
+      "time": "Time",
+      "role": "Team",
+      "people": "People",
+      "actions": "Actions"
+    },
+    "timeRange": "{start} to {end}",
+    "filled": "{filled} of {needed}",
+    "open": "Open sign-up",
+    "noRole": "No team",
+    "warnings": {
+      "unavailable": "Marked unavailable that day",
+      "double_booked": "Already serving at that time"
+    },
+    "emptyRota": "No shifts this week",
+    "noMatches": "No shifts match",
+    "clearSearch": "Clear search",
+    "volunteer": "Volunteer",
+    "you": "You",
+    "peopleLabel": "{count, plural, =0 {Nobody assigned} one {# person} other {# people}}",
+    "mine": {
+      "title": "My shifts",
+      "askedYou": "{name} asked you to take this shift"
+    },
+    "shift": {
+      "actions": "Actions for {name}",
+      "view": "View",
+      "edit": "Edit",
+      "assign": "Assign people",
+      "signup": "Sign up",
+      "decline": "Can't serve",
+      "swap": "Ask for a swap",
+      "withdraw": "Withdraw request",
+      "accept": "Accept swap",
+      "refuse": "Decline swap",
+      "pendingSwap": "Swap requested",
+      "pendingDecline": "Can't serve requested",
+      "assigned": "You're on this shift",
+      "remove": "Remove {name}",
+      "people": "People",
+      "nobody": "Nobody assigned yet",
+      "signedUp": "You're signed up",
+      "full": "Full",
+      "when": "When",
+      "team": "Team"
+    },
+    "form": {
+      "newTitle": "New shift",
+      "editTitle": "Edit shift",
+      "title": "Title",
+      "role": "Team",
+      "start": "Starts",
+      "end": "Ends",
+      "needed": "People needed",
+      "open": "Open sign-up",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noRoles": "Add a team first",
+      "issues": {
+        "title": "Enter a title",
+        "role": "Choose a team",
+        "start": "Enter a start",
+        "end": "Enter an end",
+        "order": "End after the start",
+        "needed": "Enter 1 to 500"
+      }
+    },
+    "assign": {
+      "title": "Assign people",
+      "search": "Find by name",
+      "members": "Members",
+      "crm": "Team volunteers",
+      "add": "Assign {name}",
+      "empty": "Nobody matches that.",
+      "done": "Done",
+      "on": "Assigned",
+      "button": "Assign"
+    },
+    "swapDialog": {
+      "title": "Ask for a swap",
+      "replacement": "Who takes your place",
+      "choose": "Choose a member",
+      "send": "Ask",
+      "cancel": "Cancel",
+      "none": "No other members to ask"
+    },
+    "teams": {
+      "listLabel": "Teams",
+      "empty": "No teams yet",
+      "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
+      "archived": "Archived",
+      "volunteers": "Volunteers",
+      "addPerson": "Add person",
+      "addMember": "Add a member",
+      "addContact": "Add from People",
+      "searchPeople": "Search people",
+      "noPeople": "No people found",
+      "stop": "Stop serving",
+      "edit": "Edit team",
+      "archive": "Archive team",
+      "restore": "Restore team",
+      "noVolunteers": "No volunteers in this team yet",
+      "actions": "Actions for {name}",
+      "since": "Since {date}",
+      "stopName": "Stop serving: {name}"
+    },
+    "roleForm": {
+      "newTitle": "New team",
+      "editTitle": "Edit team",
+      "name": "Name",
+      "department": "Department",
+      "noDepartment": "None",
+      "description": "Description",
+      "nameIssue": "Enter a name"
+    },
+    "requests": {
+      "listLabel": "Requests",
+      "empty": "No requests",
+      "emptyPending": "No pending requests",
+      "columns": {
+        "person": "Person",
+        "shift": "Shift",
+        "kind": "Request",
+        "replacement": "Replacement",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "swap": "Swap",
+        "decline": "Can't serve"
+      },
+      "states": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Withdrawn",
+        "declined": "Declined"
+      },
+      "awaiting": "Waiting for {name}",
+      "accepted": "{name} accepted",
+      "approve": "Approve",
+      "reject": "Reject",
+      "tabs": {
+        "pending": "Pending",
+        "all": "All"
+      },
+      "tabsLabel": "Request status",
+      "when": "{day}, {time}"
+    },
+    "availability": {
+      "label": "Availability",
+      "away": "Unavailable",
+      "awayCount": "{count} away",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "dayCell": "{day}, {count, plural, =0 {available} one {unavailable} other {# away}}",
+      "moreEvents": "+{count} more",
+      "mark": "Mark unavailable",
+      "unmark": "Mark available",
+      "selected": "{day}"
+    },
+    "errors": {
+      "full": "This shift is full.",
+      "awaiting_replacement": "The replacement has not accepted yet.",
+      "conflict": "This changed. Reload and try again."
+    },
+    "saved": "Saved",
+    "warned": "Saved with a warning: {warning}",
+    "morePeople": "+{count}",
+    "youTag": "(you)"
+  },
   "MinistryPage": {
     "title": "Ministry page",
     "more": "More actions",

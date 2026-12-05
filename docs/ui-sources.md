@@ -950,6 +950,26 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
 | Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |
 
+### Ministry administration screens: Volunteers (5 Dec 2026)
+
+`/workspaces/[tenantId]/volunteers`: Rota, Teams, Requests (staff) and Away (availability) as page pills, on the existing roster API only (no server change, no migration). The founder approved the 5 Dec ministry kit list (`kitApprovals`, "Ministry administration screens"); the new items used here are tables23, tables7, form-layout18, dashboard-modal17 and list-block24 (list-block24 was first approved on 1 Dec, Studio Admin audit fixes, and is on the 5 Dec list as approved reuse; this is its first use). Line shares are from `scripts/ui-identical.sh` against the registry files retrieved on 5 Dec.
+
+| Piece | Kit item | Harvest file | Notes |
+| --- | --- | --- | --- |
+| Rota by day, row menu, people avatars | tables23 (premium) on the shared `DataTable` | `src/components/volunteers/rota.tsx` | 13 of 147 lines identical (8%). DataTable gained optional group headings (`groups`, a heading row per day with its count; cards mode too), unit tested; no TanStack Table. |
+| Group headings in DataTable | tables23 layout | `src/components/data-table.tsx`, `src/lib/data-table.ts` (`groupRows`) | Shared, optional; existing tables unchanged. The file keeps its tables14 header. |
+| My shifts | dashboard-dropdown2 row style (approved 3 Dec) | `rota.tsx` | Accept or decline a swap, withdraw, can't serve, ask for a swap. |
+| Week grid (from 1024px) | shared `WeekView` (Office Calendar) | `rota.tsx` | List or Week toggle; the phone keeps the list by day. |
+| Shift detail | shared right `Sheet`, `PhoneDetailHeader`, `PhoneRoundButton` (button-group15) | `src/components/volunteers/shift-sheet.tsx` | Full screen on a phone; staff Edit and Assign in the More menu. |
+| New or edit shift, new or edit team | form-layout18 (premium) | `src/components/volunteers/shift-dialog.tsx`, `role-dialog.tsx` | 11 of 89 (12%) and 14 of 61 (22%). datetime-local start and end in the ministry's time zone, as the event form; no react-hook-form. |
+| Assign people, ask for a swap | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx`, `swap-dialog.tsx` | 7 of 51 (13%) and 5 of 44 (11%). |
+| Teams list and team sheet, avatar group | list-block24 (premium) | `src/components/volunteers/teams.tsx`, `people.tsx` | 11 of 122 (9%) and 2 of 33 (6%). Add from People uses the CRM `RecordPicker`. |
+| Requests | tables7 (premium) on the shared `DataTable` | `src/components/volunteers/requests.tsx` | 7 of 60 (11%). Approve stays off until the replacement accepts. |
+| Availability month | shared `MonthCalendar` (new "Volunteers.availability" label set) | `src/components/volunteers/availability.tsx` | Harvest-owned composition; the day row uses the dashboard-dropdown2 row style. |
+| Header, pills, phone list order | CRM list header, `PillRow` (scroll-shadow11), `PhoneListHead` | `src/components/volunteers/volunteers-screen.tsx` | Search, pills, count on a phone; nothing in the phone top bar. |
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style. No reminders or notification controls: the roster API already writes in-app notices and nothing here sends.
+
 ### Communities points, challenges and activity heat map (C19, 5 Dec 2026)
 
 Desktop and phone together. **One kit item**, approved by the founder on **4 Dec 2026**: `chart28` (contribution heat map, https://shadcnuikit.com/blocks/dashboard-ui/charts) for (a) a member's community profile, visible to that community's members only, and (b) the host's view of the whole community per day. The registry entry `/r/chart28.json` was fetched on 5 Dec 2026 into a scratch directory outside the repository (nothing from the registry is committed). Everything else on these screens reuses Harvest parts already derived from approved items; the prototype (`harvest-mobile`) and the Eden references have no points or challenge screen, so there is nothing to follow there and no layout was invented beyond the existing community patterns.
