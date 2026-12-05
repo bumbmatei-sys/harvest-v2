@@ -6,6 +6,7 @@ import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
+import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -62,7 +63,7 @@ type LedgerPage = {
   entries: LedgerRow[];
   count: number;
   totals: { currency: string; incomeCents: string; expenseCents: string; netCents: string }[];
-};
+} & LedgerAggregates;
 
 const asFinance = <T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
   withTenant(db, userId, uuidInput.parse(workspace), "giving:record", run);
@@ -159,10 +160,19 @@ const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, c
   "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt"`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;
 
+/** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */
+function chartMonths(filters: Filters) {
+  const end = filters.to ? sql`${filters.to}::date` : filters.from ? sql`greatest(current_date, ${filters.from}::date)` : sql`current_date`;
+  const start = filters.from ? sql`${filters.from}::date` : sql`(${end} - interval '11 months')`;
+  return sql`select to_char(month, 'YYYY-MM') as month from generate_series(
+    date_trunc('month', greatest(${start}, ${end} - interval '119 months')), date_trunc('month', ${end}), interval '1 month') month`;
+}
+
 export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
   return asFinance(db, userId, workspace, async (tx, tenantId) => {
     const { limit, offset, ...filters } = listInput.parse(raw);
-    // One statement keeps the page, count and totals on the same database snapshot.
+    // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
+    // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
       with filtered as (${filteredLedger(tenantId, filters)}),
       page as (select ${rowColumns}, entry_date, entry_type from filtered order by ${ledgerOrder} limit ${limit} offset ${offset}),
@@ -171,14 +181,35 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
           coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
           coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0) as expenses
         from filtered group by currency
+      ),
+      months as (${chartMonths(filters)}),
+      month_sums as (
+        select currency, to_char(entry_date, 'YYYY-MM') as month,
+          coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
+          coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0) as expenses
+        from filtered group by 1, 2
+      ),
+      monthly as (
+        select c.currency, m.month, coalesce(s.income, 0) as income, coalesce(s.expenses, 0) as expenses
+        from currency_totals c cross join months m left join month_sums s on s.currency = c.currency and s.month = m.month
+      ),
+      category_sums as (
+        select currency, category, sum(amount_cents) as expenses
+        from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
       )
       select
         (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' order by ${ledgerOrder}), '[]') from page) as entries,
         (select count(*)::int from filtered) as count,
         (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'incomeCents', income::text,
-          'expenseCents', expenses::text, 'netCents', (income - expenses)::text) order by currency), '[]') from currency_totals) as totals
+          'expenseCents', expenses::text, 'netCents', (income - expenses)::text) order by currency), '[]') from currency_totals) as totals,
+        (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'month', month, 'incomeCents', income::text,
+          'expenseCents', expenses::text) order by currency, month), '[]') from monthly) as monthly,
+        (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'category', category, 'expenseCents', expenses::text)
+          order by currency, expenses desc, category), '[]') from category_sums) as categories,
+        to_char(current_date, 'YYYY-MM') as "currentMonth"
     `);
-    return { ...page, limit, offset };
+    const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
+    return { entries: page.entries, count: page.count, totals: page.totals, monthly, categories, currentMonth, limit, offset };
   });
 }
 
