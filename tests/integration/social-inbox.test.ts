@@ -5,7 +5,9 @@ import { GET as sidebarRoute } from "../../src/app/api/workspaces/[tenantId]/soc
 import { POST as inboxRoute } from "../../src/app/api/workspaces/[tenantId]/social/inbox/route";
 import { fileKey } from "../../src/lib/files";
 import { inboxCapabilities, socialPlatforms } from "../../src/lib/social/platforms";
+import { changeMemberAccess } from "../../src/server/access";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
+import * as crmTasks from "../../src/server/crm-tasks";
 import { drainJobs } from "../../src/server/jobs/service";
 import { enqueueJob } from "../../src/server/jobs/outbox";
 import { FakeProvider } from "../../src/server/social/fake-provider";
@@ -61,7 +63,7 @@ const providerEvent = (id: string) => event(id, "message.received", { accountRef
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  people = await seedPeople(f, "sin");
+  people = await seedPeople(f, "sin", "example.invalid");
   useTestKeys();
   network = noNetwork();
   for (const account of provider.accounts) {
@@ -222,10 +224,34 @@ it("links a real same-ministry contact explicitly and creates a CRM task under e
   const link = await patch(item.id, item.version, { action: "linkContact", contactId: contact });
   const request = { version: link.version, task: { title: "Follow up", body: "Harvest-authored action" } };
   await expect(createInboxFollowUp(f.db, people.member, people.tenant, item.id, request, deps)).rejects.toMatchObject({ status: 404 });
-  const { task } = await createInboxFollowUp(f.db, people.admin, people.tenant, item.id, request, deps);
-  expect((await f.admin.query("select tenant_id,contact_id,title from crm_tasks where id=$1", [task.id])).rows[0])
-    .toEqual({ tenant_id: people.tenant, contact_id: contact, title: "Follow up" });
-  await expect(createInboxFollowUp(f.db, people.admin, people.tenant, item.id, request, deps)).rejects.toMatchObject({ status: 409 });
+
+  const collaborator = "sin-follow-up-collaborator";
+  await f.admin.query("insert into users (id, name, email) values ($1, $1, $2)", [collaborator, `${collaborator}@example.invalid`]);
+  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, $2, 'collaborator')", [people.tenant, collaborator]);
+  const grantAccess = (grants: Record<string, string>) => changeMemberAccess(f.db, people.owner, people.tenant,
+    { userId: collaborator, role: "collaborator", grants: { social: "manage", ...grants } });
+  const followUp = () => createInboxFollowUp(f.db, collaborator, people.tenant, item.id, request, deps);
+  const createThroughTasks = () => crmTasks.createTask(f.db, collaborator, people.tenant, { ...request.task, contactId: contact });
+
+  await grantAccess({ crm: "view" });
+  await expect(followUp()).rejects.toMatchObject({ status: 404 });
+
+  await grantAccess({ tasks: "manage" });
+  await expect(createThroughTasks()).rejects.toMatchObject({ status: 404 });
+  await expect(followUp()).rejects.toMatchObject({ status: 404 });
+
+  await grantAccess({ tasks: "manage", crm: "view" });
+  using createTaskInTenant = vi.spyOn(crmTasks, "createTaskInTenant");
+  const { task, itemVersion } = await followUp();
+  expect(createTaskInTenant.mock.lastCall?.[4]).toBe("collaborator;crm=view;social=manage;tasks=manage");
+  const directTask = await createThroughTasks();
+  const storedTask = async (id: string) => (await f.admin.query(
+    "select tenant_id, contact_id, title, body, created_by, version, priority, status from crm_tasks where id=$1", [id])).rows[0];
+  const storedFollowUp = await storedTask(task.id);
+  expect(storedFollowUp).toMatchObject({ tenant_id: people.tenant, contact_id: contact, created_by: collaborator });
+  expect(storedFollowUp).toEqual(await storedTask(directTask.id));
+  expect(itemVersion).toBe(link.version + 1);
+  await expect(followUp()).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select count(*)::int from contact_consents")).rows[0].count).toBe(0);
 });
 
