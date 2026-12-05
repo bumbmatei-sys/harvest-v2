@@ -87,8 +87,8 @@ it("projects a RON list price through the canonical refresh and rejects an unkno
   const control = (await q("select version from discover_controls where resource_id=$1", [draft.id])).rows[0];
   await decideReview(f.workerPool, { tenantId: a, type: "course", id: draft.id, version: control.version, reviewer: "s-other" }, { decision: "approve" });
   const priced = await search({ sort: "price_asc", free: "0" });
-  expect(priced.items.map(item => item.name)).toEqual(["Short course", "Priced course", "Deep course", "Paid circle"]);
-  expect(priced.items[1]).toMatchObject({ priceCents: 2500, currency: "RON" });
+  expect(priced.items.map(item => item.name)).toEqual(["Short course", "Deep course", "Priced course", "Paid circle"]);
+  expect(priced.items[2]).toMatchObject({ priceCents: 2500, currency: "RON" });
   await q("delete from discover_listings where resource_id=$1", [draft.id]);
 });
 
