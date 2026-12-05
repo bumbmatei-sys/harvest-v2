@@ -61,6 +61,11 @@ const at = (now: Date, offsetDays: number, hour: number, minute = 0) => {
   date.setUTCHours(hour, minute, 0, 0);
   return date.toISOString();
 };
+/** A moment that already happened: `at()` clamped to `now`, so same-day history is never in the future early in the UTC day. */
+const pastAt = (now: Date, offsetDays: number, hour: number, minute = 0) => {
+  const time = new Date(at(now, offsetDays, hour, minute));
+  return new Date(Math.min(time.getTime(), now.getTime())).toISOString();
+};
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
 /** Sample mail threads for the Office screens, written only into the in-memory fake mail provider (never sent). */
@@ -125,12 +130,12 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
     if (person.tag) await patchRecordFields(db, ownerId, tenant, "person", created.id, { values: { [field.key]: [person.tag] }, version: created.version });
     if (person.starred) await setContactStar(db, ownerId, tenant, created.id, { starred: true });
     if (index % 3 === 0) await recordConsent(db, ownerId, tenant, created.id, { noticeVersion: "notice-v1", purpose: "newsletter", channel: "email", status: "granted",
-      source: "Demo data", evidence: "Synthetic consent for screenshots only.", occurredAt: at(now, -person.addedDaysAgo, 9) });
+      source: "Demo data", evidence: "Synthetic consent for screenshots only.", occurredAt: pastAt(now, -person.addedDaysAgo, 9) });
   }
   let backdated = false;
   if (options.admin) {
     for (const [index, person] of people.entries()) {
-      await options.admin.query("update public.contacts set created_at = $3 where tenant_id = $1 and id = $2", [tenant, person.id, at(now, -demoPeople[index].addedDaysAgo, 10)]);
+      await options.admin.query("update public.contacts set created_at = $3 where tenant_id = $1 and id = $2", [tenant, person.id, pastAt(now, -demoPeople[index].addedDaysAgo, 10)]);
     }
     backdated = true;
   }
