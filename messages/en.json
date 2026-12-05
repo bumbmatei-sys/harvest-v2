@@ -3686,11 +3686,19 @@
       "moderation": "Moderation"
     },
     "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon",
     "skip": "Skip to content",
     "navigation": "Community",
     "myCommunities": "My communities",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
+  },
+  "FreeShell": {
+    "home": "Harvest home",
+    "navigation": "Harvest",
+    "account": "Account",
+    "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -4218,6 +4226,41 @@
     "digestIntro": "Here is what happened in {community} since your last email.",
     "unsubscribe": "To stop emails from {community}, open {url}",
     "oneTime": "This is a one-time message about your own request."
+  },
+  "Creator": {
+    "back": "Back",
+    "more": "More",
+    "share": "Share",
+    "shareTitle": "Share this page",
+    "website": "Website",
+    "email": "Email",
+    "aboutLabel": "About this creator",
+    "listingsLabel": "Communities, courses and products",
+    "tabsLabel": "Type",
+    "tabs": {
+      "all": "All",
+      "community": "Communities",
+      "course": "Courses",
+      "product": "Products"
+    },
+    "stats": {
+      "community": "Communities",
+      "course": "Courses",
+      "product": "Products"
+    },
+    "about": {
+      "title": "About",
+      "times": "Service times",
+      "maps": "Open in maps"
+    },
+    "emptyTitle": "Nothing here yet"
+  },
+  "ShareLink": {
+    "label": "Link",
+    "note": "Anyone with this link can open the page.",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "failed": "Could not copy"
   },
   "ComponentsCopyButton": {
     "copied": "Copied",
@@ -9233,16 +9276,36 @@
         "address": "Address",
         "summary": "Summary"
       },
-      "visibility": "Visibility",
-      "visibilityOptions": {
-        "hidden": "Hidden: only on community shelves you choose",
-        "unlisted": "Unlisted: anyone with the link",
-        "listed": "Listed: shown in the catalogue"
+      "access": {
+        "title": "Who can open this",
+        "choiceLabel": "Who can open it",
+        "choices": {
+          "public": "Public: shown in the catalogue",
+          "unlisted": "Link only: anyone with the link",
+          "community": "Community members: the communities you choose",
+          "draft": "Back to draft: nobody"
+        },
+        "communityRule": "Members of the chosen communities can open it. Everyone else cannot.",
+        "communitiesTitle": "Communities",
+        "find": "Find a community",
+        "noMatch": "No community matched.",
+        "none": "Create a community to give its members access.",
+        "publishFirst": "Publish this item to choose communities.",
+        "members": "{count, plural, one {# member} other {# members}}",
+        "shown": "Members can open it",
+        "notShown": "Not chosen",
+        "change": "Change",
+        "view": "View",
+        "done": "Done",
+        "copyLink": "Copy link",
+        "linkTitle": "Share this page",
+        "statCommunities": "Communities chosen",
+        "statMembers": "Memberships with access",
+        "of": "of {limit}",
+        "share": "{percent}% of memberships",
+        "withheld": "Fewer than 5",
+        "withheldNote": "Small counts are not shown"
       },
-      "shelfTitle": "Community shelf",
-      "shelfNone": "Create a community to show this item on its shelf.",
-      "shelfPublishFirst": "Publish this item to add it to a community shelf.",
-      "shelfNote": "A shelf shows the item. People still sign in and enrol to open it.",
       "checklist": "Before you publish",
       "checks": {
         "title": "A title",
@@ -10275,6 +10338,12 @@
     "resetFilters": "Reset filters",
     "sortLabel": "Sort by",
     "recommended": "Recommended",
+    "catalog": {
+      "pillsLabel": "Price",
+      "viewLabel": "Layout",
+      "listView": "List view",
+      "gridView": "Grid view"
+    },
     "sorts": {
       "relevance": "Relevance",
       "newest": "Newest",
