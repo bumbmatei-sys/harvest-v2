@@ -19,7 +19,7 @@ export function CatalogViewBar({ sort, onSort, view, onView }: { sort: DiscoverF
     <div className="flex items-center gap-2">
       <span className="text-sm text-muted-foreground" aria-hidden="true">{t("sortLabel")}</span>
       <Select value={sort} onValueChange={(value) => onSort(value as DiscoverFilters["sort"])}>
-        <SelectTrigger size="sm" aria-label={t("sortLabel")} data-catalog-sort="">
+        <SelectTrigger size="sm" className="shadow-soft!" aria-label={t("sortLabel")} data-catalog-sort="">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -27,7 +27,7 @@ export function CatalogViewBar({ sort, onSort, view, onView }: { sort: DiscoverF
         </SelectContent>
       </Select>
     </div>
-    <ButtonGroup aria-label={t("catalog.viewLabel")}>
+    <ButtonGroup aria-label={t("catalog.viewLabel")} className="rounded-md shadow-soft">
       <Button type="button" size="icon" variant="outline" className={cn(view === "list" && "bg-muted")} aria-pressed={view === "list"} aria-label={t("catalog.listView")} onClick={() => onView("list")}>
         <List aria-hidden="true" />
       </Button>

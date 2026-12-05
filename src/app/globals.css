@@ -132,6 +132,10 @@
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
+
+/* The soft shadow of the page pills (founder, 5 Dec 2026): defined once. `shadow-soft-ring` adds the 1px control border inside, as the pill draws it. */
+@utility shadow-soft { box-shadow: 0 3px 10px color-mix(in srgb, var(--shadow-color) 13%, transparent); }
+@utility shadow-soft-ring { box-shadow: inset 0 0 0 1px var(--control-border), 0 3px 10px color-mix(in srgb, var(--shadow-color) 13%, transparent); }
 [data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */

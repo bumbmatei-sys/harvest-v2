@@ -47,7 +47,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
       const tone = sectionAccentClasses[sectionAccent(index)];
       const admission = item.admission?.find((a): a is typeof admissionKeys[number] => (admissionKeys as readonly string[]).includes(a));
       return <div key={saveKey(item)} role="listitem">
-        <Item variant="outline" className="relative flex-nowrap gap-3 rounded-2xl bg-card px-3 py-3 [a]:hover:bg-accent/50" data-discover-row="community">
+        <Item variant="outline" className="relative flex-nowrap gap-3 rounded-2xl bg-card px-3 py-3 shadow-soft! [a]:hover:bg-accent/50" data-discover-row="community">
           <ItemMedia>
             <Avatar aria-hidden="true" className="size-14 rounded-[13px]">
               {item.coverUrl && <AvatarImage src={item.coverUrl} alt="" className="object-cover" data-community-picture="" />}
@@ -74,7 +74,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
  */
 export function ProductRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
   const t = useTranslations("DiscoverScreens");
-  return <Card className="gap-0 rounded-2xl py-0 shadow-none" data-discover-growth="">
+  return <Card className="gap-0 rounded-2xl py-0 shadow-soft!" data-discover-growth="">
     <CardContent className="px-0">
       <ItemGroup className="gap-0">
         {items.map((item) => <div key={saveKey(item)} role="listitem" className="border-b last:border-b-0">

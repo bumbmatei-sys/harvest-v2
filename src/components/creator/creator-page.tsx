@@ -49,8 +49,8 @@ export function CreatorPage({ tenant, link, view, tabs, active, items, next }: {
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 @container">
         <BioHeader view={bio} photo={view.logo} preview={false} Title="h1" />
         <div className="flex flex-wrap items-center justify-center gap-2">
-          {view.hasAbout && <Button type="button" variant="outline" className="min-h-11 rounded-full lg:min-h-9" onClick={() => setAbout(true)}><Info aria-hidden="true" />{t("about.title")}</Button>}
-          <Button type="button" variant="outline" className="min-h-11 rounded-full max-lg:hidden lg:min-h-9" onClick={() => setSharing(true)}><Share2 aria-hidden="true" />{t("share")}</Button>
+          {view.hasAbout && <Button type="button" variant="outline" className="min-h-11 rounded-full shadow-soft! lg:min-h-9" onClick={() => setAbout(true)}><Info aria-hidden="true" />{t("about.title")}</Button>}
+          <Button type="button" variant="outline" className="min-h-11 rounded-full shadow-soft! max-lg:hidden lg:min-h-9" onClick={() => setSharing(true)}><Share2 aria-hidden="true" />{t("share")}</Button>
         </div>
       </div>
     </div>

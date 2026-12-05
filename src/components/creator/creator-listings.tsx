@@ -39,7 +39,7 @@ export function CreatorListings({ tenant, type, initial, next: initialNext }: { 
     </div>
     <ul className="hidden gap-4 lg:grid lg:grid-cols-2 xl:grid-cols-3" data-creator-grid="">
       {items.map((item) => <li key={saveKey(item)} className="min-w-0">
-        <ListingCard headingLevel={2} className="[&_figure]:aspect-[5/2]" item={{ ...item, price: item.free ? null : listingPrice(item, d("free")) }} />
+        <ListingCard headingLevel={2} className="shadow-soft! [&_figure]:aspect-[5/2]" item={{ ...item, price: item.free ? null : listingPrice(item, d("free")) }} />
       </li>)}
     </ul>
     {state === "failed" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{d("loadFailed")}
