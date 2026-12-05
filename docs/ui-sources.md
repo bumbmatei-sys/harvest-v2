@@ -969,3 +969,81 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | Header, pills, phone list order | CRM list header, `PillRow` (scroll-shadow11), `PhoneListHead` | `src/components/volunteers/volunteers-screen.tsx` | Search, pills, count on a phone; nothing in the phone top bar. |
 
 Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style. No reminders or notification controls: the roster API already writes in-app notices and nothing here sends.
+
+### Communities points, challenges and activity heat map (C19, 5 Dec 2026)
+
+Desktop and phone together. **One kit item**, approved by the founder on **4 Dec 2026**: `chart28` (contribution heat map, https://shadcnuikit.com/blocks/dashboard-ui/charts) for (a) a member's community profile, visible to that community's members only, and (b) the host's view of the whole community per day. The registry entry `/r/chart28.json` was fetched on 5 Dec 2026 into a scratch directory outside the repository (nothing from the registry is committed). Everything else on these screens reuses Harvest parts already derived from approved items; the prototype (`harvest-mobile`) and the Eden references have no points or challenge screen, so there is nothing to follow there and no layout was invented beyond the existing community patterns.
+
+| Piece | Source | Harvest file | Identical lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| Activity heat map | `chart28` (premium, approved 4 Dec) | `src/components/communities/activity-heatmap.tsx` | 50 of 119 (42%) | The card, year toggle, month and weekday labels, keyboard-navigable grid, tooltip, scale and footer stats. Changed: real per-day counts instead of seeded samples, colour steps scaled to the busiest day shown, catalogue copy and locale dates, `role=group` instead of `role=grid` (no rows, axe), tap selects a day, 44px year buttons, honest empty state. On phones the grid scrolls sideways and opens at the latest months. |
+| Points card, leaderboard, challenge list and detail, host dialogs | Harvest-owned | `src/components/communities/points-level-card.tsx`, `points-leaderboard.tsx`, `challenge-list.tsx`, `challenge-detail.tsx`, `points-host-dialogs.tsx` | n/a | No kit code. Built from `Card`, `Progress`, `Badge`, the shared `DataTable` (`tables14`, cards on phones), `ChipRow` (`product-list5`), `EmptyState` (`empty-state15`), `PhoneRoundButton` (`button-group15`) and `PhoneDetailHeader`. The phone challenge list is one toolbar row (search, then the round add and more buttons for hosts), the filter pills, then the count. |
+
+Not approved and not built: a dedicated kit leaderboard or challenge-card block. If the founder wants one, the request goes through the kit approval gate first.
+
+### Ministry administration screens: Ministry page (5 Dec 2026)
+
+One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
+
+| Piece | Kit item | Harvest file | Notes |
+|---|---|---|---|
+| Cover band, overlapping logo, image menus on the images, stacked sections | form-layout14 (premium); round image buttons are `PhoneRoundButton` (button-group15) with the shared `DropdownMenu`; sections through `FormSection` (stacked, title above the fields, founder feedback 5 Dec) | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
+| Published row | switch-card1 (premium), as `ListInDiscover` | same file | One card at the top; also in the phone More menu. |
+| Links and service times | list-block26 (premium), as `BioBlockRow` | same file (`ListRows`) | Rows with remove and Add; no drag (the list order is the entry order). |
+| Locations list | list-block29 (premium) | `src/components/ministry-page/ministry-locations.tsx` | Kit code, 17 of 76 lines identical (22%). |
+| Add or edit a location | dashboard-modal22 (premium) | `src/components/ministry-page/location-dialog.tsx` | Kit code, 24 of 93 lines identical (25%); full screen on a phone. |
+| Open in maps, preview places | contact10 (premium), `BioLocation` | `ministry-locations.tsx`, `ministry-page-preview.tsx` | A maps search link only; no tiles, nothing requested until tapped. |
+| Public preview | profile-block2 (free), `BioCover` and `BioHeader` | `src/components/ministry-page/ministry-page-preview.tsx` | Harvest-owned composition; only fields set to Public. |
+| Remove a location | alert-dialog1 (free), `ConfirmDialog` | `ministry-locations.tsx` | |
+| Who sees a field | none new (DropdownMenu radio group) | `src/components/ministry-page/visibility-menu.tsx` | Compact icon-and-word button: Public, Members, Staff. |
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
+
+### Ministry administration screens: Income and expenses (founder approval, 5 Dec 2026)
+
+The founder approved the ministry administration kit list on **5 Dec 2026** (`kitApprovals`, "Ministry administration screens"): new items `tables16`, `list-block7`, `tables23`, `form-layout18`, `dashboard-modal17`, `tables7` (free), `tables5` (free) and `list-block18`, plus reuse of items already approved. Founder answers: a pending invitation shows Copy link (delivery stays off); profile and locations are one page; the ledger lives under Giving as "Income and expenses"; the volunteer rota is a list by day on phones and a week view on desktop. `tables16`, `tables5` and `tables11` need TanStack Table, so only their layout is used on `DataTable`. Registry entries retrieved 2026-12-05 with the token from the environment (never printed or stored). Identical lines by `scripts/ui-identical.sh` against the item's `index.tsx`.
+
+PR 1 of 4, the ledger at `/workspaces/[tenantId]/giving/ledger` (server `src/server/ministry-ledger.ts`, merged in #436; no server change, no migration):
+
+| Kit item | Harvest file | Identical lines | Kit lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| `tables16` (layout only) | `src/components/giving/ledger-screen.tsx` | 13 of 189 (6%) | 802 | Columns of the transaction table (entry with a muted reference line, outline type badge, muted tabular date, signed amount on the right) and the row action menu, on `DataTable` (All, Income, Expenses tabs; phone rows below lg; Load more over the server's 50-row pages). No TanStack Table, row selection, bulk delete, card column or client sorting. |
+| `tables16` | `src/components/giving/ledger-filters.tsx` | 8 of 97 (8%) | 802 | The range `Calendar` for the period, inside the shared round filter button (bottom sheet on phones, popover from 1024px, as the Discover `FilterPopover`, sheet6) with category and campaign selects; set filters become removable chips. |
+| `list-block7` | `src/components/giving/ledger-phone-rows.tsx` | 29 of 67 (43%) | 173 | Day headings and divided `Item` rows (icon tile, title, muted line, signed amount right, success colour for money in). The toggle group becomes the `PhoneListHead` pill row; the card frame is dropped so rows sit on the page like the prototype's donation rows; each row is a button with a chevron that opens the entry full screen. |
+
+Reused, already approved: `form-layout8` (`ExpenseDialog` added to `src/components/fundraising/giving-dialogs.tsx`, full screen on phones via `phoneFormDialog`, dashboard-modal19), `kpi-card1` (`HomeKpiStrip`, one strip per currency; a new `compact` variant for the phone totals), `list-block4` (`ReviewSummary` in the entry detail), `alert-dialog1` (`ConfirmDialog` for Void), `empty-state15` (`EmptyState`), `tables14` (`DataTable`), `product-list5` (`ChipRow`), `button-group15` (`PhoneRoundButton`), `sheet6` (filter sheet). Harvest-owned: `src/components/giving/ledger-entry-sheet.tsx` (right `Sheet`, `PhoneDetailHeader` full screen on phones). Navigation: registry entry `ledger` (Giving, `giving:record`, off with fundraising) and the phone + menu kind `expense` (`?create=expense`). Elevation: `shadow-soft` is not on main yet (#440 open), so the cards keep the existing card style.
+
+### Public catalog screens: founder kit approval (5 Dec 2026)
+
+Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).
+
+- **Approved new items (8; `tabs10`, `profile-block1` and `profile-block4` were approved but are not used: the creator page follows the Eden storefront with the shared PillRow and the link in bio header):** `product-list3`, `dashboard-modal2`, `dashboard-modal3`, `dashboard-modal4`, `stat-card7`. Their free or premium tier and measured provenance are recorded here when each is first used.
+- **Not approved, do not use:** `product-list6`, `product-cards4`, `customer-reviews2`.
+- **Already approved items stay approved and are reused:** `product-list7`, `product-list1`, `product-list5`, `product-cards8`, `product-card1`, `product-quickview2`, `profile-block2`, `empty-state15`, `list-block29` and the academy `courses-list` card (25 Nov 2026).
+- **Decisions:** creator pages at `/creators/{tenantId}` now with no migration (a ministry handle later, as a separate PR); Discover cards for courses and products get cover images, with no rating or lesson count yet; `/products` and `/courses` are separate pages with their own pills.
+
+Measured provenance (registry JSON fetched 5 Dec 2026 and compared with `scripts/ui-identical.sh`; raw kit source stays outside the repository). Tier: blocks are premium (`tabs10` is not used), as in `docs/plans/shadcnuikit-adoption.md` section 1; the registry JSON carries no tier field, so this is not confirmed per item.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `product-list3` | premium | `src/components/discover/catalog-view-bar.tsx` | 14 of 38 (36%) | The Show by select and the list or grid group only; Discover's four sorts; desktop only. |
+| `dashboard-modal2` | premium (already adopted 27 Nov, second file) | `src/components/share-link-dialog.tsx` | 17 of 51 (33%) | Share dialog with copy button and tooltip; origin read at open; used by the creator page and the access screen. |
+| `dashboard-modal3` | premium | `src/components/catalog/community-picker.tsx` | 6 of 38 (15%) | Searchable list with check marks for the communities that get access; member figure from 5. |
+| `dashboard-modal4` | premium | `src/components/catalog/access-dialog.tsx` | 10 of 58 (17%) | "Who can open this" dialog (select, list, footer); no invite form; full screen on a phone. |
+| `stat-card7` | premium (already adopted 27 Nov, second file) | `src/components/catalog/access-stats.tsx` | 10 of 27 (37%) | Two tiles (communities chosen, memberships with access); withheld counts as text. |
+
+Reuse (no new item): `/products` and `/courses` mount the existing `DiscoverBrowser` (`product-list7`) locked to one type through `CatalogBrowsePage`; the creator page reuses `ListingCard` (`product-cards8`), `CommunityRows`, `ProductRows`, `EmptyState` (`empty-state15`), `PillRow`, `PhoneDetailHeader` and `BioCover` (`profile-block2`). Course and product Discover cards get a cover from the catalogue's own cover route (`src/server/discover/catalog-covers.ts`), only when the item has one.
+
+### Member shell and Eden design matches (public catalog screens, 5 Dec 2026)
+
+`dashboard-shell4` (approved 27 Nov, premium): the icon rail of `src/components/communities/community-shell.tsx` now lives in `src/components/shell/icon-rail.tsx` (extracted, not copied; the community shell imports it) and `src/components/shell/free-member-shell.tsx` reuses it with the typed `freeRail` list in `src/lib/navigation.ts` (seven entries: Home, Discover, Library to My notes, Bible and Events disabled, My communities, and Profile pinned at the bottom; the phone dock keeps `freeTabs`). Signed in on desktop, `/discover`, `/products`, `/courses` and `/creators/{tenantId}` render inside it (`src/components/discover/discover-frame.tsx`); signed out they keep a logo header with no sidebar; the language chip is removed. Phones keep the top pill and the bottom dock.
+
+Design comes from the Eden reference screens in `bumbmatei-sys/Harvest-agent` `docs/prd/screenshots/` (read only; nothing copied), style from Studio Admin through the shared components.
+
+| Screen | Eden files matched | Followed | Kit item or shared component |
+|---|---|---|---|
+| `/discover`, `/products`, `/courses` | `05-communities/comm-003-desktop-27-store-explore.webp`; harvest-mobile `library-discovery/32-discovery-feed.jpg` | Title, search, type and price pills, shelves, cover cards (type tag, title, summary, author, price) inside the signed-in shell; phone: search row, count, list, bottom type pill | `DiscoverBrowser`, `ListingCard`, `PillRow`, `FilterPopover`, `product-list3` (view bar), `dashboard-shell4` rail |
+| `/creators/{tenantId}` | `11-link-in-bio/bio-019-desktop-products-09-public-storefront.webp`, `bio-003-desktop-02-storefront-top.webp`; harvest-mobile `store-settings/26`, `29` | Centred photo, name, line, one row of link icons, then the offering cards under section pills (a compact grid of two to three columns up to 960px); About and Share as dialogs; phone: cover to the top with floating round buttons | `BioHeader` and `BioCover` (`profile-block2`), `PillRow`, `ListingCard`, `CommunityRows`/`ProductRows`, `dashboard-modal2` (Share); `creator-about.tsx` has no kit item (the shared Dialog with the old About content, `profile-block4` dropped) |
+| Owner "Who can open this" | `10-products/products-109-desktop-products-05-publish-step-checklist-share.webp`, `products-091-desktop-96-your-access.webp` | Eden has no owner access dialog; the step-flow editor and publish checklist are followed through the shared EditorShell | `dashboard-modal4`, `dashboard-modal3`, `stat-card7`, `dashboard-modal2` |
+
+The soft shadow of the page pills is one utility pair in `src/app/globals.css` (`shadow-soft`, `shadow-soft-ring`); `page-pills.tsx` and, on the catalog pages only, the cards, rows, search box, sort select, view toggle and creator buttons use it.

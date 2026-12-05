@@ -4,7 +4,8 @@ import { Wheat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,mainClassName,headerClassName,after }: { children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
+export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,mainClassName,headerClassName,after,wide=false }: {
+  /** Fills the width (inside the member shell) instead of the centred 6xl column. */ wide?:boolean; children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
   /** Extra classes for the header row (the free app's phone top bar has no rule under it). */ headerClassName?:string;
   /** Rendered after the page, outside main (the free app's fixed phone dock). */ after?:React.ReactNode;
   /** Replaces the main area's vertical padding (a phone-first page such as Discover starts closer to its top bar). */ mainClassName?:string;
@@ -16,12 +17,12 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
   return <div className="min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skipToContent")}</a>
     <header className={`border-b ${headerClassName??""}`}>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-6">
+      <div className={`mx-auto flex ${wide?"":"max-w-6xl"} flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-6`}>
         {header ?? <><p className="flex items-center gap-2 text-base font-semibold"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
         <Badge variant="outline" lang="en">{t("language")}</Badge></>}
       </div>
     </header>
-    <main id="main-content" tabIndex={-1} className={`mx-auto max-w-6xl px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
+    <main id="main-content" tabIndex={-1} className={`mx-auto ${wide?"":"max-w-6xl"} px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
     {(notice||footer)&&<footer className="mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6">{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
     {after}
   </div>;
