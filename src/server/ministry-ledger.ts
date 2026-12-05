@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
+import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
@@ -63,6 +64,13 @@ type LedgerPage = {
   entries: LedgerRow[];
   count: number;
   totals: { currency: string; incomeCents: string; expenseCents: string; netCents: string }[];
+  campaignBudgets: {
+    campaignId: string;
+    currency: string;
+    budgetCents: string;
+    actualCents: string;
+    remainingCents: string;
+  }[];
 } & LedgerAggregates;
 
 const asFinance = <T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
@@ -171,6 +179,9 @@ function chartMonths(filters: Filters) {
 export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
   return asFinance(db, userId, workspace, async (tx, tenantId) => {
     const { limit, offset, ...filters } = listInput.parse(raw);
+    const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
+    const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
+    const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
@@ -196,6 +207,29 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
       category_sums as (
         select currency, category, sum(amount_cents) as expenses
         from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
+      ),
+      campaign_currency as (
+        select c.id, coalesce(d.budget->>'currency', ${budgetCurrencyOf(null)}) as currency
+        from public.campaigns c
+        left join public.campaign_drafts d on d.tenant_id = c.tenant_id and d.campaign_id = c.id
+        where c.tenant_id = ${tenantId} ${campaignFilter}
+      ),
+      campaign_plan as (
+        select l.campaign_id, l.currency, sum(l.planned_cents) as planned
+        from public.campaign_budget_lines l where l.tenant_id = ${tenantId} ${budgetCategoryFilter}
+        group by l.campaign_id, l.currency
+      ),
+      campaign_actual as (
+        select "campaignId", currency, sum(amount_cents) as spent
+        from filtered where entry_type = 'expense' and "voidedAt" is null and "campaignId" is not null
+        group by "campaignId", currency
+      ),
+      campaign_comparison as (
+        select c.id, c.currency, coalesce(p.planned, 0) as budget, coalesce(a.spent, 0) as actual
+        from campaign_currency c
+        left join campaign_plan p on p.campaign_id = c.id and p.currency = c.currency
+        left join campaign_actual a on a."campaignId" = c.id and a.currency = c.currency
+        where c.currency in (${supportedCurrencies})
       )
       select
         (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' order by ${ledgerOrder}), '[]') from page) as entries,
@@ -206,10 +240,13 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
           'expenseCents', expenses::text) order by currency, month), '[]') from monthly) as monthly,
         (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'category', category, 'expenseCents', expenses::text)
           order by currency, expenses desc, category), '[]') from category_sums) as categories,
+        (select coalesce(jsonb_agg(jsonb_build_object('campaignId', id, 'currency', currency, 'budgetCents', budget::text,
+          'actualCents', actual::text, 'remainingCents', (budget - actual)::text) order by id), '[]') from campaign_comparison) as "campaignBudgets",
         to_char(current_date, 'YYYY-MM') as "currentMonth"
     `);
     const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
-    return { entries: page.entries, count: page.count, totals: page.totals, monthly, categories, currentMonth, limit, offset };
+    return { entries: page.entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
+      monthly, categories, currentMonth, limit, offset };
   });
 }
 
