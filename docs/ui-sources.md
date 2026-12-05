@@ -949,3 +949,38 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | People row star | Office mail star toggle (Harvest-owned, `src/components/office/mail/mail-thread.tsx`) | `src/components/crm/person-star.tsx`, `src/components/crm/record-grid.tsx` | A 44px ghost icon button with `aria-pressed` after the row link; the chevron stays on rows without a star (Organizations). `toggle7` (row 21, not approved) is not used. |
 | People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
 | Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |
+
+### Public catalog screens: founder kit approval (5 Dec 2026)
+
+Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).
+
+- **Approved new items (8; `tabs10`, `profile-block1` and `profile-block4` were approved but are not used: the creator page follows the Eden storefront with the shared PillRow and the link in bio header):** `product-list3`, `dashboard-modal2`, `dashboard-modal3`, `dashboard-modal4`, `stat-card7`. Their free or premium tier and measured provenance are recorded here when each is first used.
+- **Not approved, do not use:** `product-list6`, `product-cards4`, `customer-reviews2`.
+- **Already approved items stay approved and are reused:** `product-list7`, `product-list1`, `product-list5`, `product-cards8`, `product-card1`, `product-quickview2`, `profile-block2`, `empty-state15`, `list-block29` and the academy `courses-list` card (25 Nov 2026).
+- **Decisions:** creator pages at `/creators/{tenantId}` now with no migration (a ministry handle later, as a separate PR); Discover cards for courses and products get cover images, with no rating or lesson count yet; `/products` and `/courses` are separate pages with their own pills.
+
+Measured provenance (registry JSON fetched 5 Dec 2026 and compared with `scripts/ui-identical.sh`; raw kit source stays outside the repository). Tier: blocks are premium (`tabs10` is not used), as in `docs/plans/shadcnuikit-adoption.md` section 1; the registry JSON carries no tier field, so this is not confirmed per item.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `product-list3` | premium | `src/components/discover/catalog-view-bar.tsx` | 14 of 38 (36%) | The Show by select and the list or grid group only; Discover's four sorts; desktop only. |
+| `dashboard-modal2` | premium (already adopted 27 Nov, second file) | `src/components/share-link-dialog.tsx` | 17 of 51 (33%) | Share dialog with copy button and tooltip; origin read at open; used by the creator page and the access screen. |
+| `dashboard-modal3` | premium | `src/components/catalog/community-picker.tsx` | 6 of 38 (15%) | Searchable list with check marks for the communities that get access; member figure from 5. |
+| `dashboard-modal4` | premium | `src/components/catalog/access-dialog.tsx` | 10 of 58 (17%) | "Who can open this" dialog (select, list, footer); no invite form; full screen on a phone. |
+| `stat-card7` | premium (already adopted 27 Nov, second file) | `src/components/catalog/access-stats.tsx` | 10 of 27 (37%) | Two tiles (communities chosen, memberships with access); withheld counts as text. |
+
+Reuse (no new item): `/products` and `/courses` mount the existing `DiscoverBrowser` (`product-list7`) locked to one type through `CatalogBrowsePage`; the creator page reuses `ListingCard` (`product-cards8`), `CommunityRows`, `ProductRows`, `EmptyState` (`empty-state15`), `PillRow`, `PhoneDetailHeader` and `BioCover` (`profile-block2`). Course and product Discover cards get a cover from the catalogue's own cover route (`src/server/discover/catalog-covers.ts`), only when the item has one.
+
+### Member shell and Eden design matches (public catalog screens, 5 Dec 2026)
+
+`dashboard-shell4` (approved 27 Nov, premium): the icon rail of `src/components/communities/community-shell.tsx` now lives in `src/components/shell/icon-rail.tsx` (extracted, not copied; the community shell imports it) and `src/components/shell/free-member-shell.tsx` reuses it with the typed `freeRail` list in `src/lib/navigation.ts` (seven entries: Home, Discover, Library to My notes, Bible and Events disabled, My communities, and Profile pinned at the bottom; the phone dock keeps `freeTabs`). Signed in on desktop, `/discover`, `/products`, `/courses` and `/creators/{tenantId}` render inside it (`src/components/discover/discover-frame.tsx`); signed out they keep a logo header with no sidebar; the language chip is removed. Phones keep the top pill and the bottom dock.
+
+Design comes from the Eden reference screens in `bumbmatei-sys/Harvest-agent` `docs/prd/screenshots/` (read only; nothing copied), style from Studio Admin through the shared components.
+
+| Screen | Eden files matched | Followed | Kit item or shared component |
+|---|---|---|---|
+| `/discover`, `/products`, `/courses` | `05-communities/comm-003-desktop-27-store-explore.webp`; harvest-mobile `library-discovery/32-discovery-feed.jpg` | Title, search, type and price pills, shelves, cover cards (type tag, title, summary, author, price) inside the signed-in shell; phone: search row, count, list, bottom type pill | `DiscoverBrowser`, `ListingCard`, `PillRow`, `FilterPopover`, `product-list3` (view bar), `dashboard-shell4` rail |
+| `/creators/{tenantId}` | `11-link-in-bio/bio-019-desktop-products-09-public-storefront.webp`, `bio-003-desktop-02-storefront-top.webp`; harvest-mobile `store-settings/26`, `29` | Centred photo, name, line, one row of link icons, then the offering cards under section pills (a compact grid of two to three columns up to 960px); About and Share as dialogs; phone: cover to the top with floating round buttons | `BioHeader` and `BioCover` (`profile-block2`), `PillRow`, `ListingCard`, `CommunityRows`/`ProductRows`, `dashboard-modal2` (Share); `creator-about.tsx` has no kit item (the shared Dialog with the old About content, `profile-block4` dropped) |
+| Owner "Who can open this" | `10-products/products-109-desktop-products-05-publish-step-checklist-share.webp`, `products-091-desktop-96-your-access.webp` | Eden has no owner access dialog; the step-flow editor and publish checklist are followed through the shared EditorShell | `dashboard-modal4`, `dashboard-modal3`, `stat-card7`, `dashboard-modal2` |
+
+The soft shadow of the page pills is one utility pair in `src/app/globals.css` (`shadow-soft`, `shadow-soft-ring`); `page-pills.tsx` and, on the catalog pages only, the cards, rows, search box, sort select, view toggle and creator buttons use it.
