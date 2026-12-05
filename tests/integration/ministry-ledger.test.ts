@@ -137,10 +137,12 @@ it("keeps expense mutations versioned and retry-safe, retains voids without affe
   expect(page.totals).toEqual([{ currency: "EUR", incomeCents: "0", expenseCents: "0", netCents: "0" }]);
   expect((await fixture.admin.query(`select action, actor_id, metadata from audit_logs
     where tenant_id = $1 and target_id = $2 order by (metadata->>'version')::int`, [tenant, created.id])).rows).toEqual([
-    { action: "giving.expense.create", actor_id: owner, metadata: { version: 1 } },
-    { action: "giving.expense.edit", actor_id: admin, metadata: { version: 2 } },
-    { action: "giving.expense.void", actor_id: owner, metadata: { version: 3 } },
+    { action: "giving.expense.create", actor_id: owner, metadata: { version: 1, fields: ["amountCents", "spentOn", "category", "currency", "note", "campaignId"] } },
+    { action: "giving.expense.edit", actor_id: admin, metadata: { version: 2, fields: ["amountCents", "campaignId"] } },
+    { action: "giving.expense.void", actor_id: owner, metadata: { version: 3, fields: ["voidedAt"] } },
   ]);
+  expect((await asApp(outsider, other, sql`select id from audit_logs where target_id = ${created.id}`)).rows).toEqual([]);
+
 });
 
 it("enforces role and ministry isolation at the routes, service, and PostgreSQL policy", async () => {
