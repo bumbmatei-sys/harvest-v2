@@ -104,7 +104,8 @@ test("slash additions, mentions, favorite placement, share this page, blank wiki
   // Share this page, then the list: top favorites and the New menu.
   await page.getByRole("button", { name: "Doc settings" }).click();
   await page.locator("[data-docs-menu]").getByRole("tab", { name: "This page" }).click();
-  await page.locator("[data-docs-menu]").getByRole("button", { name: "Share this page" }).click();
+  await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
+  await page.locator("[data-docs-submenu]").getByRole("button", { name: "Share with other admins" }).click();
   await expect(page.getByRole("dialog")).toContainText("Not shared with anyone yet");
   await shot(page, "share-page-dialog-desktop-light");
   await page.keyboard.press("Escape");

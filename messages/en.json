@@ -6953,6 +6953,7 @@
       "layout4": "Layout: 4 columns",
       "button": "Button",
       "websiteLink": "Website link",
+      "linkRelated": "Link a task, person or doc",
       "markdown": "Markdown",
       "template": "Template",
       "mention": "Mention",
@@ -7090,7 +7091,11 @@
       "deleteColumn": "Delete column",
       "deleteTable": "Delete table",
       "columns": "Columns",
-      "clearFormatting": "Clear formatting"
+      "clearFormatting": "Clear formatting",
+      "insert": "Insert",
+      "indent": "Indent",
+      "outdent": "Outdent",
+      "closeKeyboard": "Close keyboard"
     },
     "pageTitleField": "Page title",
     "addAsNewPages": "Add as new pages",
@@ -7297,7 +7302,57 @@
     "newMenu": "New",
     "favoritesRow": "Favorites",
     "favoritesSidebar": "Favorite docs",
-    "address": "Address"
+    "address": "Address",
+    "shareExport": "Share / Export",
+    "shareWithAdmins": "Share with other admins",
+    "shareOnWeb": "Share on the web",
+    "shareToLivestream": "Share to Livestream",
+    "scheduleAsBlog": "Schedule as blog",
+    "exportWord": "Export as Word (.docx)",
+    "comingSoon": "Coming soon",
+    "permissions": "Permissions",
+    "public": "Public",
+    "done": "Done",
+    "searchPeople": "Search people",
+    "invite": "Invite",
+    "owner": "Owner",
+    "accessLevel": "Who can open this doc",
+    "accessPrivate": "Only people invited",
+    "accessMinistry": {
+      "view": "Everyone in the ministry can view",
+      "comment": "Everyone in the ministry can comment",
+      "edit": "Everyone in the ministry can edit"
+    },
+    "publishOnWeb": "Publish on the web",
+    "publish": "Publish",
+    "publicLink": "Public link",
+    "publishedOnWeb": "Published on the web",
+    "preview": "Preview",
+    "unpublish": "Unpublish",
+    "addComment": "Add a comment",
+    "replyingTo": "Replying to {name}",
+    "backToDocs": "Back to docs",
+    "pagesCount": "{count, plural, one {# page} other {# pages}}",
+    "searchPages": "Search pages",
+    "newPage": "New page",
+    "noPagesMatch": "No pages match",
+    "insertMenu": {
+      "title": "Insert",
+      "search": "Search blocks",
+      "groups": {
+        "attachments": "Attachments",
+        "text": "Text",
+        "lists": "Lists",
+        "rich": "Rich blocks",
+        "media": "Media"
+      },
+      "media": {
+        "file": "File",
+        "camera": "Camera",
+        "picture": "Picture",
+        "video": "Video"
+      }
+    }
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -11977,5 +12032,11 @@
     "communities": "Your communities",
     "signOut": "Sign out",
     "signOutFailed": "Could not sign out. Try again."
+  },
+  "ComponentsPhoneDrawer": {
+    "back": "Back",
+    "shrink": "Shrink",
+    "expand": "Expand to full height",
+    "close": "Close"
   }
 }

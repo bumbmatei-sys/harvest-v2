@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { AtSign, Check, MessageSquare, RotateCcw, Send, Trash2, UserRound, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,34 +8,27 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { useDocsCall, type Person } from "@/components/docs/docs-api";
+import type { Person } from "@/components/docs/docs-api";
+import { useComments, type CommentTab as Tab } from "@/components/docs/panels/use-comments";
 import { PanelShell } from "@/components/docs/panels/panel-shell";
 import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
-import type { Thread } from "@/server/docs-comments";
-
-type Tab = "open" | "assigned" | "resolved";
 
 /** Comments of the open page: threads on the page or on selected text, with Open, Assigned to me and Resolved tabs, replies, @mentions, assigning and resolving. */
 export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, canManage, getSelection, onJump, onClose }: {
   tenantId: string; docId: string; pageId: string; userId: string; canComment: boolean; canManage: boolean; getSelection: () => string; onJump: (quote: string) => void; onClose: () => void;
 }) {
-  const t = useTranslations("Docs"), format = useFormatter(), call = useDocsCall(tenantId, docId);
-  const [threads, setThreads] = useState<Thread[]>([]), [people, setPeople] = useState<Person[]>([]), [tab, setTab] = useState<Tab>("open"), [error, setError] = useState(""), [text, setText] = useState(""), [mentions, setMentions] = useState<string[]>([]);
+  const t = useTranslations("Docs"), format = useFormatter(), data = useComments(tenantId, docId, pageId), { people, error, patch, remove } = data;
+  const [tab, setTab] = useState<Tab>("open"), [text, setText] = useState(""), [mentions, setMentions] = useState<string[]>([]);
   const [assignee, setAssignee] = useState(""), [quote, setQuote] = useState(""), [replyTo, setReplyTo] = useState<string | null>(null), [busy, setBusy] = useState(false), [pickerOpen, setPickerOpen] = useState(false);
-  const load = useCallback(async () => { const r = await call<{ threads: Thread[]; people: Person[] }>("GET", `/comments?pageId=${pageId}`); if (r.ok) { setThreads(r.data.threads); setPeople(r.data.people); } else setError(r.error); }, [call, pageId]);
-  useEffect(() => { let live = true; call<{ threads: Thread[]; people: Person[] }>("GET", `/comments?pageId=${pageId}`).then((r) => { if (live) { if (r.ok) { setThreads(r.data.threads); setPeople(r.data.people); } else setError(r.error); } }); return () => { live = false; }; }, [call, pageId]);
   const name = (id: string) => people.find((p) => p.userId === id)?.name ?? "";
-  const shown = threads.filter((th) => tab === "resolved" ? th.status === "resolved" : th.status === "open" && (tab === "open" || th.assigneeId === userId));
+  const shown = data.shown(tab, userId);
   async function send(parentId?: string) {
     if (!text.trim() || busy) return;
-    setBusy(true); setError("");
-    const r = await call("POST", "/comments", { pageId, body: text.trim(), mentions, ...(parentId ? { parentId } : { quote: quote || undefined, assigneeId: assignee || null }) });
+    setBusy(true);
+    const ok = await data.send({ body: text.trim(), mentions, parentId, quote, assigneeId: assignee || null });
     setBusy(false);
-    if (!r.ok) { setError(r.error); return; }
-    setText(""); setMentions([]); setAssignee(""); setQuote(""); setReplyTo(null); void load();
+    if (ok) { setText(""); setMentions([]); setAssignee(""); setQuote(""); setReplyTo(null); }
   }
-  async function patch(id: string, body: unknown) { const r = await call("PATCH", `/comments/${id}`, body); if (!r.ok) setError(r.error); void load(); }
-  async function remove(id: string) { const r = await call("DELETE", `/comments/${id}`); if (!r.ok) setError(r.error); void load(); }
   const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
   const mention = (p: Person) => { setText((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@${p.name} `); setMentions((m) => [...new Set([...m, p.userId])]); setPickerOpen(false); };
   const empty = tab === "open" ? t("commentsEmptyOpen") : tab === "assigned" ? t("commentsEmptyAssigned") : t("commentsEmptyResolved");
