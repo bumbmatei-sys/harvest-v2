@@ -1387,6 +1387,13 @@
       "when": 1796499333262,
       "tag": "0202_ministry_location_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1796504270261,
+      "tag": "0205_live_sermon_notes",
+      "breakpoints": true
     }
   ]
 }

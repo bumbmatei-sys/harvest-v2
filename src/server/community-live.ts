@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import { liveCommentsModes, liveStates, parseLiveVideoUrl } from "../lib/community-live";
 import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
 import { communityRoute } from "./community-route";
 import { communitiesEnabled } from "./communities-mode";
+import { requireDocsEnabled } from "./docs-access";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
@@ -27,6 +28,7 @@ export const liveEventInput = z.object({
   scheduledStart: z.iso.datetime({ offset: true }), scheduledEnd: z.iso.datetime({ offset: true }).nullable().default(null),
   state: z.enum(liveStates).default("draft"), commentsMode: z.enum(liveCommentsModes).default("held"),
   version: z.number().int().min(0),
+  notesDocId: z.uuid().nullable().optional(),
 }).strict().refine((v) => !v.scheduledEnd || new Date(v.scheduledEnd) > new Date(v.scheduledStart));
 function dbCode(error: unknown): string | undefined {
   const e = error as { code?: string; cause?: { code?: string } }; return e?.cause?.code ?? e?.code;
@@ -35,8 +37,17 @@ function dbCode(error: unknown): string | undefined {
 export async function saveLiveEvent(db: Database, userId: string, slug: string, eventId: string | null, raw: unknown) {
   enabled(); const input = liveEventInput.parse(raw), id = eventId === null ? null : z.uuid().parse(eventId);
   try {
-    return await withUser(db, userId, async (tx) => (await tx.execute<{ event: LiveEventRecord }>(sql`select public.community_live_save(${communitySlug.parse(slug)},${id}::uuid,${input.version}::integer,
-      ${input.title},${parseLiveVideoUrl(input.videoUrl)},${input.scheduledStart}::timestamptz,${input.scheduledEnd}::timestamptz,${input.state},${input.commentsMode}) as event`)).rows[0].event);
+    return await withUser(db, userId, async (tx) => {
+      const parsed = communitySlug.parse(slug);
+      const { rows: [{ event }] } = await tx.execute<{ event: LiveEventRecord }>(sql`select public.community_live_save(
+        ${parsed},${id}::uuid,${input.version}::integer,${input.title},${parseLiveVideoUrl(input.videoUrl)},
+        ${input.scheduledStart}::timestamptz,${input.scheduledEnd}::timestamptz,${input.state},${input.commentsMode}) as event`);
+      if (input.notesDocId !== undefined) {
+        requireDocsEnabled();
+        await liveNotesTx(tx, parsed, event.id, "select", input.notesDocId);
+      }
+      return event;
+    });
   } catch (e) {
     const code = dbCode(e);
     if (code === "40001") throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -61,4 +72,25 @@ export function autoCloseLiveEvents(db: Database, userId: string, slug: string) 
 export function communityLiveRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean }) {
   const route = communityRoute(run,options);
   return (request: Request, context: { params: Promise<P> }) => communityLiveEnabled() ? route(request,context) : Promise.resolve(new Response(null,{ status:404 }));
+}
+
+async function liveNotesTx(tx: Transaction, slug: string, eventId: string,
+  action: "select" | "config" | "publish" | "unpublish" | "read", docId: string | null = null) {
+  const { rows: [{ result }] } = await tx.execute<{ result: Record<string, unknown> | null }>(sql`
+    select public.community_live_notes_operate(${slug},${eventId}::uuid,${action},${docId}::uuid) as result`);
+  if (!result) throw new AccessError(404, message("Errors.communityNotFound"));
+  return result;
+}
+
+export function readLiveNotes(db: Database, user: string, slug: string, eventId: string, staff = false) {
+  enabled();
+  requireDocsEnabled();
+  return withUser(db, user, (tx) => liveNotesTx(tx, communitySlug.parse(slug), z.uuid().parse(eventId), staff ? "config" : "read"));
+}
+
+export function publishLiveNotes(db: Database, user: string, slug: string, eventId: string, raw: unknown) {
+  enabled();
+  requireDocsEnabled();
+  const input = z.strictObject({ action: z.enum(["publish", "unpublish"]) }).parse(raw);
+  return withUser(db, user, (tx) => liveNotesTx(tx, communitySlug.parse(slug), z.uuid().parse(eventId), input.action));
 }
