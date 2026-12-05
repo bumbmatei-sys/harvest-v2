@@ -18052,6 +18052,13 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "in_app": {
+          "name": "in_app",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "read_at": {
           "name": "read_at",
           "type": "timestamp with time zone",
@@ -18103,6 +18110,12 @@
             },
             {
               "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "in_app",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -18173,6 +18186,12 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "in_app",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -18192,6 +18211,12 @@
             },
             {
               "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "in_app",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

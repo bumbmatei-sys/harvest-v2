@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { notificationAreaKeys, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createTask } from "../../src/server/crm-tasks";
+import { createCommunity } from "../../src/server/communities";
+import { listNotifications, notifyApplicant } from "../../src/server/community-notifications";
 import { notify } from "../../src/server/docs-notify";
 import { getNotificationAreaPreferences, updateNotificationAreaPreferences } from "../../src/server/notification-area-preferences";
 import { withTenant } from "../../src/server/tenancy";
@@ -45,4 +48,23 @@ it("suppresses task assignments and Office notices only for the opted-out recipi
   const { rows: [doc] } = await f.admin.query("insert into docs(tenant_id,title,owner_id,visibility) values($1,'Synthetic doc',$2,'ministry') returning id", [a, owner]);
   await withTenant(f.db, owner, a, "docs:read", (tx) => notify(tx, a, owner, [member, peer], "shared", doc.id, null, null));
   expect((await f.admin.query("select user_id from doc_notifications where doc_id=$1", [doc.id])).rows).toEqual([{ user_id: peer }]);
+});
+
+it("keeps opted-out community notices out of the bell while preserving the independently configured email signal", async () => {
+  const slug = "synthetic-area-preferences";
+  const { id } = await createCommunity(f.db, owner, a, { slug, name: "Synthetic preferences club" });
+  await f.admin.query("update communities set status='published' where id=$1", [id]);
+  await f.admin.query("insert into community_memberships(tenant_id,community_id,user_id,status) values($1,$2,$3,'active')", [a, id, member]);
+  await f.admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values($1,$2,'community',$3,'admin_grant')", [a, member, id]);
+  await updateNotificationAreaPreferences(f.db, member, a, { communities: false });
+  await withTenant(f.db, owner, a, "workspace:read", (tx) =>
+    notifyApplicant(tx, a, id, member, owner, randomUUID(), "approved"));
+  expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
+  expect((await f.admin.query("select in_app from community_notifications where community_id=$1", [id])).rows)
+    .toEqual([{ in_app: false }]);
+  await f.workerPool.query("select public.community_email_enqueue(200)");
+  expect((await f.admin.query("select count(*)::int n from community_email_deliveries where community_id=$1 and recipient_id=$2", [id, member])).rows)
+    .toEqual([{ n: 1 }]);
+  await updateNotificationAreaPreferences(f.db, member, a, { communities: true });
+  expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
 });
