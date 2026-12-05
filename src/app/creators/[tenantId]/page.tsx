@@ -1,15 +1,16 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { TriangleAlert, Wheat } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { creatorTabs, creatorTypes, creatorView, type CreatorType } from "@/lib/creator-page";
 import { publicCreatorPage } from "@/server/creator-page";
 import { creatorLink } from "@/lib/site-address";
 import { AccessError } from "@/server/permissions";
+import { optionalSession } from "@/server/page-session";
 import { publicReadCharge } from "@/server/public-read-limit";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { CreatorPage } from "@/components/creator/creator-page";
 import { EmptyState } from "@/components/empty-state";
 
@@ -36,16 +37,13 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function CreatorsPage({ params, searchParams }: Props) {
   const { tenantId } = await params, type = typeOf((await searchParams).type);
   const limited = (await publicReadCharge(await headers(), "discover")).limited, t = await getTranslations("DiscoverScreens");
-  const brand = (await getTranslations("Invitations"))("personalBrand");
-  const header = <>
-    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-  </>;
-  const frame = { personal: true, notice: false, header, headerClassName: "max-lg:hidden", mainClassName: "pt-1 pb-10 lg:py-16" } as const;
-  if (limited) return <PublicFrame {...frame}><h1 className="sr-only">{t("failedTitle")}</h1><EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} /></PublicFrame>;
+  const brand = (await getTranslations("Invitations"))("personalBrand"), signedIn = (await optionalSession().catch(() => null)) !== null;
+  const frame = { signedIn, tab: "discover", brand, headerClassName: "max-lg:hidden", mainClassName: "pt-1 pb-10 lg:py-16" } as const;
+  if (limited) return <DiscoverFrame {...frame}><h1 className="sr-only">{t("failedTitle")}</h1><EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} /></DiscoverFrame>;
   const page = await load(tenantId, type);
   if (!page) notFound();
   const view = creatorView(page), tabs = creatorTabs(page.counts, tenantId);
-  return <PublicFrame {...frame}>
+  return <DiscoverFrame {...frame}>
     <CreatorPage tenant={tenantId} link={creatorLink(tenantId)} view={view} tabs={tabs} active={type ?? "all"} items={JSON.parse(JSON.stringify(page.items))} next={page.next} />
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

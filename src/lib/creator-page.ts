@@ -1,3 +1,5 @@
+import type { BioNetwork, BioView } from "./link-in-bio";
+
 // Pure shaping for the public creator page (/creators/{tenantId}): the server answer in, plain values for the screens out. No Node imports: client components use this file.
 export const creatorTypes = ["community", "course", "product"] as const;
 export type CreatorType = typeof creatorTypes[number];
@@ -41,4 +43,20 @@ export function creatorView(page: { name: string | null; profile?: RawProfile; c
 export function creatorTabs(counts: Record<CreatorType, number>, tenant: string): CreatorTab[] {
   const base = `/creators/${tenant}`, total = creatorTypes.reduce((sum, type) => sum + counts[type], 0);
   return [{ id: "all", count: total, href: base }, ...creatorTypes.filter((type) => counts[type] > 0).map((type) => ({ id: type, count: counts[type], href: `${base}?type=${type}` }))];
+}
+
+const networkHosts: [BioNetwork, RegExp][] = [["instagram", /(^|\.)instagram\.com$/], ["facebook", /(^|\.)facebook\.com$|(^|\.)fb\.com$/], ["youtube", /(^|\.)youtube\.com$|(^|\.)youtu\.be$/],
+  ["x", /(^|\.)x\.com$|(^|\.)twitter\.com$/], ["tiktok", /(^|\.)tiktok\.com$/], ["linkedin", /(^|\.)linkedin\.com$/], ["threads", /(^|\.)threads\.(net|com)$/], ["whatsapp", /(^|\.)wa\.me$|(^|\.)whatsapp\.com$/]];
+const networkOf = (url: string): BioNetwork => { try { const host = new URL(url).hostname; return networkHosts.find(([, pattern]) => pattern.test(host))?.[0] ?? "website"; } catch { return "website"; } };
+
+/** The values the link in bio header (BioHeader) draws for a creator page: the website and the published links as one row of icons, one per network. */
+export function creatorBioView(view: CreatorProfileView): BioView {
+  const seen = new Set<BioNetwork>(), socials: BioView["socials"] = [];
+  for (const url of [view.website, ...view.socials.map((link) => link.url)]) {
+    if (!url) continue;
+    const network = networkOf(url);
+    if (!seen.has(network)) { seen.add(network); socials.push({ network, url }); }
+  }
+  return { handle: "", ministryName: view.name, name: view.name, bio: view.line ?? "", tabs: [], layout: "single", showCover: true, photoAlign: "center", iconStyle: "outline",
+    hasPhoto: view.logo !== null, hasCover: view.cover !== null, scheme: "auto", buttons: "filled", brandTheme: null, socials };
 }

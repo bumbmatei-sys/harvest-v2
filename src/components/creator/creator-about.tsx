@@ -1,17 +1,14 @@
-/** Derived from Shadcn UI Kit item profile-block4 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (public catalog screens). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import type { CreatorProfileView } from "@/lib/creator-page";
 
 /**
- * "About" of a creator page (kit item profile-block4: a card with a short text, badges, then a label and value list), with what the ministry chose to publish:
- * the description, the tradition and service times as badges, and one row per place with its address, its times and a maps link. Nothing private is read here
- * (the server sends only public fields). From 1024px it is the card under the summary; on a phone it is one collapsed row so the listings stay first.
+ * "About" of a creator page, in a dialog opened from the page header: the description, the tradition and service times as badges, and one row per place with
+ * its address, its times and a maps link, then the published links. Nothing private is read here (the server sends only public fields).
  */
 function AboutBody({ view }: { view: CreatorProfileView }) {
   const t = useTranslations("Creator");
@@ -49,19 +46,15 @@ function AboutBody({ view }: { view: CreatorProfileView }) {
   </div>;
 }
 
-export function CreatorAbout({ view }: { view: CreatorProfileView }) {
+export function CreatorAbout({ view, open, onOpenChange }: { view: CreatorProfileView; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("Creator");
-  if (!view.hasAbout) return null;
-  return <>
-    <Card className="hidden lg:flex" data-creator-about="">
-      <CardHeader><CardTitle><h2 className="text-base font-semibold">{t("about.title")}</h2></CardTitle></CardHeader>
-      <CardContent><AboutBody view={view} /></CardContent>
-    </Card>
-    <Collapsible className="rounded-2xl border bg-card lg:hidden" data-creator-about-phone="">
-      <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-3 px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        {t("about.title")}<ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="px-4 pb-4"><AboutBody view={view} /></CollapsibleContent>
-    </Collapsible>
-  </>;
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-creator-about="">
+      <DialogHeader>
+        <DialogTitle>{t("about.title")}</DialogTitle>
+        <DialogDescription className="sr-only">{view.name}</DialogDescription>
+      </DialogHeader>
+      <AboutBody view={view} />
+    </DialogContent>
+  </Dialog>;
 }

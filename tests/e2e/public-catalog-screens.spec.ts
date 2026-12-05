@@ -150,10 +150,14 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await visitor.goto(`/creators/${tenant}`);
   await hydrated(visitor);
   await expect(visitor.getByRole("heading", { name: "Grace Community Church", level: 1 })).toHaveCount(1);
-  await expect(visitor.locator("[data-creator-stats]")).toContainText("2");
+  await expect(visitor.getByRole("navigation", { name: "Type" }).getByRole("link", { name: "Courses 2" })).toBeVisible();
+  await expect(visitor.getByRole("navigation", { name: "Harvest" })).toHaveCount(0);
+  await expect(visitor.getByText("English", { exact: true })).toHaveCount(0);
   await expect(visitor.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /Courses/ })).toBeVisible();
+  await visitor.getByRole("button", { name: "About" }).click();
   await expect(visitor.locator("[data-creator-about]")).toContainText("A church that studies, prays and serves together.");
   await expect(visitor.locator("[data-creator-about]").getByRole("link", { name: /Open in maps/ })).toHaveAttribute("href", /maps/);
+  await visitor.keyboard.press("Escape");
   await expect(visitor.locator("[data-creator-grid] [data-slot=listing-card]")).toHaveCount(4);
   await visitor.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /Courses/ }).click();
   await expect(visitor).toHaveURL(/type=course/);
@@ -173,13 +177,33 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await expect(visitor.getByTestId("phone-detail-header")).toBeVisible();
   await expect(visitor.locator("[data-creator-header]").getByRole("heading", { name: "Grace Community Church", level: 1 })).toBeVisible();
   await expect(visitor.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /Courses 2/ })).toBeVisible();
-  await visitor.locator("[data-creator-about-phone]").getByRole("button", { name: "About" }).click();
-  await expect(visitor.locator("[data-creator-about-phone]")).toContainText("Springfield");
+  await visitor.getByRole("button", { name: "About" }).click();
+  await expect(visitor.locator("[data-creator-about]")).toContainText("Springfield");
+  await visitor.keyboard.press("Escape");
   await visitor.locator("[data-creator-more]").click();
   await visitor.getByRole("menuitem", { name: "Share" }).click();
   await expect(visitor.getByRole("dialog", { name: "Share this page" })).toBeVisible();
   await visitor.keyboard.press("Escape");
   await visitor.setViewportSize({ width: 1280, height: 900 });
+
+  // Signed in on desktop the pages sit in the member shell (the icon rail with the free app's tabs); signed out they do not.
+  for (const path of ["/discover", "/courses", "/products", `/creators/${tenant}`]) {
+    await page.goto(path);
+    await hydrated(page);
+    const rail = page.getByRole("navigation", { name: "Harvest" });
+    await expect(rail.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+    await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
+    await expect(page.getByText("English", { exact: true })).toHaveCount(0);
+    await visitor.goto(path);
+    await hydrated(visitor);
+    await expect(visitor.getByRole("navigation", { name: "Harvest" })).toHaveCount(0);
+  }
+  await page.goto("/courses");
+  await hydrated(page);
+  await audit(page, "courses-member");
+  await page.goto(`/creators/${tenant}`);
+  await hydrated(page);
+  await audit(page, "creator-member");
 
   // The owner's access screen: stats, then the dialog with the select, the community picker and Copy link.
   const openAccess = async () => {

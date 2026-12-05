@@ -1,0 +1,87 @@
+/** Derived from Shadcn UI Kit item dashboard-shell4 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens); extracted from community-shell.tsx for reuse by the member shell. Kit code; local changes: docs/ui-sources.md. */
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Wheat, type LucideIcon } from "lucide-react";
+
+import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+
+export type RailItem = { id: string; icon: LucideIcon; soon?: true; href?: string; badge?: number };
+export type RailLabels = { navigation: string; comingSoon: string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
+
+/** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
+export function IconRailSidebar({ items, isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
+  return (
+    <Sidebar collapsible="offcanvas" {...props}>
+      <SidebarHeader className="py-6 md:items-center">
+        <SidebarMenu className="items-center">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              className="text-primary hover:text-primary size-12 justify-center rounded-lg data-[slot=sidebar-menu-button]:p-1.5!"
+            >
+              <Link href={home.href} prefetch={false}>
+                <Wheat className="size-8" aria-hidden="true" />
+                <span className="sr-only">{home.label}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent className="justify-center">
+        <NavMain items={items} isActive={isActive} label={label} labels={labels} />
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+function NavMain({ items, isActive, label, labels }: { items: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; labels: RailLabels }) {
+  return (
+    <nav aria-label={labels.navigation}>
+      <SidebarGroup className="px-0">
+        <SidebarGroupContent>
+          <SidebarMenu className="items-center gap-4">
+            {items.map((item) => {
+              const inner = <>
+                <item.icon className="size-5" aria-hidden="true" />
+                <span className="sr-only">
+                  {label(item)}
+                </span>
+                <RailBadge item={item} labels={labels} />
+              </>;
+              return (
+                <SidebarMenuItem key={item.id}>
+                  {item.soon || !item.href ? <SidebarMenuButton
+                    asChild
+                    className="bg-background text-muted-foreground/60 hover:bg-background hover:text-muted-foreground/60 relative size-10 cursor-not-allowed justify-center rounded-full shadow-xs"
+                  >
+                    <span aria-disabled="true" title={labels.comingSoon}>{inner}<span className="sr-only">{labels.comingSoon}</span></span>
+                  </SidebarMenuButton> : <SidebarMenuButton
+                    asChild
+                    tooltip={label(item)}
+                    isActive={isActive(item)}
+                    className="bg-background text-muted-foreground hover:bg-background data-[active=true]:bg-primary! data-[active=true]:text-primary-foreground data-[active=true]:hover:bg-primary! relative size-10 justify-center rounded-full shadow-xs"
+                  >
+                    <Link href={item.href} prefetch={false} aria-current={isActive(item) ? "page" : undefined}>{inner}</Link>
+                  </SidebarMenuButton>}
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </nav>
+  );
+}
+
+
+/** The count on a rail icon (chat unread, items to review), with its own spoken text. */
+function RailBadge({ item, labels }: { item: RailItem; labels: RailLabels }) {
+  if (!item.badge) return null;
+  return <>
+    <span aria-hidden="true" className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium ring-2">{item.badge > 99 ? labels.many : item.badge}</span>
+    <span className="sr-only">{labels.badge(item)}</span>
+  </>;
+}
+

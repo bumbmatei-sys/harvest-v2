@@ -1,6 +1,5 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { Wheat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
@@ -12,7 +11,7 @@ import { publicReadCharge } from "@/server/public-read-limit";
 import { filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { changedThisWeek, fillShelf, freeShelfUseful, shelfSize, shelvesAllowed } from "@/lib/discover-shelves";
 import type { DiscoverType } from "@/lib/discover-taxonomy";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser, type DiscoverPage, type DiscoverShelves } from "@/components/discover/discover-browser";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
@@ -53,15 +52,12 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
   const pill = (type?: DiscoverType) => type === "course" ? "/courses" : type === "product" ? "/products" : `/discover${type ? `?type=${type}` : ""}`;
   const phone: FreePhoneProps = { tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
     discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind } };
-  const header = <>
-    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <FreePhoneHeader {...phone} />
-  </>;
-  return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+  return <DiscoverFrame signedIn={session !== null} tab="discover" brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only">{t(`types.${kind}`)}</h1>
       <DiscoverBrowser base={base} filters={filters} initial={initial} signedIn={session !== null} failed={failed} shelves={shelves} savedKeys={savedKeys} />
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

@@ -3689,6 +3689,11 @@
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
   },
+  "FreeShell": {
+    "home": "Harvest home",
+    "navigation": "Harvest",
+    "comingSoon": "Coming soon"
+  },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
     "productsTitle": "Products",
