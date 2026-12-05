@@ -1387,6 +1387,13 @@
       "when": 1796499333262,
       "tag": "0202_ministry_location_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796504555209,
+      "tag": "0207_notification_area_preferences",
+      "breakpoints": true
     }
   ]
 }

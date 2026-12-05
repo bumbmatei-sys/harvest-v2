@@ -823,6 +823,19 @@ export const crmNotificationPreferences = pgTable("crm_notification_preferences"
   overdue: boolean("overdue").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
+export const notificationAreaKeys = ["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const;
+export const notificationAreaPreferences = pgTable("notification_area_preferences", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  area: text("area", { enum: notificationAreaKeys }).notNull(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.area] }),
+  index("notification_area_prefs_account").on(t.userId),
+  check("notification_area_known", sql`${t.area} in ('communities','office','social','taskAssignments','volunteers','ministryAdministration')`),
+]);
+
 // CRM-06: tenant-scoped CSV imports. One row per CSV data line keeps the preview,
 // the error report and batch rollback on the server (ADR 0012).
 export const crmImportEntities = ["person", "company"] as const;

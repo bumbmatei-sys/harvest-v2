@@ -28,7 +28,7 @@ export async function unreadCountTx(tx: Transaction, ctx: ForumContext, userId: 
   const [row] = (await tx.execute<{ n: number }>(sql`select
     (select count(*)::int from community_notifications n where n.community_id = ${ctx.id} and n.recipient_id = ${userId} and n.read_at is null and (${communityChatEnabled()} or n.kind <> 'dm'))
     + (case when ${announce} then (select count(*)::int from (select 1 from community_posts p join community_categories c on c.id = p.category_id
-        where p.community_id = ${ctx.id} and p.removed_at is null and p.held_at is null and (c.hosts_only or p.pinned) and p.created_at > ${ctx.notificationsSince.toISOString()}::timestamptz
+        where p.community_id = ${ctx.id} and p.removed_at is null and p.held_at is null and (c.hosts_only or p.pinned) and p.created_at > public.notification_announcement_since(${ctx.tenantId}::uuid, ${ctx.notificationsSince.toISOString()}::timestamptz)
           and p.author_id is distinct from ${userId} and not public.community_harvest_hidden(p.id) limit 20) x) else 0 end) as n`)).rows;
   return row?.n ?? 0;
 }
