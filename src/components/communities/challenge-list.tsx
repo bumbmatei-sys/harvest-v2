@@ -17,10 +17,10 @@ import { challengeFilters, challengePercent, challengePhase, challengeStanding, 
 
 /**
  * The challenges list: on phones one toolbar row (search, add and more for hosts), then filter pills, then the count, then the rows; on wide screens the
- * same controls in one row. Rows link to the challenge's own screen. Hosts get "New challenge" and the points settings; members get neither control.
+ * same controls in one row. `base` is the points page the rows belong to (member or ministry side); rows link to the challenge's own screen below it. Hosts get "New challenge" and the points settings; members get neither control.
  */
-export function ChallengeList({ slug, challenges, now, host, target, settings }: {
-  slug: string; challenges: ChallengeRow[]; now: number; host: boolean; target: PointsTarget; settings: PointsSettingsValue;
+export function ChallengeList({ base, challenges, now, host, target, settings }: {
+  base: string; challenges: ChallengeRow[]; now: number; host: boolean; target: PointsTarget; settings: PointsSettingsValue;
 }) {
   const t = useTranslations("CommunityPoints.challenges"), h = useTranslations("CommunityPoints.host"), format = useFormatter();
   const [query, setQuery] = useState(""), [filter, setFilter] = useState<ChallengeFilter>("all"), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false);
@@ -58,7 +58,7 @@ export function ChallengeList({ slug, challenges, now, host, target, settings }:
       : <Card className="gap-0 overflow-hidden p-0">
         <ul className="divide-y">{shown.map((row) => {
           const phase = challengePhase(row, now), standing = challengeStanding(row);
-          return <li key={row.id}><Link href={`/communities/${slug}/points/challenges/${row.id}`} prefetch={false}
+          return <li key={row.id}><Link href={`${base}/challenges/${row.id}`} prefetch={false}
             className="hover:bg-muted/50 focus-visible:ring-ring/50 grid min-h-11 gap-2 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-inset">
             <span className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 break-words font-medium">{row.title}</span>

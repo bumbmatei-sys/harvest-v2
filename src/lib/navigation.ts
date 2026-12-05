@@ -257,6 +257,13 @@ export function sectionLabel(pathname: string, audience?: Audience | null, entri
   return labelFor(entry, audience);
 }
 
+/**
+ * C19: the ministry-side Points pages of one community. They sit below the `communities` entry (its `has("/communities")` match keeps the sidebar item, the
+ * breadcrumb section and the phone section active), so they need no sidebar item of their own: a community id is not a static sidebar path. Every link to
+ * them is built here, so a route change is one edit and the navigation tests cover it.
+ */
+export const communityPointsHref = (tenantId: string, communityId: string) => `/workspaces/${tenantId}/communities/${communityId}/points`;
+
 /** Where a contextual sidebar's back arrow goes: the route and label key of the entry named by `exitTo`, or null when the entry has none. */
 export function contextExit(tenantId: string, entryId: string, entries: readonly NavEntry[] = navEntries): { href: string; label: NavLabelKey } | null {
   const target = entries.find((entry) => entry.id === entries.find((item) => item.id === entryId)?.exitTo);

@@ -18,10 +18,10 @@ import type { PointsTarget } from "@/components/communities/points-host-dialogs"
  * One challenge: its goal, dates and the member's own progress, with the join step. On phones it opens as its own screen with a round back button
  * and no page title; on wide screens it keeps a back link. Progress counts only activity after joining, which the server enforces.
  */
-export function ChallengeDetail({ slug, challenge, now, target }: { slug: string; challenge: ChallengeRow; now: number; target: PointsTarget }) {
+export function ChallengeDetail({ base, challenge, now, target, shell = false }: { base: string; challenge: ChallengeRow; now: number; target: PointsTarget; /** In the ministry shell: its phone header already has the back button and the title pill, and the title is the page's h1. */ shell?: boolean }) {
   const t = useTranslations("CommunityPoints.detail"), c = useTranslations("CommunityPoints.challenges"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const phase = challengePhase(challenge, now), standing = challengeStanding(challenge), list = `/communities/${slug}/points?tab=challenges`;
+  const phase = challengePhase(challenge, now), standing = challengeStanding(challenge), list = `${base}?tab=challenges`;
   const day = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
   const count = Math.min(challenge.progress, challenge.target);
   async function join() {
@@ -35,15 +35,15 @@ export function ChallengeDetail({ slug, challenge, now, target }: { slug: string
     : challenge.joinedAt ? (phase === "ended" ? t("endedUnfinished") : t("joinedOn", { date: day(challenge.joinedAt) }))
     : phase === "ended" ? null : phase === "upcoming" ? t("upcomingNote", { date: day(challenge.startsAt) }) : t("countsFrom");
   return <section className="min-w-0" data-testid="challenge-detail">
-    <div className="lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>
-    <div className="space-y-4 p-4 lg:space-y-6 lg:p-6">
+    {!shell && <div className="lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>}
+    <div className={shell ? "space-y-4 lg:space-y-6" : "space-y-4 p-4 lg:space-y-6 lg:p-6"}>
       <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
-        <h2 className="text-xl font-semibold break-words">{challenge.title}</h2>
+        {shell ? <h1 className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1> : <h2 className="text-xl font-semibold break-words">{challenge.title}</h2>}
         <Button asChild variant="outline" className="min-h-11"><Link href={list} prefetch={false}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg font-semibold break-words lg:hidden"><h2>{challenge.title}</h2></CardTitle>
+          {!shell && <CardTitle className="text-lg font-semibold break-words lg:hidden"><h2>{challenge.title}</h2></CardTitle>}
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={phase === "active" ? "secondary" : "outline"}>{c(`phase.${phase}`)}</Badge>
             {standing !== "open" && <Badge variant={standing === "completed" ? "default" : "outline"}>{c(`standing.${standing}`)}</Badge>}

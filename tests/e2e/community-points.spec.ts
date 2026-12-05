@@ -56,7 +56,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
   const settings = await (await owner.request.patch(`${endpoint}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
   expect((await owner.request.post(`${endpoint}/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
   const categories = (await (await owner.request.get(`${endpoint}/${community.id}/categories`)).json()) as { id: string }[];
-  const points = `${endpoint}/${community.id}/points`;
+  const points = `${endpoint}/${community.id}/points`, hostPage = `/workspaces/${tenant}/communities/${community.id}/points`;
 
   const ruthContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   const samContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
@@ -73,7 +73,8 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await ruth.goto(`/communities/${slug}/points`);
     await expect(ruth.getByText("Points are not turned on in this community")).toBeVisible();
     expect((await ruth.request.get(`${points}?view=summary`)).status()).toBe(404);
-    await owner.goto(`/communities/${slug}/points`);
+    await owner.goto(hostPage);
+    await expect(owner.getByRole("heading", { name: "Points", level: 1 })).toBeVisible();
     await expect(owner.getByText("Points are off", { exact: true })).toBeVisible();
     await scene(owner, "off-host");
     await owner.getByRole("button", { name: "Turn on points" }).click();
@@ -180,11 +181,16 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(ruth.getByTestId("profile-level")).toContainText("Level");
     await scene(ruth, "own-profile");
 
-    // Host: the whole community per day, New challenge, settings, phone toolbar.
-    await owner.goto(`/communities/${slug}/points`);
+    // Host, in the ministry shell: the whole community per day, settings, New challenge, challenge detail, phone toolbar.
+    await owner.goto(`/workspaces/${tenant}/communities`);
+    await expect(owner.getByRole("link", { name: "Points", exact: true })).toBeVisible();
+    await scene(owner, "communities-owner");
+    await owner.goto(hostPage);
     const community_map = owner.getByTestId("activity-heatmap");
     await expect(community_map.getByRole("heading", { name: "Community activity" })).toBeVisible();
     await expect(community_map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
+    await expect(owner.getByRole("table").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
+    await expect(owner.getByRole("link", { name: "Communities", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await scene(owner, "points-host");
     await owner.getByRole("link", { name: "Challenges", exact: true }).click();
     await owner.getByRole("button", { name: "New challenge" }).click();
@@ -201,15 +207,28 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(owner.getByRole("dialog", { name: "Points settings" }).getByLabel("Points needed for each level")).toHaveValue("10, 20, 40");
     await owner.keyboard.press("Escape");
     await scene(owner, "challenges-host");
-    // Phone toolbar: 44px round add and more buttons beside the search, then the pills, then the count.
+    await owner.getByTestId("challenge-list").getByRole("link", { name: /Write a post/ }).click();
+    await expect(owner).toHaveURL(new RegExp(`${hostPage}/challenges/${first.id}`));
+    await expect(owner.getByRole("heading", { name: "Write a post", level: 1 })).toBeVisible();
+    await scene(owner, "challenge-detail-host");
+    await owner.getByRole("link", { name: "All challenges" }).click();
+    await expect(owner).toHaveURL(/tab=challenges/);
+    expect((await owner.goto(`${hostPage}/challenges/${randomUUID()}`))?.status()).toBe(404);
+    // Phone: the shell's own header carries back and the title pill; the page keeps its h1 for screen readers; 44px round add and more beside the search.
+    await owner.goto(`${hostPage}?tab=challenges`);
     await owner.setViewportSize({ width: 390, height: 844 });
     for (const name of ["New challenge", "More"]) {
       const box = await owner.getByRole("button", { name }).boundingBox();
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
-    await expect(owner.getByRole("heading", { name: "Points", level: 2 })).toHaveCSS("position", "absolute");
+    await expect(owner.getByRole("heading", { name: "Points", level: 1 })).toHaveCSS("position", "absolute");
+    await expect(owner.locator("[data-phone-title]")).toContainText("Points");
     await owner.setViewportSize({ width: 1280, height: 900 });
+    // A member cannot open the ministry-side page.
+    await ruth.goto(hostPage);
+    await expect(ruth.getByTestId("activity-heatmap")).toHaveCount(0);
+    await expect(ruth.getByRole("heading", { name: "Points", level: 1 })).toHaveCount(0);
 
     // Members cannot use host actions even by calling the API.
     expect((await ruth.request.post(points, { headers, data: { action: "create", input: { title: "Mine", goal: "post", target: 1, startsAt: day(-1, 0), endsAt: day(0, 1) } } })).status()).toBe(404);

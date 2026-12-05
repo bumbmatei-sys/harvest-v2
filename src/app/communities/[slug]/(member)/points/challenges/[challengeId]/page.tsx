@@ -20,5 +20,5 @@ export default async function ChallengePage({ params }: { params: Promise<{ slug
   const report = await readCommunityPoints(db, session.user.id, ctx.tenantId, ctx.id, "all").catch(orPublicPage(slug));
   const challenge = report.challenges.find((row) => row.id === challengeId);
   if (!report.settings.enabled || !challenge) notFound();
-  return <ChallengeDetail slug={slug} challenge={challenge} now={Date.parse(new Date().toISOString())} target={{ tenantId: ctx.tenantId, communityId: ctx.id }} />;
+  return <ChallengeDetail base={`/communities/${slug}/points`} challenge={challenge} now={Date.parse(new Date().toISOString())} target={{ tenantId: ctx.tenantId, communityId: ctx.id }} />;
 }

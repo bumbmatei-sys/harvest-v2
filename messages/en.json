@@ -3140,6 +3140,7 @@
     "name": "Name",
     "status": "Status",
     "visibility": "Visibility",
+    "points": "Points",
     "statuses": {
       "draft": "Draft",
       "published": "Published",

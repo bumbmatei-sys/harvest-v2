@@ -57,6 +57,6 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
     {tab === "leaderboard" ? <div className="space-y-3">
       <ChipRow label={t("periods.label")} chips={periods.map((id) => ({ id, label: t(`periods.${id}`), active: period === id, href: `${base}?tab=leaderboard&period=${id}` }))} />
       <PointsLeaderboard entries={entries} />
-    </div> : <ChallengeList slug={slug} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
+    </div> : <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
   </section>;
 }
