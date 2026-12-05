@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Circle, CircleCheck } from "lucide-react";
+import { Circle, CircleCheck, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,12 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { FormSection } from "@/components/form-section";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WizardLayout } from "@/components/wizard-layout";
+import { AccessDialog, type AccessChoice } from "@/components/catalog/access-dialog";
+import { AccessStats, type AccessStat } from "@/components/catalog/access-stats";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
@@ -31,11 +30,14 @@ import type { ProgressSummary } from "@/lib/course-progress";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import {
-  addressFollowsTitle, blankForm, catalogVisibilities, draftPayload, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
+  addressFollowsTitle, blankForm, draftPayload, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
   type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
 } from "@/lib/catalog";
 
 type Shelf = { id: string; name: string };
+/** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
+const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
+const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
 const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label"];
 type Saved = { id: string; version: number };
 type Moved = { id: string; version: number; state: CatalogState };
@@ -45,11 +47,13 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, progress = null, sales = null }: {
+export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, progress = null, sales = null, memberCounts = {}, shareLink = "" }: {
   tenantId: string; kind: CatalogKind; initial: CatalogItem | null; communities: Shelf[]; files: CatalogFile[]; host: string; writable: boolean;
   /** The Sales page step (landing, reviews and the ready images for the photo); owners and admins of a saved item. */
   sales?: { landing: SalesLanding; reviews: SalesReview[]; images: { id: string; name: string }[] } | null;
   /** Owners and admins of a course: aggregate learner progress, counts only. */ progress?: ProgressSummary | null;
+  /** The published page's shareable address, built on the server (the address is fixed once published). */ shareLink?: string;
+  /** Active members per community for the access screen; a count of 1 to 4 arrives as null (withheld). */ memberCounts?: Record<string, number | null>;
 }) {
   const t = useTranslations("Catalog.editor"), shared = useTranslations("Catalog"), request = useRequest(), router = useRouter(), hosted = useEditorHosted();
   const [item, setItem] = useState(initial), [files, setFiles] = useState(initialFiles);
@@ -59,7 +63,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [step, setStep] = useState<EditorStepId>("details");
   const [follows, setFollows] = useState(() => (initial ? addressFollowsTitle(initial) : true));
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
-  const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
@@ -105,6 +109,18 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     } else if (current) setNotice(t("saved"));
     setBusy(false);
   }
+  // A live item changes who can open it through the publication route (the draft route only takes drafts); the form and the saved copy move together so nothing shows as unsaved.
+  async function republish(choice: Exclude<AccessChoice, "draft">) {
+    if (!item) return;
+    setBusy(true); setError(""); setNotice("");
+    const result = await request<{ version: number }>(`${endpoint}/${item.id}/publication`, { method: "PUT", body: { version: item.version, visibility: choice } });
+    if (result.ok) {
+      setItem({ ...item, visibility: visibilityOf[choice], version: result.data.version });
+      setForm((current) => ({ ...current, visibility: visibilityOf[choice] })); setSaved((current) => ({ ...current, visibility: visibilityOf[choice] }));
+      setNotice(t("saved"));
+    } else fail(result);
+    setBusy(false);
+  }
   function discard() { setForm(saved); setFollows(item ? addressFollowsTitle(item) : true); setNotice(""); setError(""); setConflict(false); setAttempted(false); }
 
   async function toggleShelf(community: Shelf, on: boolean) {
@@ -115,6 +131,20 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setShelfBusy(null);
     if (!result.ok) { setError(result.error); return; }
     setShelves((current) => (on ? [...current, community.id] : current.filter((id) => id !== community.id)));
+    // Linking changes the item's version on the server; take the new one so the next save is not a conflict.
+    const fresh = await request<CatalogItem>(`${endpoint}/${item.id}`, { method: "GET" });
+    if (fresh.ok) setItem((current) => (current ? { ...current, version: fresh.data.version } : current));
+  }
+
+  // Access figures: where it shows, and (members only) the memberships that can open it. A withheld small count is text, never a number.
+  const sumOf = (ids: readonly string[]) => ids.every((id) => typeof memberCounts[id] === "number") ? ids.reduce((sum, id) => sum + (memberCounts[id] as number), 0) : null;
+  const allIds = communities.map((community) => community.id), shownIds = allIds.filter((id) => shelves.includes(id));
+  const accessStats: AccessStat[] = [{ id: "communities", name: t("access.statCommunities"), value: String(shownIds.length), limit: allIds.length ? String(allIds.length) : null,
+    percentage: allIds.length ? (shownIds.length / allIds.length) * 100 : 0 }];
+  if (form.visibility === "hidden" && allIds.length > 0) {
+    const open = sumOf(shownIds), total = sumOf(allIds);
+    accessStats.push({ id: "members", name: t("access.statMembers"), value: open === null ? t("access.withheld") : String(open), limit: total === null || open === null ? null : String(total),
+      percentage: open !== null && total ? (open / total) * 100 : 0, ...(open === null || total === null ? { note: t("access.withheldNote") } : {}) });
   }
 
   const steps = editorSteps.map((id) => ({ id, label: label(id), disabled: (id === "publish" || id === "sales") && !item,
@@ -157,22 +187,17 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           disabled={!editable} problems={attempted} />
         : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
       {step === "access" && <>
-        <FormSection as="fieldset" title={t("visibility")}>
-          <RadioGroup value={form.visibility} onValueChange={(value) => set("visibility", value as CatalogForm["visibility"])} disabled={!editable} className="gap-2" aria-label={t("visibility")}>
-            {catalogVisibilities.map((value) => <Label key={value} htmlFor={`catalog-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
-              <RadioGroupItem id={`catalog-visibility-${value}`} value={value} />{t(`visibilityOptions.${value}`)}</Label>)}
-          </RadioGroup>
-        </FormSection>
-        <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("shelfTitle")}</h3></CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {communities.length === 0 ? <p className="text-sm text-muted-foreground">{t("shelfNone")}</p>
-              : state !== "published" || !item ? <p className="text-sm text-muted-foreground">{t("shelfPublishFirst")}</p>
-              : <ul aria-label={t("shelfTitle")} className="space-y-2">{communities.map((community) => <li key={community.id}>
-                <Label htmlFor={`shelf-${community.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-md border px-3 font-normal">
-                  <span className="min-w-0 break-words">{community.name}</span>
-                  <Switch id={`shelf-${community.id}`} checked={shelves.includes(community.id)} disabled={!writable || shelfBusy === community.id} onCheckedChange={(on) => void toggleShelf(community, on)} /></Label></li>)}</ul>}
-            {communities.length > 0 && state === "published" && <p className="text-sm text-muted-foreground">{t("shelfNote")}</p>}
+        <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
+        <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("access.title")}</h3></CardTitle></CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-2 break-words" data-access-summary=""><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t(`access.choices.${choiceOf(form.visibility)}`)}</p>
+            <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setAccessOpen(true)}>{t(editable ? "access.change" : "access.view")}</Button>
           </CardContent></Card>
+        <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
+          communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
+          shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}
+          onToggle={(community, on) => void toggleShelf(community, on)}
+          onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
       </>}
       {step === "sales" && (item && sales
         ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={sales.landing} reviews={sales.reviews} images={sales.images} disabled={!editable} />

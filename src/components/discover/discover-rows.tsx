@@ -40,7 +40,7 @@ export function SaveToggle({ item, control }: { item: DiscoverRowItem; control: 
  * "Find your people" (prototype PersonalConnect `cards(true)`): one card per community with its 56px picture tile (the initials on the accent fill
  * when it has none), the name, "N members" from 5 active members or else how to join, two lines of description and the bookmark where the prototype has its arrow. The row opens the public page.
  */
-export function CommunityRows({ items, control }: { items: readonly DiscoverRowItem[]; control: SaveControl }) {
+export function CommunityRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
   const t = useTranslations("DiscoverScreens");
   return <ItemGroup className="gap-2.5" data-discover-people="">
     {items.map((item, index) => {
@@ -61,7 +61,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
               : admission && <p className="text-xs text-muted-foreground">{t(`admission.${admission}`)}</p>}
             {item.summary && <ItemDescription className="line-clamp-2 text-xs break-words">{item.summary}</ItemDescription>}
           </ItemContent>
-          <ItemActions><SaveToggle item={item} control={control} /></ItemActions>
+          {control && <ItemActions><SaveToggle item={item} control={control} /></ItemActions>}
         </Item>
       </div>;
     })}
@@ -72,7 +72,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
  * "Made for your growth" (prototype `productList`): one card of divided rows, each with a rounded cover (the listing's pattern when it has no picture),
  * the type, the name, the price ("Free" or the list price) and the bookmark. The row opens the public page.
  */
-export function ProductRows({ items, control }: { items: readonly DiscoverRowItem[]; control: SaveControl }) {
+export function ProductRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
   const t = useTranslations("DiscoverScreens");
   return <Card className="gap-0 rounded-2xl py-0 shadow-none" data-discover-growth="">
     <CardContent className="px-0">
@@ -93,7 +93,7 @@ export function ProductRows({ items, control }: { items: readonly DiscoverRowIte
                 <span className="line-clamp-2 break-words">{item.name}</span></Link></ItemTitle>
               <ItemDescription className="text-xs">{listingPrice(item, t("free")) ?? t("paid")}</ItemDescription>
             </ItemContent>
-            <ItemActions><SaveToggle item={item} control={control} /></ItemActions>
+            {control && <ItemActions><SaveToggle item={item} control={control} /></ItemActions>}
           </Item>
         </div>)}
       </ItemGroup>
