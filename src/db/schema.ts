@@ -405,6 +405,31 @@ export const campaignExpenses = pgTable("campaign_expenses", {
   check("campaign_expense_version", sql`${t.version} >= 1`),
 ]);
 
+export const ministryExpenses = pgTable("ministry_expenses", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id"),
+  spentOn: date("spent_on").notNull(),
+  category: text("category").notNull(),
+  note: text("note"),
+  amountCents: bigint("amount_cents", { mode: "bigint" }).notNull(),
+  currency: text("currency").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  version: integer("version").notNull().default(1),
+  voidedAt: timestamp("voided_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  uniqueIndex("ministry_expenses_idempotency_idx").on(t.tenantId, t.idempotencyKey),
+  index("ministry_expenses_spent_idx").on(t.tenantId, t.spentOn, t.id),
+  index("ministry_expenses_campaign_idx").on(t.tenantId, t.campaignId, t.spentOn),
+  check("ministry_expense_currency", sql`${t.currency} in (${budgetCurrencySql})`),
+  check("ministry_expense_amount", sql`${t.amountCents} between 1 and 1000000000000`),
+  check("ministry_expense_category", sql`length(btrim(${t.category})) between 1 and 80`),
+  check("ministry_expense_note", sql`length(${t.note}) <= 500`),
+  check("ministry_expense_version", sql`${t.version} >= 1`),
+]);
+
 // CW-05 (founder decision Q2, 25 Nov): a person is placed in a department by an invitation they must accept. Pending, accepted, declined and revoked
 // are stored; expired is derived from `expiresAt` (14 days). An invitation is for an existing ministry member (kind member) or for an email address
 // (kind email); accepting an email invitation adds the person to the ministry in the inert campaign_guest role. Only the hash of the link token is kept.
