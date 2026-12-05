@@ -15,10 +15,18 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
       const r = element.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, middle: r.top + r.height / 2 };
     };
-    // The search field: its corner radius and height, to check it is a pill.
-    const field = [...head.querySelectorAll('[data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"])')].find((item) => item.getClientRects().length > 0);
-    const search = field ? { radius: parseFloat(getComputedStyle(field).borderTopLeftRadius), height: field.getBoundingClientRect().height } : null;
-    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), count: box("count"), search };
+    // The drawn pill or circle: the ::before inside an element (the search's slot, a round button), its corner radius and height.
+    const drawn = (element: Element | undefined) => {
+      if (!element) return null;
+      const before = getComputedStyle(element, "::before"), height = element.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom);
+      return { radius: parseFloat(before.borderTopLeftRadius), height, hit: element.getBoundingClientRect().height };
+    };
+    const visible = (selector: string) => [...head.querySelectorAll(selector)].find((item) => item.getClientRects().length > 0);
+    const field = visible('[data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"])');
+    const search = field ? drawn(field.closest('[data-phone-slot="lead"]') ?? undefined) : null;
+    const actionButtons = [...head.querySelectorAll('[data-phone-slot="actions"] [data-round], [data-phone-slot="actions"][data-round]')].filter((item) => item.getClientRects().length > 0);
+    const add = drawn(actionButtons.at(-1));
+    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), count: box("count"), search, add };
   });
   const problems: string[] = [];
   const above = (name: string, a: Box | null, b: Box | null, bName: string) => { if (a && b && a.bottom > b.top + 0.5) problems.push(`${name} is not above ${bName}`); };
@@ -29,8 +37,12 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
     if (boxes.actions.middle < boxes.lead.top || boxes.actions.middle > boxes.lead.bottom) problems.push("+ and More are not on the search row");
     if (boxes.actions.left < boxes.lead.right - 0.5) problems.push("+ and More are not right of the search");
   }
-  // The search is a pill: corner radius at least half its height (founder, 5 Dec 2026).
-  if (boxes.search && boxes.search.radius < boxes.search.height / 2 - 0.5) problems.push("the search is not a pill");
+  // The search is a pill the height of the + button, inside a 44px tap target (founder, 5 Dec 2026).
+  if (boxes.search) {
+    if (boxes.search.radius < boxes.search.height / 2 - 0.5) problems.push("the search is not a pill");
+    if (boxes.search.hit < 43.5) problems.push("the search tap target is under 44px");
+    if (boxes.add && Math.abs(boxes.search.height - boxes.add.height) > 1) problems.push(`the search is ${boxes.search.height}px tall, the + button ${boxes.add.height}px`);
+  }
   // The round filter button at the end of the pill row lines up with the + button's right edge, not under More.
   if (boxes.actions && boxes.chipsEnd && Math.abs(boxes.chipsEnd.right - boxes.actions.right) > 0.5) problems.push("the filter button is not under the + button");
   above("search", boxes.lead, boxes.chips, "chips");

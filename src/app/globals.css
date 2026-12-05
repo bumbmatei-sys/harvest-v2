@@ -119,8 +119,17 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
   /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; }
-  /* The search is a pill, like the round More, + and filter buttons and the chips (founder, 5 Dec 2026); height, tap target and shadow unchanged. */
-  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 9999px; }
+  /* The search is a pill the height of the round More, + and filter buttons (founder, 5 Dec 2026), drawn the way PhoneRoundButton draws its circle:
+     the field stays a 44px tap target (borderless and transparent), and the 38px pill (card fill, border, soft shadow, focus ring) is a ::before 3px inside it. */
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"])) { position: relative; isolation: isolate; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
+    content: ""; position: absolute; inset: 3px 0; z-index: -1; pointer-events: none; border-radius: 9999px; border: 1px solid var(--border);
+    background: var(--card); box-shadow: var(--shadow-xs); transition: border-color 150ms, box-shadow 150ms;
+  }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"]:has(:focus-visible)::before { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) {
+    border-width: 0; border-radius: 9999px; background: transparent; box-shadow: none;
+  }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="filters"] { order: -2; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="count"] { order: -1; }
   [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"],
