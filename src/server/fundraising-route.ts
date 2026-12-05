@@ -9,7 +9,9 @@ export function fundraisingRoute<P>(handle: (db: Database, user: string, params:
     try {
       if (mode === "write") verifyOrigin(request);
       const user = await verifiedUser(request);
-      return Response.json(await handle(getDb(), user, await context.params, request), { headers: { "Cache-Control": "private, no-store" } });
+      const result = await handle(getDb(), user, await context.params, request);
+      if (result instanceof Response) return result;
+      return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (error) { return errorResponse(error); }
   };
 }

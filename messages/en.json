@@ -868,6 +868,7 @@
     "previewTheImportFirst": "Preview the import before running it.",
     "thisImportCannotBeRolledBack": "Only a finished import can be rolled back, and only once.",
     "aPersonCannotBeMergedIntoThemselves": "Choose a different person to merge.",
+    "exportFilterLimit": "This export has more than {max, number} records. Narrow it with filters, then export.",
     "thisExportIsTooLarge": "This view has more than 50,000 records. Narrow it with filters, then export.",
     "checkTheActivityDetails": "Check the activity details: choose a source, kind and purpose, and a person.",
     "theseDetailsBelongToDifferentPeople": "These details belong to different people, so the activity was not linked.",
