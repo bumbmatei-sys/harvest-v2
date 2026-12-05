@@ -73,7 +73,7 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       <a href="#community-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skip")}</a>
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
-        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
+        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset className={cn("min-w-0 overflow-hidden lg:pb-0", !chatView && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
         <SiteHeader title={name} subtitle={section ? label(section) : undefined} className={cn(chatView && "hidden md:flex")}>
           {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}

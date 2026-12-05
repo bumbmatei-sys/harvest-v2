@@ -3683,6 +3683,7 @@
       "moderation": "Moderation"
     },
     "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon",
     "skip": "Skip to content",
     "navigation": "Community",
     "myCommunities": "My communities",
@@ -3693,7 +3694,8 @@
     "home": "Harvest home",
     "navigation": "Harvest",
     "account": "Account",
-    "comingSoon": "Coming soon"
+    "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",

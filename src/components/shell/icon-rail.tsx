@@ -8,7 +8,7 @@ import { Wheat, type LucideIcon } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 export type RailItem = { id: string; icon: LucideIcon; soon?: true; href?: string; badge?: number };
-export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
+export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The tooltip of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
 
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
 export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
@@ -55,7 +55,7 @@ function NavMain({ items, isActive, label, labels, navLabel }: { items: RailItem
                 <SidebarMenuItem key={item.id}>
                   {item.soon || !item.href ? <SidebarMenuButton
                     asChild
-                    tooltip={`${label(item)} · ${labels.comingSoon}`}
+                    tooltip={labels.soon(label(item))}
                     className="bg-background text-muted-foreground hover:bg-background hover:text-muted-foreground relative size-10 cursor-not-allowed justify-center rounded-full shadow-xs"
                   >
                     <span aria-disabled="true">{inner}<span className="sr-only">{labels.comingSoon}</span></span>
