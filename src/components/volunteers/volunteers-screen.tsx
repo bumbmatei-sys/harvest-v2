@@ -94,7 +94,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
 
     {/* Phone: search (Rota) and the view pills, placed by PhoneListHead; desktop shows the pills under the header. */}
     {tab === "rota" && <div {...phoneListSlot("lead")} className="hidden phone-list:block">
-      <InputGroup><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+      <InputGroup className="phone-list:h-auto"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-11" /></InputGroup></div>}
     <div {...phoneListSlot("chips")} className="min-w-0" data-volunteers-tabs=""><PillRow id="volunteers" label={t("tabsLabel")} items={pills} className="w-fit max-w-full" /></div>
 
