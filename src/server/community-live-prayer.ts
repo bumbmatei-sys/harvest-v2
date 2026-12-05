@@ -101,7 +101,7 @@ function notFound() {
   return new AccessError(404, message("Errors.communityNotFound"));
 }
 export function livePrayerCollectionEnabled(env: Record<string, string | undefined> = process.env) {
-  return communityLiveEnabled(env) && env.VERCEL_ENV !== "production"
+  return (env.NODE_ENV === "development" || env.NODE_ENV === "test") && communityLiveEnabled(env)
     && env.HARVEST_COMMUNITY_LIVE_PRAYER === "enabled";
 }
 
