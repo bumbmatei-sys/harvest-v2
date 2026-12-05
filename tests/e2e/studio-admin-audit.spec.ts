@@ -67,29 +67,34 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
     await shots(page, `${path}-connect`);
   }
 
-  // Docs on a phone: a long title wraps instead of being cut off, and the toolbar fits with a More menu.
+  // Docs on a phone: a long title wraps instead of being cut off; the full formatting bar is a desktop bar, and while the text is edited
+  // the keyboard row (Insert, text style, indent, outdent, undo, redo, Close) sits above the keyboard with 44px controls.
   const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "Sunday service plan for the whole family" })).json() as { id: string };
   await page.goto(`${base}/docs/${doc.id}`);
   await expect(page.getByLabel("Page title")).toHaveValue("Sunday service plan for the whole family");
   await page.setViewportSize({ width: 390, height: 900 });
-  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
-  await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeVisible();
-  await expect(toolbar.getByRole("button", { name: "Underline", exact: true })).toBeHidden();
-  expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(page.locator("[data-docs-toolbar-bar]")).toBeHidden();
+  await page.locator(".ProseMirror").click();
+  const keys = page.locator('[data-docs-toolbar="keyboard"]');
+  for (const name of ["Insert", "Text style", "Indent", "Outdent", "Undo", "Redo", "Close keyboard"]) await expect(keys.getByRole("button", { name, exact: true })).toBeVisible();
+  expect(await keys.getByRole("button").evaluateAll((nodes) => nodes.filter((n) => (n as HTMLElement).offsetParent !== null)
+    .map((n) => { const r = n.getBoundingClientRect(); return { name: n.getAttribute("aria-label") ?? "", size: Math.min(r.width, r.height) }; }).filter((b) => b.size < 44 - 0.5))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect.poll(() => page.getByLabel("Page title").evaluate((el) => (el as HTMLTextAreaElement).scrollHeight <= (el as HTMLTextAreaElement).clientHeight + 1)).toBe(true);
-  await toolbar.getByRole("button", { name: "More formatting" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Underline" }).click();
+  await keys.getByRole("button", { name: "Close keyboard" }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(toolbar.getByRole("button", { name: "More formatting" })).toBeHidden();
+  await expect(page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name: "Underline", exact: true })).toBeVisible();
   await shots(page, "doc-editor");
 
-  // Blog editor: the title wraps and Publish shows its label on a phone.
+  // Blog editor: the title wraps, and on a phone Publish now is in the actions menu.
   await page.goto(`${base}/blog`);
   await page.getByRole("button", { name: "New article" }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
   await page.getByLabel("Title", { exact: true }).fill("Advent hope for every home in our neighbourhood");
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.getByRole("button", { name: "Publish now" })).toBeVisible();
+  await page.locator("[data-blog-phone-menu]").click();
+  await expect(page.getByRole("menuitem", { name: "Publish now" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await shots(page, "blog-editor");
 
   // Link in bio: switches and checkboxes have a 44px tap area below 1024px.
