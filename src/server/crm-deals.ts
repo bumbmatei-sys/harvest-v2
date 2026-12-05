@@ -1,7 +1,7 @@
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNull, like, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { companies, contacts, crmPipelineStages, crmPipelines, opportunities, users, workspaceMembers } from "../db/schema";
+import { auditLogs, companies, contacts, crmPipelineStages, crmPipelines, opportunities, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_LIMIT, DEAL_PAGE_SIZE, crmToday, dealInput, dealMove, dealPatch, defaultStages, MAX_STAGES, pipelineInput, pipelinePatch, stageInput, stageKey, stageOrder, stagePatch,
