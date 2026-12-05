@@ -197,13 +197,21 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     expect((await ruth.goto(`/communities/${slug}/points/challenges/${randomUUID()}`))?.status()).toBe(404);
     expect((await ruth.goto(`/communities/${slug}/points/challenges/not-an-id`))?.status()).toBe(404);
 
-    // Heat map on a profile: visible to members, own level only on one's own profile.
+    // Heat map on a profile: for the member themself and the hosts only. Another member's profile draws no map and no placeholder, and the API refuses.
     await ruth.goto(`/communities/${slug}/members`);
     await ruth.getByRole("link", { name: "View profile of Samuel Cole" }).first().click();
+    await expect(ruth).toHaveURL(/\/members\/[^/?]+/);
+    await expect(ruth.getByText("Samuel Cole").first()).toBeVisible();
+    await expect(ruth.getByTestId("activity-heatmap")).toHaveCount(0);
+    await expect(ruth.getByText("Activity calendar")).toHaveCount(0);
+    const samId = decodeURIComponent(new URL(ruth.url()).pathname.split("/").pop()!);
+    expect((await ruth.request.get(`${points}?view=days&scope=member&userId=${encodeURIComponent(samId)}`)).status()).toBe(404);
+    await ruth.goto(`/communities/${slug}/members`);
+    await ruth.getByRole("link", { name: "View profile of Ruth Adams" }).click();
     const map = ruth.getByTestId("activity-heatmap");
     await expect(map.getByRole("heading", { name: "Activity" })).toBeVisible();
-    await expect(map.getByText("1 activity in", { exact: false })).toBeVisible();
-    await expect(ruth.getByTestId("profile-level")).toHaveCount(0);
+    await expect(map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
+    await expect(ruth.getByTestId("profile-level")).toContainText("Level");
     await map.getByRole("group", { name: /Activity calendar for/ }).focus();
     await expect(map.getByText(/on .*\d/).first()).toBeVisible();
     await scene(ruth, "profile-heatmap");
@@ -214,10 +222,9 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect.poll(() => scroll.evaluate((node) => ({ wide: node.scrollWidth > node.clientWidth, atEnd: Math.abs(node.scrollWidth - node.clientWidth - node.scrollLeft) < 2 }))).toEqual({ wide: true, atEnd: true });
     if (shots) { await map.scrollIntoViewIfNeeded(); await ruth.screenshot({ path: `${shots}/profile-heatmap-phone-latest-months.png`, animations: "disabled" }); }
     await ruth.setViewportSize({ width: 1280, height: 900 });
-    await ruth.goto(`/communities/${slug}/members`);
-    await ruth.getByRole("link", { name: "View profile of Ruth Adams" }).click();
-    await expect(ruth.getByTestId("profile-level")).toContainText("Level");
-    await scene(ruth, "own-profile");
+    // A host sees any member's map.
+    await owner.goto(`/communities/${slug}/members/${encodeURIComponent(samId)}`);
+    await expect(owner.getByTestId("activity-heatmap").getByRole("heading", { name: "Activity" })).toBeVisible();
 
     // Host, in the ministry shell: the whole community per day, settings, New challenge, challenge detail, phone toolbar.
     await owner.goto(`/workspaces/${tenant}/communities`);
@@ -234,6 +241,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await owner.getByRole("button", { name: "New challenge" }).click();
     const dialog = owner.getByRole("dialog", { name: "New challenge" });
     await dialog.getByLabel("Title").fill("Study together");
+    await expect(dialog.getByLabel("Goal").locator("option")).toHaveCount(3);
     await dialog.getByLabel("Goal").selectOption("reply");
     await dialog.getByLabel("How many").fill("5");
     await dialog.getByRole("button", { name: "Create" }).click();

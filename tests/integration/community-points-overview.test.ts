@@ -60,6 +60,10 @@ it("answers not found while points are off, to non-members and across communitie
   expect((await post(owner, "settings", settings)).status).toBe(200);
   expect((await summary(outsider)).status).toBe(404);
   expect((await days(outsider, "member", member)).status).toBe(404);
+  // Another ministry's address for this community answers the same, even to someone who owns a ministry of their own.
+  const foreign = (await createWorkspace(fixture.db, outsider, "Other ministry", "church")).tenantId;
+  const crossTenant = await GET(new Request("http://localhost/points?view=days&scope=member&userId=" + member, { headers: { "x-test-user": outsider } }), { params: Promise.resolve({ tenantId: foreign, communityId }) });
+  expect(crossTenant.status).toBe(404);
   // A different community id with the right tenant answers the same way.
   const other = await GET(new Request("http://localhost/points?view=summary", { headers: { "x-test-user": member } }), { params: Promise.resolve({ tenantId, communityId: randomUUID() }) });
   expect(other.status).toBe(404);
@@ -119,13 +123,14 @@ it("returns per-day activity: own days for members, the whole community for host
   const todays = mine.body.days.find((entry) => entry.date === today);
   // Two posts and one reply by this member today (the held and removed post are gone).
   expect(todays?.count).toBeGreaterThanOrEqual(3);
-  // Another member reads the same days (the profile heat map is visible to the community's members).
-  expect((await days(friend, "member", member)).body.days).toEqual(mine.body.days);
+  // Privacy: another member cannot read them (same answer as for a stranger); a host can; so can the member.
+  expect((await days(friend, "member", member)).status).toBe(404);
+  expect((await days(owner, "member", member)).body.days).toEqual(mine.body.days);
   // Days older than the three-year window are not returned; older real activity is moved a year back and still counted by day.
   const old = await write(member, "Last year");
   const lastYear = new Date(Date.now() - 400 * 86_400_000).toISOString();
   await fixture.admin.query("update community_posts set created_at = $2 where id = $1", [old, lastYear]);
-  expect((await days(friend, "member", member)).body.days.find((entry) => entry.date === day(lastYear))?.count).toBe(1);
+  expect((await days(owner, "member", member)).body.days.find((entry) => entry.date === day(lastYear))?.count).toBe(1);
   const ancient = await write(member, "Long ago");
   await fixture.admin.query("update community_posts set created_at = now() - interval '1200 days' where id = $1", [ancient]);
   expect((await days(member, "member", member)).body.days.length).toBeLessThanOrEqual(1100);
@@ -138,10 +143,9 @@ it("returns per-day activity: own days for members, the whole community for host
   const total = (list: { count: number }[]) => list.reduce((sum, entry) => sum + entry.count, 0);
   expect(total(everyone.body.days)).toBe(total((await days(member, "member", member)).body.days) + total((await days(friend, "member", friend)).body.days));
 
-  // A member a host hid from the points lists shows nothing to other members and drops out of the community total;
-  // the member and the hosts still see the real days.
+  // A member a host hid from the points lists drops out of the community total; the member and the hosts still see the real days.
   expect((await post(owner, "hide", { userId: member, hidden: true })).status).toBe(200);
-  expect((await days(friend, "member", member)).body).toEqual({ outcome: "ok", visible: false, days: [] });
+  expect((await days(friend, "member", member)).status).toBe(404);
   expect((await days(member, "member", member)).body.visible).toBe(true);
   expect((await days(owner, "member", member)).body.visible).toBe(true);
   expect(total((await days(owner, "community")).body.days)).toBe(total((await days(friend, "member", friend)).body.days));

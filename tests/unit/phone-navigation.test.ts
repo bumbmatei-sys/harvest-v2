@@ -64,6 +64,11 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(nav.section?.items.filter((item) => item.active).map((item) => item.id)).toEqual(["companies"]);
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
   });
+  it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
+    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    expect(ministry?.href).toBe(`${root}/campaigns`);
+    expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
+  });
   it("shows the dock only on a section's own list page, never on detail, create or full-sidebar pages", () => {
     expect(phone("owner", `${root}/crm/people`).dock).toBe(true);
     expect(phone("owner", `${root}/campaigns`).dock).toBe(true);
@@ -87,7 +92,7 @@ describe("phone create menu (founder's prototype)", () => {
       ["office", ["task", "document", "upload"]],
       ["ministry", ["event", "campaign"]],
       ["people", ["person", "organization", "pipeline", "form"]],
-      ["giving", ["fundraiser"]],
+      ["giving", ["fundraiser", "expense"]],
       ["publish", ["socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm"]],
       ["store", ["course", "digitalProduct", "community"]],
     ]);
@@ -125,7 +130,7 @@ describe("phone create menu (founder's prototype)", () => {
     expect(kinds(create("owner", root, features.filter((feature) => feature !== "blog")))).not.toContain("article");
   });
   it.each([
-    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
+    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "expense", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
     ["member", ["task", "document", "upload", "campaign", "person", "organization"]],
     ["viewer", []],
     ["guest", []],

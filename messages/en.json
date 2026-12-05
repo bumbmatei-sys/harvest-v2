@@ -261,6 +261,7 @@
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
     "waysToGive": "Ways to give",
+    "ledger": "Income and expenses",
     "phoneHome": "Home",
     "phonePublish": "Publish",
     "phoneScheduled": "Scheduled",
@@ -278,6 +279,7 @@
     "createPipeline": "Pipeline",
     "createForm": "Form",
     "createFundraiser": "Fundraiser",
+    "createExpense": "Expense",
     "createSocialPost": "Social post",
     "createNewsletter": "Newsletter",
     "createAutomation": "Automation",
@@ -11494,6 +11496,234 @@
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}"
+  },
+  "MinistryPage": {
+    "title": "Ministry page",
+    "more": "More actions",
+    "discard": "Discard changes",
+    "saved": "Ministry page saved",
+    "conflict": "This page changed elsewhere. Reload to see the latest version.",
+    "urlPlaceholder": "https://",
+    "reload": "Reload",
+    "published": {
+      "label": "Published"
+    },
+    "preview": {
+      "open": "Preview",
+      "title": "Public preview",
+      "close": "Close preview",
+      "unnamed": "Your ministry"
+    },
+    "sections": {
+      "identity": "Identity",
+      "contact": "Contact",
+      "links": "Links",
+      "serviceTimes": "Service times",
+      "locations": "Locations"
+    },
+    "fields": {
+      "name": "Name",
+      "tradition": "Tradition",
+      "description": "Description",
+      "website": "Website",
+      "email": "Email",
+      "phone": "Phone",
+      "logo": "Logo",
+      "cover": "Cover"
+    },
+    "images": {
+      "add": {
+        "logo": "Add logo",
+        "cover": "Add cover"
+      },
+      "change": {
+        "logo": "Change logo",
+        "cover": "Change cover"
+      },
+      "remove": {
+        "logo": "Remove logo",
+        "cover": "Remove cover"
+      },
+      "pick": {
+        "logo": "Choose a logo",
+        "cover": "Choose a cover"
+      },
+      "logoAlt": "Ministry logo",
+      "coverAlt": "Ministry cover",
+      "options": {
+        "logo": "Logo options",
+        "cover": "Cover options"
+      },
+      "visibleTo": "Visible to"
+    },
+    "issues": {
+      "required": "Required",
+      "invalid": "Check this value",
+      "publicName": "Publishing needs a name set to Public",
+      "link": "Each link needs a label and an https address"
+    },
+    "visibility": {
+      "public": "Public",
+      "members": "Members",
+      "staff": "Staff",
+      "label": "{field}: visible to {value}"
+    },
+    "socialLinks": {
+      "label": "Label",
+      "labelFor": "Link {number} label",
+      "urlFor": "Link {number} address",
+      "remove": "Remove link {number}",
+      "add": "Add link",
+      "empty": "No links yet."
+    },
+    "serviceTimes": {
+      "item": "Service time {number}",
+      "placeholder": "Sunday 10:00",
+      "remove": "Remove service time {number}",
+      "add": "Add service time",
+      "empty": "No service times yet."
+    },
+    "locations": {
+      "add": "Add location",
+      "empty": "No locations yet.",
+      "primary": "Primary",
+      "serviceTimeCount": "{count, plural, =0 {No service times} one {# service time} other {# service times}}",
+      "actionsFor": "Actions for {name}",
+      "edit": "Edit",
+      "makePrimary": "Make primary",
+      "openInMaps": "Open in maps",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "done": "Done",
+      "removeTitle": "Remove this location?",
+      "removeDescription": "It leaves the page when you save.",
+      "addTitle": "Add location",
+      "editTitle": "Edit location",
+      "fields": {
+        "name": "Name",
+        "address1": "Address",
+        "address2": "Address line 2",
+        "city": "City",
+        "region": "Region",
+        "postalCode": "Postcode",
+        "country": "Country"
+      },
+      "serviceTimes": "Service times",
+      "serviceTime": "Service time {number}",
+      "serviceTimePlaceholder": "Sunday 10:00",
+      "removeServiceTime": "Remove service time {number}",
+      "addServiceTime": "Add service time",
+      "visibilityField": "Location",
+      "issues": {
+        "required": "Required",
+        "invalid": "Check this value"
+      }
+    }
+  },
+  "Ledger": {
+    "title": "Income and expenses",
+    "moneyIn": "+{amount}",
+    "search": "Search entries",
+    "phoneSearch": "Search entries",
+    "phoneCount": "{count, plural, one {# entry} other {# entries}}",
+    "listLabel": "Income and expenses",
+    "typeTabs": "Entry type",
+    "tabs": {
+      "all": "All",
+      "income": "Income",
+      "expense": "Expenses"
+    },
+    "types": {
+      "income": "Income",
+      "expense": "Expense"
+    },
+    "kinds": {
+      "gift": "Gift",
+      "reversal": "Gift correction",
+      "expense": "Expense"
+    },
+    "columns": {
+      "entry": "Entry",
+      "type": "Type",
+      "date": "Date",
+      "amount": "Amount",
+      "actions": "Actions"
+    },
+    "campaign": "Campaign",
+    "none": "None",
+    "voided": "Voided",
+    "details": "Details",
+    "back": "Back",
+    "entryActions": "Entry actions",
+    "actionsFor": "Actions for {name}",
+    "view": "View",
+    "edit": "Edit",
+    "void": "Void",
+    "voiding": "Voiding…",
+    "voidTitle": "Void this expense?",
+    "voidDescription": "It stays in the list, struck through, and no longer counts in the totals.",
+    "voidFailed": "The expense could not be voided. Try again.",
+    "cancel": "Cancel",
+    "export": "Export CSV",
+    "moreActions": "More actions",
+    "addExpense": "Add expense",
+    "editExpense": "Edit expense",
+    "add": "Add expense",
+    "save": "Save",
+    "categoryRequired": "Enter a category.",
+    "sections": {
+      "expense": "Expense",
+      "details": "Details"
+    },
+    "fields": {
+      "date": "Date",
+      "category": "Category",
+      "categoryPlaceholder": "Rent, supplies, travel…",
+      "note": "Note",
+      "type": "Type",
+      "currency": "Currency"
+    },
+    "totals": {
+      "label": "Totals in {currency}",
+      "income": "Income",
+      "expenses": "Expenses",
+      "net": "Net"
+    },
+    "filters": "Filters",
+    "filtersActive": "Filters, {count} set",
+    "clear": "Clear",
+    "showResults": "Show results",
+    "period": "Period",
+    "periodRange": "{from} to {to}",
+    "allCategories": "All categories",
+    "allCampaigns": "All campaigns",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter {name}",
+    "empty": "No entries yet",
+    "noMatches": "No matching entries",
+    "resetFilters": "Reset filters",
+    "loadFailed": "The entries could not be loaded.",
+    "retry": "Try again",
+    "loading": "Loading entries",
+    "loadMore": "Load more",
+    "charts": {
+      "overview": "Monthly overview",
+      "lastYear": "Last 12 months",
+      "selectedPeriod": "Selected period",
+      "periodIn": "{period} · {currency}",
+      "inCurrency": "In {currency}",
+      "currency": "Currency",
+      "month": "Month",
+      "monthsCaption": "Income and expenses by month in {currency}",
+      "byCategory": "Expenses by category",
+      "categoriesCaption": "Expenses by category in {currency}",
+      "category": "Category",
+      "other": "Other",
+      "noExpenses": "No expenses",
+      "thisMonth": "This month",
+      "thisMonthNote": "{amount} this month",
+      "outsidePeriod": "Not in period"
+    }
   },
   "CampaignEvents": {
     "title": "Events",

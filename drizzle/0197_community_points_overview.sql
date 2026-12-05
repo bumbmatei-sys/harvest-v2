@@ -3,8 +3,8 @@
 -- 0148 rules (a post or reply Harvest hid, removed or held counts for nothing).
 --   summary  the member's own lifetime points, level and the next threshold (the leaderboard lists only the top 100 for a period).
 --   days     activity per UTC day over the current and the two previous calendar years, for the activity heat map:
---            scope member    one member's own days, for any active member of the community; a member a host hid from the points
---                            lists shows nothing to other members (hosts and the member see the real days);
+--            scope member    one member's own days, for that member and the community's hosts only; another member gets the same "not found"
+--                            as a stranger (privacy: the heat map is for the member and the hosts);
 --            scope community every active member's days together, for owners, admins and moderators only; members a host hid are left out.
 -- Both need the points switch to be on, and answer the same "not found" as the report to anyone who is not an active member.
 CREATE FUNCTION public.community_points_overview_scoped(p_tenant uuid, p_community uuid, p_actor text, p_action text, p_input jsonb)
@@ -53,10 +53,8 @@ BEGIN
   target := p_input->>'userId';
   IF target IS NULL OR NOT EXISTS (SELECT 1 FROM public.community_memberships m WHERE m.tenant_id = p_tenant AND m.community_id = p_community
     AND m.user_id = target AND m.status = 'active') THEN RETURN missing; END IF;
-  IF target <> p_actor AND actor_role NOT IN ('owner', 'admin', 'moderator') AND EXISTS (SELECT 1 FROM public.community_points_hidden_members h
-    WHERE h.tenant_id = p_tenant AND h.community_id = p_community AND h.user_id = target) THEN
-    RETURN jsonb_build_object('outcome', 'ok', 'visible', false, 'days', '[]'::jsonb);
-  END IF;
+  -- Privacy: a member's activity is for that member and the community's hosts only; another member gets the same answer as for a stranger.
+  IF target <> p_actor AND actor_role NOT IN ('owner', 'admin', 'moderator') THEN RETURN missing; END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('date', x.day, 'count', x.total) ORDER BY x.day), '[]'::jsonb) INTO result FROM (
     SELECT (a.occurred_at AT TIME ZONE 'UTC')::date AS day, count(*)::int AS total
     FROM public.community_point_activity(p_tenant, p_community, target) a

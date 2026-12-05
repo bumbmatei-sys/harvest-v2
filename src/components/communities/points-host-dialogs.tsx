@@ -15,7 +15,8 @@ import { useCrmRequest } from "@/components/crm/request";
 export type PointsTarget = { tenantId: string; communityId: string };
 export type PointsSettingsValue = { enabled: boolean; post: number; reply: number; lesson: number; event: number; thresholds: number[] };
 const endpoint = ({ tenantId, communityId }: PointsTarget) => `/api/workspaces/${tenantId}/communities/${communityId}/points`;
-const goals = ["post", "reply", "lesson", "event"] as const;
+// "Attend events" is not offered: no host attendance screen exists yet, so such a challenge could never complete. The server still accepts it and existing ones still display.
+const goals = ["post", "reply", "lesson"] as const;
 
 /** Local date and time as the value a datetime-local input takes (no seconds, no zone). */
 const local = (time: number) => { const date = new Date(time - new Date(time).getTimezoneOffset() * 60_000); return date.toISOString().slice(0, 16); };

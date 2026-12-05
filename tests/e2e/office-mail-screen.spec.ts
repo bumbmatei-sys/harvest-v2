@@ -57,8 +57,12 @@ async function folderPane(page: Page) {
   // After a viewport change the layout settles a moment later (media queries, shell drawer). Wait for the layout to show the pane or a control that opens it
   // before toggling, so a click against the old layout cannot close what the new one shows. The final assertion is unchanged.
   await expect.poll(async () => (await pane.isVisible()) || (await button.isVisible()) || (await trigger.isVisible())).toBe(true);
-  if (!(await pane.isVisible())) { if (await button.isVisible()) await button.click(); else await trigger.click(); }
-  await expect(pane).toBeVisible();
+  // The layout can still swap the control between the visibility check and the click (CI flake: the Folders button left the page and the click waited 30s).
+  // Retry the whole step with a short click timeout instead; it still ends only when the pane is visible.
+  await expect(async () => {
+    if (!(await pane.isVisible())) { if (await button.isVisible()) await button.click({ timeout: 2_000 }); else await trigger.click({ timeout: 2_000 }); }
+    await expect(pane).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   return pane;
 }
 async function closeFolderPane(page: Page) {

@@ -976,6 +976,50 @@ Cards and the challenge search box use `shadow-soft` (elevation rule, 5 Dec 2026
 
 Known gaps (no server data, not built): a member's own points per action, member badges or achievements, a challenge description, cover or participant list, level names, a member opting themselves out of the leaderboard (`hide` is host-only, 0148 line 164), level-based course unlocks (PRD §6.6). The leaderboard lists the top 100 for a period (0197), so a member below that has no rank shown.
 
+### Ministry administration screens: Ministry page (5 Dec 2026)
+
+One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
+
+| Piece | Kit item | Harvest file | Notes |
+|---|---|---|---|
+| Cover band, overlapping logo, image menus on the images, stacked sections | form-layout14 (premium); round image buttons are `PhoneRoundButton` (button-group15) with the shared `DropdownMenu`; sections through `FormSection` (stacked, title above the fields, founder feedback 5 Dec) | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
+| Published row | switch-card1 (premium), as `ListInDiscover` | same file | One card at the top; also in the phone More menu. |
+| Links and service times | list-block26 (premium), as `BioBlockRow` | same file (`ListRows`) | Rows with remove and Add; no drag (the list order is the entry order). |
+| Locations list | list-block29 (premium) | `src/components/ministry-page/ministry-locations.tsx` | Kit code, 17 of 76 lines identical (22%). |
+| Add or edit a location | dashboard-modal22 (premium) | `src/components/ministry-page/location-dialog.tsx` | Kit code, 24 of 93 lines identical (25%); full screen on a phone. |
+| Open in maps, preview places | contact10 (premium), `BioLocation` | `ministry-locations.tsx`, `ministry-page-preview.tsx` | A maps search link only; no tiles, nothing requested until tapped. |
+| Public preview | profile-block2 (free), `BioCover` and `BioHeader` | `src/components/ministry-page/ministry-page-preview.tsx` | Harvest-owned composition; only fields set to Public. |
+| Remove a location | alert-dialog1 (free), `ConfirmDialog` | `ministry-locations.tsx` | |
+| Who sees a field | none new (DropdownMenu radio group) | `src/components/ministry-page/visibility-menu.tsx` | Compact icon-and-word button: Public, Members, Staff. |
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
+
+### Ministry administration screens: Income and expenses (founder approval, 5 Dec 2026)
+
+The founder approved the ministry administration kit list on **5 Dec 2026** (`kitApprovals`, "Ministry administration screens"): new items `tables16`, `list-block7`, `tables23`, `form-layout18`, `dashboard-modal17`, `tables7` (free), `tables5` (free) and `list-block18`, plus reuse of items already approved. Founder answers: a pending invitation shows Copy link (delivery stays off); profile and locations are one page; the ledger lives under Giving as "Income and expenses"; the volunteer rota is a list by day on phones and a week view on desktop. `tables16`, `tables5` and `tables11` need TanStack Table, so only their layout is used on `DataTable`. Registry entries retrieved 2026-12-05 with the token from the environment (never printed or stored). Identical lines by `scripts/ui-identical.sh` against the item's `index.tsx`.
+
+PR 1 of 4, the ledger at `/workspaces/[tenantId]/giving/ledger` (server `src/server/ministry-ledger.ts`, merged in #436; no server change, no migration):
+
+| Kit item | Harvest file | Identical lines | Kit lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| `tables16` (layout only) | `src/components/giving/ledger-screen.tsx` | 13 of 189 (6%) | 802 | Columns of the transaction table (entry with a muted reference line, outline type badge, muted tabular date, signed amount on the right) and the row action menu, on `DataTable` (All, Income, Expenses tabs; phone rows below lg; Load more over the server's 50-row pages). No TanStack Table, row selection, bulk delete, card column or client sorting. |
+| `tables16` | `src/components/giving/ledger-filters.tsx` | 8 of 97 (8%) | 802 | The range `Calendar` for the period, inside the shared round filter button (bottom sheet on phones, popover from 1024px, as the Discover `FilterPopover`, sheet6) with category and campaign selects; set filters become removable chips. |
+| `list-block7` | `src/components/giving/ledger-phone-rows.tsx` | 29 of 67 (43%) | 173 | Day headings and divided `Item` rows (icon tile, title, muted line, signed amount right, success colour for money in). The toggle group becomes the `PhoneListHead` pill row; the card frame is dropped so rows sit on the page like the prototype's donation rows; each row is a button with a chevron that opens the entry full screen. |
+
+Reused, already approved: `form-layout8` (`ExpenseDialog` added to `src/components/fundraising/giving-dialogs.tsx`, full screen on phones via `phoneFormDialog`, dashboard-modal19), `list-block4` (`ReviewSummary` in the entry detail), `alert-dialog1` (`ConfirmDialog` for Void), `empty-state15` (`EmptyState`), `tables14` (`DataTable`), `product-list5` (`ChipRow`), `button-group15` (`PhoneRoundButton`), `sheet6` (filter sheet). Harvest-owned: `src/components/giving/ledger-entry-sheet.tsx` (right `Sheet`, `PhoneDetailHeader` full screen on phones). Navigation: registry entry `ledger` (Giving, `giving:record`, off with fundraising) and the phone + menu kind `expense` (`?create=expense`). Elevation: `shadow-soft` is not on main yet (#440 open), so the cards keep the existing card style.
+
+#### Income and expenses charts (founder approval, 5 Dec 2026)
+
+The founder approved the ledger charts on **5 Dec 2026** ("Ok"): reuse only items already approved and in the app, **no new kit item**. `src/components/giving/ledger-charts.tsx` composes the shared kit-derived components below and copies no kit code (so it carries no kit header). Server: `listMinistryLedger` (`src/server/ministry-ledger.ts`) adds, in the same statement and snapshot as the page and totals and under the same filters and void rules, income and expenses per month and per currency (the filtered period, or the 12 months up to the current one without a date filter, at most 120 months) and expenses per category and currency, parsed with `ledgerAggregates` (`src/lib/ministry-ledger.ts`). No migration. Charts show one currency at a time (the one with the most money moved, then the chosen one), never a sum across currencies. Colours: `--chart-1` income, `--chart-5` expenses. Identical lines re-measured on 5 Dec with `scripts/ui-identical.sh` against the registry `index.tsx` (kit items) or the admin-dashboard file at `1631106`.
+
+| Piece | Kit item | Shared Harvest file (consumed, extended) | Identical lines | Change for this consumer |
+| --- | --- | --- | --- | --- |
+| Desktop overview: divided row (Income, Expenses, Net, This month) over monthly income and expenses areas, legend, money formatter, screen-reader table, currency `Select` when there is more than one | `chart26` | `src/components/home/home-giving-card.tsx` (`TrendFigures`, exported from the Home giving card unchanged in look), `src/components/crm/reports/report-trend-card.tsx` | 17 of 67 (25%); trend card 9 of 83 (10%) | `TrendFigures` extracted for reuse; the trend card gains `period="month"` (axis "Jan", tooltip and table "January 2026"). |
+| Desktop, beside it: expenses by category as horizontal bars (the five largest, the rest as Other) | report bars (admin-dashboard `usage-by-model-card.tsx`) | `src/components/crm/reports/report-bars-card.tsx` | 10 of 74 (13%) | Optional money `format` (tooltip and table), an `empty` slot (the shared `Empty`, "No expenses") and axis labels shortened with an ellipsis. |
+| Phone: Income and Expenses cards side by side with monthly trend lines and this month's figure; currency choice in the More menu | `stat-card12` | `src/components/social/phone/phone-stat-pair.tsx`, `src/components/stat-sparkline.tsx` | 15 of 48 (31%); sparkline unchanged | Optional `note` in place of "No comparison". No big chart on phones. |
+
+Existing consumers keep their defaults (Home giving card, CRM reports, newsletter and campaign charts, social analytics phone pair). The per-currency `kpi-card1` strips of the first ledger version (desktop, and its phone `compact` variant, now removed from `home-kpi-strip.tsx`) are replaced by these charts; with no entry the shared `EmptyState` shows and no chart is drawn. Elevation: the cards keep the existing card style (`shadow-soft` rollout parked in #441).
+
 ### Public catalog screens: founder kit approval (5 Dec 2026)
 
 Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).

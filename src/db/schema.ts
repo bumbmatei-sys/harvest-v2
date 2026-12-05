@@ -4859,9 +4859,12 @@ export const communityPointsHiddenMembers = pgTable("community_points_hidden_mem
   tenantId: uuid("tenant_id").notNull(),
   communityId: uuid("community_id").notNull(),
   userId: text("user_id").notNull(),
+  hiddenByHost: boolean("hidden_by_host").notNull().default(true),
+  hiddenBySelf: boolean("hidden_by_self").notNull().default(false),
 }, (t) => [
   primaryKey({ name: "point_hidden_member_pk", columns: [t.tenantId, t.communityId, t.userId] }),
   foreignKey({ name: "point_hidden_member_fk", columns: [t.tenantId, t.communityId, t.userId], foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  check("point_hidden_member_source", sql`${t.hiddenByHost} OR ${t.hiddenBySelf}`),
 ]);
 
 export const ministryPaymentAccounts = pgTable("ministry_payment_accounts", {

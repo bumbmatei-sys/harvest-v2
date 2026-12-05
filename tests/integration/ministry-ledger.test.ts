@@ -174,3 +174,82 @@ it("enforces role and ministry isolation at the routes, service, and PostgreSQL 
   const { rows: policies } = await fixture.admin.query("select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.ministry_expenses'::regclass");
   expect(policies).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
 });
+
+it("sends chart figures under the list's filters, per currency, counting voids and corrections like the totals", async () => {
+  const db = fixture.db;
+  const ministry = (await createWorkspace(db, owner, "Ledger charts")).tenantId;
+  await putMember(db, owner, ministry, `${member}@example.invalid`, "member");
+  const outreach = (await createCampaign(db, owner, ministry, { name: "Charts outreach", type: "conference" }, randomUUID())).id;
+  const fundEur = (await createFundraising(db, owner, ministry, { title: "Charts EUR", campaignId: outreach, goalCents: "1000", currency: "EUR" }, randomUUID())).id;
+  const fundUsd = (await createFundraising(db, owner, ministry, { title: "Charts USD", goalCents: "1000", currency: "USD" }, randomUUID())).id;
+  const spend = (overrides: object) => expense(overrides, owner, ministry);
+  const gift = await recordGift(db, owner, ministry, fundEur, { amountCents: "1000", giftDate: "2026-02-10", confirmed: true }, randomUUID());
+  // The correction appends its reversal on the day it is made and the replacement on its own date.
+  await correctGift(db, owner, ministry, fundEur, gift.id, { reason: "wrong_amount", replacementCents: "700", replacementDate: "2026-03-05", confirmed: true }, randomUUID());
+  await recordGift(db, owner, ministry, fundUsd, { amountCents: "300", giftDate: "2026-03-20", confirmed: true }, randomUUID());
+  await spend({ category: "Rent", amountCents: "400", date: "2026-02-15", campaignId: outreach });
+  const supplies = await spend({ category: "Supplies", amountCents: "150", date: "2026-03-01" });
+  await changeMinistryExpense(db, owner, ministry, supplies.id, { action: "edit", version: 1, amountCents: "250" });
+  const travel = await spend({ category: "Travel", amountCents: "999", date: "2026-03-02" });
+  await changeMinistryExpense(db, owner, ministry, travel.id, { action: "void", version: 1 });
+  await spend({ category: "Rent", amountCents: "50", date: "2026-03-03", currency: "USD" });
+  // Another ministry's entries in the same months never reach these figures.
+  await expense({ category: "Rent", amountCents: "7777", date: "2026-03-03" }, outsider, other);
+
+  const month = (currency: string, at: string, incomeCents: string, expenseCents: string) => ({ currency, month: at, incomeCents, expenseCents });
+  const period = { from: "2026-02-01", to: "2026-03-31" };
+  const page = await listMinistryLedger(db, owner, ministry, period);
+  expect(page.monthly).toEqual([
+    month("EUR", "2026-02", "1000", "400"), month("EUR", "2026-03", "700", "250"),
+    month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "300", "50"),
+  ]);
+  expect(page.categories).toEqual([
+    { currency: "EUR", category: "Rent", expenseCents: "400" }, { currency: "EUR", category: "Supplies", expenseCents: "250" },
+    { currency: "USD", category: "Rent", expenseCents: "50" },
+  ]);
+  // The months add up to the totals in each currency, and paging does not change them.
+  for (const total of page.totals) {
+    const rows = page.monthly.filter((row) => row.currency === total.currency);
+    expect(String(rows.reduce((sum, row) => sum + BigInt(row.incomeCents), 0n))).toBe(total.incomeCents);
+    expect(String(rows.reduce((sum, row) => sum + BigInt(row.expenseCents), 0n))).toBe(total.expenseCents);
+  }
+  const paged = await listMinistryLedger(db, owner, ministry, { ...period, limit: "1", offset: "2" });
+  expect({ monthly: paged.monthly, categories: paged.categories, totals: paged.totals }).toEqual({ monthly: page.monthly, categories: page.categories, totals: page.totals });
+
+  // Type, category and campaign filters apply to the chart figures exactly as to the list and totals.
+  const rent = await listMinistryLedger(db, owner, ministry, { ...period, type: "expense", category: "Rent" });
+  expect(rent.monthly).toEqual([month("EUR", "2026-02", "0", "400"), month("EUR", "2026-03", "0", "0"), month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "0", "50")]);
+  expect(rent.categories).toEqual([{ currency: "EUR", category: "Rent", expenseCents: "400" }, { currency: "USD", category: "Rent", expenseCents: "50" }]);
+  const income = await listMinistryLedger(db, owner, ministry, { ...period, type: "income" });
+  expect(income.categories).toEqual([]);
+  expect(income.monthly).toEqual([month("EUR", "2026-02", "1000", "0"), month("EUR", "2026-03", "700", "0"), month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "300", "0")]);
+  const campaignOnly = await listMinistryLedger(db, owner, ministry, { ...period, campaignId: outreach });
+  expect(campaignOnly.monthly).toEqual([month("EUR", "2026-02", "1000", "400"), month("EUR", "2026-03", "700", "0")]);
+  expect(campaignOnly.totals).toEqual([{ currency: "EUR", incomeCents: "1700", expenseCents: "400", netCents: "1300" }]);
+  const march = await listMinistryLedger(db, owner, ministry, { from: "2026-03-01", to: "2026-03-31" });
+  expect(march.monthly.map((row) => row.month)).toEqual(["2026-03", "2026-03"]);
+  expect((await listMinistryLedger(db, owner, ministry, { from: "2030-01-01", to: "2030-12-31" }))).toMatchObject({ count: 0, totals: [], monthly: [], categories: [] });
+
+  // Without a date filter: the 12 months up to the current one; older entries count in the totals and categories but are not charted.
+  await spend({ category: "Archive", amountCents: "10", date: "2020-01-05" });
+  const all = await listMinistryLedger(db, owner, ministry, {});
+  const eurMonths = all.monthly.filter((row) => row.currency === "EUR");
+  expect(eurMonths).toHaveLength(12);
+  // The reversal counts as negative income in the month it was made, as in the totals.
+  expect(eurMonths.at(-1)).toEqual(month("EUR", all.currentMonth, "-1000", "0"));
+  expect(all.monthly.some((row) => row.month === "2020-01")).toBe(false);
+  expect(all.categories).toContainEqual({ currency: "EUR", category: "Archive", expenseCents: "10" });
+
+  // The route returns the same figures; members and other ministries are refused (giving read rules unchanged).
+  const context = { params: Promise.resolve({ tenantId: ministry }) };
+  const response = await ledgerRoute(new Request(`https://example.invalid/ledger?${new URLSearchParams(period)}`, { headers: { "x-test-user": admin } }), context);
+  expect(response.status).toBe(403);
+  const owned = await ledgerRoute(new Request(`https://example.invalid/ledger?${new URLSearchParams(period)}`, { headers: { "x-test-user": owner } }), context);
+  expect(owned.status).toBe(200);
+  expect(await owned.json()).toMatchObject({ monthly: page.monthly, categories: page.categories, currentMonth: page.currentMonth });
+  for (const user of [member, outsider]) {
+    expect((await ledgerRoute(new Request("https://example.invalid/ledger", { headers: { "x-test-user": user } }), context)).status).toBe(403);
+    await expect(listMinistryLedger(db, user, ministry, {})).rejects.toMatchObject({ status: 403 });
+  }
+  expect((await listMinistryLedger(db, outsider, other, period)).categories).toEqual([{ currency: "EUR", category: "Rent", expenseCents: "7777" }]);
+});
