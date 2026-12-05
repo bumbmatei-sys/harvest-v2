@@ -333,13 +333,17 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.goto("/discover?sort=newest&type=course");
   await hydrated(anon);
   const isNextPage = (url: URL) => url.pathname === "/api/discover/listings" && url.searchParams.has("cursor");
-  await anon.route(isNextPage, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  // Count the stubbed requests in the handler and wait for the visible outcome. A "response" event for a fulfilled route is not a
+  // reliable signal on a production build (a service worker controls the page there), so waitForResponse could time out after the
+  // stub had already answered.
+  let failedPages = 0;
+  await anon.route(isNextPage, (route) => { failedPages++; return route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
   await hydratedLoadMore(loadMore);
-  await Promise.all([
-    anon.waitForResponse((response) => isNextPage(new URL(response.url())) && response.status() === 500),
-    loadMore.click(),
-  ]);
+  await loadMore.click();
   await expect(anon.getByRole("alert").filter({ hasText: "Could not load more results." })).toBeVisible();
+  expect(failedPages).toBe(1);
+  await expect(anon.getByRole("alert").getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(anon.getByRole("heading", { level: 3 }).filter({ hasText: "Batch course" })).toHaveCount(24);
   await audit(anon, "public-load-failed");
   await visitor.close();
   await admin.end();
