@@ -30,14 +30,34 @@ async function audit(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 // Light and dark at desktop and phone width: axe and overflow at each, a screenshot when a directory is given.
-async function scene(page: Page, name: string) {
+// Phone tap targets: every visible link, button, radio and search box in the page content is at least 44px tall (a search box counts by its whole field; the heat map grid is excluded: one
+// tab stop with arrow keys, recorded as an exception in #439).
+async function targets(page: Page) {
+  const small = await page.locator("main").evaluate((root) => [...root.querySelectorAll("a, button, [role=radio], input[type=search]")]
+    .filter((node) => !node.closest("[data-testid=activity-heatmap]") && (node as HTMLElement).offsetParent !== null && !node.closest("[aria-hidden=true]"))
+    .map((node) => ({ name: (node.getAttribute("aria-label") ?? node.textContent ?? "").trim(), height: Math.round((node.closest("[data-slot=input-group]") ?? node).getBoundingClientRect().height) }))
+    .filter((target) => target.height > 0 && target.height < 44));
+  expect(small).toEqual([]);
+}
+async function scene(page: Page, name: string, phoneTargets = false) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.evaluate(mode => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, scheme);
     for (const [kind, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]] as const) {
       await page.setViewportSize({ width, height });
       await audit(page);
-      if (shots) await page.screenshot({ path: `${shots}/${name}-${kind}-${scheme}.png`, animations: "disabled" });
+      if (phoneTargets && kind === "phone") await targets(page);
+      // Desktop: the whole page. Phone: the first screen, then the end of the page (a full-page capture would paint the fixed bottom bar mid-page).
+      if (shots && kind === "desktop") await page.screenshot({ path: `${shots}/${name}-${kind}-${scheme}.png`, animations: "disabled", fullPage: true });
+      if (shots && kind === "phone") {
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.screenshot({ path: `${shots}/${name}-${kind}-${scheme}.png`, animations: "disabled" });
+        if (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 4)) {
+          await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+          await page.screenshot({ path: `${shots}/${name}-${kind}-${scheme}-end.png`, animations: "disabled" });
+          await page.evaluate(() => scrollTo(0, 0));
+        }
+      }
     }
   }
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -104,18 +124,33 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await ruth.getByRole("link", { name: "Points", exact: true }).click();
     await expect(ruth.getByRole("heading", { name: "Points", level: 2 })).toBeVisible();
     const level = ruth.getByTestId("points-level-card");
-    await expect(level.getByText("Level 1", { exact: true })).toBeVisible();
-    await expect(level.getByText("2 points", { exact: true })).toBeVisible();
-    await expect(level.getByText("8 points to level 2")).toBeVisible();
+    // profile-block14: badge, three figures, points per action and the ladder from the thresholds (10, 20, 40).
+    await expect(level.getByText("Level 1", { exact: true }).first()).toBeVisible();
+    await expect(level.locator("[data-stat=points] dd")).toHaveText("2");
+    await expect(level.locator("[data-stat=level] dd")).toHaveText("1");
+    await expect(level.locator("[data-stat=next] dd")).toHaveText("8");
+    await expect(level.getByTestId("level-ladder").locator("li")).toHaveCount(4);
+    await expect(level.locator("li[data-state=next]")).toContainText("Level 2");
+    await expect(level.locator("li[data-state=locked]")).toHaveCount(2);
+    await expect(level.getByRole("progressbar", { name: "8 points to level 2" })).toBeVisible();
     await expect(ruth.getByRole("heading", { name: "Community activity" })).toHaveCount(0);
-    await expect(ruth.getByRole("table").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
-    await expect(ruth.getByRole("table").getByText("You", { exact: true })).toBeVisible();
+    // list-block6: ranked rows with the period toggle in the card header; the leader's bar is full.
+    const board = ruth.getByTestId("points-leaderboard");
+    await expect(board.getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
+    await expect(board.getByText("You", { exact: true })).toBeVisible();
+    await expect(board.locator("li").first()).toContainText("Samuel Cole");
+    await expect(board.getByRole("progressbar", { name: "Samuel Cole: 5 points" })).toHaveAttribute("aria-valuenow", "100");
+    await expect(board.getByRole("progressbar", { name: "Ruth Adams: 2 points" })).toHaveAttribute("aria-valuenow", "40");
+    await expect(board.getByRole("radio", { name: "All time" })).toHaveAttribute("aria-checked", "true");
+    await expect(ruth.getByRole("table")).toHaveCount(0);
     expect((await ruth.request.get(`${points}?view=days&scope=community`)).status()).toBe(404);
-    await scene(ruth, "points-member");
-    // Another period filter keeps the same people (all activity is recent).
-    await ruth.getByRole("link", { name: "7 days" }).click();
+    await scene(ruth, "points-member", true);
+    // Another period keeps the same people (all activity is recent).
+    await board.getByRole("radio", { name: "7 days" }).click();
     await expect(ruth).toHaveURL(/period=7/);
-    await expect(ruth.getByRole("table").getByText("Samuel Cole")).toBeVisible();
+    await expect(board.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
+    await expect(board.getByText("Samuel Cole")).toBeVisible();
+    await scene(ruth, "leaderboard-7-days", true);
 
     // Challenges: list, filters, search, no host controls.
     await ruth.getByRole("link", { name: "Challenges", exact: true }).click();
@@ -135,14 +170,15 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("early");
     await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("");
-    await scene(ruth, "challenges-member");
+    await scene(ruth, "challenges-member", true);
 
     // Detail, join and progress: only activity after joining counts, and an ended challenge cannot be joined.
     await list.getByRole("link", { name: /Write a post/ }).click();
     await expect(ruth).toHaveURL(new RegExp(`/points/challenges/${first.id}`));
     await expect(ruth.getByRole("heading", { name: "Write a post", level: 2 })).toBeVisible();
     await expect(ruth.getByText("Counts from when you join")).toBeVisible();
-    await scene(ruth, "challenge-detail");
+    await expect(ruth.locator("[data-stat=target] dd")).toHaveText("1");
+    await scene(ruth, "challenge-detail", true);
     await ruth.getByRole("button", { name: "Join challenge" }).click();
     await expect(ruth.getByText(/^Joined /)).toBeVisible();
     await expect(ruth.getByText("0 of 1")).toBeVisible();
@@ -151,7 +187,8 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await ruth.reload();
     await expect(ruth.getByText("1 of 1")).toBeVisible();
     await expect(ruth.getByText("Completed", { exact: true }).first()).toBeVisible();
-    await scene(ruth, "challenge-completed");
+    await expect(ruth.getByRole("progressbar", { name: "Your progress: 1 of 1" })).toHaveAttribute("aria-valuenow", "100");
+    await scene(ruth, "challenge-completed", true);
     await ruth.goto(`/communities/${slug}/points?tab=challenges`);
     await ruth.getByRole("button", { name: "Ended", exact: true }).click();
     await ruth.getByRole("link", { name: /Last month/ }).click();
@@ -190,7 +227,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     const community_map = owner.getByTestId("activity-heatmap");
     await expect(community_map.getByRole("heading", { name: "Community activity" })).toBeVisible();
     await expect(community_map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
-    await expect(owner.getByRole("table").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
+    await expect(owner.getByTestId("points-leaderboard").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
     await expect(owner.getByRole("link", { name: "Communities", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await scene(owner, "points-host");
     await owner.getByRole("link", { name: "Challenges", exact: true }).click();

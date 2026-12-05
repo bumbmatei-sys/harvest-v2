@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { ActivityHeatmap } from "@/components/communities/activity-heatmap";
 import { ChallengeList } from "@/components/communities/challenge-list";
 import { PointsLeaderboard } from "@/components/communities/points-leaderboard";
+import { leaderboardPeriods } from "@/lib/community-points-view";
 import { PointsLevelCard } from "@/components/communities/points-level-card";
 import { PointsSettingsDialog } from "@/components/communities/points-host-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -18,7 +19,6 @@ import { AccessError } from "@/server/permissions";
 import { pageSession } from "@/server/page-session";
 
 export const metadata = { title: "Points", robots: { index: false, follow: false } };
-const periods = ["7", "30", "all"] as const;
 
 // C19: points, levels, the leaderboard and challenges for one community. Hosts also see the whole community's activity per day. The server answers
 // "not found" while the points switch is off, so a member never sees a screen for a feature the community did not turn on.
@@ -27,7 +27,7 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
   const session = await pageSession("personal"), { slug } = await params, query = await searchParams, db = getDb(), me = session.user.id;
   const ctx = await forumContext(db, me, slug);
   if (!ctx) return notFound();
-  const tab = query.tab === "challenges" ? "challenges" : "leaderboard", period = periods.find((value) => value === query.period) ?? "all";
+  const tab = query.tab === "challenges" ? "challenges" : "leaderboard", period = leaderboardPeriods.find((value) => value === query.period) ?? "all";
   const report = await readCommunityPoints(db, me, ctx.tenantId, ctx.id, period).catch(orPublicPage(slug));
   const t = await getTranslations("CommunityPoints"), target = { tenantId: ctx.tenantId, communityId: ctx.id }, host = ["owner", "admin", "moderator"].includes(ctx.role);
   const base = `/communities/${slug}/points`;
@@ -47,16 +47,17 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
   const names = new Map(directory.members.map((member) => [member.userId, member.name]));
   const entries = report.leaderboard.map((row) => ({ ...row, name: names.get(row.userId) ?? "", self: row.userId === me, href: `/communities/${slug}/members/${encodeURIComponent(row.userId)}` }));
   const stamp = new Date().toISOString(), today = stamp.slice(0, 10), now = Date.parse(stamp);
+  // Desktop: the host's heat map across the top, then the level card beside the leaderboard or challenges. Phone: one column, the level card first.
   return <section className="min-w-0 space-y-4 p-4 lg:space-y-6 lg:p-6">
     {heading}
-    <div className="grid gap-4 lg:gap-6 xl:grid-cols-3">
+    {days && <ActivityHeatmap days={days.days} today={today} scope="community" />}
+    <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-3">
       <div className="min-w-0 xl:col-span-1"><PointsLevelCard summary={summary} rates={report.settings} /></div>
-      {days && <div className="min-w-0 xl:col-span-2"><ActivityHeatmap days={days.days} today={today} scope="community" /></div>}
+      <div className="min-w-0 space-y-4 xl:col-span-2">
+        <ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} />
+        {tab === "leaderboard" ? <PointsLeaderboard entries={entries} period={period} periodHref={`${base}?tab=leaderboard&period=`} />
+          : <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
+      </div>
     </div>
-    <ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} />
-    {tab === "leaderboard" ? <div className="space-y-3">
-      <ChipRow label={t("periods.label")} chips={periods.map((id) => ({ id, label: t(`periods.${id}`), active: period === id, href: `${base}?tab=leaderboard&period=${id}` }))} />
-      <PointsLeaderboard entries={entries} />
-    </div> : <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
   </section>;
 }

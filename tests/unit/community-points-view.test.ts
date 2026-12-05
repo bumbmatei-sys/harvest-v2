@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCalendar, challengePercent, challengePhase, challengeStanding, filterChallenges, heatLevel, heatYears, levelProgress, type ChallengeRow } from "../../src/lib/community-points-view";
+import { buildCalendar, challengePercent, challengePhase, challengeStanding, filterChallenges, heatLevel, heatYears, leaderShare, levelLadder, levelProgress, type ChallengeRow } from "../../src/lib/community-points-view";
 
 const row = (over: Partial<ChallengeRow>): ChallengeRow => ({ id: "c", title: "Write a post", startsAt: "2026-12-01T00:00:00Z", endsAt: "2026-12-10T00:00:00Z", goal: "post", target: 4, joinedAt: null, completedAt: null, progress: 0, ...over });
 const now = Date.parse("2026-12-05T12:00:00Z");
@@ -71,5 +71,32 @@ describe("level progress", () => {
     expect(levelProgress({ points: 12, level: 2, previousAt: 10, nextAt: 20 })).toEqual({ percent: 20, remaining: 8 });
     expect(levelProgress({ points: 0, level: 1, previousAt: 0, nextAt: 25 })).toEqual({ percent: 0, remaining: 25 });
     expect(levelProgress({ points: 300, level: 4, previousAt: 250, nextAt: null })).toBeNull();
+  });
+});
+
+describe("level ladder and leaderboard bars", () => {
+  it("follows the server rule: level 1 at 0, level n + 1 at the n-th threshold; the first unreached step is next", () => {
+    expect(levelLadder(12, [10, 20, 50])).toEqual([
+      { level: 1, at: 0, state: "reached" }, { level: 2, at: 10, state: "reached" },
+      { level: 3, at: 20, state: "next" }, { level: 4, at: 50, state: "locked" },
+    ]);
+    expect(levelLadder(20, [10, 20])).toEqual([{ level: 1, at: 0, state: "reached" }, { level: 2, at: 10, state: "reached" }, { level: 3, at: 20, state: "reached" }]);
+    expect(levelLadder(0, [])).toEqual([{ level: 1, at: 0, state: "reached" }]);
+  });
+
+  it("matches the summary's level for every points value", () => {
+    const thresholds = [5, 15, 40];
+    for (const points of [0, 4, 5, 14, 15, 39, 40, 1000]) {
+      const level = 1 + thresholds.filter((at) => at <= points).length;
+      expect(levelLadder(points, thresholds).filter((step) => step.state === "reached").length).toBe(level);
+    }
+  });
+
+  it("scales a bar to the leader's points, clamped, and is empty without points", () => {
+    expect(leaderShare(50, 200)).toBe(25);
+    expect(leaderShare(200, 200)).toBe(100);
+    expect(leaderShare(300, 200)).toBe(100);
+    expect(leaderShare(5, 0)).toBe(0);
+    expect(leaderShare(1, 3)).toBe(33);
   });
 });
