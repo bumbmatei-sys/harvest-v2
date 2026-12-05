@@ -92,7 +92,7 @@ describe("phone create menu (founder's prototype)", () => {
       ["office", ["task", "document", "upload"]],
       ["ministry", ["event", "campaign"]],
       ["people", ["person", "organization", "pipeline", "form"]],
-      ["giving", ["fundraiser"]],
+      ["giving", ["fundraiser", "expense"]],
       ["publish", ["socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm"]],
       ["store", ["course", "digitalProduct", "community"]],
     ]);
@@ -130,7 +130,7 @@ describe("phone create menu (founder's prototype)", () => {
     expect(kinds(create("owner", root, features.filter((feature) => feature !== "blog")))).not.toContain("article");
   });
   it.each([
-    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
+    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "expense", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
     ["member", ["task", "document", "upload", "campaign", "person", "organization"]],
     ["viewer", []],
     ["guest", []],
