@@ -6,7 +6,7 @@ import { createContext, useContext, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, ShieldCheck, Trophy, Users } from "lucide-react";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
@@ -26,7 +26,7 @@ type Item = RailItem & { match?: string[] };
  * site header with the community name, the current section and the notification bell. Below 1024px the rail is the Harvest bottom bar.
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control).
  */
-export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs }; children: React.ReactNode }) {
+export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs }; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), base = `/communities/${slug}`;
   const [badge, setBadge] = useState(initialChatUnread);
   const etag = useRef<{ slug: string; tag: string | null }>(null);
@@ -49,7 +49,9 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     ...(shelf ? [{ id: "classroom", icon: GraduationCap, href: `${base}/classroom`, match: [`${base}/classroom`] }] : []),
     ...(events ? [{ id: "events", icon: CalendarDays, href: `${base}/events`, match: [`${base}/events`] }] : [{ id: "events", icon: CalendarDays, soon: true as const }]),
     shelf ? { id: "products", icon: Package, href: `${base}/products`, match: [`${base}/products`] } : { id: "products", icon: Package, soon: true as const },
-    { id: "members", icon: Users, href: `${base}/members`, match: [`${base}/members`] }, chat ? { id: "messages", icon: MessageCircle, href: `${base}/messages`, match: [`${base}/messages`] } : { id: "messages", icon: MessageCircle, soon: true as const },
+    { id: "members", icon: Users, href: `${base}/members`, match: [`${base}/members`] },
+    ...(points ? [{ id: "points", icon: Trophy, href: `${base}/points`, match: [`${base}/points`] }] : []),
+    chat ? { id: "messages", icon: MessageCircle, href: `${base}/messages`, match: [`${base}/messages`] } : { id: "messages", icon: MessageCircle, soon: true as const },
     { id: "about", icon: Info, href: `${base}/about`, match: [`${base}/about`] },
     // C12a: hosts only, with open reports plus held items as a badge.
     ...(moderation === null ? [] : [{ id: "moderation", icon: ShieldCheck, href: `${base}/moderation`, match: [`${base}/moderation`], badge: moderation }]),

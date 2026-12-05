@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Building } from "lucide-react";
-import { contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
+import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
 import { audiences } from "../../src/lib/audience";
 import before from "./fixtures/navigation-before-modes.json";
 
@@ -326,6 +326,17 @@ describe("approved sidebar structure (20 Nov)", () => {
     for (const path of ["/social/accounts", "/crm/settings/fields", "/crm/settings/pipelines", "/appearance", "/settings"]) {
       expect(sectionLabel(`${root}${path}`, null), path).not.toBeNull();
       expect(resolveMode({ pathname: `${root}${path}` }).neutral, path).toBe(false);
+    }
+  });
+  it("keeps the Communities item, section and public mode active on a community's Points pages (C19)", () => {
+    const community = "11111111-1111-4111-8111-111111111111", challenge = "22222222-2222-4222-8222-222222222222";
+    const points = communityPointsHref(tenantId, community);
+    expect(points).toBe(`${root}/communities/${community}/points`);
+    for (const pathname of [points, `${points}/challenges/${challenge}`]) {
+      const active = resolveNavigation({ tenantId, role: "owner", pathname, features: ["communities"] }).flatMap((group) => group.items).filter((item) => item.active).map((item) => item.id);
+      expect(active, pathname).toEqual(["communities"]);
+      expect(sectionLabel(pathname, null), pathname).toBe("communities");
+      expect(resolveMode({ pathname }).mode, pathname).toBe("public");
     }
   });
 });

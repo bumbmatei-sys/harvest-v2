@@ -950,6 +950,17 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
 | Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |
 
+### Communities points, challenges and activity heat map (C19, 5 Dec 2026)
+
+Desktop and phone together. **One kit item**, approved by the founder on **4 Dec 2026**: `chart28` (contribution heat map, https://shadcnuikit.com/blocks/dashboard-ui/charts) for (a) a member's community profile, visible to that community's members only, and (b) the host's view of the whole community per day. The registry entry `/r/chart28.json` was fetched on 5 Dec 2026 into a scratch directory outside the repository (nothing from the registry is committed). Everything else on these screens reuses Harvest parts already derived from approved items; the prototype (`harvest-mobile`) and the Eden references have no points or challenge screen, so there is nothing to follow there and no layout was invented beyond the existing community patterns.
+
+| Piece | Source | Harvest file | Identical lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| Activity heat map | `chart28` (premium, approved 4 Dec) | `src/components/communities/activity-heatmap.tsx` | 50 of 119 (42%) | The card, year toggle, month and weekday labels, keyboard-navigable grid, tooltip, scale and footer stats. Changed: real per-day counts instead of seeded samples, colour steps scaled to the busiest day shown, catalogue copy and locale dates, `role=group` instead of `role=grid` (no rows, axe), tap selects a day, 44px year buttons, honest empty state. On phones the grid scrolls sideways and opens at the latest months. |
+| Points card, leaderboard, challenge list and detail, host dialogs | Harvest-owned | `src/components/communities/points-level-card.tsx`, `points-leaderboard.tsx`, `challenge-list.tsx`, `challenge-detail.tsx`, `points-host-dialogs.tsx` | n/a | No kit code. Built from `Card`, `Progress`, `Badge`, the shared `DataTable` (`tables14`, cards on phones), `ChipRow` (`product-list5`), `EmptyState` (`empty-state15`), `PhoneRoundButton` (`button-group15`) and `PhoneDetailHeader`. The phone challenge list is one toolbar row (search, then the round add and more buttons for hosts), the filter pills, then the count. |
+
+Not approved and not built: a dedicated kit leaderboard or challenge-card block. If the founder wants one, the request goes through the kit approval gate first.
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
