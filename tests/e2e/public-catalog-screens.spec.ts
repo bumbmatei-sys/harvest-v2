@@ -8,10 +8,10 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Public catalog screens: /courses, /products, the creator page /creators/{tenant} and the owner's "Who can open this". Desktop (1280) and phone (390), light and dark,
-// axe, no sideways scroll, 44px targets on a phone. Synthetic data only (@example.invalid). Screenshots go to E2E_SHOTS (default /home/user/shots-catalog).
+// axe, no sideways scroll, 44px targets on a phone. Synthetic data only (@example.invalid). Screenshots go to E2E_SHOTS (default test-results/catalog-shots).
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
-const shots = process.env.E2E_SHOTS ?? "/home/user/shots-catalog";
+const shots = process.env.E2E_SHOTS ?? "test-results/catalog-shots";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const sizes = [[1280, 900], [390, 844]] as const;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
