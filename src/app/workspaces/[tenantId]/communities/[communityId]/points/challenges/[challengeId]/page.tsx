@@ -5,7 +5,8 @@ import { AccessState } from "@/components/access-state";
 import { ChallengeDetail } from "@/components/communities/challenge-detail";
 import { communityPointsHref } from "@/lib/navigation";
 import { communitiesEnabled } from "@/server/communities-mode";
-import { pointsHostCommunity, readCommunityPoints } from "@/server/community-points";
+import { readCommunityPoints } from "@/server/community-points";
+import { pointsHostCommunity } from "@/server/community-points-host";
 import { AccessError } from "@/server/permissions";
 import { pageSession } from "@/server/page-session";
 
