@@ -44,13 +44,20 @@ type Report = {
 };
 type Outcome<T> = ({ outcome: "ok" } & T) | { outcome: "not_found" | "invalid" | "host_hidden" };
 
-async function operate<T extends object>(db: Database, actor: string, tenant: string, community: string, action: string, input: object): Promise<T> {
+export type PointsSummary = { points: number; level: number; previousAt: number; nextAt: number | null };
+export type ActivityDays = { visible: boolean; days: { date: string; count: number }[] };
+const daysInput = z.discriminatedUnion("scope", [
+  z.object({ scope: z.literal("community") }).strict(),
+  z.object({ scope: z.literal("member"), userId: user }).strict(),
+]);
+
+async function operate<T extends object>(db: Database, actor: string, tenant: string, community: string, action: string, input: object, fn: "community_points" | "community_points_overview" = "community_points"): Promise<T> {
   if (!z.uuid().safeParse(tenant).success || !z.uuid().safeParse(community).success) {
     throw new AccessError(404, message("Errors.communityNotFound"));
   }
   return withUser(db, actor, async (tx) => {
     const { rows: [{ result }] } = await tx.execute<{ result: Outcome<T> }>(sql`
-      select public.community_points(${tenant}::uuid, ${community}::uuid, ${action}, ${JSON.stringify(input)}::jsonb) as result`);
+      select ${sql.raw(`public.${fn}`)}(${tenant}::uuid, ${community}::uuid, ${action}, ${JSON.stringify(input)}::jsonb) as result`);
     if (result.outcome === "host_hidden") {
       throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code: "leaderboard_host_hidden" });
     }
@@ -66,4 +73,17 @@ export function readCommunityPoints(db: Database, actor: string, tenant: string,
 export function writeCommunityPoints(db: Database, actor: string, tenant: string, community: string, raw: unknown) {
   const { action, input } = pointMutation.parse(raw);
   return operate<{ id?: string }>(db, actor, tenant, community, action, input);
+}
+
+/** The member's own lifetime points and level (0197). Answers "not found" while the points switch is off. */
+export function readPointsSummary(db: Database, actor: string, tenant: string, community: string) {
+  return operate<PointsSummary>(db, actor, tenant, community, "summary", {}, "community_points_overview");
+}
+
+/**
+ * Activity per UTC day for the heat map (0197): one member's days (any active member may read them, unless the member is hidden from the points
+ * lists) or the whole community's (hosts only). Only days with activity are returned.
+ */
+export function readActivityDays(db: Database, actor: string, tenant: string, community: string, raw: unknown) {
+  return operate<ActivityDays>(db, actor, tenant, community, "days", daysInput.parse(raw), "community_points_overview");
 }
