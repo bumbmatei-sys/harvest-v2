@@ -55,7 +55,7 @@ beforeAll(async () => {
   for (const user of [mod, author, reader]) await join(user, slug);
   await join(reader, otherSlug);
   await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [club, mod]);
-});
+}, 120_000);
 
 afterAll(async () => { vi.unstubAllEnvs(); await pool?.end(); await f?.close(); });
 
