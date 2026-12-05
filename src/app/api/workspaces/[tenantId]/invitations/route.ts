@@ -9,6 +9,8 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
   try {
     verifyOrigin(request);
     const userId = await verifiedUser(request);
-    return Response.json(await inviteMember(getDb(), userId, z.uuid().parse((await context.params).tenantId), await request.json()), { status: 201 });
+    return Response.json(await inviteMember(getDb(), userId, z.uuid().parse((await context.params).tenantId), await request.json()), {
+      status: 201, headers: { "Cache-Control": "private, no-store" },
+    });
   } catch (error) { return errorResponse(error); }
 }

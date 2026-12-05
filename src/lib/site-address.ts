@@ -121,6 +121,8 @@ export function appLink(path: string, query?: Record<string, string>) {
 const segment = encodeURIComponent;
 export const signInLink = (returnTo?: string) => appLink("/sign-in", returnTo ? { next: returnTo } : undefined);
 export const campaignInvitationLink = (token: string) => appLink(`/campaign-invitations/${segment(token)}`);
+export const workspaceInvitationLink = (token: string) =>
+  `${appLink("/api/workspace-invitations/accept")}#${new URLSearchParams({ token })}`;
 export const connectClaimLink = (token: string) => `${appLink("/connect/claim")}#${new URLSearchParams({ token })}`;
 export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publicLinkUrls(appOrigin(), link);
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { expect as check, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -8,24 +8,20 @@ const expect = check.configure({ timeout: 30_000 });
 const headers = { origin };
 const sidebar = (page: Page) => page.getByRole("navigation", { name: /^Ministry navigation/ });
 
-async function invitationToken(email: string) {
-  let token = "";
-  await expect.poll(async () => {
-    const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
-    token = lines.map((line) => JSON.parse(line)).find((mail) => mail.to === email && /^invitation /.test(mail.text))?.text.split(" ")[1] ?? "";
-    return token.length;
-  }).toBeGreaterThan(20);
-  return token;
-}
 test("a collaborator with Social only sees Social; a guest sees no features", async ({ page, browser }) => {
   test.setTimeout(300_000);
-  await signIn(page);
+  await signIn(page, `access-owner-${randomUUID()}@example.invalid`);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const join = async (role: string, grants: object) => {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-    const guest = await context.newPage(), email = await signIn(guest);
-    expect((await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role, grants } })).status()).toBe(201);
-    expect((await guest.request.post("/api/workspace-invitations/accept", { headers, data: { token: await invitationToken(email) } })).status()).toBe(200);
+    const guest = await context.newPage(), email = await signIn(guest, `access-invitee-${randomUUID()}@example.invalid`);
+    const invite = await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role, grants } });
+    expect(invite.status()).toBe(201);
+    const { acceptUrl } = await invite.json();
+    const link = new URL(acceptUrl);
+    const token = new URLSearchParams(link.hash.slice(1)).get("token");
+    link.hash = "";
+    expect((await guest.request.post(link.href, { headers, data: { token } })).status()).toBe(200);
     return { guest, context };
   };
   const social = await join("collaborator", { social: "manage" });
