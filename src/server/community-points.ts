@@ -17,6 +17,11 @@ export const pointSettings = z.object({
     .refine((values) => values.every((value, index) => index === 0 || value > values[index - 1])),
 }).strict();
 
+export const leaderboardVisibilityMutation = z.object({
+  action: z.literal("set_my_leaderboard_visibility"),
+  input: z.object({ hidden: z.boolean() }).strict(),
+}).strict();
+
 export const pointMutation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("settings"), input: pointSettings }).strict(),
   z.object({ action: z.literal("create"), input: z.object({
@@ -26,7 +31,7 @@ export const pointMutation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("join"), input: z.object({ challengeId: z.uuid() }).strict() }).strict(),
   z.object({ action: z.literal("attendance"), input: z.object({ userId: user, eventId: z.uuid(), attended: z.boolean() }).strict() }).strict(),
   z.object({ action: z.literal("hide"), input: z.object({ userId: user, hidden: z.boolean() }).strict() }).strict(),
-  z.object({ action: z.literal("set_my_leaderboard_visibility"), input: z.object({ hidden: z.boolean() }).strict() }).strict(),
+  leaderboardVisibilityMutation,
 ]);
 
 const pointPeriod = z.enum(["7", "30", "all"]).default("all");
@@ -58,6 +63,7 @@ export function readCommunityPoints(db: Database, actor: string, tenant: string,
   return operate<Report>(db, actor, tenant, community, "read", { period: pointPeriod.parse(period) });
 }
 
-export function writeCommunityPoints(db: Database, actor: string, tenant: string, community: string, { action, input }: z.infer<typeof pointMutation>) {
+export function writeCommunityPoints(db: Database, actor: string, tenant: string, community: string, raw: unknown) {
+  const { action, input } = pointMutation.parse(raw);
   return operate<{ id?: string }>(db, actor, tenant, community, action, input);
 }
