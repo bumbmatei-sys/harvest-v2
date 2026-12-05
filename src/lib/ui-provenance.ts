@@ -510,6 +510,9 @@ export const adsKitApprovals = {
  * header the tests check) in the PR that actually copies it.
  */
 export const kitApprovals = [
+  { feature: "Phone Settings list", approvedOn: "2026-12-05", approvedBy: "founder",
+    items: ["list-block2"],
+    note: "Founder approval of 5 Dec 2026 in the build session, after sending a reference screenshot of a phone settings page: chose \"list-block2 + approved\" (list-block2 new; list-block3, profile-block11 and sheet6 reused). Same day: no camera badge until photo upload exists; the Notifications group has the two task reminder switches; the close button is round and the avatar is filled." },
   { feature: "Ministry administration screens (ledger, ministry profile and locations, volunteers, access per feature)", approvedOn: "2026-12-05", approvedBy: "founder",
     items: ["tables16", "list-block7", "tables23", "form-layout18", "dashboard-modal17", "tables7", "tables5", "list-block18"],
     note: "Founder approval of 5 Dec 2026 of the ministry administration kit list (new items above; the rest of that list reuses items already approved). Answers: a pending invitation shows Copy link (delivery stays off); profile and locations are one page; the ledger lives under Giving as Income and expenses; the volunteer rota is a list by day on phones and a week view on desktop. tables16, tables5 and tables11 need TanStack Table: only their layout is used on DataTable. No @ui-sdk, maplibre, valibot, formisch or react-hook-form. Each item gets a kitProvenance row when its file lands; see docs/ui-sources.md." },
