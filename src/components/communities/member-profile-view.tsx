@@ -7,17 +7,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MemberSummary } from "@/components/communities/chat/member-profile-sheet";
+import { ActivityHeatmap } from "@/components/communities/activity-heatmap";
 import { MemberProfileSettings } from "@/components/communities/member-profile-settings";
 import type { NotificationPrefs } from "@/lib/notifications";
 import type { MemberProfile } from "@/server/community-member-profile";
+import type { ActivityDay } from "@/lib/community-points-view";
+import type { PointsSummary } from "@/server/community-points";
 import { cn } from "@/lib/utils";
 
 /**
  * The member profile page: the shared summary with post and reply counts on the left, the latest activity on the right and, on one's own
  * profile, a Settings tab. Which person and which activity may appear was decided by the server projection; this only lays it out.
  */
-export async function MemberProfileView({ profile, tab, chat, prefs, acceptMembers, me }: {
+export async function MemberProfileView({ profile, tab, chat, prefs, acceptMembers, me, heatmap = null, level = null }: {
   profile: MemberProfile; tab: "activity" | "settings"; chat: boolean; prefs: NotificationPrefs; acceptMembers: boolean | null; me: string;
+  /** C19: the member's activity per day, only while the community has points on and the member shows in them. */
+  heatmap?: { days: ActivityDay[]; today: string } | null;
+  /** C19: one's own level, shown on one's own profile only. */
+  level?: PointsSummary | null;
 }) {
   const t = await getTranslations("CommunityProfile"), forum = await getTranslations("CommunityForum"), format = await getFormatter();
   const { context, member, self } = profile, name = member.name.trim() || forum("unnamed"), base = `/communities/${context.slug}/members/${encodeURIComponent(member.userId)}`;
@@ -33,17 +40,22 @@ export async function MemberProfileView({ profile, tab, chat, prefs, acceptMembe
         className={cn("flex min-h-11 items-center border-b-2 px-3 text-sm", tab === item.id ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{item.label}</Link>)}
     </nav>}
     <div className="grid gap-4 lg:gap-6 xl:grid-cols-3">
-      <div className="space-y-4 lg:space-y-6 xl:col-span-1">
+      <div className="min-w-0 space-y-4 lg:space-y-6 xl:col-span-1">
         <Card><CardContent className="space-y-8">
           <MemberSummary person={person} message={chat ? { slug: context.slug, me } : undefined} />
           <dl className="grid grid-cols-2 divide-x rounded-md border bg-muted text-center *:py-3">
             <div><dd className="text-lg font-semibold">{format.number(profile.posts)}</dd><dt className="text-sm text-muted-foreground">{t("posts")}</dt></div>
             <div><dd className="text-lg font-semibold">{format.number(profile.replies)}</dd><dt className="text-sm text-muted-foreground">{t("replies")}</dt></div>
           </dl>
+          {level && <dl className="grid grid-cols-2 divide-x rounded-md border bg-muted text-center *:py-3" data-testid="profile-level">
+            <div><dd className="text-lg font-semibold">{format.number(level.points)}</dd><dt className="text-sm text-muted-foreground">{t("pointsLabel")}</dt></div>
+            <div><dd className="text-lg font-semibold">{format.number(level.level)}</dd><dt className="text-sm text-muted-foreground">{t("levelLabel")}</dt></div>
+          </dl>}
         </CardContent></Card>
       </div>
-      <div className="space-y-4 lg:space-y-6 xl:col-span-2">
-        {tab === "settings" && self ? <MemberProfileSettings slug={context.slug} prefs={prefs} acceptMembers={acceptMembers} /> :
+      <div className="min-w-0 space-y-4 lg:space-y-6 xl:col-span-2">
+        {tab === "settings" && self ? <MemberProfileSettings slug={context.slug} prefs={prefs} acceptMembers={acceptMembers} /> : <>
+        {heatmap && <ActivityHeatmap days={heatmap.days} today={heatmap.today} scope="member" />}
         <Card>
           <CardHeader><CardTitle>{t("latestActivity")}</CardTitle></CardHeader>
           <CardContent>
@@ -63,7 +75,7 @@ export async function MemberProfileView({ profile, tab, chat, prefs, acceptMembe
               {profile.hasMore && <Button asChild variant="outline" className="min-h-11"><Link href={`${base}?page=${profile.page + 1}`} prefetch={false}>{t("older")}</Link></Button>}
             </nav>}
           </CardContent>
-        </Card>}
+        </Card></>}
       </div>
     </div>
   </section>;

@@ -5,6 +5,7 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { communityChatEnabled } from "@/server/community-chat";
 import { dmList } from "@/server/community-dm";
 import { memberProfile } from "@/server/community-member-profile";
+import { readActivityDays, readPointsSummary } from "@/server/community-points";
 import { AccessError } from "@/server/permissions";
 import { pageSession } from "@/server/page-session";
 
@@ -24,6 +25,13 @@ export default async function MemberProfilePage({ params, searchParams }: { para
     const list = await dmList(db, me, slug).catch(() => null);
     if (list && list.outcome === "ok" && (list as { policy?: string }).policy === "members") acceptMembers = (list as { acceptMembers?: boolean }).acceptMembers ?? true;
   }
-  return <MemberProfileView profile={profile} tab={profile.self && query.tab === "settings" ? "settings" : "activity"} chat={chat}
-    prefs={profile.context.prefs} acceptMembers={acceptMembers} me={me} />;
+  // C19: the heat map (visible to this community's members) and, on one's own profile, the level. Both answer "not found" while points are off, and then are not drawn.
+  const off = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
+  const settings = query.tab === "settings" && profile.self;
+  const [heatmap, level] = settings ? [null, null] : await Promise.all([
+    readActivityDays(db, me, profile.context.tenantId, profile.context.id, { scope: "member", userId: profile.member.userId }).catch(off),
+    profile.self ? readPointsSummary(db, me, profile.context.tenantId, profile.context.id).catch(off) : null,
+  ]);
+  return <MemberProfileView profile={profile} tab={settings ? "settings" : "activity"} chat={chat}
+    prefs={profile.context.prefs} acceptMembers={acceptMembers} me={me} heatmap={heatmap && heatmap.visible ? { days: heatmap.days, today: new Date().toISOString().slice(0, 10) } : null} level={level} />;
 }

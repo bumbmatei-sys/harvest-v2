@@ -1338,6 +1338,13 @@
       "when": 1796420352905,
       "tag": "0194_crm_contact_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1796423952905,
+      "tag": "0197_community_points_overview",
+      "breakpoints": true
     }
   ]
 }

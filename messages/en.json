@@ -3140,6 +3140,7 @@
     "name": "Name",
     "status": "Status",
     "visibility": "Visibility",
+    "points": "Points",
     "statuses": {
       "draft": "Draft",
       "published": "Published",
@@ -3680,7 +3681,8 @@
       "members": "Members",
       "messages": "Messages",
       "about": "About",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "points": "Points"
     },
     "comingSoon": "Coming soon",
     "skip": "Skip to content",
@@ -3688,6 +3690,147 @@
     "myCommunities": "My communities",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
+  },
+  "CommunityPoints": {
+    "title": "Points",
+    "sections": "Points sections",
+    "tabs": {
+      "leaderboard": "Leaderboard",
+      "challenges": "Challenges"
+    },
+    "periods": {
+      "label": "Period",
+      "7": "7 days",
+      "30": "30 days",
+      "all": "All time"
+    },
+    "level": "Level {level}",
+    "points": "{count, plural, one {# point} other {# points}}",
+    "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
+    "topLevel": "Top level reached",
+    "yourLevel": "Your level",
+    "off": "Points are off",
+    "offMember": "Points are not turned on in this community",
+    "turnOn": "Turn on points",
+    "earn": {
+      "post": "Post",
+      "reply": "Reply",
+      "lesson": "Lesson",
+      "event": "Event",
+      "each": "{count} each"
+    },
+    "leaderboard": {
+      "label": "Leaderboard",
+      "rank": "Rank",
+      "member": "Member",
+      "level": "Level",
+      "points": "Points",
+      "you": "You",
+      "empty": "No points earned in this period yet",
+      "viewProfileOf": "View profile of {name}",
+      "unnamed": "Member"
+    },
+    "challenges": {
+      "title": "Challenges",
+      "search": "Search challenges",
+      "filters": "Filter challenges",
+      "filter": {
+        "all": "All",
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "joined": "Joined",
+        "ended": "Ended"
+      },
+      "count": "{count, plural, one {# challenge} other {# challenges}}",
+      "empty": "No challenges yet",
+      "emptyHost": "No challenges yet. Create the first one.",
+      "noMatch": "No challenges match",
+      "goal": {
+        "post": "{count, plural, one {Write # post} other {Write # posts}}",
+        "reply": "{count, plural, one {Write # reply} other {Write # replies}}",
+        "lesson": "{count, plural, one {Complete # lesson} other {Complete # lessons}}",
+        "event": "{count, plural, one {Attend # event} other {Attend # events}}"
+      },
+      "phase": {
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "ended": "Ended"
+      },
+      "standing": {
+        "joined": "Joined",
+        "completed": "Completed"
+      },
+      "progress": "{progress} of {target}",
+      "dates": "{start} to {end}",
+      "open": "Open {name}",
+      "summary": "{goal} · {dates}"
+    },
+    "detail": {
+      "title": "Challenge",
+      "back": "All challenges",
+      "goal": "Goal",
+      "window": "When",
+      "yourProgress": "Your progress",
+      "join": "Join challenge",
+      "joining": "Joining",
+      "joinedOn": "Joined {date}",
+      "completedOn": "Completed {date}",
+      "notJoined": "Join to start counting",
+      "endedUnfinished": "Ended before you finished",
+      "upcomingNote": "Starts {date}",
+      "countsFrom": "Counts from when you join",
+      "notFound": "Challenge not found"
+    },
+    "host": {
+      "more": "More",
+      "new": "New challenge",
+      "settings": "Points settings",
+      "challenge": {
+        "title": "New challenge",
+        "name": "Title",
+        "goal": "Goal",
+        "target": "How many",
+        "starts": "Starts",
+        "ends": "Ends",
+        "create": "Create",
+        "creating": "Creating"
+      },
+      "settingsForm": {
+        "title": "Points settings",
+        "enabled": "Points on",
+        "post": "Points per post",
+        "reply": "Points per reply",
+        "lesson": "Points per lesson",
+        "event": "Points per event",
+        "thresholds": "Points needed for each level",
+        "thresholdsPlaceholder": "25, 100, 250",
+        "invalidThresholds": "Enter whole numbers that increase, for example 25, 100, 250.",
+        "save": "Save",
+        "saving": "Saving"
+      }
+    },
+    "heatmap": {
+      "memberTitle": "Activity",
+      "communityTitle": "Community activity",
+      "summary": "{count, plural, one {# activity} other {# activities}} in {year}",
+      "year": "Year",
+      "calendar": "Activity calendar for {year}. Use the arrow keys to move between days.",
+      "hint": "Select a day to see its activity.",
+      "day": "{count, plural, =0 {No activity} one {# activity} other {# activities}} on {date}",
+      "less": "Less",
+      "more": "More",
+      "activeDays": "Active days",
+      "activeDaysValue": "{active} of {total}",
+      "busiestDay": "Busiest day",
+      "busiestDayValue": "{count} on {date}",
+      "longestStreak": "Longest streak",
+      "currentStreak": "Current streak",
+      "streakValue": "{count, plural, one {# day} other {# days}}",
+      "yearClosed": "Year closed",
+      "none": "None",
+      "emptyMember": "No activity yet",
+      "emptyCommunity": "No activity yet"
+    }
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -3792,7 +3935,9 @@
     "accountDetails": "Name and language",
     "notifications": "Notification settings",
     "acceptMessages": "Accept messages from members",
-    "viewProfileOf": "View profile of {name}"
+    "viewProfileOf": "View profile of {name}",
+    "pointsLabel": "Points",
+    "levelLabel": "Level"
   },
   "CommunityChat": {
     "channels": "Channels",
