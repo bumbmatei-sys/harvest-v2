@@ -5,23 +5,19 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
-import { freeTabs, type FreeTabId } from "@/lib/navigation";
+import { freeRail, type FreeTabId } from "@/lib/navigation";
 
 /**
- * The signed-in member shell on desktop: the community shell's icon rail with the free app's five tabs (Home, Discover, Library, Bible, Events, from `freeTabs`,
- * the same definition the phone dock uses). A tab with no built page is shown as coming soon. Below 1024px the rail is hidden and the page keeps the phone's
+ * The signed-in member shell on desktop: the community shell's icon rail with the free app's tabs, My communities and the profile (`freeRail` in the navigation registry). An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the page keeps the phone's
  * top pill and bottom dock, so this wraps a page and adds nothing on a phone.
  */
 export function FreeMemberShell({ tab, children }: { tab: FreeTabId; children: React.ReactNode }) {
   const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
-  const items: (RailItem & { tab: FreeTabId })[] = freeTabs.map((def) => {
-    const href = def.sections.flatMap((section) => section.pages).find((page) => page.href !== null)?.href ?? undefined;
-    return href ? { id: def.id, tab: def.id, icon: def.icon, href: def.id === "discover" ? "/discover" : href } : { id: def.id, tab: def.id, icon: def.icon, soon: true as const };
-  });
-  const label = (item: RailItem) => nav(freeTabs.find((def) => def.id === item.id)!.label);
+  const rail = (end: boolean) => freeRail.filter((def) => Boolean(def.end) === end).map((def): RailItem => def.href ? { id: def.id, icon: def.icon, href: def.href } : { id: def.id, icon: def.icon, soon: true as const });
+  const label = (item: RailItem) => nav(freeRail.find((def) => def.id === item.id)!.label);
   return <SidebarProvider open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 20)" } as React.CSSProperties}>
-    <IconRailSidebar variant="inset" items={items} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
-      labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), many: "99+", badge: () => "" }} />
+    <IconRailSidebar variant="inset" items={rail(false)} endItems={rail(true)} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
+      labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), many: "99+", badge: () => "" }} />
     <SidebarInset className="min-w-0 overflow-hidden">{children}</SidebarInset>
   </SidebarProvider>;
 }

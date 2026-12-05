@@ -56,7 +56,7 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
     headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
-      <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only">{t(`types.${kind}`)}</h1>
+      <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only lg:mb-6">{t(`types.${kind}`)}</h1>
       <DiscoverBrowser base={base} filters={filters} initial={initial} signedIn={session !== null} failed={failed} shelves={shelves} savedKeys={savedKeys} />
     </div>
   </DiscoverFrame>;

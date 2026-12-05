@@ -5,13 +5,13 @@ import * as React from "react";
 import Link from "next/link";
 import { Wheat, type LucideIcon } from "lucide-react";
 
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 export type RailItem = { id: string; icon: LucideIcon; soon?: true; href?: string; badge?: number };
-export type RailLabels = { navigation: string; comingSoon: string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
+export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
 
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
-export function IconRailSidebar({ items, isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
+export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels }) {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader className="py-6 md:items-center">
@@ -29,16 +29,17 @@ export function IconRailSidebar({ items, isActive, label, home, labels, ...props
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="justify-center">
-        <NavMain items={items} isActive={isActive} label={label} labels={labels} />
+      <SidebarContent className="justify-start">
+        <NavMain items={items} isActive={isActive} label={label} navLabel={labels.navigation} labels={labels} />
       </SidebarContent>
+      {endItems.length > 0 && <SidebarFooter className="pb-6"><NavMain items={endItems} isActive={isActive} label={label} navLabel={labels.endNavigation ?? labels.navigation} labels={labels} /></SidebarFooter>}
     </Sidebar>
   );
 }
 
-function NavMain({ items, isActive, label, labels }: { items: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; labels: RailLabels }) {
+function NavMain({ items, isActive, label, labels, navLabel }: { items: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; labels: RailLabels; navLabel: string }) {
   return (
-    <nav aria-label={labels.navigation}>
+    <nav aria-label={navLabel}>
       <SidebarGroup className="px-0">
         <SidebarGroupContent>
           <SidebarMenu className="items-center gap-4">
@@ -54,9 +55,10 @@ function NavMain({ items, isActive, label, labels }: { items: RailItem[]; isActi
                 <SidebarMenuItem key={item.id}>
                   {item.soon || !item.href ? <SidebarMenuButton
                     asChild
-                    className="bg-background text-muted-foreground/60 hover:bg-background hover:text-muted-foreground/60 relative size-10 cursor-not-allowed justify-center rounded-full shadow-xs"
+                    tooltip={`${label(item)} · ${labels.comingSoon}`}
+                    className="bg-background text-muted-foreground hover:bg-background hover:text-muted-foreground relative size-10 cursor-not-allowed justify-center rounded-full shadow-xs"
                   >
-                    <span aria-disabled="true" title={labels.comingSoon}>{inner}<span className="sr-only">{labels.comingSoon}</span></span>
+                    <span aria-disabled="true">{inner}<span className="sr-only">{labels.comingSoon}</span></span>
                   </SidebarMenuButton> : <SidebarMenuButton
                     asChild
                     tooltip={label(item)}

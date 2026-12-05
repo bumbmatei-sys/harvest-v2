@@ -18,7 +18,7 @@ const tabIcons = { all: LayoutGrid, community: MessagesSquare, course: BookOpen,
 
 /**
  * A ministry's or creator's public page, laid out as the storefront (Eden bio-019 and bio-003): a cover, the centred photo, name, line and one row of link icons
- * (the link in bio header), About and Share, the type pills (the shared PillRow) and one column of the Discover cards (rows on a phone). On a phone the cover reaches
+ * (the link in bio header), About and Share, the type pills (the shared PillRow) and a compact grid of the Discover cards (rows on a phone). On a phone the cover reaches
  * the top of the screen with the back and More buttons floating on it. About is a dialog; Share is a dialog.
  */
 export function CreatorPage({ tenant, link, view, tabs, active, items, next }: { tenant: string; /** The page's shareable address, built on the server. */ link: string; view: CreatorProfileView; tabs: CreatorTab[]; active: CreatorTab["id"]; items: DiscoverCard[]; next: string | null }) {
@@ -54,7 +54,7 @@ export function CreatorPage({ tenant, link, view, tabs, active, items, next }: {
         </div>
       </div>
     </div>
-    <section className="mx-auto w-full max-w-md min-w-0 space-y-4" aria-label={t("listingsLabel")}>
+    <section className="mx-auto w-full max-w-md min-w-0 space-y-4 lg:max-w-[60rem]" aria-label={t("listingsLabel")}>
       {tabs.length > 2 && <div className="flex justify-center"><PillRow id={`creator-${tenant}`} label={t("tabsLabel")} className="w-fit max-w-full" items={tabs.map((tab) => ({ id: tab.id, href: tab.href, label: `${t(`tabs.${tab.id}`)} ${tab.count}`, icon: tabIcons[tab.id], active: tab.id === active }))} /></div>}
       <CreatorListings key={active} tenant={tenant} type={active === "all" ? null : active} initial={items} next={next} />
     </section>

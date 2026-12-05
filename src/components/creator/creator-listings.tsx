@@ -12,7 +12,7 @@ import { ListingCard } from "@/components/discover/listing-card";
 import { listingPrice, saveKey } from "@/lib/discover-ui";
 
 /**
- * A creator's public listings: one column of cards from 1024px (the storefront column), rows on a phone (the same Discover rows without the save bookmark), and Load more for the next page of the
+ * A creator's public listings: a compact grid of two or three columns from 1024px (smaller covers), rows on a phone (the same Discover rows without the save bookmark), and Load more for the next page of the
  * same tab. Each card links to its own public page; a card never carries a price beyond its own Free or Paid label, a member or an enrolment.
  */
 export function CreatorListings({ tenant, type, initial, next: initialNext }: { tenant: string; type: DiscoverCard["type"] | null; initial: DiscoverCard[]; next: string | null }) {
@@ -37,9 +37,9 @@ export function CreatorListings({ tenant, type, initial, next: initialNext }: { 
       {people.length > 0 && <CommunityRows items={people} />}
       {rest.length > 0 && <ProductRows items={rest} />}
     </div>
-    <ul className="hidden gap-5 lg:grid" data-creator-grid="">
+    <ul className="hidden gap-4 lg:grid lg:grid-cols-2 xl:grid-cols-3" data-creator-grid="">
       {items.map((item) => <li key={saveKey(item)} className="min-w-0">
-        <ListingCard headingLevel={2} item={{ ...item, price: item.free ? null : listingPrice(item, d("free")) }} />
+        <ListingCard headingLevel={2} className="[&_figure]:aspect-[5/2]" item={{ ...item, price: item.free ? null : listingPrice(item, d("free")) }} />
       </li>)}
     </ul>
     {state === "failed" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{d("loadFailed")}
