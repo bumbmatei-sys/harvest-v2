@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openSection, resolveSettingsSections, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
+import { openSection, resolveSettingsSections, settingsHome, showsTaskReminders, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
 
 const viewer = (role: string | undefined, over: { hasMinistry?: boolean; features?: SettingsViewer["features"]; communities?: boolean } = {}) =>
   settingsViewer({ role, hasMinistry: over.hasMinistry ?? true, features: over.features ?? ["social"], settings: { communities: over.communities === false ? undefined : [] } });
@@ -44,5 +44,19 @@ describe("deep link", () => {
     expect(openSection("connections", sections)).toBe("profile");
     expect(openSection("", sections)).toBe("profile");
     expect(openSection("nope", sections)).toBe("profile");
+  });
+});
+
+describe("phone Settings list", () => {
+  it("treats home as an unknown section on desktop (the first section opens)", () => {
+    const sections = resolveSettingsSections(viewer("owner"));
+    expect(settingsHome).toBe("home");
+    expect(openSection(settingsHome, sections)).toBe("profile");
+  });
+  it("offers the task reminder switches only in a ministry, to roles that can read tasks", () => {
+    for (const role of ["owner", "admin", "member", "viewer"]) expect(showsTaskReminders({ hasMinistry: true, role }), role).toBe(true);
+    expect(showsTaskReminders({ hasMinistry: false, role: "owner" })).toBe(false);
+    expect(showsTaskReminders({ hasMinistry: true })).toBe(false);
+    expect(showsTaskReminders({ hasMinistry: true, role: "nobody" })).toBe(false);
   });
 });

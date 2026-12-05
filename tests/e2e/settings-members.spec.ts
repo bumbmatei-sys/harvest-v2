@@ -157,7 +157,11 @@ test("settings members: list, invite with access per area, revoke, edit; desktop
   await panel(page).locator("[data-member-list]").getByRole("button", { name: "Actions for Ana Pop" }).click();
   await expect(page.locator("[data-member-sheet]")).toBeFocused();
   await audit(page, "access-390-member", true, "[data-member-sheet]");
-  await page.getByTestId("phone-detail-back").click();
+  // The sheet covers the Settings back bar: one back button is visible, reachable and on top.
+  await expect(page.getByRole("button", { name: "Back to settings", exact: true })).toHaveCount(0);
+  const bar = await page.getByTestId("settings-back-bar").boundingBox();
+  expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("[data-member-sheet]")), [bar!.x + 22, bar!.y + bar!.height / 2])).toBe(true);
+  await page.locator("[data-member-sheet]").getByTestId("phone-detail-back").click();
   await expect(page.locator("[data-member-sheet]")).toHaveCount(0);
 
   // ---- Refusals: an admin sees Members, a viewer does not; a viewer and a collaborator are refused by the routes -------------------------------------------------------------------------------

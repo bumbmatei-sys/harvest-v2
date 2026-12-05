@@ -197,11 +197,11 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
         await expect(dialog(page)).toBeVisible();
         await sectionReady(page, name);
         if (kind === "phone") {
+          // Phone (5 Dec 2026): a section opens full screen from the Settings list, with the round back button and no side list or tab row.
           const box = await dialog(page).boundingBox();
           expect(Math.round(box!.width), `${name} sheet width`).toBe(360); expect(Math.round(box!.height), `${name} sheet height`).toBe(800);
-          for (const button of await sections(page).getByRole("button").all()) expect((await button.boundingBox())!.height, `${name} tab row target`).toBeGreaterThanOrEqual(44);
-          expect((await dialog(page).getByRole("button", { name: "Close" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-          expect(await sections(page).evaluate((node) => getComputedStyle(node).overflowX), "tab row scrolls sideways").toBe("auto");
+          await expect(sections(page)).toHaveCount(0);
+          expect((await dialog(page).getByRole("button", { name: "Back to settings", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await audit(page, name, scheme, kind);
       }
@@ -216,7 +216,10 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/[?&]settings=home/);
+  await dialog(page).locator('[data-settings-row="profile"]').click();
   await sectionReady(page, "Profile");
+  await dialog(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -1014,6 +1014,18 @@ Shared changes, opt-in only: `ToggleGroup` gains `variant="filled"` (the chosen 
 
 Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
 
+### Phone Settings list (5 Dec 2026)
+
+Below 768px the Settings pop-up is one full-screen list instead of the horizontal tab row (founder request); 768px and up are unchanged. `?settings=home` is the list (the phone opener writes it; desktop treats it as an unknown value and opens the first section). A row opens its section full screen with `PhoneDetailHeader` (the round back button); there is no breadcrumb or helper paragraph. Existing routes only; no migration. Retrieval: the shadcn CLI resolved `@shadcnuikit/list-block2` with the environment token but could not fetch its base dependencies from ui.shadcn.com (refused by the network proxy), so the item's `files[].content` was read from the registry JSON with the same token; no kit file is committed. Identical lines by `scripts/ui-identical.sh`.
+
+| Piece | Kit item | Harvest file | Notes |
+| --- | --- | --- | --- |
+| Grouped rows (icon tile, label, muted value, chevron; switch; destructive) | list-block2 (premium, new, approved 5 Dec) | `src/components/settings/settings-list.tsx` | 5 of 71 (7%). Shared `SettingsList`: typed rows (open, link, switch, value); switch rows in the list-block3 manner (the row is the label); 56px rows. |
+| Avatar, name and email over the list | profile-block11 (premium, approved 27 Nov, reused) | `src/components/settings/settings-home.tsx` | 3 of 55 (5%). Centred 96px filled avatar (primary tint, initials); no camera button, because there is no photo upload (Known gap). The close × is the shared `PhoneRoundButton` in a top band the list scrolls under, never beneath. |
+| A section full screen | sheet6 pattern via `PhoneDetailHeader` (approved 1 Dec, reused) | `src/components/settings/settings-dialog.tsx` | The section's own panel unchanged; the h2 stays for screen readers. |
+
+Rows: You and Ministry come from `resolveSettingsSections` (same visibility as desktop). Appearance shows the colour mode, Ministry details the ministry name. Notifications (a ministry is open and the role can read tasks): Task due and Overdue task reminders on `PUT /api/workspaces/{t}/crm/notifications/preferences`, through `useTaskNotifications`, now shared with the CRM bell (optimistic, reverted with the route's message on refusal). Account: the email, Sign out (the shell's existing sign out) and Delete account (the existing `/account/delete` page).
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.

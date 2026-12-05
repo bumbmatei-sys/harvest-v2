@@ -1,0 +1,77 @@
+/** Derived from Shadcn UI Kit item list-block2 (premium), registry retrieved 2026-12-05 (registry @shadcnuikit/list-block2, preview https://shadcnuikit.com/blocks/dashboard-ui/list; read from the registry JSON with the environment token), approved 2026-12-05 (phone Settings list): a small muted heading over a card of divided Item rows (icon tile, title, chevron) and a separate destructive row. Switch rows follow list-block3 (approved 2026-11-27). Kit layout and markup, rewritten as a shared Harvest list; local changes: docs/ui-sources.md. */
+"use client";
+import Link from "next/link";
+import { useId } from "react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Switch } from "@/components/ui/switch";
+
+type RowBase = { id: string; label: string; icon: LucideIcon; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+/** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
+export type SettingsListRow = RowBase & (
+  | { kind: "open"; onSelect: () => void; disabled?: boolean }
+  | { kind: "link"; href: string }
+  | { kind: "switch"; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
+  | { kind: "value" }
+);
+export type SettingsListGroup = { id: string; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
+
+const row = "min-h-14 w-full rounded-none border-x-0 border-t-0 px-4 text-start last:border-b-0";
+const tile = "size-8 rounded-md border bg-muted text-muted-foreground";
+
+function RowInner({ item, end }: { item: SettingsListRow; end?: React.ReactNode }) {
+  return <>
+    <ItemMedia className={cn(tile, item.destructive && "bg-transparent text-destructive")}><item.icon className="size-4" aria-hidden="true" /></ItemMedia>
+    {/* The label keeps its full width; a long value (a ministry name, an email) is the part that truncates. */}
+    <ItemContent className={cn("min-w-0", item.value && "flex-none")}><ItemTitle className={cn("max-w-full truncate", item.destructive && "text-destructive")}>{item.label}</ItemTitle></ItemContent>
+    {(item.value || end) && <ItemActions className={cn("min-w-0 gap-2", item.value && "flex-1 justify-end")}>
+      {item.value && <span className="min-w-0 truncate text-sm text-muted-foreground" data-settings-value="">{item.value}</span>}
+      {end}
+    </ItemActions>}
+  </>;
+}
+
+function SwitchRow({ item }: { item: Extract<SettingsListRow, { kind: "switch" }> }) {
+  const id = useId();
+  return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id} asChild>
+    <label htmlFor={id} className="relative cursor-pointer">
+      {/* The switch's tap area stretches over the whole row (44px+), as the row is its label. */}
+      <RowInner item={item} end={<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" />} />
+    </label>
+  </Item>;
+}
+
+function ListRow({ item }: { item: SettingsListRow }) {
+  if (item.kind === "switch") return <SwitchRow item={item} />;
+  const chevron = item.destructive ? undefined : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  if (item.kind === "value") return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id}><RowInner item={item} /></Item>;
+  return <div role="listitem" className="border-b last:border-b-0">
+    <Item size="sm" variant="outline" className={cn(row, "border-0 hover:bg-muted/60")} asChild data-settings-row={item.id}>
+      {item.kind === "link" ? <Link href={item.href} prefetch={false}><RowInner item={item} end={chevron} /></Link>
+        : <button type="button" onClick={item.onSelect} disabled={item.disabled}><RowInner item={item} end={chevron} /></button>}
+    </Item>
+  </div>;
+}
+
+/**
+ * A grouped settings list (the phone Settings home and any other list of settings rows): a small muted heading over a rounded card of divided rows.
+ * Each row has an icon tile, a label and either a muted value with a chevron, a switch, or a destructive action in red. Rows are 56px tall.
+ */
+export function SettingsList({ groups, className }: { groups: readonly SettingsListGroup[]; className?: string }) {
+  const base = useId();
+  return <div className={cn("flex w-full flex-col gap-5", className)} data-settings-list="">
+    {groups.filter((group) => group.rows.length > 0).map((group) => {
+      const heading = `${base}-${group.id}`;
+      return <section key={group.id} aria-labelledby={group.label ? heading : undefined} className="flex flex-col gap-2" data-settings-group={group.id}>
+        {group.label && <h3 id={heading} className="px-1 text-xs font-medium text-muted-foreground">{group.label}</h3>}
+        <Card className="gap-0 overflow-hidden py-0">
+          <ItemGroup aria-labelledby={group.label ? heading : undefined} className="gap-0 has-data-[size=sm]:gap-0">
+            {group.rows.map((item) => <ListRow key={item.id} item={item} />)}
+          </ItemGroup>
+        </Card>
+      </section>;
+    })}
+  </div>;
+}
