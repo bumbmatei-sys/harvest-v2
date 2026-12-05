@@ -25,11 +25,13 @@ export default async function MemberProfilePage({ params, searchParams }: { para
     const list = await dmList(db, me, slug).catch(() => null);
     if (list && list.outcome === "ok" && (list as { policy?: string }).policy === "members") acceptMembers = (list as { acceptMembers?: boolean }).acceptMembers ?? true;
   }
-  // C19: the heat map (visible to this community's members) and, on one's own profile, the level. Both answer "not found" while points are off, and then are not drawn.
+  // C19: the heat map is for the member themself and the community's hosts (the server refuses anyone else, so another member's profile draws no map and no
+  // placeholder); the level shows on one's own profile. Both answer "not found" while points are off, and then are not drawn.
+  const mayShowHeatmap = profile.self || ["owner", "admin", "moderator"].includes(profile.context.role);
   const off = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const settings = query.tab === "settings" && profile.self;
   const [heatmap, level] = settings ? [null, null] : await Promise.all([
-    readActivityDays(db, me, profile.context.tenantId, profile.context.id, { scope: "member", userId: profile.member.userId }).catch(off),
+    mayShowHeatmap ? readActivityDays(db, me, profile.context.tenantId, profile.context.id, { scope: "member", userId: profile.member.userId }).catch(off) : null,
     profile.self ? readPointsSummary(db, me, profile.context.tenantId, profile.context.id).catch(off) : null,
   ]);
   return <MemberProfileView profile={profile} tab={settings ? "settings" : "activity"} chat={chat}

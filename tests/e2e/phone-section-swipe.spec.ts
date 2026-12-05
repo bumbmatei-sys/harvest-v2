@@ -146,8 +146,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Store", exact: true }).click();
   await expect(pills.getByRole("link")).toHaveCount(1);
   await expect(pills.locator("ul")).not.toHaveAttribute("data-indicator", /.*/);
-  const fill = await pills.getByRole("link").evaluate((link) => getComputedStyle(link).backgroundColor);
-  expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+  // The fill fades in (transition-colors), so wait for it instead of reading it on the first frame after the tap.
+  await expect.poll(() => pills.getByRole("link").evaluate((link) => getComputedStyle(link).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
 
   expect(errors).toEqual([]);
 });
