@@ -933,3 +933,12 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | People row star | Office mail star toggle (Harvest-owned, `src/components/office/mail/mail-thread.tsx`) | `src/components/crm/person-star.tsx`, `src/components/crm/record-grid.tsx` | A 44px ghost icon button with `aria-pressed` after the row link; the chevron stays on rows without a star (Organizations). `toggle7` (row 21, not approved) is not used. |
 | People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
 | Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |
+
+### Public catalog screens: founder kit approval (5 Dec 2026)
+
+Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).
+
+- **Approved new items (8):** `product-list3`, `profile-block1`, `profile-block4`, `tabs10`, `dashboard-modal2`, `dashboard-modal3`, `dashboard-modal4`, `stat-card7`. Their free or premium tier and measured provenance are recorded here when each is first used.
+- **Not approved, do not use:** `product-list6`, `product-cards4`, `customer-reviews2`.
+- **Already approved items stay approved and are reused:** `product-list7`, `product-list1`, `product-list5`, `product-cards8`, `product-card1`, `product-quickview2`, `profile-block2`, `empty-state15`, `list-block29` and the academy `courses-list` card (25 Nov 2026).
+- **Decisions:** creator pages at `/creators/{tenantId}` now with no migration (a ministry handle later, as a separate PR); Discover cards for courses and products get cover images, with no rating or lesson count yet; `/products` and `/courses` are separate pages with their own pills.
