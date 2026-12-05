@@ -166,7 +166,8 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
       <div {...phoneListSlot("chips")}><ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
       <div {...phoneListSlot("chips-end")}>{filterButton}</div>
-      <div {...phoneListSlot("filters")}>{chips}</div>
+      {/* Only when a filter is set, as the CRM list: an empty place would add a row gap above the count. */}
+      {(filters.from || filters.to || filters.category || filters.campaignId) && <div {...phoneListSlot("filters")}>{chips}</div>}
     </div>
 
     {totals}

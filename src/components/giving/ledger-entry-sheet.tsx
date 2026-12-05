@@ -34,7 +34,7 @@ export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, 
   </DropdownMenu> : undefined;
   return <Sheet open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
     <SheetContent side="right" showCloseButton={!phone} className="w-full gap-3 sm:max-w-md max-lg:pt-0" data-ledger-entry="">
-      {phone && <PhoneDetailHeader title={t("entry")} backLabel={t("back")} onBack={onClose} action={menu} />}
+      {phone && <PhoneDetailHeader title="" backLabel={t("back")} onBack={onClose} action={menu} />}
       {entry && <EntryBody entry={entry} title={title(entry)} campaign={campaignName(entry)} />}
       {entry && canChange && !phone && <SheetFooter className="flex-row justify-end gap-2 border-t">
         <Button type="button" variant="outline" onClick={() => onVoid(entry)}><Trash2 aria-hidden="true" />{t("void")}</Button>
