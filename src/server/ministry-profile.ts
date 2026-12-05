@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -12,7 +13,7 @@ import { appOriginIfConfigured } from "../lib/site-address";
 
 type Image = { key: string; name: string; mime: ImageMime };
 type ImageField = z.infer<typeof profileImageField>;
-type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId">;
+type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId" | "createdAt">;
 type Profile = { fields: Record<string, unknown>; locations: Location[] };
 type PublicLocation = Omit<Location, "visibility">;
 type PublicProjection = {
@@ -114,11 +115,28 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
         .onConflictDoUpdate({ target: [ministryProfileFields.tenantId, ministryProfileFields.field], set: setting });
     }
     if (input.locations) {
-      const existing = await tx.select({ id: ministryLocations.id }).from(ministryLocations).where(eq(ministryLocations.tenantId, id));
-      const ids = new Set(existing.map(location => location.id));
-      if (input.locations.some(location => location.id && !ids.has(location.id))) throw missing();
-      await tx.delete(ministryLocations).where(eq(ministryLocations.tenantId, id));
-      if (input.locations.length) await tx.insert(ministryLocations).values(input.locations.map(item => ({ ...item, tenantId: id })));
+      const scope = eq(ministryLocations.tenantId, id);
+      const existing = await tx.select().from(ministryLocations).where(scope);
+      const byId = new Map(existing.map(row => [row.id, row]));
+      const submittedIds = new Set(input.locations.flatMap(row => row.id ?? []));
+      if ([...submittedIds].some(locationId => !byId.has(locationId))) throw missing();
+
+      const removedIds = existing.filter(row => !submittedIds.has(row.id)).map(row => row.id);
+      if (removedIds.length) await tx.delete(ministryLocations).where(and(scope, inArray(ministryLocations.id, removedIds)));
+
+      // The unique primary index is immediate. Demote the old primary before any promotion or insert.
+      const ordered = [...input.locations].sort((a, b) => Number(a.primary) - Number(b.primary));
+      for (const { id: locationId, ...values } of ordered) {
+        if (!locationId) {
+          await tx.insert(ministryLocations).values({ ...values, tenantId: id });
+          continue;
+        }
+        const previous = byId.get(locationId)!;
+        const fields = Object.keys(values) as (keyof typeof values)[];
+        if (fields.some(field => !isDeepStrictEqual(values[field], previous[field]))) {
+          await tx.update(ministryLocations).set(values).where(and(scope, eq(ministryLocations.id, locationId)));
+        }
+      }
     }
     const published = input.published ?? current.published;
     if (published) {

@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", async original => ({ ...await original<typeof import("../../src/db/client")>(), getDb: () => f.db }));
+vi.mock("../../src/server/auth-instance", () => ({
+  getAuth: () => ({ api: { getSession: () => ({ user: { id: owner } }) } }),
+}));
+import { PUT } from "../../src/app/api/workspaces/[tenantId]/profile/route";
+import { readSiteAddresses, siteAddressScope } from "../../src/lib/site-address";
 import { GET } from "../../src/app/api/public/ministries/[tenantId]/profile/route";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
@@ -96,4 +101,34 @@ it("resolves only a visible ready image and never exposes its storage key in the
   await expect(ministryProfileImage(f.db, storage, tenant, "cover")).rejects.toMatchObject(miss);
   await expect(ministryProfileImage(f.db, storage, tenant, "cover", member)).rejects.toMatchObject(miss);
   await expect(ministryProfileImage(f.db, storage, tenant, "cover", admin)).resolves.toBe("https://assets.example.invalid/signed");
+});
+
+it("keeps unchanged location rows, removes missing IDs and inserts new locations under the page version", async () => {
+  const scope = (await createWorkspace(f.db, owner, "Location reconciliation", "church")).tenantId;
+  const firstSave = await saveMinistryProfile(f.db, owner, scope, { version: 0, locations: [
+    location, { ...location, name: "Keep", primary: false }, { ...location, name: "Remove", primary: false },
+  ] });
+  const rows = async () => (await f.admin.query(
+    "select id, name, created_at, xmin::text as revision from ministry_locations where tenant_id = $1 order by name", [scope],
+  )).rows;
+  const [primary, retained, removed] = await rows();
+  const update = { version: firstSave.version, locations: [
+    { ...location, id: primary.id, primary: false },
+    { ...location, id: retained.id, name: "Keep", primary: false },
+    { ...location, name: "New primary" },
+  ] };
+  await saveMinistryProfile(f.db, owner, scope, update);
+  const [demoted, unchanged, added] = await rows();
+  expect(demoted).toMatchObject({ id: primary.id, created_at: primary.created_at });
+  expect(unchanged).toEqual(retained);
+  expect(added).toMatchObject({ name: "New primary", created_at: expect.any(Date) });
+  expect([primary.id, retained.id, removed.id]).not.toContain(added.id);
+
+  const origin = "https://app.example.invalid";
+  const response = await siteAddressScope.run(readSiteAddresses({ BETTER_AUTH_URL: origin }), () => PUT(
+    new Request(origin, { method: "PUT", headers: { origin }, body: JSON.stringify(update) }),
+    { params: Promise.resolve({ tenantId: scope }) },
+  ));
+  expect(response.status).toBe(409);
+  expect(await rows()).toEqual([demoted, unchanged, added]);
 });
