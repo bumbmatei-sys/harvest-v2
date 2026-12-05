@@ -117,7 +117,8 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
-  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; }
+  /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="filters"] { order: -2; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="count"] { order: -1; }
   [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"],
