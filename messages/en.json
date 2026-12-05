@@ -3706,7 +3706,12 @@
       "label": "Period",
       "7": "7 days",
       "30": "30 days",
-      "all": "All time"
+      "all": "All time",
+      "short": {
+        "7": "7D",
+        "30": "30D",
+        "all": "All"
+      }
     },
     "level": "Level {level}",
     "points": "{count, plural, one {# point} other {# points}}",
@@ -3732,7 +3737,8 @@
       "you": "You",
       "empty": "No points earned in this period yet",
       "viewProfileOf": "View profile of {name}",
-      "unnamed": "Member"
+      "unnamed": "Member",
+      "share": "{name}: {points} points"
     },
     "challenges": {
       "title": "Challenges",
@@ -3775,6 +3781,7 @@
       "goal": "Goal",
       "window": "When",
       "yourProgress": "Your progress",
+      "progressLabel": "Your progress: {done}",
       "join": "Join challenge",
       "joining": "Joining",
       "joinedOn": "Joined {date}",
@@ -3783,7 +3790,10 @@
       "endedUnfinished": "Ended before you finished",
       "upcomingNote": "Starts {date}",
       "countsFrom": "Counts from when you join",
-      "notFound": "Challenge not found"
+      "notFound": "Challenge not found",
+      "starts": "Starts",
+      "ends": "Ends",
+      "target": "Target"
     },
     "host": {
       "more": "More",
@@ -3834,6 +3844,25 @@
       "none": "None",
       "emptyMember": "No activity yet",
       "emptyCommunity": "No activity yet"
+    },
+    "stats": {
+      "points": "Points",
+      "level": "Level",
+      "toNext": "To next level",
+      "top": "Top level"
+    },
+    "earnTitle": "Points per action",
+    "earnPending": "—",
+    "levelsTitle": "Levels",
+    "levelFrom": "{count, plural, one {From # point} other {From # points}}",
+    "levelProgress": "{points} of {target}",
+    "levelState": "{level}, {state}",
+    "reached": "Reached",
+    "locked": "Locked",
+    "howItWorks": "How points work",
+    "visibility": {
+      "label": "Show me on the leaderboard",
+      "hostHidden": "Hidden by a host"
     }
   },
   "FreeShell": {
