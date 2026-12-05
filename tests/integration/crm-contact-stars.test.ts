@@ -115,7 +115,10 @@ describe("demo ministry seed", () => {
   it("never writes history in the future when seeded just after midnight UTC", async () => {
     const earlyOwner = "star-demo-early";
     await f.db.insert(users).values({ id: earlyOwner, name: earlyOwner, email: `${earlyOwner}@example.invalid` });
-    const early = new Date("2026-12-04T00:30:00.000Z"); // a past day, so the real-clock consent check passes; 09:00 and 10:00 are after this `now`
+    // Today 00:30 UTC, or the real time if that is still ahead. Consent times are checked against the real clock and events must
+    // end after it, so `now` has to stay on today's UTC day and never be more than five minutes ahead; 09:00 and 10:00 are after it.
+    const wall = Date.now();
+    const early = new Date(Math.min(wall, new Date(wall).setUTCHours(0, 30, 0, 0)));
     const summary = await seedDemoMinistry(f.db, earlyOwner, { admin: f.admin, slugSuffix: "early", now: early });
     expect(summary).toMatchObject({ people: demoPeople.length, backdated: true });
     const { rows } = await f.admin.query("select max(created_at) as latest from public.contacts where tenant_id = $1", [summary.tenantId]);
