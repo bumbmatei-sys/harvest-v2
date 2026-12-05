@@ -17056,7 +17056,7 @@
       "checkConstraints": {
         "community_live_notes_snapshot": {
           "name": "community_live_notes_snapshot",
-          "value": "(\"community_live_notes\".\"snapshot\" is null and \"community_live_notes\".\"published_at\" is null)\n    or (\"community_live_notes\".\"published_at\" is not null and \"community_live_notes\".\"snapshot\" is not null and jsonb_typeof(\"community_live_notes\".\"snapshot\") = 'object'\n      and octet_length(\"community_live_notes\".\"snapshot\"::text) <= 4194304)"
+          "value": "(\"community_live_notes\".\"snapshot\" is null and \"community_live_notes\".\"published_at\" is null)\n    or (\"community_live_notes\".\"published_at\" is not null and \"community_live_notes\".\"snapshot\" is not null and jsonb_typeof(\"community_live_notes\".\"snapshot\") = 'object')"
         }
       },
       "isRLSEnabled": false

@@ -7,8 +7,7 @@ CREATE TABLE "community_live_notes" (
 	"published_at" timestamp with time zone,
 	CONSTRAINT "community_live_notes_tenant_id_community_id_event_id_pk" PRIMARY KEY("tenant_id","community_id","event_id"),
 	CONSTRAINT "community_live_notes_snapshot" CHECK (("community_live_notes"."snapshot" is null and "community_live_notes"."published_at" is null)
-    or ("community_live_notes"."published_at" is not null and "community_live_notes"."snapshot" is not null and jsonb_typeof("community_live_notes"."snapshot") = 'object'
-      and octet_length("community_live_notes"."snapshot"::text) <= 4194304))
+    or ("community_live_notes"."published_at" is not null and "community_live_notes"."snapshot" is not null and jsonb_typeof("community_live_notes"."snapshot") = 'object'))
 );
 --> statement-breakpoint
 ALTER TABLE "community_live_notes" ADD CONSTRAINT "community_live_notes_doc_id_docs_id_fk" FOREIGN KEY ("doc_id") REFERENCES "public"."docs"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -122,7 +121,6 @@ BEGIN
       FROM pages p LEFT JOIN pages parent ON parent.id=p.parent_id
     ),'[]'::jsonb)) INTO copy FROM public.docs d WHERE d.tenant_id=scope_tenant AND d.id=selected;
     IF copy IS NULL THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
-    IF octet_length(copy::text)>4194304 THEN RAISE EXCEPTION 'live_notes_size' USING ERRCODE='22023'; END IF;
     UPDATE public.community_live_notes SET snapshot=copy,published_at=clock_timestamp()
       WHERE tenant_id=scope_tenant AND community_id=scope_community AND event_id=p_event RETURNING published_at INTO published;
   END IF;

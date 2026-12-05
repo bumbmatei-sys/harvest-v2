@@ -2586,8 +2586,7 @@ export const communityLiveNotes = pgTable("community_live_notes", {
     foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
   index("community_live_notes_doc").on(t.docId),
   check("community_live_notes_snapshot", sql`(${t.snapshot} is null and ${t.publishedAt} is null)
-    or (${t.publishedAt} is not null and ${t.snapshot} is not null and jsonb_typeof(${t.snapshot}) = 'object'
-      and octet_length(${t.snapshot}::text) <= 4194304)`),
+    or (${t.publishedAt} is not null and ${t.snapshot} is not null and jsonb_typeof(${t.snapshot}) = 'object')`),
 ]);
 
 export const communityLiveComments = pgTable("community_live_comments", {
