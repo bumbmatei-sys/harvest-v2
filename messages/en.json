@@ -11894,7 +11894,25 @@
     "loadFailed": "The entries could not be loaded.",
     "retry": "Try again",
     "loading": "Loading entries",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "charts": {
+      "overview": "Monthly overview",
+      "lastYear": "Last 12 months",
+      "selectedPeriod": "Selected period",
+      "periodIn": "{period} · {currency}",
+      "inCurrency": "In {currency}",
+      "currency": "Currency",
+      "month": "Month",
+      "monthsCaption": "Income and expenses by month in {currency}",
+      "byCategory": "Expenses by category",
+      "categoriesCaption": "Expenses by category in {currency}",
+      "category": "Category",
+      "other": "Other",
+      "noExpenses": "No expenses",
+      "thisMonth": "This month",
+      "thisMonthNote": "{amount} this month",
+      "outsidePeriod": "Not in period"
+    }
   },
   "CampaignEvents": {
     "title": "Events",

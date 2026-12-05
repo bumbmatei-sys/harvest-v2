@@ -1,6 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { dayDate, editable, groupByDay, ledgerQuery, signedCents } from "../../src/lib/ministry-ledger";
+import { categoryBars, dayDate, editable, groupByDay, leadCurrency, ledgerAggregates, ledgerQuery, monthlySeries, signedCents } from "../../src/lib/ministry-ledger";
 import { navEntries, phoneCreateKinds, resolveModeNavigation } from "../../src/lib/navigation";
+
+describe("ledger chart helpers", () => {
+  const total = (currency: string, incomeCents: string, expenseCents: string) => ({ currency, incomeCents, expenseCents, netCents: "0" });
+  it("opens the charts on the currency with the most money moved, never mixing currencies", () => {
+    expect(leadCurrency([])).toBeNull();
+    expect(leadCurrency([total("EUR", "9000", "0"), total("USD", "40000", "84550")])).toBe("USD");
+    expect(leadCurrency([total("EUR", "-5000", "100"), total("USD", "300", "0")])).toBe("EUR");
+  });
+  it("keeps one currency's months and converts cents to major units", () => {
+    const monthly = [{ currency: "EUR", month: "2026-02", incomeCents: "1050", expenseCents: "0" }, { currency: "USD", month: "2026-02", incomeCents: "1", expenseCents: "2" }];
+    expect(monthlySeries(monthly, "EUR")).toEqual([{ month: "2026-02", income: 10.5, expenses: 0 }]);
+  });
+  it("keeps the largest categories and groups the rest of the same currency as other", () => {
+    const rows = ["A", "B", "C", "D", "E", "F"].map((category, index) => ({ currency: "EUR", category, expenseCents: String(600 - index * 100) }));
+    expect(categoryBars([...rows, { currency: "USD", category: "Z", expenseCents: "99900" }], "EUR", 5)).toEqual([
+      { category: "A", expenses: 6 }, { category: "B", expenses: 5 }, { category: "C", expenses: 4 }, { category: "D", expenses: 3 }, { category: null, expenses: 3 },
+    ]);
+    expect(categoryBars(rows.slice(0, 5), "EUR", 5)).toHaveLength(5);
+  });
+  it("parses the chart figures strictly", () => {
+    const valid = { monthly: [{ currency: "EUR", month: "2026-02", incomeCents: "-100", expenseCents: "0" }], categories: [], currentMonth: "2026-12" };
+    expect(ledgerAggregates.parse(valid)).toEqual(valid);
+    expect(ledgerAggregates.safeParse({ ...valid, currentMonth: "2026-12-01" }).success).toBe(false);
+    expect(ledgerAggregates.safeParse({ ...valid, monthly: [{ ...valid.monthly[0], incomeCents: 1 }] }).success).toBe(false);
+  });
+});
 
 describe("ledger screen helpers", () => {
   it("signs expenses as money out and keeps gift and reversal signs", () => {
