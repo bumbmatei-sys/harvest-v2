@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { notificationAreaKeys, notificationAreaPreferences } from "../db/schema";
@@ -32,10 +32,13 @@ export function updateNotificationAreaPreferences(db: Database, userId: string, 
     for (const area of notificationAreaKeys) {
       const enabled = patch[area];
       if (enabled === undefined) continue;
-      await tx.insert(notificationAreaPreferences).values({ tenantId, userId, area, enabled })
+      const now = new Date();
+      await tx.insert(notificationAreaPreferences).values({ tenantId, userId, area, enabled,
+        updatedAt: enabled ? new Date(0) : now })
         .onConflictDoUpdate({
           target: [notificationAreaPreferences.tenantId, notificationAreaPreferences.userId, notificationAreaPreferences.area],
-          set: { enabled, updatedAt: new Date() },
+          set: { enabled, updatedAt: now },
+          setWhere: ne(notificationAreaPreferences.enabled, enabled),
         });
     }
     return read(tx, tenantId, userId);
