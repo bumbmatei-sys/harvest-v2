@@ -121,7 +121,8 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; }
   /* The search is a pill the height of the round More, + and filter buttons (founder, 5 Dec 2026), drawn the way PhoneRoundButton draws its circle:
      the field stays a 44px tap target (borderless and transparent), and the 38px pill (card fill, border, soft shadow, focus ring) is a ::before 3px inside it.
-     One rule for every phone search pill: the list header's lead place, and any search marked `data-phone-pill-search` outside that header (the community challenges list). */
+     One rule for every phone search pill: the list header's lead place, and any search marked `data-phone-pill-search` outside that header (the community
+     challenges list, the Settings pop-up's Members section). */
   :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]):has(:is([data-slot="input-group"], [data-slot="input"][type="search"])) { position: relative; isolation: isolate; }
   :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]):has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
     content: ""; position: absolute; inset: 3px 0; z-index: -1; pointer-events: none; border-radius: 9999px; border: 1px solid var(--border);

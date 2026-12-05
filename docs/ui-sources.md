@@ -998,6 +998,22 @@ Cards and the desktop challenge search box use `shadow-soft` (elevation rule, 5 
 
 Known gaps (no server data, not built): a member's own points per action, member badges or achievements, a challenge description, cover or participant list, level names, level-based course unlocks (PRD §6.6). The member opt-out, a gap at first, is built on 0198 (#446). The leaderboard lists the top 100 for a period (0197), so a member below that has no rank shown.
 
+### Ministry administration screens: Members and access per feature (5 Dec 2026)
+
+Settings > Members (`?settings=members`, owners and admins) on the existing access and invitation routes only (`src/server/access.ts`; no server change, no migration, nothing sent). Kit items from the founder's 5 Dec list; registry files read before building, identical lines by `scripts/ui-identical.sh`.
+
+| Piece | Kit item | Harvest file | Notes |
+| --- | --- | --- | --- |
+| Member list, search, role filter, count | tables5 (premium), layout only on the shared `DataTable` | `src/components/settings/members/members-panel.tsx` | 9 of 92 (9%). No TanStack; the role filter is the shared `ChipRow`; no bulk actions or Remove (no remove-member route); no last-active column (the route returns none). |
+| Access per area (13 areas x None, View, Manage) | list-block3 (premium, approved 27 Nov, reused) | `src/components/settings/members/grant-rows.tsx` | 6 of 37 (16%). Tasks indented under Office; collaborators only. |
+| Invite | dashboard-modal4 (premium, approved 4 Dec, reused) | `src/components/settings/members/invite-dialog.tsx` | 10 of 69 (14%). Email, role, grant rows; the toast says the invitation is not sent; Copy link renders only when the route returns a link (`inviteLink`). |
+| Edit a member | sheet6 (free, approved 1 Dec, reused) | `src/components/settings/members/member-sheet.tsx` | 6 of 74 (8%). Right sheet, full screen with `PhoneDetailHeader` on a phone; owners read-only. |
+| Open invitations | list-block18 (premium) | `src/components/settings/members/invitation-list.tsx` | 13 of 49 (26%). Revoke via alert-dialog1 (`ConfirmDialog`); no Resend while invitation email is off. |
+
+Shared changes, opt-in only: `ToggleGroup` gains `variant="filled"` (the chosen item in the primary fill, readable in light and dark; default and outline unchanged), and the #450 phone pill search rule in `globals.css` also applies to a `[data-phone-pill-search]` container, so a search outside a list page (the Settings pop-up) is the same 38px pill in a 44px target. The phone role chips use the compact chip density.
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
