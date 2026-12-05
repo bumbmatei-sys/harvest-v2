@@ -177,6 +177,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
   await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
   await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
+  await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
   await expect(phone.locator("[data-ledger-charts]")).toBeHidden();
   await audit(phone, "ledger-390", true);
   // The phone's currency choice sits in the More menu.

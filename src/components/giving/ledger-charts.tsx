@@ -73,11 +73,11 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
 
 /** Phones: Income and Expenses side by side, each with its monthly trend line and this month's figure. */
 export function LedgerPhoneStats({ aggregates, total }: Pick<ChartsProps, "aggregates" | "total">) {
-  const t = useTranslations("Ledger"), locale = useLocale(), format = useFormatter();
-  // Whole amounts in the large figure, as the phone Home cards; the note keeps the cents.
+  const t = useTranslations("Ledger"), format = useFormatter();
+  // Whole amounts, as the phone Home cards, in the figure and its this-month note.
   const money = (major: number) => format.number(major, { style: "currency", currency: total.currency, maximumFractionDigits: 0 });
   const month = thisMonth(aggregates, total.currency), months = monthlySeries(aggregates.monthly, total.currency);
-  const note = (cents: string | undefined) => cents === undefined ? t("charts.outsidePeriod") : t("charts.thisMonthNote", { amount: formatCents(cents, total.currency, locale) });
+  const note = (cents: string | undefined) => cents === undefined ? t("charts.outsidePeriod") : t("charts.thisMonthNote", { amount: money(Number(BigInt(cents)) / 100) });
   const stat = (key: "income" | "expenses", cents: string, color: string, monthCents: string | undefined) => ({
     key, label: t(`totals.${key}`), color, delta: null, note: note(monthCents),
     reading: { value: Number(BigInt(cents)) / 100, availability: "available" as const },
