@@ -59,12 +59,12 @@ async function invite(address: string, role = "member") {
 function acceptLink(actor: string, acceptUrl: string) {
   const url = new URL(acceptUrl);
   expect(url.origin).toBe(origin);
-  expect(url.pathname).toBe("/api/workspace-invitations/accept");
+  // The link opens the acceptance page; the token is only in the fragment, which the page posts to the route.
+  expect(url.pathname).toBe("/invitations/accept");
   expect(url.search).toBe("");
   const token = new URLSearchParams(url.hash.slice(1)).get("token");
   expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  url.hash = "";
-  return { token: token!, response: () => accept(request(url, actor, { token })) };
+  return { token: token!, response: () => accept(request("/api/workspace-invitations/accept", actor, { token })) };
 }
 
 it("returns a dedicated acceptance link once and persists only its digest", async () => {

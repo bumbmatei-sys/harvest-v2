@@ -22,7 +22,8 @@ function fail(outcome: string): never {
   if (outcome === "forbidden") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
   if (outcome === "not_found") throw new AccessError(404, message("Errors.workspaceUnavailable"));
   if (outcome === "conflict") throw new AccessError(409, message("Errors.workspaceMustKeepOwner"));
-  if (outcome === "expired" || outcome === "closed") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"));
+  // The acceptance page tells an expired invitation from a closed one; neither reveals anything else about it.
+  if (outcome === "expired" || outcome === "closed") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: outcome });
   throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
 }
 async function call(tx: Transaction, query: ReturnType<typeof sql>): Promise<Outcome> {

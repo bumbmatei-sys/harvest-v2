@@ -11,7 +11,7 @@ import { AccessError } from "../../src/server/permissions";
 // Per-feature access (founder decision, 25 Nov). Runs under a restricted (non-superuser) migration owner, so the definer policies are exercised for real.
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
 const ids = ["fa-owner", "fa-admin", "fa-member", "fa-viewer", "fa-collab", "fa-guest", "fa-new", "fa-other"];
-const rejects = async (p: Promise<unknown>, status?: number) => { const e = await p.then(() => null, (x) => x); expect(e).not.toBeNull(); if (status) expect((e as AccessError).status).toBe(status); };
+const rejects = async (p: Promise<unknown>, status?: number, reason?: string) => { const e = await p.then(() => null, (x) => x); expect(e).not.toBeNull(); if (status) expect((e as AccessError).status).toBe(status); if (reason) expect((e as AccessError).details?.reason).toBe(reason); };
 const probe = (user: string, query: ReturnType<typeof sql>) => withTenant(f.db, user, tenant, "workspace:read", async (tx) => (await tx.execute(query)).rows as Record<string, unknown>[]);
 
 const linkToken = (link: string) => new URLSearchParams(new URL(link).hash.slice(1)).get("token");
@@ -106,17 +106,17 @@ it("expired, withdrawn and lapsed invitations cannot be accepted; the owner alon
   const a = await inviteMember(f.db, "fa-owner", tenant, { email: "fa-viewer@example.invalid", role: "admin" });
   const tokenA = linkToken(a.acceptUrl);
   await revokeInvitation(f.db, "fa-owner", tenant, a.id);
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenA), 409);
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenA), 409, "closed");
   const b = await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.invalid", role: "member" });
   const tokenB = linkToken(b.acceptUrl);
   await f.admin.query("update workspace_invitations set expires_at = created_at + interval '14 days'"); // keep the check; age it via created_at below
   await f.admin.query("alter table workspace_invitations disable trigger all");
   await f.admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where status='pending'");
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenB), 409);
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenB), 409, "expired");
   const c = await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.invalid", role: "viewer" });
   const tokenC = linkToken(c.acceptUrl);
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-admin", role: "member" }); // the inviter loses the right to grant
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenC), 409);
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenC), 409, "closed");
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-admin", role: "admin" });
 });
 it("an admin created with 'manages admins' acts like an owner for admins, never for the owner", async () => {
