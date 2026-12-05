@@ -4,7 +4,7 @@ These decisions are direction only. They activate nothing, approve no deployment
 
 ## Scope exceptions confirmed after the scope audit of the last 40 merged PRs
 
-- **Tasks in depth is in scope.** Projects, statuses, subtasks, repeat, board and calendar views (spec `docs/superpowers/specs/2026-12-04-tasks-in-depth-design.md`, server #425) are approved as an exception under `docs/prd/professional-v1-launch-scope.md` lines 41-42. Whether `campaign_tasks` and the CRM tasks are unified stays open.
+- **Tasks in depth is in scope.** Projects, statuses, subtasks, repeat, board and calendar views (spec `docs/superpowers/specs/2026-12-04-tasks-in-depth-design.md`, server #425) are approved by the founder as a scope exception under the "Scope freeze / exceptions" section of `docs/prd/professional-v1-launch-scope.md`. It extends the CRM system's follow-up tasks; it is not a seventh system. Whether `campaign_tasks` and the CRM tasks are unified stays open.
 - **The creator page is the launch creator workspace.** `/creators/{tenantId}` (#440) counts as the individual-creator workspace that the 11 Nov Communities decision makes a launch requirement. Storefront features beyond its listings grid still need their own decision.
 - **Bible is in scope, using open Bible translations only.** These are public-domain or openly licensed translations whose licence allows use in the app. No translation is added before its licence is checked and recorded. The free app's Bible tab may stay.
 - **Events in the free app is in scope.** The Events tab may stay.
