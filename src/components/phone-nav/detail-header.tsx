@@ -10,7 +10,7 @@ import { PhoneRoundButton } from "./create-button";
 export function PhoneDetailHeader({ title, backLabel, onBack, action, testId }: { title: string; backLabel: string; onBack: () => void; action?: React.ReactNode; testId?: string }) {
   return <div className="grid shrink-0 grid-cols-[minmax(2.75rem,auto)_minmax(0,1fr)_minmax(2.75rem,auto)] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2" data-testid={testId ?? "phone-detail-header"}>
     <PhoneRoundButton label={backLabel} onClick={onBack} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-    <p className="min-w-0 truncate text-center text-[15px] font-medium">{title}</p>
+    {title ? <p className="min-w-0 truncate text-center text-[15px] font-medium">{title}</p> : <span aria-hidden="true" />}
     <div className="flex justify-end">{action}</div>
   </div>;
 }

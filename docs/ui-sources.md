@@ -961,6 +961,20 @@ Desktop and phone together. **One kit item**, approved by the founder on **4 Dec
 
 Not approved and not built: a dedicated kit leaderboard or challenge-card block. If the founder wants one, the request goes through the kit approval gate first.
 
+### Ministry administration screens: Income and expenses (founder approval, 5 Dec 2026)
+
+The founder approved the ministry administration kit list on **5 Dec 2026** (`kitApprovals`, "Ministry administration screens"): new items `tables16`, `list-block7`, `tables23`, `form-layout18`, `dashboard-modal17`, `tables7` (free), `tables5` (free) and `list-block18`, plus reuse of items already approved. Founder answers: a pending invitation shows Copy link (delivery stays off); profile and locations are one page; the ledger lives under Giving as "Income and expenses"; the volunteer rota is a list by day on phones and a week view on desktop. `tables16`, `tables5` and `tables11` need TanStack Table, so only their layout is used on `DataTable`. Registry entries retrieved 2026-12-05 with the token from the environment (never printed or stored). Identical lines by `scripts/ui-identical.sh` against the item's `index.tsx`.
+
+PR 1 of 4, the ledger at `/workspaces/[tenantId]/giving/ledger` (server `src/server/ministry-ledger.ts`, merged in #436; no server change, no migration):
+
+| Kit item | Harvest file | Identical lines | Kit lines | What was kept and why the rest differs |
+| --- | --- | --- | --- | --- |
+| `tables16` (layout only) | `src/components/giving/ledger-screen.tsx` | 13 of 189 (6%) | 802 | Columns of the transaction table (entry with a muted reference line, outline type badge, muted tabular date, signed amount on the right) and the row action menu, on `DataTable` (All, Income, Expenses tabs; phone rows below lg; Load more over the server's 50-row pages). No TanStack Table, row selection, bulk delete, card column or client sorting. |
+| `tables16` | `src/components/giving/ledger-filters.tsx` | 8 of 97 (8%) | 802 | The range `Calendar` for the period, inside the shared round filter button (bottom sheet on phones, popover from 1024px, as the Discover `FilterPopover`, sheet6) with category and campaign selects; set filters become removable chips. |
+| `list-block7` | `src/components/giving/ledger-phone-rows.tsx` | 29 of 67 (43%) | 173 | Day headings and divided `Item` rows (icon tile, title, muted line, signed amount right, success colour for money in). The toggle group becomes the `PhoneListHead` pill row; the card frame is dropped so rows sit on the page like the prototype's donation rows; each row is a button with a chevron that opens the entry full screen. |
+
+Reused, already approved: `form-layout8` (`ExpenseDialog` added to `src/components/fundraising/giving-dialogs.tsx`, full screen on phones via `phoneFormDialog`, dashboard-modal19), `kpi-card1` (`HomeKpiStrip`, one strip per currency; a new `compact` variant for the phone totals), `list-block4` (`ReviewSummary` in the entry detail), `alert-dialog1` (`ConfirmDialog` for Void), `empty-state15` (`EmptyState`), `tables14` (`DataTable`), `product-list5` (`ChipRow`), `button-group15` (`PhoneRoundButton`), `sheet6` (filter sheet). Harvest-owned: `src/components/giving/ledger-entry-sheet.tsx` (right `Sheet`, `PhoneDetailHeader` full screen on phones). Navigation: registry entry `ledger` (Giving, `giving:record`, off with fundraising) and the phone + menu kind `expense` (`?create=expense`). Elevation: `shadow-soft` is not on main yet (#440 open), so the cards keep the existing card style.
+
 ### Public catalog screens: founder kit approval (5 Dec 2026)
 
 Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).
