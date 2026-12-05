@@ -111,10 +111,15 @@ BEGIN
       WHERE tenant_id=scope_tenant AND community_id=scope_community AND event_id=p_event;
     published := NULL;
   ELSE
+    WITH pages AS (
+      SELECT p.*,row_number() OVER (ORDER BY p.parent_id NULLS FIRST,p.position,p.id) AS snapshot_id
+      FROM public.doc_pages p WHERE p.tenant_id=scope_tenant AND p.doc_id=selected AND p.archived_at IS NULL
+    )
     SELECT jsonb_build_object('title',d.title,'pages',coalesce((
-      SELECT jsonb_agg(jsonb_build_object('title',p.title,'subtitle',p.subtitle,'content',p.content,'schemaVersion',p.schema_version)
-        ORDER BY p.parent_id NULLS FIRST,p.position,p.id)
-      FROM public.doc_pages p WHERE p.tenant_id=d.tenant_id AND p.doc_id=d.id AND p.archived_at IS NULL
+      SELECT jsonb_agg(jsonb_build_object('id',p.snapshot_id,'parentId',parent.snapshot_id,
+        'position',p.position,'title',p.title,'subtitle',p.subtitle,'content',p.content,
+        'style',p.style,'schemaVersion',p.schema_version) ORDER BY p.snapshot_id)
+      FROM pages p LEFT JOIN pages parent ON parent.id=p.parent_id
     ),'[]'::jsonb)) INTO copy FROM public.docs d WHERE d.tenant_id=scope_tenant AND d.id=selected;
     IF copy IS NULL THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
     IF octet_length(copy::text)>4194304 THEN RAISE EXCEPTION 'live_notes_size' USING ERRCODE='22023'; END IF;
