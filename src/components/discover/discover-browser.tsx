@@ -75,7 +75,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
               className="h-11 rounded-full bg-card ps-11 text-base md:text-sm" />
           </div>
         </form>
-        <FilterPopover filters={filters} onChange={go} />
+        <FilterPopover filters={filters} onChange={go} active={filters.free !== undefined || !!filters.category || !!filters.language || filters.sort !== "relevance"} />
         {signedIn
           ? <PhoneRoundButton label={savedLabel} aria-pressed={!!filters.saved} data-discover-saved="" onClick={() => go({ ...filters, saved: filters.saved ? undefined : true })}>
             {filters.saved ? <BookmarkCheck aria-hidden="true" className="size-[18px]" /> : <Bookmark aria-hidden="true" className="size-[18px]" />}
@@ -89,7 +89,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
         <Button type="button" variant="link" className="h-11 min-w-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
       </div>}
       {catalog
-        ? <PillRow id={`catalog-${base}`} label={t("catalog.pillsLabel")} items={[
+        ? <PillRow id={`catalog-${base}`} label={t("catalog.pillsLabel")} className="w-fit max-w-full max-lg:hidden" items={[
           { id: "all", href: hrefFor({ ...filters, free: undefined }), label: t("types.all"), icon: LayoutGrid, active: filters.free === undefined },
           { id: "free", href: hrefFor({ ...filters, free: true }), label: t("free"), icon: Gift, active: filters.free === true },
           { id: "paid", href: hrefFor({ ...filters, free: false }), label: t("paid"), icon: Tag, active: filters.free === false }]} />
@@ -143,7 +143,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
         : <>
           {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}
           <div className="space-y-6 lg:hidden" data-discover-phone="">
-            {catalog && <p role="status" className="-mb-2 text-xs text-muted-foreground" data-catalog-count="">{t("resultCount", { count: total })}</p>}
+            {catalog && <p role="status" className="text-xs text-muted-foreground" data-catalog-count="">{t("resultCount", { count: total })}</p>}
             {shownPeople.length > 0 && <section aria-labelledby="discover-people" className="space-y-3">
               <h2 id="discover-people" className="text-sm font-normal text-muted-foreground">{filters.type === "community" ? t("types.community") : t("phone.people")}</h2>
               <CommunityRows items={shownPeople} control={control} />
@@ -169,7 +169,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
                 : <ul className="grid grid-cols-3 gap-6 md:gap-y-8 xl:grid-cols-4">
                 {items.map((item) => <li key={saveKey(item)} className="relative min-w-0">
                   <ListingCard item={card(item)} onQuickLook={() => setLook(item)} onReport={() => setReport(item)} />
-                  <div className="absolute top-2 right-12 z-10 rounded-full bg-background/90 shadow-sm backdrop-blur-sm lg:top-1.5 lg:right-11 [&_button,&_a]:size-9">
+                  <div className="absolute top-2 right-[3.75rem] z-10 rounded-full bg-background/90 shadow-sm backdrop-blur-sm lg:top-3 lg:right-14 max-lg:[&_button,&_a]:size-11 lg:[&_button,&_a]:size-8">
                     <SaveToggle item={item} control={control} />
                   </div>
                 </li>)}

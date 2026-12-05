@@ -131,9 +131,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setShelfBusy(null);
     if (!result.ok) { setError(result.error); return; }
     setShelves((current) => (on ? [...current, community.id] : current.filter((id) => id !== community.id)));
-    // Linking changes the item's version on the server; take the new one so the next save is not a conflict.
-    const fresh = await request<CatalogItem>(`${endpoint}/${item.id}`, { method: "GET" });
-    if (fresh.ok) setItem((current) => (current ? { ...current, version: fresh.data.version } : current));
+    // Linking does not change the item's version, so the editor keeps its own; a change by another admin still conflicts on the next save.
   }
 
   // Access figures: where it shows, and (members only) the memberships that can open it. A withheld small count is text, never a number.

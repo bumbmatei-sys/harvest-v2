@@ -4217,7 +4217,6 @@
     "oneTime": "This is a one-time message about your own request."
   },
   "Creator": {
-    "barTitle": "Profile",
     "back": "Back",
     "more": "More",
     "share": "Share",
@@ -4227,7 +4226,6 @@
     "aboutLabel": "About this creator",
     "listingsLabel": "Communities, courses and products",
     "tabsLabel": "Type",
-    "tabCount": "{count, plural, one {# item} other {# items}}",
     "tabs": {
       "all": "All",
       "community": "Communities",

@@ -16,7 +16,6 @@ import { DiscoverBrowser, type DiscoverPage as Page, type DiscoverShelves } from
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { discoverTypes } from "@/lib/discover-taxonomy";
-import { Badge } from "@/components/ui/badge";
 import { LegacyDiscover, type Props } from "./legacy";
 
 // Unified Discover (communities, courses, products). Results come from the sanitized, approved listings only (the database function re-checks every rule); nothing is cached.
@@ -59,7 +58,7 @@ export default async function DiscoverPage(props: Props) {
       free: free && freeShelfUseful(freeTotal, total) ? fillShelf(free.items) : [],
     };
   }
-  const brand = (await getTranslations("Invitations"))("personalBrand"), connect = await getTranslations("Connect");
+  const brand = (await getTranslations("Invitations"))("personalBrand");
   // Phone (Harvest Mobile free app, M2, founder 4 Dec 2026): the free app's top bar (profile, the Discover pill, app search) and its dock (the type
   // pills above the bottom tabs); no big title (the h1 stays for screen readers), the search row first. Desktop keeps the brand header.
   const discoverHref = (type?: typeof discoverTypes[number]) => `/discover?${filtersToParams({ ...filters, type })}`.replace(/\?$/, "");
@@ -67,7 +66,6 @@ export default async function DiscoverPage(props: Props) {
     discover: { hrefs: { all: discoverHref(), community: discoverHref("community"), course: discoverHref("course"), product: discoverHref("product") }, active: filters.type ?? "all" } };
   const header = <>
     <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <Badge variant="outline" lang="en" className="hidden lg:inline-flex">{connect("language")}</Badge>
     <FreePhoneHeader {...phone} />
   </>;
   return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"

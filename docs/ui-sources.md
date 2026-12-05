@@ -938,19 +938,18 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 
 Founder decision of 5 Dec 2026 ("Approve as recommended"), given on the kit approval list for `/products`, `/courses`, creator pages and the community-members access screen (list: `catalog-kit-list.md`, drafted 5 Dec 2026).
 
-- **Approved new items (8):** `product-list3`, `profile-block1`, `profile-block4`, `tabs10`, `dashboard-modal2`, `dashboard-modal3`, `dashboard-modal4`, `stat-card7`. Their free or premium tier and measured provenance are recorded here when each is first used.
+- **Approved new items (8; `tabs10` was approved but is not used: the creator page uses the shared PillRow):** `product-list3`, `profile-block1`, `profile-block4`, `dashboard-modal2`, `dashboard-modal3`, `dashboard-modal4`, `stat-card7`. Their free or premium tier and measured provenance are recorded here when each is first used.
 - **Not approved, do not use:** `product-list6`, `product-cards4`, `customer-reviews2`.
 - **Already approved items stay approved and are reused:** `product-list7`, `product-list1`, `product-list5`, `product-cards8`, `product-card1`, `product-quickview2`, `profile-block2`, `empty-state15`, `list-block29` and the academy `courses-list` card (25 Nov 2026).
 - **Decisions:** creator pages at `/creators/{tenantId}` now with no migration (a ministry handle later, as a separate PR); Discover cards for courses and products get cover images, with no rating or lesson count yet; `/products` and `/courses` are separate pages with their own pills.
 
-Measured provenance (registry JSON fetched 5 Dec 2026 and compared with `scripts/ui-identical.sh`; raw kit source stays outside the repository). Tier: blocks are premium and `tabs10` is a free component, as in `docs/plans/shadcnuikit-adoption.md` section 1; the registry JSON carries no tier field, so this is not confirmed per item.
+Measured provenance (registry JSON fetched 5 Dec 2026 and compared with `scripts/ui-identical.sh`; raw kit source stays outside the repository). Tier: blocks are premium (`tabs10` is not used), as in `docs/plans/shadcnuikit-adoption.md` section 1; the registry JSON carries no tier field, so this is not confirmed per item.
 
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
 | `product-list3` | premium | `src/components/discover/catalog-view-bar.tsx` | 14 of 38 (36%) | The Show by select and the list or grid group only; Discover's four sorts; desktop only. |
 | `profile-block1` | premium | `src/components/creator/creator-summary.tsx` | 12 of 55 (21%) | Centred card with the figure strip; figures are communities, courses, products; Share instead of Message and Follow. |
 | `profile-block4` | premium | `src/components/creator/creator-about.tsx` | 9 of 65 (13%) | About card: description, badges, places with a maps link; a collapsed row on a phone. |
-| `tabs10` | free | `src/components/creator/creator-tabs.tsx` | 3 of 26 (11%) | Badge-over-label tabs as links with counts; hidden below 1024px (pills on a phone). |
 | `dashboard-modal2` | premium (already adopted 27 Nov, second file) | `src/components/share-link-dialog.tsx` | 17 of 51 (33%) | Share dialog with copy button and tooltip; origin read at open; used by the creator page and the access screen. |
 | `dashboard-modal3` | premium | `src/components/catalog/community-picker.tsx` | 6 of 38 (15%) | Searchable list with check marks for the communities that get access; member figure from 5. |
 | `dashboard-modal4` | premium | `src/components/catalog/access-dialog.tsx` | 10 of 58 (17%) | "Who can open this" dialog (select, list, footer); no invite form; full screen on a phone. |

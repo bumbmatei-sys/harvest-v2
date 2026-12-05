@@ -16,7 +16,6 @@ import { PublicFrame } from "@/components/connect/public-frame";
 import { DiscoverBrowser, type DiscoverPage, type DiscoverShelves } from "@/components/discover/discover-browser";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
-import { Badge } from "@/components/ui/badge";
 
 type Kind = Extract<DiscoverType, "course" | "product">;
 const bases = { course: "/courses", product: "/products" } as const;
@@ -49,14 +48,13 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
     shelves = { picks: fillShelf(picks?.items ?? []), personal: picks?.personal ?? false, newest: fillShelf(changedThisWeek(newest?.items ?? [])),
       free: free && freeShelfUseful(free.facets[kind], total) ? fillShelf(free.items) : [] };
   }
-  const brand = (await getTranslations("Invitations"))("personalBrand"), connect = await getTranslations("Connect");
+  const brand = (await getTranslations("Invitations"))("personalBrand");
   // The free app's dock keeps its type pills; here they open the type's own pages (Courses and Products) and Discover for the rest.
   const pill = (type?: DiscoverType) => type === "course" ? "/courses" : type === "product" ? "/products" : `/discover${type ? `?type=${type}` : ""}`;
   const phone: FreePhoneProps = { tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
     discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind } };
   const header = <>
     <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <Badge variant="outline" lang="en" className="hidden lg:inline-flex">{connect("language")}</Badge>
     <FreePhoneHeader {...phone} />
   </>;
   return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"

@@ -17,13 +17,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
  * The round filter button of the Discover search row (prototype `filters()`): Price, Category, Language and Sort by, then a full-width Show results pill.
  * A bottom sheet on a phone, the same fields in a popover from 1024px. The choices apply together on Show results, so the page URL (the state) changes once.
  */
-export function FilterPopover({ filters, onChange }: { filters: DiscoverFilters; onChange: (next: DiscoverFilters) => void }) {
+export function FilterPopover({ filters, onChange, active = false }: { filters: DiscoverFilters; onChange: (next: DiscoverFilters) => void; /** A filter is on: the button shows a dot. */ active?: boolean }) {
   const t = useTranslations("DiscoverScreens"), desktop = useMediaQuery("(min-width: 1024px)");
   const [open, setOpen] = useState(false), [draft, setDraft] = useState(filters);
   const openChange = (next: boolean) => { if (next) setDraft(filters); setOpen(next); };
   const apply = () => { setOpen(false); onChange(draft); };
-  const trigger = <PhoneRoundButton label={t("phone.filterButton")} data-discover-filters="">
+  const trigger = <PhoneRoundButton label={t("phone.filterButton")} data-discover-filters="" data-active={active ? "" : undefined}>
     <SlidersHorizontal aria-hidden="true" className="size-[18px]" />
+    {active && <span aria-hidden="true" className="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-background" />}
   </PhoneRoundButton>;
   const fields = <FilterFields draft={draft} setDraft={setDraft} />;
   const done = <Button type="button" size="responsive" className="w-full rounded-full" onClick={apply}>{t("phone.showResults")}</Button>;

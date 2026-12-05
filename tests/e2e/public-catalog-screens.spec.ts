@@ -99,6 +99,10 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await expect(visitor.getByRole("heading", { name: "Welcome guide" })).toHaveCount(0);
   await expect(visitor.locator("[data-discover-desktop] img[data-listing-cover]")).toHaveCount(1);
   await expect(visitor.getByRole("navigation", { name: "Price" }).getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
+  // The save and More buttons on a card sit side by side with a gap, not on top of each other.
+  const card = visitor.locator("[data-discover-desktop] [data-slot=listing-card]").first();
+  const save = await card.locator("xpath=..").getByRole("link", { name: /Sign in to save/ }).boundingBox(), more = await card.getByRole("button", { name: /More options/ }).boundingBox();
+  expect(save && more && save.x + save.width <= more.x).toBe(true);
   await visitor.getByRole("button", { name: "List view" }).click();
   await expect(visitor.locator("[data-discover-desktop] [data-discover-row]")).toHaveCount(2);
   await visitor.getByRole("button", { name: "Grid view" }).click();
@@ -126,7 +130,18 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   const h1 = await visitor.getByRole("heading", { name: "Courses", level: 1 }).boundingBox();
   expect(h1 === null || (h1.width <= 1 && h1.height <= 1)).toBe(true);
   await expect(visitor.getByRole("search")).toBeVisible();
+  await expect(visitor.getByRole("navigation", { name: "Price" })).toBeHidden();
+  const count = await visitor.locator("[data-catalog-count]").boundingBox(), firstRow = await visitor.locator("[data-discover-phone] [data-discover-row]").first().boundingBox();
+  expect(count && firstRow && firstRow.y - (count.y + count.height) >= 8).toBe(true);
   await expect(visitor.locator("[data-catalog-count]")).toHaveText("2 results");
+  // Price lives in the filter sheet; the button shows a dot while a filter is on.
+  await visitor.getByRole("button", { name: "Filter discoveries" }).click();
+  await visitor.getByRole("dialog").getByLabel("Price").selectOption("0");
+  await visitor.getByRole("button", { name: /Show results/ }).click();
+  await expect(visitor).toHaveURL(/free=0/);
+  await expect(visitor.locator("[data-discover-filters][data-active]")).toBeVisible();
+  await visitor.goto("/courses");
+  await hydrated(visitor);
   await expect(visitor.locator("[data-discover-phone] [data-discover-row]")).toHaveCount(2);
   await expect(visitor.locator("[data-discover-phone] [data-discover-row] img")).toHaveCount(1);
   await visitor.setViewportSize({ width: 1280, height: 900 });
@@ -187,6 +202,16 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await expect(page.locator("[data-access-summary]")).toContainText("Community members");
   await expect(page.locator("[data-access-stats]")).toContainText("Memberships with access");
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).publicationVisibility).toBe("community");
+  // Another admin changes access while this editor is open: this editor's own change must conflict, never overwrite theirs.
+  await page.getByRole("button", { name: "Change" }).click();
+  const reopened = page.getByRole("dialog", { name: "Who can open this" });
+  const live = await (await page.request.get(`${api}/catalog/${withCover.id}`)).json();
+  await send("put", `${api}/catalog/${withCover.id}/publication`, { version: live.version, visibility: "community" });
+  await reopened.getByRole("combobox", { name: "Who can open it" }).click();
+  await page.getByRole("option", { name: /Link only/ }).click();
+  await reopened.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "changed since you opened it" })).toBeVisible();
+  expect((await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).publicationVisibility).toBe("community");
   // A signed-out visitor cannot open members-only content; an unknown signed-in person cannot enrol.
   expect((await visitor.request.get(`/api/catalog/prayer-${suffix}/content`)).status()).toBe(401);
   const outsider = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();

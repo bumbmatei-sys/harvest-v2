@@ -2,11 +2,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { BookOpen, Ellipsis, ExternalLink, LayoutGrid, Mail, MessagesSquare, Package, Share2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Ellipsis, ExternalLink, LayoutGrid, Mail, MessagesSquare, Package, Share2 } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
 import { BioCover } from "@/components/link-in-bio/bio-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PillRow } from "@/components/phone-nav/page-pills";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,13 +14,12 @@ import { creatorInitials, type CreatorProfileView, type CreatorTab } from "@/lib
 import { CreatorAbout } from "./creator-about";
 import { CreatorListings } from "./creator-listings";
 import { CreatorSummary } from "./creator-summary";
-import { CreatorTabs } from "./creator-tabs";
 
 const tabIcons = { all: LayoutGrid, community: MessagesSquare, course: BookOpen, product: Package } as const;
 
 /**
- * A ministry's or creator's public page: the phone's full-screen detail bar (back, "Profile", the round More menu with Share), a cover band and a compact header
- * with the name as the page's h1, the figure strip, the tabs (pills on a phone, kit tabs from 1024px), About and the listings. From 1024px the summary card and
+ * A ministry's or creator's public page: a full-bleed cover with floating round back and More buttons (Share inside More) and a compact header
+ * with the name as the page's h1, the figure strip, the type pills (the shared PillRow, counts as plain numbers), About and the listings. From 1024px the summary card and
  * About sit in a left column beside the tabs and listings. Shares the Discover cards and rows; nothing is rebuilt here.
  */
 export function CreatorPage({ tenant, link, view, tabs, active, items, next }: { tenant: string; /** The page's shareable address, built on the server. */ link: string; view: CreatorProfileView; tabs: CreatorTab[]; active: CreatorTab["id"]; items: DiscoverCard[]; next: string | null }) {
@@ -37,11 +35,17 @@ export function CreatorPage({ tenant, link, view, tabs, active, items, next }: {
     </DropdownMenuContent>
   </DropdownMenu>;
   return <div className="space-y-5 lg:space-y-8">
-    <div className="-mx-4 -mt-1 lg:hidden">
-      <PhoneDetailHeader title={t("barTitle")} backLabel={t("back")} onBack={() => (window.history.length > 1 ? router.back() : router.push("/discover"))} action={menu} />
-    </div>
     <div className="space-y-4 lg:hidden" data-creator-header="">
-      <div className="-mx-4"><BioCover cover={view.cover} /></div>
+      {/* Full-bleed cover from the very top of the screen; the back and More buttons float on it (round 44px, a soft backdrop). */}
+      <div className="relative -mx-4 -mt-[calc(0.25rem+env(safe-area-inset-top))] [&_[data-bio-cover]]:h-44">
+        <BioCover cover={view.cover} />
+        <div className="absolute inset-x-4 top-[calc(0.5rem+env(safe-area-inset-top))] flex items-center justify-between" data-testid="phone-detail-header">
+          <span className="rounded-full bg-background/50 backdrop-blur-md">
+            <PhoneRoundButton label={t("back")} onClick={() => (window.history.length > 1 ? router.back() : router.push("/discover"))} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+          </span>
+          <span className="rounded-full bg-background/50 backdrop-blur-md">{menu}</span>
+        </div>
+      </div>
       <header className="relative z-10 -mt-12 flex flex-col gap-3">
         <Avatar className="size-20 ring-4 ring-background"><AvatarImage src={view.logo ?? undefined} alt="" /><AvatarFallback className="text-xl font-semibold">{creatorInitials(view.name)}</AvatarFallback></Avatar>
         <div className="min-w-0 space-y-1">
@@ -57,10 +61,8 @@ export function CreatorPage({ tenant, link, view, tabs, active, items, next }: {
         <CreatorAbout view={view} />
       </aside>
       <section className="min-w-0 space-y-4" aria-label={t("listingsLabel")}>
-        {tabs.length > 2 && <PillRow id={`creator-${tenant}`} label={t("tabsLabel")} className="lg:hidden" items={tabs.map((tab) => ({ id: tab.id, href: tab.href, label: `${t(`tabs.${tab.id}`)} ${tab.count}`, icon: tabIcons[tab.id], active: tab.id === active }))} />}
-        <CreatorTabs tabs={tabs} active={active} label={t("tabsLabel")}>
-          <CreatorListings key={active} tenant={tenant} type={active === "all" ? null : active} initial={items} next={next} />
-        </CreatorTabs>
+        {tabs.length > 2 && <PillRow id={`creator-${tenant}`} label={t("tabsLabel")} className="w-fit max-w-full" items={tabs.map((tab) => ({ id: tab.id, href: tab.href, label: `${t(`tabs.${tab.id}`)} ${tab.count}`, icon: tabIcons[tab.id], active: tab.id === active }))} />}
+        <CreatorListings key={active} tenant={tenant} type={active === "all" ? null : active} initial={items} next={next} />
       </section>
     </div>
     <ShareLinkDialog open={sharing} onOpenChange={setSharing} link={link} title={t("shareTitle")} />

@@ -12,7 +12,6 @@ import { publicReadCharge } from "@/server/public-read-limit";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { CreatorPage } from "@/components/creator/creator-page";
 import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -37,10 +36,9 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function CreatorsPage({ params, searchParams }: Props) {
   const { tenantId } = await params, type = typeOf((await searchParams).type);
   const limited = (await publicReadCharge(await headers(), "discover")).limited, t = await getTranslations("DiscoverScreens");
-  const brand = (await getTranslations("Invitations"))("personalBrand"), connect = await getTranslations("Connect");
+  const brand = (await getTranslations("Invitations"))("personalBrand");
   const header = <>
     <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <Badge variant="outline" lang="en" className="hidden lg:inline-flex">{connect("language")}</Badge>
   </>;
   const frame = { personal: true, notice: false, header, headerClassName: "max-lg:hidden", mainClassName: "pt-1 pb-10 lg:py-16" } as const;
   if (limited) return <PublicFrame {...frame}><h1 className="sr-only">{t("failedTitle")}</h1><EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} /></PublicFrame>;
