@@ -10990,6 +10990,22 @@
     "placed": "You are the {role} of {department}.",
     "open": "Open the campaign draft"
   },
+  "MinistryInvitation": {
+    "metaTitle": "Ministry invitation",
+    "title": "Join this ministry?",
+    "body": "Accept to join the ministry's team.",
+    "accept": "Accept invitation",
+    "signedInAs": "Signed in as {email}",
+    "acceptedTitle": "Invitation accepted",
+    "acceptedBody": "You are now part of this ministry.",
+    "open": "Open ministry",
+    "notFoundTitle": "Invitation not found",
+    "notFoundBody": "This invitation is not for this account or was already used.",
+    "expiredTitle": "Invitation expired",
+    "expiredBody": "Ask the ministry for a new invitation.",
+    "closedTitle": "Invitation closed",
+    "closedBody": "This invitation is no longer open."
+  },
   "CampaignBoards": {
     "dashboard": {
       "tasksDone": "Tasks done",
