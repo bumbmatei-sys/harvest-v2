@@ -46,6 +46,7 @@ import { defineStatusTones, type StatusTone } from "@/lib/status-tone";
 const statuses = ["queued", "scheduled", "publishing", "published", "failed", "cancelled", "unknown"] as const;
 type Action = { kind: "reschedule"; items: PlannerItem[]; whole: boolean } | { kind: "cancel"; item: PlannerItem } | { kind: "move"; item: PlannerItem; iso: string } | { kind: "place"; draft: { id: string; version: number }; iso: string } | { kind: "scheduleDraft"; draft: DraftSummary };
 const dayMs = 86_400_000;
+const weekChipTitle = (isOverlapLead: boolean) => isOverlapLead ? "order-first w-full truncate" : "line-clamp-2 break-words max-sm:sr-only @max-[3.5rem]:sr-only";
 
 /** Queue (Drafts, Scheduled by day, Sent) and Calendar (week or month, with the drafts aside) over one set of actions: move, cancel, duplicate and per-destination retry. */
 export function Planner({ tenantId, view: requested }: { tenantId: string; view: "queue" | "calendar" | "publish" }) {
@@ -135,13 +136,13 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const copyById = useMemo(() => new Map(shownCopies.map((c) => [`blogcopy:${c.id}`, c])), [shownCopies]);
   const copyTone = defineStatusTones({ queued: "pending", scheduled_on_blog: "info", published: "success", draft_on_blog: "neutral", failed: "danger", changed_on_blog: "warning" });
   const copyLabel = (copy: ExternalPlannerDelivery) => joinParts([copyText("planner", { platform: platformLabels[copy.platform] }), copyText(`status.${copy.status}`), copy.title], ", ");
-  const copyChip = (copy: ExternalPlannerDelivery, wide: boolean) => <>
+  const copyChip = (copy: ExternalPlannerDelivery, isOverlapLead: boolean) => <>
     <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><PlatformLogo platform={copy.platform} className={cn("size-3.5 shrink-0", copy.status === "failed" && "text-destructive")} /><span className="truncate @max-[3.5rem]:sr-only max-sm:sr-only">{formatClock(copy.at, zone, locale)}</span></span>
-    {wide && <span className="line-clamp-2 break-words max-sm:sr-only @max-[3.5rem]:sr-only">{copy.title}</span>}
+    <span className={weekChipTitle(isOverlapLead)}>{copy.title}</span>
     <span className="sr-only">{copyLabel(copy)}</span></>;
-  const articleChip = (article: PlannerArticle, wide: boolean) => <>
+  const articleChip = (article: PlannerArticle, isOverlapLead: boolean) => <>
     <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate @max-[3.5rem]:sr-only max-sm:sr-only">{formatClock(article.at, zone, locale)}</span></span>
-    {wide && <span className="line-clamp-2 break-words max-sm:sr-only @max-[3.5rem]:sr-only">{article.title}</span>}
+    <span className={weekChipTitle(isOverlapLead)}>{article.title}</span>
     <span className="sr-only">{joinParts([t2("article"), blogStatus(article.status), article.title], ", ")}</span></>;
 
   // Open the week an hour before its first post (or at 7 AM), not at midnight; the shared grid scrolls once the posts are loaded.
@@ -160,11 +161,11 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     const item = byId.get(event.id); if (!item) return null;
     return <>{logo(item)}<span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(item.at, zone, locale)} </span>{event.title}</span>
       <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), formatClock(item.at, zone, locale)], ", ")}</span></>; };
-  const weekChip = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return copyChip(copy, true);
-    const article = articleById.get(event.id); if (article) return articleChip(article, true);
+  const weekChip = (event: CalendarEvent, isOverlapLead: boolean) => { const copy = copyById.get(event.id); if (copy) return copyChip(copy, isOverlapLead);
+    const article = articleById.get(event.id); if (article) return articleChip(article, isOverlapLead);
     const item = byId.get(event.id); if (!item) return null;
     return <><span className="flex items-center gap-1 text-[11px] text-muted-foreground">{logo(item)}<span className="truncate @max-[3.5rem]:sr-only">{formatClock(item.at, zone, locale)}</span>{item.status === "failed" && <span className="font-medium text-destructive max-sm:sr-only @max-[3.5rem]:sr-only">{status("failed")}</span>}</span>
-      <span className="line-clamp-2 break-words max-sm:sr-only @max-[3.5rem]:sr-only">{event.title}</span>
+      <span className={weekChipTitle(isOverlapLead)}>{event.title}</span>
       <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), event.title], ", ")}</span></>; };
 
   // Actions ---------------------------------------------------------------------------------------------

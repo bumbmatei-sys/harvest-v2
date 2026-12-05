@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useMemo, useRef, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
@@ -19,9 +19,38 @@ function writeSection(section: SettingsSectionId | null) {
 function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null> }) {
   const params = useSearchParams();
   const sections = useMemo(() => resolveSettingsSections(settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId), features: shell.features, settings: shell.settings })), [shell.role, shell.tenantId, shell.features, shell.settings]);
-  const section = openSection(params.get(settingsParam), sections);
+  const fromUrl = params.get(settingsParam);
+  // The open section shows at once; the URL follows one write at a time. Each write renders in a router transition and the router writes its own
+  // URL back when that render commits, so several writes in flight (quick arrow, Home and End presses) could leave the pop-up on a stale section
+  // or the address on a different one than the pop-up shows.
+  const [shown, setShown] = useState(fromUrl);
+  // `known` is the address value this host last wrote or followed; `writing` is its own write the router has not rendered yet.
+  // The effect runs after every render: another writer can change the address while the rendered search value stays the same.
+  const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null);
+  // No dependency list on purpose (see above). Each branch changes state only when the address or the shown section differs, so it settles.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const address = new URL(window.location.href).searchParams.get(settingsParam);
+    if (address !== known.current) {
+      // Another writer changed the address (the menu opener, a link, back): follow it and drop any write of ours it replaced.
+      known.current = address;
+      writing.current = null;
+      setShown(address);
+      return;
+    }
+    if (writing.current) {
+      if (writing.current.value !== fromUrl) return;
+      writing.current = null;
+    }
+    if (shown !== address) {
+      known.current = shown;
+      writing.current = { value: shown };
+      writeSection(shown as SettingsSectionId | null);
+    }
+  });
+  const section = openSection(shown, sections);
   return <SettingsDialog open={section !== null} section={section} sections={sections} shell={shell}
-    onSection={writeSection} onClose={() => writeSection(null)}
+    onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
 }
 /** Provides the opener and renders the pop-up. The search-params reader sits in its own Suspense boundary so static pages still build. */
