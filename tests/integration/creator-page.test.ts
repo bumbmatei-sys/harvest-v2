@@ -18,7 +18,7 @@ const deps = { enabled: true, now: () => new Date() };
 const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] };
 const lesson = { title: "Lesson", body, published: true };
 const missing = { status: 404 };
-const cardKeys = ["admission", "audience", "category", "free", "hostName", "id", "language", "name", "pricing", "slug", "summary", "type", "updatedAt"];
+const cardKeys = ["admission", "audience", "category", "coverUrl", "free", "hostName", "id", "language", "name", "pricing", "slug", "summary", "type", "updatedAt"];
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let tenant: string, outside: string, empty: string, profileOnly: string, fileId: string;
 let circle: string, course1: string, course2: string, product: string, pending: string, unlisted: string, members: string, draft: string, foreignCourse: string;

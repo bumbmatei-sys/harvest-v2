@@ -1,4 +1,4 @@
-import { Download, Library, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Download, Library, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -430,6 +430,21 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
     { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: null }, { id: "past", label: "phonePast", icon: History, href: null },
   ] }] },
+];
+/**
+ * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
+ * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
+ */
+export type FreeRailId = FreeTabId | "communities" | "profile";
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
+export const freeRail: readonly FreeRailItem[] = [
+  { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
+  { id: "discover", label: "discover", icon: Compass, href: "/discover" },
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/notes" },
+  { id: "bible", label: "phoneBible", icon: BookOpen, href: null },
+  { id: "events", label: "events", icon: CalendarCheck, href: null },
+  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
+  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
 ];
 export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);
 /** The shared screen of a tab that is not built yet. */

@@ -40,7 +40,7 @@ export function PillRow({ id, label, items, className }: { id: string; label: st
   // The prototype's dock pill (.hv-secondary in .hv-section-dock): 44px tall with a 1px control border (drawn inset so the row's overflow does not clip
   // the tap areas) and the dock shadow; 34px buttons (6px 10px, 12px medium, radius 24px, 15px icons at stroke 1.7) 3px apart, the open one on the
   // control selection fill with a 1px inset ring. Each button keeps a 44px tap area through an invisible ::after. Under 370px: 6px 8px.
-  return <nav aria-label={label} className={cn("h-11 min-w-0 rounded-[28px] bg-control shadow-[inset_0_0_0_1px_var(--control-border),0_3px_10px_color-mix(in_srgb,var(--shadow-color)_13%,transparent)]", className)}>
+  return <nav aria-label={label} className={cn("h-11 min-w-0 rounded-[28px] bg-control shadow-soft-ring", className)}>
     <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex h-11 items-center gap-[3px] overflow-x-auto px-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map(({ id: key, href, label: text, icon: Icon, active }, index) => <li key={key} className="shrink-0">
         <Link href={href} aria-current={active ? "page" : undefined} data-phone-page-button=""
