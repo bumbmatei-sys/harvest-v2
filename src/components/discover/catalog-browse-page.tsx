@@ -52,7 +52,7 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
   const pill = (type?: DiscoverType) => type === "course" ? "/courses" : type === "product" ? "/products" : `/discover${type ? `?type=${type}` : ""}`;
   const phone: FreePhoneProps = { tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
     discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind } };
-  return <DiscoverFrame signedIn={session !== null} tab="discover" brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">

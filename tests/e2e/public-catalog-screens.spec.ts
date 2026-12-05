@@ -202,6 +202,9 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     await hydrated(visitor);
     await expect(visitor.getByRole("navigation", { name: "Harvest" })).toHaveCount(0);
   }
+  await page.goto("/discover");
+  await hydrated(page);
+  await audit(page, "discover-member");
   await page.goto("/courses");
   await hydrated(page);
   await audit(page, "courses-member");
