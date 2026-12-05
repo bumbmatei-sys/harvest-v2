@@ -64,6 +64,11 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(nav.section?.items.filter((item) => item.active).map((item) => item.id)).toEqual(["companies"]);
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
   });
+  it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
+    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    expect(ministry?.href).toBe(`${root}/campaigns`);
+    expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
+  });
   it("shows the dock only on a section's own list page, never on detail, create or full-sidebar pages", () => {
     expect(phone("owner", `${root}/crm/people`).dock).toBe(true);
     expect(phone("owner", `${root}/campaigns`).dock).toBe(true);

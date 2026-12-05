@@ -3143,6 +3143,7 @@
     "name": "Name",
     "status": "Status",
     "visibility": "Visibility",
+    "points": "Points",
     "statuses": {
       "draft": "Draft",
       "published": "Published",
@@ -3683,7 +3684,8 @@
       "members": "Members",
       "messages": "Messages",
       "about": "About",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "points": "Points"
     },
     "comingSoon": "Coming soon",
     "soon": "{name}: coming soon",
@@ -3692,6 +3694,147 @@
     "myCommunities": "My communities",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
+  },
+  "CommunityPoints": {
+    "title": "Points",
+    "sections": "Points sections",
+    "tabs": {
+      "leaderboard": "Leaderboard",
+      "challenges": "Challenges"
+    },
+    "periods": {
+      "label": "Period",
+      "7": "7 days",
+      "30": "30 days",
+      "all": "All time"
+    },
+    "level": "Level {level}",
+    "points": "{count, plural, one {# point} other {# points}}",
+    "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
+    "topLevel": "Top level reached",
+    "yourLevel": "Your level",
+    "off": "Points are off",
+    "offMember": "Points are not turned on in this community",
+    "turnOn": "Turn on points",
+    "earn": {
+      "post": "Post",
+      "reply": "Reply",
+      "lesson": "Lesson",
+      "event": "Event",
+      "each": "{count} each"
+    },
+    "leaderboard": {
+      "label": "Leaderboard",
+      "rank": "Rank",
+      "member": "Member",
+      "level": "Level",
+      "points": "Points",
+      "you": "You",
+      "empty": "No points earned in this period yet",
+      "viewProfileOf": "View profile of {name}",
+      "unnamed": "Member"
+    },
+    "challenges": {
+      "title": "Challenges",
+      "search": "Search challenges",
+      "filters": "Filter challenges",
+      "filter": {
+        "all": "All",
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "joined": "Joined",
+        "ended": "Ended"
+      },
+      "count": "{count, plural, one {# challenge} other {# challenges}}",
+      "empty": "No challenges yet",
+      "emptyHost": "No challenges yet. Create the first one.",
+      "noMatch": "No challenges match",
+      "goal": {
+        "post": "{count, plural, one {Write # post} other {Write # posts}}",
+        "reply": "{count, plural, one {Write # reply} other {Write # replies}}",
+        "lesson": "{count, plural, one {Complete # lesson} other {Complete # lessons}}",
+        "event": "{count, plural, one {Attend # event} other {Attend # events}}"
+      },
+      "phase": {
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "ended": "Ended"
+      },
+      "standing": {
+        "joined": "Joined",
+        "completed": "Completed"
+      },
+      "progress": "{progress} of {target}",
+      "dates": "{start} to {end}",
+      "open": "Open {name}",
+      "summary": "{goal} · {dates}"
+    },
+    "detail": {
+      "title": "Challenge",
+      "back": "All challenges",
+      "goal": "Goal",
+      "window": "When",
+      "yourProgress": "Your progress",
+      "join": "Join challenge",
+      "joining": "Joining",
+      "joinedOn": "Joined {date}",
+      "completedOn": "Completed {date}",
+      "notJoined": "Join to start counting",
+      "endedUnfinished": "Ended before you finished",
+      "upcomingNote": "Starts {date}",
+      "countsFrom": "Counts from when you join",
+      "notFound": "Challenge not found"
+    },
+    "host": {
+      "more": "More",
+      "new": "New challenge",
+      "settings": "Points settings",
+      "challenge": {
+        "title": "New challenge",
+        "name": "Title",
+        "goal": "Goal",
+        "target": "How many",
+        "starts": "Starts",
+        "ends": "Ends",
+        "create": "Create",
+        "creating": "Creating"
+      },
+      "settingsForm": {
+        "title": "Points settings",
+        "enabled": "Points on",
+        "post": "Points per post",
+        "reply": "Points per reply",
+        "lesson": "Points per lesson",
+        "event": "Points per event",
+        "thresholds": "Points needed for each level",
+        "thresholdsPlaceholder": "25, 100, 250",
+        "invalidThresholds": "Enter whole numbers that increase, for example 25, 100, 250.",
+        "save": "Save",
+        "saving": "Saving"
+      }
+    },
+    "heatmap": {
+      "memberTitle": "Activity",
+      "communityTitle": "Community activity",
+      "summary": "{count, plural, one {# activity} other {# activities}} in {year}",
+      "year": "Year",
+      "calendar": "Activity calendar for {year}. Use the arrow keys to move between days.",
+      "hint": "Select a day to see its activity.",
+      "day": "{count, plural, =0 {No activity} one {# activity} other {# activities}} on {date}",
+      "less": "Less",
+      "more": "More",
+      "activeDays": "Active days",
+      "activeDaysValue": "{active} of {total}",
+      "busiestDay": "Busiest day",
+      "busiestDayValue": "{count} on {date}",
+      "longestStreak": "Longest streak",
+      "currentStreak": "Current streak",
+      "streakValue": "{count, plural, one {# day} other {# days}}",
+      "yearClosed": "Year closed",
+      "none": "None",
+      "emptyMember": "No activity yet",
+      "emptyCommunity": "No activity yet"
+    }
   },
   "FreeShell": {
     "home": "Harvest home",
@@ -3803,7 +3946,9 @@
     "accountDetails": "Name and language",
     "notifications": "Notification settings",
     "acceptMessages": "Accept messages from members",
-    "viewProfileOf": "View profile of {name}"
+    "viewProfileOf": "View profile of {name}",
+    "pointsLabel": "Points",
+    "levelLabel": "Level"
   },
   "CommunityChat": {
     "channels": "Channels",
@@ -11331,6 +11476,339 @@
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}"
   },
+  "Volunteers": {
+    "title": "Volunteers",
+    "tabsLabel": "Volunteer views",
+    "tabs": {
+      "rota": "Rota",
+      "teams": "Teams",
+      "requests": "Requests",
+      "availability": "Away"
+    },
+    "newShift": "New shift",
+    "newRole": "New team",
+    "moreActions": "More actions",
+    "back": "Back",
+    "loadFailed": "Could not load the rota.",
+    "retry": "Try again",
+    "week": {
+      "label": "Week",
+      "previous": "Previous week",
+      "next": "Next week",
+      "current": "This week",
+      "grid": "Shifts this week",
+      "scroll": "Week of shifts",
+      "zone": "Ministry time",
+      "moreText": "{count} more",
+      "moreLabel": "{count, plural, one {# more shift} other {# more shifts}} at this time",
+      "overlapTitle": "Shifts at this time",
+      "range": "{from} – {to}"
+    },
+    "viewLabel": "Rota view",
+    "views": {
+      "list": "List",
+      "week": "Week"
+    },
+    "search": "Search shifts",
+    "phoneCount": "{count, plural, =0 {No shifts} one {# shift} other {# shifts}}",
+    "listLabel": "Shifts",
+    "dayHeading": "{day}",
+    "columns": {
+      "shift": "Shift",
+      "time": "Time",
+      "role": "Team",
+      "people": "People",
+      "actions": "Actions"
+    },
+    "timeRange": "{start} to {end}",
+    "filled": "{filled} of {needed}",
+    "open": "Open sign-up",
+    "noRole": "No team",
+    "warnings": {
+      "unavailable": "Marked unavailable that day",
+      "double_booked": "Already serving at that time"
+    },
+    "emptyRota": "No shifts this week",
+    "noMatches": "No shifts match",
+    "clearSearch": "Clear search",
+    "volunteer": "Volunteer",
+    "you": "You",
+    "peopleLabel": "{count, plural, =0 {Nobody assigned} one {# person} other {# people}}",
+    "mine": {
+      "title": "My shifts",
+      "askedYou": "{name} asked you to take this shift"
+    },
+    "shift": {
+      "actions": "Actions for {name}",
+      "view": "View",
+      "edit": "Edit",
+      "assign": "Assign people",
+      "signup": "Sign up",
+      "decline": "Can't serve",
+      "swap": "Ask for a swap",
+      "withdraw": "Withdraw request",
+      "accept": "Accept swap",
+      "refuse": "Decline swap",
+      "pendingSwap": "Swap requested",
+      "pendingDecline": "Can't serve requested",
+      "assigned": "You're on this shift",
+      "remove": "Remove {name}",
+      "people": "People",
+      "nobody": "Nobody assigned yet",
+      "signedUp": "You're signed up",
+      "full": "Full",
+      "when": "When",
+      "team": "Team"
+    },
+    "form": {
+      "newTitle": "New shift",
+      "editTitle": "Edit shift",
+      "title": "Title",
+      "role": "Team",
+      "start": "Starts",
+      "end": "Ends",
+      "needed": "People needed",
+      "open": "Open sign-up",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noRoles": "Add a team first",
+      "issues": {
+        "title": "Enter a title",
+        "role": "Choose a team",
+        "start": "Enter a start",
+        "end": "Enter an end",
+        "order": "End after the start",
+        "needed": "Enter 1 to 500"
+      }
+    },
+    "assign": {
+      "title": "Assign people",
+      "search": "Find by name",
+      "members": "Members",
+      "crm": "Team volunteers",
+      "add": "Assign {name}",
+      "empty": "Nobody matches that.",
+      "done": "Done",
+      "on": "Assigned",
+      "button": "Assign"
+    },
+    "swapDialog": {
+      "title": "Ask for a swap",
+      "replacement": "Who takes your place",
+      "choose": "Choose a member",
+      "send": "Ask",
+      "cancel": "Cancel",
+      "none": "No other members to ask"
+    },
+    "teams": {
+      "listLabel": "Teams",
+      "empty": "No teams yet",
+      "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
+      "archived": "Archived",
+      "volunteers": "Volunteers",
+      "addPerson": "Add person",
+      "addMember": "Add a member",
+      "addContact": "Add from People",
+      "searchPeople": "Search people",
+      "noPeople": "No people found",
+      "stop": "Stop serving",
+      "edit": "Edit team",
+      "archive": "Archive team",
+      "restore": "Restore team",
+      "noVolunteers": "No volunteers in this team yet",
+      "actions": "Actions for {name}",
+      "since": "Since {date}",
+      "stopName": "Stop serving: {name}"
+    },
+    "roleForm": {
+      "newTitle": "New team",
+      "editTitle": "Edit team",
+      "name": "Name",
+      "department": "Department",
+      "noDepartment": "None",
+      "description": "Description",
+      "nameIssue": "Enter a name"
+    },
+    "requests": {
+      "listLabel": "Requests",
+      "empty": "No requests",
+      "emptyPending": "No pending requests",
+      "columns": {
+        "person": "Person",
+        "shift": "Shift",
+        "kind": "Request",
+        "replacement": "Replacement",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "swap": "Swap",
+        "decline": "Can't serve"
+      },
+      "states": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Withdrawn",
+        "declined": "Declined"
+      },
+      "awaiting": "Waiting for {name}",
+      "accepted": "{name} accepted",
+      "approve": "Approve",
+      "reject": "Reject",
+      "tabs": {
+        "pending": "Pending",
+        "all": "All"
+      },
+      "tabsLabel": "Request status",
+      "when": "{day}, {time}"
+    },
+    "availability": {
+      "label": "Availability",
+      "away": "Unavailable",
+      "awayCount": "{count} away",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "dayCell": "{day}, {count, plural, =0 {available} one {unavailable} other {# away}}",
+      "moreEvents": "+{count} more",
+      "mark": "Mark unavailable",
+      "unmark": "Mark available",
+      "selected": "{day}"
+    },
+    "errors": {
+      "full": "This shift is full.",
+      "awaiting_replacement": "The replacement has not accepted yet.",
+      "conflict": "This changed. Reload and try again."
+    },
+    "saved": "Saved",
+    "warned": "Saved with a warning: {warning}",
+    "morePeople": "+{count}",
+    "youTag": "(you)"
+  },
+  "MinistryPage": {
+    "title": "Ministry page",
+    "more": "More actions",
+    "discard": "Discard changes",
+    "saved": "Ministry page saved",
+    "conflict": "This page changed elsewhere. Reload to see the latest version.",
+    "urlPlaceholder": "https://",
+    "reload": "Reload",
+    "published": {
+      "label": "Published"
+    },
+    "preview": {
+      "open": "Preview",
+      "title": "Public preview",
+      "close": "Close preview",
+      "unnamed": "Your ministry"
+    },
+    "sections": {
+      "identity": "Identity",
+      "contact": "Contact",
+      "links": "Links",
+      "serviceTimes": "Service times",
+      "locations": "Locations"
+    },
+    "fields": {
+      "name": "Name",
+      "tradition": "Tradition",
+      "description": "Description",
+      "website": "Website",
+      "email": "Email",
+      "phone": "Phone",
+      "logo": "Logo",
+      "cover": "Cover"
+    },
+    "images": {
+      "add": {
+        "logo": "Add logo",
+        "cover": "Add cover"
+      },
+      "change": {
+        "logo": "Change logo",
+        "cover": "Change cover"
+      },
+      "remove": {
+        "logo": "Remove logo",
+        "cover": "Remove cover"
+      },
+      "pick": {
+        "logo": "Choose a logo",
+        "cover": "Choose a cover"
+      },
+      "logoAlt": "Ministry logo",
+      "coverAlt": "Ministry cover",
+      "options": {
+        "logo": "Logo options",
+        "cover": "Cover options"
+      },
+      "visibleTo": "Visible to"
+    },
+    "issues": {
+      "required": "Required",
+      "invalid": "Check this value",
+      "publicName": "Publishing needs a name set to Public",
+      "link": "Each link needs a label and an https address"
+    },
+    "visibility": {
+      "public": "Public",
+      "members": "Members",
+      "staff": "Staff",
+      "label": "{field}: visible to {value}"
+    },
+    "socialLinks": {
+      "label": "Label",
+      "labelFor": "Link {number} label",
+      "urlFor": "Link {number} address",
+      "remove": "Remove link {number}",
+      "add": "Add link",
+      "empty": "No links yet."
+    },
+    "serviceTimes": {
+      "item": "Service time {number}",
+      "placeholder": "Sunday 10:00",
+      "remove": "Remove service time {number}",
+      "add": "Add service time",
+      "empty": "No service times yet."
+    },
+    "locations": {
+      "add": "Add location",
+      "empty": "No locations yet.",
+      "primary": "Primary",
+      "serviceTimeCount": "{count, plural, =0 {No service times} one {# service time} other {# service times}}",
+      "actionsFor": "Actions for {name}",
+      "edit": "Edit",
+      "makePrimary": "Make primary",
+      "openInMaps": "Open in maps",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "done": "Done",
+      "removeTitle": "Remove this location?",
+      "removeDescription": "It leaves the page when you save.",
+      "addTitle": "Add location",
+      "editTitle": "Edit location",
+      "fields": {
+        "name": "Name",
+        "address1": "Address",
+        "address2": "Address line 2",
+        "city": "City",
+        "region": "Region",
+        "postalCode": "Postcode",
+        "country": "Country"
+      },
+      "serviceTimes": "Service times",
+      "serviceTime": "Service time {number}",
+      "serviceTimePlaceholder": "Sunday 10:00",
+      "removeServiceTime": "Remove service time {number}",
+      "addServiceTime": "Add service time",
+      "visibilityField": "Location",
+      "issues": {
+        "required": "Required",
+        "invalid": "Check this value"
+      }
+    }
+  },
   "Ledger": {
     "title": "Income and expenses",
     "moneyIn": "+{amount}",
@@ -11416,7 +11894,25 @@
     "loadFailed": "The entries could not be loaded.",
     "retry": "Try again",
     "loading": "Loading entries",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "charts": {
+      "overview": "Monthly overview",
+      "lastYear": "Last 12 months",
+      "selectedPeriod": "Selected period",
+      "periodIn": "{period} · {currency}",
+      "inCurrency": "In {currency}",
+      "currency": "Currency",
+      "month": "Month",
+      "monthsCaption": "Income and expenses by month in {currency}",
+      "byCategory": "Expenses by category",
+      "categoriesCaption": "Expenses by category in {currency}",
+      "category": "Category",
+      "other": "Other",
+      "noExpenses": "No expenses",
+      "thisMonth": "This month",
+      "thisMonthNote": "{amount} this month",
+      "outsidePeriod": "Not in period"
+    }
   },
   "CampaignEvents": {
     "title": "Events",

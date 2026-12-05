@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { forumContext } from "@/server/community-forum";
+import { readPointsSummary } from "@/server/community-points";
 import { unreadCount } from "@/server/community-notifications";
 import { moderationCount } from "@/server/community-moderation";
 import { pageSession } from "@/server/page-session";
@@ -36,5 +37,7 @@ export default async function MemberLayout({ children, params }: { children: Rea
   }
   const moderation = ctx.canModerate ? await moderationCount(getDb(), session.user.id, ctx.slug) : null;
   const unread = await unreadCount(getDb(), session.user.id, ctx.slug);
-  return <CommunityShell slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} moderation={moderation} notifications={{ unread, prefs: ctx.prefs }}>{children}</CommunityShell>;
+  // C19: members see the Points tab while the community has points on (the summary answers "not found" otherwise); hosts always see it.
+  const points = ["owner", "admin", "moderator"].includes(ctx.role) || await readPointsSummary(getDb(), session.user.id, ctx.tenantId, ctx.id).then(() => true, () => false);
+  return <CommunityShell slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation} notifications={{ unread, prefs: ctx.prefs }}>{children}</CommunityShell>;
 }

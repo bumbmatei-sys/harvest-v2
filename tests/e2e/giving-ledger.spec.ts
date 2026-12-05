@@ -9,8 +9,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Giving > Income and expenses (ministry administration screens, founder approval 5 Dec 2026): the ledger at 1280 and 390, light and dark, with axe,
-// sideways-scroll and 44px checks, the phone header order, add, edit and void of an expense, the per-currency totals, CSV export and the neutral
-// refusal for a plain member. Synthetic data only. Screenshots go to LEDGER_SHOTS (default under test-results); they are never committed.
+// sideways-scroll and 44px checks, the phone header order, add, edit and void of an expense, the totals and charts of one currency at a time
+// (chart26 overview, expenses by category, the phone stat-card12 pair), the empty state, CSV export and the neutral refusal for a plain member. Synthetic data only. Screenshots go to LEDGER_SHOTS (default under test-results); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 const dir = process.env.LEDGER_SHOTS ?? "test-results/ledger-shots";
@@ -67,13 +67,31 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await page.goto(url);
   await expect(page.getByRole("heading", { name: "Income and expenses", level: 1 })).toBeVisible();
   await hydrated(page);
-  await expect(page.locator("[data-ledger-currency]")).toHaveCount(2);
-  const usd = page.locator('[data-ledger-currency="USD"] [data-home-kpis]').first();
+  // The charts open on the currency with the most money moved (USD); figures are never added across currencies.
+  await expect(page.locator("[data-ledger-currency]")).toHaveCount(1);
+  await expect(page.locator("[data-ledger-currency]")).toHaveAttribute("data-ledger-currency", "USD");
+  const usd = page.locator("[data-ledger-figures]");
   await expect(usd).toContainText("$400.00");
   await expect(usd).toContainText("$845.50");
   await expect(usd).toContainText("-$445.50");
-  await expect(page.locator('[data-ledger-currency="EUR"] [data-home-kpis]').first()).toContainText("€90.00");
-  const table = page.getByRole("table", { name: "Income and expenses" });
+  await expect(page.getByTestId("report-chart-ledger-months").locator("svg .recharts-area")).toHaveCount(2);
+  await expect(page.getByTestId("report-chart-ledger-months").locator(".recharts-legend-wrapper")).toContainText("Expenses");
+  await expect(page.getByTestId("report-table-ledger-months")).toContainText("November 2026");
+  const bars = page.getByTestId("report-table-ledger-categories");
+  await expect(bars.getByRole("row")).toHaveCount(3);
+  await expect(bars.getByRole("row").filter({ hasText: "Rent" })).toContainText("$800");
+  await expect(page.getByTestId("report-chart-ledger-categories").locator(".recharts-bar-rectangle")).toHaveCount(2);
+  // The currency select shows the other currency's figures alone.
+  await page.locator("[data-ledger-chart-currency]").click();
+  await page.getByRole("option", { name: "EUR" }).click();
+  await expect(usd).toContainText("€90.00");
+  await expect(usd).not.toContainText("$");
+  await expect(page.locator("[data-ledger-no-expenses]")).toBeVisible();
+  await page.locator("[data-ledger-chart-currency]").click();
+  await page.getByRole("option", { name: "USD" }).click();
+  await expect(usd).toContainText("$845.50");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const table = page.getByRole("table", { name: "Income and expenses", exact: true });
   await expect(table.getByRole("row")).toHaveCount(6);
   await expect(table.getByRole("row").filter({ hasText: "Supplies" })).toContainText("Winter outreach");
   await expect(table.getByRole("row").filter({ hasText: "Rent" })).toContainText("-$800.00");
@@ -124,6 +142,11 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await page.getByRole("button", { name: "Show results" }).click();
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Remove filter Rent" })).toBeVisible();
+  // The charts follow the filters: only Rent in the categories, no income in the figures.
+  await expect(bars.getByRole("row")).toHaveCount(2);
+  await expect(bars).toContainText("Rent");
+  await expect(usd).toContainText("$800.00");
+  await expect(usd.locator("div").first()).toContainText("$0.00");
   const href = await page.locator("[data-ledger-export]").getAttribute("href");
   expect(href).toContain("type=expense");
   expect(href).toContain("category=Rent");
@@ -149,7 +172,18 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   });
   expect(order.count).toBeLessThanOrEqual(order.totals);
   expect(order.totalsBottom).toBeLessThanOrEqual(order.rows);
+  // Phone: Income and Expenses side by side with their trend lines; no big chart.
+  await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
+  await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
+  await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
+  await expect(phone.locator("[data-ledger-charts]")).toBeHidden();
   await audit(phone, "ledger-390", true);
+  // The phone's currency choice sits in the More menu.
+  await phone.getByRole("button", { name: "More actions" }).click();
+  await phone.getByRole("menuitemradio", { name: "EUR" }).click();
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90");
   await phone.getByRole("navigation", { name: "Entry type" }).getByRole("button", { name: "Expenses" }).click();
   await expect(phone.locator("[data-phone-count]")).toHaveText("3 entries");
   await phone.locator("[data-ledger-filters]").first().click();
@@ -178,6 +212,24 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await member.screenshot({ path: `${dir}/ledger-1280-member-light.png` });
   await member.context().close();
   expect(errors).toEqual([]);
+});
+
+test("ledger: no entries shows the shared empty state and no charts", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  await expect(page.getByRole("heading", { name: "Income and expenses", level: 1 })).toBeVisible();
+  await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
+  await expect(page.locator("[data-ledger-charts], [data-ledger-phone-stats], [data-ledger-totals]")).toHaveCount(0);
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
+    expect.soft(result.violations.map((v) => v.id), `empty ${mode} axe`).toEqual([]);
+  }
+  await scheme(page, "light");
+  await page.screenshot({ path: `${dir}/ledger-1280-empty-light.png`, fullPage: true });
 });
 
 async function phoneContext(browser: Browser, owner: Page) {

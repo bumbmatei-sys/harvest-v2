@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ListFilter, X } from "lucide-react";
+import { ArrowLeft, ListFilter, SlidersHorizontal, X } from "lucide-react";
 import { MAX_FILTERS, MAX_SOURCE_RULES, consentFilterFields, operandsByType, valuelessOperands, validateFilter, type FieldType, type Filter, type FilterField, type Operand, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useCrmRequest } from "./request";
 import { SourceRuleEditor, useSourceOptions } from "./source-rule-editor";
 
@@ -61,10 +63,15 @@ type FilterBuilderProps = {
 export function FilterBuilder(props: FilterBuilderProps) {
   const t = useTranslations("Crm");
   const [container, setContainer] = useState<HTMLDivElement | null>(null), [tooltipOpen, setTooltipOpen] = useState(false);
+  // The phone list (below lg, phone menu on): the round sliders button of Tasks and the ledger; elsewhere the square toolbar button.
+  const phone = !useMediaQuery("(min-width: 1024px)") && Boolean(container?.closest('[data-phone-shell="list"]'));
+  const active = props.filters.length + props.sources.length > 0;
   return <div ref={setContainer} className="inline-flex"><Popover open={props.open} onOpenChange={props.onOpenChange}>
-    <Tooltip open={!props.open && tooltipOpen} onOpenChange={setTooltipOpen}><TooltipTrigger asChild><PopoverTrigger asChild>
-      <Button variant="outline" size="icon-responsive" aria-label={t("filters")} data-active={props.filters.length + props.sources.length > 0} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><ListFilter aria-hidden="true" /></Button>
-    </PopoverTrigger></TooltipTrigger><TooltipContent container={container}>{t("filters")}</TooltipContent></Tooltip>
+    {phone
+      ? <PopoverTrigger asChild><PhoneRoundButton label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></PopoverTrigger>
+      : <Tooltip open={!props.open && tooltipOpen} onOpenChange={setTooltipOpen}><TooltipTrigger asChild><PopoverTrigger asChild>
+        <Button variant="outline" size="icon-responsive" aria-label={t("filters")} data-active={active} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><ListFilter aria-hidden="true" /></Button>
+      </PopoverTrigger></TooltipTrigger><TooltipContent container={container}>{t("filters")}</TooltipContent></Tooltip>}
     <PopoverContent aria-label={t("filters")} align="end" collisionPadding={16} className="flex max-h-[min(38rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden p-0">
       {props.open && <FilterSession {...props} />}
     </PopoverContent>

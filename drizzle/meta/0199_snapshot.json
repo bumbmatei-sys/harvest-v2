@@ -1,6 +1,6 @@
 {
   "id": "28645dd3-5586-4e5b-b64f-82f7ab959a94",
-  "prevId": "d8fa82b9-f81a-44a5-811d-2c48c0b8a8a7",
+  "prevId": "634e425e-f7e0-4436-85a3-ffb2707b84d1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17433,7 +17433,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -18649,6 +18649,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "hidden_by_host": {
+          "name": "hidden_by_host",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "hidden_by_self": {
+          "name": "hidden_by_self",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -18683,7 +18697,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "point_hidden_member_source": {
+          "name": "point_hidden_member_source",
+          "value": "\"community_points_hidden_members\".\"hidden_by_host\" OR \"community_points_hidden_members\".\"hidden_by_self\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.community_post_details": {

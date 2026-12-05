@@ -118,8 +118,14 @@ export const navEntries: readonly NavEntry[] = [
   { id: "documents", group: "office", mode: "operations", label: "documents", icon: FileText, path: "/docs", match: under("/docs"), permission: "docs:read", feature: "docs" },
   { id: "spreadsheets", group: "office", mode: "operations", status: "planned", label: "spreadsheets", icon: Sheet, path: "/sheets", match: under("/sheets") },
   // Operations > Ministry.
-  { id: "churchProfile", group: "workspace", mode: "operations", status: "planned", label: "ministryPage", icon: Landmark, path: "/church-profile", match: under("/church-profile") },
-  { id: "volunteers", group: "workspace", mode: "operations", status: "planned", label: "volunteers", icon: UserCheck, path: "/volunteers", match: under("/volunteers") },
+  { id: "churchProfile", group: "workspace", mode: "operations", label: "ministryPage", icon: Landmark, path: "/church-profile", match: under("/church-profile"),
+    // Owners and admins only, as the profile API: members:write is the owner/admin permission no collaborator grant reaches (not settings:write).
+    // phoneRank after every other entry: Campaigns stays the phone Ministry section's landing page (and keeps its Create button); desktop order is unchanged.
+    permission: "members:write", phoneRank: 2000 },
+  // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
+  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: under("/volunteers"), permission: "volunteers:read",
+    // phoneRank after Campaigns and Events: Campaigns stays the phone Ministry section's landing page (and keeps its Create button).
+    phoneRank: 1999 },
   { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
@@ -258,6 +264,13 @@ export function sectionLabel(pathname: string, audience?: Audience | null, entri
   if (!entry || (access && !visibleTo(entry, access.role, audience, access.features ?? []))) return null;
   return labelFor(entry, audience);
 }
+
+/**
+ * C19: the ministry-side Points pages of one community. They sit below the `communities` entry (its `has("/communities")` match keeps the sidebar item, the
+ * breadcrumb section and the phone section active), so they need no sidebar item of their own: a community id is not a static sidebar path. Every link to
+ * them is built here, so a route change is one edit and the navigation tests cover it.
+ */
+export const communityPointsHref = (tenantId: string, communityId: string) => `/workspaces/${tenantId}/communities/${communityId}/points`;
 
 /** Where a contextual sidebar's back arrow goes: the route and label key of the entry named by `exitTo`, or null when the entry has none. */
 export function contextExit(tenantId: string, entryId: string, entries: readonly NavEntry[] = navEntries): { href: string; label: NavLabelKey } | null {

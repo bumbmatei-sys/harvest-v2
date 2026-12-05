@@ -2,39 +2,39 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Scale, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { formatCents } from "@/lib/fundraising";
-import { dayDate, editable, ledgerQuery, signedCents, type LedgerEntry, type LedgerFilters, type LedgerPage, type LedgerType } from "@/lib/ministry-ledger";
+import { dayDate, editable, leadCurrency, ledgerQuery, signedCents, type LedgerEntry, type LedgerFilters, type LedgerPage, type LedgerType } from "@/lib/ministry-ledger";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { ExpenseDialog } from "@/components/fundraising/giving-dialogs";
-import { HomeKpiStrip } from "@/components/home/home-kpi-strip";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
+import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
 
 type Tab = "all" | LedgerType;
 const tabs: readonly Tab[] = ["all", "income", "expense"];
 
 /**
- * Giving > Income and expenses: every gift, gift correction and ministry expense in one list, with totals per currency (never added across
- * currencies). The type tab and the period, category and campaign filters run on the server (the totals follow them); the search narrows the loaded
- * rows. Gifts and corrections are read-only; expenses are added, edited and voided here. The header copies the CRM list header; on a phone
+ * Giving > Income and expenses: every gift, gift correction and ministry expense in one list, with the totals and charts of one currency at a
+ * time (never added across currencies; ledger-charts.tsx). The type tab and the period, category and campaign filters run on the server (the totals follow them); the search narrows the loaded
+ * rows (not the charts). Gifts and corrections are read-only; expenses are added, edited and voided here. The header copies the CRM list header; on a phone
  * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
  * rows by day.
  */
@@ -43,7 +43,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false);
   const seq = useRef(0);
@@ -120,18 +120,13 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     },
   }));
 
-  const totals = page.totals.length > 0 && <div className="grid gap-3" data-ledger-totals="">
-    {page.totals.map((total) => {
-      const metrics = [
-        { id: "income", label: t("totals.income"), value: formatCents(total.incomeCents, total.currency, locale), note: total.currency, icon: HandCoins },
-        { id: "expenses", label: t("totals.expenses"), value: formatCents(total.expenseCents, total.currency, locale), note: total.currency, icon: Wallet },
-        { id: "net", label: t("totals.net"), value: formatCents(total.netCents, total.currency, locale), note: total.currency, icon: Scale },
-      ];
-      return <div key={total.currency} data-ledger-currency={total.currency}>
-        <div className="max-lg:hidden"><HomeKpiStrip label={t("totals.label", { currency: total.currency })} metrics={metrics} /></div>
-        <div className="lg:hidden"><HomeKpiStrip compact label={t("totals.label", { currency: total.currency })} metrics={metrics} /></div>
-      </div>;
-    })}
+  // Charts show one currency at a time (never added across currencies): the chosen one while it is in the totals, else the largest.
+  const currencies = page.totals.map((total) => total.currency);
+  const chartCurrency = currency && currencies.includes(currency) ? currency : leadCurrency(page.totals);
+  const chartTotal = page.totals.find((total) => total.currency === chartCurrency);
+  const totals = chartTotal && <div data-ledger-totals="" data-ledger-currency={chartTotal.currency}>
+    <div className="phone-list:hidden"><LedgerCharts aggregates={page} total={chartTotal} currencies={currencies} ranged={Boolean(filters.from || filters.to)} onCurrency={setCurrency} /></div>
+    <div className="hidden phone-list:block"><LedgerPhoneStats aggregates={page} total={chartTotal} /></div>
   </div>;
 
   const empty = filtered
@@ -155,6 +150,11 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><a href={exportHref} download><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
+            {/* The charts' currency, as a compact menu control on phones (the desktop overview has its own select). */}
+            {currencies.length > 1 && chartCurrency && <><DropdownMenuSeparator /><DropdownMenuLabel className="text-xs text-muted-foreground">{t("charts.currency")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={chartCurrency} onValueChange={setCurrency}>
+                {currencies.map((code) => <DropdownMenuRadioItem key={code} value={code} className="min-h-11">{code}</DropdownMenuRadioItem>)}
+              </DropdownMenuRadioGroup></>}
           </DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("addExpense")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>

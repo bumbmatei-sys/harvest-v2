@@ -74,6 +74,30 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.locator("[data-phone-rows] li")).toHaveCount(4);
   await checkScreen(page, "people");
+  // The round filter button shows that a filter is set: the primary border and accent fill of the toolbar's filter button (senior review, 5 Dec 2026).
+  const filters = main.getByRole("button", { name: "Filters", exact: true });
+  const ring = () => filters.evaluate((button) => {
+    const probe = document.createElement("span");
+    probe.style.borderColor = "var(--primary)"; probe.style.backgroundColor = "var(--accent)";
+    document.body.append(probe);
+    const want = getComputedStyle(probe), got = getComputedStyle(button, "::before");
+    const result = { border: got.borderTopColor === want.borderTopColor, fill: got.backgroundColor === want.backgroundColor };
+    probe.remove();
+    return result;
+  });
+  await expect(filters).toHaveAttribute("data-round", "");
+  await expect(filters).toHaveAttribute("data-active", "false");
+  expect(await ring()).toEqual({ border: false, fill: false });
+  await filters.click();
+  const panel = page.getByRole("dialog", { name: "Filters", exact: true });
+  await panel.getByRole("option", { name: /^Email\s*Text$/ }).click();
+  await panel.getByLabel("Condition").selectOption("is_not_empty");
+  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await expect(page).toHaveURL(/f=/);
+  await expect(filters).toHaveAttribute("data-active", "true");
+  await filters.blur();
+  await expect.poll(ring).toEqual({ border: true, fill: true });
+  await checkScreen(page, "people-filtered");
 
   // A person: back in the header, "Person" in the title pill, a centred profile with the name, Email, Call and Note, then pill tabs.
   await main.locator("[data-phone-rows] a", { hasText: "Maria Ionescu" }).click();
