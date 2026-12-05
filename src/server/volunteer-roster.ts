@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
   contacts, crmNotifications, volunteerAssignments, volunteerAvailability, volunteerRequests, volunteerRoles, volunteerSlots, volunteers,
-  workspaceMembers, workspaces,
+  users, workspaceMembers, workspaces,
 } from "../db/schema";
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
@@ -71,13 +71,30 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
     )).orderBy(asc(volunteerSlots.startsAt), asc(volunteerSlots.id));
     const counts = slots.length ? (await apply(tx, scope, "counts")).counts ?? {} : {};
     const ids = slots.map(slot => slot.id);
-    const assignments = ids.length ? await tx.select().from(volunteerAssignments)
+    const manage = can(role, "volunteers:manage");
+    const contactNames = sql`public.volunteer_contact_names(${scope}::uuid) as roster_contact_names`;
+    const contactName = sql`roster_contact_names.display_name`;
+    const contactVolunteer = sql`roster_contact_names.volunteer_id`;
+    // Start from the roster's existing row policies and join only the names of those people.
+    const assignments = ids.length ? await tx.select({
+      ...getTableColumns(volunteerAssignments),
+      displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
+    }).from(volunteerAssignments)
+      .leftJoin(volunteers, and(eq(volunteers.tenantId, volunteerAssignments.tenantId), eq(volunteers.id, volunteerAssignments.volunteerId)))
+      .leftJoin(users, eq(users.id, sql`coalesce(${volunteerAssignments.userId}, ${volunteers.userId})`))
+      .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
       .where(and(eq(volunteerAssignments.tenantId, scope), inArray(volunteerAssignments.slotId, ids))) : [];
     const requests = ids.length ? await tx.select().from(volunteerRequests)
       .where(and(eq(volunteerRequests.tenantId, scope), inArray(volunteerRequests.slotId, ids))) : [];
     const availability = await tx.select().from(volunteerAvailability).where(and(eq(volunteerAvailability.tenantId, scope),
       gte(volunteerAvailability.unavailableDate, from), lte(volunteerAvailability.unavailableDate, to)));
-    const directory = can(role, "volunteers:manage") ? await tx.select().from(volunteers).where(eq(volunteers.tenantId, scope)) : undefined;
+    const directory = manage ? await tx.select({
+      ...getTableColumns(volunteers),
+      displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
+    }).from(volunteers)
+      .leftJoin(users, eq(users.id, volunteers.userId))
+      .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
+      .where(eq(volunteers.tenantId, scope)) : undefined;
     return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: directory };
   }, "volunteers:read");
 }
