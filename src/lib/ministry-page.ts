@@ -67,10 +67,21 @@ export function locationBody(location: LocationDraft) {
     primary: location.primary, visibility: location.visibility };
 }
 
-/** The whole page as one PUT body (the server keeps one version for the profile and its locations). An empty field is cleared (`null`). */
-export function saveBody(draft: MinistryPageDraft, version: number) {
+/** Contact fields only an owner may make public; the server refuses a non-owner who sends one as public, even unchanged. */
+const ownerPublicFields: readonly TextField[] = ["email", "phone"];
+
+/**
+ * The whole page as one PUT body (the server keeps one version for the profile and its locations). An empty field is cleared (`null`). For a viewer
+ * who is not the owner, pass `unchanged` (the loaded page): an email or phone equal to it is left out (a missing key keeps the stored value), so an
+ * admin can save the page while the owner's contact details are public. Clearing one is still sent (`null`), which the server allows.
+ */
+export function saveBody(draft: MinistryPageDraft, version: number, unchanged?: MinistryPageDraft) {
   const fields: Record<string, { value: unknown; visibility: Visibility } | null> = {};
-  for (const field of textFields) { const { value, visibility } = draft.text[field]; fields[field] = value.trim() ? { value: value.trim(), visibility } : null; }
+  for (const field of textFields) {
+    const { value, visibility } = draft.text[field], before = unchanged?.text[field];
+    if (before && ownerPublicFields.includes(field) && value.trim() === before.value.trim() && visibility === before.visibility) continue;
+    fields[field] = value.trim() ? { value: value.trim(), visibility } : null;
+  }
   for (const field of imageFields) { const { value, visibility } = draft.images[field]; fields[field] = value ? { value, visibility } : null; }
   const links = draft.socialLinks.items.filter((link) => link.label.trim() || link.url.trim()).map((link) => ({ label: link.label.trim(), url: link.url.trim() }));
   fields.socialLinks = links.length ? { value: links, visibility: draft.socialLinks.visibility } : null;

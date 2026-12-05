@@ -18,12 +18,18 @@ export function VisibilityMenu({ value, onChange, field, publicLocked = false }:
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-44">
-      <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Visibility)}>
-        {visibilities.map((option) => {
-          const OptionIcon = visibilityIcon[option];
-          return <DropdownMenuRadioItem key={option} value={option} disabled={option === "public" && publicLocked} className="max-lg:min-h-11"><OptionIcon aria-hidden="true" />{t(option)}</DropdownMenuRadioItem>;
-        })}
-      </DropdownMenuRadioGroup>
+      <VisibilityOptions value={value} onChange={onChange} publicLocked={publicLocked} />
     </DropdownMenuContent>
   </DropdownMenu>;
+}
+
+/** The Public, Members, Staff radio items, for this menu and for other menus that also set who sees a field (the logo and cover menus). */
+export function VisibilityOptions({ value, onChange, publicLocked = false }: { value: Visibility; onChange: (next: Visibility) => void; publicLocked?: boolean }) {
+  const t = useTranslations("MinistryPage.visibility");
+  return <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Visibility)}>
+    {visibilities.map((option) => {
+      const OptionIcon = visibilityIcon[option];
+      return <DropdownMenuRadioItem key={option} value={option} disabled={option === "public" && publicLocked} className="max-lg:min-h-11"><OptionIcon aria-hidden="true" />{t(option)}</DropdownMenuRadioItem>;
+    })}
+  </DropdownMenuRadioGroup>;
 }

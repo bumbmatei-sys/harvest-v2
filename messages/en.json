@@ -11312,7 +11312,12 @@
         "cover": "Choose a cover"
       },
       "logoAlt": "Ministry logo",
-      "coverAlt": "Ministry cover"
+      "coverAlt": "Ministry cover",
+      "options": {
+        "logo": "Logo options",
+        "cover": "Cover options"
+      },
+      "visibleTo": "Visible to"
     },
     "issues": {
       "required": "Required",

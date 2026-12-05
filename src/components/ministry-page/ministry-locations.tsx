@@ -34,7 +34,7 @@ export function MinistryLocations({ locations, onChange }: { locations: Location
   const add = <Button type="button" variant="outline" size="responsive" disabled={full} onClick={() => setEditing(blankLocation(locations.length === 0))} data-location-add=""><Plus aria-hidden="true" />{t("add")}</Button>;
 
   return <Card className="py-5 lg:py-6" data-ministry-section="locations"><CardContent className="px-4 lg:px-6">
-    <FormSection title={page("sections.locations")} layout="split" actions={add}>
+    <FormSection title={page("sections.locations")} actions={add}>
       {locations.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p> :
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0" aria-label={page("sections.locations")} data-location-list="">
           {locations.map((location) => {

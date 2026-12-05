@@ -956,7 +956,7 @@ One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and
 
 | Piece | Kit item | Harvest file | Notes |
 |---|---|---|---|
-| Cover band, overlapping logo, label-left rows | form-layout14 (premium), form-layout15 rows through `FormSection` | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
+| Cover band, overlapping logo, image menus on the images, stacked sections | form-layout14 (premium); round image buttons are `PhoneRoundButton` (button-group15) with the shared `DropdownMenu`; sections through `FormSection` (stacked, title above the fields, founder feedback 5 Dec) | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
 | Published row | switch-card1 (premium), as `ListInDiscover` | same file | One card at the top; also in the phone More menu. |
 | Links and service times | list-block26 (premium), as `BioBlockRow` | same file (`ListRows`) | Rows with remove and Add; no drag (the list order is the entry order). |
 | Locations list | list-block29 (premium) | `src/components/ministry-page/ministry-locations.tsx` | Kit code, 17 of 76 lines identical (22%). |

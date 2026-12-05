@@ -39,6 +39,22 @@ describe("ministry page draft", () => {
     expect(body.fields.socialLinks).toEqual({ value: [{ label: "Videos", url: "https://video.example/grace" }], visibility: "members" });
     expect(body.locations.map((location) => [location.id, location.primary, location.address2])).toEqual([[read.locations[0].id, true, null], [read.locations[1].id, false, null]]);
   });
+  it("leaves an unchanged email or phone out for a non-owner, but still sends a change or a clear", () => {
+    const owners: MinistryPageRead = { ...read, settings: { ...read.settings, email: { value: "hi@example.org", visibility: "public" }, phone: { value: "555 0100", visibility: "public" } } };
+    const base = toDraft(owners), draft = toDraft(owners);
+    draft.text.description.value = "New words";
+    const body = saveBody(draft, 3, base);
+    expect(body.fields).not.toHaveProperty("email");
+    expect(body.fields).not.toHaveProperty("phone");
+    expect(body.fields.description).toEqual({ value: "New words", visibility: "staff" });
+    expect(saveMinistryProfileInput.safeParse(body).success).toBe(true);
+    draft.text.email.value = "";
+    draft.text.phone.visibility = "staff";
+    const cleared = saveBody(draft, 3, base);
+    expect(cleared.fields.email).toBeNull();
+    expect(cleared.fields.phone).toEqual({ value: "555 0100", visibility: "staff" });
+    expect(saveBody(draft, 3).fields).toHaveProperty("email");
+  });
   it("defaults a new page's name to Public and every other field to Staff", () => {
     const draft = toDraft({ version: 0, published: false, fields: {}, settings: {}, locations: [] });
     expect(draft.text.name.visibility).toBe("public");

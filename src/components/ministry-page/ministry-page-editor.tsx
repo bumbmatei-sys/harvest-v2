@@ -1,15 +1,15 @@
-/** Derived from Shadcn UI Kit item form-layout14 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (reused for the ministry page, 2026-12-05). Visual reference only: the cover band with the overlapping logo and its change buttons, and the label-left rows of form-layout15 through the shared FormSection. Local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item form-layout14 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (reused for the ministry page, 2026-12-05). Visual reference only: the cover band with the overlapping logo; each image's control is a round button on the image (PhoneRoundButton, button-group15) opening the shared DropdownMenu; sections stack their title above the fields through the shared FormSection. Local changes: docs/ui-sources.md. */
 /* eslint-disable @next/next/no-img-element -- the logo and cover are short-lived signed redirects from the server; not optimisable */
 "use client";
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Ellipsis, Eye, ImagePlus, Landmark, Plus, Trash2 } from "lucide-react";
+import { Camera, Ellipsis, Eye, ImagePlus, Landmark, Plus, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -18,7 +18,7 @@ import { FilePicker } from "@/components/docs/file-picker";
 import { FormSection } from "@/components/form-section";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { VisibilityMenu } from "@/components/ministry-page/visibility-menu";
+import { VisibilityMenu, VisibilityOptions } from "@/components/ministry-page/visibility-menu";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
 import { MinistryLocations } from "@/components/ministry-page/ministry-locations";
 import { useRequest } from "@/hooks/use-request";
@@ -64,7 +64,7 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
     setTouched(true); setError("");
     if (issues.length) return;
     setBusy(true);
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, read.version) });
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, read.version, owner ? undefined : toDraft(read)) });
     if (!result.ok) { setBusy(false); if (result.status === 409) setConflict(true); else setError(result.error); return; }
     const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
     setBusy(false);
@@ -89,14 +89,21 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
     </Field>;
   }
   const section = (title: string, children: React.ReactNode, actions?: React.ReactNode, id?: string) =>
-    <Card className="py-5 lg:py-6" data-ministry-section={id}><CardContent className="px-4 lg:px-6"><FormSection title={title} layout="split" actions={actions}>{children}</FormSection></CardContent></Card>;
-  const imageMenu = (field: ImageField) => <VisibilityMenu field={t(`fields.${field}`)} value={draft.images[field].visibility} onChange={(visibility) => setImage(field, { visibility })} />;
-  const imageButtons = (field: ImageField) => <div className="flex flex-wrap items-center gap-2">
-    <Button type="button" variant="outline" size="responsive" onClick={() => setPicking(field)}><ImagePlus aria-hidden="true" />{t(draft.images[field].value ? `images.change.${field}` : `images.add.${field}`)}</Button>
-    {draft.images[field].value && <Button type="button" variant="ghost" size="responsive" onClick={() => { setImage(field, { value: null }); setImages((c) => ({ ...c, [field]: null })); }}
-      aria-label={t(`images.remove.${field}`)}><Trash2 aria-hidden="true" /></Button>}
-    {imageMenu(field)}
-  </div>;
+    <Card className="py-5 lg:py-6" data-ministry-section={id}><CardContent className="px-4 lg:px-6"><FormSection title={title} actions={actions}>{children}</FormSection></CardContent></Card>;
+  // Each image's one control: a round button on the image (cover top-right, logo bottom-right) opening Add or Change, Remove and who sees it.
+  const imageMenu = (field: ImageField, className: string) => {
+    const set = Boolean(draft.images[field].value), Icon = field === "logo" ? Camera : ImagePlus;
+    return <DropdownMenu>
+      <DropdownMenuTrigger asChild><PhoneRoundButton label={t(`images.options.${field}`)} className={cn("absolute", className)} data-ministry-image-menu={field}><Icon aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => setPicking(field)}><ImagePlus aria-hidden="true" />{t(set ? `images.change.${field}` : `images.add.${field}`)}</DropdownMenuItem>
+        {set && <DropdownMenuItem className="min-h-11 lg:min-h-8" variant="destructive" onSelect={() => { setImage(field, { value: null }); setImages((c) => ({ ...c, [field]: null })); }}><Trash2 aria-hidden="true" />{t(`images.remove.${field}`)}</DropdownMenuItem>}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("images.visibleTo")}</DropdownMenuLabel>
+        <VisibilityOptions value={draft.images[field].visibility} onChange={(visibility) => setImage(field, { visibility })} />
+      </DropdownMenuContent>
+    </DropdownMenu>;
+  };
   const logo = images.logo, cover = images.cover;
 
   return <div className="min-w-0 space-y-4 pb-4 lg:space-y-6">
@@ -127,18 +134,16 @@ export function MinistryPageEditor({ tenantId, initial, owner }: { tenantId: str
     </CardContent></Card>
 
     {section(t("sections.identity"), <>
-      <div className="space-y-3" data-ministry-images="">
+      <div data-ministry-images="">
         <div className="relative h-32 overflow-hidden rounded-lg border bg-muted lg:h-40" data-ministry-cover={cover ? "image" : "empty"}>
           {cover && <img src={cover} alt={t("images.coverAlt")} className="size-full object-cover" onError={() => setImages((c) => ({ ...c, cover: null }))} />}
+          {imageMenu("cover", "end-1.5 top-1.5")}
         </div>
-        <div className="-mt-12 flex flex-wrap items-end gap-x-4 gap-y-3 ps-4">
-          <span className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-4 ring-card" data-ministry-logo={logo ? "image" : "empty"}>
+        <div className="relative -mt-10 ms-4 size-20">
+          <span className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-muted ring-4 ring-card" data-ministry-logo={logo ? "image" : "empty"}>
             {logo ? <img src={logo} alt={t("images.logoAlt")} className="size-full object-cover" onError={() => setImages((c) => ({ ...c, logo: null }))} /> : <Landmark aria-hidden="true" className="size-7 text-muted-foreground" />}
           </span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><p className="text-sm font-medium">{t("fields.logo")}</p>{imageButtons("logo")}</div>
-          <div className="space-y-1.5"><p className="text-sm font-medium">{t("fields.cover")}</p>{imageButtons("cover")}</div>
+          {imageMenu("logo", "-bottom-2 -end-3")}
         </div>
       </div>
       {textRow("name")}

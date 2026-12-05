@@ -67,7 +67,26 @@ test("ministry page: profile and locations, desktop and phone, light and dark; p
   await hydrated(page);
   await expectFullWidthShell(page);
   await expect(page.locator("[data-sidebar=sidebar]").getByRole("link", { name: "Ministry page" })).toBeVisible();
-  await page.screenshot({ path: `${dir}/ministry-1280-empty-light.png`, fullPage: true });
+  // The empty page in both schemes: the empty cover and logo use the muted token (dark in dark mode), before any test image is chosen.
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.screenshot({ path: `${dir}/ministry-1280-empty-${mode}.png`, fullPage: true });
+  }
+  await scheme(page, "light");
+  // Phone (390), still empty: the top of the page, and the logo's round button with its menu (Add logo, who sees it).
+  const early = await phoneContext(browser, page);
+  await early.goto(url);
+  await hydrated(early);
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(early, mode);
+    await early.screenshot({ path: `${dir}/ministry-390-top-${mode}.png` });
+    await early.getByRole("button", { name: "Logo options" }).click();
+    await expect(early.getByRole("menuitem", { name: "Add logo" })).toBeVisible();
+    await expect(early.getByRole("menuitem", { name: "Remove logo" })).toHaveCount(0);
+    await early.screenshot({ path: `${dir}/ministry-390-logo-menu-${mode}.png` });
+    await early.keyboard.press("Escape");
+  }
+  await early.context().close();
 
   // Identity, contact, links and service times, each with who sees it.
   await page.getByLabel("Name", { exact: true }).fill("Grace Community Church");
@@ -77,11 +96,15 @@ test("ministry page: profile and locations, desktop and phone, light and dark; p
   await page.getByLabel("Email", { exact: true }).fill("hello@grace.example");
   await page.getByLabel("Phone", { exact: true }).fill("+1 555 0100");
   for (const field of ["Tradition", "Description", "Website", "Email", "Phone"]) await visibility(page, field, "Staff", "Public");
-  await page.getByRole("button", { name: "Add logo" }).click();
-  await page.getByRole("dialog", { name: "Choose a logo" }).getByRole("button", { name: "grace-logo.png" }).click();
-  await page.getByRole("button", { name: "Add cover" }).click();
-  await page.getByRole("dialog", { name: "Choose a cover" }).getByRole("button", { name: "grace-cover.png" }).click();
-  for (const field of ["Logo", "Cover"]) await visibility(page, field, "Staff", "Public");
+  // Each image's round button opens its menu: Add (then Change and Remove) and who sees it.
+  for (const [field, file] of [["Logo", "grace-logo.png"], ["Cover", "grace-cover.png"]] as const) {
+    await page.getByRole("button", { name: `${field} options` }).click();
+    await page.getByRole("menuitem", { name: `Add ${field.toLowerCase()}` }).click();
+    await page.getByRole("dialog", { name: `Choose a ${field.toLowerCase()}` }).getByRole("button", { name: file }).click();
+    await page.getByRole("button", { name: `${field} options` }).click();
+    await expect(page.getByRole("menuitem", { name: `Remove ${field.toLowerCase()}` })).toBeVisible();
+    await page.getByRole("menuitemradio", { name: "Public" }).click();
+  }
   await page.getByRole("button", { name: "Add link" }).click();
   await page.getByLabel("Link 1 label", { exact: true }).fill("Sermons");
   await page.getByLabel("Link 1 address", { exact: true }).fill("https://video.example/grace");
@@ -179,6 +202,12 @@ test("ministry page: profile and locations, desktop and phone, light and dark; p
   await phone.goto(url);
   await hydrated(phone);
   const bar = phone.locator("[data-ministry-phone-actions]");
+  // With a logo chosen, its round button on the circle opens Change and Remove; no separate image rows.
+  await expect(phone.getByRole("button", { name: "Change logo" })).toHaveCount(0);
+  await phone.getByRole("button", { name: "Logo options" }).click();
+  await expect(phone.getByRole("menuitem", { name: "Change logo" })).toBeVisible();
+  await expect(phone.getByRole("menuitem", { name: "Remove logo" })).toBeVisible();
+  await phone.keyboard.press("Escape");
   await phone.locator('[data-location-row="North chapel"] button').first().click();
   const sheet = phone.getByRole("dialog", { name: "Edit location" });
   await expect(sheet).toBeVisible();
@@ -198,6 +227,15 @@ test("ministry page: profile and locations, desktop and phone, light and dark; p
   await admin.getByRole("button", { name: "Phone: visible to Public" }).click();
   await expect(admin.getByRole("menuitemradio", { name: "Public" })).toBeDisabled();
   await admin.keyboard.press("Escape");
+  // With the owner's public phone in place, an admin still saves other changes; the phone is left as the owner set it.
+  const phoneOf = async (from: Page) => (await (await from.request.get(api)).json()).settings.phone;
+  expect(await phoneOf(admin)).toMatchObject({ visibility: "public" });
+  await admin.getByLabel("Description", { exact: true }).fill("A church family in the heart of the city, edited by an admin.");
+  const adminSave = admin.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "PUT");
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await adminSave).status()).toBe(200);
+  await expect(admin.getByText("Ministry page saved")).toBeVisible();
+  expect(await phoneOf(admin)).toMatchObject({ visibility: "public" });
   await admin.context().close();
 
   // A plain member: no menu entry, the neutral access state and a refused save.
