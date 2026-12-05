@@ -1,0 +1,205 @@
+/** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
+"use client";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Scale, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useRequest } from "@/hooks/use-request";
+import { useCreateIntent } from "@/hooks/use-create-intent";
+import { formatCents } from "@/lib/fundraising";
+import { dayDate, editable, ledgerQuery, signedCents, type LedgerEntry, type LedgerFilters, type LedgerPage, type LedgerType } from "@/lib/ministry-ledger";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
+import { EmptyState } from "@/components/empty-state";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { StatusBadge } from "@/components/status-badge";
+import { ExpenseDialog } from "@/components/fundraising/giving-dialogs";
+import { HomeKpiStrip } from "@/components/home/home-kpi-strip";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
+import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
+import { LedgerPhoneRows } from "./ledger-phone-rows";
+import { LedgerEntrySheet } from "./ledger-entry-sheet";
+
+type Tab = "all" | LedgerType;
+const tabs: readonly Tab[] = ["all", "income", "expense"];
+
+/**
+ * Giving > Income and expenses: every gift, gift correction and ministry expense in one list, with totals per currency (never added across
+ * currencies). The type tab and the period, category and campaign filters run on the server (the totals follow them); the search narrows the loaded
+ * rows. Gifts and corrections are read-only; expenses are added, edited and voided here. The header copies the CRM list header; on a phone
+ * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
+ * rows by day.
+ */
+export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[] }) {
+  const t = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest();
+  const api = `/api/workspaces/${tenantId}/giving/ledger`;
+  const [filters, setFilters] = useState<LedgerFilters>({});
+  const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
+  const [creating, setCreating] = useState(false);
+  const seq = useRef(0);
+  useCreateIntent("expense", () => setCreating(true));
+
+  const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
+  const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? entry.category : t(`kinds.${entry.kind}`), [t]);
+  const caption = useCallback((entry: LedgerEntry) => [campaignName(entry), entry.note].filter(Boolean).join(" · ") || t(`types.${entry.type}`), [campaignName, t]);
+  // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
+  const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
+
+  const load = useCallback(async (next: LedgerFilters, offset = 0) => {
+    const mine = ++seq.current;
+    if (offset) setMore(true); else setState("loading");
+    const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset })}`, { method: "GET" });
+    if (mine !== seq.current) return;
+    setMore(false);
+    if (!result.ok) { setState("error"); return; }
+    setState("ready");
+    setPage((current) => offset ? { ...result.data, entries: [...current.entries, ...result.data.entries] } : result.data);
+  }, [api, request]);
+  const apply = (next: LedgerFilters) => { setFilters(next); void load(next); };
+  const reload = () => { setOpen(null); void load(filters); };
+
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return page.entries;
+    return page.entries.filter((entry) => [title(entry), entry.note ?? "", campaignName(entry) ?? "", entry.currency].some((text) => text.toLowerCase().includes(needle)));
+  }, [page.entries, query, title, campaignName]);
+  const count = query.trim() ? shown.length : page.count;
+  const tab: Tab = filters.type ?? "all";
+  const filtered = Boolean(filters.type || filters.from || filters.category || filters.campaignId || query.trim());
+
+  const exportHref = `${api}/export${ledgerQuery(filters)}`;
+  const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("addExpense")}</Button>;
+  const exportButton = <Button variant="outline" asChild className="min-h-11 lg:min-h-9"><a href={exportHref} download data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></Button>;
+
+  const amount = (entry: LedgerEntry) => {
+    const signed = signedCents(entry), incoming = BigInt(signed) > 0n;
+    return <span className={cn("tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>{incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}</span>;
+  };
+  const columns: DataTableColumn[] = [
+    { id: "entry", header: t("columns.entry"), card: "title" },
+    { id: "type", header: t("columns.type"), showFrom: "@md" },
+    { id: "campaign", header: t("campaign"), showFrom: "@lg" },
+    { id: "date", header: t("columns.date") },
+    { id: "amount", header: t("columns.amount"), align: "end" },
+    { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
+  ];
+  const tableRows: DataTableRow[] = shown.map((entry) => ({
+    id: entry.id, label: title(entry),
+    cells: {
+      entry: <div className="flex min-w-0 flex-col">
+        <button type="button" className={cn("truncate text-start font-medium underline-offset-4 hover:underline", entry.voidedAt && "line-through")} onClick={() => setOpen(entry)}>{title(entry)}</button>
+        {entry.note && <span className="text-muted-foreground truncate text-xs">{entry.note}</span>}
+      </div>,
+      type: <span className="flex flex-wrap gap-1"><Badge variant="outline">{t(`types.${entry.type}`)}</Badge>{entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}</span>,
+      campaign: <span className="text-muted-foreground">{campaignName(entry) ?? t("none")}</span>,
+      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+      amount: <div className="text-right font-medium">{amount(entry)}</div>,
+      actions: <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t("actionsFor", { name: title(entry) })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
+            {editable(entry) && <>
+              <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setEditing(entry)}><Pencil aria-hidden="true" />{t("edit")}</DropdownMenuItem>
+              <DropdownMenuItem className="max-lg:min-h-11" variant="destructive" onSelect={() => setVoiding(entry)}><Trash2 aria-hidden="true" />{t("void")}</DropdownMenuItem>
+            </>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>,
+    },
+  }));
+
+  const totals = page.totals.length > 0 && <div className="grid gap-3" data-ledger-totals="">
+    {page.totals.map((total) => {
+      const metrics = [
+        { id: "income", label: t("totals.income"), value: formatCents(total.incomeCents, total.currency, locale), note: total.currency, icon: HandCoins },
+        { id: "expenses", label: t("totals.expenses"), value: formatCents(total.expenseCents, total.currency, locale), note: total.currency, icon: Wallet },
+        { id: "net", label: t("totals.net"), value: formatCents(total.netCents, total.currency, locale), note: total.currency, icon: Scale },
+      ];
+      return <div key={total.currency} data-ledger-currency={total.currency}>
+        <div className="max-lg:hidden"><HomeKpiStrip label={t("totals.label", { currency: total.currency })} metrics={metrics} /></div>
+        <div className="lg:hidden"><HomeKpiStrip compact label={t("totals.label", { currency: total.currency })} metrics={metrics} /></div>
+      </div>;
+    })}
+  </div>;
+
+  const empty = filtered
+    ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => { setQuery(""); apply({}); }}>{t("resetFilters")}</Button>} />
+    : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
+  const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
+    <Button type="button" variant="outline" size="sm" onClick={() => void load(filters)}>{t("retry")}</Button></AlertDescription></Alert>;
+  const loadMore = page.entries.length < page.count && !query.trim()
+    ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void load(filters, page.entries.length)}>{more && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
+  const filterButton = <LedgerFilterButton filters={filters} categories={categories} campaigns={campaigns} onChange={(draft) => apply({ type: filters.type, ...draft })} />;
+  const chips = <LedgerFilterChips filters={filters} campaigns={campaigns} onRemove={(keys) => { const next = { ...filters }; for (const key of keys) delete next[key]; apply(next); }} />;
+
+  return <PhoneListHead className="min-w-0 space-y-4">
+    {/* Header: the CRM list header (eyebrow, title with count, actions); on a phone the count line, and More (export) beside the round add button. */}
+    <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
+      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
+        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
+      <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
+        <div className="hidden lg:contents">{exportButton}{addButton}</div>
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem asChild className="min-h-11"><a href={exportHref} download><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
+          </DropdownMenuContent></DropdownMenu>
+        <PhoneRoundButton label={t("addExpense")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      </div>
+    </div>
+
+    {/* Phone: search, type pills with the filter button, filter chips (all placed by PhoneListHead); the totals and the rows follow the count. */}
+    <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
+      <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+      <div {...phoneListSlot("chips")}><ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
+      <div {...phoneListSlot("chips-end")}>{filterButton}</div>
+      <div {...phoneListSlot("filters")}>{chips}</div>
+    </div>
+
+    {totals}
+
+    <div className="hidden phone-list:block" data-ledger-phone="">
+      {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
+        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : empty}
+    </div>
+
+    <div className="phone-list:hidden">
+      <DataTable label={t("listLabel")} columns={columns} rows={tableRows} state={state} error={failed} loadingLabel={t("loading")}
+        toolbar={{
+          search: <InputGroup className="w-full max-lg:min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup>,
+          filters: <div className="flex flex-wrap items-center gap-2">{filterButton}{chips}</div>,
+        }}
+        tabs={{ label: t("typeTabs"), value: tab, onValueChange: (value) => apply({ ...filters, type: value === "all" ? undefined : value as LedgerType }), items: tabs.map((value) => ({ value, label: t(`tabs.${value}`) })) }}
+        empty={empty} pagination={loadMore ?? undefined} />
+    </div>
+
+    <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}
+      onEdit={(entry) => { setOpen(null); setEditing(entry); }} onVoid={(entry) => { setOpen(null); setVoiding(entry); }} />
+    <ExpenseDialog endpoint={`${api}/expenses`} campaigns={campaigns} open={creating} onOpenChange={setCreating} defaultCurrency={page.entries[0]?.currency} onSaved={reload} />
+    {editing && editing.version !== null && <ExpenseDialog key={editing.id} endpoint={`${api}/expenses`} campaigns={campaigns} open onOpenChange={(value) => { if (!value) setEditing(null); }}
+      entry={{ ...editing, version: editing.version }} onSaved={reload} />}
+    <ConfirmDialog open={voiding !== null} onOpenChange={(value) => { if (!value) setVoiding(null); }} title={t("voidTitle")} description={t("voidDescription")}
+      confirmLabel={t("void")} cancelLabel={t("cancel")} busyLabel={t("voiding")} failedLabel={t("voidFailed")}
+      onConfirm={async () => {
+        if (!voiding || voiding.version === null) return;
+        const result = await request(`${api}/expenses/${voiding.id}`, { method: "PATCH", body: { action: "void", version: voiding.version } });
+        if (!result.ok) return result.error;
+        setVoiding(null); reload();
+      }} />
+  </PhoneListHead>;
+}
+

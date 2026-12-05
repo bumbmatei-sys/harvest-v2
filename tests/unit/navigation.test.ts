@@ -105,7 +105,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "responses", "connectLinks", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "volunteers", "livestream", "churchProfile"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "ledger", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -227,7 +227,7 @@ describe("approved sidebar structure (20 Nov)", () => {
   it("lists the planned rows of every group in the approved order", () => {
     const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly).map((entry) => entry.id);
     expect(rows("office")).toEqual(["mail", "calendar", "tasks", "documents", "spreadsheets", "files"]);
-    expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
+    expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "ledger", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
     expect(rows("publishing")).toEqual(["planner", "inbox", "autoDm", "ads", "socialAnalytics"]);
     expect(rows("newsletter")).toEqual(["newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender"]);
     expect(rows("website")).toEqual(["linkInBio", "articles", "website"]);

@@ -11,10 +11,24 @@ export type HomeKpi = { id: string; label: string; value: string; note?: string;
  * The desktop Home KPI row: the kit's one divided card with an icon label, a large value and a short note per figure. Only the figures this member may
  * read are passed in; the columns follow how many there are.
  */
-export function HomeKpiStrip({ metrics, label }: { metrics: readonly HomeKpi[]; label: string }) {
+export function HomeKpiStrip({ metrics, label, compact = false, className }: {
+  metrics: readonly HomeKpi[]; label: string;
+  /** One row of three small figures at every width (the phone ledger totals); icons and notes are left out. */
+  compact?: boolean; className?: string;
+}) {
+  if (compact) return (
+    <Card data-home-kpis role="group" aria-label={label} className={cn("grid w-full grid-cols-3 gap-0 py-0", className)}>
+      {metrics.map((metric) => (
+        <div key={metric.id} data-home-kpi={metric.id} className="flex min-w-0 flex-col gap-0.5 border-r px-3 py-2.5 last:border-r-0">
+          <div className="text-muted-foreground truncate text-xs">{metric.label}</div>
+          <div className="truncate text-sm font-semibold tracking-tight tabular-nums">{metric.value}</div>
+        </div>
+      ))}
+    </Card>
+  );
   return (
     <Card data-home-kpis role="group" aria-label={label}
-      className={cn("grid w-full gap-0 py-0 sm:grid-cols-2", metrics.length >= 4 ? "lg:grid-cols-4" : metrics.length === 3 ? "lg:grid-cols-3" : "")}>
+      className={cn("grid w-full gap-0 py-0 sm:grid-cols-2", metrics.length >= 4 ? "lg:grid-cols-4" : metrics.length === 3 ? "lg:grid-cols-3" : "", className)}>
       {metrics.map((metric) => (
         <div
           key={metric.id}

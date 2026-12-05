@@ -461,5 +461,64 @@ export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChan
   </FormDialog>;
 }
 
+/**
+ * Add (no `entry`) or edit a ministry expense on the Income and expenses ledger: amount, currency, date, category, an optional outreach campaign and a
+ * note. Editing sends the version it was opened with, so a change made elsewhere comes back as a reload message.
+ */
+export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, campaigns, defaultCurrency = "USD", onSaved }: Common & {
+  entry?: { id: string; amountCents: string; currency: string; date: string; category: string; campaignId: string | null; note: string | null; version: number };
+  campaigns: { id: string; name: string }[]; defaultCurrency?: string; onSaved: () => void;
+}) {
+  const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), request = useRequest(), id = useId();
+  const [currency, setCurrency] = useState<string>(entry?.currency ?? defaultCurrency);
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
+    onSubmit={async (form, key) => {
+      const amountCents = parseCents(String(form.get("amount") ?? ""));
+      if (!amountCents) return f("invalidAmount");
+      const date = text(form, "date"), category = text(form, "category"), note = text(form, "note");
+      if (!date) return f("dateRequired");
+      if (!category) return t("categoryRequired");
+      if (looksLikeAccountNumber(note)) return f("accountNumber");
+      // Without the campaign list (no campaigns access) an edit leaves the expense's campaign link as it is.
+      const body = { amountCents, currency, date, category, note, ...(campaigns.length || !entry ? { campaignId: text(form, "campaignId") } : {}) };
+      const result = entry
+        ? await request(`${endpoint}/${entry.id}`, { method: "PATCH", body: { action: "edit", version: entry.version, ...body } })
+        : await request(endpoint, { method: "POST", body, headers: { "Idempotency-Key": key } });
+      if (!result.ok) return result.error;
+      onSaved(); return null;
+    }}>
+    <FieldSet>
+      <FieldLegend>{t("sections.expense")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-[160px_1fr]">
+        <Field>
+          <FieldLabel htmlFor={`${id}-currency`}>{f("fields.currency")}</FieldLabel>
+          <Select value={currency} onValueChange={setCurrency}>
+            <SelectTrigger id={`${id}-currency`} className="min-h-11 w-full lg:min-h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {fundraisingCurrencies.map((code) => <SelectItem key={code} value={code} className="max-lg:min-h-11">{code}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+        <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={entry ? centsText(entry.amountCents) : undefined} />
+      </FieldGroup>
+      <FieldGroup className="grid sm:grid-cols-2">
+        <DateField name="date" label={t("fields.date")} defaultValue={entry?.date ?? today()} />
+        <TextField name="category" label={t("fields.category")} max={80} defaultValue={entry?.category} placeholder={t("fields.categoryPlaceholder")} required />
+      </FieldGroup>
+    </FieldSet>
+
+    <FieldSeparator />
+
+    <FieldSet>
+      <FieldLegend>{t("sections.details")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-2">
+        {campaigns.length > 0 && <OptionField name="campaignId" label={f("fields.campaign")} defaultValue={entry?.campaignId ?? NONE}
+          options={[{ value: NONE, label: f("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
+        <TextField name="note" label={t("fields.note")} max={500} defaultValue={entry?.note} optional />
+      </FieldGroup>
+    </FieldSet>
+  </FormDialog>;
+}
+
 /** Router refresh helper shared by the dialogs' callers. */
 export function useRefresh() { const router = useRouter(); return () => router.refresh(); }
