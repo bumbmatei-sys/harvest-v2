@@ -6,20 +6,10 @@ import { createContext, useContext, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, ShieldCheck, Users, Wheat, type LucideIcon } from "lucide-react";
+import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, ShieldCheck, Users } from "lucide-react";
 
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { NotificationBell } from "@/components/communities/notification-bell";
 import type { NotificationPrefs } from "@/lib/notifications";
 import { usePolling } from "@/hooks/use-polling";
@@ -29,7 +19,7 @@ import { cn } from "@/lib/utils";
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
 
-type Item = { id: string; icon: LucideIcon; soon?: true; href?: string; match?: string[]; badge?: number };
+type Item = RailItem & { match?: string[] };
 
 /**
  * Member layout for a community (C09): the kit's icon rail (round buttons, the primary one active) in an inset sidebar and its
@@ -82,7 +72,8 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     >
       <a href="#community-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skip")}</a>
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
-      <AppSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} />
+      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
+        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset className={cn("min-w-0 overflow-hidden lg:pb-0", !chatView && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
         <SiteHeader title={name} subtitle={section ? label(section) : undefined} className={cn(chatView && "hidden md:flex")}>
           {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
@@ -103,72 +94,6 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
   );
 }
 
-function AppSidebar({ items, isActive, label, ...props }: React.ComponentProps<typeof Sidebar> & { items: Item[]; isActive: (item: Item) => boolean; label: (item: Item) => string }) {
-  const t = useTranslations("CommunityShell");
-  return (
-    <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="py-6 md:items-center">
-        <SidebarMenu className="items-center">
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              className="text-primary hover:text-primary size-12 justify-center rounded-lg data-[slot=sidebar-menu-button]:p-1.5!"
-            >
-              <Link href="/account/communities" prefetch={false}>
-                <Wheat className="size-8" aria-hidden="true" />
-                <span className="sr-only">{t("myCommunities")}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent className="justify-center">
-        <NavMain items={items} isActive={isActive} label={label} />
-      </SidebarContent>
-    </Sidebar>
-  );
-}
-
-function NavMain({ items, isActive, label }: { items: Item[]; isActive: (item: Item) => boolean; label: (item: Item) => string }) {
-  const t = useTranslations("CommunityShell");
-  return (
-    <nav aria-label={t("navigation")}>
-      <SidebarGroup className="px-0">
-        <SidebarGroupContent>
-          <SidebarMenu className="items-center gap-4">
-            {items.map((item) => {
-              const inner = <>
-                <item.icon className="size-5" aria-hidden="true" />
-                <span className="sr-only">
-                  {label(item)}
-                </span>
-                <RailBadge item={item} />
-              </>;
-              return (
-                <SidebarMenuItem key={item.id}>
-                  {item.soon || !item.href ? <SidebarMenuButton
-                    asChild
-                    className="bg-background text-muted-foreground/60 hover:bg-background hover:text-muted-foreground/60 relative size-10 cursor-not-allowed justify-center rounded-full shadow-xs"
-                  >
-                    <span aria-disabled="true" title={t("comingSoon")}>{inner}<span className="sr-only">{t("comingSoon")}</span></span>
-                  </SidebarMenuButton> : <SidebarMenuButton
-                    asChild
-                    tooltip={label(item)}
-                    isActive={isActive(item)}
-                    className="bg-background text-muted-foreground hover:bg-background data-[active=true]:bg-primary! data-[active=true]:text-primary-foreground data-[active=true]:hover:bg-primary! relative size-10 justify-center rounded-full shadow-xs"
-                  >
-                    <Link href={item.href} prefetch={false} aria-current={isActive(item) ? "page" : undefined}>{inner}</Link>
-                  </SidebarMenuButton>}
-                </SidebarMenuItem>
-              );
-            })}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </nav>
-  );
-}
-
 function SiteHeader({ title, subtitle, className, children }: { title: string; subtitle?: string; className?: string; children?: React.ReactNode }) {
   return (
     <header className={cn("bg-muted text-foreground flex h-(--header-height) shrink-0 items-center", className)}>
@@ -185,16 +110,6 @@ function SiteHeader({ title, subtitle, className, children }: { title: string; s
       </div>
     </header>
   );
-}
-
-/** The count on a rail icon (chat unread, items to review), with its own spoken text. */
-function RailBadge({ item }: { item: Item }) {
-  const t = useTranslations("CommunityShell");
-  if (!item.badge) return null;
-  return <>
-    <span aria-hidden="true" className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium ring-2">{item.badge > 99 ? t("manyItems") : item.badge}</span>
-    <span className="sr-only">{t(item.id === "chat" ? "unread" : "toReview", { count: item.badge })}</span>
-  </>;
 }
 
 /** One entry of the Harvest phone bar (not from the kit): icon, label from 640px, count. */
