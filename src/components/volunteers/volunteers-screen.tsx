@@ -1,0 +1,122 @@
+/** Harvest-owned composition, no kit code of its own: the CRM list header, the shared PillRow (scroll-shadow11) for the views and PhoneListHead on a phone. Each view names its own kit item. Notes: docs/ui-sources.md. */
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useFormatter, useTranslations } from "next-intl";
+import { ArrowLeftRight, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Plus, Search, UserCheck, UsersRound } from "lucide-react";
+import { useRequest } from "@/hooks/use-request";
+import { notify } from "@/lib/toast";
+import { addDays, conflictKey, dayDate, slotsByDay, type Roster, type RosterNames, type RosterRange, type RosterSlot, type RosterTab, type RosterWarning } from "@/lib/volunteer-roster-ui";
+import { PillRow } from "@/components/phone-nav/page-pills";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { RotaView } from "./rota";
+import { TeamsView } from "./teams";
+import { RequestsView } from "./requests";
+import { AvailabilityView } from "./availability";
+import { ShiftDialog } from "./shift-dialog";
+import { RoleDialog } from "./role-dialog";
+
+const tabIcon = { rota: CalendarDays, teams: UsersRound, requests: ArrowLeftRight, availability: CalendarX2 } as const;
+export type RosterAct = (body: Record<string, unknown>) => Promise<boolean>;
+export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; timeZone: string; today: string; tenantId: string; act: RosterAct };
+
+/**
+ * Ministry > Volunteers: the rota (a list by day, or a week grid from 1024px), teams, requests (staff) and availability, as page pills. Every change goes
+ * to the roster API and the page reloads its data; the API decides who may do what, the screen only hides what a viewer cannot use.
+ */
+export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roster, names, me, manage, people, timeZone }: {
+  tenantId: string; tab: RosterTab; tabs: RosterTab[]; day: string; today: string; range: RosterRange; roster: Roster; names: RosterNames; me: string;
+  manage: boolean; people: boolean; timeZone: string;
+}) {
+  const t = useTranslations("Volunteers"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useRequest(), router = useRouter();
+  const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
+  const [query, setQuery] = useState(""), [view, setView] = useState<"list" | "week">("list");
+  const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null);
+
+  const act: RosterAct = async (body) => {
+    const result = await request<{ warnings?: RosterWarning[] }>(api, { method: "POST", body });
+    if (!result.ok) { notify.error(result.status === 409 ? t(`errors.${conflictKey(result.details?.code)}`) : result.error); return false; }
+    const warning = result.data.warnings?.[0];
+    if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(t("saved"));
+    router.refresh();
+    return true;
+  };
+  const context: RosterContext = { roster, names, me, manage, people, timeZone, today, tenantId, act };
+
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return needle ? roster.slots.filter((slot) => slot.title.toLowerCase().includes(needle) || (roster.roles.find((role) => role.id === slot.roleId)?.name ?? "").toLowerCase().includes(needle)) : roster.slots;
+  }, [roster, query]);
+  const href = (next: { tab?: RosterTab; day?: string }) => {
+    const params = new URLSearchParams({ tab: next.tab ?? tab }), target = next.day ?? day;
+    if (target !== today) params.set("day", target);
+    return `${base}?${params}`;
+  };
+  const pills = tabs.map((value) => ({ id: value, href: href({ tab: value, day }), label: t(`tabs.${value}`), icon: tabIcon[value], active: value === tab }));
+  const activeRoles = roster.roles.filter((role) => !role.archived);
+  const add = tab === "teams" ? "role" : "shift";
+  const canAdd = manage && (tab === "rota" || tab === "teams");
+  const addLabel = add === "role" ? t("newRole") : t("newShift");
+  const count = tab === "rota" ? t("phoneCount", { count: shown.length }) : null;
+
+  // The week (Rota, Teams) or month (Availability) the page shows, with previous and next.
+  const step = tab === "availability" ? "month" : "week";
+  const move = (direction: -1 | 1) => step === "week" ? addDays(range.from, 7 * direction) : addDays(direction === 1 ? range.to : range.from, direction);
+  const period = step === "week"
+    // Not dateTimeRange: Node and the browser format ranges with different spaces, which breaks hydration.
+    ? t("week.range", { from: format.dateTime(dayDate(range.from), { day: "numeric", month: "short" }), to: format.dateTime(dayDate(range.to), { day: "numeric", month: "short" }) })
+    : format.dateTime(dayDate(range.from), { month: "long", year: "numeric" });
+  // A compact row: round arrows (44px on a phone) and This week as a filter chip (product-list5 ChipRow style).
+  const stepper = (tab === "rota" || tab === "availability") && <div className="flex items-center gap-1" data-volunteers-period="">
+    <Button asChild variant="ghost" size="icon" className="rounded-full max-lg:size-11"><Link href={href({ day: move(-1) })} prefetch={false} aria-label={step === "week" ? t("week.previous") : t("availability.previousMonth")}><ChevronLeft aria-hidden="true" /></Link></Button>
+    <span className="min-w-0 text-sm font-medium tabular-nums" aria-live="polite">{period}</span>
+    <Button asChild variant="ghost" size="icon" className="rounded-full max-lg:size-11"><Link href={href({ day: move(1) })} prefetch={false} aria-label={step === "week" ? t("week.next") : t("availability.nextMonth")}><ChevronRight aria-hidden="true" /></Link></Button>
+    {(today < range.from || today > range.to) && <Button asChild variant="outline" size="responsive" data-chip="" className="ms-1 shrink-0 rounded-full"><Link href={href({ day: today })} prefetch={false}>{t("week.current")}</Link></Button>}
+  </div>;
+
+  return <PhoneListHead className="min-w-0 space-y-4">
+    {/* Header: the CRM list header (eyebrow, title with count, actions); on a phone the count line and the round add button. */}
+    <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
+      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><UserCheck className="size-3.5" aria-hidden="true" />{shell("workspace")}</div>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}{tab === "rota" && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(shown.length, "integer")}</Badge>}</h1>
+        {count && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{count}</p>}</div>
+      {canAdd && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
+        <Button className="max-lg:hidden" onClick={() => setCreating(add)} data-volunteers-add=""><Plus aria-hidden="true" />{addLabel}</Button>
+        <PhoneRoundButton label={addLabel} className="lg:hidden" data-list-add onClick={() => setCreating(add)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      </div>}
+    </div>
+
+    {/* Phone: search (Rota) and the view pills, placed by PhoneListHead; desktop shows the pills under the header. */}
+    {tab === "rota" && <div {...phoneListSlot("lead")} className="hidden phone-list:block">
+      <InputGroup><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-11" /></InputGroup></div>}
+    <div {...phoneListSlot("chips")} className="min-w-0" data-volunteers-tabs=""><PillRow id="volunteers" label={t("tabsLabel")} items={pills} className="w-fit max-w-full" /></div>
+
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {stepper}
+      {tab === "rota" && <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
+        <InputGroup className="w-56"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} /></InputGroup>
+        <ToggleGroup type="single" variant="outline" size="sm" value={view} onValueChange={(value) => value && setView(value as "list" | "week")} aria-label={t("viewLabel")} className="max-lg:hidden">
+          <ToggleGroupItem value="list">{t("views.list")}</ToggleGroupItem><ToggleGroupItem value="week">{t("views.week")}</ToggleGroupItem>
+        </ToggleGroup>
+      </div>}
+    </div>
+
+    {tab === "rota" && <RotaView context={context} days={slotsByDay(shown)} view={view} from={range.from} filtered={Boolean(query.trim())} onClearSearch={() => setQuery("")}
+      onCreate={manage ? () => setCreating("shift") : undefined} onEdit={setEditing} />}
+    {tab === "teams" && <TeamsView context={context} onCreate={manage ? () => setCreating("role") : undefined} />}
+    {tab === "requests" && manage && <RequestsView context={context} />}
+    {tab === "availability" && <AvailabilityView context={context} month={range.from} />}
+
+    {manage && <ShiftDialog key={editing?.id ?? "new"} open={creating === "shift" || editing !== null} onOpenChange={(open) => { if (!open) { setCreating(null); setEditing(null); } }}
+      slot={editing} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act} />}
+    {manage && <RoleDialog open={creating === "role"} onOpenChange={(open) => { if (!open) setCreating(null); }} role={null} act={act} />}
+  </PhoneListHead>;
+}
