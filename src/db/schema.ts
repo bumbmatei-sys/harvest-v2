@@ -2878,6 +2878,29 @@ export const communityEventLinks = pgTable("community_event_links", {
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
 ]);
 
+export const communityEventReplays = pgTable("community_event_replays", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  url: text("url").notNull(), recap: text("recap").notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.eventId, t.communityId] }),
+  foreignKey({ name: "community_event_replay_placement_fk", columns: [t.tenantId, t.eventId, t.communityId],
+    foreignColumns: [communityEventLinks.tenantId, communityEventLinks.eventId, communityEventLinks.communityId] }).onDelete("cascade"),
+  check("community_event_replay_url", sql`length(${t.url}) between 9 and 2048 and ${t.url} ~ '^https://[^/?#@[:space:]]+([/?#]|$)'
+    and ${t.url} !~ '[[:space:]]' and strpos(${t.url},chr(92))=0`),
+  check("community_event_replay_recap", sql`length(btrim(${t.recap})) between 1 and 1000`),
+]);
+
+export const communityViewPresence = pgTable("community_view_presence", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.userId] }),
+  foreignKey({ name: "community_view_presence_membership_fk", columns: [t.tenantId, t.communityId, t.userId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  index("community_view_presence_expiry").on(t.tenantId, t.communityId, t.expiresAt),
+]);
+
 // Campaign events (founder approval, 26 Nov): an existing ministry event placed in a campaign. The event stays the canonical Events record; this row only
 // links the two. No app grant: reads and changes go through public.campaign_events_operate, which checks both campaigns and events access.
 export const campaignEventLinks = pgTable("campaign_event_links", {
