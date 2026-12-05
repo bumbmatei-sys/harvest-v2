@@ -5940,6 +5940,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "ministry": "Ministry details",
+      "members": "Members",
       "connections": "Connections",
       "crm": "CRM"
     },
@@ -6012,6 +6013,93 @@
       "name": "Ministry",
       "role": "Your role"
     }
+  },
+  "MembersSettings": {
+    "listLabel": "Members",
+    "search": "Search by name or email",
+    "roleFilter": "Role",
+    "allRoles": "All",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "noMatch": "No members match these filters",
+    "resetFilters": "Reset filters",
+    "loadFailed": "Members could not be loaded.",
+    "retry": "Try again",
+    "columns": {
+      "person": "Member",
+      "role": "Role",
+      "features": "Access",
+      "actions": "Actions"
+    },
+    "features": {
+      "all": "Role access",
+      "count": "{count, plural, =0 {No areas} one {# area} other {# areas}}"
+    },
+    "rowActions": "Actions for {name}",
+    "editAccess": "Edit access",
+    "viewAccess": "View access",
+    "back": "Back",
+    "cancel": "Cancel",
+    "manageAdmins": "Can change admins",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer",
+      "collaborator": "Collaborator",
+      "guest": "Guest"
+    },
+    "areas": {
+      "crm": "People and CRM",
+      "giving": "Giving",
+      "campaigns": "Campaigns",
+      "communities": "Communities",
+      "catalog": "Courses and products",
+      "social": "Social",
+      "newsletter": "Newsletter",
+      "website": "Website",
+      "office": "Office",
+      "tasks": "Tasks",
+      "connect": "Connect",
+      "settings": "Settings",
+      "volunteers": "Volunteers"
+    },
+    "grants": {
+      "none": "None",
+      "view": "View",
+      "manage": "Manage",
+      "summary": "{on} of {count} areas"
+    },
+    "invite": {
+      "open": "Invite",
+      "title": "Invite to the ministry",
+      "email": "Email address",
+      "emailInvalid": "Enter a valid email address.",
+      "role": "Role",
+      "submit": "Invite",
+      "created": "Invitation created for {email}",
+      "notSent": "Invitation email is not sent yet.",
+      "copyLink": "Copy link",
+      "copied": "Link copied"
+    },
+    "member": {
+      "role": "Role",
+      "save": "Save",
+      "saved": "Access saved for {name}",
+      "ownerLocked": "Owners have full access. Ownership changes through ownership transfer."
+    },
+    "invitations": {
+      "title": "Invitations",
+      "pending": "Pending",
+      "expired": "Expired",
+      "expiresOn": "Expires {date}",
+      "expiredOn": "Expired {date}",
+      "revoke": "Revoke the invitation for {email}",
+      "revokeTitle": "Revoke this invitation?",
+      "revokeBody": "{email} will no longer be able to join with it.",
+      "revokeConfirm": "Revoke",
+      "revoked": "Invitation revoked"
+    },
+    "roleWithAreas": "{role} · {areas}"
   },
   "SocialAnalytics": {
     "title": "Analytics",
