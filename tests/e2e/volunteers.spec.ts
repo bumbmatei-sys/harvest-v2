@@ -1,0 +1,247 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Browser, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { expectFullWidthShell } from "./helpers/layout";
+import { smallTouchTargets } from "./helpers/touch-targets";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
+
+// Ministry > Volunteers (ministry administration screens, 5 Dec 2026): the rota by day, the week grid, teams, requests and availability at 1280, 390
+// and 360, light and dark, with axe, sideways-scroll and 44px checks. Staff make a team, add a member, create an open shift, assign someone marked
+// unavailable (a warning) and edit it; a member signs up and asks for a swap, the replacement accepts and staff approve; a member marks a day
+// unavailable; a viewer gets the neutral access state and a refused change. Synthetic data only. Screenshots go to VOL_SHOTS; never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+const dir = process.env.VOL_SHOTS ?? "test-results/vol-shots";
+const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("main [data-volunteers-tabs] a"); return !!field && Object.keys(field).some((key) => key.startsWith("__react")); });
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+async function audit(page: Page, name: string, phone: boolean, modes: readonly ("light" | "dark")[] = ["light", "dark"]) {
+  for (const mode of modes) {
+    await scheme(page, mode);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
+    if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/${name}-${mode}.png`, fullPage: true });
+  }
+  await scheme(page, "light");
+}
+async function person(browser: Browser, owner: Page, tenant: string, name: string, role: "admin" | "member" | "viewer", viewport = { width: 1280, height: 900 }) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: viewport.width < 1024 ? 2 : 1, reducedMotion: "reduce" }), page = await context.newPage();
+  const email = await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
+  expect((await owner.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role } })).status()).toBe(200);
+  return page;
+}
+// Sees the toast, then moves the pointer off it (a hovered toast stays) and waits for it to go, so it never covers the next control.
+async function toast(page: Page, text: string | RegExp) {
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: text }).first()).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
+}
+async function rowMenu(page: Page, title: string, item: string) {
+  await page.getByRole("button", { name: `Actions for ${title}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+test("volunteers: rota, teams, requests and availability; desktop and phone, light and dark; staff, members and a viewer", async ({ page, browser }) => {
+  test.setTimeout(900_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`${page.url()} ${error.message.slice(0, 60)}`));
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Grace Owner", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/volunteers`, base = `/workspaces/${tenant}/volunteers`;
+  // The Sunday of next week (7 to 13 days ahead), so "Sunday welcome" falls on a Sunday and sits in one week view whatever today is.
+  const ahead = new Date(Date.now() + 7 * 86_400_000);
+  const day = new Date(ahead.getTime() + ((7 - ahead.getUTCDay()) % 7) * 86_400_000).toISOString().slice(0, 10);
+  const ana = await person(browser, page, tenant, "Ana Pop", "member");
+  const ben = await person(browser, page, tenant, "Ben Stone", "member");
+  const cara = await person(browser, page, tenant, "Cara Lind", "member");
+  expect((await cara.request.post(api, { headers: { origin }, data: { action: "availability", date: day, unavailable: true } })).ok()).toBe(true);
+
+  // Empty rota and teams first (the shared empty states).
+  await page.goto(base);
+  await hydrated(page);
+  await expectFullWidthShell(page);
+  await expect(page.locator("main").getByText("No shifts this week").first()).toBeVisible();
+  await audit(page, "vol-1280-empty", false);
+
+  // Staff: a team with a member in it.
+  await page.goto(`${base}?tab=teams`);
+  await hydrated(page);
+  await page.locator("[data-volunteers-add]").click();
+  const roleDialog = page.getByRole("dialog", { name: "New team" });
+  await roleDialog.getByLabel("Name").fill("Welcome team");
+  await roleDialog.getByLabel("Department").selectOption({ label: "Volunteers" });
+  await roleDialog.getByLabel("Description").fill("Doors, greeting and seating.");
+  await roleDialog.getByRole("button", { name: "Save" }).click();
+  await expect(roleDialog).toBeHidden();
+  await page.locator('[data-team-row="Welcome team"]').click();
+  const teamSheet = page.locator("[data-team-sheet]");
+  await teamSheet.locator("[data-team-add]").click();
+  await page.getByRole("menuitem", { name: "Ana Pop" }).click();
+  await toast(page, "Saved");
+  await expect(teamSheet.getByText("Ana Pop")).toBeVisible();
+  await scheme(page, "dark"); await page.screenshot({ path: `${dir}/vol-1280-team-dark.png` });
+  await scheme(page, "light"); await page.screenshot({ path: `${dir}/vol-1280-team-light.png` });
+  await page.keyboard.press("Escape");
+  await audit(page, "vol-1280-teams", false);
+
+  // Staff: an open shift for three people, then Cara assigned although she marked the day unavailable (saved with a warning), then an edit.
+  await page.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(page);
+  await page.locator("[data-volunteers-add]").click();
+  const shiftDialog = page.getByRole("dialog", { name: "New shift" });
+  await shiftDialog.getByRole("button", { name: "Save" }).click();
+  await expect(shiftDialog.getByText("Enter a title")).toBeVisible();
+  await shiftDialog.getByLabel("Title").fill("Sunday welcome");
+  await shiftDialog.getByLabel("Starts").fill(`${day}T09:00`);
+  await shiftDialog.getByLabel("Ends").fill(`${day}T11:00`);
+  await shiftDialog.getByLabel("People needed").fill("3");
+  await shiftDialog.getByLabel("Open sign-up").check();
+  await scheme(page, "dark"); await page.screenshot({ path: `${dir}/vol-1280-shift-form-dark.png` });
+  await scheme(page, "light"); await page.screenshot({ path: `${dir}/vol-1280-shift-form-light.png` });
+  await shiftDialog.getByRole("button", { name: "Save" }).click();
+  await expect(shiftDialog).toBeHidden();
+  await expect(page.locator('[data-shift-row="Sunday welcome"]')).toBeVisible();
+  await rowMenu(page, "Sunday welcome", "Assign people");
+  const assign = page.getByRole("dialog", { name: "Assign people" });
+  await assign.getByRole("button", { name: "Assign Cara Lind" }).click();
+  await toast(page, "Saved with a warning: Marked unavailable that day");
+  await expect(assign.getByText("Assigned")).toBeVisible();
+  await assign.getByRole("button", { name: "Done" }).click();
+  await rowMenu(page, "Sunday welcome", "Edit");
+  const edit = page.getByRole("dialog", { name: "Edit shift" });
+  await expect(edit.getByLabel("Title")).toHaveValue("Sunday welcome");
+  await edit.getByLabel("People needed").fill("4");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.locator("main").getByText("1 of 4")).toBeVisible();
+
+  // Member Ana signs up, then asks Ben to take her place.
+  await ana.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(ana);
+  await rowMenu(ana, "Sunday welcome", "Sign up");
+  await toast(ana, "Saved");
+  const anaRow = ana.locator('[data-my-shift="Sunday welcome"]');
+  await expect(anaRow).toBeVisible();
+  await anaRow.getByRole("button", { name: "Ask for a swap" }).click();
+  const swap = ana.getByRole("dialog", { name: "Ask for a swap" });
+  await swap.getByText("Ben Stone").click();
+  await swap.getByRole("button", { name: "Ask" }).click();
+  await expect(swap).toBeHidden();
+  await expect(anaRow.getByText("Swap requested")).toBeVisible();
+  await expect(ana.getByRole("link", { name: "Requests" })).toHaveCount(0);
+
+  // Before Ben answers, staff cannot approve; Ben accepts, then staff approve.
+  await page.goto(`${base}?tab=requests`);
+  await hydrated(page);
+  await expect(page.locator("main").getByText("Waiting for Ben Stone")).toBeVisible();
+  await expect(page.locator("main").getByRole("button", { name: "Approve" })).toBeDisabled();
+  await ben.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(ben);
+  const benRow = ben.locator('[data-my-shift="Sunday welcome"]');
+  await expect(benRow.getByText("Ana Pop asked you to take this shift")).toBeVisible();
+  await benRow.getByRole("button", { name: "Accept swap" }).click();
+  await toast(ben, "Saved");
+  await page.reload();
+  await hydrated(page);
+  await expect(page.locator("main").getByText("Ben Stone accepted")).toBeVisible();
+  await audit(page, "vol-1280-requests", false);
+  await page.locator("main").getByRole("button", { name: "Approve" }).click();
+  await expect(page.locator("main").getByText("No pending requests").first()).toBeVisible();
+
+  // The rota with people on it: the list by day and the week grid, light and dark.
+  await page.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(page);
+  await expect(page.locator('[data-shift-row="Sunday welcome"]')).toBeVisible();
+  await audit(page, "vol-1280-rota", false);
+  await page.getByRole("radio", { name: "Week" }).click();
+  await expect(page.locator("[data-rota-week]")).toBeVisible();
+  await audit(page, "vol-1280-week", false);
+  await page.getByRole("radio", { name: "List" }).click();
+  await page.locator('[data-shift-row="Sunday welcome"] button').click();
+  const sheet = page.locator("[data-shift-sheet]");
+  await expect(sheet.getByText("Ben Stone")).toBeVisible();
+  await expect(sheet.getByText("Cara Lind")).toBeVisible();
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/vol-1280-shift-${mode}.png` }); }
+  await scheme(page, "light");
+  await page.keyboard.press("Escape");
+
+  // Availability: Ana marks a day unavailable and back; staff see who is away.
+  await ana.goto(`${base}?tab=availability&day=${day}`);
+  await hydrated(ana);
+  await ana.locator(`[data-day="${day}"] button`).click();
+  await ana.locator("[data-availability-toggle]").click();
+  await toast(ana, "Saved");
+  await expect(ana.locator("[data-availability-toggle]")).toHaveText("Mark available");
+  await page.goto(`${base}?tab=availability&day=${day}`);
+  await hydrated(page);
+  await page.locator(`[data-day="${day}"] button`).click();
+  await expect(page.locator("[data-availability-day]").getByText("Ana Pop")).toBeVisible();
+  await audit(page, "vol-1280-availability", false);
+  await ana.locator("[data-availability-toggle]").click();
+  await expect(ana.locator("[data-availability-toggle]")).toHaveText("Mark unavailable");
+
+  // Phone (390 and 360): no visible title, nothing in the top bar, the four pills in full, search then pills then count; 44px targets.
+  const phone = await (await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" })).newPage();
+  phone.on("pageerror", (error) => errors.push(`phone ${phone.url()} ${error.message.slice(0, 60)}`));
+  for (const width of [390, 360]) {
+    await phone.setViewportSize({ width, height: 844 });
+    await phone.goto(`${base}?tab=rota&day=${day}`);
+    await hydrated(phone);
+    expect((await phone.getByRole("heading", { name: "Volunteers", level: 1 }).boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+    await expect(phone.locator("[data-shell-header-page] button")).toHaveCount(0);
+    await expect(phone.locator("[data-volunteers-tabs] a")).toHaveCount(4);
+    expect(await phone.locator("[data-volunteers-tabs] a").evaluateAll((pills) => pills.filter((pill) => { const r = pill.getBoundingClientRect(), list = pill.closest("ul")!.getBoundingClientRect(); return r.left < list.left - 0.5 || r.right > list.right + 0.5 || pill.scrollWidth > pill.clientWidth + 1; }).map((pill) => pill.textContent)), `${width} truncated pills`).toEqual([]);
+    expect(await phoneListOrderProblems(phone), `${width} list order`).toEqual([]);
+    await audit(phone, `vol-${width}-rota`, true, width === 360 ? ["light"] : ["light", "dark"]);
+  }
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(phone);
+  await phone.locator('[data-shift-row="Sunday welcome"] button').click();
+  const phoneSheet = phone.locator("[data-shift-sheet]");
+  await expect(phoneSheet).toBeVisible();
+  expect((await phoneSheet.boundingBox())!.width).toBeGreaterThanOrEqual(389);
+  // Nothing in the sheet shows a focus ring when it opens (focus goes to the sheet itself), so the shots are taken before the menu is used.
+  await expect(phoneSheet).toBeFocused();
+  for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `${dir}/vol-390-shift-${mode}.png` }); }
+  await scheme(phone, "light");
+  await phoneSheet.getByRole("button", { name: "More actions" }).click();
+  await expect(phone.getByRole("menuitem", { name: "Assign people" })).toBeVisible();
+  await phone.keyboard.press("Escape");
+  for (const tab of ["teams", "requests", "availability"]) {
+    await phone.goto(`${base}?tab=${tab}&day=${day}`);
+    await hydrated(phone);
+    await audit(phone, `vol-390-${tab}`, true);
+  }
+  await phone.context().close();
+
+  // A member on a phone: no Requests pill, their own shift and its buttons.
+  const anaPhone = await (await browser.newContext({ storageState: await ana.context().storageState(), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" })).newPage();
+  await anaPhone.goto(`${base}?tab=rota&day=${day}`);
+  await hydrated(anaPhone);
+  await expect(anaPhone.locator("[data-volunteers-tabs] a")).toHaveCount(3);
+  await audit(anaPhone, "vol-390-member", true);
+  await anaPhone.context().close();
+
+  // A viewer: no menu entry, the neutral access state and a refused change.
+  const viewer = await person(browser, page, tenant, "Vic Viewer", "viewer");
+  await viewer.goto(base);
+  await expect(viewer.getByRole("heading", { level: 1 })).toHaveText(/access/i);
+  await expect(viewer.getByRole("link", { name: "Volunteers" })).toHaveCount(0);
+  expect((await viewer.request.post(api, { headers: { origin }, data: { action: "availability", date: day, unavailable: true } })).status()).toBe(404);
+  await viewer.screenshot({ path: `${dir}/vol-1280-viewer-light.png` });
+  for (const other of [viewer, ana, ben, cara]) await other.context().close();
+  expect(errors).toEqual([]);
+});

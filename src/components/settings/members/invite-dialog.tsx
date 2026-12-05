@@ -20,7 +20,7 @@ import { GrantRows } from "./grant-rows";
 
 /**
  * Invite someone by email with a role and, for a collaborator, the areas they can open. Nothing is added until they accept; invitation email is not
- * sent yet, so the toast says so. When the invitation route returns a one-time link, the toast offers Copy link.
+ * sent yet, so the toast says so. When the invitation route returns a one-time accept link on the app's origin, the toast offers Copy link.
  */
 export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }: { tenantId: string; open: boolean; owner: boolean; onOpenChange: (open: boolean) => void; onInvited: () => void }) {
   const t = useTranslations("MembersSettings"), request = useRequest();
@@ -36,7 +36,8 @@ export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }:
       body: { email: value, role, grants: grantsPayload(role, grants), canManageAdmins: role === "admin" && owner && admins } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    const link = inviteLink(result.data);
+    // Checks the returned link against the page's own origin (a check, not a link built from the request host: links come from the server).
+    const link = inviteLink(result.data, new URL(document.baseURI).origin);
     const copy = link ? { label: t("invite.copyLink"), onClick: () => { void navigator.clipboard?.writeText(link).then(() => notify.success(t("invite.copied"), { id: "member-invite-copy" })); } } : undefined;
     notify.success(t("invite.created", { email: value }), { id: "member-invite", description: link ? undefined : t("invite.notSent"), action: copy });
     reset(); onOpenChange(false); onInvited();

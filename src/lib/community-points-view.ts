@@ -87,3 +87,24 @@ export function levelProgress(summary: PointsSummary): { percent: number; remain
   const span = summary.nextAt - summary.previousAt;
   return { percent: span > 0 ? Math.min(100, Math.max(0, Math.floor(((summary.points - summary.previousAt) / span) * 100))) : 0, remaining: summary.nextAt - summary.points };
 }
+
+export type LevelStep = { level: number; at: number; state: "reached" | "next" | "locked" };
+
+/**
+ * The level ladder for the level card: level 1 starts at 0 points and level n + 1 at the n-th threshold, the same rule the server uses for the
+ * summary (level = 1 + thresholds at or below the member's lifetime points). The first level not reached is "next"; the rest are "locked".
+ */
+export function levelLadder(points: number, thresholds: readonly number[]): LevelStep[] {
+  const steps = [0, ...thresholds].map((at, index) => ({ level: index + 1, at }));
+  const nextIndex = steps.findIndex((step) => step.at > points);
+  return steps.map((step, index) => ({ ...step, state: step.at <= points ? "reached" : index === nextIndex ? "next" : "locked" }));
+}
+
+/** A leaderboard row's bar: its points as a whole percentage of the leader's (the first row), so the bar never implies a total the server did not send. */
+export function leaderShare(points: number, top: number): number {
+  return top > 0 ? Math.min(100, Math.max(0, Math.round((points / top) * 100))) : 0;
+}
+
+/** The leaderboard periods the server reads (7 days, 30 days, all time). Here, not in the client leaderboard, so server pages can read the value. */
+export const leaderboardPeriods = ["7", "30", "all"] as const;
+export type LeaderboardPeriod = (typeof leaderboardPeriods)[number];

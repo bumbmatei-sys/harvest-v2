@@ -36,10 +36,15 @@ describe("Settings > Members helpers", () => {
     const open = openInvitations([at("pending", "2026-12-19T12:00:00Z"), at("pending", "2026-12-01T12:00:00Z"), at("accepted", "2026-12-19T12:00:00Z"), at("revoked", "2026-12-19T12:00:00Z")], now);
     expect(open.map((item) => item.expired)).toEqual([false, true]);
   });
-  it("offers Copy link only when the route returns an http link", () => {
-    expect(inviteLink({ id: "i", delivered: false })).toBeNull();
-    expect(inviteLink({ id: "i", link: "https://harvest.test/invite/abc" })).toBe("https://harvest.test/invite/abc");
-    expect(inviteLink({ link: "javascript:alert(1)" })).toBeNull();
-    expect(inviteLink(null)).toBeNull();
+  it("offers Copy link only for an http(s) acceptUrl on the app's own origin", () => {
+    const app = "https://harvest.test";
+    expect(inviteLink({ id: "i", delivered: false }, app)).toBeNull();
+    expect(inviteLink({ id: "i", acceptUrl: "https://harvest.test/api/workspace-invitations/accept#token=abc" }, app)).toBe("https://harvest.test/api/workspace-invitations/accept#token=abc");
+    expect(inviteLink({ acceptUrl: "/api/workspace-invitations/accept#token=abc" }, app)).toBe("https://harvest.test/api/workspace-invitations/accept#token=abc");
+    expect(inviteLink({ id: "i", link: "https://harvest.test/invite/abc" }, app)).toBeNull();
+    expect(inviteLink({ acceptUrl: "https://elsewhere.test/accept#token=abc" }, app)).toBeNull();
+    expect(inviteLink({ acceptUrl: "javascript:alert(1)" }, app)).toBeNull();
+    expect(inviteLink({ acceptUrl: "//elsewhere.test/accept" }, app)).toBeNull();
+    expect(inviteLink(null, app)).toBeNull();
   });
 });

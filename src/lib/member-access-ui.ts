@@ -47,9 +47,16 @@ export function openInvitations(invitations: readonly Invitation[], now: Date): 
   return invitations.filter((invitation) => invitation.status === "pending").map((invitation) => ({ ...invitation, expired: new Date(invitation.expiresAt).getTime() <= now.getTime() }));
 }
 
-/** A one-time invite link, when the invitation route returns one (not yet: the route returns the id only). The Copy link action renders only then. */
-export function inviteLink(response: unknown): string | null {
-  if (typeof response !== "object" || response === null) return null;
-  const link = (response as { link?: unknown }).link;
-  return typeof link === "string" && /^https?:\/\//.test(link) ? link : null;
+/**
+ * The one-time accept link the invitation route returns as `acceptUrl` (#448), resolved against the app's own address. The Copy link action renders
+ * only for an http(s) link on the app's own origin (`origin`, the page's); anything else (no link, another site, another scheme) gives null.
+ */
+export function inviteLink(response: unknown, origin: string): string | null {
+  if (typeof response !== "object" || response === null || !origin) return null;
+  const link = (response as { acceptUrl?: unknown }).acceptUrl;
+  if (typeof link !== "string" || !link) return null;
+  try {
+    const url = new URL(link, origin);
+    return /^https?:$/.test(url.protocol) && url.origin === new URL(origin).origin ? url.href : null;
+  } catch { return null; }
 }
