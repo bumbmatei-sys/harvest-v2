@@ -13,6 +13,7 @@ export type LiveEventRecord = {
   id: string; community_id: string; title: string; provider_video_id: string;
   scheduled_start: string; scheduled_end: string | null; state: typeof liveStates[number];
   comments_mode: typeof liveCommentsModes[number]; started_at: string | null; ended_at: string | null;
+  donation_link?: string;
   version: number; created_at: string; updated_at: string;
 };
 
@@ -58,7 +59,7 @@ export function autoCloseLiveEvents(db: Database, userId: string, slug: string) 
 }
 
 /** Gate before authentication and DB creation, including when the existing Communities flag is enabled. */
-export function communityLiveRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean }) {
+export function communityLiveRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean; maxJsonBytes?: number }) {
   const route = communityRoute(run,options);
   return (request: Request, context: { params: Promise<P> }) => communityLiveEnabled() ? route(request,context) : Promise.resolve(new Response(null,{ status:404 }));
 }
