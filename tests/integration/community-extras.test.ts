@@ -57,13 +57,14 @@ it("returns only the verified member's join answers", async () => {
 it("lets community moderators attach replays to a past event for eligible members of that placement", async () => {
   const id = randomUUID(), now = Date.now();
   await saveEvent(f.db, owner, tenant, id, { title: "Synthetic past event", timeZone: "UTC",
-    startsAt: new Date(now - 7200_000).toISOString(), endsAt: new Date(now - 3600_000).toISOString(), version: 0 });
+    startsAt: new Date(now + 3600_000).toISOString(), endsAt: new Date(now + 7200_000).toISOString(), version: 0 });
   await setEventPlacement(f.db, owner, tenant, id, club, true);
   const replay = { url: "https://video.example.invalid/replay", recap: "Synthetic recap" };
   const write = (person: string, address: string, value: typeof replay | null) =>
     communityReplay(f.db, person, address, id, { body: { replay: value } });
   await expect(write(mod, slug, replay)).rejects.toMatchObject({ status: 404 });
   await transitionEvent(f.db, owner, tenant, id, { version: 1, action: "publish" });
+  await f.admin.query("update events set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where tenant_id=$1 and id=$2", [tenant, id]);
   await expect(write(member, slug, replay)).rejects.toMatchObject({ status: 404 });
   expect(await write(mod, slug, replay)).toEqual({ replay });
   expect(await communityReplay(f.db, member, slug, id)).toEqual({ replay });
