@@ -11476,6 +11476,129 @@
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}"
   },
+  "MinistryPage": {
+    "title": "Ministry page",
+    "more": "More actions",
+    "discard": "Discard changes",
+    "saved": "Ministry page saved",
+    "conflict": "This page changed elsewhere. Reload to see the latest version.",
+    "urlPlaceholder": "https://",
+    "reload": "Reload",
+    "published": {
+      "label": "Published"
+    },
+    "preview": {
+      "open": "Preview",
+      "title": "Public preview",
+      "close": "Close preview",
+      "unnamed": "Your ministry"
+    },
+    "sections": {
+      "identity": "Identity",
+      "contact": "Contact",
+      "links": "Links",
+      "serviceTimes": "Service times",
+      "locations": "Locations"
+    },
+    "fields": {
+      "name": "Name",
+      "tradition": "Tradition",
+      "description": "Description",
+      "website": "Website",
+      "email": "Email",
+      "phone": "Phone",
+      "logo": "Logo",
+      "cover": "Cover"
+    },
+    "images": {
+      "add": {
+        "logo": "Add logo",
+        "cover": "Add cover"
+      },
+      "change": {
+        "logo": "Change logo",
+        "cover": "Change cover"
+      },
+      "remove": {
+        "logo": "Remove logo",
+        "cover": "Remove cover"
+      },
+      "pick": {
+        "logo": "Choose a logo",
+        "cover": "Choose a cover"
+      },
+      "logoAlt": "Ministry logo",
+      "coverAlt": "Ministry cover",
+      "options": {
+        "logo": "Logo options",
+        "cover": "Cover options"
+      },
+      "visibleTo": "Visible to"
+    },
+    "issues": {
+      "required": "Required",
+      "invalid": "Check this value",
+      "publicName": "Publishing needs a name set to Public",
+      "link": "Each link needs a label and an https address"
+    },
+    "visibility": {
+      "public": "Public",
+      "members": "Members",
+      "staff": "Staff",
+      "label": "{field}: visible to {value}"
+    },
+    "socialLinks": {
+      "label": "Label",
+      "labelFor": "Link {number} label",
+      "urlFor": "Link {number} address",
+      "remove": "Remove link {number}",
+      "add": "Add link",
+      "empty": "No links yet."
+    },
+    "serviceTimes": {
+      "item": "Service time {number}",
+      "placeholder": "Sunday 10:00",
+      "remove": "Remove service time {number}",
+      "add": "Add service time",
+      "empty": "No service times yet."
+    },
+    "locations": {
+      "add": "Add location",
+      "empty": "No locations yet.",
+      "primary": "Primary",
+      "serviceTimeCount": "{count, plural, =0 {No service times} one {# service time} other {# service times}}",
+      "actionsFor": "Actions for {name}",
+      "edit": "Edit",
+      "makePrimary": "Make primary",
+      "openInMaps": "Open in maps",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "done": "Done",
+      "removeTitle": "Remove this location?",
+      "removeDescription": "It leaves the page when you save.",
+      "addTitle": "Add location",
+      "editTitle": "Edit location",
+      "fields": {
+        "name": "Name",
+        "address1": "Address",
+        "address2": "Address line 2",
+        "city": "City",
+        "region": "Region",
+        "postalCode": "Postcode",
+        "country": "Country"
+      },
+      "serviceTimes": "Service times",
+      "serviceTime": "Service time {number}",
+      "serviceTimePlaceholder": "Sunday 10:00",
+      "removeServiceTime": "Remove service time {number}",
+      "addServiceTime": "Add service time",
+      "visibilityField": "Location",
+      "issues": {
+        "required": "Required",
+        "invalid": "Check this value"
+      }
+    }
+  },
   "Ledger": {
     "title": "Income and expenses",
     "moneyIn": "+{amount}",

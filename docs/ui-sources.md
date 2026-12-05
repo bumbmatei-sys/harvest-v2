@@ -961,6 +961,24 @@ Desktop and phone together. **One kit item**, approved by the founder on **4 Dec
 
 Not approved and not built: a dedicated kit leaderboard or challenge-card block. If the founder wants one, the request goes through the kit approval gate first.
 
+### Ministry administration screens: Ministry page (5 Dec 2026)
+
+One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
+
+| Piece | Kit item | Harvest file | Notes |
+|---|---|---|---|
+| Cover band, overlapping logo, image menus on the images, stacked sections | form-layout14 (premium); round image buttons are `PhoneRoundButton` (button-group15) with the shared `DropdownMenu`; sections through `FormSection` (stacked, title above the fields, founder feedback 5 Dec) | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
+| Published row | switch-card1 (premium), as `ListInDiscover` | same file | One card at the top; also in the phone More menu. |
+| Links and service times | list-block26 (premium), as `BioBlockRow` | same file (`ListRows`) | Rows with remove and Add; no drag (the list order is the entry order). |
+| Locations list | list-block29 (premium) | `src/components/ministry-page/ministry-locations.tsx` | Kit code, 17 of 76 lines identical (22%). |
+| Add or edit a location | dashboard-modal22 (premium) | `src/components/ministry-page/location-dialog.tsx` | Kit code, 24 of 93 lines identical (25%); full screen on a phone. |
+| Open in maps, preview places | contact10 (premium), `BioLocation` | `ministry-locations.tsx`, `ministry-page-preview.tsx` | A maps search link only; no tiles, nothing requested until tapped. |
+| Public preview | profile-block2 (free), `BioCover` and `BioHeader` | `src/components/ministry-page/ministry-page-preview.tsx` | Harvest-owned composition; only fields set to Public. |
+| Remove a location | alert-dialog1 (free), `ConfirmDialog` | `ministry-locations.tsx` | |
+| Who sees a field | none new (DropdownMenu radio group) | `src/components/ministry-page/visibility-menu.tsx` | Compact icon-and-word button: Public, Members, Staff. |
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
+
 ### Ministry administration screens: Income and expenses (founder approval, 5 Dec 2026)
 
 The founder approved the ministry administration kit list on **5 Dec 2026** (`kitApprovals`, "Ministry administration screens"): new items `tables16`, `list-block7`, `tables23`, `form-layout18`, `dashboard-modal17`, `tables7` (free), `tables5` (free) and `list-block18`, plus reuse of items already approved. Founder answers: a pending invitation shows Copy link (delivery stays off); profile and locations are one page; the ledger lives under Giving as "Income and expenses"; the volunteer rota is a list by day on phones and a week view on desktop. `tables16`, `tables5` and `tables11` need TanStack Table, so only their layout is used on `DataTable`. Registry entries retrieved 2026-12-05 with the token from the environment (never printed or stored). Identical lines by `scripts/ui-identical.sh` against the item's `index.tsx`.
