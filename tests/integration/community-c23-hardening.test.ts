@@ -40,6 +40,7 @@ const appGrants: Record<string, string> = {
   community_comments: "SIU", community_daily_counts: "S", community_dm_blocks: "S", community_dm_conversations: "S", community_dm_messages: "S",
   community_dm_participants: "S", community_dm_report_evidence: "", community_email_deliveries: "", community_email_feedback: "", community_email_feedback_grants: "", community_email_suppressions: "", community_event_links: "", community_exits: "S",
   community_files: "SIU", community_picture_files: "SI", community_harvest_report_quotas: "", community_harvest_reports: "", community_invites: "SIU", community_likes: "SIU", community_live_comments: "", community_live_events: "S", community_member_profiles: "",
+  community_live_prayers: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
@@ -199,11 +200,11 @@ describe("catalog", () => {
     expect(required.filter(([table, cols]) => !has(table, cols)).map(([table, cols]) => `${table}(${cols.join(", ")})`)).toEqual([]);
   });
 
-  it("guards forum posts, comments and reports with the write-limit trigger", async () => {
+  it("guards forum posts, comments, reports and live prayers with the write-limit trigger", async () => {
     const { rows } = await f.admin.query(`select c.relname, t.tgname, pg_get_triggerdef(t.oid) as def from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like '%_rate_guard' order by 1`);
     expect(rows.map((r) => [r.relname, r.def.match(/community_write_rate_guard\((.*)\)/)?.[1]])).toEqual([
-      ["community_comments", "'author_id', '30'"], ["community_posts", "'author_id', '10'"], ["community_reports", "'reporter_id', '20'"]]);
+      ["community_comments", "'author_id', '30'"], ["community_live_prayers", "'author_id', '10'"], ["community_posts", "'author_id', '10'"], ["community_reports", "'reporter_id', '20'"]]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { livePrayerExpiry, livePrayerSubmissionChoices, mayPublishLivePrayer, mayRequestLivePrayerDeletion,
-  projectLivePrayerWall, requireLivePrayerCollection, reviewLivePrayerIdentity, type LivePrayerActor, type LivePrayerMetadata } from "../../src/server/community-live-prayer";
+  projectLivePrayerWall, livePrayerCollectionEnabled, reviewLivePrayerIdentity, type LivePrayerActor, type LivePrayerMetadata } from "../../src/server/community-live-prayer";
 
 vi.mock("server-only", () => ({}));
 
@@ -52,18 +52,11 @@ it("requires an independent wall opt-in and shares only the attribution chosen b
   expect(projectLivePrayerWall(member, { ...published, wallOptIn: false }, now, "Synthetic chosen name")).toBeNull();
 });
 
-it("expires at the earlier unpublished deadline and enforces the prayer-wall deadline", async () => {
-  const closeEarly = { ...privateRequest, state: "closed" as const, closedAt: now + day };
-  const closeLate = { ...closeEarly, closedAt: now + 89 * day };
-  expect(livePrayerExpiry(closeEarly)).toBe(now + 31 * day);
-  expect(livePrayerExpiry(closeLate)).toBe(now + 90 * day);
-  const log = vi.fn(async () => {});
-  expect(await reviewLivePrayerIdentity(moderator, closeEarly, now + 31 * day - 1, log)).not.toBeNull();
-  expect(await reviewLivePrayerIdentity(moderator, closeEarly, now + 31 * day, log)).toBeNull();
+it("expires every request 90 days after submission even if published", async () => {
   const published = { ...privateRequest, state: "published" as const, publishedAt: now + day, wallOptIn: true };
-  expect(livePrayerExpiry(published)).toBe(now + 181 * day);
-  expect(projectLivePrayerWall(member, published, now + 181 * day - 1, null)).not.toBeNull();
-  expect(projectLivePrayerWall(member, published, now + 181 * day, null)).toBeNull();
+  expect(livePrayerExpiry(published)).toBe(now + 90 * day);
+  expect(projectLivePrayerWall(member, published, now + 90 * day - 1, null)).not.toBeNull();
+  expect(projectLivePrayerWall(member, published, now + 90 * day, null)).toBeNull();
 });
 
 it("allows authors to request deletion after leaving and suppresses erased or deleted records from all projections", async () => {
@@ -80,8 +73,6 @@ it("allows authors to request deletion after leaving and suppresses erased or de
   expect(log).not.toHaveBeenCalled();
 });
 
-it("refuses collection even with synthetic flag values", () => {
-  vi.stubEnv("HARVEST_COMMUNITY_LIVE_PRAYER", "enabled");
-  try { expect(requireLivePrayerCollection).toThrow(expect.objectContaining({ status: 404 })); }
-  finally { vi.unstubAllEnvs(); }
+it("refuses production collection even when explicitly enabled", () => {
+  expect(livePrayerCollectionEnabled({ NODE_ENV: "production", HARVEST_COMMUNITY_LIVE_PRAYER: "enabled" })).toBe(false);
 });
