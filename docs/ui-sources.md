@@ -952,7 +952,7 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 
 ### Ministry administration screens: Volunteers (5 Dec 2026)
 
-`/workspaces/[tenantId]/volunteers`: Rota, Teams, Requests (staff) and Availability as page pills, on the existing roster API only (no server change, no migration). The founder approved the 5 Dec ministry kit list (`kitApprovals`, "Ministry administration screens"); the new items used here are tables23, tables7, form-layout18, dashboard-modal17 and list-block24 (list-block24 was first approved on 1 Dec, Studio Admin audit fixes, and is on the 5 Dec list as approved reuse; this is its first use). Line shares are from `scripts/ui-identical.sh` against the registry files retrieved on 5 Dec.
+`/workspaces/[tenantId]/volunteers`: Rota, Teams, Requests (staff) and Away (availability) as page pills, on the existing roster API only (no server change, no migration). The founder approved the 5 Dec ministry kit list (`kitApprovals`, "Ministry administration screens"); the new items used here are tables23, tables7, form-layout18, dashboard-modal17 and list-block24 (list-block24 was first approved on 1 Dec, Studio Admin audit fixes, and is on the 5 Dec list as approved reuse; this is its first use). Line shares are from `scripts/ui-identical.sh` against the registry files retrieved on 5 Dec.
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
