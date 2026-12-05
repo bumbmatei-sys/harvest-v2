@@ -156,6 +156,7 @@ const reviewedNotExported = {
     community_invites: "created_by redeemed_by",
     // Synthetic-only and hard-disabled. Author export and account erasure must be wired before activation.
     community_live_comments: "author_id",
+    community_live_prayers: "author_id",
     community_live_events: "created_by",
     community_messages: "deleted_by pinned_by",
     community_moderation_actions: "actor_id subject_user_id",

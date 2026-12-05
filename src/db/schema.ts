@@ -2605,6 +2605,28 @@ export const communityLiveComments = pgTable("community_live_comments", {
     (${t.state} <> 'deleted' and ${t.body} is not null and length(${t.body}) between 1 and 300 and octet_length(${t.body}) <= 1200 and ${t.bodyHash} ~ '^[0-9a-f]{64}$' and ${t.bodyHash} is not null)`),
 ]);
 
+export const communityLivePrayers = pgTable("community_live_prayers", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  envelope: jsonb("envelope").notNull(),
+  identity: text("identity", { enum: ["named", "anonymous"] }).notNull(),
+  wallOptIn: boolean("wall_opt_in").notNull(),
+  onWall: boolean("on_wall").notNull().default(false),
+  state: text("state", { enum: ["new", "in_prayer", "closed"] }).notNull().default("new"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, t => [
+  foreignKey({ name: "community_live_prayer_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  index("community_live_prayer_queue").on(t.tenantId, t.communityId, t.eventId, t.id),
+  index("community_live_prayer_expiry").on(t.expiresAt, t.id),
+  index("community_live_prayer_author").on(t.authorId, t.communityId, t.createdAt),
+  check("community_live_prayer_identity", sql`${t.identity} in ('named','anonymous')`),
+  check("community_live_prayer_state", sql`${t.state} in ('new','in_prayer','closed')`),
+  check("community_live_prayer_wall", sql`not ${t.onWall} or (${t.wallOptIn} and ${t.state} <> 'closed')`),
+]);
+
 // NL-01 is identity-linked record keeping only; consent remains in contact_consents.
 export const newsletterAudiences = pgTable("newsletter_audiences", {
  tenantId: uuid("tenant_id").notNull().references(()=>workspaces.tenantId), id:uuid("id").notNull().defaultRandom(),name:text("name").notNull(),
