@@ -1,9 +1,11 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { crmContactStars, users } from "../../src/db/schema";
 import { createContact, eraseContact, listContacts } from "../../src/server/contacts";
 import { createFieldDefinition, patchRecordFields } from "../../src/server/crm-fields";
+import { mergeContacts } from "../../src/server/crm-merge";
 import { setContactStar } from "../../src/server/crm-stars";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -51,7 +53,11 @@ describe("starred people (0194)", () => {
   });
 
   it("row security blocks writing a star for someone else or in another ministry", async () => {
-    await expect(withTenant(f.db, owner, tenant, "contacts:read", (tx) => tx.insert(crmContactStars).values({ tenantId: tenant, userId: colleague, contactId: people[3].id }))).rejects.toBeTruthy();
+    await expect(withTenant(f.db, owner, tenant, "contacts:read", async (tx) => {
+      await tx.execute(sql`select set_config('app.crm_contact_stars_erase', ${tenant}, true)`);
+      expect((await tx.select().from(crmContactStars)).map((row) => row.userId)).toEqual([owner]);
+      return tx.insert(crmContactStars).values({ tenantId: tenant, userId: colleague, contactId: people[3].id });
+    })).rejects.toMatchObject({ cause: { code: "42501" } });
     await expect(withTenant(f.db, stranger, otherTenant, "contacts:read", (tx) => tx.insert(crmContactStars).values({ tenantId: tenant, userId: stranger, contactId: people[3].id }))).rejects.toBeTruthy();
     // harvest_app may not update rows at all.
     await expect(withTenant(f.db, owner, tenant, "contacts:read", (tx) => tx.update(crmContactStars).set({ createdAt: new Date(0) }))).rejects.toBeTruthy();
@@ -87,6 +93,41 @@ describe("starred people (0194)", () => {
     expect((await starRows(owner, tenant)).map((row) => row.contactId)).toEqual([people[0].id]);
   });
 
+  it("merges source and target stars per user, preserving both private ownership and the existing target star", async () => {
+    const target = await createContact(f.db, owner, tenant, { name: "Merge target" });
+    const source = await createContact(f.db, owner, tenant, { name: "Merge source" });
+    const unrelated = await createContact(f.db, stranger, otherTenant, { name: "Unrelated person" });
+    await putMember(f.db, owner, tenant, `${stranger}@example.invalid`, "member");
+    await setContactStar(f.db, owner, tenant, target.id, { starred: true });
+    await setContactStar(f.db, owner, tenant, source.id, { starred: true });
+    await setContactStar(f.db, colleague, tenant, source.id, { starred: true });
+    await setContactStar(f.db, stranger, tenant, target.id, { starred: true });
+    await setContactStar(f.db, stranger, otherTenant, unrelated.id, { starred: true });
+
+    const before = await Promise.all([starRows(owner, tenant), starRows(colleague, tenant), starRows(stranger, tenant), starRows(stranger, otherTenant)]);
+    const targetStar = before[0].find((row) => row.contactId === target.id);
+    const movedStar = before[1].find((row) => row.contactId === source.id);
+    expect(targetStar).toBeDefined();
+    expect(movedStar).toBeDefined();
+
+    const mergeInput = { sourceId: source.id, targetVersion: target.version, sourceVersion: source.version };
+    await expect(mergeContacts(f.db, colleague, tenant, target.id, mergeInput)).rejects.toMatchObject({ status: 403 });
+    await expect(mergeContacts(f.db, stranger, otherTenant, unrelated.id, mergeInput)).rejects.toMatchObject({ status: 404 });
+    await expect(withTenant(f.db, colleague, tenant, "contacts:read", (tx) => tx.execute(
+      sql`select public.merge_contacts(${tenant}::uuid, ${target.id}::uuid, ${source.id}::uuid)`,
+    ))).rejects.toMatchObject({ cause: { code: "42501" } });
+
+    expect(await mergeContacts(f.db, owner, tenant, target.id, mergeInput)).toMatchObject({ id: target.id });
+    const pair = (rows: Awaited<ReturnType<typeof starRows>>) => rows.filter((row) => [target.id, source.id].includes(row.contactId));
+    expect(pair(await starRows(owner, tenant))).toEqual([targetStar]);
+    expect(pair(await starRows(colleague, tenant))).toEqual([{ ...movedStar, contactId: target.id }]);
+    expect(pair(await starRows(stranger, tenant))).toEqual(pair(before[2]));
+    expect(await starRows(stranger, otherTenant)).toEqual(before[3]);
+    const { rows } = await f.admin.query(`select user_id, contact_id from public.crm_contact_stars
+      where tenant_id = $1 and contact_id in ($2, $3) order by user_id`, [tenant, target.id, source.id]);
+    expect(rows).toEqual([colleague, owner, stranger].map((user_id) => ({ user_id, contact_id: target.id })));
+  });
+
   it("leaving the ministry removes the member's stars", async () => {
     await setContactStar(f.db, colleague, tenant, people[3].id, { starred: true });
     await f.admin.query("delete from public.workspace_members where tenant_id = $1 and user_id = $2", [tenant, colleague]);
@@ -110,5 +151,20 @@ describe("demo ministry seed", () => {
     const { rows } = await f.admin.query("select name from public.workspaces where tenant_id = $1", [summary.tenantId]);
     expect(rows[0].name).toBe(DEMO_MINISTRY);
     await expect(seedDemoMinistry(f.db, demoOwner, { slugSuffix: "it2" })).rejects.toThrow("DEMO_SEED_ALREADY_SEEDED");
+  }, 240_000);
+
+  it("never writes history in the future when seeded just after midnight UTC", async () => {
+    const earlyOwner = "star-demo-early";
+    await f.db.insert(users).values({ id: earlyOwner, name: earlyOwner, email: `${earlyOwner}@example.invalid` });
+    // Today 00:30 UTC, or the real time if that is still ahead. Consent times are checked against the real clock and events must
+    // end after it, so `now` has to stay on today's UTC day and never be more than five minutes ahead; 09:00 and 10:00 are after it.
+    const wall = Date.now();
+    const early = new Date(Math.min(wall, new Date(wall).setUTCHours(0, 30, 0, 0)));
+    const summary = await seedDemoMinistry(f.db, earlyOwner, { admin: f.admin, slugSuffix: "early", now: early });
+    expect(summary).toMatchObject({ people: demoPeople.length, backdated: true });
+    const { rows } = await f.admin.query("select max(created_at) as latest from public.contacts where tenant_id = $1", [summary.tenantId]);
+    expect(new Date(rows[0].latest).getTime()).toBeLessThanOrEqual(early.getTime());
+    const consents = await f.admin.query("select max(occurred_at) as latest from public.contact_consents where tenant_id = $1", [summary.tenantId]);
+    expect(new Date(consents.rows[0].latest).getTime()).toBeLessThanOrEqual(early.getTime());
   }, 240_000);
 });

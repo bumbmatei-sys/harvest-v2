@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { Toolbar as ToolbarPrimitive } from "radix-ui";
-import { AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
+import { IndentDecrease, IndentIncrease, Plus, X, AlignCenter, Ellipsis, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Code2, Columns2, Highlighter, Italic, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered, Minus, Palette, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -36,10 +36,14 @@ const Sep = () => <ToolbarPrimitive.Separator className="mx-1 h-6 w-px shrink-0 
  */
 /** `extras`: actions another editor adds near the start of the bar, after undo and redo, so they stay in view (the blog's in-body picture), with the same look, tooltip and 44px targets. */
 export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => void };
-export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?: readonly ToolbarExtra[] }) {
+/**
+ * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, indent and outdent, undo, redo and
+ * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
+ */
+export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void }) {
   const t = useTranslations("Docs.toolbar"), c = useTranslations("Docs");
   const s = useEditorState({ editor, selector: ({ editor: e }) => ({
-    undo: e.can().undo(), redo: e.can().redo(), bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), code: e.isActive("code"),
+    undo: e.can().undo(), redo: e.can().redo(), list: e.isActive("listItem") || e.isActive("taskItem"), bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), code: e.isActive("code"),
     bullet: e.isActive("bulletList"), ordered: e.isActive("orderedList"), task: e.isActive("taskList"), details: e.isActive("details"), quote: e.isActive("blockquote"), codeBlock: e.isActive("codeBlock"),
     link: e.isActive("link"), href: (e.getAttributes("link").href as string | undefined) ?? "", table: e.isActive("table"),
     // The block the selection starts in (a selection that spans several blocks shows its first).
@@ -70,6 +74,29 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
       <DropdownMenuItem className="min-h-11" onSelect={() => kind === "color" ? run().unsetColor().run() : run().unsetHighlight().run()}>{t(kind === "color" ? "noColor" : "noHighlight")}</DropdownMenuItem>
     </>;
   }
+  const textStyle = <DropdownMenu><Tool label={t("textStyle")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="h-11 min-w-28 justify-between gap-1 px-2 lg:h-8" aria-label={t("textStyle")}>{s.level ? t(`h${s.level}` as "h1") : t("normal")}<ChevronDown className="size-3.5" aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem className="min-h-11" aria-current={s.level === 0 || undefined} onSelect={() => run().setParagraph().run()}>{t("normal")}</DropdownMenuItem>
+          {[1, 2, 3, 4].map((l) => <DropdownMenuItem key={l} className="min-h-11" aria-current={s.level === l || undefined} onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
+        </DropdownMenuContent></DropdownMenu>;
+  const keep = (e: React.MouseEvent<HTMLElement>) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); };
+  if (variant === "keyboard") {
+    const item = s.task ? "taskItem" : "listItem";
+    return <TooltipProvider delayDuration={400}>
+      <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar="keyboard" className="flex items-center gap-0.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]" onMouseDown={keep}>
+        {button(t("insert"), Plus, () => onPlus?.())}
+        <Sep />
+        {textStyle}
+        {button(t("indent"), IndentIncrease, () => run().sinkListItem(item).run(), !s.list)}
+        {button(t("outdent"), IndentDecrease, () => run().liftListItem(item).run(), !s.list)}
+        <Sep />
+        {button(t("undo"), Undo2, () => run().undo().run(), !s.undo)}
+        {button(t("redo"), Redo2, () => run().redo().run(), !s.redo)}
+        <span className="ms-auto" />
+        {button(t("closeKeyboard"), X, () => { editor.commands.blur(); onClose?.(); })}
+      </ToolbarPrimitive.Root>
+    </TooltipProvider>;
+  }
   return <TooltipProvider delayDuration={400}>
     <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar className="flex flex-wrap items-center gap-0.5 px-2 py-1"
       onMouseDown={(e) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); }}>
@@ -77,11 +104,7 @@ export function EditorToolbar({ editor, extras = [] }: { editor: Editor; extras?
       {button(t("redo"), Redo2, () => run().redo().run(), !s.redo, "Ctrl+Shift+Z")}
       <Sep />
       {extras.length > 0 && <>{extras.map((extra) => <Fragment key={extra.label}>{button(extra.label, extra.icon, extra.onSelect)}</Fragment>)}<Sep /></>}
-      <DropdownMenu><Tool label={t("textStyle")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="h-11 min-w-28 justify-between gap-1 px-2 lg:h-8" aria-label={t("textStyle")}>{s.level ? t(`h${s.level}` as "h1") : t("normal")}<ChevronDown className="size-3.5" aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem className="min-h-11" aria-current={s.level === 0 || undefined} onSelect={() => run().setParagraph().run()}>{t("normal")}</DropdownMenuItem>
-          {[1, 2, 3, 4].map((l) => <DropdownMenuItem key={l} className="min-h-11" aria-current={s.level === l || undefined} onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
-        </DropdownMenuContent></DropdownMenu>
+      {textStyle}
       <Sep />
       {toggle(t("bold"), s.bold, Bold, () => run().toggleBold().run(), "Ctrl+B")}
       {toggle(t("italic"), s.italic, Italic, () => run().toggleItalic().run(), "Ctrl+I")}
