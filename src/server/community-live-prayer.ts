@@ -1,9 +1,18 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { communityCan, type CommunityRole } from "../lib/community-permissions";
 import { AccessError } from "./permissions";
+import { communitySlug } from "./communities";
+import { communityLiveEnabled } from "./community-live";
+import { communityRoute } from "./community-route";
+import { openPrayerEnvelope, sealPrayerEnvelope, type ContactEnvelope } from "./contact-envelope";
+import { rateLimitResponse } from "./request-rate-limit";
+import { withUser } from "./tenancy";
 
 const choices = z.strictObject({
   identity: z.enum(["named", "anonymous"]),
@@ -31,10 +40,9 @@ export type LivePrayerMetadata = Scope & {
   closedAt: number | null;
 };
 
-const day = 86_400_000;
+export const LIVE_PRAYER_RETENTION_DAYS = 90;
 export function livePrayerExpiry(request: LivePrayerMetadata) {
-  const maximum = request.publishedAt === null ? request.submittedAt + 90 * day : request.publishedAt + 180 * day;
-  return request.closedAt === null ? maximum : Math.min(maximum, request.closedAt + 30 * day);
+  return request.submittedAt + LIVE_PRAYER_RETENTION_DAYS * 86_400_000;
 }
 
 function sameScope(actor: LivePrayerActor, request: LivePrayerMetadata) {
@@ -79,7 +87,83 @@ export function mayRequestLivePrayerDeletion(actor: LivePrayerActor, request: Li
   return sameScope(actor, request) && !actor.erased && !request.authorErased && request.state !== "deleted" && actor.id === request.authorId;
 }
 
-/** No environment flag can activate collection while encryption, erasure, retention and review are unavailable. */
-export function requireLivePrayerCollection(): never {
-  throw new AccessError(404, message("Errors.communityNotFound"));
+const prayerBody = z.string().max(4000).trim().refine((body) =>
+  body.isWellFormed() && [...body].length >= 1 && [...body].length <= 1000
+  && [...body].every((character) => {
+    const code = character.charCodeAt(0);
+    return character === "\n" || character === "\r" || character === "\t" || code >= 32 && (code < 127 || code > 159);
+  }));
+const submission = choices.extend({ body: prayerBody });
+const decision = z.strictObject({ action: z.enum(["pray", "archive", "publish", "unpublish"]) });
+const eventUuid = z.uuid().transform((id) => id.toLowerCase());
+
+function notFound() {
+  return new AccessError(404, message("Errors.communityNotFound"));
+}
+export function livePrayerCollectionEnabled(env: Record<string, string | undefined> = process.env) {
+  return communityLiveEnabled(env) && env.VERCEL_ENV !== "production"
+    && env.HARVEST_COMMUNITY_LIVE_PRAYER === "enabled";
+}
+
+class PrayerWriteLimit extends AccessError {
+  constructor() { super(429, message("Errors.communityWriteLimited")); }
+}
+
+async function call<T>(db: Database, actor: string, query: SQL) {
+  if (!livePrayerCollectionEnabled()) throw notFound();
+  const { rows: [{ result }] } = await withUser(db, actor, (tx) =>
+    tx.execute<{ result: T & { outcome: string } }>(query));
+  const { outcome, ...data } = result;
+  switch (outcome) {
+    case "ok": return data as T;
+    case "not_found": throw notFound();
+    case "conflict": throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
+    case "rate_limited": throw new PrayerWriteLimit();
+    default: throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+  }
+}
+
+export async function submitLivePrayer(db: Database, actor: string, slug: string, eventId: string, raw: unknown) {
+  if (!livePrayerCollectionEnabled()) throw notFound();
+  const event = eventUuid.parse(eventId), parsedSlug = communitySlug.parse(slug);
+  const input = submission.parse(raw), id = randomUUID();
+  const envelope = await sealPrayerEnvelope(input.body, event, id);
+  return call<{ id: string }>(db, actor, sql`select public.community_live_prayer_submit(
+    ${parsedSlug},${event}::uuid,${id}::uuid,${input.identity},${input.privateReviewConsent},
+    ${input.wallOptIn},${JSON.stringify(envelope)}::jsonb) as result`);
+}
+
+type ReviewRow = { id: string; envelope: ContactEnvelope; authorId: string; identity: "named" | "anonymous";
+  state: "new" | "in_prayer"; wallOptIn: boolean; onWall: boolean; createdAt: string };
+type WallRow = { id: string; envelope: ContactEnvelope; displayName: string | null };
+export async function listLivePrayers(db: Database, actor: string, slug: string, eventId: string, after: string | null, staff: boolean) {
+  const event = eventUuid.parse(eventId);
+  const page = await call<{ requests: (ReviewRow | WallRow)[]; nextCursor: string | null }>(db, actor,
+    sql`select public.community_live_prayer_read(${communitySlug.parse(slug)},${event}::uuid,
+      ${after === null ? null : eventUuid.parse(after)}::uuid,${staff}) as result`);
+  // The staff-read audit has committed before the ciphertext is opened.
+  const requests = await Promise.all(page.requests.map(async ({ envelope, ...request }) => ({
+    ...request, body: prayerBody.parse(await openPrayerEnvelope(envelope, event, request.id)),
+  })));
+  return { requests, nextCursor: page.nextCursor };
+}
+
+export function updateLivePrayer(db: Database, actor: string, slug: string, eventId: string, requestId: string, raw: unknown) {
+  const { action } = decision.parse(raw);
+  return call<{ id: string; state: "new" | "in_prayer" | "closed"; onWall: boolean }>(db, actor,
+    sql`select public.community_live_prayer_decide(${communitySlug.parse(slug)},${eventUuid.parse(eventId)}::uuid,
+      ${eventUuid.parse(requestId)}::uuid,${action}) as result`);
+}
+
+export function livePrayerRoute<P>(run: Parameters<typeof communityRoute<P>>[0], write = false) {
+  const route = communityRoute<P>(async (args) => {
+    try { return await run(args); }
+    catch (error) {
+      if (error instanceof PrayerWriteLimit) return rateLimitResponse(60);
+      throw error;
+    }
+  }, { write, maxJsonBytes: 8192 });
+  return (request: Request, context: { params: Promise<P> }) => livePrayerCollectionEnabled()
+    ? route(request, context)
+    : Promise.resolve(new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } }));
 }
