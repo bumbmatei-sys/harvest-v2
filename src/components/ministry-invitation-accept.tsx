@@ -36,7 +36,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
   const token = useRef<string | null>(null);
   const [state, setState] = useState<State>({ step: "loading" }), [busy, setBusy] = useState(false);
   useEffect(() => {
-    // Read once: the fragment is cleared right after, so a second run (development strict mode) must not overwrite it.
+    // The fragment is cleared right after it is read, so a second run (development strict mode) keeps the token it already has.
     const fromHash = invitationTokenFromHash(window.location.hash);
     if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname);
     const held = takeInvitationToken(storage());
@@ -47,6 +47,14 @@ export function InvitationAccept({ email }: { email: string | null }) {
       return;
     }
     setState({ step: token.current ? "ready" : "notFound" });
+    // Another invitation link opened in this tab only changes the fragment, so the page is not loaded again.
+    const next = () => {
+      const incoming = invitationTokenFromHash(window.location.hash);
+      if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname);
+      if (incoming) { token.current = incoming; setState({ step: "ready" }); }
+    };
+    window.addEventListener("hashchange", next);
+    return () => window.removeEventListener("hashchange", next);
   }, [email]);
   async function accept() {
     if (!token.current) { setState({ step: "notFound" }); return; }
