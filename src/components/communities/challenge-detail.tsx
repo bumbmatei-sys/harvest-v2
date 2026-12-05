@@ -73,7 +73,7 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
               <span className="text-muted-foreground">{t("yourProgress")}</span>
               <span className="font-medium tabular-nums">{done}<span className="text-muted-foreground ml-1.5 font-normal">{format.number(percent / 100, { style: "percent" })}</span></span>
             </div>
-            <Progress value={percent} className="h-1.5" aria-label={`${t("yourProgress")}: ${done}`} />
+            <Progress value={percent} className="h-1.5" aria-label={t("progressLabel", { done })} />
           </div>}
           {note && <p className="text-muted-foreground flex items-center gap-2 text-sm"><Trophy aria-hidden="true" className="size-4 shrink-0" />{note}</p>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

@@ -77,7 +77,7 @@ export function ChallengeList({ base, challenges, now, host, target, settings, s
                 <span className="text-muted-foreground">{d("yourProgress")}</span>
                 <span className="font-medium tabular-nums">{done}<span className="text-muted-foreground ml-1.5 font-normal">{format.number(percent / 100, { style: "percent" })}</span></span>
               </span>
-              <Progress value={percent} className="h-1.5" aria-label={`${d("yourProgress")}: ${done}`} />
+              <Progress value={percent} className="h-1.5" aria-label={d("progressLabel", { done })} />
             </span>}
           </Link></li>;
         })}</ul>

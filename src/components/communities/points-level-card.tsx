@@ -38,9 +38,10 @@ export async function PointsLevelCard({ summary, rates, visibility, target }: {
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{t("earnTitle")}</h3>
       <dl className="grid grid-cols-4 divide-x rounded-lg border">
-        {(["post", "reply", "lesson", "event"] as const).map((key) => <div key={key} className="flex min-w-0 flex-col-reverse gap-1 p-3">
+        {(["post", "reply", "lesson", "event"] as const).map((key) => <div key={key} className="flex min-w-0 flex-col-reverse gap-1 p-3" data-earn={key}>
           <dt className="text-muted-foreground truncate text-xs">{t(`earn.${key}`)}</dt>
-          <dd className="text-base font-semibold tabular-nums">{format.number(rates[key])}</dd>
+          {/* Event points stay empty until hosts have an attendance screen (founder, 5 Dec 2026); the host's setting is unchanged. */}
+          <dd className="text-base font-semibold tabular-nums">{key === "event" ? t("earnPending") : format.number(rates[key])}</dd>
         </div>)}
       </dl>
     </div>
@@ -50,7 +51,7 @@ export async function PointsLevelCard({ summary, rates, visibility, target }: {
         {ladder.map((step) => <li key={step.level} data-state={step.state} className={cn("flex flex-col gap-2.5 p-3", step.state === "locked" && "text-muted-foreground")}>
           <div className="flex items-center gap-3">
             {step.state === "reached" ? <CircleCheck aria-hidden="true" className="text-success size-4 shrink-0" /> : <Lock aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />}
-            <span className="flex-1 text-sm font-medium">{t("level", { level: step.level })}<span className="sr-only">, {t(step.state === "reached" ? "reached" : "locked")}</span></span>
+            <span className="flex-1 text-sm font-medium"><span aria-hidden="true">{t("level", { level: step.level })}</span><span className="sr-only">{t("levelState", { level: t("level", { level: step.level }), state: t(step.state === "reached" ? "reached" : "locked") })}</span></span>
             <span className="text-muted-foreground text-xs tabular-nums">{t("levelFrom", { count: step.at })}</span>
           </div>
           {step.state === "next" && bar(step)}

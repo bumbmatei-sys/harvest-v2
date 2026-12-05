@@ -130,6 +130,9 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(level.locator("[data-stat=level] dd")).toHaveText("1");
     await expect(level.locator("[data-stat=next] dd")).toHaveText("8");
     await expect(level.getByTestId("level-ladder").locator("li")).toHaveCount(4);
+    // Event points show empty until hosts have an attendance screen (founder, 5 Dec 2026); the other actions show the configured points.
+    await expect(level.locator("[data-earn=post] dd").first()).toHaveText("5");
+    await expect(level.locator("[data-earn=event] dd").first()).toHaveText("—");
     await expect(level.locator("li[data-state=next]")).toContainText("Level 2");
     await expect(level.locator("li[data-state=locked]")).toHaveCount(2);
     await expect(level.getByRole("progressbar", { name: "8 points to level 2" })).toBeVisible();
@@ -163,6 +166,7 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await level.getByRole("button", { name: "How points work" }).click();
     const how = ruth.getByRole("dialog", { name: "How points work" });
     await expect(how.getByTestId("level-ladder-phone").locator("li")).toHaveCount(4);
+    await expect(how.locator("[data-earn=event] dd")).toHaveText("—");
     await expect(how.getByRole("switch", { name: "Show me on the leaderboard" })).toBeChecked();
     for (const scheme of ["light", "dark"] as const) {
       await ruth.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
