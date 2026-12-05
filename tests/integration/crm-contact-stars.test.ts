@@ -111,4 +111,13 @@ describe("demo ministry seed", () => {
     expect(rows[0].name).toBe(DEMO_MINISTRY);
     await expect(seedDemoMinistry(f.db, demoOwner, { slugSuffix: "it2" })).rejects.toThrow("DEMO_SEED_ALREADY_SEEDED");
   }, 240_000);
+
+  it("never writes history in the future when seeded just after midnight UTC", async () => {
+    const earlyOwner = "star-demo-early";
+    await f.db.insert(users).values({ id: earlyOwner, name: earlyOwner, email: `${earlyOwner}@example.invalid` });
+    const summary = await seedDemoMinistry(f.db, earlyOwner, { admin: f.admin, slugSuffix: "early", now: new Date("2026-12-05T00:30:00.000Z") });
+    expect(summary).toMatchObject({ people: demoPeople.length, backdated: true });
+    const { rows } = await f.admin.query("select max(created_at) as latest from public.contacts where tenant_id = $1", [summary.tenantId]);
+    expect(new Date(rows[0].latest).getTime()).toBeLessThanOrEqual(new Date("2026-12-05T00:30:00.000Z").getTime());
+  }, 240_000);
 });
