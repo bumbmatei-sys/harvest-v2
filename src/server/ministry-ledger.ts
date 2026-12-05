@@ -1,12 +1,13 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaigns, ministryExpenses } from "../db/schema";
+import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
+import { audit, changedFields } from "./audit";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -68,9 +69,6 @@ type LedgerPage = {
 const asFinance = <T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
   withTenant(db, userId, uuidInput.parse(workspace), "giving:record", run);
 
-const audit = (tx: Transaction, tenantId: string, actorId: string, action: string, targetId: string | null, metadata = {}) =>
-  tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
-
 function conflict() {
   return new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
 }
@@ -93,7 +91,9 @@ export function createMinistryExpense(db: Database, userId: string, workspace: s
     }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] })
       .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
     if (inserted) {
-      await audit(tx, tenantId, userId, "giving.expense.create", inserted.id, { version: inserted.version });
+      await audit(tx, tenantId, userId, "giving.expense.create", inserted.id, {
+        version: inserted.version, fields: ["amountCents", "spentOn", "category", "currency", "note", "campaignId"],
+      });
       return inserted;
     }
 
@@ -109,22 +109,25 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
     const id = uuidInput.parse(expense);
     const input = changeInput.parse(raw);
     const expenseScope = and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.id, id));
-    const [current] = await tx.select({ version: ministryExpenses.version, voidedAt: ministryExpenses.voidedAt })
+    const [current] = await tx.select()
       .from(ministryExpenses).where(expenseScope);
     if (!current) throw new AccessError(404, message("CampaignBudget.expenseNotFound"));
     if (current.voidedAt || current.version !== input.version) throw conflict();
 
     const nextVersion = input.version + 1;
-    const changes = input.action === "void" ? { voidedAt: sql`now()` } : {
+    const edits = input.action === "edit" ? {
       amountCents: input.amountCents === undefined ? undefined : BigInt(input.amountCents),
       spentOn: input.date, campaignId: input.campaignId, category: input.category, note: input.note, currency: input.currency,
-    };
+    } : undefined;
+    const changes = edits ?? { voidedAt: sql`now()` };
     if (input.action === "edit") await checkCampaign(tx, tenantId, input.campaignId);
     const [row] = await tx.update(ministryExpenses).set({ ...changes, version: nextVersion })
       .where(and(expenseScope, eq(ministryExpenses.version, input.version), isNull(ministryExpenses.voidedAt)))
       .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
     if (!row) throw conflict();
-    await audit(tx, tenantId, userId, `giving.expense.${input.action}`, id, { version: row.version });
+    await audit(tx, tenantId, userId, `giving.expense.${input.action}`, id, {
+      version: row.version, fields: edits ? changedFields(edits, current) : ["voidedAt"],
+    });
     return row;
   });
 }

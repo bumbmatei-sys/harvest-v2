@@ -5,6 +5,7 @@ import { files, ministryLocations, ministryProfileFields, ministryProfiles } fro
 import { message } from "../i18n/messages";
 import { coverMimes } from "../lib/forum";
 import { ministryMapsLink, profileImageField, saveMinistryProfileInput } from "../lib/ministry-profile";
+import { audit, changedFields } from "./audit";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
@@ -94,6 +95,28 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
   });
 }
 
+function profileLocations(tx: Transaction, id: string) {
+  return tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id));
+}
+
+function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, after: Awaited<ReturnType<typeof profileLocations>>) {
+  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility"]);
+  const changes: { id: string; action: "add" | "edit" | "remove"; fields?: string[] }[] = [];
+  const byId = new Map(before.map(row => [row.id, row]));
+  for (const row of after) {
+    const previous = byId.get(row.id);
+    if (!previous) {
+      changes.push({ id: row.id, action: "add" });
+      continue;
+    }
+    byId.delete(row.id);
+    const fields = changedFields(row, previous).filter(field => editable.has(field));
+    if (fields.length) changes.push({ id: row.id, action: "edit", fields });
+  }
+  for (const id of byId.keys()) changes.push({ id, action: "remove" });
+  return changes;
+}
+
 export function saveMinistryProfile(db: Database, user: string, tenant: string, raw: unknown) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     if (!staff(role)) throw missing();
@@ -101,15 +124,20 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
     const [created] = await tx.insert(ministryProfiles).values({ tenantId: id }).onConflictDoNothing().returning();
     const [current] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id)).for("update");
     if (input.version !== (created ? 0 : current.version)) throw conflict();
+    const fields: string[] = [];
+    const beforeLocations = input.locations ? await profileLocations(tx, id) : [];
     for (const [field, setting] of Object.entries(input.fields ?? {})) {
       const key = and(eq(ministryProfileFields.tenantId, id), eq(ministryProfileFields.field, field));
       if (setting === null) {
-        await tx.delete(ministryProfileFields).where(key);
+        const removed = await tx.delete(ministryProfileFields).where(key).returning({ field: ministryProfileFields.field });
+        if (removed.length) fields.push(field);
         continue;
       }
       if (setting === undefined) continue;
       if (profileImageField.safeParse(field).success && (typeof setting.value !== "string" || !await chosenImage(tx, id, setting.value))) throw missing();
       if (role !== "owner" && ["email", "phone"].includes(field) && setting.visibility === "public") throw missing();
+      const [previous] = await tx.select().from(ministryProfileFields).where(key);
+      if (changedFields(setting, previous).length) fields.push(field);
       await tx.insert(ministryProfileFields).values({ tenantId: id, field, ...setting })
         .onConflictDoUpdate({ target: [ministryProfileFields.tenantId, ministryProfileFields.field], set: setting });
     }
@@ -129,6 +157,9 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
     }
     const version = current.version + 1;
     await tx.update(ministryProfiles).set({ published, version }).where(eq(ministryProfiles.tenantId, id));
+    if (published !== current.published) fields.push("published");
+    const locations = input.locations ? locationChanges(beforeLocations, await profileLocations(tx, id)) : [];
+    await audit(tx, id, user, "ministry.profile.save", id, { version, fields, locations });
     return { published, version };
   });
 }

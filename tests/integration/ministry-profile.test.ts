@@ -8,7 +8,7 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { ministryProfileImage, publicMinistryProfile, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
-import { withUser } from "../../src/server/tenancy";
+import { withTenant, withUser } from "../../src/server/tenancy";
 
 const owner = "profile-owner", admin = "profile-admin", member = "profile-member", outsider = "profile-outsider";
 const miss = { status: 404 };
@@ -74,6 +74,38 @@ it("validates the single primary location and switches it atomically", async () 
   } });
   expect((await readMinistryProfile(f.db, member, tenant)).locations[0]).toMatchObject({ name: "Members' location", primary: true });
   expect((await publicMinistryProfile(f.db, tenant)).fields.email).toBe("published@example.invalid");
+});
+
+it("audits a mixed profile save once, without recording values or logging refusals", async () => {
+  const scope = (await createWorkspace(f.db, owner, "Profile audit", "church")).tenantId;
+  await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,'admin')", [scope, admin]);
+  const { version } = await saveMinistryProfile(f.db, owner, scope, {
+    version: 0, locations: [location, { ...location, name: "Secondary location", primary: false }],
+  });
+  const current = await readMinistryProfile(f.db, owner, scope);
+  const locations = current.locations.map(place => {
+    const { mapsHref, ...data } = place;
+    expect(mapsHref).toBeTruthy();
+    return data;
+  });
+  const primary = locations[0];
+  const input = { version, fields: { email: { value: "audit-profile@example.invalid", visibility: "public" } },
+    locations: [{ ...primary, address1: "Synthetic new address" }] };
+  const events = () => f.admin.query("select actor_id, target_id, created_at, metadata from audit_logs where tenant_id = $1 and action = 'ministry.profile.save' and metadata->>'version' = $2", [scope, String(version + 1)]);
+  await expect(saveMinistryProfile(f.db, admin, scope, input)).rejects.toMatchObject(miss);
+  expect((await events()).rows).toEqual([]);
+  await saveMinistryProfile(f.db, owner, scope, input);
+  await expect(saveMinistryProfile(f.db, owner, scope, input)).rejects.toMatchObject({ status: 409 });
+  expect((await events()).rows).toEqual([{
+    actor_id: owner, target_id: scope, created_at: expect.any(Date),
+    metadata: { version: version + 1, fields: ["email"], locations: expect.arrayContaining([
+      { id: primary.id, action: "edit", fields: ["address1"] },
+      ...locations.slice(1).map(place => ({ id: place.id, action: "remove" })),
+    ]) },
+  }]);
+  const outside = await withTenant(f.db, outsider, other, "workspace:read", tx =>
+    tx.execute(sql `select id from audit_logs where tenant_id = ${scope} and action = 'ministry.profile.save'`));
+  expect(outside.rows).toEqual([]);
 });
 
 it("resolves only a visible ready image and never exposes its storage key in the profile", async () => {

@@ -8,7 +8,7 @@ import { changeMemberAccess } from "../../src/server/access";
 import { listContacts } from "../../src/server/contacts";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeVolunteerRoster, getVolunteerRoster, volunteerNotifications } from "../../src/server/volunteer-roster";
-import { withUser } from "../../src/server/tenancy";
+import { withTenant, withUser } from "../../src/server/tenancy";
 
 const owner = "roster-owner", admin = "roster-admin", member = "roster-member", otherMember = "roster-substitute", viewer = "roster-viewer";
 const outsider = "roster-outsider", third = "roster-third";
@@ -230,4 +230,58 @@ it("enforces the collaborator grant in roster row policies and the assignment op
   expect(visible.assignments).toEqual([]);
   expect(visible.volunteers).toBeUndefined();
   await expect(roster(noGrant)).rejects.toMatchObject(missing);
+});
+
+it("records one tenant-scoped audit event for each roster command that writes", async () => {
+  const events = () => f.admin.query("select id, actor_id, action, target_id, metadata, created_at from audit_logs where tenant_id = $1 and action like 'volunteers.%'", [tenant]);
+  async function logged(who: string, input: { action: string; [key: string]: unknown }, fields: string[]) {
+    const known = new Set((await events()).rows.map(row => row.id));
+    const result = await run(who, input);
+    const added = (await events()).rows.filter(row => !known.has(row.id));
+    expect(added).toEqual([{
+      id: expect.anything(), actor_id: who, action: `volunteers.${input.action}`,
+      target_id: result.id ?? input.assignmentId ?? input.slotId ?? null,
+      metadata: { fields }, created_at: expect.any(Date),
+    }]);
+    return result.id;
+  }
+  const role = await logged(admin, { action: "role", name: "Synthetic audit role" }, ["name", "description", "department", "archived"]);
+  await logged(admin, { action: "role", id: role, name: "Synthetic revised role" }, ["name"]);
+  const person = { action: "volunteer", roleId: role, userId: member, startDate: day };
+  const volunteer = await logged(admin, person, ["roleId", "userId", "contactId", "startDate", "endDate", "note"]);
+  await logged(admin, { ...person, id: volunteer, note: "Synthetic private note" }, ["note"]);
+  const shift = { action: "slot", roleId: role, title: "Synthetic shift", startsAt, endsAt, needed: 2, open: true };
+  const slotId = await logged(admin, shift, ["roleId", "eventId", "title", "needed", "open", "startsAt", "endsAt", "serviceDate"]);
+  await logged(admin, { ...shift, id: slotId, title: "Updated shift" }, ["title"]);
+  const assignmentId = await logged(admin, { action: "assign", slotId, userId: member }, ["assignments"]);
+  await logged(admin, { action: "reminder", slotId, dueAt: `${day}T09:00:00Z` }, ["reminders"]);
+  const declined = await logged(member, { action: "decline", slotId }, ["requests"]);
+  await logged(admin, { action: "reject", requestId: declined }, ["requestState"]);
+  const withdrawn = await logged(member, { action: "decline", slotId }, ["requests"]);
+  await logged(member, { action: "withdraw", requestId: withdrawn }, ["requestState"]);
+  const swap = await logged(member, { action: "swap", slotId, replacementUserId: otherMember }, ["requests"]);
+  await logged(otherMember, { action: "decline_swap", requestId: swap }, ["requestState"]);
+  const accepted = await logged(member, { action: "swap", slotId, replacementUserId: otherMember }, ["requests"]);
+  const beforeRefusal = (await events()).rows.length;
+  await expect(run(admin, { action: "approve", requestId: accepted })).rejects.toMatchObject({ status: 409 });
+  await expect(run(outsider, { action: "remove", slotId, assignmentId })).rejects.toMatchObject(missing);
+  expect((await events()).rows).toHaveLength(beforeRefusal);
+  await logged(otherMember, { action: "accept_swap", requestId: accepted }, ["replacementAcceptedAt"]);
+  await logged(admin, { action: "approve", requestId: accepted }, ["requestState", "assignments"]);
+  const signup = await logged(member, { action: "signup", slotId }, ["assignments"]);
+  await logged(admin, { action: "remove", slotId, assignmentId: signup }, ["assignments", "requestState"]);
+  await logged(third, { action: "availability", date: day, unavailable: true }, ["unavailableDate"]);
+  await logged(third, { action: "availability", date: day, unavailable: false }, ["unavailableDate"]);
+  const beforeNotices = (await events()).rows.length;
+  const done = await volunteerNotifications(f.db, member, tenant, { ids: "all" });
+  expect(done.updated).toBeGreaterThan(0);
+  await volunteerNotifications(f.db, member, tenant, { ids: "all" });
+  const afterNotices = (await events()).rows;
+  expect(afterNotices).toHaveLength(beforeNotices + 1);
+  expect(afterNotices).toEqual(expect.arrayContaining([expect.objectContaining({
+    actor_id: member, action: "volunteers.notices.read", metadata: { fields: ["readAt"], count: done.updated },
+  })]));
+  const outside = await withTenant(f.db, outsider, other, "workspace:read", tx =>
+    tx.execute(sql`select id from audit_logs where tenant_id = ${tenant} and action like 'volunteers.%'`));
+  expect(outside.rows).toEqual([]);
 });

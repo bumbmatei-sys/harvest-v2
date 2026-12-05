@@ -7,6 +7,7 @@ import {
   BOARD_LIMIT, DEAL_PAGE_SIZE, crmToday, dealInput, dealMove, dealPatch, defaultStages, MAX_STAGES, pipelineInput, pipelinePatch, stageInput, stageKey, stageOrder, stagePatch,
   type DealInput, type DealMove, type DealPatch, type DealQuery, type Pipeline, type PipelineInput, type PipelinePatch, type Stage, type StageInput, type StagePatch,
 } from "../lib/crm-deals";
+import { audit } from "./audit";
 import { likePattern } from "./crm-filters";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -36,10 +37,6 @@ function guarded(error: unknown): never {
   if (text.includes("stage is archived") || text.includes("stage is unavailable")) throw missingStage();
   throw error;
 }
-async function audit(tx: Transaction, tenantId: string, actorId: string, action: string, targetId: string, metadata: Record<string, string> = {}) {
-  await tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
-}
-
 // ---------------------------------------------------------------------------
 // Pipelines and stages.
 async function loadPipelines(tx: Transaction, tenantId: string, includeArchived: boolean): Promise<Pipeline[]> {
