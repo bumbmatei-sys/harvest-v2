@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { BadgeCheck, CheckSquare, Columns2, Download, FileText, Link2, ListChecks, Maximize2, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Paperclip, Star, Table2, Type, UserRound, Wand2, X } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CheckSquare, Columns2, Download, Files, FileText, Link2, ListChecks, Maximize2, MessageSquare, PanelLeftClose, PanelLeftOpen, Paperclip, Star, Table2, Type, UserRound, Wand2, X } from "lucide-react";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import UserAvatar from "@/components/user-avatar";
 import { DocMenu, type MenuAction } from "@/components/docs/doc-menu";
+import { CommentsSheet } from "@/components/docs/phone/comments-sheet";
+import { PagesDrawer } from "@/components/docs/phone/pages-drawer";
+import { ShareSheet, type ShareScope, type ShareTab } from "@/components/docs/phone/share-sheet";
+import type { ShareExportAction } from "@/components/docs/share-export";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { FilePicker } from "@/components/docs/file-picker";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import type { Person } from "@/components/docs/docs-api";
@@ -69,7 +74,7 @@ function Outline({ items, onJump }: { items: readonly Heading[]; onJump: (positi
 const railItems = [{ id: "comments", icon: MessageSquare, label: "comments" }, { id: "styles", icon: Type, label: "pageStyles" }, { id: "relationships", icon: Link2, label: "relationships" }, { id: "templates", icon: Wand2, label: "templates" }, { id: "export", icon: Download, label: "exportTitle" }] as const;
 
 /** The doc editor: pages tree, title and owner line, formatting toolbar, slash menu, autosave with version check, and the right rail (comments, page styles, relationships, templates, export) with page history and sharing. One page is open at a time; the page is chosen in the URL. */
-export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: string; tenantId: string; detail: DocDetail; page: PageData; userId: string }) {
+export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered = false }: { origin: string; tenantId: string; detail: DocDetail; page: PageData; userId: string; blogOffered?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
   const { doc, pages } = detail, pageOnly = detail.rights.pageOnly === true, pageRole = detail.pageRoles?.[page.id] ?? null;
   // A page share limits what the person may do to the one page: the doc-level rights are all closed, so the effective rights follow that page's role.
@@ -82,7 +87,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   const [pending, setPending] = useState<{ format: "html" | "markdown"; split: boolean } | null>(null);
   const stored = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false), [chosen, setChosen] = useState<boolean | null>(null), treeCollapsed = chosen ?? stored;
   const toggleTree = () => { const next = !treeCollapsed; setChosen(next); try { localStorage.setItem(collapsedKey, next ? "1" : "0"); window.dispatchEvent(new Event(collapsedEvent)); } catch { /* storage unavailable: the choice stays in memory */ } };
-  const docked = useMediaQuery("(min-width: 1280px)");
+  const docked = useMediaQuery("(min-width: 1280px)"), wide = useMediaQuery("(min-width: 1024px)");
+  // Phone (below 1024px): Share opens the chooser and then the full-height share sheet; Comments opens full screen.
+  const [share, setShare] = useState<{ scope: ShareScope; tab: ShareTab } | null>(null), [commentsOpen, setCommentsOpen] = useState(false);
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
   const pendingStyle = useRef<PageStyle | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
@@ -249,15 +256,30 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
       case "applyTemplate": setPanel("templates"); return;
       case "saveTemplate": setDialog("saveTemplate"); return;
       case "history": setPanel("history"); return;
-      case "share": setDialog("share"); return;
+      case "share": if (wide) setDialog("share"); else setShare({ scope: "doc", tab: "permissions" }); return;
+      case "pageStyles": setPanel("styles"); return;
+      case "relationships": setPanel("relationships"); return;
     }
+  }
+  /** The Share / Export options: permissions and the public link open the share sheet on a phone and the existing dialogs on a desktop. */
+  async function shareAction(action: ShareExportAction, scope: ShareScope) {
+    if (action === "scheduleBlog") {
+      await flush();
+      const r = await call<{ postId: string }>("POST", "/blog-copy", { pageId: page.id });
+      if (r.ok) router.push(`/workspaces/${tenantId}/blog/${r.data.postId}?step=publish`);
+      return;
+    }
+    if (!wide) { setShare({ scope: action === "shareWeb" ? "doc" : scope, tab: action === "shareWeb" ? "public" : "permissions" }); return; }
+    setDialog(action === "shareAdmins" && scope === "page" ? "sharePage" : "share");
   }
 
   const crumbs = folderPath(detail.folders, doc.folderId);
   const docName = doc.title || t("untitled");
   const current = pages.find((p) => p.id === page.id);
   const children = pages.filter((p) => !p.archivedAt && p.parentId === page.id).sort((a, b) => a.position - b.position);
-  const treeEl = <PageTree tenantId={tenantId} favorites={detail.sidebarFavorites} docTitle={docName} pages={pages} current={page.id} canEdit={rights.write && !pageOnly} onOpen={(id) => { setPagesOpen(false); if (id !== page.id) void leaveTo(pageHref(id)); }} onAdd={() => newPage(false)} onAction={(a, p) => { setPagesOpen(false); void treeAction(a, p); }} />;
+  const tree = (query = "", bare = false) => <PageTree tenantId={tenantId} favorites={detail.sidebarFavorites} docTitle={docName} pages={pages} current={page.id} canEdit={rights.write && !pageOnly} query={query} bare={bare} onOpen={(id) => { setPagesOpen(false); if (id !== page.id) void leaveTo(pageHref(id)); }} onAdd={() => newPage(false)} onAction={(a, p) => { setPagesOpen(false); void treeAction(a, p); }} />;
+  const treeEl = tree();
+  const pageCount = pages.filter((p) => !p.archivedAt).length;
   const closePanel = () => setPanel(null);
   const pageVersion = () => version.current;
   const panelBody = panel === "comments" ? <CommentsPanel tenantId={tenantId} docId={doc.id} pageId={page.id} userId={userId} canComment={rights.comment} canManage={rights.manage} getSelection={() => surface.current?.selectionText() ?? ""} onJump={(q) => surface.current?.jumpToText(q)} onClose={closePanel} />
@@ -299,10 +321,11 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
     {wiki && <Badge variant="secondary" className="gap-1"><BadgeCheck className="size-3" aria-hidden="true" />{t("wiki")}</Badge>}
     {doc.archivedAt && <Badge variant="secondary">{t("statusArchived")}</Badge>}
   </>;
+  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
   const trailing = <div className="ml-auto flex shrink-0 items-center gap-1">
     {rights.write && <span role="status" aria-live="polite" data-save-state={save} className={cn("px-2 text-sm", save === "error" || save === "conflict" ? "text-destructive" : "text-muted-foreground")}>{saveLabel}</span>}
     {!pageOnly && <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 lg:min-h-9" onClick={() => setDialog("share")}><UserRound aria-hidden="true" />{t("share")}</Button>}
-    <DocMenu tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} onAction={(a) => void menuAction(a)} />
+    {menu("popover")}
     <Button asChild variant="ghost" size="icon" className="size-9"><Link href={docsHref(tenantId, { folder: doc.folderId })} aria-label={t("closeDoc")} onClick={(e) => { e.preventDefault(); void leaveTo(docsHref(tenantId, { folder: doc.folderId })); }}><X aria-hidden="true" /></Link></Button>
   </div>;
 
@@ -310,39 +333,49 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
   const sideInline = resolved.sections.relationships === "inline";
   // The editor fills the shell below its header edge to edge: the pages sidebar, the card (toolbar and page, which scrolls) and the rail each scroll on their own.
   return <div className="-m-4 flex h-[calc(100dvh-3rem)] min-h-0 lg:-m-6 lg:h-[calc(100dvh-4rem-2px)]" data-docs-editor data-focus={focusPage || undefined}>
-    {!focusPage && <ShellHeaderPortal><div className="hidden min-w-0 flex-1 items-center gap-1 md:flex">{leading}{trailing}</div></ShellHeaderPortal>}
+    {!focusPage && <ShellHeaderPortal><div className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">{leading}{trailing}</div>
+      {/* Phone top bar (founder's layout): back to the docs list and the title (the phone menu's shell shows its own), then Pages, Comments, Share and the menu. */}
+      <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden" data-docs-phone-bar>
+        <Link href={docsHref(tenantId, { folder: doc.folderId })} aria-label={t("backToDocs")} className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent [[data-phone-shell]_&]:hidden" onClick={(e) => { e.preventDefault(); void leaveTo(docsHref(tenantId, { folder: doc.folderId })); }}><ArrowLeft className="size-[18px]" aria-hidden="true" /></Link>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium [[data-phone-shell]_&]:hidden">{title || t("untitled")}</span>
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          <Button type="button" variant="ghost" className="min-h-11 shrink-0 gap-1 rounded-full px-2.5" aria-label={t("pagesCount", { count: pageCount })} onClick={() => setPagesOpen(true)} data-docs-pages-button><Files className="size-[18px]" aria-hidden="true" /><span className="text-sm tabular-nums">{pageCount}</span></Button>
+          <PhoneRoundButton label={t("comments")} onClick={() => setCommentsOpen(true)} data-docs-comments-button=""><MessageSquare className="size-[18px]" aria-hidden="true" /></PhoneRoundButton>
+          {menu("drawer")}
+        </div>
+      </div></ShellHeaderPortal>}
+    <h1 className="sr-only">{title || t("untitled")}</h1>
     {!focusPage && !treeCollapsed && <aside id="docs-pages-sidebar" className="hidden w-60 shrink-0 overflow-y-auto border-e p-3 lg:block" aria-label={t("pages")}>{treeEl}</aside>}
     <section className="flex min-w-0 flex-1 flex-col" aria-label={t("pageContent")}>
-      {!focusPage && <div className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 lg:hidden"><Button type="button" variant="ghost" className="min-h-11 shrink-0 px-2" onClick={() => setPagesOpen(true)}><Menu aria-hidden="true" />{t("pages")}</Button><div className="flex md:hidden">{leading}</div><div className="flex items-center">{rail}</div><div className="flex md:hidden ms-auto">{trailing}</div></div>}
       {alerts}
-      <DocEditorSurface content={page.content} readOnly={!editable} showToolbar={editable} focusBlock={focusBlock} handleRef={surface} onChange={onChange} onNewPage={newPage} onInsert={(kind) => (kind === "template" ? setPanel("templates") : setInsertMode(kind))} mentionSource={mentionSource} onOutline={setOutline} onStats={setStats}
+      <DocEditorSurface content={page.content} readOnly={!editable} showToolbar={editable} focusBlock={focusBlock} handleRef={surface} onChange={onChange} onNewPage={newPage} insertMedia={{ file: () => setDialog("attach") }} onInsert={(kind) => (kind === "template" ? setPanel("templates") : kind === "relationship" ? setPanel("relationships") : setInsertMode(kind))} mentionSource={mentionSource} onOutline={setOutline} onStats={setStats}
         bodyClassName={cn("mx-auto px-4 py-6 sm:px-8", widthClass[resolved.width], fontClass[resolved.font], sizeClass[resolved.size])}
         header={<>
           {resolved.header.cover && coverUrl && <div className="-mx-4 mb-4 h-40 overflow-hidden rounded-lg sm:-mx-8" data-docs-cover>
             {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived storage address; the optimiser would only proxy it */}
             <img src={coverUrl} alt="" className="size-full object-cover" /></div>}
-          <button type="button" className="mb-2 flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:text-foreground lg:min-h-7" onClick={() => setPanel("relationships")} data-docs-link-row><Link2 className="size-3.5" aria-hidden="true" />{links.length ? t("linkedCount", { count: links.length }) : t("linkSomething")}</button>
-          {sideInline && links.length > 0 && <ul className="mb-2 flex flex-wrap gap-1.5" aria-label={t("relationships")}>{links.map((l) => <li key={l.id}><Link href={linkHref(tenantId, l)} className="inline-flex min-h-7 items-center rounded-full border px-2 text-xs hover:bg-accent">{l.label ?? t("unavailable")}</Link></li>)}</ul>}
+          <button type="button" className="mb-2 flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:text-foreground max-lg:hidden lg:min-h-7" onClick={() => setPanel("relationships")} data-docs-link-row><Link2 className="size-3.5" aria-hidden="true" />{links.length ? t("linkedCount", { count: links.length }) : t("linkSomething")}</button>
+          {sideInline && links.length > 0 && <ul className="mb-2 flex flex-wrap gap-1.5 max-lg:hidden" aria-label={t("relationships")}>{links.map((l) => <li key={l.id}><Link href={linkHref(tenantId, l)} className="inline-flex min-h-7 items-center rounded-full border px-2 text-xs hover:bg-accent">{l.label ?? t("unavailable")}</Link></li>)}</ul>}
           <div className="flex items-start gap-3">
             {resolved.header.icon && (editable
-              ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
+              ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl max-lg:hidden" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
                 <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await serialize(() => patch({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
                   {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await serialize(() => patch({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
-              : icon ? <span className="text-3xl" aria-hidden="true">{icon}</span> : null)}
+              : icon ? <span className="text-3xl max-lg:hidden" aria-hidden="true">{icon}</span> : null)}
             <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"
               onChange={(e) => { const next = e.target.value.replace(/\n/g, " "); setTitle(next); titleRef.current = next; markChanged(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }} />
           </div>
           {resolved.header.subtitle && <input aria-label={t("subtitleField")} placeholder={t("subtitlePlaceholder")} value={subtitle} maxLength={200} readOnly={!editable} className="mt-1 w-full bg-transparent text-lg text-muted-foreground outline-none placeholder:text-muted-foreground/50"
             onChange={(e) => { setSubtitle(e.target.value); subtitleRef.current = e.target.value; markChanged(); }} />}
-          {(resolved.header.owner || resolved.header.updated || (resolved.header.contributors && page.contributors.length > 0)) && <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-docs-meta>
-            {resolved.header.owner && <><UserAvatar name={doc.ownerName} className="size-6 text-xs" /><span className="max-w-64 truncate">{doc.ownerName}</span></>}
-            {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />}
+          {(resolved.header.owner || resolved.header.updated || (resolved.header.contributors && page.contributors.length > 0)) && <p className={cn("mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground", !resolved.header.updated && "max-lg:hidden")} data-docs-meta>
+            {resolved.header.owner && <span className="contents max-lg:hidden" data-docs-meta-owner><UserAvatar name={doc.ownerName} className="size-6 text-xs" /><span className="max-w-64 truncate">{doc.ownerName}</span></span>}
+            {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground max-lg:hidden" aria-hidden="true" />}
             {resolved.header.updated && <span>{t("lastUpdated", { when: format.dateTime(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
-            {resolved.header.contributors && page.contributors.length > 0 && <span className="flex items-center gap-1" data-docs-contributors><span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />{t("contributorsLine", { names: page.contributors.map((c) => c.name).join(", ") })}</span>}</p>}
+            {resolved.header.contributors && page.contributors.length > 0 && <span className="flex items-center gap-1 max-lg:hidden" data-docs-contributors><span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />{t("contributorsLine", { names: page.contributors.map((c) => c.name).join(", ") })}</span>}</p>}
           {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs"><button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>
             {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}
-          {resolved.sections.subpages !== "off" && children.length > 0 && <nav aria-label={t("subpages")} className="mt-4 rounded-lg border p-3" data-docs-subpages><h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("subpages")}</h2>
+          {resolved.sections.subpages !== "off" && children.length > 0 && <nav aria-label={t("subpages")} className="mt-4 rounded-lg border p-3 max-lg:hidden" data-docs-subpages><h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("subpages")}</h2>
             {resolved.sections.subpages === "table"
               ? <table className="w-full text-sm"><thead className="sr-only"><tr><th>{t("columns.name")}</th><th>{t("subpages")}</th></tr></thead><tbody>{children.map((c) => <tr key={c.id} className="border-t first:border-t-0"><td><button type="button" className="min-h-11 text-start underline-offset-2 hover:underline lg:min-h-8" onClick={() => void leaveTo(pageHref(c.id))}>{c.title || t("untitled")}</button></td><td className="text-end text-muted-foreground">{t("subpageCount", { count: pages.filter((p) => p.parentId === c.id && !p.archivedAt).length })}</td></tr>)}</tbody></table>
               : <ul>{children.map((c) => <li key={c.id}><button type="button" className="min-h-11 text-start underline-offset-2 hover:underline lg:min-h-8" onClick={() => void leaveTo(pageHref(c.id))}>{c.title || t("untitled")}</button></li>)}</ul>}</nav>}
@@ -363,7 +396,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId }: { origin: 
     <input ref={filePicker} type="file" className="sr-only" tabIndex={-1} aria-label={t("chooseFile")} accept=".html,.htm,.md,.markdown,.txt,text/html,text/markdown,text/plain"
       onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && pending) void imp.run(f, pending.format, pending.split, "new_pages"); }} />
 
-    <Sheet open={pagesOpen && !docked} onOpenChange={setPagesOpen}><SheetContent side="left" className="w-80 overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]" aria-describedby={undefined}><SheetHeader className="p-0"><SheetTitle className="sr-only">{t("pages")}</SheetTitle></SheetHeader>{treeEl}</SheetContent></Sheet>
+    <PagesDrawer open={pagesOpen && !wide} onOpenChange={setPagesOpen} docName={docName} canAdd={rights.write && !pageOnly} onAdd={() => { setPagesOpen(false); void newPage(false); }} tree={(q) => tree(q, true)} />
+    {!wide && <CommentsSheet open={commentsOpen} onOpenChange={setCommentsOpen} tenantId={tenantId} docId={doc.id} pageId={page.id} userId={userId} canComment={rights.comment} canManage={rights.manage} getSelection={() => surface.current?.selectionText() ?? ""} onJump={(q) => surface.current?.jumpToText(q)} />}
+    {!wide && share && <ShareSheet open onOpenChange={(o) => !o && setShare(null)} scope={share.scope} tab={share.tab} onTab={(tab) => setShare({ ...share, tab })} tenantId={tenantId} docId={doc.id} pageId={page.id} origin={origin} ownerName={doc.ownerName} onChanged={() => router.refresh()} />}
     <Sheet open={!docked && panelBody !== null} onOpenChange={(o) => { if (!o) setPanel(null); }}><SheetContent showCloseButton={false} className="w-full gap-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] sm:max-w-sm" aria-describedby={undefined}><SheetHeader className="sr-only"><SheetTitle>{t("pageTools")}</SheetTitle></SheetHeader><div className="h-full min-h-0">{panelBody}</div></SheetContent></Sheet>
 
     <ShareDialog origin={origin} open={dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} docTitle={doc.title} protectedDoc={allProtected} onProtect={() => void menuAction("protectDoc")} onChanged={() => router.refresh()} />

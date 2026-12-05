@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 /** URL-backed task filters. Every change resets to page 1. */
 export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string }) {
@@ -24,16 +25,16 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
   }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   const [sortKey, descending] = [query.sort.replace(/^-/, ""), query.sort.startsWith("-")];
-  // Phone list (prototype, founder 3 Dec 2026): Today, Upcoming, All and Completed chips with a round filter button (assignee, reset), above a
-  // full-width search; the status, due, link and sort selects stay on wider screens.
+  // Phone list (prototype, founder 3 Dec 2026): Today, Upcoming, All and Completed chips with a round filter button (assignee, reset), under the
+  // search (the page's PhoneListHead, founder 5 Dec 2026); the status, due, link and sort selects stay on wider screens.
   const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? "all" : "";
   const assigneeSelect = <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-9 w-40">
       <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
       {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
     </NativeSelect>;
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
-  return <div className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
-    <div className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex">
+  return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
+    <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex">
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
       ["today", { status: "open", due: "today" }], ["upcoming", { status: "open", due: "upcoming" }], ["all", { status: "open", due: "" }], ["done", { status: "done", due: "" }],
     ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />
@@ -49,7 +50,7 @@ export function TaskToolbar({ query, members, currentUserId }: { query: TaskQuer
       </SheetContent>
     </Sheet>
     </div>
-    <form role="search" className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
+    <form role="search" {...phoneListSlot("lead")} className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
       <InputGroup className="h-9 border-transparent bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />

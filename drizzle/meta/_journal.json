@@ -1340,9 +1340,23 @@
       "breakpoints": true
     },
     {
+      "idx": 195,
+      "version": "7",
+      "when": 1796457784613,
+      "tag": "0195_ministry_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796458573661,
+      "tag": "0196_crm_contact_merge_stars",
+      "breakpoints": true
+    },
+    {
       "idx": 197,
       "version": "7",
-      "when": 1796423952905,
+      "when": 1796460000000,
       "tag": "0197_community_points_overview",
       "breakpoints": true
     }

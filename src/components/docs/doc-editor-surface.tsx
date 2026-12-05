@@ -1,7 +1,8 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): components/ui/custom/tiptap/rich-text-editor.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import "@/components/docs/docs-prose.css";
-import { useEffect, useImperativeHandle, useRef, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
+import type { Range } from "@tiptap/core";
 import { Selection } from "@tiptap/pm/state";
 import type { AnyExtension } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -11,13 +12,15 @@ import { docExtensions } from "@/components/docs/editor/extensions";
 import { headingsOf, jumpToHeading, type Heading } from "@/components/docs/editor/headings";
 import { SlashCommand, slashLabel } from "@/components/docs/editor/slash-command";
 import { MentionCommand, type MentionItem } from "@/components/docs/editor/mention-command";
-import type { InsertKind } from "@/components/docs/editor/slash-items";
+import type { InsertKind, InsertMediaKind, SlashItem } from "@/components/docs/editor/slash-items";
+import { InsertDrawer } from "@/components/docs/editor/insert-drawer";
+import { KeyboardBar } from "@/components/docs/editor/keyboard-bar";
 import { EditorToolbar, type ToolbarExtra } from "@/components/docs/editor/toolbar";
 import { contentStats, type DocContent } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 
 export type SurfaceHandle = { focusStart: () => void; getContent: () => DocContent; jumpTo: (position: number) => void; selectionText: () => string; jumpToText: (text: string) => void; insertBlock: (kind: "table" | "columns" | "checklist") => void; insertContent: (content: unknown) => void; insertLink: (text: string, href: string) => void };
-export type { MentionItem, InsertKind };
+export type { MentionItem, InsertKind, InsertMediaKind };
 export type SurfaceStats = ReturnType<typeof contentStats>;
 
 /**
@@ -25,7 +28,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above }: {
+export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {} }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -34,16 +37,21 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   extraExtensions?: AnyExtension[]; slashExclude?: readonly string[]; mentions?: boolean; label?: string;
   /** Actions added at the end of the toolbar, and content shown above it (the blog's title and cover). */
   toolbarExtras?: readonly ToolbarExtra[]; above?: React.ReactNode;
+  /** Phones: what the insert drawer's attachment and media items do in this editor (kinds left out are shown as Coming soon). */
+  insertMedia?: Partial<Record<InsertMediaKind, () => void>>;
 }) {
   const t = useTranslations("Docs");
   // The editor is created once; its callbacks read the newest props through this ref (written after every render, read only from event handlers).
   const latest = useRef({ onChange, onNewPage, onInsert, mentionSource, onOutline, onStats });
   useEffect(() => { latest.current = { onChange, onNewPage, onInsert, mentionSource, onOutline, onStats }; });
   const last = useRef({ outline: "", words: -1, characters: -1 });
+  // Phones (below 1024px): no fixed toolbar; the keyboard row and the insert drawer, which "/" opens too (with the typed range to replace).
+  const [inserting, setInserting] = useState(false), slashRange = useRef<Range | null>(null);
+  const phone = () => window.matchMedia("(max-width: 1023px)").matches;
   const editor = useEditor({
     immediatelyRender: false, editable: !readOnly, content,
     // eslint-disable-next-line react-hooks/refs -- the callbacks run later, from editor events, never during render
-    extensions: [...docExtensions({ placeholder: t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude })],
+    extensions: [...docExtensions({ placeholder: t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
     editorProps: { attributes: { "aria-label": label ?? t("pageContent"), role: "textbox", "aria-multiline": "true", class: "docs-prose", ...(theme ? { "data-theme": theme } : {}) } },
     onCreate: ({ editor: e }) => publish(e),
     onUpdate: ({ editor: e }) => { latest.current.onChange(() => e.getJSON() as DocContent); publish(e); },
@@ -77,9 +85,18 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
       else chain.toggleTaskList().run();
     },
   }), [editor, content]);
+  function pick(item: SlashItem) {
+    if (!editor) return;
+    const range = slashRange.current ?? { from: editor.state.selection.from, to: editor.state.selection.from };
+    slashRange.current = null;
+    // After the drawer has let go of focus, so the editor (and the keyboard) take it back.
+    requestAnimationFrame(() => item.run(editor, range, { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }));
+  }
   return <>
     {above}
-    {editor && showToolbar && <div className="shrink-0 border-b bg-card" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} /></div>}
+    {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} /></div>}
+    {editor && showToolbar && <KeyboardBar editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} />}
+    {editor && showToolbar && <InsertDrawer open={inserting} onOpenChange={setInserting} onPick={pick} onMedia={insertMedia} exclude={slashExclude} />}
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>
         {header}
