@@ -30,12 +30,12 @@ async function audit(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 // Light and dark at desktop and phone width: axe and overflow at each, a screenshot when a directory is given.
-// Phone tap targets: every visible link, button, radio and search box in the page content is at least 44px tall (a search box counts by its whole field; the heat map grid is excluded: one
+// Phone tap targets: every visible link, button, radio and search box in the page content is at least 44px tall (a search box counts by its whole field and a switch by its labelled row; the heat map grid is excluded: one
 // tab stop with arrow keys, recorded as an exception in #439).
 async function targets(page: Page) {
   const small = await page.locator("main").evaluate((root) => [...root.querySelectorAll("a, button, [role=radio], input[type=search]")]
     .filter((node) => !node.closest("[data-testid=activity-heatmap]") && (node as HTMLElement).offsetParent !== null && !node.closest("[aria-hidden=true]"))
-    .map((node) => ({ name: (node.getAttribute("aria-label") ?? node.textContent ?? "").trim(), height: Math.round((node.closest("[data-slot=input-group]") ?? node).getBoundingClientRect().height) }))
+    .map((node) => ({ name: (node.getAttribute("aria-label") ?? node.textContent ?? "").trim(), height: Math.round((node.closest("[data-slot=input-group]") ?? (node.getAttribute("role") === "switch" ? node.closest("[data-testid=leaderboard-visibility] > div") : null) ?? node).getBoundingClientRect().height) }))
     .filter((target) => target.height > 0 && target.height < 44));
   expect(small).toEqual([]);
 }
@@ -152,6 +152,62 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(board.getByText("Samuel Cole")).toBeVisible();
     await scene(ruth, "leaderboard-7-days", true);
 
+    // Phone: the level card keeps the badge, figures and next-level bar; the rest opens from "How points work" as a full-screen sheet, so the
+    // Leaderboard and Challenges pills and the list start on the first screen.
+    await ruth.goto(`/communities/${slug}/points`);
+    await ruth.setViewportSize({ width: 390, height: 844 });
+    await expect(ruth.getByTestId("next-level")).toContainText("2 of 10");
+    await expect(level.getByTestId("level-ladder")).toBeHidden();
+    expect((await board.boundingBox())!.y).toBeLessThan(844);
+    expect((await ruth.getByRole("link", { name: "Challenges", exact: true }).boundingBox())!.y).toBeLessThan(844 - 60);
+    await level.getByRole("button", { name: "How points work" }).click();
+    const how = ruth.getByRole("dialog", { name: "How points work" });
+    await expect(how.getByTestId("level-ladder-phone").locator("li")).toHaveCount(4);
+    await expect(how.getByRole("switch", { name: "Show me on the leaderboard" })).toBeChecked();
+    for (const scheme of ["light", "dark"] as const) {
+      await ruth.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await ruth.evaluate(mode => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, scheme);
+      await audit(ruth);
+      const switchRow = (await how.getByTestId("leaderboard-visibility").boundingBox())!;
+      expect(switchRow.height).toBeGreaterThanOrEqual(44);
+      if (shots) await ruth.screenshot({ path: `${shots}/how-points-work-phone-${scheme}.png`, animations: "disabled" });
+    }
+    await how.getByRole("button", { name: "Back" }).click();
+    await expect(how).toBeHidden();
+    await ruth.setViewportSize({ width: 1280, height: 900 });
+
+    // Leaderboard opt-out (0198, founder decision 5 Dec 2026): Ruth hides herself and drops out of Samuel's view, then comes back.
+    await ruth.goto(`/communities/${slug}/points`);
+    const optOut = level.getByRole("switch", { name: "Show me on the leaderboard" });
+    await expect(optOut).toBeChecked();
+    await optOut.click();
+    await expect(optOut).not.toBeChecked();
+    await expect(board.getByText("Ruth Adams")).toHaveCount(0);
+    await sam.goto(`/communities/${slug}/points`);
+    const samBoard = sam.getByTestId("points-leaderboard");
+    await expect(samBoard.getByText("Samuel Cole")).toBeVisible();
+    await expect(samBoard.getByText("Ruth Adams")).toHaveCount(0);
+    await optOut.click();
+    await expect(optOut).toBeChecked();
+    await expect(board.getByText("Ruth Adams")).toBeVisible();
+    await sam.reload();
+    await expect(samBoard.getByText("Ruth Adams")).toBeVisible();
+    // A host hides Samuel: his switch is off and disabled with one line, and he cannot undo it through the API either.
+    const samUser = decodeURIComponent((await samBoard.getByRole("link", { name: "View profile of Samuel Cole" }).getAttribute("href"))!.split("/").pop()!);
+    expect((await owner.request.post(points, { headers, data: { action: "hide", input: { userId: samUser, hidden: true } } })).ok()).toBe(true);
+    await sam.reload();
+    const samSwitch = sam.getByTestId("points-level-card").getByRole("switch", { name: /Show me on the leaderboard/ });
+    await expect(samSwitch).not.toBeChecked();
+    await expect(samSwitch).toBeDisabled();
+    await expect(sam.getByTestId("points-level-card").getByText("Hidden by a host")).toBeVisible();
+    await expect(samBoard.getByText("Samuel Cole")).toHaveCount(0);
+    const blocked = await sam.request.post(points, { headers, data: { action: "set_my_leaderboard_visibility", input: { hidden: false } } });
+    expect(blocked.status()).toBe(409);
+    expect((await blocked.json()).details?.code).toBe("leaderboard_host_hidden");
+    await scene(sam, "host-hidden-member", true);
+    expect((await owner.request.post(points, { headers, data: { action: "hide", input: { userId: samUser, hidden: false } } })).ok()).toBe(true);
+    await ruth.goto(`/communities/${slug}/points?tab=leaderboard&period=7`);
+
     // Challenges: list, filters, search, no host controls.
     await ruth.getByRole("link", { name: "Challenges", exact: true }).click();
     const list = ruth.getByTestId("challenge-list");
@@ -170,6 +226,22 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("early");
     await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
     await list.getByRole("searchbox", { name: "Search challenges" }).fill("");
+    await list.getByRole("searchbox", { name: "Search challenges" }).blur();
+    // Phone: the search is the shared 38px pill inside a 44px field (globals.css data-phone-pill-search, the phone list header's rule).
+    await ruth.setViewportSize({ width: 390, height: 844 });
+    const pill = await list.locator("[data-phone-pill-search]").evaluate((form) => {
+      const before = getComputedStyle(form, "::before"), hit = form.getBoundingClientRect().height;
+      return { hit, height: hit - parseFloat(before.top) - parseFloat(before.bottom), round: parseFloat(before.borderTopLeftRadius) > 18 };
+    });
+    expect(pill).toEqual({ hit: 44, height: 38, round: true });
+    // The filter chips and the section pills are the shared compact chip of the other phone lists: a 32px pill on a 44px tap target.
+    const chips = await ruth.locator("[data-density=compact] [data-chip]").evaluateAll((all) => all.map((chip) => {
+      const before = getComputedStyle(chip, "::before"), hit = chip.getBoundingClientRect().height;
+      return { hit, height: Math.round(hit - parseFloat(before.top) - parseFloat(before.bottom)) };
+    }));
+    expect(chips.length).toBe(7);
+    for (const chip of chips) expect(chip).toEqual({ hit: 44, height: 32 });
+    await ruth.setViewportSize({ width: 1280, height: 900 });
     await scene(ruth, "challenges-member", true);
 
     // Detail, join and progress: only activity after joining counts, and an ended challenge cannot be joined.
@@ -179,6 +251,13 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(ruth.getByText("Counts from when you join")).toBeVisible();
     await expect(ruth.locator("[data-stat=target] dd")).toHaveText("1");
     await scene(ruth, "challenge-detail", true);
+    // Phone: a full-screen detail; the community header and bottom bar are hidden, the round back button and the title stay.
+    await ruth.setViewportSize({ width: 390, height: 844 });
+    await expect(ruth.locator("[data-community-header]")).toBeHidden();
+    await expect(ruth.locator("[data-community-bar]")).toBeHidden();
+    await expect(ruth.getByTestId("phone-detail-back")).toBeVisible();
+    await ruth.setViewportSize({ width: 1280, height: 900 });
+    await expect(ruth.locator("[data-community-header]")).toBeVisible();
     await ruth.getByRole("button", { name: "Join challenge" }).click();
     await expect(ruth.getByText(/^Joined /)).toBeVisible();
     await expect(ruth.getByText("0 of 1")).toBeVisible();

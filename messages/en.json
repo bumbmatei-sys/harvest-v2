@@ -3855,7 +3855,12 @@
     "levelFrom": "{count, plural, one {From # point} other {From # points}}",
     "levelProgress": "{points} of {target}",
     "reached": "Reached",
-    "locked": "Locked"
+    "locked": "Locked",
+    "howItWorks": "How points work",
+    "visibility": {
+      "label": "Show me on the leaderboard",
+      "hostHidden": "Hidden by a host"
+    }
   },
   "FreeShell": {
     "home": "Harvest home",

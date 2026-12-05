@@ -52,9 +52,9 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
     {heading}
     {days && <ActivityHeatmap days={days.days} today={today} scope="community" />}
     <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-1"><PointsLevelCard summary={summary} rates={report.settings} /></div>
+      <div className="min-w-0 xl:col-span-1"><PointsLevelCard summary={summary} rates={report.settings} visibility={report.leaderboardVisibility} target={target} /></div>
       <div className="min-w-0 space-y-4 xl:col-span-2">
-        <ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} />
+        <div data-density="compact"><ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} /></div>
         {tab === "leaderboard" ? <PointsLeaderboard entries={entries} period={period} periodHref={`${base}?tab=leaderboard&period=`} />
           : <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
       </div>

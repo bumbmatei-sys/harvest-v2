@@ -24,6 +24,7 @@ type Item = RailItem & { match?: string[] };
 /**
  * Member layout for a community (C09): the kit's icon rail (round buttons, the primary one active) in an inset sidebar and its
  * site header with the community name, the current section and the notification bell. Below 1024px the rail is the Harvest bottom bar.
+ * A page that marks an element `data-phone-fullscreen` (a detail screen with its own back bar) also gets no header and no bottom bar on phones.
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control).
  */
 export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs }; children: React.ReactNode }) {
@@ -64,7 +65,7 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     <SidebarProvider
       open
       persist={false}
-      className="min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+      className="min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0"
       style={
         {
           "--sidebar-width": "calc(var(--spacing) * 20)",
@@ -76,8 +77,8 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
-      <SidebarInset className={cn("min-w-0 overflow-hidden lg:pb-0", !chatView && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
-        <SiteHeader title={name} subtitle={section ? label(section) : undefined} className={cn(chatView && "hidden md:flex")}>
+      <SidebarInset data-community-inset="" className={cn("min-w-0 overflow-hidden lg:pb-0", !chatView && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
+        <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined} className={cn(chatView && "hidden md:flex")}>
           {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
         </SiteHeader>
         <div className="flex flex-1 flex-col">
@@ -89,16 +90,16 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
         </div>
       </SidebarInset>
       {/* Harvest-owned phone bar: every entry keeps a 44px target; on the narrowest phones the bar scrolls sideways instead of shrinking them. */}
-      {!chatView && <nav aria-label={t("navigation")} className="fixed inset-x-0 bottom-0 z-40 grid overflow-x-auto border-t bg-background pt-1 pr-[calc(0.25rem+env(safe-area-inset-right))] pb-[calc(0.25rem+env(safe-area-inset-bottom))] pl-[calc(0.25rem+env(safe-area-inset-left))] lg:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(2.75rem, 1fr))` }}>
+      {!chatView && <nav data-community-bar="" aria-label={t("navigation")} className="fixed inset-x-0 bottom-0 z-40 grid overflow-x-auto border-t bg-background pt-1 pr-[calc(0.25rem+env(safe-area-inset-right))] pb-[calc(0.25rem+env(safe-area-inset-bottom))] pl-[calc(0.25rem+env(safe-area-inset-left))] lg:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(2.75rem, 1fr))` }}>
         {items.map((item) => <BarEntry key={item.id} item={item} active={isActive(item)} label={label(item)} />)}
       </nav>}
     </SidebarProvider>
   );
 }
 
-function SiteHeader({ title, subtitle, className, children }: { title: string; subtitle?: string; className?: string; children?: React.ReactNode }) {
+function SiteHeader({ title, subtitle, className, children, ...props }: { title: string; subtitle?: string; className?: string; children?: React.ReactNode } & { [key: `data-${string}`]: string }) {
   return (
-    <header className={cn("bg-muted text-foreground flex h-(--header-height) shrink-0 items-center", className)}>
+    <header {...props} className={cn("bg-muted text-foreground flex h-(--header-height) shrink-0 items-center", className)}>
       <div className="flex w-full min-w-0 items-center gap-2 px-4 lg:gap-4 lg:px-6">
         <div className="grid min-w-0 gap-0.5">
           <h1 className="truncate text-xl font-semibold">{title}</h1>
