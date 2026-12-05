@@ -90,6 +90,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await page.locator("[data-ledger-chart-currency]").click();
   await page.getByRole("option", { name: "USD" }).click();
   await expect(usd).toContainText("$845.50");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const table = page.getByRole("table", { name: "Income and expenses", exact: true });
   await expect(table.getByRole("row")).toHaveCount(6);
   await expect(table.getByRole("row").filter({ hasText: "Supplies" })).toContainText("Winter outreach");
@@ -174,13 +175,14 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   // Phone: Income and Expenses side by side with their trend lines; no big chart.
   await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
   await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400.00");
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
   await expect(phone.locator("[data-ledger-charts]")).toBeHidden();
   await audit(phone, "ledger-390", true);
   // The phone's currency choice sits in the More menu.
   await phone.getByRole("button", { name: "More actions" }).click();
   await phone.getByRole("menuitemradio", { name: "EUR" }).click();
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90.00");
+  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90");
   await phone.getByRole("navigation", { name: "Entry type" }).getByRole("button", { name: "Expenses" }).click();
   await expect(phone.locator("[data-phone-count]")).toHaveText("3 entries");
   await phone.locator("[data-ledger-filters]").first().click();
