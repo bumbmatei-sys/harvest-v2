@@ -3,8 +3,14 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { SettingsSection, SettingsSectionId } from "@/lib/settings-sections";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { phoneSettingsQuery, settingsHome, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { X } from "lucide-react";
+import { SettingsHome } from "@/components/settings/settings-home";
+import { cn } from "@/lib/utils";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { AccountPanel, ConnectionsPanel, CrmPanel, MinistryPanel } from "@/components/settings/settings-panels";
@@ -14,32 +20,42 @@ import { can } from "@/lib/permissions";
 import { AppearancePanel } from "@/components/appearance-panel";
 
 type Props = {
-  open: boolean; section: SettingsSectionId | null; sections: readonly SettingsSection[]; shell: SettingsShell;
-  onSection: (section: SettingsSectionId) => void; onClose: () => void; onCloseAutoFocus: (event: Event) => void;
+  open: boolean; section: SettingsSectionId | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
+  onSection: (section: SettingsSectionId | typeof settingsHome) => void; onClose: () => void; onCloseAutoFocus: (event: Event) => void;
 };
 
 /**
- * The Settings pop-up: a section list beside the content on desktop; a full-screen sheet below 768px with the list as a scrollable tab row on top.
- * Radix traps focus and closes on Escape; the section list (SettingsNav) handles the arrow keys.
+ * The Settings pop-up: a section list beside the content from 768px. Below 768px it is full screen: the Settings list (SettingsHome), and each section
+ * opened from it full screen with the round back button. Radix traps focus and closes on Escape; the desktop section list handles the arrow keys.
  */
-export function SettingsDialog({ open, section, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
-  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`;
+export function SettingsDialog({ open, section, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
+  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
+  const list = phone && home, detail = phone && !home;
   // Unsaved edits in a panel: closing the pop-up or opening another section first asks, so a stray Escape or click cannot drop them.
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
   return <Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
-    <DialogContent data-settings-dialog onCloseAutoFocus={onCloseAutoFocus}
-      className="top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex">
-      <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
-        <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
-          <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
-        <SettingsNav sections={sections} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
-      </div>
-      <section aria-labelledby={headingId} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6" data-settings-content>
+    <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
+      // A phone opens like a native screen: focus rests on the screen itself, not on its first row (which would show a focus ring on Profile).
+      onOpenAutoFocus={(event) => { if (phone) { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } }}
+      className={cn("outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex", detail && "pt-0")}>
+      {phone ? <DialogHeader className="sr-only"><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("description")}</DialogDescription></DialogHeader>
+        : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
+          <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
+          <SettingsNav sections={sections} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
+        </div>}
+      {/* The list scrolls below its top band (the round close button), so rows never pass under it. */}
+      {list && <div className="flex shrink-0 justify-end px-4 pt-2 pb-1" data-settings-top-bar="">
+        <DialogClose asChild><PhoneRoundButton label={t("home.close")}><X aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DialogClose>
+      </div>}
+      {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} onSection={onSection} /></div>}
+      {detail && section && <PhoneDetailHeader title={t(`sectionNames.${section}`)} backLabel={t("home.back")} onBack={() => guard(() => onSection(settingsHome))} testId="settings-back-bar" />}
+      {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
-          <h2 id={headingId} className="mb-5 text-xl font-semibold tracking-tight">{t(`sectionNames.${section}`)}</h2>
+          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{t(`sectionNames.${section}`)}</h2>
           {section === "profile" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && <AccountPanel />}
           {section === "appearance" && <AppearancePanel tenantId={shell.tenantId} brandTheme={shell.brandTheme} role={shell.role} stacked />}
@@ -48,7 +64,7 @@ export function SettingsDialog({ open, section, sections, shell, onSection, onCl
           {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
           {section === "crm" && shell.tenantId && <CrmPanel tenantId={shell.tenantId} />}
         </>}
-      </section>
+      </section>}
     </DialogContent>
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />

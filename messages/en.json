@@ -6041,6 +6041,21 @@
     "ministry": {
       "name": "Ministry",
       "role": "Your role"
+    },
+    "home": {
+      "back": "Back to settings",
+      "email": "Email",
+      "signOut": "Sign out",
+      "deleteAccount": "Delete account",
+      "groups": {
+        "notifications": "Notifications",
+        "account": "Account"
+      },
+      "reminders": {
+        "due": "Task due reminders",
+        "overdue": "Overdue task reminders"
+      },
+      "close": "Close"
     }
   },
   "MembersSettings": {

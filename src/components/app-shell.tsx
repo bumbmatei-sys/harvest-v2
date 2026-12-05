@@ -388,5 +388,5 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
   // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
   const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
-  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
 }

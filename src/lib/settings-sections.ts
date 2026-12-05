@@ -41,3 +41,9 @@ export function openSection(value: string | null, sections: readonly SettingsSec
   return sections.find((section) => section.id === value)?.id ?? sections[0]?.id ?? null;
 }
 export const settingsParam = "settings";
+/** `?settings=home`: the phone Settings list (every section as a row). On desktop it opens the first section, like any unknown value. */
+export const settingsHome = "home";
+/** Below 768px the pop-up is a full-screen list and each section a full-screen view; from 768px the side list sits beside the section. */
+export const phoneSettingsQuery = "(max-width: 767.98px)";
+/** Whether the viewer gets the task reminder switches on the phone Settings list: a ministry is open and they can read tasks (the notifications route's check). */
+export const showsTaskReminders = ({ hasMinistry, role }: { hasMinistry: boolean; role?: string }) => hasMinistry && can(role ?? "", "tasks:read");
