@@ -84,7 +84,7 @@ it("routes every community API call through the hard-off, origin and session che
   expect(liveComments).toMatch(/communityLiveCommentsEnabled\(\)\s*\? route\(request, context\) : Promise\.resolve\(new Response\(null, \{ status: 404/);
   const livePrayer = readFileSync("src/server/community-live-prayer.ts", "utf8");
   expect(livePrayer).toMatch(/communityRoute<P>\([\s\S]*?, \{ write, maxJsonBytes: 8192 \}\)/);
-  expect(livePrayer).toMatch(/livePrayerCollectionEnabled\(\)\s*\? route\(request, context\) : Promise\.resolve\(new Response\(null, \{ status: 404/);
+  expect(livePrayer).toMatch(/livePrayerCollectionEnabled\(\)\s*\? route\(request, context\)\s*:\s*Promise\.resolve\(new Response\(null, \{ status: 404/);
   const liveControl = readFileSync("src/server/community-live-control.ts", "utf8");
   expect(liveControl).toMatch(/communityLiveCommentsRoute<P>\(run, write\)/);
   expect(liveControl).toMatch(/communityLiveControlEnabled\(\)\s*\? route\(request, context\) : Promise\.resolve\(new Response\(null, \{ status: 404/);
