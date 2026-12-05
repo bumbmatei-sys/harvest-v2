@@ -1377,8 +1377,15 @@
     {
       "idx": 201,
       "version": "7",
+      "when": 1796460000004,
+      "tag": "0201_workspace_invitation_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
       "when": 1796499333262,
-      "tag": "0201_ministry_location_created_at",
+      "tag": "0202_ministry_location_created_at",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "id": "dc03c6be-3f7a-4a43-be8f-453900a6ac03",
+  "id": "28645dd3-5586-4e5b-b64f-82f7ab959a94",
   "prevId": "f3ffa725-a98c-4761-a106-c80bc73be6fb",
   "version": "7",
   "dialect": "postgresql",
@@ -17433,7 +17433,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -35174,13 +35174,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'staff'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {

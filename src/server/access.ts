@@ -1,19 +1,17 @@
 import { runtimeEnv } from "../lib/env";
 import { createHash, randomBytes } from "node:crypto";
-import { appendFileSync } from "node:fs";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { users, workspaceInvitations, workspaceMemberAccess, workspaceMembers } from "../db/schema";
 import { accessAreas, accessLevels, type AccessGrants } from "../lib/access-areas";
+import { workspaceInvitationLink } from "../lib/site-address";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
 /** Invitations are recorded, never delivered, until delivery is approved: a constant off switch like the Connect invitations. */
 export const INVITATION_DELIVERY_LIVE = false as const;
-/** Outside production the link is kept in memory for tests; nothing leaves the process. */
-export const invitationTestSink: { email: string; token: string }[] = [];
 
 const grantsSchema = z.partialRecord(z.enum(accessAreas), z.enum(accessLevels)).default({});
 export const accessChangeSchema = z.object({ userId: z.string().min(1).max(200), role: z.enum(["owner", "admin", "member", "viewer", "collaborator", "guest"]), grants: grantsSchema, canManageAdmins: z.boolean().default(false) }).strict();
@@ -24,7 +22,8 @@ function fail(outcome: string): never {
   if (outcome === "forbidden") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
   if (outcome === "not_found") throw new AccessError(404, message("Errors.workspaceUnavailable"));
   if (outcome === "conflict") throw new AccessError(409, message("Errors.workspaceMustKeepOwner"));
-  if (outcome === "expired" || outcome === "closed") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"));
+  // The acceptance page tells an expired invitation from a closed one; neither reveals anything else about it.
+  if (outcome === "expired" || outcome === "closed") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: outcome });
   throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
 }
 async function call(tx: Transaction, query: ReturnType<typeof sql>): Promise<Outcome> {
@@ -43,21 +42,36 @@ export function changeMemberAccess(db: Database, actorId: string, workspace: str
   });
 }
 
-/** Creates an invitation carrying the intended role and areas. Nothing is added to the account until the invited person accepts. Returns the id (never the link). */
+const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Creates an invitation carrying the intended role and areas. Membership changes only on acceptance. */
 export function inviteMember(db: Database, actorId: string, workspace: string, data: unknown) {
   const input = invitationSchema.parse(data);
-  const token = randomBytes(32).toString("base64url");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
   return withTenant(db, actorId, workspace, "members:write", async (tx) => {
+    const token = randomBytes(32).toString("base64url");
+    const tokenHash = hashInvitationToken(token);
+    const acceptUrl = workspaceInvitationLink(token);
     const out = await call(tx, sql`select public.workspace_invitation_create(${input.email}, ${input.role}, ${JSON.stringify(input.grants)}::jsonb, ${tokenHash}, ${input.canManageAdmins}::boolean) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
-    if (runtimeEnv().NODE_ENV !== "production") {
-      invitationTestSink.push({ email: input.email, token });
-      // Same test mailbox the sign-in codes use; nothing is ever sent.
-      if (process.env.HARVEST_E2E_MAILBOX) appendFileSync(process.env.HARVEST_E2E_MAILBOX, `${JSON.stringify({ to: input.email, text: `invitation ${token}` })}\n`);
-    }
-    return { id: out.id as string, delivered: INVITATION_DELIVERY_LIVE };
+    return { id: out.id as string, delivered: INVITATION_DELIVERY_LIVE, acceptUrl };
   });
+}
+
+/** Rotates the link for a pending invitation without extending its lifetime or changing its grant. */
+export async function reissueInvitationLink(db: Database, actorId: string, workspace: string, invitationId: string) {
+  const id = z.uuid().parse(invitationId);
+  try {
+    return await withTenant(db, actorId, workspace, "members:write", async (tx) => {
+      const token = randomBytes(32).toString("base64url");
+      const acceptUrl = workspaceInvitationLink(token);
+      const out = await call(tx, sql`select public.workspace_invitation_reissue(${id}::uuid, ${hashInvitationToken(token)}) as r`);
+      if (out.outcome !== "ok") fail(out.outcome);
+      return { id, acceptUrl };
+    });
+  } catch (error) {
+    if (error instanceof AccessError && error.status === 403) fail("not_found");
+    throw error;
+  }
 }
 export function revokeInvitation(db: Database, actorId: string, workspace: string, id: string) {
   const invitation = z.uuid().parse(id);
@@ -73,9 +87,9 @@ export function listInvitations(db: Database, actorId: string, workspace: string
 }
 /** The signed-in account accepts an invitation made for its e-mail address. The token alone is not enough. */
 export function acceptInvitation(db: Database, userId: string, token: unknown) {
-  const value = z.string().min(16).max(200).parse(token);
+  const tokenHash = hashInvitationToken(z.string().min(16).max(200).parse(token));
   return withUser(db, userId, async (tx) => {
-    const out = await call(tx, sql`select public.workspace_invitation_accept(${value}) as r`);
+    const out = await call(tx, sql`select public.workspace_invitation_accept(${tokenHash}) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
     return { tenantId: out.tenantId as string, role: out.role as string, joined: out.joined as boolean };
   });
