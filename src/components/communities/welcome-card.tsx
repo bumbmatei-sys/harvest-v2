@@ -15,7 +15,7 @@ export const welcomeActionClass = "h-auto min-h-11 justify-start lg:min-h-8";
 export function WelcomeCardView({ message, dismiss, preview = false, children }: { message: string | null; dismiss: React.ReactNode; preview?: boolean; children: React.ReactNode }) {
   const t = useTranslations("WelcomeCard");
   return <Card aria-labelledby={preview ? undefined : "welcome-title"} aria-label={preview ? t("title") : undefined}
-    className="flex-row flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 shadow-sm">
+    className="flex-row flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
     <HandHeart className="text-primary size-5 shrink-0" aria-hidden="true" />
     <div className="min-w-0 flex-1 basis-48">
       <h2 id={preview ? undefined : "welcome-title"} className="text-sm font-semibold">{t("title")}</h2>

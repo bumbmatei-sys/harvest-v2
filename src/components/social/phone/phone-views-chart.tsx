@@ -24,7 +24,7 @@ export function PhoneViewsChart({ title, points, timezone }: { title: string; po
   const data = React.useMemo(() => points.map((point) => ({ day: point.day, value: point.value })), [points]);
   const first = points[0]?.day, last = points.at(-1)?.day;
   return (
-    <Card className="w-full gap-3 rounded-2xl py-4 shadow-none" data-testid="phone-views-chart">
+    <Card className="w-full gap-3 rounded-2xl py-4" data-testid="phone-views-chart">
       <CardHeader className="px-4">
         <CardTitle className="text-muted-foreground text-sm font-normal">{title}</CardTitle>
         <CardDescription className="sr-only">{t("subtitle", { metric: title, zone: timezone })}</CardDescription>

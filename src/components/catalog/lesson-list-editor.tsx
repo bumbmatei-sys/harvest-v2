@@ -51,7 +51,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
   const t = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
   const expanded = open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
   const badVideo = problems && lesson.videoUrl.trim() !== "" && !parseVideoLink(lesson.videoUrl), word = names.lesson.word;
-  return <li><Card data-lesson className="gap-0 py-0 shadow-none">
+  return <li><Card data-lesson className="gap-0 py-0">
     <CardContent className="space-y-4 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium tabular-nums">{number}</span>
@@ -158,7 +158,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
       <ol aria-label={t("structure")} className="space-y-4">{value.levels.map((level, at) => {
         const inputId = `level-title-${level.key}`, sections = value.sections.filter((row) => row.level === level.key);
         const name = level.title.trim() || t("numbered", { label: names.level.title, number: at + 1 });
-        return <li key={level.key} data-level><Card className="gap-0 py-0 shadow-none"><CardContent className="space-y-4 p-4">
+        return <li key={level.key} data-level><Card className="gap-0 py-0"><CardContent className="space-y-4 p-4">
           <div className="flex flex-wrap items-start gap-3">
             <Field className="min-w-48 flex-1">
               <FieldLabel htmlFor={inputId} className="sr-only">{t("titleLabel", { label: names.level.word, number: at + 1 })}</FieldLabel>

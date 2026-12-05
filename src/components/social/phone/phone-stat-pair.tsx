@@ -27,7 +27,7 @@ export function PhoneStatPair({ stats, format, periodLabel }: { stats: readonly 
         const shown = value === null ? null : stat.signed && value > 0 ? `+${format(value)}` : format(value);
         const change = stat.delta === null ? null : stat.delta.percent !== null ? `${stat.delta.percent > 0 ? "+" : ""}${Math.round(stat.delta.percent * 10) / 10}%` : `${stat.delta.difference > 0 ? "+" : ""}${format(stat.delta.difference)}`;
         return (
-          <Card key={stat.key} className="gap-2 rounded-2xl py-3.5 shadow-none" data-testid="stat-card" data-metric={stat.label}>
+          <Card key={stat.key} className="gap-2 rounded-2xl py-3.5" data-testid="stat-card" data-metric={stat.label}>
             <CardContent className="space-y-1 px-3.5">
               <dl className="space-y-1">
               <dt className="text-muted-foreground truncate text-[13px]">{stat.label}</dt>
