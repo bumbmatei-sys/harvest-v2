@@ -19,15 +19,18 @@ export type TrendPoint = { day: string; values: Record<string, number | null>; n
  * table carries every number. Shares the card, chart container and tooltip with the other report cards.
  * `variant="area"` draws each series as an area with a light gradient fill (the chart9 kit block, not stacked); `action` sits at the header's end
  * (a range control); `format` writes values (money, for instance) in the axis, tooltip and table; `legend={false}` drops the legend when a slot
- * above the chart already names the series.
+ * above the chart already names the series. `period="month"`: each point is a month (`day` is its first day) and reads as one ("Jan", "January
+ * 2026") in the axis, tooltip and table.
  */
-export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, legend = true }: {
+export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, legend = true, period = "day" }: {
   id: string; title: string; description?: string; caption: string; dayHeader: string; points: readonly TrendPoint[]; series: readonly TrendSeries[];
-  noDataLabel?: string; children?: ReactNode; variant?: "line" | "area"; action?: ReactNode; format?: (value: number) => string; legend?: boolean;
+  noDataLabel?: string; children?: ReactNode; variant?: "line" | "area"; action?: ReactNode; format?: (value: number) => string; legend?: boolean; period?: "day" | "month";
 }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
   const config = Object.fromEntries(series.map((item) => [item.key, { label: item.label, color: item.color }])) satisfies ChartConfig;
-  const day = (value: string, long = false) => format.dateTime(new Date(`${value}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", ...(long ? { year: "numeric" } : {}) });
+  const day = (value: string, long = false) => format.dateTime(new Date(`${value}T12:00:00Z`), period === "month"
+    ? { timeZone: "UTC", ...(long ? { month: "long", year: "numeric" } : { month: "short" }) }
+    : { timeZone: "UTC", month: "short", day: "numeric", ...(long ? { year: "numeric" } : {}) });
   const data = points.map((point) => ({ day: point.day, ...Object.fromEntries(series.map((item) => [item.key, point.noData ? undefined : point.values[item.key] ?? undefined])) }));
   const value = (n: number) => write ? write(n) : format.number(n);
   const cell = (point: TrendPoint, key: string) => point.noData ? noDataLabel ?? t("hidden")
