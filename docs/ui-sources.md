@@ -949,3 +949,21 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 | People row star | Office mail star toggle (Harvest-owned, `src/components/office/mail/mail-thread.tsx`) | `src/components/crm/person-star.tsx`, `src/components/crm/record-grid.tsx` | A 44px ghost icon button with `aria-pressed` after the row link; the chevron stays on rows without a star (Organizations). `toggle7` (row 21, not approved) is not used. |
 | People chips (All, most used tags, Starred) | `product-list5` ChipRow (approved 27 Nov) | `src/components/crm/view-menu.tsx` `PeopleChips` | Replaces the saved-view chips on the phone People list; saved views move to the More menu as checked rows. The consent filters stay in the existing filter popover. |
 | Empty Home sections | `kpi-card1` (approved 3 Dec), `list-block30` (approved 3 Dec) | `src/components/home/home-figures.tsx`, `src/components/home/home-focus.tsx` `HomeEmptyCard` | Contacts and Giving cards show "No contacts yet" / "No gifts yet" in place of the figure; Your communities, Notifications and Today's focus show their heading over one muted line. Hidden only without permission. |
+
+### Ministry administration screens: Ministry page (5 Dec 2026)
+
+One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
+
+| Piece | Kit item | Harvest file | Notes |
+|---|---|---|---|
+| Cover band, overlapping logo, label-left rows | form-layout14 (premium), form-layout15 rows through `FormSection` | `src/components/ministry-page/ministry-page-editor.tsx` | Visual reference only (7 of 183 lines identical, 3%). Images come from Storage through the shared `FilePicker`. |
+| Published row | switch-card1 (premium), as `ListInDiscover` | same file | One card at the top; also in the phone More menu. |
+| Links and service times | list-block26 (premium), as `BioBlockRow` | same file (`ListRows`) | Rows with remove and Add; no drag (the list order is the entry order). |
+| Locations list | list-block29 (premium) | `src/components/ministry-page/ministry-locations.tsx` | Kit code, 17 of 76 lines identical (22%). |
+| Add or edit a location | dashboard-modal22 (premium) | `src/components/ministry-page/location-dialog.tsx` | Kit code, 24 of 93 lines identical (25%); full screen on a phone. |
+| Open in maps, preview places | contact10 (premium), `BioLocation` | `ministry-locations.tsx`, `ministry-page-preview.tsx` | A maps search link only; no tiles, nothing requested until tapped. |
+| Public preview | profile-block2 (free), `BioCover` and `BioHeader` | `src/components/ministry-page/ministry-page-preview.tsx` | Harvest-owned composition; only fields set to Public. |
+| Remove a location | alert-dialog1 (free), `ConfirmDialog` | `ministry-locations.tsx` | |
+| Who sees a field | none new (DropdownMenu radio group) | `src/components/ministry-page/visibility-menu.tsx` | Compact icon-and-word button: Public, Members, Staff. |
+
+Elevation: `shadow-soft` (PR #440) was not merged when this was built; the cards use the existing card style.
