@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../messages/en.json";
-import { cardParts, nextSortDirection, resolveLayout, selectionState, toggleAll, toggleRow } from "../../src/lib/data-table";
+import { cardParts, groupRows, nextSortDirection, resolveLayout, selectionState, toggleAll, toggleRow } from "../../src/lib/data-table";
 import { defineStatusTones, statusTones } from "../../src/lib/status-tone";
 import { runConfirm } from "../../src/lib/confirm-flow";
 import { DataTable, type DataTableColumn, type DataTableRow } from "../../src/components/data-table";
@@ -148,6 +148,26 @@ describe("DataTable table layout", () => {
     const failed = table({ state: "error", error: h("p", { role: "alert" }, "Could not load") });
     expect(failed).toContain("Could not load"); expect(failed).not.toContain("Ada");
     expect(table({ state: "loading" })).toContain('aria-label="Loading"');
+  });
+});
+
+describe("DataTable group headings (tables23 layout)", () => {
+  const grouped = [{ ...rows[0], group: "mon" }, { ...rows[1], group: "tue" }, { id: "c", label: "Cy", group: "mon", cells: { name: "Cy", status: "Open", role: "Member", actions: null } }];
+  const groups = [{ id: "tue", label: "Tuesday", count: 1 }, { id: "mon", label: "Monday", count: 2 }, { id: "wed", label: "Wednesday" }];
+  it("orders rows under their group in the groups' order and drops empty groups", () => {
+    expect(groupRows(grouped, groups).map(({ group, rows: list }) => [group.id, list.map((row) => row.id)])).toEqual([["tue", ["b"]], ["mon", ["a", "c"]]]);
+    expect(groupRows(grouped, [{ id: "none" }])).toEqual([]);
+  });
+  it("renders a full-width colgroup heading row with its count over each group's rows, in the table and the cards", () => {
+    const html = table({ rows: grouped, groups });
+    expect(html.match(/data-slot="data-table-group"/g)).toHaveLength(2);
+    expect(html).toContain('scope="colgroup"'); expect(html).toContain('colSpan="4"');
+    expect(html.indexOf("Tuesday")).toBeLessThan(html.indexOf("Ben")); expect(html.indexOf("Ben")).toBeLessThan(html.indexOf("Monday"));
+    expect(html.indexOf("Monday")).toBeLessThan(html.indexOf("Ada")); expect(html).not.toContain("Wednesday");
+    const cards = table({ rows: grouped, groups, layout: "cards" });
+    expect(cards.match(/data-slot="data-table-group"/g)).toHaveLength(2);
+    expect(cards.indexOf("Tuesday")).toBeLessThan(cards.indexOf("Open Ben"));
+    expect(table()).not.toContain('data-slot="data-table-group"');
   });
 });
 
