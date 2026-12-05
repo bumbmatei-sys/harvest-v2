@@ -99,11 +99,7 @@ BEGIN
       AND p.expires_at > stamp AND (p_after IS NULL OR p.id > p_after)
       AND ((p_staff AND p.state <> 'closed') OR (NOT p_staff AND p.on_wall))
     ORDER BY p.id LIMIT 51
-  ), page AS MATERIALIZED (SELECT * FROM candidates ORDER BY id LIMIT 50),
-  audited AS (
-    INSERT INTO public.audit_logs(tenant_id,actor_id,action,target_id)
-      SELECT ctx.tenant,actor,'community.live.prayer.review_read',id::text FROM page WHERE p_staff
-  )
+  ), page AS MATERIALIZED (SELECT * FROM candidates ORDER BY id LIMIT 50)
   SELECT jsonb_build_object('outcome','ok','requests',coalesce(jsonb_agg(
     jsonb_build_object('id',p.id,'envelope',p.envelope) ||
     CASE WHEN p_staff THEN jsonb_build_object('authorId',p.author_id,'identity',p.identity,
@@ -113,6 +109,11 @@ BEGIN
     END ORDER BY p.id),'[]'::jsonb),
     'nextCursor',CASE WHEN (SELECT count(*) FROM candidates)>50 THEN max(p.id::text) END)
     INTO result FROM page p;
+  IF p_staff THEN
+    INSERT INTO public.audit_logs(tenant_id,actor_id,action,target_id)
+      SELECT ctx.tenant,actor,'community.live.prayer.review_read',entry->>'id'
+      FROM jsonb_array_elements(result->'requests') AS entries(entry);
+  END IF;
   RETURN public.community_live_comment_done(result);
 END $$;
 --> statement-breakpoint

@@ -200,11 +200,11 @@ describe("catalog", () => {
     expect(required.filter(([table, cols]) => !has(table, cols)).map(([table, cols]) => `${table}(${cols.join(", ")})`)).toEqual([]);
   });
 
-  it("guards forum posts, comments and reports with the write-limit trigger", async () => {
+  it("guards forum posts, comments reports and live prayers with the write-limit trigger", async () => {
     const { rows } = await f.admin.query(`select c.relname, t.tgname, pg_get_triggerdef(t.oid) as def from pg_trigger t join pg_class c on c.oid = t.tgrelid
       where t.tgname like '%_rate_guard' order by 1`);
     expect(rows.map((r) => [r.relname, r.def.match(/community_write_rate_guard\((.*)\)/)?.[1]])).toEqual([
-      ["community_comments", "'author_id', '30'"], ["community_posts", "'author_id', '10'"], ["community_reports", "'reporter_id', '20'"]]);
+      ["community_comments", "'author_id', '30'"], ["community_live_prayers", "'author_id', '10'"], ["community_posts", "'author_id', '10'"], ["community_reports", "'reporter_id', '20'"]]);
   });
 });
 
