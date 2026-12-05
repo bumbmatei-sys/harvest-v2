@@ -120,7 +120,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
         .values({ tenantId: scope, userId: actor, unavailableDate: input.date }).onConflictDoNothing() :
         tx.delete(volunteerAvailability).where(and(eq(volunteerAvailability.tenantId, scope),
         eq(volunteerAvailability.userId, actor), eq(volunteerAvailability.unavailableDate, input.date)));
-      const rows = await change.returning({ tenantId: volunteerAvailability.tenantId });
+      const rows = await change.returning();
       if (rows.length) await record(null, ["unavailableDate"]);
       return { outcome: "ok" };
     }
