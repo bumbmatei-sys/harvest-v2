@@ -1,0 +1,220 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect as check, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// C19: points, levels, leaderboard, challenges and the activity heat map, on desktop (1280) and phone (390), light and dark.
+test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
+const expect = check.configure({ timeout: 35_000 });
+const shots = process.env.HARVEST_SHOTS_DIR;
+const headers = { origin };
+
+async function person(page: Page, name: string) {
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
+}
+async function join(page: Page, slug: string) {
+  await page.goto(`/communities/${slug}`);
+  await page.getByRole("button", { name: "Join", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Join / });
+  await dialog.getByLabel("I confirm I am 18 or older").click();
+  await dialog.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Members", exact: true })).toBeVisible();
+}
+async function audit(page: Page) {
+  await settleForAxe(page);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+// Light and dark at desktop and phone width: axe and overflow at each, a screenshot when a directory is given.
+async function scene(page: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate(mode => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, scheme);
+    for (const [kind, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await audit(page);
+      if (shots) await page.screenshot({ path: `${shots}/${name}-${kind}-${scheme}.png`, animations: "disabled" });
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
+const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+test("points and challenges: switch on, level, leaderboard, challenges, join and progress, heat map, roles", async ({ page: owner, browser }) => {
+  test.setTimeout(900_000);
+  if (shots) mkdirSync(shots, { recursive: true });
+  const errors: string[] = [];
+  owner.on("pageerror", error => errors.push(error.message));
+  await owner.setViewportSize({ width: 1280, height: 900 });
+  await person(owner, "Pastor Daniel Brooks");
+  const tenant = (await (await owner.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `points-${randomUUID().slice(0, 8)}`, endpoint = `/api/workspaces/${tenant}/communities`;
+  const community = await (await owner.request.post(endpoint, { headers, data: { name: "Bible Study", slug } })).json();
+  const settings = await (await owner.request.patch(`${endpoint}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await owner.request.post(`${endpoint}/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  const categories = (await (await owner.request.get(`${endpoint}/${community.id}/categories`)).json()) as { id: string }[];
+  const points = `${endpoint}/${community.id}/points`;
+
+  const ruthContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  const samContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  try {
+    const ruth = await ruthContext.newPage(), sam = await samContext.newPage();
+    for (const page of [ruth, sam]) page.on("pageerror", error => errors.push(error.message));
+    await person(ruth, "Ruth Adams");
+    await person(sam, "Samuel Cole");
+    await join(ruth, slug);
+    await join(sam, slug);
+
+    // Points are off by default: no tab for members, a plain notice at the address, and a switch for the owner.
+    await expect(ruth.getByRole("link", { name: "Points", exact: true })).toHaveCount(0);
+    await ruth.goto(`/communities/${slug}/points`);
+    await expect(ruth.getByText("Points are not turned on in this community")).toBeVisible();
+    expect((await ruth.request.get(`${points}?view=summary`)).status()).toBe(404);
+    await owner.goto(`/communities/${slug}/points`);
+    await expect(owner.getByText("Points are off", { exact: true })).toBeVisible();
+    await scene(owner, "off-host");
+    await owner.getByRole("button", { name: "Turn on points" }).click();
+    const form = owner.getByRole("dialog", { name: "Points settings" });
+    await form.getByRole("switch", { name: "Points on" }).click();
+    await form.getByLabel("Points needed for each level").fill("10, 5");
+    await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+    await form.getByLabel("Points needed for each level").fill("10, 20, 40");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toBeHidden();
+    await expect(owner.getByRole("heading", { name: "Community activity" })).toBeVisible();
+
+    // Activity: Samuel posts (5 points), Ruth replies (2 points).
+    const post = await sam.request.post(`/api/communities/${slug}/posts`, { headers, data: { categoryId: categories[0].id, title: "Thursday study notes", body: doc("Bring your Bibles."),
+      videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } });
+    expect(post.ok()).toBe(true);
+    expect((await ruth.request.post(`/api/communities/${slug}/posts/${(await post.json()).id}/comments`, { headers, data: { body: "I will be there." } })).ok()).toBe(true);
+    const day = (hours: number, days: number) => new Date(Date.now() + hours * 3_600_000 + days * 86_400_000).toISOString();
+    const first = await (await owner.request.post(points, { headers, data: { action: "create", input: { title: "Write a post", goal: "post", target: 1, startsAt: day(-1, 0), endsAt: day(0, 7) } } })).json();
+    expect((await owner.request.post(points, { headers, data: { action: "create", input: { title: "Early bird", goal: "reply", target: 3, startsAt: day(0, 2), endsAt: day(0, 9) } } })).ok()).toBe(true);
+    expect((await owner.request.post(points, { headers, data: { action: "create", input: { title: "Last month", goal: "post", target: 2, startsAt: day(0, -20), endsAt: day(0, -10) } } })).ok()).toBe(true);
+
+    // Member: level card, leaderboard with names, no host controls.
+    await ruth.goto(`/communities/${slug}/members`);
+    await expect(ruth.getByRole("link", { name: "Points", exact: true })).toBeVisible();
+    await ruth.getByRole("link", { name: "Points", exact: true }).click();
+    await expect(ruth.getByRole("heading", { name: "Points", level: 2 })).toBeVisible();
+    const level = ruth.getByTestId("points-level-card");
+    await expect(level.getByText("Level 1", { exact: true })).toBeVisible();
+    await expect(level.getByText("2 points", { exact: true })).toBeVisible();
+    await expect(level.getByText("8 points to level 2")).toBeVisible();
+    await expect(ruth.getByRole("heading", { name: "Community activity" })).toHaveCount(0);
+    await expect(ruth.getByRole("table").getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
+    await expect(ruth.getByRole("table").getByText("You", { exact: true })).toBeVisible();
+    expect((await ruth.request.get(`${points}?view=days&scope=community`)).status()).toBe(404);
+    await scene(ruth, "points-member");
+    // Another period filter keeps the same people (all activity is recent).
+    await ruth.getByRole("link", { name: "7 days" }).click();
+    await expect(ruth).toHaveURL(/period=7/);
+    await expect(ruth.getByRole("table").getByText("Samuel Cole")).toBeVisible();
+
+    // Challenges: list, filters, search, no host controls.
+    await ruth.getByRole("link", { name: "Challenges", exact: true }).click();
+    const list = ruth.getByTestId("challenge-list");
+    await expect(list.getByText("3 challenges")).toBeVisible();
+    await expect(ruth.getByRole("button", { name: "New challenge" })).toHaveCount(0);
+    await expect(ruth.getByRole("button", { name: "More" })).toHaveCount(0);
+    await list.getByRole("button", { name: "Active", exact: true }).click();
+    await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
+    await list.getByRole("button", { name: "Upcoming", exact: true }).click();
+    await expect(list.getByRole("link", { name: /Early bird/ })).toBeVisible();
+    await list.getByRole("button", { name: "Ended", exact: true }).click();
+    await expect(list.getByRole("link", { name: /Last month/ })).toBeVisible();
+    await list.getByRole("button", { name: "Joined", exact: true }).click();
+    await expect(list.getByText("No challenges match")).toBeVisible();
+    await list.getByRole("button", { name: "All", exact: true }).click();
+    await list.getByRole("searchbox", { name: "Search challenges" }).fill("early");
+    await expect(list.getByText("1 challenge", { exact: true })).toBeVisible();
+    await list.getByRole("searchbox", { name: "Search challenges" }).fill("");
+    await scene(ruth, "challenges-member");
+
+    // Detail, join and progress: only activity after joining counts, and an ended challenge cannot be joined.
+    await list.getByRole("link", { name: /Write a post/ }).click();
+    await expect(ruth).toHaveURL(new RegExp(`/points/challenges/${first.id}`));
+    await expect(ruth.getByRole("heading", { name: "Write a post", level: 2 })).toBeVisible();
+    await expect(ruth.getByText("Counts from when you join")).toBeVisible();
+    await scene(ruth, "challenge-detail");
+    await ruth.getByRole("button", { name: "Join challenge" }).click();
+    await expect(ruth.getByText(/^Joined /)).toBeVisible();
+    await expect(ruth.getByText("0 of 1")).toBeVisible();
+    expect((await ruth.request.post(`/api/communities/${slug}/posts`, { headers, data: { categoryId: categories[0].id, title: "My first post", body: doc("Hello everyone."),
+      videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
+    await ruth.reload();
+    await expect(ruth.getByText("1 of 1")).toBeVisible();
+    await expect(ruth.getByText("Completed", { exact: true }).first()).toBeVisible();
+    await scene(ruth, "challenge-completed");
+    await ruth.goto(`/communities/${slug}/points?tab=challenges`);
+    await ruth.getByRole("button", { name: "Ended", exact: true }).click();
+    await ruth.getByRole("link", { name: /Last month/ }).click();
+    await expect(ruth.getByRole("button", { name: "Join challenge" })).toHaveCount(0);
+    // Unknown, malformed or foreign ids answer the same 404.
+    expect((await ruth.goto(`/communities/${slug}/points/challenges/${randomUUID()}`))?.status()).toBe(404);
+    expect((await ruth.goto(`/communities/${slug}/points/challenges/not-an-id`))?.status()).toBe(404);
+
+    // Heat map on a profile: visible to members, own level only on one's own profile.
+    await ruth.goto(`/communities/${slug}/members`);
+    await ruth.getByRole("link", { name: "View profile of Samuel Cole" }).first().click();
+    const map = ruth.getByTestId("activity-heatmap");
+    await expect(map.getByRole("heading", { name: "Activity" })).toBeVisible();
+    await expect(map.getByText("1 activity in", { exact: false })).toBeVisible();
+    await expect(ruth.getByTestId("profile-level")).toHaveCount(0);
+    await map.getByRole("group", { name: /Activity calendar for/ }).focus();
+    await expect(map.getByText(/on .*\d/).first()).toBeVisible();
+    await scene(ruth, "profile-heatmap");
+    // On a phone the grid keeps its width and opens scrolled to the latest months.
+    await ruth.setViewportSize({ width: 390, height: 844 });
+    await ruth.reload();
+    const scroll = map.getByTestId("heatmap-scroll");
+    await expect.poll(() => scroll.evaluate((node) => ({ wide: node.scrollWidth > node.clientWidth, atEnd: Math.abs(node.scrollWidth - node.clientWidth - node.scrollLeft) < 2 }))).toEqual({ wide: true, atEnd: true });
+    if (shots) { await map.scrollIntoViewIfNeeded(); await ruth.screenshot({ path: `${shots}/profile-heatmap-phone-latest-months.png`, animations: "disabled" }); }
+    await ruth.setViewportSize({ width: 1280, height: 900 });
+    await ruth.goto(`/communities/${slug}/members`);
+    await ruth.getByRole("link", { name: "View profile of Ruth Adams" }).click();
+    await expect(ruth.getByTestId("profile-level")).toContainText("Level");
+    await scene(ruth, "own-profile");
+
+    // Host: the whole community per day, New challenge, settings, phone toolbar.
+    await owner.goto(`/communities/${slug}/points`);
+    const community_map = owner.getByTestId("activity-heatmap");
+    await expect(community_map.getByRole("heading", { name: "Community activity" })).toBeVisible();
+    await expect(community_map.getByText(/\d+ activit(?:y|ies) in/)).toBeVisible();
+    await scene(owner, "points-host");
+    await owner.getByRole("link", { name: "Challenges", exact: true }).click();
+    await owner.getByRole("button", { name: "New challenge" }).click();
+    const dialog = owner.getByRole("dialog", { name: "New challenge" });
+    await dialog.getByLabel("Title").fill("Study together");
+    await dialog.getByLabel("Goal").selectOption("reply");
+    await dialog.getByLabel("How many").fill("5");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(owner.getByTestId("challenge-list").getByRole("link", { name: /Study together/ })).toBeVisible();
+    await expect(owner.getByTestId("challenge-list").getByText("4 challenges")).toBeVisible();
+    await owner.getByRole("button", { name: "More" }).click();
+    await owner.getByRole("menuitem", { name: "Points settings" }).click();
+    await expect(owner.getByRole("dialog", { name: "Points settings" }).getByLabel("Points needed for each level")).toHaveValue("10, 20, 40");
+    await owner.keyboard.press("Escape");
+    await scene(owner, "challenges-host");
+    // Phone toolbar: 44px round add and more buttons beside the search, then the pills, then the count.
+    await owner.setViewportSize({ width: 390, height: 844 });
+    for (const name of ["New challenge", "More"]) {
+      const box = await owner.getByRole("button", { name }).boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(owner.getByRole("heading", { name: "Points", level: 2 })).toHaveCSS("position", "absolute");
+    await owner.setViewportSize({ width: 1280, height: 900 });
+
+    // Members cannot use host actions even by calling the API.
+    expect((await ruth.request.post(points, { headers, data: { action: "create", input: { title: "Mine", goal: "post", target: 1, startsAt: day(-1, 0), endsAt: day(0, 1) } } })).status()).toBe(404);
+    expect(errors).toEqual([]);
+  } finally {
+    await ruthContext.close(); await samContext.close();
+  }
+});

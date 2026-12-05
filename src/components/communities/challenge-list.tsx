@@ -1,0 +1,77 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
+import { MoreHorizontal, Plus, Search, Settings2, Trophy, X } from "lucide-react";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { EmptyState } from "@/components/empty-state";
+import { NewChallengeDialog, PointsSettingsDialog, type PointsSettingsValue, type PointsTarget } from "@/components/communities/points-host-dialogs";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Progress } from "@/components/ui/progress";
+import { challengeFilters, challengePercent, challengePhase, challengeStanding, filterChallenges, type ChallengeFilter, type ChallengeRow } from "@/lib/community-points-view";
+
+/**
+ * The challenges list: on phones one toolbar row (search, add and more for hosts), then filter pills, then the count, then the rows; on wide screens the
+ * same controls in one row. Rows link to the challenge's own screen. Hosts get "New challenge" and the points settings; members get neither control.
+ */
+export function ChallengeList({ slug, challenges, now, host, target, settings }: {
+  slug: string; challenges: ChallengeRow[]; now: number; host: boolean; target: PointsTarget; settings: PointsSettingsValue;
+}) {
+  const t = useTranslations("CommunityPoints.challenges"), h = useTranslations("CommunityPoints.host"), format = useFormatter();
+  const [query, setQuery] = useState(""), [filter, setFilter] = useState<ChallengeFilter>("all"), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false);
+  const shown = filterChallenges(challenges, filter, query, now);
+  const day = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
+  return <div className="space-y-3" data-testid="challenge-list">
+    <div className="flex items-center gap-2">
+      <form role="search" className="min-w-0 flex-1" onSubmit={(event) => event.preventDefault()}>
+        <InputGroup className="min-h-11 rounded-[12px] bg-card lg:min-h-9 lg:rounded-md">
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
+          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11 lg:size-6" aria-label={t("search")} onClick={() => setQuery("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+        </InputGroup>
+      </form>
+      {host && <>
+        <PhoneRoundButton label={h("new")} className="lg:hidden" onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+        <Button className="hidden lg:inline-flex" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{h("new")}</Button>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <PhoneRoundButton label={h("more")} className="lg:size-9"><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => setEditing(true)}><Settings2 aria-hidden="true" />{h("settings")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <NewChallengeDialog target={target} open={creating} onOpenChange={setCreating} />
+        <PointsSettingsDialog target={target} settings={settings} open={editing} onOpenChange={setEditing} />
+      </>}
+    </div>
+    <ChipRow label={t("filters")} labelHidden chips={challengeFilters.map((id) => ({ id, label: t(`filter.${id}`), active: filter === id, onSelect: () => setFilter(id) }))} />
+    <p className="text-muted-foreground text-sm" aria-live="polite">{t("count", { count: shown.length })}</p>
+    {shown.length === 0
+      ? <EmptyState icon={Trophy} size="compact" title={t(challenges.length === 0 ? (host ? "emptyHost" : "empty") : "noMatch")}
+        action={host && challenges.length === 0 ? <Button className="min-h-11" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{h("new")}</Button> : undefined} />
+      : <Card className="gap-0 overflow-hidden p-0">
+        <ul className="divide-y">{shown.map((row) => {
+          const phase = challengePhase(row, now), standing = challengeStanding(row);
+          return <li key={row.id}><Link href={`/communities/${slug}/points/challenges/${row.id}`} prefetch={false}
+            className="hover:bg-muted/50 focus-visible:ring-ring/50 grid min-h-11 gap-2 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-inset">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 break-words font-medium">{row.title}</span>
+              <Badge variant={phase === "active" ? "secondary" : "outline"}>{t(`phase.${phase}`)}</Badge>
+              {standing !== "open" && <Badge variant={standing === "completed" ? "default" : "outline"}>{t(`standing.${standing}`)}</Badge>}
+            </span>
+            <span className="text-muted-foreground text-sm">{t("summary", { goal: t(`goal.${row.goal}`, { count: row.target }), dates: t("dates", { start: day(row.startsAt), end: day(row.endsAt) }) })}</span>
+            {row.joinedAt && <span className="flex items-center gap-3">
+              <Progress value={challengePercent(row)} aria-label={t("progress", { progress: Math.min(row.progress, row.target), target: row.target })} className="flex-1" />
+              <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{t("progress", { progress: Math.min(row.progress, row.target), target: row.target })}</span>
+            </span>}
+          </Link></li>;
+        })}</ul>
+      </Card>}
+  </div>;
+}
