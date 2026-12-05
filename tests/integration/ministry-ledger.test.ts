@@ -255,3 +255,51 @@ it("sends chart figures under the list's filters, per currency, counting voids a
   }
   expect((await listMinistryLedger(db, outsider, other, period)).categories).toEqual([{ currency: "EUR", category: "Rent", expenseCents: "7777" }]);
 });
+
+it("compares only filtered ledger spend with the matching campaign budget currency", async () => {
+  const db = fixture.db;
+  const budgetCampaign = (await createCampaign(db, owner, tenant, { name: "Budget campaign", type: "conference" }, randomUUID())).id;
+  await fixture.admin.query(
+    "insert into campaign_drafts (tenant_id, created_by, client_key, status, type, name, budget, outreach, campaign_id, finished_at) values ($1,$2,$3,'finished','conference','Budget campaign',$4,'{}',$5,now())",
+    [tenant, owner, randomUUID(), { currency: "EUR" }, budgetCampaign],
+  );
+  await fixture.admin.query(
+    "insert into campaign_budget_lines(tenant_id,campaign_id,category,planned_cents,currency,created_by) values ($1,$2,'administration',1000,'EUR',$3), ($1,$2,'other',500,'EUR',$3), ($4,$5,'administration',999,'USD',$6)",
+    [tenant, budgetCampaign, owner, other, otherCampaign, outsider],
+  );
+  await fixture.admin.query(
+    "insert into campaign_expenses(tenant_id,campaign_id,spent_on,category,amount_cents,currency,description,recorded_by) values ($1,$2,$3,'administration',180,'EUR','Same synthetic spend',$4)",
+    [tenant, budgetCampaign, input.date, owner],
+  );
+  await expense({ category: "administration", campaignId: budgetCampaign });
+  await expense({ category: "administration", campaignId: budgetCampaign, currency: "USD", amountCents: "275" });
+  await expense({ category: "administration", campaignId: budgetCampaign, date: "2026-02-01", amountCents: "30" });
+  const voided = await expense({ category: "administration", campaignId: budgetCampaign, amountCents: "50" });
+  await changeMinistryExpense(db, owner, tenant, voided.id, { action: "void", version: 1 });
+
+  const filters = { campaignId: budgetCampaign, category: "administration", from: input.date, to: input.date, limit: "1" };
+  const query = (actor: string, scope: string) => ledgerRoute(new Request(
+    `https://example.invalid/ledger?${new URLSearchParams(filters)}`, { headers: { "x-test-user": actor } }),
+    { params: Promise.resolve({ tenantId: scope }) },
+  );
+  const response = await query(owner, tenant);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    count: 3,
+    entries: [expect.anything()],
+    totals: [
+      expect.objectContaining({ currency: "EUR", expenseCents: "180" }),
+      expect.objectContaining({ currency: "USD", expenseCents: "275" }),
+    ],
+    campaignBudgets: [{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1000", actualCents: "180", remainingCents: "820" }],
+  });
+  const full = await listMinistryLedger(db, owner, tenant, { campaignId: budgetCampaign });
+  expect(full.campaignBudgets).toEqual([{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1500", actualCents: "210", remainingCents: "1290" }]);
+  expect((await listMinistryLedger(db, owner, tenant, { ...filters, type: "income" })).campaignBudgets)
+    .toEqual([{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1000", actualCents: "0", remainingCents: "1000" }]);
+  expect((await listMinistryLedger(db, owner, tenant, {})).campaignBudgets.map(row => row.campaignId)).not.toContain(otherCampaign);
+  expect(await (await query(outsider, other)).json()).toMatchObject({ campaignBudgets: [], count: 0 });
+  expect((await query(outsider, tenant)).status).toBe(403);
+  expect((await query(member, tenant)).status).toBe(403);
+  expect((await query(collaborator, tenant)).status).toBe(403);
+});
