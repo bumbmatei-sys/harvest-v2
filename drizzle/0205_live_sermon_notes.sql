@@ -7,7 +7,8 @@ CREATE TABLE "community_live_notes" (
 	"published_at" timestamp with time zone,
 	CONSTRAINT "community_live_notes_tenant_id_community_id_event_id_pk" PRIMARY KEY("tenant_id","community_id","event_id"),
 	CONSTRAINT "community_live_notes_snapshot" CHECK (("community_live_notes"."snapshot" is null and "community_live_notes"."published_at" is null)
-    or ("community_live_notes"."published_at" is not null and "community_live_notes"."snapshot" is not null and jsonb_typeof("community_live_notes"."snapshot") = 'object'))
+    or ("community_live_notes"."published_at" is not null and "community_live_notes"."snapshot" is not null and jsonb_typeof("community_live_notes"."snapshot") = 'object'
+      and pg_column_size("community_live_notes"."snapshot") <= 134217728))
 );
 --> statement-breakpoint
 ALTER TABLE "community_live_notes" ADD CONSTRAINT "community_live_notes_doc_id_docs_id_fk" FOREIGN KEY ("doc_id") REFERENCES "public"."docs"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -70,11 +71,12 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.community_live_notes_done(jsonb,text) FROM PUBLIC;
 --> statement-breakpoint
-CREATE FUNCTION public.community_live_notes_operate(p_slug text,p_event uuid,p_action text,p_doc uuid)
+CREATE FUNCTION public.community_live_notes_operate(p_slug text,p_event uuid,p_action text,p_doc uuid,p_page integer DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id',true),''); ctx record;
   prior_tenant text := current_setting('app.tenant_id',true);
   scope_tenant uuid; scope_community uuid; selected uuid; published timestamptz; copy jsonb;
+  page_copy jsonb; page_index jsonb;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.live_notes_doc','',true);
@@ -83,12 +85,21 @@ BEGIN
     IF ctx.tenant IS NULL OR NOT public.community_user_can_read(ctx.tenant,ctx.community,actor) THEN
       RETURN public.community_live_notes_done(NULL,prior_tenant);
     END IF;
-    SELECT jsonb_build_object('publishedAt',n.published_at,'document',n.snapshot) INTO copy
+    -- Members read the page index plus one page, so each response is bounded by the per-page content limit.
+    SELECT n.published_at,n.snapshot INTO published,copy
       FROM public.community_live_notes n JOIN public.community_live_events e
         ON (e.tenant_id,e.community_id,e.id)=(n.tenant_id,n.community_id,n.event_id)
       WHERE n.tenant_id=ctx.tenant AND n.community_id=ctx.community AND n.event_id=p_event
         AND n.published_at IS NOT NULL AND public.community_live_in_window(e.state,e.scheduled_start,e.ended_at,now());
-    RETURN public.community_live_notes_done(copy,prior_tenant);
+    IF copy IS NULL THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
+    SELECT x INTO page_copy FROM jsonb_array_elements(copy->'pages') x
+      WHERE p_page IS NULL OR (x->>'id')::bigint=p_page ORDER BY (x->>'id')::bigint LIMIT 1;
+    IF p_page IS NOT NULL AND page_copy IS NULL THEN RETURN public.community_live_notes_done(NULL,prior_tenant); END IF;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('id',x->'id','parentId',x->'parentId','position',x->'position',
+        'title',x->'title','subtitle',x->'subtitle') ORDER BY (x->>'id')::bigint),'[]'::jsonb)
+      INTO page_index FROM jsonb_array_elements(copy->'pages') x;
+    RETURN public.community_live_notes_done(jsonb_build_object('publishedAt',published,
+      'document',jsonb_build_object('title',copy->'title','pages',page_index),'page',page_copy),prior_tenant);
   END IF;
 
   IF p_action IS NULL OR p_action NOT IN ('select','config','publish','unpublish') THEN
@@ -145,5 +156,5 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN
   RETURN public.community_live_notes_done(NULL,prior_tenant);
 END $$;
-REVOKE ALL ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid) TO harvest_app;
+REVOKE ALL ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.community_live_notes_operate(text,uuid,text,uuid,integer) TO harvest_app;

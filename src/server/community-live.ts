@@ -75,17 +75,25 @@ export function communityLiveRoute<P>(run: Parameters<typeof communityRoute<P>>[
 }
 
 async function liveNotesTx(tx: Transaction, slug: string, eventId: string,
-  action: "select" | "config" | "publish" | "unpublish" | "read", docId: string | null = null) {
+  action: "select" | "config" | "publish" | "unpublish" | "read", docId: string | null = null, page: number | null = null) {
   const { rows: [{ result }] } = await tx.execute<{ result: Record<string, unknown> | null }>(sql`
-    select public.community_live_notes_operate(${slug},${eventId}::uuid,${action},${docId}::uuid) as result`);
+    select public.community_live_notes_operate(${slug},${eventId}::uuid,${action},${docId}::uuid,${page}::integer) as result`);
   if (!result) throw new AccessError(404, message("Errors.communityNotFound"));
   return result;
 }
 
-export function readLiveNotes(db: Database, user: string, slug: string, eventId: string, staff = false) {
+const notesPage = z.coerce.number().int().min(1).max(100_000).nullable();
+/** Members get the page index plus one page (the first, or `page`), so each read is bounded by the per-page limit. */
+export function readLiveNotes(db: Database, user: string, slug: string, eventId: string, staff = false, page: unknown = null) {
   enabled();
   requireDocsEnabled();
-  return withUser(db, user, (tx) => liveNotesTx(tx, communitySlug.parse(slug), z.uuid().parse(eventId), staff ? "config" : "read"));
+  const pageId = staff ? null : notesPage.parse(page);
+  return withUser(db, user, (tx) => liveNotesTx(tx, communitySlug.parse(slug), z.uuid().parse(eventId), staff ? "config" : "read", null, pageId));
+}
+/** Weak validator for a member notes read: unchanged until the notes are republished. */
+export function liveNotesEtag(result: Record<string, unknown>) {
+  const page = result.page as { id?: unknown } | null | undefined;
+  return `W/"${String(result.publishedAt)}:${String(page?.id ?? "")}"`;
 }
 
 export function publishLiveNotes(db: Database, user: string, slug: string, eventId: string, raw: unknown) {
