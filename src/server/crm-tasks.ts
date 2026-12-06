@@ -553,7 +553,7 @@ export function updateNote(db: Database, userId: string, workspace: string, note
 
 // ---------------------------------------------------------------------------
 // Notifications. In-app only (email and push are hard-off). Due and overdue notices are
-// generated lazily, once per task, kind and due time, when the recipient loads them; no
+// generated lazily, once per task, kind and due time, when the recipient loads the badge or list; no
 // job runs (real-time delivery needs the later job slice).
 /** An open task becomes "overdue" this long after its due time; before that it is "due". */
 export const OVERDUE_GRACE_MS = 3_600_000;
@@ -572,7 +572,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
   ] as const) {
     if (!enabled) continue;
     const candidates = tx.select({ tenantId: crmTasks.tenantId, recipientUserId: crmTasks.assigneeUserId, taskId: crmTasks.id, dueAt: crmTasks.dueAt, kind: sql<string>`${kind}` })
-      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), window,
+      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), sql`${crmTasks.status} <> 'done'`, isNull(crmTasks.archivedAt), window,
         // Skip tasks that already have this notice, so a backlog larger than the cap drains over repeated loads.
         sql`not exists (select 1 from crm_notifications n where n.tenant_id = ${crmTasks.tenantId} and n.task_id = ${crmTasks.id} and n.recipient_user_id = ${userId} and n.kind = ${kind} and n.due_at = ${crmTasks.dueAt})`))
       .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(200);
@@ -589,10 +589,11 @@ function ownVisibleNotifications(tenantId: string, userId: string, preferences: 
   return and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
 }
 
-/** Count existing task notices for the ministry bell without generating reminders or loading list rows. */
+/** Generate due reminders and count unread task notices without loading list rows. */
 export function unreadNotificationCount(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
+    await generateDueNotifications(tx, tenantId, userId, preferences, new Date());
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
       .innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));

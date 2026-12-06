@@ -1,0 +1,1 @@
+CREATE INDEX "crm_tasks_open_assignee_due_idx" ON "crm_tasks" USING btree ("tenant_id","assignee_user_id","due_at","id") WHERE "crm_tasks"."status" <> 'done' and "crm_tasks"."archived_at" is null and "crm_tasks"."due_at" is not null;

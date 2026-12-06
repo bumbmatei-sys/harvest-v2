@@ -750,6 +750,8 @@ export const crmTasks = pgTable("crm_tasks", {
   check("crm_task_repeat", sql`${t.repeat} in ('none', 'daily', 'weekly', 'monthly') and (${t.repeat} = 'none' or (${t.dueAt} is not null and ${t.seriesId} is not null))`),
   index("crm_tasks_assignee_idx").on(t.tenantId, t.assigneeUserId, t.status, t.dueAt),
   index("crm_tasks_due_idx").on(t.tenantId, t.status, t.dueAt),
+  index("crm_tasks_open_assignee_due_idx").on(t.tenantId, t.assigneeUserId, t.dueAt, t.id)
+    .where(sql`${t.status} <> 'done' and ${t.archivedAt} is null and ${t.dueAt} is not null`),
   index("crm_tasks_contact_idx").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`),
   index("crm_tasks_company_idx").on(t.tenantId, t.companyId).where(sql`${t.companyId} is not null`),
   index("crm_tasks_opportunity_idx").on(t.tenantId, t.opportunityId).where(sql`${t.opportunityId} is not null`),
