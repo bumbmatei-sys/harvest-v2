@@ -51,7 +51,7 @@ it("suppresses task assignments and Office notices only for the opted-out recipi
   expect((await f.admin.query("select user_id from doc_notifications where doc_id=$1", [doc.id])).rows).toEqual([{ user_id: peer }]);
 });
 
-it("keeps opted-out community notices out of the bell while preserving the independently configured email signal", async () => {
+it("skips creating community notices for an opted-out recipient", async () => {
   const slug = "synthetic-area-preferences";
   const { id } = await createCommunity(f.db, owner, a, { slug, name: "Synthetic preferences club" });
   await f.admin.query("update communities set status='published' where id=$1", [id]);
@@ -62,10 +62,18 @@ it("keeps opted-out community notices out of the bell while preserving the indep
     notifyApplicant(tx, a, id, member, owner, randomUUID(), "approved"));
   expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
   expect((await f.admin.query("select in_app from community_notifications where community_id=$1", [id])).rows)
-    .toEqual([{ in_app: false }]);
+    .toEqual([]);
   await f.workerPool.query("select public.community_email_enqueue(200)");
   expect((await f.admin.query("select count(*)::int n from community_email_deliveries where community_id=$1 and recipient_id=$2", [id, member])).rows)
-    .toEqual([{ n: 1 }]);
+    .toEqual([{ n: 0 }]);
+
+  const other = await createCommunity(f.db, owner, b, { slug: "synthetic-area-other", name: "Synthetic other club" });
+  await f.admin.query("update communities set status='published' where id=$1", [other.id]);
+  await withTenant(f.db, owner, b, "workspace:read", (tx) =>
+    notifyApplicant(tx, b, other.id, member, owner, randomUUID(), "approved"));
+  await f.workerPool.query("select public.community_email_enqueue(200)");
+  expect((await f.admin.query("select count(*)::int n from community_email_deliveries where community_id=$1 and recipient_id=$2",
+    [other.id, member])).rows).toEqual([{ n: 1 }]);
   await updateNotificationAreaPreferences(f.db, member, a, { communities: true });
   expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
 });
