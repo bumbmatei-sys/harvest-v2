@@ -1,6 +1,6 @@
 {
   "id": "19b135d8-0aca-43bf-b401-70d833fca796",
-  "prevId": "f9349230-055a-4370-95d4-9bd42896482c",
+  "prevId": "6e1d2992-c0c0-4521-901b-6f514a8fc97a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11243,6 +11243,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "scripture": {
+          "name": "scripture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outline": {
+          "name": "outline",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -11305,6 +11317,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "catalog_lesson_scripture": {
+          "name": "catalog_lesson_scripture",
+          "value": "\"catalog_lessons\".\"scripture\" is null or length(trim(\"catalog_lessons\".\"scripture\")) between 1 and 2000"
+        },
+        "catalog_lesson_outline": {
+          "name": "catalog_lesson_outline",
+          "value": "\"catalog_lessons\".\"outline\" is null or (array_ndims(\"catalog_lessons\".\"outline\") = 1 and cardinality(\"catalog_lessons\".\"outline\") between 1 and 30\n    and array_position(\"catalog_lessons\".\"outline\", null) is null and octet_length(array_to_string(\"catalog_lessons\".\"outline\", '')) <= 24000)"
+        },
         "catalog_lesson_video": {
           "name": "catalog_lesson_video",
           "value": "(\"catalog_lessons\".\"video_provider\" is null and \"catalog_lessons\".\"video_id\" is null)\n    or (\"catalog_lessons\".\"video_provider\" = 'youtube' and \"catalog_lessons\".\"video_id\" is not null and \"catalog_lessons\".\"video_id\" ~ '^[A-Za-z0-9_-]{11}$')\n    or (\"catalog_lessons\".\"video_provider\" = 'vk' and \"catalog_lessons\".\"video_id\" is not null and \"catalog_lessons\".\"video_id\" ~ '^-?[0-9]{1,19}_[0-9]{1,19}(_[A-Za-z0-9]{1,32})?$')"

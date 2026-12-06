@@ -10,7 +10,9 @@ import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding } from "@/server/catalog-landing";
 import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { Button } from "@/components/ui/button";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { LandingAbout } from "@/components/catalog/landing/landing-about";
@@ -34,12 +36,12 @@ const missing = (error: unknown) => { if (error instanceof AccessError && error.
  * The item's metadata, or null when it is not published, archived, or not of this kind. A listed or unlisted item resolves by its exact address; a hidden
  * one only for a signed-in member of a community whose shelf shows it (C13/C16), so it stays invisible to everyone else.
  */
-export async function resolvePublicItem(slug: string, kind: CatalogKind) {
+export async function resolvePublicItem(slug: string, kind: CatalogKind, base?: string) {
   if (!freeCatalogEnabled()) return null;
   const session = await optionalSession();
   const item = await getPublicCatalogItem(getDb(), slug, session?.user.id).catch(missing);
   if (!item) return null;
-  if (item.kind !== kind) redirect(publicPath(item.kind, item.slug));
+  if (item.kind !== kind) redirect(`${base ?? ""}${publicPath(item.kind, item.slug)}`);
   return item;
 }
 
@@ -49,8 +51,13 @@ export async function resolvePublicItem(slug: string, kind: CatalogKind) {
  * answers only while the item is published and visible. Checkout is off: a priced item shows its price with the button turned off; a free item keeps the existing
  * enrol or get step. Signed in, the content read tells whether the person has it: a course then shows progress and a download lists its files.
  */
-export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: CatalogKind }) {
-  const item = await resolvePublicItem(slug, kind);
+export async function CatalogPublicPage({ slug, kind, base }: { slug: string; kind: CatalogKind;
+  /**
+   * Inside the ministry app (founder, 6 Dec 2026): the ministry Discover address the page lives under (`/workspaces/:id/discover`). The page then
+   * renders without the free app's frame, so the ministry sidebar and header stay.
+   */
+  base?: string }) {
+  const item = await resolvePublicItem(slug, kind, base);
   if (!item) notFound();
   const t = await getTranslations("CatalogPublic"), l = await getTranslations("CatalogLanding"), session = await optionalSession();
   const landing = await publicLanding(getDb(), slug, session?.user.id ?? null);
@@ -66,34 +73,46 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
       ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
     : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
-  return <PublicFrame personal notice={false} header={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
-    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
-    <div className="space-y-16" data-slot="catalog-landing">
-      <LandingHero landing={landing} kind={kind} cta={cta} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
-        {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
-          <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
-          <RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" />
-        </section>}
-        {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
-        <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
-          <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
-            <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid} action={action} featured={featured}
-              included={landing.included} host={landing.host} />
-          </div></div>
-        </aside>
-        {kind === "download" && content && <section aria-labelledby="catalog-files" className="min-w-0 space-y-3"><h2 id="catalog-files" className="text-lg font-semibold">{t("files")}</h2>
-          <DownloadList slug={slug} files={content.files} /></section>}
-        {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
-        <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
-          form={landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined} /></div>
-        {(landing.about.heading || landing.about.body || landing.about.photo) && <div className="min-w-0"><LandingAbout heading={landing.about.heading} body={landing.about.body}
-          photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
-        {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
-      </div>
-      <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
+  // Signed in, the free app's shell (founder, 6 Dec 2026): the rail on desktop beside the ministry bar, the top bar and dock on phones. Library is current
+  // for a course the person has, Discover otherwise. Signed out, the page keeps only its own ministry bar.
+  const mine = Boolean(content) && kind === "course";
+  const phone: FreePhoneProps | null = session ? (mine ? { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: here }
+    : { tab: "discover", page: kind === "course" ? "course" : "product", signedIn: true, name: session.user.name, returnTo: here }) : null;
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  const page = <div className="space-y-16" data-slot="catalog-landing">
+    <LandingHero landing={landing} kind={kind} cta={cta} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
+      {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
+        <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
+        <RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" />
+      </section>}
+      {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
+      <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
+        <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
+          <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid} action={action} featured={featured}
+            included={landing.included} host={landing.host} />
+        </div></div>
+      </aside>
+      {kind === "download" && content && <section aria-labelledby="catalog-files" className="min-w-0 space-y-3"><h2 id="catalog-files" className="text-lg font-semibold">{t("files")}</h2>
+        <DownloadList slug={slug} files={content.files} /></section>}
+      {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
+      <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
+        form={landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined} /></div>
+      {(landing.about.heading || landing.about.body || landing.about.photo) && <div className="min-w-0"><LandingAbout heading={landing.about.heading} body={landing.about.body}
+        photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
+      {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
     </div>
-  </PublicFrame>;
+    <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
+  </div>;
+  // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
+  if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+    phoneHeader={phone ? <FreePhoneHeader {...phone} /> : undefined}
+    headerClassName={phone ? "max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3" : undefined}
+    mainClassName={phone ? `py-10 sm:py-16 ${phoneDockPadding}` : undefined} after={phone ? <FreePhoneDock {...phone} /> : undefined}
+    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
+    {page}
+  </DiscoverFrame>;
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */

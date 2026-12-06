@@ -152,9 +152,9 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   // Lesson 1 is text only: complete, with no video box and no warning.
   await expect(learner.locator("[data-lesson-video-facade], [data-lesson-video-frame]")).toHaveCount(0);
   await expect(learner.getByText("Talk with God.")).toBeVisible();
-  // Same course shell for both lesson types: a text lesson is one reading column (Eden products-092/093) without the ministry and About cards.
+  // Same course shell for both lesson types: a text lesson is one reading column (Eden products-092/093) with the same views and, last, the ministry card.
   await expect(learner.locator("article[data-lesson-kind=text]")).toBeVisible();
-  await expect(learner.locator("article [data-course-host]")).toHaveCount(0);
+  await expect(learner.locator("article [data-course-host]")).toHaveCount(1);
   await expect(learner.locator("aside [data-course-modules]")).toBeVisible();
   const href = await lessonFiles.getByRole("link", { name: "Download prayer-guide.txt" }).getAttribute("href");
   expect(href).toMatch(new RegExp(`^/api/catalog/${slug}/lessons/[0-9a-f-]{36}/attachments/[0-9a-f-]{36}\\?grant=`));
@@ -167,10 +167,13 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await expect(learner.locator("[data-course-resources=lesson]")).toHaveCount(0);
   // Lesson 2 is a video lesson: the pasted link is embedded behind a play button.
   await expect(learner.locator("[data-lesson-video-facade]")).toBeVisible();
-  // The kit course detail: player first, then the ministry (with Share) and About; progress and the lesson list on the right.
+  // The kit course detail: player first, then the lesson views and the ministry (with Share); progress and Lessons, Resources and About on the right.
   const article = learner.locator("article[data-lesson-kind=video]");
   await expect(article.locator("[data-course-host]")).toContainText("Grace Church");
-  await expect(article.getByRole("heading", { name: "About this course" })).toBeVisible();
+  await expect(article.locator("[data-course-about]")).toHaveCount(0);
+  await learner.locator("aside").getByRole("tab", { name: "About" }).click();
+  await expect(learner.locator("aside [data-course-about]")).toContainText("Daily habits of prayer");
+  await learner.locator("aside").getByRole("tab", { name: "Lessons" }).click();
   await expect(learner.locator("aside [data-study-progress]")).toContainText("Lesson 2 of 2");
   await expect(learner.locator("aside [data-lesson-link][aria-current=step]")).toContainText("Scripture");
   await learner.getByRole("tab", { name: "Resources" }).click();

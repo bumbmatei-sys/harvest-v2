@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, ArrowRight, BarChart3, BookOpen, List } from "lucide-react";
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, List, ListOrdered, NotebookPen } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PhoneDrawer } from "@/components/phone-drawer";
+import { PillRow } from "@/components/phone-nav/page-pills";
 
 import { InstructorSection } from "@/components/catalog/learner/instructor-section";
 import { CourseContent } from "@/components/catalog/learner/course-content";
@@ -26,7 +26,10 @@ import { percentComplete } from "@/lib/course-progress";
 import { labelOr, type CourseLabels } from "@/lib/course-structure";
 import { validVideo, type LessonVideo } from "@/lib/lesson-video";
 
-export type LearnerLesson = { id: string; title: string; body: unknown; sectionId?: string; video?: LessonVideo | null };
+export type LearnerLesson = { id: string; title: string; body: unknown; sectionId?: string; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null };
+/** The lesson's views under the player (or at the top of a reading lesson); Outline exists only when the lesson has one. */
+export type LessonView = "overview" | "outline" | "notes";
+export const lessonViews = (lesson: Pick<LearnerLesson, "outline">): LessonView[] => (lesson.outline?.length ? ["overview", "outline", "notes"] : ["overview", "notes"]);
 /** The published structure: only the levels and sections that hold a published lesson arrive, in course order. */
 export type LearnerStructure = { labels?: Partial<CourseLabels>; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[] };
 
@@ -58,23 +61,45 @@ function moduleGroups(bands: Band[], current: string, done: ReadonlySet<string>)
       completed: done.has(lesson.id), current: lesson.id === current })) })));
 }
 
-/** The module list, and the course's Resources beside it (read only while that tab is open, so every download link is fresh). */
-function SidePanel({ slug, children }: { slug: string; children: React.ReactNode }) {
-  const t = useTranslations("CatalogPublic"), [tab, setTab] = useState<"lessons" | "resources">("lessons");
-  return <Tabs value={tab} onValueChange={(value) => setTab(value as "lessons" | "resources")} className="min-w-0 gap-4">
-    <TabsList aria-label={t("viewLabel")}><TabsTrigger value="lessons">{t("lessons")}</TabsTrigger><TabsTrigger value="resources">{t("resources")}</TabsTrigger></TabsList>
+type SideTab = "lessons" | "resources" | "about";
+/**
+ * The module list, the course's Resources (read only while that tab is open, so every download link is fresh) and About (the course description, left out
+ * when the course has none).
+ */
+function SidePanel({ slug, summary, children }: { slug: string; summary: string; children: React.ReactNode }) {
+  const t = useTranslations("CatalogPublic"), [tab, setTab] = useState<SideTab>("lessons");
+  return <Tabs value={tab} onValueChange={(value) => setTab(value as SideTab)} className="min-w-0 gap-4">
+    <TabsList aria-label={t("viewLabel")}>
+      <TabsTrigger value="lessons">{t("lessons")}</TabsTrigger><TabsTrigger value="resources">{t("resources")}</TabsTrigger>
+      {summary.trim() && <TabsTrigger value="about">{t("about")}</TabsTrigger>}
+    </TabsList>
     <TabsContent value="lessons" className="min-w-0">{children}</TabsContent>
     <TabsContent value="resources" className="min-w-0">{tab === "resources" && <CourseResources slug={slug} title={t("resources")} />}</TabsContent>
+    {summary.trim() && <TabsContent value="about" className="min-w-0"><CourseContent data={{ about: summary }} inTab /></TabsContent>}
   </Tabs>;
 }
 
+/** Overview: the lesson's text, its files and, when it has one, its Scripture. */
+function LessonOverview({ slug, lesson }: { slug: string; lesson: LearnerLesson }) {
+  const t = useTranslations("CatalogPublic");
+  return <div className="space-y-4 lg:space-y-6" data-lesson-overview="">
+    <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
+    {lesson.scripture && <section aria-labelledby={`scripture-${lesson.id}`} className="space-y-2 rounded-xl border-s-4 border-primary/40 bg-muted/40 px-4 py-3" data-lesson-scripture="">
+      <h3 id={`scripture-${lesson.id}`} className="text-sm font-semibold">{t("scripture")}</h3>
+      <p className="leading-relaxed whitespace-pre-line break-words">{lesson.scripture}</p>
+    </section>}
+    <CourseResources key={`files-${lesson.id}`} slug={slug} lessonId={lesson.id} title={t("lessonFiles")} />
+  </div>;
+}
+
 /**
- * The enrolled learner's course view, the kit's course detail: a title row; the lesson on the left (a video lesson opens with the player, then the
- * ministry and the course's about; a text lesson is one reading column); on the right the learner's progress and the course's lessons, which phones open
- * from the title row (progress in a bottom drawer, lessons in a side sheet). Previous and next move one lesson. Only published lessons arrive.
+ * The enrolled learner's course view, the kit's course detail: a title row; the lesson on the left (a video lesson opens with the player; a text lesson
+ * is one reading column), then the lesson's view pill (Overview, Outline when it has one, Notes), complete, previous and next, and the ministry; on the
+ * right the learner's progress and the Lessons, Resources and About tabs, which phones open from the title row (progress in a bottom drawer, the tabs in a
+ * side sheet). Only published lessons arrive.
  */
-export function CourseLearner({ slug, title, lessons, currentId, structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "" }: {
-  slug: string; title: string; lessons: LearnerLesson[]; currentId: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
+export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "" }: {
+  slug: string; title: string; lessons: LearnerLesson[]; currentId: string; /** The open lesson view (`?view=`); an Outline the lesson does not have opens Overview. */ view?: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
   /** The published cover route, only when the course has a cover. */ coverSrc?: string | null;
   /** The ministry that runs the course, when known. */ host?: string | null; summary?: string; /** The course page's address, for Share. */ link?: string;
 }) {
@@ -92,15 +117,27 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
   const progress = { percentage: percentComplete(doneCount, lessons.length), points: [{ value: 25 }, { value: 50 }, { value: 75 }, { value: 100 }], message: place };
   const modules = { groups: moduleGroups(grouped(lessons, structure, names), lesson.id, done), completedCount: doneCount, totalCount: lessons.length };
   const video = validVideo(lesson.video) ? lesson.video : null;
+  const views = lessonViews(lesson), open: LessonView = (views as string[]).includes(view) ? view as LessonView : "overview";
+  const viewHref = (id: LessonView) => `${href(lesson.id)}${id === "overview" ? "" : `&view=${id}`}`;
+  const viewIcons = { overview: BookOpen, outline: ListOrdered, notes: NotebookPen } as const;
 
+  // The lesson's view pill (the free app's page pill row), the open view, then complete, previous and next, and the ministry that runs the course.
   const lessonBody = <>
-    <CourseResources key={`files-${lesson.id}`} slug={slug} lessonId={lesson.id} title={t("lessonFiles")} />
+    <PillRow id={`lesson-${lesson.id}`} label={t("lessonViews")} className="w-fit max-w-full" scroll={false}
+      items={views.map((id) => ({ id, href: viewHref(id), label: t(id), icon: viewIcons[id], active: id === open }))} />
+    <div data-lesson-view={open}>
+      {open === "overview" && <LessonOverview slug={slug} lesson={lesson} />}
+      {open === "outline" && <ol className="list-decimal space-y-2 ps-6 leading-relaxed marker:text-muted-foreground" aria-label={t("outline")} data-lesson-outline="">
+        {(lesson.outline ?? []).map((point, at) => <li key={at} className="break-words ps-1">{point}</li>)}
+      </ol>}
+      {open === "notes" && <LessonNote key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} />}
+    </div>
     <LessonComplete key={`complete-${lesson.id}`} slug={slug} lesson={lesson.id} completed={done.has(lesson.id)} onChange={(on) => mark(lesson.id, on)} />
-    <LessonNote key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} />
     <div className="flex flex-wrap items-center justify-between gap-3">
       {previous ? <Button asChild variant="outline" className="min-h-11"><Link href={href(previous.id)}><ArrowLeft aria-hidden="true" />{t("previous")}</Link></Button> : <span />}
       {next ? <Button asChild className="min-h-11"><Link href={href(next.id)}>{t("next")}<ArrowRight aria-hidden="true" /></Link></Button> : <span />}
     </div>
+    {host && <InstructorSection instructor={{ name: host, role: t("hostRole") }} link={link} />}
   </>;
 
   return (
@@ -129,7 +166,7 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
             </SheetTrigger>
             <SheetContent side="right" className="w-full overflow-y-auto pt-10 sm:max-w-md">
               <SheetTitle className="sr-only">{t("lessons")}</SheetTitle>
-              <div className="p-4"><SidePanel slug={slug}><CourseModules data={modules} href={href} /></SidePanel></div>
+              <div className="p-4"><SidePanel slug={slug} summary={summary}><CourseModules data={modules} href={href} /></SidePanel></div>
             </SheetContent>
           </Sheet>
         </div>
@@ -139,23 +176,17 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
         <article aria-labelledby="lesson-title" className="min-w-0 space-y-4 lg:col-span-2 lg:space-y-6" data-lesson-kind={video ? "video" : "text"}>
           {video ? <>
             <LessonVideoPlayer key={lesson.id} video={video} title={lesson.title} />
-            <Card className="shadow-soft">
-              <CardHeader>
-                <p className="text-sm text-muted-foreground tabular-nums lg:hidden">{place}</p>
-                <CardTitle><h2 id="lesson-title" className="text-xl font-semibold break-words">{lesson.title}</h2></CardTitle>
-              </CardHeader>
-              <CardContent><RichTextView doc={lesson.body} /></CardContent>
-            </Card>
+            <header className="space-y-1">
+              <p className="text-sm text-muted-foreground tabular-nums lg:hidden">{place}</p>
+              <h2 id="lesson-title" className="text-xl font-semibold break-words">{lesson.title}</h2>
+            </header>
             {lessonBody}
-            {host && <InstructorSection instructor={{ name: host, role: t("hostRole") }} link={link} />}
-            <CourseContent data={{ about: summary }} />
           </> : (
             <div className="mx-auto w-full max-w-2xl space-y-4 lg:space-y-6">
               <header className="space-y-2">
                 <p className="text-sm text-muted-foreground tabular-nums">{place}</p>
                 <h2 id="lesson-title" className="text-2xl font-semibold tracking-tight break-words">{lesson.title}</h2>
               </header>
-              <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
               {lessonBody}
             </div>
           )}
@@ -163,7 +194,7 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
 
         <aside className="hidden min-w-0 space-y-4 lg:col-span-1 lg:block lg:space-y-6">
           <StudyProgress progress={progress} />
-          <SidePanel slug={slug}><CourseModules data={modules} href={href} /></SidePanel>
+          <SidePanel slug={slug} summary={summary}><CourseModules data={modules} href={href} /></SidePanel>
         </aside>
       </div>
     </div>
