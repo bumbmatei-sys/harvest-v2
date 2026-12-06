@@ -81,7 +81,7 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await owner.locator("#catalog-cover").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
   // The first upload compiles the file and publication routes on a cold dev server.
   await expect(owner.locator("[data-cover-preview]")).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => owner.locator("[data-cover-preview]").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => owner.locator("[data-cover-preview]").evaluate((image: HTMLImageElement) => image.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   const item = await (await owner.request.get(`${api}/catalog/${created.id}`)).json() as { coverFileId: string | null; version: number };
   expect(item.coverFileId).toMatch(/^[0-9a-f-]{36}$/);
   expect((await owner.request.get(`${api}/catalog/${created.id}/cover`)).status()).toBe(200);
@@ -179,7 +179,7 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
     ["landing-cover", learner, `/courses/${slug}`, async () => { await expect(learner.locator("img[data-catalog-cover-image]").first()).toBeVisible(); }],
     ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],
     ["learner-video-lesson", learner, videoLesson, async () => { await expect(learner.locator("article[data-lesson-kind=video] [data-course-host]")).toBeVisible(); }],
-    ["learner-progress", learner, videoLesson, async () => { await hydrated(learner); await openProgress(learner); await expect(learner.locator("[data-study-progress]:visible")).toContainText("Lesson 2 of 2"); }],
+    ["learner-progress", learner, videoLesson, async () => { await hydrated(learner); await openProgress(learner); await expect(learner.locator("[data-study-progress]:visible")).toContainText("Lesson 2 of 2"); if (learner.viewportSize()!.width < 1024) await expect(learner.getByRole("dialog").getByText("Your progress", { exact: true })).toHaveCount(1); }],
     ["learner-resources", learner, `/courses/${slug}/learn`, async () => { await hydrated(learner); await openResources(learner); await expect(learner.locator("[data-course-resources=course] li")).toHaveCount(1); }],
     ["learner-resources-empty", learner, `/courses/${plainSlug}/learn`, async () => { await hydrated(learner); await openResources(learner); await expect(learner.locator("[data-resources-empty]")).toBeVisible(); }],
   ];

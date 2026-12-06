@@ -1122,7 +1122,7 @@ Reuse (no new item): lesson files are the `attachment4` chips (`src/components/u
 | Harvest file | Kit source | Identical |
 | --- | --- | --- |
 | `src/components/catalog/course-learner.tsx` | `course-detail/page.tsx` | 19 of 158 (12%) |
-| `src/components/catalog/learner/study-progress.tsx` | `components/study-progress.tsx` | 53 of 66 (80%) |
+| `src/components/catalog/learner/study-progress.tsx` | `components/study-progress.tsx` | 52 of 68 (76%) |
 | `src/components/catalog/learner/instructor-section.tsx` | `components/instructor-section.tsx` | 24 of 43 (55%) |
 | `src/components/catalog/learner/course-content.tsx` | `components/course-content.tsx` | 28 of 43 (65%) |
 | `src/components/catalog/learner/course-modules.tsx` | `components/course-modules.tsx` | 32 of 88 (36%) |

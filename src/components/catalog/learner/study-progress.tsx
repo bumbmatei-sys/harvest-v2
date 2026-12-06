@@ -13,10 +13,12 @@ interface StudyProgressProps {
     points: Array<{ value: number }>;
     message: string;
   };
+  /** In the phone drawer, whose own title already says "Your progress": only the percentage badge stays in the card's title. */
+  inDrawer?: boolean;
 }
 
 /** The learner's stored progress: the share of published lessons marked complete, the milestones and where they are now. */
-export function StudyProgress({ progress }: StudyProgressProps) {
+export function StudyProgress({ progress, inDrawer = false }: StudyProgressProps) {
   const t = useTranslations("CatalogPublic");
   const { percentage, points, message } = progress;
   const [animatedPercentage, setAnimatedPercentage] = useState(0);
@@ -33,8 +35,8 @@ export function StudyProgress({ progress }: StudyProgressProps) {
     <Card className="lg:border-border gap-4 border-transparent shadow-none lg:gap-6 lg:shadow-soft" data-study-progress="">
       <CardHeader>
         <CardTitle>
-          {t("yourProgress")}{" "}
-          <Badge variant="outline" className="ms-1 tabular-nums" data-progress-percent>
+          {!inDrawer && <>{t("yourProgress")}{" "}</>}
+          <Badge variant="outline" className={inDrawer ? "tabular-nums" : "ms-1 tabular-nums"} data-progress-percent>
             {t("percentComplete", { percent: percentage })}
           </Badge>
         </CardTitle>

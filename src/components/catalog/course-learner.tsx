@@ -118,7 +118,7 @@ export function CourseLearner({ slug, title, lessons, currentId, structure = {},
             <BarChart3 aria-hidden="true" />
           </Button>
           <PhoneDrawer open={progressOpen} onOpenChange={setProgressOpen} title={t("yourProgress")} data-learner-progress-drawer="">
-            <StudyProgress progress={progress} />
+            <StudyProgress progress={progress} inDrawer />
           </PhoneDrawer>
 
           <Sheet>
