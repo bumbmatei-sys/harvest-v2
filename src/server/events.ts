@@ -102,7 +102,7 @@ export async function downloadEvent(db: Database, user: string, tenantId: string
   } });
 }
 
-export function eventsRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean }) {
+export function eventsRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean; maxJsonBytes?: number }) {
   const route = communityRoute(run, options);
   return (request: Request, context: { params: Promise<P> }) =>
     eventsEnabled() ? route(request, context) : Promise.resolve(new Response(null, { status: 404 }));
