@@ -4,17 +4,17 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
-import { CatalogTypeArt } from "@/components/catalog/catalog-type-art";
+import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { publicPath, type CatalogKind } from "@/lib/catalog";
 
 /**
- * How the item looks on its public page: the type's art as the cover, the title, the summary and a free badge. Sample state only (no learner, no
+ * How the item looks on its public page: the cover image (or the type's art when there is none), the title, the summary and a free badge. Sample state only (no learner, no
  * enrolment, no request): the button is inert. The address shows where the page will live.
  */
-export function CatalogPreview({ kind, title, summary, slug, host }: { kind: CatalogKind; title: string; summary: string; slug: string; host: string }) {
+export function CatalogPreview({ kind, title, summary, slug, host, coverSrc = null }: { kind: CatalogKind; title: string; summary: string; slug: string; host: string; coverSrc?: string | null }) {
   const t = useTranslations("Catalog");
   return <Card className="gap-0 overflow-hidden py-0 shadow-none">
-    <CatalogTypeArt kind={kind} variant="cover" className="aspect-[16/7] h-auto w-full border-b" />
+    <CatalogCover src={coverSrc} kind={kind} className="aspect-[16/7] h-auto w-full border-b" />
     <CardContent className="min-w-0 space-y-2 py-4">
       <div className="flex flex-wrap items-center gap-2"><StatusBadge tone="info" label={t(`kinds.${kind}`)} /><StatusBadge tone="success" label={t("free")} /></div>
       <p className="text-lg font-semibold break-words">{title.trim() || t("untitled")}</p>

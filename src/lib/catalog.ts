@@ -33,6 +33,11 @@ export type CatalogFile = { id: string; name: string; mime: string; size: number
 
 export const addressPattern = /^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/;
 export const maxLessons = 50, maxFiles = 20;
+/** Files one lesson can carry (the server's limit). */
+export const maxLessonAttachments = 20;
+/** The editor's own cover address (owners and admins, any state); the public one is `/api/catalog/{slug}/cover`. `v` changes with the file so a new cover is fetched. */
+export const editorCoverSrc = (tenantId: string, itemId: string, fileId: string) => `/api/workspaces/${tenantId}/catalog/${itemId}/cover?v=${fileId}`;
+export const publicCoverSrc = (slug: string) => `/api/catalog/${encodeURIComponent(slug)}/cover`;
 export const publicPath = (kind: CatalogKind, slug: string) => `/${kind === "course" ? "courses" : "products"}/${slug}`;
 
 export const emptyBody = (): RichDoc => ({ type: "doc", content: [{ type: "paragraph" }] });
@@ -40,14 +45,14 @@ let counter = 0;
 const key = () => `lesson-${Date.now().toString(36)}-${counter++}`;
 
 /** A lesson in the editor. `key` is stable across reorders; `id` exists once the server has stored the lesson. `section` is its section's key. */
-export type LessonForm = { key: string; id?: string; title: string; published: boolean; body: RichDoc; section: string; videoUrl: string };
+export type LessonForm = { key: string; id?: string; title: string; published: boolean; body: RichDoc; section: string; videoUrl: string; attachmentFileIds: string[] };
 /** The course's own labels in the form: empty is the default label. */
 export type LabelsForm = Record<keyof CourseLabels, string>;
 export type CatalogForm = { title: string; slug: string; summary: string; visibility: CatalogVisibility; lessons: LessonForm[]; levels: LevelForm[]; sections: SectionForm[];
   labels: LabelsForm; fileIds: string[] };
 export type CourseStructure = Structure<LessonForm>;
 
-export const newLesson = (): LessonForm => ({ key: key(), title: "", published: false, body: emptyBody(), section: "", videoUrl: "" });
+export const newLesson = (): LessonForm => ({ key: key(), title: "", published: false, body: emptyBody(), section: "", videoUrl: "", attachmentFileIds: [] });
 const noLabels = (): LabelsForm => ({ level: "", section: "", lesson: "" });
 export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary" | "visibility" | "lessons" | "fileIds" | "levels" | "sections" | "labels">): CatalogForm {
   const sections: SectionForm[] = (item.sections ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title, level: row.levelId }));
@@ -57,7 +62,8 @@ export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary
     sections.push({ key: loose, title: "", level: item.levels?.length ? item.levels[item.levels.length - 1].id : null });
   const structure = ordered({ levels: (item.levels ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title })), sections,
     lessons: (item.lessons ?? []).map((lesson) => ({ key: lesson.id, id: lesson.id, title: lesson.title, published: lesson.published, body: lesson.body,
-      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "" })) });
+      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "",
+      attachmentFileIds: lesson.attachmentFileIds ?? [] })) });
   const labels = item.labels;
   return { title: item.title, slug: item.slug, summary: item.summary, visibility: item.visibility, ...structure,
     labels: { level: labels?.level ?? "", section: labels?.section ?? "", lesson: labels?.lesson ?? "" }, fileIds: item.fileIds ?? [] };
@@ -73,7 +79,7 @@ export function draftPayload(kind: CatalogKind, form: CatalogForm) {
   if (kind !== "course") return { kind, ...base, fileIds: form.fileIds };
   const id = (row: { id?: string }) => (row.id ? { id: row.id } : {});
   const lessons = (section: string) => form.lessons.filter((lesson) => lesson.section === section).map((lesson) => ({ ...id(lesson), title: lesson.title.trim(),
-    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null }));
+    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, attachmentFileIds: lesson.attachmentFileIds }));
   const sections = (level: string | null) => form.sections.filter((row) => !form.levels.length || row.level === level)
     .map((row) => ({ ...id(row), title: row.title.trim(), lessons: lessons(row.key) }));
   const labels = Object.fromEntries(labelKinds.map((kind) => [kind, form.labels[kind].trim() || null]));

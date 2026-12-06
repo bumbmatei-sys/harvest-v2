@@ -222,3 +222,23 @@ describe("real S3 adapter against the signed local mock", () => {
     expect(context).toEqual({ id: null, tenant: null });
   });
 });
+
+describe("files: the catalogue's file list", () => {
+  it("leaves out social uploads (videos included) and files that are not ready; the full list keeps them", async () => {
+    const insert = async (name: string, mime: string, status: string, social: boolean) => (await fixture.admin.query(
+      `insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility,social_upload,media_metadata)
+       select g,$1::uuid,'alice','workspaces/'||$1||'/files/'||g,$2,$3,5,repeat('a',64),$4,'private',$5,case when $5 then '{}'::jsonb end
+       from (select gen_random_uuid() g) x returning id`, [tenantA, name, mime, status, social])).rows[0].id as string;
+    const guide = await insert("catalog-guide.pdf", "application/pdf", "ready", false);
+    const clip = await insert("social-clip.mp4", "video/mp4", "ready", true);
+    const movie = await insert("social-movie.mov", "video/quicktime", "ready", true);
+    const photo = await insert("social-photo.png", "image/png", "ready", true);
+    const scanning = await insert("catalog-scanning.pdf", "application/pdf", "uploaded", false);
+    const catalog = (await listFiles(fixture.db, "alice", tenantA, { catalog: true })).map((file) => file.id);
+    expect(catalog).toContain(guide);
+    for (const id of [clip, movie, photo, scanning]) expect(catalog).not.toContain(id);
+    expect((await listFiles(fixture.db, "alice", tenantA, { catalog: true })).some((file) => file.mime.startsWith("video/"))).toBe(false);
+    const all = (await listFiles(fixture.db, "alice", tenantA)).map((file) => file.id);
+    for (const id of [guide, clip, movie, photo, scanning]) expect(all).toContain(id);
+  });
+});

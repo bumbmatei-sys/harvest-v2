@@ -9739,6 +9739,38 @@
         "uploading": "Uploading",
         "verifying": "Checking the file"
       }
+    },
+    "cover": {
+      "label": "Cover image",
+      "drop": "Drop an image or browse",
+      "hint": "JPEG, PNG or WebP up to {size} MB",
+      "saveFirst": "Create the draft to add a cover",
+      "current": "Cover image",
+      "previewAlt": "Cover image preview",
+      "replace": "Replace cover image",
+      "remove": "Remove cover image",
+      "problems": {
+        "type": "Choose a JPEG, PNG or WebP image up to {size} MB.",
+        "rejected": "The image was rejected and cannot be used.",
+        "scanning": "The image is still being checked. Try again in a moment.",
+        "failed": "The upload failed. Choose the image and try again.",
+        "interrupted": "The connection was lost. Try again."
+      },
+      "phase": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "verifying": "Checking the image"
+      }
+    },
+    "attachments": {
+      "title": "Files",
+      "manage": "Files",
+      "manageNamed": "Files for {label} {number}",
+      "listLabel": "Files of {label} {number}",
+      "dialogTitle": "Files for {label} {number}",
+      "chosen": "Attached files",
+      "remove": "Remove {name}",
+      "done": "Done"
     }
   },
   "Ads": {
@@ -10970,7 +11002,23 @@
     "noteSaved": "Note saved.",
     "noteDeleted": "Note removed.",
     "continue": "Continue where you left off",
-    "myNotes": "My notes"
+    "myNotes": "My notes",
+    "resources": "Resources",
+    "viewLabel": "Lessons or resources",
+    "lessonFiles": "Files",
+    "noResources": "No files yet",
+    "loadingResources": "Loading files",
+    "resourceLine": "{lesson} · {size}",
+    "retry": "Try again",
+    "shareCourse": "Share course",
+    "aboutCourse": "About this course",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "courseCompletion": "Course lessons",
+    "videoLesson": "Video · lesson {number}",
+    "textLesson": "Reading · lesson {number}",
+    "hostRole": "Ministry",
+    "completedOf": "{done}/{total}"
   },
   "CampaignInvitation": {
     "pageTitle": "Campaign invitation",

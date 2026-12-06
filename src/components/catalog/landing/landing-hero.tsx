@@ -9,7 +9,7 @@ import {
   AvatarFallback,
 } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { CatalogTypeArt } from "@/components/catalog/catalog-type-art";
+import { CatalogCover } from "@/components/catalog/catalog-cover";
 import type { CatalogKind } from "@/lib/catalog";
 import type { PublicLanding } from "@/lib/catalog-landing";
 import { Stars } from "./landing-review-card";
@@ -42,9 +42,9 @@ export function LandingNav({ host, signInHref }: { host: string; signInHref: str
 
 /**
  * Hero: rating line, big title, subtitle, the meta line ("By X · N modules · N files · N people have it · N reviews"), a sale pill with a live countdown, the primary
- * button to the buy box and the cover (the course or download art; no cover image exists in the data yet).
+ * button to the buy box and the cover image (the course or download art when the item has none).
  */
-export function LandingHero({ landing, kind, cta }: { landing: PublicLanding; kind: CatalogKind; cta: string }) {
+export function LandingHero({ landing, kind, cta, coverSrc = null }: { landing: PublicLanding; kind: CatalogKind; cta: string; /** The published cover route, only when the item has a cover. */ coverSrc?: string | null }) {
   const t = useTranslations("CatalogLanding");
   const meta = [
     t("byHost", { host: landing.host }),
@@ -85,7 +85,7 @@ export function LandingHero({ landing, kind, cta }: { landing: PublicLanding; ki
             <Link href="#buy">{cta}</Link>
           </Button>
         </div>
-        <CatalogTypeArt kind={kind} variant="cover" className="aspect-video h-auto w-full max-w-4xl rounded-xl border" />
+        <CatalogCover src={coverSrc} kind={kind} className="aspect-video h-auto w-full max-w-4xl rounded-xl border" />
       </div>
     </div>
   );

@@ -22,9 +22,14 @@ function present(file: StoredFile) {
 function requireWriter(role: string) {
   if (!["owner", "admin", "member"].includes(role)) throw new AccessError(403, message("Errors.yourRoleCannotUploadFiles"));
 }
-export function listFiles(db: Database, userId: string, workspaceHint: string) {
+/**
+ * The workspace's newest 100 files. `catalog` narrows it to what a course or download may use: ready files that are not social uploads (owners and admins can
+ * read those rows, but the catalogue refuses them).
+ */
+export function listFiles(db: Database, userId: string, workspaceHint: string, { catalog = false }: { catalog?: boolean } = {}) {
   return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId) => {
-    const rows = await tx.select().from(files).where(eq(files.tenantId, tenantId)).orderBy(desc(files.createdAt)).limit(100);
+    const scope = catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
+    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
   });
 }

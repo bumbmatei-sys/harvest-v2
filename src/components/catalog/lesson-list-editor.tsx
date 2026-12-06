@@ -1,10 +1,12 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/courses/components/course-modules.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, BookOpen, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { ArrowDown, ArrowUp, BookOpen, ChevronDown, FileText, Paperclip, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from "@/components/ui/attachment";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +15,9 @@ import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
-import { newLesson, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
+import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
+import { fileSize, maxLessonAttachments, newLesson, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
+import { phoneFormDialog } from "@/lib/phone-form";
 import {
   addLesson, addLevel, addSection, canMoveLesson, canMoveSection, canRemoveSection, labelKinds, labelLimit, maxCourseLessons, maxLevels, maxSections,
   moveLesson, moveLevel, moveSection, partKey, removeLevel, removeSection, showsStructure, validLabel, type LabelKind,
@@ -44,8 +48,52 @@ function MoveButtons({ label, number, up, down, onMove, onRemove, removable, dis
   </div>;
 }
 
-function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems }: {
-  lesson: LessonForm; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void;
+/** The lesson's files library context: the ministry's private files, shared by every lesson card. */
+type FilesContext = { tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void };
+
+/**
+ * A lesson's files (up to 20): the chosen files as attachment chips (attachment4), and Files opens the shared CatalogFilePicker (upload or pick from the
+ * ministry's private files, order, remove) in a dialog, full screen on a phone. Saved with the draft; enrolled learners download them under Resources.
+ */
+function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesson: LessonForm; number: number; word: string; context: FilesContext;
+  patch: (key: string, change: Partial<LessonForm>) => void; disabled: boolean }) {
+  const t = useTranslations("Catalog.attachments"), format = useFormatter(), [open, setOpen] = useState(false);
+  const byId = new Map(context.files.map((file) => [file.id, file]));
+  const chosen = lesson.attachmentFileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  const set = (next: string[]) => patch(lesson.key, { attachmentFileIds: next });
+  return <div className="space-y-2" data-lesson-files="">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-medium">{t("title")}</p>
+      {!disabled && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" aria-label={t("manageNamed", { label: word, number })} onClick={() => setOpen(true)}>
+        <Paperclip aria-hidden="true" />{t("manage")}</Button>}
+    </div>
+    {chosen.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t("listLabel", { label: word, number })}>
+      {chosen.map((file) => <li key={file.id} className="min-w-0 max-w-full">
+        <Attachment size="sm" className="max-w-full pe-1">
+          <AttachmentMedia><FileText aria-hidden="true" /></AttachmentMedia>
+          <AttachmentContent className="min-w-0">
+            <AttachmentTitle title={file.name}>{file.name}</AttachmentTitle>
+            <AttachmentDescription>{size(file)}</AttachmentDescription>
+          </AttachmentContent>
+          {!disabled && <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-7" aria-label={t("remove", { name: file.name })}
+            onClick={() => set(lesson.attachmentFileIds.filter((id) => id !== file.id))}><X aria-hidden="true" /></Button>}
+        </Attachment>
+      </li>)}
+    </ul>}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className={`grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-h-[90dvh] sm:max-w-2xl ${phoneFormDialog}`} data-lesson-files-dialog="">
+        <DialogHeader><DialogTitle>{t("dialogTitle", { label: word, number })}</DialogTitle></DialogHeader>
+        <CatalogFilePicker tenantId={context.tenantId} value={lesson.attachmentFileIds} onChange={set} files={context.files} onFiles={context.onFiles} disabled={disabled}
+          chosenLabel={t("chosen")} limit={maxLessonAttachments} />
+        <DialogFooter><DialogClose asChild><Button type="button" className="min-h-11 lg:min-h-9">{t("done")}</Button></DialogClose></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </div>;
+}
+
+function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context }: {
+  lesson: LessonForm; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
   onChange: (next: CourseStructure) => void; patch: (key: string, change: Partial<LessonForm>) => void; disabled: boolean; problems: boolean;
 }) {
   const t = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
@@ -82,6 +130,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
           </Button>
         </div>
       </div>
+      <LessonFiles lesson={lesson} number={number} word={word} context={context} patch={patch} disabled={disabled} />
       {expanded && <div id={`lesson-body-${lesson.key}`}><RichTextEditor value={lesson.body} label={s("bodyLabel", { label: word, number })} disabled={disabled} onChange={(body) => patch(lesson.key, { body })} /></div>}
     </CardContent>
   </Card></li>;
@@ -92,8 +141,9 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
  * reads as the plain ordered lesson list it always was. Up and down move within a group and, at its edge, into the neighbouring section or level (no
  * dragging, so it works by keyboard and on phones). One lesson body editor is mounted at a time. The server stores the order and checks every rule.
  */
-export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems }: {
+export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems, tenantId, files, onFiles }: {
   value: Value; onChange: (next: CourseStructure) => void; onLabels: (next: LabelsForm) => void; disabled: boolean; problems: boolean;
+  /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void;
 }) {
   const t = useTranslations("Catalog.structure"), names = useNames(value.labels);
   const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null);
@@ -112,7 +162,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   const number = (key: string) => value.lessons.findIndex((lesson) => lesson.key === key) + 1;
   const sectionName = (index: number, title: string) => title.trim() || t("numbered", { label: names.section.title, number: index });
   const card = (lesson: LessonForm) => <LessonCard key={lesson.key} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
-    onChange={onChange} patch={patch} disabled={disabled} problems={problems} />;
+    onChange={onChange} patch={patch} disabled={disabled} problems={problems} context={{ tenantId, files, onFiles }} />;
   const addLessonButton = (section?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons} onClick={() => add(section)}>
     <Plus aria-hidden="true" />{t("add", { label: names.lesson.word })}</Button>;
   const addSectionButton = (level?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.sections.length >= maxSections}
