@@ -193,7 +193,7 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     const rail = page.getByRole("navigation", { name: "Harvest" });
     await expect(rail.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
     await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/notes");
+    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/learning");
     await expect(rail.getByRole("link", { name: "Communities" })).toHaveAttribute("href", "/account/communities");
     await expect(rail.locator("[aria-disabled=true]")).toHaveCount(2);
     await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/account/profile");

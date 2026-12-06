@@ -1156,3 +1156,15 @@ Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard
 **Changed.** The two columns start at a 768px step width, using a container query rather than the kit's `lg` screen breakpoint, so they stack while the editor preview sits beside the step. The inner card is titled "Course details" or "Download details" because the wizard frame already says "Details". The Status card shows the state badge and who can open the item, with Change to the Access step; it replaces the kit's status select because Harvest changes state through Publish, Back to draft and Archive. The editor keeps its own state and Save bar (no react-hook-form, no toast).
 
 **Not used.** Categories (Harvest has none; no server change), SKU, barcode, variants, pricing (set on the Sales page step), media from URL and the multi-image drop zone.
+
+### My learning (Library, Learning; academy approved 25 Nov 2026)
+
+The signed-in person's own courses at `/account/learning` (Library tab, Learning page; the rail's Library now opens it), following the Harvest Mobile prototype "Your learning" (`src/harvest/store.js`, `learningCards()` and `library()`). Converted code from `bumbmatei-sys/admin-dashboard` at `1631106` (`app/dashboard/(auth)/academy/components/`, part of the Courses and products approval of 25 Nov), recorded in `adminDashboardProvenance`. Identical lines by `scripts/ui-identical.sh`:
+
+| Harvest file | Kit source | Identical |
+| --- | --- | --- |
+| `src/components/catalog/learning/learning-path-card.tsx` | `learning-path-card.tsx` | 24 of 44 (54%) |
+| `src/components/catalog/learning/progress-statistics-card.tsx` | `progress-statistics-card.tsx` | 39 of 73 (53%) |
+| `src/components/catalog/learning/courses-list.tsx` | `courses-list.tsx` | 30 of 102 (29%) |
+
+Only real counts from `public.catalog_my_learning` (migration 0211): stored completion of published lessons, the next lesson, and the caller's own active grants. Left out of the kit academy page: the leaderboard, student success, the activity chart and monthly progress (no real data). Below 768px the course table becomes one card link per course (cover, name, n of m lessons, arrow and bar, 44px). No courses: the shared `EmptyState` with an Explore courses button to Discover.
