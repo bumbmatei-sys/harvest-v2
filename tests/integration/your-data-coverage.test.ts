@@ -184,6 +184,7 @@ const reviewedNotExported = {
     crm_imports: "created_by",
     crm_notes: "created_by",
     crm_notification_preferences: "user_id",
+    notification_area_preferences: "user_id",
     crm_notifications: "actor_user_id recipient_user_id",
     crm_pipeline_stages: "created_by",
     crm_pipelines: "created_by",

@@ -12,7 +12,8 @@ export const category = z.enum(discoverCategories);
 
 export const searchInput = z.object({
   q: z.string().trim().max(80).optional(), type: z.enum(discoverTypes).optional(), category: category.optional(), language: language.optional(),
-  audience: z.enum(audiences).optional(), free: z.boolean().optional(), sort: z.enum(discoverSorts).default("relevance"), cursor: z.string().max(40).optional(),
+  audience: z.enum(audiences).optional(), free: z.boolean().optional(), sort: z.enum(discoverSorts).default("relevance"),
+  currency: z.enum(["USD", "EUR", "GBP", "RON"]).optional(), cursor: z.string().max(512).optional(),
 }).strict();
 export type SearchInput = z.infer<typeof searchInput>;
 /** Cursor is an opaque page offset, bounded so a deep scan cannot be used to enumerate the directory. */

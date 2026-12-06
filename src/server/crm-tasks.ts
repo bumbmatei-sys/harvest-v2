@@ -584,21 +584,36 @@ function visibleNotice(userId: string, preferences: NotificationPreferences) {
   const kinds = (["due", "overdue"] as const).filter((key) => preferences[key]).map((key) => `task_${key}` as const);
   return or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined);
 }
+const notificationTaskJoin = and(eq(crmTasks.tenantId, crmNotifications.tenantId), eq(crmTasks.id, crmNotifications.taskId));
+function ownVisibleNotifications(tenantId: string, userId: string, preferences: NotificationPreferences) {
+  return and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
+}
+
+/** Count existing task notices for the ministry bell without generating reminders or loading list rows. */
+export function unreadNotificationCount(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+    const preferences = await loadPreferences(tx, tenantId, userId);
+    const mine = ownVisibleNotifications(tenantId, userId, preferences);
+    const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
+      .innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
+    return { unread };
+  });
+}
+
 export function listNotifications(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
     await generateDueNotifications(tx, tenantId, userId, preferences, new Date());
     // RLS limits these rows to the caller; the explicit filter keeps the intent obvious.
-    const mine = and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
-    const join = and(eq(crmTasks.tenantId, crmNotifications.tenantId), eq(crmTasks.id, crmNotifications.taskId));
+    const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const rows = await tx.select({ id: crmNotifications.id, kind: crmNotifications.kind, taskId: crmNotifications.taskId, readAt: crmNotifications.readAt, createdAt: crmNotifications.createdAt, dueAt: crmNotifications.dueAt,
       actorUserId: crmNotifications.actorUserId, taskTitle: crmTasks.title, taskStatus: crmTasks.status, taskArchived: crmTasks.archivedAt })
-      .from(crmNotifications).innerJoin(crmTasks, join).where(mine)
+      .from(crmNotifications).innerJoin(crmTasks, notificationTaskJoin).where(mine)
       .orderBy(desc(crmNotifications.createdAt), desc(crmNotifications.id)).limit(20);
     const actorIds = [...new Set(rows.map((row) => row.actorUserId).filter((value): value is string => !!value))];
     const actors = actorIds.length ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, actorIds))) : [];
-    const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, join).where(and(mine, isNull(crmNotifications.readAt)));
+    const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
     const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
     return {
       items: rows.map((row) => { const actor = actors.find((item) => item.id === row.actorUserId); return { ...row, actorName: actor ? actor.name || actor.email : null }; }),

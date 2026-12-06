@@ -823,6 +823,19 @@ export const crmNotificationPreferences = pgTable("crm_notification_preferences"
   overdue: boolean("overdue").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
+export const notificationAreaKeys = ["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const;
+export const notificationAreaPreferences = pgTable("notification_area_preferences", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  area: text("area", { enum: notificationAreaKeys }).notNull(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.area] }),
+  index("notification_area_prefs_account").on(t.userId),
+  check("notification_area_known", sql`${t.area} in ('communities','office','social','taskAssignments','volunteers','ministryAdministration')`),
+]);
+
 // CRM-06: tenant-scoped CSV imports. One row per CSV data line keeps the preview,
 // the error report and batch rollback on the server (ADR 0012).
 export const crmImportEntities = ["person", "company"] as const;
@@ -2254,15 +2267,16 @@ export const communityNotifications = pgTable("community_notifications", {
   actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
   actorCount: integer("actor_count").notNull().default(1),
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  inApp: boolean("in_app").notNull().default(true),
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
-  uniqueIndex("community_chat_notifications_group_idx").on(t.recipientId,t.communityId,t.kind,t.targetType,t.targetId).where(sql`${t.kind} in ('chat_mention','chat_reply','dm') and ${t.readAt} is null`),
+  uniqueIndex("community_chat_notifications_group_idx").on(t.recipientId,t.communityId,t.kind,t.targetType,t.targetId,t.inApp).where(sql`${t.kind} in ('chat_mention','chat_reply','dm') and ${t.readAt} is null`),
   index("community_notifications_inbox_idx").on(t.recipientId, t.communityId, t.readAt, t.createdAt.desc()),
-  uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
-  uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
+  uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId, t.inApp).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
+  uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId, t.inApp).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
   check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm')`),
   check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel') and length(${t.targetId}) between 1 and 200`),
   check("community_notification_count", sql`${t.actorCount} >= 1`)]);
@@ -2574,6 +2588,32 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
+
+export const communityLiveNotes = pgTable("community_live_notes", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  docId: uuid("doc_id").references(() => docs.id, { onDelete: "set null" }),
+  snapshot: jsonb("snapshot"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId] }),
+  foreignKey({ name: "community_live_notes_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  index("community_live_notes_doc").on(t.docId),
+  check("community_live_notes_snapshot", sql`(${t.snapshot} is null and ${t.publishedAt} is null)
+    or (${t.publishedAt} is not null and ${t.snapshot} is not null and jsonb_typeof(${t.snapshot}) = 'object'
+      and pg_column_size(${t.snapshot}) <= 134217728)`),
+]);
+
+export const communityLiveDonationLinks = pgTable("community_live_donation_links", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  url: text("url").notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId] }),
+  foreignKey({ name: "community_live_donation_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  check("community_live_donation_https", sql`length(${t.url}) between 9 and 2048
+    and ${t.url} ~ '^https://[^/?#@[:space:]]+([/?#]|$)' and ${t.url} !~ '[[:space:]]' and strpos(${t.url},chr(92)) = 0`),
+]);
 
 export const communityLiveComments = pgTable("community_live_comments", {
   id: uuid("id").primaryKey().defaultRandom(),

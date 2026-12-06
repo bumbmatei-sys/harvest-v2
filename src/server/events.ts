@@ -23,6 +23,10 @@ const uuid = z.uuid();
 const datetime = z.iso.datetime({ offset: true });
 const version = z.number().int().min(0).max(2_147_483_646);
 const plainText = (value: string) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);
+export const eventHttpsLink = z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
+  const parsed = new URL(value);
+  return !parsed.username && !parsed.password && !/[\s\\]/.test(value);
+});
 export const eventSaveInput = z.object({
   version, title: z.string().trim().min(1).max(120).refine(plainText),
   description: z.string().max(4000).refine(plainText).default(""),
@@ -34,10 +38,7 @@ export const eventSaveInput = z.object({
   }),
   startsAt: datetime, endsAt: datetime, capacity: z.number().int().positive().max(2_147_483_647).nullable().default(null),
   reminderMinutes: z.number().int().min(1).max(10_080).nullable().default(null),
-  joinUrl: z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
-    const parsed = new URL(value);
-    return !parsed.username && !parsed.password && !/[\s\\]/.test(value);
-  }).nullable().default(null),
+  joinUrl: eventHttpsLink.nullable().default(null),
   joinWindowMinutes: z.number().int().min(0).max(1440).optional(),
 }).strict().refine((v) => new Date(v.endsAt) > new Date(v.startsAt));
 
