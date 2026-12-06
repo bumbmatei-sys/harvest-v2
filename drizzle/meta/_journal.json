@@ -1457,6 +1457,13 @@
       "when": 1796561756715,
       "tag": "0214_notification_area_email",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1796561757734,
+      "tag": "0215_discover_viewer_currency",
+      "breakpoints": true
     }
   ]
 }

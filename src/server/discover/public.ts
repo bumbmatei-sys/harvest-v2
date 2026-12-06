@@ -55,8 +55,11 @@ function pricePageScope(q: SearchInput & { saved?: boolean }, currency: string, 
 export async function searchDiscover(db: Database, rawQuery: URLSearchParams | unknown, deps: DiscoverDeps, user: string | null = null) {
   assertDiscoverEnabled(deps);
   const q: SearchInput & { saved?: boolean } = rawQuery instanceof URLSearchParams ? parseSearch(rawQuery) : searchInput.parse(rawQuery);
-  const currency = q.currency ?? "USD";
   const byPrice = q.sort === "price_asc" || q.sort === "price_desc";
+  const currency = q.currency ?? (byPrice && user
+    ? await withUser(db, user, async (tx) =>
+      (await tx.execute<{ currency: string }>(sql`select public.discover_viewer_currency() as currency`)).rows[0].currency)
+    : "USD");
   const scope = byPrice ? pricePageScope(q, currency, user) : null;
   let offset = 0, seen = 0;
   let after: z.infer<typeof priceKey> | null = null;
