@@ -1,6 +1,6 @@
 {
   "id": "6d131436-51a5-4dd9-8f15-0d0794d216d9",
-  "prevId": "dc03c6be-3f7a-4a43-be8f-453900a6ac03",
+  "prevId": "9c7c782c-db44-49ad-b40b-a532319e2c0c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -17026,6 +17026,220 @@
         "community_live_ended": {
           "name": "community_live_ended",
           "value": "\"community_live_events\".\"state\" not in ('ended','replay') or \"community_live_events\".\"ended_at\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_live_prayers": {
+      "name": "community_live_prayers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "envelope": {
+          "name": "envelope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "identity": {
+          "name": "identity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wall_opt_in": {
+          "name": "wall_opt_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_wall": {
+          "name": "on_wall",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'new'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "community_live_prayer_queue": {
+          "name": "community_live_prayer_queue",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "community_live_prayer_expiry": {
+          "name": "community_live_prayer_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "community_live_prayer_author": {
+          "name": "community_live_prayer_author",
+          "columns": [
+            {
+              "expression": "author_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "community_live_prayers_author_id_users_id_fk": {
+          "name": "community_live_prayers_author_id_users_id_fk",
+          "tableFrom": "community_live_prayers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "community_live_prayer_event_fk": {
+          "name": "community_live_prayer_event_fk",
+          "tableFrom": "community_live_prayers",
+          "tableTo": "community_live_events",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_live_prayer_identity": {
+          "name": "community_live_prayer_identity",
+          "value": "\"community_live_prayers\".\"identity\" in ('named','anonymous')"
+        },
+        "community_live_prayer_state": {
+          "name": "community_live_prayer_state",
+          "value": "\"community_live_prayers\".\"state\" in ('new','in_prayer','closed')"
+        },
+        "community_live_prayer_wall": {
+          "name": "community_live_prayer_wall",
+          "value": "not \"community_live_prayers\".\"on_wall\" or (\"community_live_prayers\".\"wall_opt_in\" and \"community_live_prayers\".\"state\" <> 'closed')"
         }
       },
       "isRLSEnabled": false
