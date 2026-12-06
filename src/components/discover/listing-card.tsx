@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BookOpen, Ellipsis, Eye, FileText, Flag, MessagesSquare } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
-import { categoryIcons, publicHref, typeIcons } from "@/lib/discover-ui";
+import { categoryIcons, typeIcons } from "@/lib/discover-ui";
+import { useListingHref } from "./item-href";
 import type { DiscoverCategory } from "@/lib/discover-ui";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +59,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
   action?: React.ReactNode;
   headingLevel?: 2 | 3; className?: string }) {
   const t = useTranslations("DiscoverScreens");
-  const href = publicHref(item), Heading = `h${headingLevel}` as const, Content = contentIcons[item.type];
+  const href = useListingHref()(item), Heading = `h${headingLevel}` as const, Content = contentIcons[item.type];
   const Category = item.category ? categoryIcons[item.category as DiscoverCategory] : undefined;
   const admission = item.type === "community" ? item.admission?.find((a): a is typeof admissionKeys[number] => (admissionKeys as readonly string[]).includes(a)) : undefined;
 

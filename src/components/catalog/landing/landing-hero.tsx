@@ -9,6 +9,7 @@ import {
   AvatarFallback,
 } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import type { CatalogKind } from "@/lib/catalog";
 import type { PublicLanding } from "@/lib/catalog-landing";
 import { Stars } from "./landing-review-card";
@@ -44,7 +45,12 @@ export function LandingNav({ host, signInHref }: { host: string; signInHref: str
  * Hero: rating line, big title, subtitle, the meta line ("By X · N modules · N files · N people have it · N reviews"), a sale pill with a live countdown, the primary
  * button to the buy box and the gallery (cover, then the about photo; the course or download art when there is no image).
  */
-export function LandingHero({ landing, kind, cta, images = [] }: { landing: PublicLanding; kind: CatalogKind; cta: string; /** Published image routes in order: the cover, then the about photo, each only when set. */ images?: string[] }) {
+export function LandingHero({ landing, kind, cta, images = [], compact = false }: { landing: PublicLanding; kind: CatalogKind; cta: string; /** Published image routes in order: the cover, then the about photo, each only when set. */ images?: string[];
+  /**
+   * Inside the ministry app (founder, 6 Dec 2026): the title block comes first, left-aligned beside a smaller gallery (a stacked, width-capped cover on
+   * phones), instead of the centred hero over a full-width image. The same pieces in the same order.
+   */
+  compact?: boolean }) {
   const t = useTranslations("CatalogLanding");
   const meta = [
     t("byHost", { host: landing.host }),
@@ -54,11 +60,12 @@ export function LandingHero({ landing, kind, cta, images = [] }: { landing: Publ
     landing.stats.people === null ? t("meta.fewPeople") : t("meta.people", { count: landing.stats.people }),
   ];
   return (
-    <div className="relative w-full">
+    <div className="relative w-full" data-landing-hero={compact ? "compact" : undefined}>
       {/* Hero Content */}
-      <div className="flex flex-col items-center py-10 text-center md:py-16">
-        {landing.rating.average !== null && <div className="mb-6 flex flex-col items-center gap-3 sm:flex-row">
-          <div className="flex flex-col items-center gap-0.5 sm:items-start">
+      <div className={compact ? "grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-10" : "flex flex-col items-center py-10 text-center md:py-16"}>
+        <div className={compact ? "flex min-w-0 flex-col items-start" : "contents"}>
+        {landing.rating.average !== null && <div className={cn("mb-6 flex flex-col gap-3 sm:flex-row", compact ? "mb-4 items-start" : "items-center")}>
+          <div className={cn("flex flex-col gap-0.5 sm:items-start", compact ? "items-start" : "items-center")}>
             <div className="flex gap-1">
               <Stars value={landing.rating.average} />
             </div>
@@ -68,24 +75,25 @@ export function LandingHero({ landing, kind, cta, images = [] }: { landing: Publ
           </div>
         </div>}
 
-        <h1 className="max-w-4xl text-4xl leading-tight font-bold text-balance break-words md:text-5xl">
+        <h1 className={cn("max-w-4xl leading-tight font-bold text-balance break-words", compact ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl")}>
           {landing.title}
         </h1>
-        {(landing.subtitle || landing.summary) && <p className="text-muted-foreground mt-6 max-w-2xl text-lg leading-relaxed text-balance">
+        {(landing.subtitle || landing.summary) && <p className={cn("text-muted-foreground max-w-2xl text-lg leading-relaxed text-balance", compact ? "mt-3" : "mt-6")}>
           {landing.subtitle || landing.summary}
         </p>}
-        <ul className="text-muted-foreground mt-4 flex flex-wrap justify-center gap-x-2 gap-y-1 text-sm" aria-label={t("creatorLabel")}>
+        <ul className={cn("text-muted-foreground mt-4 flex flex-wrap gap-x-2 gap-y-1 text-sm", !compact && "justify-center")} aria-label={t("creatorLabel")}>
           {meta.map((part, index) => <li key={index} className="flex items-center gap-2">{index > 0 && <Dot aria-hidden="true" className="size-4" />}{part}</li>)}
         </ul>
         {landing.price?.saleEndsAt && <Badge variant="destructive" className="mt-6 gap-2 px-3 py-1 text-sm dark:bg-destructive">
           {t("salePill")}<SaleCountdown endsAt={landing.price.saleEndsAt} />
         </Badge>}
-        <div className="mt-10 mb-12 flex items-center gap-3">
+        <div className={cn("flex items-center gap-3", compact ? "mt-6" : "mt-10 mb-12")}>
           <Button size="lg" className="min-h-11 rounded-full md:h-12" asChild>
             <Link href="#buy">{cta}</Link>
           </Button>
         </div>
-        <LandingGallery images={images} kind={kind} className="w-full max-w-4xl" />
+        </div>
+        <LandingGallery images={images} kind={kind} className={compact ? "w-full max-w-sm lg:max-w-none" : "w-full max-w-4xl"} />
       </div>
     </div>
   );

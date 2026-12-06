@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { CatalogViewBar } from "./catalog-view-bar";
 import { DiscoverShelf } from "./discover-shelf";
+import { DiscoverItemBase } from "./item-href";
 import { CommunityRows, ProductRows, SaveToggle, type DiscoverRowItem, type SaveControl } from "./discover-rows";
 import { FilterPopover } from "./filter-popover";
 import { ListingCard, type ListingCardItem } from "./listing-card";
@@ -27,6 +28,7 @@ export type DiscoverPage = { items: DiscoverCard[]; facets: Record<DiscoverType,
 /** The shelves above "All". The page fills them only on the plain browse view with enough listings (src/lib/discover-shelves.ts); an empty shelf is not shown. */
 export type DiscoverShelves = { picks: DiscoverCard[]; personal: boolean; newest: DiscoverCard[]; free: DiscoverCard[] };
 const noShelves: DiscoverShelves = { picks: [], personal: false, newest: [], free: [] };
+const isCatalogBase = (base: string) => base === "/products" || base === "/courses";
 const typeIcons = { all: LayoutGrid, community: MessagesSquare, course: BookOpen, product: Package } as const;
 /** On "All" the phone shows this many communities above the courses and products (prototype `cards(true, { limit: 2 })`). */
 const peopleOnAll = 2;
@@ -38,12 +40,16 @@ const peopleOnAll = 2;
  * ("Find your people", "Made for your growth"); from 1024px the card grid with the shelves. The page URL is the state (every change is a navigation
  * that the server answers), so a link, a reload and the back button all give the same results; "Load more" appends the next server page in place.
  */
-export function DiscoverBrowser({ filters, initial, signedIn, failed, between, shelves = noShelves, savedKeys = [], base = "/discover" }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean;
+export function DiscoverBrowser({ filters, initial, signedIn, failed, between, shelves = noShelves, savedKeys = [], base = "/discover", itemBase = null }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean;
   failed: boolean; between?: React.ReactNode; shelves?: DiscoverShelves; savedKeys?: readonly string[];
-  /** The page this browser lives on. `/products` and `/courses` are the catalog pages: the same browser locked to one type, with Free and Paid pills, a sort select and a list or grid switch. */
-  base?: "/discover" | "/products" | "/courses" }) {
+  /**
+   * The page this browser lives on. `/products` and `/courses` are the catalog pages: the same browser locked to one type, with Free and Paid pills, a sort select and a list or
+   * grid switch. Any other base (the ministry's own Discover, `/workspaces/:id/discover`) is the full browser at that address.
+   */
+  base?: string;
+  /** Inside the ministry app: courses and products open under this address so the ministry sidebar stays (see item-href.tsx). */ itemBase?: string | null }) {
   const t = useTranslations("DiscoverScreens"), router = useRouter(), [pending, start] = useTransition();
-  const catalog = base !== "/discover", hrefFor = (to: DiscoverFilters) => `${base}?${filtersToParams(to)}`.replace(/\?$/, "");
+  const catalog = isCatalogBase(base), hrefFor = (to: DiscoverFilters) => `${base}?${filtersToParams(to)}`.replace(/\?$/, "");
   const go = (to: DiscoverFilters) => start(() => router.replace(hrefFor(to), { scroll: false }));
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(savedKeys)), [saveError, setSaveError] = useState(false);
   const here = hrefFor(filters), signInHref = `/sign-in?next=${encodeURIComponent(here)}`;
@@ -62,7 +68,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
     filters.category ? t(`categories.${filters.category}`) : "", filters.language ? languageName(filters.language) : ""].filter(Boolean);
   const savedLabel = filters.saved ? t("phone.showAll") : t("phone.showSaved");
 
-  return <div className="space-y-5 lg:space-y-8">
+  return <DiscoverItemBase base={itemBase}><div className="space-y-5 lg:space-y-8">
     <div className="space-y-3.5">
       <div className="flex items-center gap-2">
         <form role="search" aria-label={t("searchLabel")} action={base} method="get" className="min-w-0 flex-1">
@@ -103,16 +109,16 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
     <div aria-busy={pending}>
       <Results key={filtersToParams(filters).toString()} filters={filters} initial={initial} signedIn={signedIn} failed={failed} shelves={shelves} control={control} base={base} onSort={(sort) => go({ ...filters, sort })} />
     </div>
-  </div>;
+  </div></DiscoverItemBase>;
 }
 
 /** The shelves and the results for one search. Keyed by the search, so a new search starts from the server's first page, while the controls above stay mounted. */
 function Results({ filters, initial, signedIn, failed, shelves, control, base, onSort }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean; failed: boolean; shelves: DiscoverShelves;
-  control: SaveControl; base: "/discover" | "/products" | "/courses"; onSort: (sort: DiscoverFilters["sort"]) => void }) {
+  control: SaveControl; base: string; onSort: (sort: DiscoverFilters["sort"]) => void }) {
   const t = useTranslations("DiscoverScreens");
   const [items, setItems] = useState<DiscoverRowItem[]>(initial.items), [next, setNext] = useState(initial.next), [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
   const [look, setLook] = useState<ListingCardItem | null>(null), [report, setReport] = useState<ListingCardItem | null>(null);
-  const catalog = base !== "/discover", [view, setView] = useState<"grid" | "list">("grid");
+  const catalog = isCatalogBase(base), [view, setView] = useState<"grid" | "list">("grid");
   const here = `${base}?${filtersToParams(filters)}`.replace(/\?$/, "");
   const total = filters.type ? initial.facets[filters.type] : discoverTypes.reduce((sum, type) => sum + initial.facets[type], 0);
   const shelf = { onQuickLook: setLook, onReport: setReport };

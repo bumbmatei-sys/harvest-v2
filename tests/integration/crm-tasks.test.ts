@@ -311,15 +311,15 @@ describe("erasure", () => {
   });
 });
 
-it("counts existing unread bell notices for one person and ministry without generating reminders", async () => {
+it("counts unread assignments and overdue reminders for one person and ministry", async () => {
   const db = fixture.db;
   const count = () => unreadNotificationCount(db, "member-a", tenantA);
   const before = (await count()).unread;
-  await createTask(db, "member-a", tenantA, { title: "Synthetic ungenerated reminder", assigneeUserId: "member-a", dueAt: hoursFromNow(-2) });
-  expect(await count()).toEqual({ unread: before });
+  await createTask(db, "member-a", tenantA, { title: "Synthetic overdue reminder", assigneeUserId: "member-a", dueAt: hoursFromNow(-2) });
+  expect(await count()).toEqual({ unread: before + 1 });
   await createTask(db, "owner-a", tenantA, { title: "Synthetic unread assignment", assigneeUserId: "member-a" });
   await createTask(db, "owner-a", tenantA, { title: "Synthetic other recipient", assigneeUserId: "member-a2" });
-  expect(await count()).toEqual({ unread: before + 1 });
+  expect(await count()).toEqual({ unread: before + 2 });
   await expect(unreadNotificationCount(db, "member-a", tenantB)).rejects.toMatchObject({ status: 403 });
   await markNotificationsRead(db, "member-a", tenantA, "all");
   expect(await count()).toEqual({ unread: 0 });

@@ -4,7 +4,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { createTask, listNotifications, markNotificationsRead, setNotificationPreferences, updateTask } from "../../src/server/crm-tasks";
+import { createTask, listNotifications, markNotificationsRead, setNotificationPreferences, unreadNotificationCount, updateTask } from "../../src/server/crm-tasks";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenant: string, other: string;
@@ -20,14 +20,30 @@ async function task(assignee: string | null, dueHoursAgo: number | null) {
 
 beforeAll(async () => {
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-n", "ann", "bob", "cy", "dee", "owner-o"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.test` })));
+  await fixture.db.insert(users).values(["owner-n", "ann", "bob", "cy", "dee", "owner-o"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(fixture.db, "owner-n", "Notices")).tenantId;
   other = (await createWorkspace(fixture.db, "owner-o", "Other")).tenantId;
-  for (const id of ["ann", "bob", "cy", "dee"]) await putMember(fixture.db, "owner-n", tenant, `${id}@example.test`, "member");
+  for (const id of ["ann", "bob", "cy", "dee"]) await putMember(fixture.db, "owner-n", tenant, `${id}@example.invalid`, "member");
 });
 afterAll(async () => { await fixture?.close(); });
 
 describe("due and overdue task notifications", () => {
+  it("counts a newly due task before the list is opened and does not duplicate it on a second count", async () => {
+    const created = await task("ann", null);
+    const count = () => unreadNotificationCount(fixture.db, "ann", tenant);
+    const baseline = (await count()).unread;
+    await setDue(created.id, hours(-0.1));
+
+    expect(await count()).toEqual({ unread: baseline + 1 });
+    expect(await count()).toEqual({ unread: baseline + 1 });
+    const { rows } = await fixture.admin.query(
+      "select kind from crm_notifications where task_id = $1 and kind = 'task_due'", [created.id]);
+    expect(rows).toEqual([{ kind: "task_due" }]);
+
+    await updateTask(fixture.db, "owner-n", tenant, created.id, { version: created.version, status: "done" });
+    await markNotificationsRead(fixture.db, "ann", tenant, "all");
+  });
+
   it("fires due once within the first hour and overdue once afterwards, only for the assignee", async () => {
     const dueNow = await task("ann", 0.1), late = await task("ann", 5);
     const first = await mine("ann");

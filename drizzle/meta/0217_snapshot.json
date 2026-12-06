@@ -1,6 +1,6 @@
 {
   "id": "e48e9cae-8af4-43fa-bb2e-2a94de361a92",
-  "prevId": "f9349230-055a-4370-95d4-9bd42896482c",
+  "prevId": "c82ff308-4385-4d44-98e2-bb651b1050b0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11243,6 +11243,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "scripture": {
+          "name": "scripture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outline": {
+          "name": "outline",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -11305,6 +11317,14 @@
       },
       "policies": {},
       "checkConstraints": {
+        "catalog_lesson_scripture": {
+          "name": "catalog_lesson_scripture",
+          "value": "\"catalog_lessons\".\"scripture\" is null or length(trim(\"catalog_lessons\".\"scripture\")) between 1 and 2000"
+        },
+        "catalog_lesson_outline": {
+          "name": "catalog_lesson_outline",
+          "value": "\"catalog_lessons\".\"outline\" is null or (array_ndims(\"catalog_lessons\".\"outline\") = 1 and cardinality(\"catalog_lessons\".\"outline\") between 1 and 30\n    and array_position(\"catalog_lessons\".\"outline\", null) is null and octet_length(array_to_string(\"catalog_lessons\".\"outline\", '')) <= 24000)"
+        },
         "catalog_lesson_video": {
           "name": "catalog_lesson_video",
           "value": "(\"catalog_lessons\".\"video_provider\" is null and \"catalog_lessons\".\"video_id\" is null)\n    or (\"catalog_lessons\".\"video_provider\" = 'youtube' and \"catalog_lessons\".\"video_id\" is not null and \"catalog_lessons\".\"video_id\" ~ '^[A-Za-z0-9_-]{11}$')\n    or (\"catalog_lessons\".\"video_provider\" = 'vk' and \"catalog_lessons\".\"video_id\" is not null and \"catalog_lessons\".\"video_id\" ~ '^-?[0-9]{1,19}_[0-9]{1,19}(_[A-Za-z0-9]{1,32})?$')"
@@ -27642,9 +27662,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "crm_tasks_series_open_idx": {
           "name": "crm_tasks_series_open_idx",
@@ -27663,10 +27683,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"crm_tasks\".\"status\" <> 'done' and \"crm_tasks\".\"archived_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "crm_tasks_assignee_idx": {
           "name": "crm_tasks_assignee_idx",
@@ -27697,9 +27717,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "crm_tasks_due_idx": {
           "name": "crm_tasks_due_idx",
@@ -27724,9 +27744,43 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
+        },
+        "crm_tasks_open_assignee_due_idx": {
+          "name": "crm_tasks_open_assignee_due_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "assignee_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"crm_tasks\".\"status\" <> 'done' and \"crm_tasks\".\"archived_at\" is null and \"crm_tasks\".\"due_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "crm_tasks_contact_idx": {
           "name": "crm_tasks_contact_idx",
@@ -27745,10 +27799,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"crm_tasks\".\"contact_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "crm_tasks_company_idx": {
           "name": "crm_tasks_company_idx",
@@ -27767,10 +27821,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"crm_tasks\".\"company_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "crm_tasks_opportunity_idx": {
           "name": "crm_tasks_opportunity_idx",
@@ -27789,111 +27843,111 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"crm_tasks\".\"opportunity_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "crm_tasks_tenant_id_workspaces_tenant_id_fk": {
           "name": "crm_tasks_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "workspaces",
           "columnsTo": [
             "tenant_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_assignee_user_id_users_id_fk": {
           "name": "crm_tasks_assignee_user_id_users_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "users",
           "columnsFrom": [
             "assignee_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_created_by_users_id_fk": {
           "name": "crm_tasks_created_by_users_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_tenant_id_contact_id_contacts_tenant_id_id_fk": {
           "name": "crm_tasks_tenant_id_contact_id_contacts_tenant_id_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "contacts",
           "columnsFrom": [
             "tenant_id",
             "contact_id"
           ],
-          "tableTo": "contacts",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_tenant_id_company_id_companies_tenant_id_id_fk": {
           "name": "crm_tasks_tenant_id_company_id_companies_tenant_id_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "companies",
           "columnsFrom": [
             "tenant_id",
             "company_id"
           ],
-          "tableTo": "companies",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_tenant_id_opportunity_id_opportunities_tenant_id_id_fk": {
           "name": "crm_tasks_tenant_id_opportunity_id_opportunities_tenant_id_id_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "opportunities",
           "columnsFrom": [
             "tenant_id",
             "opportunity_id"
           ],
-          "tableTo": "opportunities",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "crm_tasks_project_fk": {
           "name": "crm_tasks_project_fk",
           "tableFrom": "crm_tasks",
+          "tableTo": "task_projects",
           "columnsFrom": [
             "tenant_id",
             "project_id"
           ],
-          "tableTo": "task_projects",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {

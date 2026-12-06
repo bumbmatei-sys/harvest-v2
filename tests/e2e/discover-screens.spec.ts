@@ -90,7 +90,13 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(table.getByRole("row", { name: /Grace Bible Study/ })).toContainText("In review");
   await expect(table.getByRole("row", { name: /Foundations of Prayer/ })).toContainText("Not listed");
   await expect(page.getByRole("tab", { name: /Courses/ })).toContainText("1");
+  // Desktop: the listings page is the "Your listings" view of the ministry's Discover (founder, 6 Dec 2026); phones keep the Browse Discover link.
+  const views = page.getByRole("navigation", { name: "Discover views" });
+  await expect(views.getByRole("link", { name: "Browse" })).toHaveAttribute("href", `${root}/discover`);
+  await expect(views.getByRole("link", { name: "Your listings" })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Browse Discover" })).toHaveAttribute("href", "/discover");
+  await page.setViewportSize({ width: 1280, height: 900 });
   await hydrated(page);
   await audit(page, "owner-my-listings");
   await expectTouchTargets(page, "main");
