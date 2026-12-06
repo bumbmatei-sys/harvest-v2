@@ -127,11 +127,16 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect((await outsider.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 5, body: "Not enrolled" } })).status()).toBe(403);
   await one.page.goto(`/courses/${slug}`);
   await hydrated(one.page);
+  // The kit review dialog: Write a review opens it; saving closes it and confirms under the button.
+  await one.page.getByRole("button", { name: "Write a review" }).click();
   const form = one.page.locator("[data-slot=review-form]");
   await form.getByRole("radio", { name: "5 stars" }).click();
+  await expect(form.getByText("5 out of 5")).toBeVisible();
   await form.getByLabel("Review (optional)").fill("Clear, gentle and practical. I pray every morning now.");
   await form.getByRole("button", { name: "Save review" }).click();
-  await expect(form.getByText("Review saved.")).toBeVisible();
+  await expect(form).toBeHidden();
+  await expect(one.page.getByText("Review saved.")).toBeVisible();
+  await expect(one.page.getByRole("button", { name: "Edit your review" })).toBeVisible();
   expect((await two.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 4, body: "Good for our small group." } })).status()).toBe(200);
   await anon.reload();
   await expect(anon.getByText("Clear, gentle and practical. I pray every morning now.").first()).toBeVisible();
