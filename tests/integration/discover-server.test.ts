@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+const getSession = vi.hoisted(() => vi.fn());
+vi.mock("../../src/server/auth-instance", () => ({ getAuth: () => ({ api: { getSession } }) }));
+vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
@@ -15,6 +18,7 @@ import { decideReview, listReports, listReviewQueue, resolveReport, setMinistryS
 import { defaultDiscoverDeps, type DiscoverDeps } from "../../src/server/discover/registry";
 import { discoverResponse } from "../../src/server/discover/http";
 import { encodeCursor } from "../../src/lib/discover";
+import { GET as getListings } from "../../src/app/api/discover/listings/route";
 
 const deps: DiscoverDeps = { enabled: true, now: () => new Date() };
 const people = ["d-owner", "d-admin", "d-member", "d-viewer", "d-other", "d-reader", "d-reader2", "d-platform"];
@@ -50,12 +54,12 @@ const optIn = async (tenant: string, user: string, type: string, id: string, dat
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values(people.map(id => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await f.db.insert(users).values(people.map(id => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   a = (await createWorkspace(f.db, "d-owner", "Grace Church", "church")).tenantId;
   b = (await createWorkspace(f.db, "d-other", "Creator Circle Co", "creator")).tenantId;
-  await putMember(f.db, "d-owner", a, "d-admin@example.test", "admin");
-  await putMember(f.db, "d-owner", a, "d-member@example.test", "member");
-  await putMember(f.db, "d-owner", a, "d-viewer@example.test", "viewer");
+  await putMember(f.db, "d-owner", a, "d-admin@example.invalid", "admin");
+  await putMember(f.db, "d-owner", a, "d-member@example.invalid", "member");
+  await putMember(f.db, "d-owner", a, "d-viewer@example.invalid", "viewer");
 }, 60_000);
 afterAll(async () => { await f?.close(); });
 
@@ -210,6 +214,30 @@ it("paginates with a bounded cursor", async () => {
       [r.id, i === 0 ? 0 : i < 23 ? i * 100 : i - 22, i === 0 ? null : i < 23 ? "USD" : i < 26 ? "EUR" : "RON", i === 0]);
     await q("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'product',$2,'approved','x',$3,$3,true)", [a, r.id, r.id]);
   }
+  const prices = { type: "product", sort: "price_asc" };
+  const forUser = (user: string, options: Record<string, string> = {}) =>
+    searchDiscover(f.db, new URLSearchParams({ ...prices, ...options }), deps, user);
+  await q(`insert into ministry_payment_accounts (tenant_id, account_id, provider, legal_name, currency, country)
+    values ($1, 'synthetic-cloud-currency', 'fake', 'Synthetic ministry', 'EUR', 'FR')`, [a]);
+  const ministryDefault = await forUser("d-member");
+  expect(ministryDefault.items.slice(0, 4).map((item) => item.currency)).toEqual([null, "EUR", "EUR", "EUR"]);
+  expect((await forUser("d-member", { cursor: ministryDefault.next! })).items).toHaveLength(3);
+  expect((await forUser("d-member", { currency: "RON" })).items[1].currency).toBe("RON");
+  expect((await forUser("d-other")).items[1].currency).toBe("USD");
+  const listings = new Request("http://localhost/api/discover/listings?type=product&sort=price_asc");
+  getSession.mockResolvedValueOnce({ user: { id: "d-member" } });
+  const signedIn = await getListings(listings);
+  expect(signedIn.status).toBe(200);
+  expect(signedIn.headers.get("Cache-Control")).toBe("private, no-store");
+  expect((await signedIn.json()).items[1].currency).toBe("EUR");
+  getSession.mockResolvedValueOnce(null);
+  expect((await (await getListings(listings)).json()).items[1].currency).toBe("USD");
+
+
+  await q("update users set locale = 'ro-RO' where id = 'd-reader'");
+  expect((await forUser("d-reader")).items[1].currency).toBe("RON");
+  await q("delete from ministry_payment_accounts where tenant_id = $1", [a]);
+
   const page1 = await search({ type: "product", sort: "price_asc" });
   expect(page1.items).toHaveLength(24); expect(page1.next).not.toBeNull();
   const page2 = await search({ type: "product", sort: "price_asc", cursor: page1.next! });
