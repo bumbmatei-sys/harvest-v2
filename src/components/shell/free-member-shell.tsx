@@ -5,13 +5,13 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
-import { freeRail, type FreeTabId } from "@/lib/navigation";
+import { freeRail, type FreeRailId } from "@/lib/navigation";
 
 /**
  * The signed-in member shell on desktop: the community shell's icon rail with the free app's tabs, My communities and the profile (`freeRail` in the navigation registry). An item with no built page is shown disabled, as coming soon. Below 1024px the rail is hidden and the page keeps the phone's
  * top pill and bottom dock, so this wraps a page and adds nothing on a phone.
  */
-export function FreeMemberShell({ tab, children }: { tab: FreeTabId; children: React.ReactNode }) {
+export function FreeMemberShell({ tab, children }: { tab: FreeRailId; children: React.ReactNode }) {
   const t = useTranslations("FreeShell"), nav = useTranslations("ComponentsAppShell");
   const rail = (end: boolean) => freeRail.filter((def) => Boolean(def.end) === end).map((def): RailItem => def.href ? { id: def.id, icon: def.icon, href: def.href } : { id: def.id, icon: def.icon, soon: true as const });
   const label = (item: RailItem) => nav(freeRail.find((def) => def.id === item.id)!.label);

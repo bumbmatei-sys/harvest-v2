@@ -10,10 +10,12 @@ interface CourseContentProps {
   data: {
     about: string;
   };
+  /** Inside the side panel's About tab the tab names it, so the heading is for screen readers only. */
+  inTab?: boolean;
 }
 
 /** About this course: the course summary, shortened with Show more when it is long. */
-export function CourseContent({ data }: CourseContentProps) {
+export function CourseContent({ data, inTab = false }: CourseContentProps) {
   const t = useTranslations("CatalogPublic");
   const { about } = data;
   const [isExpanded, setIsExpanded] = useState(false);
@@ -25,7 +27,7 @@ export function CourseContent({ data }: CourseContentProps) {
   return (
     <div className="space-y-6" data-course-about="">
       <section>
-        <h2 className="mb-3 text-lg font-semibold">{t("aboutCourse")}</h2>
+        <h2 className={inTab ? "sr-only" : "mb-3 text-lg font-semibold"}>{t("aboutCourse")}</h2>
         <p className="text-muted-foreground leading-relaxed whitespace-pre-line break-words">{displayText}</p>
         {shouldTruncate && (
           <Button

@@ -6,7 +6,7 @@ import { communitiesEnabled } from "@/server/communities-mode";
 import { myCommunities } from "@/server/community-joining";
 import { myBans } from "@/server/community-moderation";
 import { pageSession } from "@/server/page-session";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { JoinDialog } from "@/components/communities/join-dialog";
 import { ApplicationActions } from "@/components/communities/application-actions";
 import { AppealDialog } from "@/components/communities/appeal-dialog";
@@ -14,7 +14,6 @@ import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { Button } from "@/components/ui/button";
-import { Wheat } from "lucide-react";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,12 +38,10 @@ export default async function MyCommunities() {
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
   const phone: FreePhoneProps = { tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  const header = <>
-    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <FreePhoneHeader {...phone} />
-  </>;
-  return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
-    mainClassName={`py-10 sm:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+  // Desktop: the free app's rail with Communities current.
+  return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    mainClassName={`py-10 sm:py-16 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
@@ -77,5 +74,5 @@ export default async function MyCommunities() {
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)))}
       </div>
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

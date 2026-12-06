@@ -36,7 +36,7 @@ type Shelf = { id: string; name: string };
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
-const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label"];
+const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline"];
 type Saved = { id: string; version: number };
 type Moved = { id: string; version: number; state: CatalogState };
 

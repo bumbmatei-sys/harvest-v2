@@ -10,7 +10,9 @@ import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding } from "@/server/catalog-landing";
 import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { Button } from "@/components/ui/button";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { LandingAbout } from "@/components/catalog/landing/landing-about";
@@ -66,7 +68,16 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
       ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
     : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
-  return <PublicFrame personal notice={false} header={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+  // Signed in, the free app's shell (founder, 6 Dec 2026): the rail on desktop beside the ministry bar, the top bar and dock on phones. Library is current
+  // for a course the person has, Discover otherwise. Signed out, the page keeps only its own ministry bar.
+  const mine = Boolean(content) && kind === "course";
+  const phone: FreePhoneProps | null = session ? (mine ? { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: here }
+    : { tab: "discover", page: kind === "course" ? "course" : "product", signedIn: true, name: session.user.name, returnTo: here }) : null;
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+    phoneHeader={phone ? <FreePhoneHeader {...phone} /> : undefined}
+    headerClassName={phone ? "max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3" : undefined}
+    mainClassName={phone ? `py-10 sm:py-16 ${phoneDockPadding}` : undefined} after={phone ? <FreePhoneDock {...phone} /> : undefined}
     footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
     <div className="space-y-16" data-slot="catalog-landing">
       <LandingHero landing={landing} kind={kind} cta={cta} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
@@ -93,7 +104,7 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
       </div>
       <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */

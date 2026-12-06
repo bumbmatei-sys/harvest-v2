@@ -9536,7 +9536,8 @@
         "address": "Use 3 to 60 lowercase letters, numbers or hyphens for the address.",
         "lessonTitle": "Give every lesson a title.",
         "videoLink": "Use a video link from a supported site.",
-        "label": "Keep each name to 24 characters."
+        "label": "Keep each name to 24 characters.",
+        "outline": "Keep each outline to 30 points of 200 characters."
       },
       "saved": "Saved.",
       "done": {
@@ -9680,7 +9681,12 @@
       "editBody": "Edit lesson",
       "video": "Video link",
       "videoInvalid": "Use a supported video link.",
-      "videoPlaceholder": "https://"
+      "videoPlaceholder": "https://",
+      "scripture": "Scripture",
+      "scripturePlaceholder": "Psalm 23:1 The Lord is my shepherd",
+      "outline": "Outline",
+      "outlinePlaceholder": "One point per line",
+      "outlineInvalid": "Up to 30 points of 200 characters each."
     },
     "structure": {
       "namesTitle": "Names",
@@ -11008,7 +11014,13 @@
     "continue": "Continue where you left off",
     "myNotes": "My notes",
     "resources": "Resources",
-    "viewLabel": "Lessons or resources",
+    "viewLabel": "Lessons, resources or about",
+    "about": "About",
+    "lessonViews": "Lesson",
+    "overview": "Overview",
+    "outline": "Outline",
+    "notes": "Notes",
+    "scripture": "Scripture",
     "lessonFiles": "Files",
     "noResources": "No files yet",
     "loadingResources": "Loading files",

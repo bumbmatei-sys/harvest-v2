@@ -1436,6 +1436,13 @@
       "when": 1796554354428,
       "tag": "0211_catalog_my_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1796558327475,
+      "tag": "0212_lesson_scripture_outline",
+      "breakpoints": true
     }
   ]
 }
