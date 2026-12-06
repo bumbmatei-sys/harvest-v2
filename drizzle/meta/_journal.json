@@ -1415,6 +1415,13 @@
       "when": 1796504555209,
       "tag": "0207_notification_area_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796544545571,
+      "tag": "0209_live_sermon_notes",
+      "breakpoints": true
     }
   ]
 }

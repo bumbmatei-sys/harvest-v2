@@ -2589,6 +2589,21 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
 
+export const communityLiveNotes = pgTable("community_live_notes", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  docId: uuid("doc_id").references(() => docs.id, { onDelete: "set null" }),
+  snapshot: jsonb("snapshot"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId] }),
+  foreignKey({ name: "community_live_notes_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  index("community_live_notes_doc").on(t.docId),
+  check("community_live_notes_snapshot", sql`(${t.snapshot} is null and ${t.publishedAt} is null)
+    or (${t.publishedAt} is not null and ${t.snapshot} is not null and jsonb_typeof(${t.snapshot}) = 'object'
+      and pg_column_size(${t.snapshot}) <= 134217728)`),
+]);
+
 export const communityLiveDonationLinks = pgTable("community_live_donation_links", {
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
   url: text("url").notNull(),
