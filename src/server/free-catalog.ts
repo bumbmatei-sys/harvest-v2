@@ -456,6 +456,18 @@ export async function listMyNotes(db: Database, user: string) {
   const result = await withUser(db, user, (tx) => tx.execute<{ data: MyNote[] | null }>(sql`select public.catalog_my_notes() as data`));
   return result.rows[0]?.data ?? [];
 }
+/** One of the caller's courses on My learning: published lessons, the caller's completions of them, and where to continue. */
+export type MyCourse = { slug: string; title: string; summary: string; hasCover: boolean; lessons: number; completed: number; nextLesson: string | null;
+  enrolledAt: string; lastActivity: string };
+/**
+ * The signed-in person's courses across ministries, most recent activity first (at most 50). Only their own active grants, and only courses the
+ * catalogue would still show them (public.catalog_my_learning applies catalog_access); no draft and no one else's progress is read.
+ */
+export async function listMyLearning(db: Database, user: string): Promise<MyCourse[]> {
+  ensureEnabled();
+  const result = await withUser(db, user, (tx) => tx.execute<{ data: MyCourse[] | null }>(sql`select public.catalog_my_learning() as data`));
+  return result.rows[0]?.data ?? [];
+}
 /**
  * Owners and admins: one course's enrolment and per-lesson completion counts. Counts of 1 to 4 are withheld (null) by the database and again here
  * (the shared small-group rule). No learner, row or note is ever returned.

@@ -12433,6 +12433,33 @@
     "open": "Open lesson",
     "updated": "Updated {date, date, medium}"
   },
+  "MyLearning": {
+    "title": "Your learning",
+    "empty": "No courses yet",
+    "explore": "Explore courses",
+    "continueTitle": "Continue learning",
+    "allDone": "Every lesson is done.",
+    "statsTitle": "Progress",
+    "average": "Average completion",
+    "inProgress": "In progress",
+    "completed": "Completed",
+    "courses": "{count, plural, one {# course} other {# courses}}",
+    "percent": "{percent}%",
+    "shareOf": "{label}: {percent}% of your courses",
+    "coursesTitle": "Your courses",
+    "lessonsDone": "{done} of {total} lessons completed",
+    "lessonsShort": "{done} of {total}",
+    "notStarted": "Not started",
+    "start": "Start",
+    "continue": "Continue",
+    "review": "Review",
+    "columns": {
+      "course": "Course",
+      "lessons": "Lessons",
+      "progress": "Progress",
+      "action": "Open"
+    }
+  },
   "CommunityTakedown": {
     "report": {
       "button": "Report",

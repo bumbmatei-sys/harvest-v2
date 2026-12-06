@@ -435,7 +435,7 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
     { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
   ] }] },
   { id: "library", label: "phoneLibrary", icon: Library, sections: [{ id: "myLibrary", label: "phoneYourLibrary", pages: [
-    { id: "learning", label: "phoneLearning", icon: GraduationCap, href: null }, { id: "notes", label: "phoneNotes", icon: FileText, href: null },
+    { id: "learning", label: "phoneLearning", icon: GraduationCap, href: "/account/learning" }, { id: "notes", label: "phoneNotes", icon: FileText, href: "/account/notes" },
     { id: "resources", label: "phoneResources", icon: Package, href: null }, { id: "downloads", label: "phoneDownloads", icon: Download, href: null },
   ] }] },
   { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
@@ -454,7 +454,7 @@ export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIco
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/notes" },
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: null },
   { id: "events", label: "events", icon: CalendarCheck, href: null },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },

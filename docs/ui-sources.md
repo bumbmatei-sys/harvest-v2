@@ -1128,3 +1128,15 @@ Reuse (no new item): lesson files are the `attachment4` chips (`src/components/u
 | `src/components/catalog/learner/course-modules.tsx` | `components/course-modules.tsx` | 32 of 88 (36%) |
 
 A video lesson follows the kit layout: the title row; the main column (two thirds) with the aspect-video player (Harvest's click-to-load embed for a pasted video link, not the kit's `<video>`), the lesson card, its files, mark complete, the private note, previous and next, then the ministry card (instructor section, with Share) and the course's About (course content); the right column with study progress (stored completion, milestones, Lesson n of m) and the course modules (rows linking to lessons, under level headings and section regions) in a Lessons or Resources tab. On phones the right column moves to the kit's two icon buttons: progress in Harvest's bottom `PhoneDrawer` and the lessons in a right Sheet. A text-only lesson (no video link) uses the same shell with a centred reading column (Eden `products-092`/`093`): the place, the title, the text, files, complete, note and previous/next, with no empty player. The page coupling `course-learner.tsx` is 12% because the kit page is 90 lines of layout around fixture data and Harvest adds the lesson, grouping and progress logic.
+
+### My learning (Library, Learning; academy approved 25 Nov 2026)
+
+The signed-in person's own courses at `/account/learning` (Library tab, Learning page; the rail's Library now opens it), following the Harvest Mobile prototype "Your learning" (`src/harvest/store.js`, `learningCards()` and `library()`). Converted code from `bumbmatei-sys/admin-dashboard` at `1631106` (`app/dashboard/(auth)/academy/components/`, part of the Courses and products approval of 25 Nov), recorded in `adminDashboardProvenance`. Identical lines by `scripts/ui-identical.sh`:
+
+| Harvest file | Kit source | Identical |
+| --- | --- | --- |
+| `src/components/catalog/learning/learning-path-card.tsx` | `learning-path-card.tsx` | 24 of 44 (54%) |
+| `src/components/catalog/learning/progress-statistics-card.tsx` | `progress-statistics-card.tsx` | 39 of 73 (53%) |
+| `src/components/catalog/learning/courses-list.tsx` | `courses-list.tsx` | 30 of 102 (29%) |
+
+Only real counts from `public.catalog_my_learning` (migration 0211): stored completion of published lessons, the next lesson, and the caller's own active grants. Left out of the kit academy page: the leaderboard, student success, the activity chart and monthly progress (no real data). Below 768px the course table becomes one card link per course (cover, name, n of m lessons, arrow and bar, 44px). No courses: the shared `EmptyState` with an Explore courses button to Discover.
