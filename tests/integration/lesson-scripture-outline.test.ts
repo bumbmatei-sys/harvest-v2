@@ -50,7 +50,7 @@ it("saves Scripture and the outline with the lesson, trimmed, blanks dropped, em
   expect(edited.lessons.map(({ scripture, outline }) => ({ scripture, outline }))).toEqual([
     { scripture: "Psalm 46:10", outline: ["Be still"] }, { scripture: null, outline: null }, { scripture: null, outline: null }]);
   // A save that leaves the fields out keeps them (like attachments); an explicit null clears them.
-  const omitted = edited.lessons.map((lesson, at) => { const { scripture: _s, outline: _o, ...rest } = lessons()[at]; return { ...rest, id: lesson.id }; });
+  const omitted = edited.lessons.map((lesson, at) => { const rest: Record<string, unknown> = { ...lessons()[at] }; delete rest.scripture; delete rest.outline; return { ...rest, id: lesson.id }; });
   await updateCatalogItem(f.db, owner, tenant, id, { version: edited.version, draft: { ...course("lso-save", "unlisted"), sections: [{ title: "", lessons: omitted }] } });
   const untouched = await draft(id);
   expect(untouched.lessons.map(({ scripture, outline }) => ({ scripture, outline }))).toEqual([
