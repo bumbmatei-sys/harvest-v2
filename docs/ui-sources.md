@@ -1135,7 +1135,7 @@ Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard
 
 | Harvest file | Kit source | Identical |
 | --- | --- | --- |
-| `src/components/catalog/landing/landing-gallery.tsx` | `product-image-gallery.tsx` | 13 of 55 (23%) |
+| `src/components/catalog/landing/landing-gallery.tsx` | `product-image-gallery.tsx` | 12 of 55 (21%) |
 | `src/components/catalog/landing/star-rating.tsx` | `star-rating.tsx` | 32 of 48 (66%) |
 | `src/components/catalog/landing/review-form.tsx` | `submit-review-form.tsx` | 29 of 69 (42%) |
 | `src/components/catalog/landing/landing-review-card.tsx` (`customer-reviews5` file) | `reviews.tsx` | 16 of 67 (23%) |

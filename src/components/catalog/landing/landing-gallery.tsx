@@ -50,9 +50,9 @@ export default function LandingGallery({ images, kind, className }: { images: st
         {images.map((image, key) => (
           <button key={key} type="button" className="group min-h-11 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             aria-label={t("show", { index: key + 1, count: images.length })} aria-current={current === key ? "true" : undefined} onClick={() => api?.scrollTo(key)}>
-            <figure className={cn("overflow-hidden rounded-lg border opacity-70", current === key && "border-primary opacity-100!")}>
+            <span className={cn("block overflow-hidden rounded-lg border opacity-70", current === key && "border-primary opacity-100!")}>
               <CatalogCover src={image} kind={kind} className="aspect-video w-full" />
-            </figure>
+            </span>
           </button>
         ))}
       </div>

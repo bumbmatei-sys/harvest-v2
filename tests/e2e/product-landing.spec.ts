@@ -108,6 +108,8 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   anon.on("pageerror", (error) => errors.push(`${anon.url()} ${error.message.slice(0, 120)}`));
   await anon.goto(`/courses/${slug}`);
   await expect(anon.getByRole("heading", { name: "Pray daily", level: 1 })).toBeVisible();
+  // At most one image: the plain cover, no gallery, arrows or thumbnails.
+  await expect(anon.locator("[data-slot=landing-gallery]")).toHaveCount(0);
   await expect(anon.getByText("Learn to pray every day, in six weeks")).toBeVisible();
   await expect(anon.getByText("2 modules")).toBeVisible();
   await expect(anon.getByText("Fewer than 5 have it")).toBeVisible();
