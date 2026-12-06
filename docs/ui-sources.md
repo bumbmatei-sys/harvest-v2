@@ -1146,3 +1146,13 @@ Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard
 **Reviews.** The review form is the kit's dialog behind an outline "Write a review" button (full screen on phones), with the kit star rating and its "n out of 5" line. There are no name or email fields because the reviewer is signed in. Review cards keep `customer-reviews5` and take the kit list's name-and-date row and outline rating badge. The list shows six reviews, then the kit's Load more button.
 
 **Not used: the 5-to-1 star breakdown.** `public.catalog_landing` returns at most the 30 newest visible reviews, while the average and count cover all of them. Counting stars from that list would be wrong once an item has more than 30 reviews. The breakdown is left out with no server change. It is a follow-up that needs per-star counts from the server. Also not used: the kit's price, options, stock, cart and sample images.
+
+### Course and download editor: Details step from products/create (6 Dec 2026)
+
+Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard/(auth)/pages/products/create/add-product-form.tsx` (the founder approved Products list, create and detail on 25 Nov 2026), recorded in `adminDashboardProvenance`. The step moves out of `catalog-editor.tsx` into `src/components/catalog/catalog-details-step.tsx`: 36 of 83 lines identical (43%) by `scripts/ui-identical.sh`.
+
+**Kept.** The six-column grid. The wide column holds the details card (title, then the address, then the optional summary in place of the kit's description) and the images card, which holds the existing cover field (`form-layout11`). The narrow column holds the Status card.
+
+**Changed.** The two columns start at a 768px step width, using a container query rather than the kit's `lg` screen breakpoint, so they stack while the editor preview sits beside the step. The inner card is titled "Course details" or "Download details" because the wizard frame already says "Details". The Status card shows the state badge and who can open the item, with Change to the Access step; it replaces the kit's status select because Harvest changes state through Publish, Back to draft and Archive. The editor keeps its own state and Save bar (no react-hook-form, no toast).
+
+**Not used.** Categories (Harvest has none; no server change), SKU, barcode, variants, pricing (set on the Sales page step), media from URL and the multi-image drop zone.

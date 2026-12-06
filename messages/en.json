@@ -9551,7 +9551,8 @@
       "fields": {
         "title": "Title",
         "address": "Address",
-        "summary": "Summary"
+        "summary": "Summary",
+        "summaryOptional": "Summary (optional)"
       },
       "access": {
         "title": "Who can open this",
@@ -9667,7 +9668,10 @@
         "hidden": "Hidden",
         "visible": "Visible",
         "learner": "Learner"
-      }
+      },
+      "imagesTitle": "Images",
+      "statusTitle": "Status",
+      "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}"
     },
     "lessons": {
       "published": "Published",
