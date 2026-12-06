@@ -6,6 +6,8 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { communityPresence, communityReplay, ownJoinAnswers } from "../../src/server/community-extras";
 import { saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
+import { withUser } from "../../src/server/tenancy";
+import { sql } from "drizzle-orm";
 
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -71,4 +73,16 @@ it("lets community moderators attach replays to a past event for eligible member
   await expect(communityReplay(f.db, outsider, second, id)).rejects.toMatchObject({ status: 404 });
   await expect(communityReplay(f.db, otherOwner, foreign, id)).rejects.toMatchObject({ status: 404 });
   expect(await write(mod, slug, null)).toEqual({ replay: null });
+  for (const [person, action, url, recap] of [[mod, "save_replay", replay.url, replay.recap], [member, "read_replay", null, null]] as const) {
+    const { rows: [state] } = await withUser(f.db, person, async (tx) => {
+      await tx.execute(sql`select public.community_extras_operate(${slug},${action},${id}::uuid,${url},${recap})`);
+      return tx.execute<{ events_tenant: string | null }>(sql`select current_setting('app.events_tenant', true) as events_tenant`);
+    });
+    expect(state.events_tenant ?? "").toBe("");
+  }
+  const { rows: [missing] } = await withUser(f.db, member, async (tx) => {
+    await tx.execute(sql`select public.community_extras_operate(${slug},'read_replay',${randomUUID()}::uuid,null,null)`);
+    return tx.execute<{ events_tenant: string | null }>(sql`select current_setting('app.events_tenant', true) as events_tenant`);
+  });
+  expect(missing.events_tenant ?? "").toBe("");
 });

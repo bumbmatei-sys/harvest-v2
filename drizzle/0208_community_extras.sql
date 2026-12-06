@@ -45,6 +45,7 @@ DECLARE actor text := nullif(current_setting('app.user_id',true),''); ctx record
   placed uuid; stamp timestamptz := clock_timestamp(); viewer_count integer;
   presence_lifetime constant interval := interval '90 seconds';
   minimum_exact_count constant integer := 5;
+  previous_events_tenant text := current_setting('app.events_tenant',true);
 BEGIN
   SELECT * INTO ctx FROM public.community_live_comment_context(p_slug,p_action IN ('heartbeat','save_replay'));
   IF ctx.tenant IS NULL OR p_action IS NULL OR p_action NOT IN ('presence','heartbeat','answers','read_replay','save_replay') THEN
@@ -96,7 +97,10 @@ BEGIN
     SELECT FROM jsonb_object_keys(public.events_sources(ctx.tenant,p_event,actor,stamp)) AS keys(key)
       WHERE starts_with(keys.key,placed::text || ':')
   ) THEN placed := NULL; END IF;
-  IF placed IS NULL THEN RETURN public.community_live_comment_done(NULL); END IF;
+  IF placed IS NULL THEN
+    PERFORM set_config('app.events_tenant',coalesce(previous_events_tenant,''),true);
+    RETURN public.community_live_comment_done(NULL);
+  END IF;
   IF p_action='save_replay' THEN
     IF NOT public.community_live_poll_charge('replay:' || ctx.community::text || ':' || actor,12,
         (extract(epoch FROM stamp)*1000)::bigint) THEN RAISE EXCEPTION 'community_rate_limited' USING ERRCODE='P0429'; END IF;
@@ -112,6 +116,7 @@ BEGIN
   END IF;
   SELECT jsonb_build_object('url',r.url,'recap',r.recap) INTO answer FROM public.community_event_replays r
     WHERE r.tenant_id=ctx.tenant AND r.community_id=ctx.community AND r.event_id=p_event;
+  PERFORM set_config('app.events_tenant',coalesce(previous_events_tenant,''),true);
   RETURN public.community_live_comment_done(jsonb_build_object('replay',answer));
 END $$;
 REVOKE ALL ON FUNCTION public.community_extras_operate(text,text,uuid,text,text) FROM PUBLIC;
