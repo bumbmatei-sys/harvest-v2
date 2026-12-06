@@ -63,6 +63,11 @@ export type NavEntry = {
   exitTo?: string;
   /** Harvest Mobile: a page only the phone menu lists (the desktop sidebars and mode switcher leave it out). */
   phoneOnly?: boolean;
+  /**
+   * Which screens list the entry. Omitted: both. "desktop": the desktop sidebar only (its top rows and mode groups); the phone menu and the phone drawer
+   * leave it out. "phone": the phone menu and the phone drawer only. Lets one page keep its phone entry while the desktop sidebar points elsewhere.
+   */
+  screen?: "desktop" | "phone";
   /** Harvest Mobile: the page pill's label when it differs from the sidebar label (the prototype's "Scheduled" for the Planner). */
   phoneLabel?: NavLabelKey;
   /** Harvest Mobile: the page pill order inside its phone section (the prototype's order); entries without one follow, in registry order. */
@@ -147,8 +152,11 @@ export const navEntries: readonly NavEntry[] = [
   // Ways to give (CW-10): the ministry's own giving accounts. Owners and admins; hidden unless the server reports Giving open (never in production).
   { id: "waysToGive", group: "giving", mode: "operations", label: "waysToGive", icon: Banknote, path: "/giving/ways-to-give", match: under("/giving/ways-to-give"), permission: "giving:manage", feature: "giving" },
   // Public > Discover (pinned above the groups) and Social media. Planner opens the page whose own tabs are Compose, Calendar and Queue.
-  // Owners and admins; hidden unless the server reports unified Discover open (non-production gate, never in production).
-  { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover" },
+  // Hidden unless the server reports unified Discover open (non-production gate, never in production). On the desktop (founder, 6 Dec 2026) every member
+  // gets the browse page, the free app's Discover inside the ministry; owners and admins reach the ministry's own listings from its "Your listings" tab.
+  // Phones are unchanged: their menu keeps the listings page for owners and admins (the entry `discover`).
+  { id: "discoverBrowse", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover", match: under("/discover"), feature: "discover", screen: "desktop" },
+  { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover", screen: "phone" },
   { id: "socialPublish", group: "publishing", mode: "public", label: "phonePublish", icon: Send, path: "/social/publish", match: under("/social/publish"), permission: "social:schedule", feature: "social", phoneOnly: true, phoneRank: 1 },
   { id: "planner", group: "publishing", mode: "public", label: "planner", icon: CalendarDays, path: "/social/planner", match: (pathname) => under("/social/planner")(pathname) || under("/social/compose")(pathname), permission: "social:schedule", feature: "social", phoneLabel: "phoneScheduled", phoneRank: 2 },
   { id: "inbox", group: "publishing", mode: "public", label: "inbox", icon: MessageSquareText, path: "/social/inbox", match: under("/social/inbox"), permission: "social:inbox", feature: "social", exitTo: "planner", phoneRank: 4 },
@@ -192,6 +200,8 @@ export const navEntries: readonly NavEntry[] = [
 const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
   entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
+/** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */
+const onScreen = (entry: NavEntry, phone: boolean) => entry.screen === undefined || entry.screen === (phone ? "phone" : "desktop");
 type Viewer = { tenantId: string; role?: string; audience?: Audience | null; features?: readonly NavFeature[] };
 const toItem = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: string; audience?: Audience | null; pathname: string }): NavItem => ({
   id: entry.id, label: labelFor(entry, audience), icon: entry.icon, href: `/workspaces/${tenantId}${entry.path}`, active: entry.match(pathname),
@@ -204,7 +214,7 @@ const toItem = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: s
 export function resolveNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup[] {
   return legacyGroups.map((group) => ({
     ...group,
-    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
+    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && entry.screen !== "phone" && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
       .sort((a, b) => a.rank - b.rank).map(({ entry }) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
 }
@@ -226,7 +236,7 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
 export function modeAvailability({ role, audience, features = [], keepTop = false }: Omit<Viewer, "tenantId"> & { keepTop?: boolean }, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
   // The Home overview and, on the desktop, the other top rows (resolveSidebarTop) show in every mode, so they never make a mode available on their own.
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
+  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
@@ -234,10 +244,10 @@ export function modeAvailability({ role, audience, features = [], keepTop = fals
  * The desktop sidebar's top rows, under the Create button and above the work sections, in every mode (founder decision, 4 Dec 2026): Home,
  * Discover, Communities. Each keeps its own permission, feature and audience rules; the per-mode groups leave them out.
  */
-export const sidebarTopEntryIds: readonly string[] = ["homeOverview", "discover", "communities"];
+export const sidebarTopEntryIds: readonly string[] = ["homeOverview", "discoverBrowse", "communities"];
 /** The top rows for one viewer as a pinned group (no header), or null when none is visible. Presentation only: routes enforce their own access. */
 export function resolveSidebarTop({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup | null {
-  const items = sidebarTopEntryIds.flatMap((id) => entries.filter((entry) => entry.id === id && visibleTo(entry, role, audience, features)))
+  const items = sidebarTopEntryIds.flatMap((id) => entries.filter((entry) => entry.id === id && onScreen(entry, false) && visibleTo(entry, role, audience, features)))
     .map((entry) => ({ ...toItem(entry, { tenantId, audience, pathname }), ...(entry.sidebarLabel ? { label: entry.sidebarLabel } : {}) }));
   return items.length ? { id: "top", label: "phoneHome", pinned: true, items } : null;
 }
@@ -250,7 +260,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
   const resolved: ModeResolution = mode ? { mode, neutral: false } : resolveMode({ pathname, choice }, entries);
   const groups = groupsByMode[resolved.mode].map((group) => ({
     ...group,
-    items: entries.filter((entry) => !entry.phoneOnly && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
+    items: entries.filter((entry) => !entry.phoneOnly && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
   return { ...resolved, groups };
 }
@@ -390,7 +400,7 @@ const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [gro
  * and create pages keep their own bottom bars. The social Inbox and Office Mail take over the desktop sidebar but keep the dock, as in the prototype.
  */
 export function resolvePhoneNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
-  const visible = entries.filter((entry) => visibleTo(entry, role, audience, features));
+  const visible = entries.filter((entry) => onScreen(entry, true) && visibleTo(entry, role, audience, features));
   const tabs = phoneTabs.map((tab) => {
     const sections = tab.sections.map((sectionDef): PhoneSection | null => {
       const inGroup = sectionDef.groups.flatMap((groupId) => visible.filter((entry) => entry.group === groupId))

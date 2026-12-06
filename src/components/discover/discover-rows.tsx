@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
-import { listingPrice, publicHref, saveKey } from "@/lib/discover-ui";
+import { listingPrice, saveKey } from "@/lib/discover-ui";
+import { useListingHref } from "./item-href";
 import { sectionAccent, sectionAccentClasses } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -41,7 +42,7 @@ export function SaveToggle({ item, control }: { item: DiscoverRowItem; control: 
  * when it has none), the name, "N members" from 5 active members or else how to join, two lines of description and the bookmark where the prototype has its arrow. The row opens the public page.
  */
 export function CommunityRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
-  const t = useTranslations("DiscoverScreens");
+  const t = useTranslations("DiscoverScreens"), hrefOf = useListingHref();
   return <ItemGroup className="gap-2.5" data-discover-people="">
     {items.map((item, index) => {
       const tone = sectionAccentClasses[sectionAccent(index)];
@@ -55,7 +56,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
             </Avatar>
           </ItemMedia>
           <ItemContent className="min-w-0 gap-0.5">
-            <ItemTitle className="w-full text-[15px] leading-snug"><Link href={publicHref(item)} prefetch={false} className={stretched}>
+            <ItemTitle className="w-full text-[15px] leading-snug"><Link href={hrefOf(item)} prefetch={false} className={stretched}>
               <span className="line-clamp-2 break-words">{item.name}</span></Link></ItemTitle>
             {item.memberCount ? <p className="text-xs text-muted-foreground">{t("members", { count: item.memberCount })}</p>
               : admission && <p className="text-xs text-muted-foreground">{t(`admission.${admission}`)}</p>}
@@ -73,7 +74,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
  * the type, the name, the price ("Free" or the list price) and the bookmark. The row opens the public page.
  */
 export function ProductRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
-  const t = useTranslations("DiscoverScreens");
+  const t = useTranslations("DiscoverScreens"), hrefOf = useListingHref();
   return <Card className="gap-0 rounded-2xl py-0 shadow-soft!" data-discover-growth="">
     <CardContent className="px-0">
       <ItemGroup className="gap-0">
@@ -89,7 +90,7 @@ export function ProductRows({ items, control }: { items: readonly DiscoverRowIte
             </ItemMedia>
             <ItemContent className="min-w-0 gap-0.5">
               <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t(`phone.typeLabel.${item.type === "course" ? "course" : "product"}`)}</span>
-              <ItemTitle className="w-full text-[15px] leading-snug"><Link href={publicHref(item)} prefetch={false} className={stretched}>
+              <ItemTitle className="w-full text-[15px] leading-snug"><Link href={hrefOf(item)} prefetch={false} className={stretched}>
                 <span className="line-clamp-2 break-words">{item.name}</span></Link></ItemTitle>
               <ItemDescription className="text-xs">{listingPrice(item, t("free")) ?? t("paid")}</ItemDescription>
             </ItemContent>

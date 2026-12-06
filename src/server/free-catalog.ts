@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
-import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogPublicationVisibility } from "../lib/catalog";
+import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
 import { catalogCardPrice, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
 import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
@@ -484,6 +484,14 @@ export type MyCourse = { slug: string; title: string; summary: string; hasCover:
 export async function listMyLearning(db: Database, user: string): Promise<MyCourse[]> {
   ensureEnabled();
   const result = await withUser(db, user, (tx) => tx.execute<{ data: MyCourse[] | null }>(sql`select public.catalog_my_learning() as data`));
+  return result.rows[0]?.data ?? [];
+}
+
+/** The signed-in person's own downloads and other products across ministries (0213), newest first, at most 50. Never another person's or a draft. */
+export type MyPurchase = { slug: string; kind: Exclude<CatalogKind, "course">; title: string; summary: string; hasCover: boolean; enrolledAt: string };
+export async function listMyPurchases(db: Database, user: string): Promise<MyPurchase[]> {
+  ensureEnabled();
+  const result = await withUser(db, user, (tx) => tx.execute<{ data: MyPurchase[] | null }>(sql`select public.catalog_my_purchases() as data`));
   return result.rows[0]?.data ?? [];
 }
 /**
