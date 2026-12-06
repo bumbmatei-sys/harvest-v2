@@ -49,6 +49,15 @@ it("saves Scripture and the outline with the lesson, trimmed, blanks dropped, em
   expect(edited.lessons.map((lesson) => lesson.id)).toEqual(saved.lessons.map((lesson) => lesson.id));
   expect(edited.lessons.map(({ scripture, outline }) => ({ scripture, outline }))).toEqual([
     { scripture: "Psalm 46:10", outline: ["Be still"] }, { scripture: null, outline: null }, { scripture: null, outline: null }]);
+  // A save that leaves the fields out keeps them (like attachments); an explicit null clears them.
+  const omitted = edited.lessons.map((lesson, at) => { const rest: Record<string, unknown> = { ...lessons()[at] }; delete rest.scripture; delete rest.outline; return { ...rest, id: lesson.id }; });
+  await updateCatalogItem(f.db, owner, tenant, id, { version: edited.version, draft: { ...course("lso-save", "unlisted"), sections: [{ title: "", lessons: omitted }] } });
+  const untouched = await draft(id);
+  expect(untouched.lessons.map(({ scripture, outline }) => ({ scripture, outline }))).toEqual([
+    { scripture: "Psalm 46:10", outline: ["Be still"] }, { scripture: null, outline: null }, { scripture: null, outline: null }]);
+  const nulled = untouched.lessons.map((lesson, at) => ({ ...omitted[at], scripture: null, outline: null }));
+  await updateCatalogItem(f.db, owner, tenant, id, { version: untouched.version, draft: { ...course("lso-save", "unlisted"), sections: [{ title: "", lessons: nulled }] } });
+  expect((await draft(id)).lessons[0]).toMatchObject({ scripture: null, outline: null });
 });
 
 it("refuses an outline over 30 points or 200 characters, and the database refuses bad values written directly", async () => {
