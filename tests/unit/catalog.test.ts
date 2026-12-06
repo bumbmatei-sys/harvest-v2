@@ -6,7 +6,7 @@ import messages from "../../messages/en.json";
 import { CatalogTypeArt, catalogTypeArtVars } from "../../src/components/catalog/catalog-type-art";
 import { CatalogPreview } from "../../src/components/catalog/catalog-preview";
 import {
-  addressFollowsTitle, blankForm, catalogKinds, draftPayload, emptyBody, fileSize, formFromItem, move, newLesson, nextAddress, problems, publicPath, publishChecklist, stepOfCheck,
+  addressFollowsTitle, blankForm, editorCoverSrc, publicCoverSrc, catalogKinds, draftPayload, emptyBody, fileSize, formFromItem, move, newLesson, nextAddress, problems, publicPath, publishChecklist, stepOfCheck,
   type CatalogFile, type CatalogForm,
 } from "../../src/lib/catalog";
 
@@ -46,12 +46,12 @@ describe("catalogue type art", () => {
 describe("catalogue rules", () => {
   it("builds the draft the server expects, per kind", () => {
     const lesson = { ...newLesson(), title: "  One  ", published: true, section: "s1", videoUrl: " https://youtu.be/dQw4w9WgXcQ " };
-    const second = { ...newLesson(), id: "11111111-1111-4111-8111-111111111111", title: "Two", body: emptyBody(), section: "s1" };
+    const second = { ...newLesson(), id: "11111111-1111-4111-8111-111111111111", title: "Two", body: emptyBody(), section: "s1", attachmentFileIds: ["33333333-3333-4333-8333-333333333333"] };
     const sections = [{ key: "s1", title: " Week one ", level: null }];
     expect(draftPayload("course", form({ sections, lessons: [lesson, second], labels: { level: "", section: " Week ", lesson: "" } }))).toEqual({
       kind: "course", title: "Basics", slug: "basics", summary: "", visibility: "unlisted", labels: { level: null, section: "Week", lesson: null },
-      sections: [{ title: "Week one", lessons: [{ title: "One", published: true, body: lesson.body, videoUrl: "https://youtu.be/dQw4w9WgXcQ" },
-        { id: "11111111-1111-4111-8111-111111111111", title: "Two", published: false, body: emptyBody(), videoUrl: null }] }],
+      sections: [{ title: "Week one", lessons: [{ title: "One", published: true, body: lesson.body, videoUrl: "https://youtu.be/dQw4w9WgXcQ", attachmentFileIds: [] },
+        { id: "11111111-1111-4111-8111-111111111111", title: "Two", published: false, body: emptyBody(), videoUrl: null, attachmentFileIds: ["33333333-3333-4333-8333-333333333333"] }] }],
     });
     // With levels, sections are sent inside their level.
     const levels = [{ key: "v1", id: "22222222-2222-4222-8222-222222222222", title: "Module" }];
@@ -102,9 +102,9 @@ describe("catalogue rules", () => {
   });
   it("reads an item into a form, with a member's metadata-only read as an empty one", () => {
     const item = { title: "T", slug: "tt", summary: "S", visibility: "listed" as const, fileIds: undefined, labels: { level: null, section: "Week", lesson: null },
-      sections: [{ id: "s1", levelId: null, title: "" }], lessons: [{ id: "l1", title: "One", body: emptyBody(), published: true, sectionId: "s1", video: { provider: "vk" as const, id: "-1_2" } }] };
+      sections: [{ id: "s1", levelId: null, title: "" }], lessons: [{ id: "l1", title: "One", body: emptyBody(), published: true, sectionId: "s1", video: { provider: "vk" as const, id: "-1_2" }, attachmentFileIds: ["f1"] }] };
     expect(formFromItem(item)).toEqual({ title: "T", slug: "tt", summary: "S", visibility: "listed", levels: [], sections: [{ key: "s1", id: "s1", title: "", level: null }],
-      lessons: [{ key: "l1", id: "l1", title: "One", published: true, body: emptyBody(), section: "s1", videoUrl: "https://vkvideo.ru/video-1_2" }],
+      lessons: [{ key: "l1", id: "l1", title: "One", published: true, body: emptyBody(), section: "s1", videoUrl: "https://vkvideo.ru/video-1_2", attachmentFileIds: ["f1"] }],
       labels: { level: "", section: "Week", lesson: "" }, fileIds: [] });
     expect(formFromItem({ title: "T", slug: "tt", summary: "", visibility: "hidden" }).lessons).toEqual([]);
     // A read without sections still keeps its lessons in one new untitled section.
@@ -118,5 +118,7 @@ describe("catalogue rules", () => {
     expect(fileSize(900)).toEqual({ value: 900, unit: "byte" });
     expect(fileSize(2048)).toEqual({ value: 2, unit: "kilobyte" });
     expect(fileSize(3 * 1024 * 1024)).toEqual({ value: 3, unit: "megabyte" });
+    expect(publicCoverSrc("a-b")).toBe("/api/catalog/a-b/cover");
+    expect(editorCoverSrc("t1", "i1", "f1")).toBe("/api/workspaces/t1/catalog/i1/cover?v=f1");
   });
 });

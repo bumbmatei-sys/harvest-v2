@@ -23,7 +23,7 @@ import { LandingReviews } from "@/components/catalog/landing/landing-reviews";
 import { ReviewForm } from "@/components/catalog/landing/review-form";
 import { DownloadList } from "@/components/catalog/download-list";
 import { EnrolButton } from "@/components/catalog/enrol-button";
-import { publicPath, type CatalogKind } from "@/lib/catalog";
+import { publicCoverSrc, publicPath, type CatalogKind } from "@/lib/catalog";
 import { continueLesson, percentComplete } from "@/lib/course-progress";
 import { Progress } from "@/components/ui/progress";
 import Link from "next/link";
@@ -69,7 +69,7 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
   return <PublicFrame personal notice={false} header={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
     <div className="space-y-16" data-slot="catalog-landing">
-      <LandingHero landing={landing} kind={kind} cta={cta} />
+      <LandingHero landing={landing} kind={kind} cta={cta} coverSrc={item.hasCover ? publicCoverSrc(slug) : null} />
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
         {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
           <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>

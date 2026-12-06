@@ -25,7 +25,7 @@ export default async function NewCatalogItemPage({ params }: { params: Promise<{
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "catalog:manage")) return <AccessState href={`/workspaces/${tenantId}/products`} />;
   const [communities, files] = await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
-    kind === "download" ? listFiles(db, session.user.id, tenantId).catch(denied) : Promise.resolve([])]);
+    listFiles(db, session.user.id, tenantId).catch(denied)]);
   return <CatalogEditor tenantId={tenantId} kind={kind as CatalogKind} initial={null} host={workspace.name} writable
     communities={(communities ?? []).map(({ id, name }) => ({ id, name }))} files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} />;
 }

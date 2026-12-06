@@ -13,9 +13,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
-import { CatalogTypeArt } from "@/components/catalog/catalog-type-art";
+import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { useRequest } from "@/hooks/use-request";
-import { publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
+import { editorCoverSrc, publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
 
 type KindFilter = "all" | CatalogKind;
 const pageSize = 50;
@@ -57,7 +57,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
     id: row.id, label: row.title,
     cells: {
       title: <span className="flex min-w-0 items-center gap-3">
-        <CatalogTypeArt kind={row.kind} variant="cover" className="size-10 shrink-0 rounded-lg border" />
+        <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-lg border" />
         <span className="min-w-0"><Link href={`${root}/${row.id}`} className="block truncate font-medium underline-offset-4 hover:underline">{row.title}</Link>
           <span className="block truncate text-xs text-muted-foreground" dir="ltr">{publicPath(row.kind, row.slug)}</span></span></span>,
       kind: t(`kinds.${row.kind}`),
@@ -85,7 +85,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
         {kind === "all" && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
         {shown.length ? <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <CatalogTypeArt kind={row.kind} variant="cover" className="size-12 shrink-0 rounded-lg border" />
+            <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-12 shrink-0 rounded-lg border" />
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span>
               <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
               <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>

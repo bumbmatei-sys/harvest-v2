@@ -16,7 +16,7 @@ type Tab = "all" | DiscoverType;
 
 /**
  * Public > Discover for the ministry: every community, course and product with where it stands in Discover, and a panel with the shared List in Discover card to change it.
- * Courses and products have no settings screen yet, so the panel is where they are listed. A community's switch lives in its own settings and the panel links there.
+ * Courses and products are also listed from the Publish step of their editor (the same card). A community's switch lives in its own settings and the panel links there.
  */
 export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; initial: OwnListing[]; canEdit: boolean }) {
   const t = useTranslations("DiscoverScreens"), [items, setItems] = useState(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
