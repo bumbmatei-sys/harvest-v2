@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { GraduationCap, Wheat } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { CoursesListTable } from "@/components/catalog/learning/courses-list";
@@ -26,14 +26,11 @@ export default async function MyLearning() {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("MyLearning");
   const courses = await listMyLearning(getDb(), session.user.id);
-  // Phone: the free app's top bar and dock on its Library tab, Learning page (as on My communities).
+  // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Learning page).
   const phone: FreePhoneProps = { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning" };
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  const header = <>
-    <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
-    <FreePhoneHeader {...phone} />
-  </>;
-  return <PublicFrame personal notice={false} header={header} headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4 lg:space-y-6" data-slot="my-learning">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
@@ -48,5 +45,5 @@ export default async function MyLearning() {
           <CoursesListTable courses={courses} />
         </>}
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

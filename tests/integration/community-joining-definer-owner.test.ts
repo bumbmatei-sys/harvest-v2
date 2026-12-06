@@ -31,7 +31,7 @@ const definers = ["public.community_definer_reset()", "public.community_public(t
   // C15b (0042)
   "public.community_email_enqueue(integer)", "public.community_email_claim(integer)", "public.community_email_complete(uuid,text,text)",
   "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)"];
-const tables = ["communities", "community_memberships", "entitlements", "community_invites", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence"];
+const tables = ["communities", "community_memberships", "entitlements", "community_invites", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenant: string, open: string, hidden: string;
 let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
@@ -54,7 +54,7 @@ beforeAll(async () => {
   await fixture.admin.query(`grant select on users to ${role}`);
   const { rows: [{ owner }] } = await fixture.admin.query("select current_user as owner");
   const { rows: policies } = await fixture.admin.query(`select tablename, policyname, cmd, qual, with_check from pg_policies
-    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%'])`, [tables, owner]);
+    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%', 'notification_area_producer_lookup'])`, [tables, owner]);
   // Every table the definers touch has an owner policy, and none is unconditional.
   expect([...new Set(policies.map((policy) => policy.tablename))].sort()).toEqual([...tables].sort());
   for (const policy of policies) expect(`${policy.qual ?? ""} ${policy.with_check ?? ""}`, `${policy.tablename}.${policy.policyname}`).toMatch(/current_setting/);
@@ -71,7 +71,11 @@ beforeAll(async () => {
   // 0184: the Harvest takedown check (a definer of the real owner) is called from community_can_read and community_public.
   await fixture.admin.query(`grant execute on function public.community_harvest_hidden(uuid) to ${role}`);
   await fixture.admin.query(`grant execute on function public.notification_announcement_since(uuid,timestamptz) to ${role}`);
-  await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
+  await fixture.admin.query(`grant execute on function public.blog_scope_clear(), public.blog_scope_restore(jsonb),
+    public.notification_community_email_since(uuid,text), public.notification_area_lookup(uuid,text,text),
+    public.account_erase_active() to ${role}`);
+
+  await fixture.admin.query(`grant select on public.workspace_member_access, public.account_erase_grants to ${role}`);
   for (const definer of definers) await fixture.admin.query(`alter function ${definer} owner to ${role}`);
 });
 afterAll(async () => {
