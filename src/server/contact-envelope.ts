@@ -82,3 +82,14 @@ export async function rewrapContactEnvelope(value: ContactEnvelope, env?: KeyEnv
   if (Number(envelope.keyVersion[1]) > Number(config.current[1])) throw new Error("CONTACT_KEY_CONFIGURATION_INVALID");
   return { ...envelope, ...await wrap(await unwrap(envelope, config, true), envelope.binding, config) };
 }
+
+// Live prayer shares the envelope format, while using its own wrapping keys and row bindings.
+function prayerKeys(): KeyEnvironment {
+  return { CONTACT_KEK_V1: process.env.LIVE_PRAYER_KEK_V1, CONTACT_KEK_V2: process.env.LIVE_PRAYER_KEK_V2 };
+}
+export function sealPrayerEnvelope(value: string, eventId: string, requestId: string) {
+  return sealContactEnvelope(value, `live-prayer:${eventId}:${requestId}`, prayerKeys());
+}
+export function openPrayerEnvelope(value: ContactEnvelope, eventId: string, requestId: string) {
+  return openContactEnvelope(value, `live-prayer:${eventId}:${requestId}`, prayerKeys());
+}
