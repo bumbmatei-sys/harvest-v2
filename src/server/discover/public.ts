@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { communityMemberships, entitlements } from "../../db/schema";
 import type { Database } from "../../db/client";
-import { decodeCursor, discoverPageSize, encodeCursor, legacyDiscoverSorts, reportInput, searchInput, type SearchInput } from "../../lib/discover";
+import { decodeCursor, discoverPageSize, encodeCursor, legacyDiscoverSorts, maxDiscoverOffset, reportInput, searchInput, type SearchInput } from "../../lib/discover";
 import { withUser } from "../tenancy";
 import { withCommunityPictures } from "../community-pictures-public";
 import { withCatalogCovers } from "./catalog-covers";
@@ -34,6 +36,18 @@ export function parseSearch(params: URLSearchParams) {
   return { ...parsed.data, ...(saved ? { saved } : {}) };
 }
 
+const priceKey = z.strictObject({
+  group: z.number().int().min(0).max(2), currency: z.enum(["", "USD", "EUR", "GBP", "RON"]),
+  amount: z.number().int().min(-2_147_483_647).max(2_147_483_647),
+  at: z.iso.datetime({ offset: true }), id: z.uuid(), type: z.enum(["community", "course", "product"]),
+});
+const priceCursor = z.tuple([z.string(), z.number().int().min(1).max(maxDiscoverOffset), priceKey]);
+
+function pricePageScope(q: SearchInput & { saved?: boolean }, currency: string, user: string | null) {
+  return createHash("sha256").update(JSON.stringify([q.q ?? "", q.type, q.category, q.language,
+    q.audience, q.free, q.sort, currency, q.saved ? user : null])).digest("base64url").slice(0, 22);
+}
+
 /**
  * Public, unauthenticated search. Every rule is applied in the database function (server side, not in the UI): the item is published, listed and opted in (it has a projection row),
  * approved for exactly its current public fields, and its ministry is not suspended. The response carries sanitized listing fields and per-type facet counts, never a tenant id or member data.
@@ -41,15 +55,35 @@ export function parseSearch(params: URLSearchParams) {
 export async function searchDiscover(db: Database, rawQuery: URLSearchParams | unknown, deps: DiscoverDeps, user: string | null = null) {
   assertDiscoverEnabled(deps);
   const q: SearchInput & { saved?: boolean } = rawQuery instanceof URLSearchParams ? parseSearch(rawQuery) : searchInput.parse(rawQuery);
-  let offset: number;
-  try { offset = decodeCursor(q.cursor); } catch { throw invalid("DISCOVER_INVALID_CURSOR"); }
+  const currency = q.currency ?? "USD";
+  const byPrice = q.sort === "price_asc" || q.sort === "price_desc";
+  const scope = byPrice ? pricePageScope(q, currency, user) : null;
+  let offset = 0, seen = 0;
+  let after: z.infer<typeof priceKey> | null = null;
+  try {
+    if (q.cursor?.startsWith("p.")) {
+      const [hash, position, key] = priceCursor.parse(JSON.parse(Buffer.from(q.cursor.slice(2), "base64url").toString("utf8")));
+      if (hash !== scope) throw invalid("DISCOVER_INVALID_CURSOR");
+      seen = position;
+      after = key;
+    } else {
+      offset = decodeCursor(q.cursor);
+      seen = offset;
+    }
+  } catch { throw invalid("DISCOVER_INVALID_CURSOR"); }
   // "Saved only" reads the caller's own saves inside the database function, under the same visibility rule as every search.
   if (q.saved && !user) throw new AccessError(401, message("Errors.signInToContinue"));
-  const run = (tx: Parameters<Parameters<Database["transaction"]>[0]>[0]) => tx.execute<{ v: { items: DiscoverCard[]; hasMore: boolean; facets: Record<string, number> } }>(sql`select public.discover_search(${q.q ?? ""}, ${q.type ?? null}, ${q.category ?? null}, ${q.language ?? null},
-    ${q.audience ?? null}, ${q.free ?? null}, ${q.sort}, ${offset}, ${discoverPageSize}, ${q.saved === true}) as v`);
+  const run = (tx: Parameters<Parameters<Database["transaction"]>[0]>[0]) => tx.execute<{ v: { items: DiscoverCard[]; hasMore: boolean; facets: Record<string, number>; priceCursor: z.infer<typeof priceKey> | null } }>(sql`select public.discover_search(${q.q ?? ""}, ${q.type ?? null}, ${q.category ?? null}, ${q.language ?? null},
+    ${q.audience ?? null}, ${q.free ?? null}, ${q.sort}, ${offset}, ${discoverPageSize}, ${q.saved === true}, ${currency}, ${after ? JSON.stringify(after) : null}::jsonb) as v`);
   const { rows } = q.saved && user ? await withUser(db, user, run) : await db.transaction(run);
   const result = rows[0].v;
-  return { items: await withCatalogCovers(db, await withCommunityPictures(db, result.items)), facets: { community: 0, course: 0, product: 0, ...result.facets }, next: result.hasMore ? encodeCursor(offset + discoverPageSize) : null };
+  const next = result.hasMore && seen + discoverPageSize <= maxDiscoverOffset
+    ? scope && result.priceCursor
+      ? `p.${Buffer.from(JSON.stringify([scope, seen + discoverPageSize, result.priceCursor])).toString("base64url")}`
+      : encodeCursor(offset + discoverPageSize)
+    : null;
+  return { items: await withCatalogCovers(db, await withCommunityPictures(db, result.items)),
+    facets: { community: 0, course: 0, product: 0, ...result.facets }, next };
 }
 
 /** A signed-in person flags a visible listing for the platform. The ministry never learns who reported. */
