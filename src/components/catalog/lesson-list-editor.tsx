@@ -11,12 +11,13 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
-import { fileSize, maxLessonAttachments, newLesson, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
+import { fileSize, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
 import { phoneFormDialog } from "@/lib/phone-form";
 import {
   addLesson, addLevel, addSection, canMoveLesson, canMoveSection, canRemoveSection, labelKinds, labelLimit, maxCourseLessons, maxLevels, maxSections,
@@ -99,6 +100,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
   const t = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
   const expanded = open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
   const badVideo = problems && lesson.videoUrl.trim() !== "" && !parseVideoLink(lesson.videoUrl), word = names.lesson.word;
+  const badOutline = problems && !validOutline(lesson.outline);
   return <li><Card data-lesson className="gap-0 py-0 shadow-none">
     <CardContent className="space-y-4 p-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -131,7 +133,21 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
         </div>
       </div>
       <LessonFiles lesson={lesson} number={number} word={word} context={context} patch={patch} disabled={disabled} />
-      {expanded && <div id={`lesson-body-${lesson.key}`}><RichTextEditor value={lesson.body} label={s("bodyLabel", { label: word, number })} disabled={disabled} onChange={(body) => patch(lesson.key, { body })} /></div>}
+      {expanded && <div id={`lesson-body-${lesson.key}`} className="space-y-4">
+        <RichTextEditor value={lesson.body} label={s("bodyLabel", { label: word, number })} disabled={disabled} onChange={(body) => patch(lesson.key, { body })} />
+        <Field>
+          <FieldLabel htmlFor={`lesson-scripture-${lesson.key}`}>{t("scripture")}</FieldLabel>
+          <Textarea id={`lesson-scripture-${lesson.key}`} rows={3} value={lesson.scripture} maxLength={maxScripture} disabled={disabled} placeholder={t("scripturePlaceholder")}
+            onChange={(event) => patch(lesson.key, { scripture: event.target.value })} />
+        </Field>
+        <Field data-invalid={badOutline ? true : undefined}>
+          <FieldLabel htmlFor={`lesson-outline-${lesson.key}`}>{t("outline")}</FieldLabel>
+          <Textarea id={`lesson-outline-${lesson.key}`} rows={4} value={lesson.outline} disabled={disabled} placeholder={t("outlinePlaceholder")}
+            aria-invalid={badOutline ? true : undefined} aria-describedby={badOutline ? `lesson-outline-${lesson.key}-error` : undefined}
+            onChange={(event) => patch(lesson.key, { outline: event.target.value })} />
+          {badOutline && <FieldError id={`lesson-outline-${lesson.key}-error`}>{t("outlineInvalid")}</FieldError>}
+        </Field>
+      </div>}
     </CardContent>
   </Card></li>;
 }
