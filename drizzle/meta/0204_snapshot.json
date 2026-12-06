@@ -1,5 +1,5 @@
 {
-  "id": "5f6e4fe9-631d-4191-a1ab-051df1d18497",
+  "id": "702f1dad-9caa-42eb-bbf1-134c2a8f6145",
   "prevId": "9c7c782c-db44-49ad-b40b-a532319e2c0c",
   "version": "7",
   "dialect": "postgresql",
@@ -16698,6 +16698,75 @@
       },
       "isRLSEnabled": false
     },
+    "public.community_live_donation_links": {
+      "name": "community_live_donation_links",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "community_live_donation_event_fk": {
+          "name": "community_live_donation_event_fk",
+          "tableFrom": "community_live_donation_links",
+          "tableTo": "community_live_events",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_live_donation_links_tenant_id_community_id_event_id_pk": {
+          "name": "community_live_donation_links_tenant_id_community_id_event_id_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_live_donation_https": {
+          "name": "community_live_donation_https",
+          "value": "length(\"community_live_donation_links\".\"url\") between 9 and 2048\n    and \"community_live_donation_links\".\"url\" ~ '^https://[^/?#@[:space:]]+([/?#]|$)' and \"community_live_donation_links\".\"url\" !~ '[[:space:]]' and strpos(\"community_live_donation_links\".\"url\",chr(92)) = 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.community_live_events": {
       "name": "community_live_events",
       "schema": "",
@@ -16947,116 +17016,6 @@
         "community_live_ended": {
           "name": "community_live_ended",
           "value": "\"community_live_events\".\"state\" not in ('ended','replay') or \"community_live_events\".\"ended_at\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.community_live_notes": {
-      "name": "community_live_notes",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "community_id": {
-          "name": "community_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "doc_id": {
-          "name": "doc_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "snapshot": {
-          "name": "snapshot",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "community_live_notes_doc": {
-          "name": "community_live_notes_doc",
-          "columns": [
-            {
-              "expression": "doc_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "community_live_notes_doc_id_docs_id_fk": {
-          "name": "community_live_notes_doc_id_docs_id_fk",
-          "tableFrom": "community_live_notes",
-          "tableTo": "docs",
-          "columnsFrom": [
-            "doc_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "community_live_notes_event_fk": {
-          "name": "community_live_notes_event_fk",
-          "tableFrom": "community_live_notes",
-          "tableTo": "community_live_events",
-          "columnsFrom": [
-            "tenant_id",
-            "community_id",
-            "event_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "community_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "community_live_notes_tenant_id_community_id_event_id_pk": {
-          "name": "community_live_notes_tenant_id_community_id_event_id_pk",
-          "columns": [
-            "tenant_id",
-            "community_id",
-            "event_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "community_live_notes_snapshot": {
-          "name": "community_live_notes_snapshot",
-          "value": "(\"community_live_notes\".\"snapshot\" is null and \"community_live_notes\".\"published_at\" is null)\n    or (\"community_live_notes\".\"published_at\" is not null and \"community_live_notes\".\"snapshot\" is not null and jsonb_typeof(\"community_live_notes\".\"snapshot\") = 'object'\n      and pg_column_size(\"community_live_notes\".\"snapshot\") <= 134217728)"
         }
       },
       "isRLSEnabled": false
