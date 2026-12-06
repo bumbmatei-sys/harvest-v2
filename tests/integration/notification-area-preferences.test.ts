@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { notificationAreaKeys, users } from "../../src/db/schema";
@@ -8,7 +9,7 @@ import { createCommunity } from "../../src/server/communities";
 import { listNotifications, notifyApplicant } from "../../src/server/community-notifications";
 import { notify } from "../../src/server/docs-notify";
 import { getNotificationAreaPreferences, updateNotificationAreaPreferences } from "../../src/server/notification-area-preferences";
-import { withTenant } from "../../src/server/tenancy";
+import { withTenant, withUser } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -67,4 +68,16 @@ it("keeps opted-out community notices out of the bell while preserving the indep
     .toEqual([{ n: 1 }]);
   await updateNotificationAreaPreferences(f.db, member, a, { communities: true });
   expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
+});
+
+it("keeps the producer lookup private and lets account erasure remove the person's switches", async () => {
+  await updateNotificationAreaPreferences(f.db, member, a, { office: false });
+  await updateNotificationAreaPreferences(f.db, member, b, { volunteers: false });
+  await updateNotificationAreaPreferences(f.db, peer, a, { volunteers: false });
+  await expect(withUser(f.db, peer, (tx) => tx.execute(sql`
+    select public.notification_area_lookup(${a}::uuid,${member},'office')`))).rejects.toMatchObject({ cause: { code: "42501" } });
+  const { rows: [erasure] } = await withUser(f.db, member, (tx) => tx.execute(sql`select public.account_delete('DELETE') as result`));
+  expect(erasure.result).toMatchObject({ outcome: "deleted" });
+  expect((await f.admin.query("select user_id from notification_area_preferences where user_id=$1", [member])).rows).toEqual([]);
+  expect((await getNotificationAreaPreferences(f.db, peer, a)).preferences.volunteers).toBe(false);
 });
