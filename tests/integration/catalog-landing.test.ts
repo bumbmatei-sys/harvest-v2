@@ -64,7 +64,7 @@ it("shows the landing only while the item is published and visible", async () =>
   expect(await publicLanding(f.db, "no-such-course")).toBeNull();
   const page = await publicLanding(f.db, "pray-daily");
   expect(page).toMatchObject({ title: "Pray daily", host: "Landing Ministry", subtitle: "Learn to pray every day", price: null,
-    stats: { people: null, modules: 2, lessons: 3, files: 0 }, rating: { average: null, count: 0 }, viewer: { signedIn: false, canReview: false, review: null } });
+    stats: { people: null, modules: 2, lessons: 3, files: 0 }, rating: { average: null, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }, viewer: { signedIn: false, canReview: false, review: null } });
   expect(JSON.stringify(page)).not.toContain(tenant);
   expect(JSON.stringify(page)).not.toContain(courseId);
 });
@@ -112,7 +112,7 @@ it("lets only people who have the item review it, once each and editable, and ma
   await saveReview(f.db, l1, "pray-daily", { rating: 5, body: "Very helpful." });
   await saveReview(f.db, l2, "pray-daily", { rating: 3, body: "Good start." });
   const page = await publicLanding(f.db, "pray-daily", l1);
-  expect(page?.rating).toEqual({ average: 4, count: 2 });
+  expect(page?.rating).toEqual({ average: 4, count: 2, breakdown: { 1: 0, 2: 0, 3: 1, 4: 0, 5: 1 } });
   expect(page?.reviews.map((r) => [r.name, r.rating, r.body]).sort()).toEqual([["L1", 5, "Very helpful."], ["L2", 3, "Good start."]]);
   expect(page?.viewer).toEqual({ signedIn: true, canReview: true, review: { rating: 5, body: "Very helpful.", hidden: false } });
   // A review of an unpublished item is refused like a missing one.
@@ -125,7 +125,7 @@ it("lets owners and admins hide a review (audited); a hidden review is not publi
   await setReviewHidden(f.db, admin, tenant, courseId, l2, { hidden: true });
   const page = await publicLanding(f.db, "pray-daily", l2);
   expect(page?.reviews.map((r) => r.name)).toEqual(["L1"]);
-  expect(page?.rating).toEqual({ average: 5, count: 1 });
+  expect(page?.rating).toEqual({ average: 5, count: 1, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 1 } });
   expect(page?.viewer.review).toEqual({ rating: 3, body: "Good start.", hidden: true });
   // Editing keeps it hidden.
   await saveReview(f.db, l2, "pray-daily", { rating: 4, body: "Edited." });
@@ -138,12 +138,44 @@ it("lets owners and admins hide a review (audited); a hidden review is not publi
     await tx.execute("update catalog_reviews set rating = 1"); })).rejects.toThrow();
 });
 
+it("counts all visible stars even when the newest 30 reviews omit an older rating", async () => {
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug: "star-breakdown",
+    title: "Synthetic star breakdown", visibility: "listed", lessons: [{ title: "One", body: lesson, published: true }] });
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  await f.admin.query(`insert into users (id, name, email)
+    select 'lp-stars-' || n, 'Synthetic Reviewer', 'lp-stars-' || n || '@example.invalid'
+    from generate_series(1, 36) n`);
+  await f.admin.query(`insert into catalog_reviews (tenant_id, item_id, user_id, rating, body, updated_at, hidden_at)
+    select $1, $2, 'lp-stars-' || n,
+      case when n <= 3 then 1 when n <= 6 then 2 when n <= 10 then 3 when n <= 15 then 4 else 5 end,
+      'Synthetic review', now() + n * interval '1 second', case when n = 36 then now() end
+    from generate_series(1, 36) n`, [tenant, item.id]);
+
+  const page = await publicLanding(f.db, "star-breakdown", "lp-stars-36");
+  expect(page?.reviews).toHaveLength(30);
+  expect(page?.reviews.some((review) => review.rating === 1)).toBe(false);
+  expect(page?.rating).toEqual({ average: 4, count: 35, breakdown: { 1: 3, 2: 3, 3: 4, 4: 5, 5: 20 } });
+  expect(page?.viewer.review).toMatchObject({ rating: 5, hidden: true });
+});
+
 it("leaves no flag behind, is not executable by the worker role, and keeps the app role away from the landing tables", async () => {
   const flags = await withUser(f.db, outsider, async (tx) => {
     await tx.execute("select public.catalog_landing('pray-daily')");
     return (await tx.execute<{ s: string; t: string; c: string }>("select current_setting('app.catalog_slug', true) s, current_setting('app.catalog_tenant', true) t, current_setting('app.community_definer_tenant', true) c")).rows[0];
   });
   expect(flags).toEqual({ s: "", t: "", c: "" });
+  await withUser(f.db, outsider, async (tx) => {
+    const sentinel = randomUUID();
+    await tx.execute(sql`select set_config('app.catalog_slug', 'caller-slug', true),
+      set_config('app.catalog_tenant', ${sentinel}, true), set_config('app.community_definer_tenant', ${sentinel}, true)`);
+    for (const slug of ["no-such-course", "pray-daily"]) {
+      await tx.execute(sql`select public.catalog_landing(${slug})`);
+      const { rows: [scope] } = await tx.execute(sql`select current_setting('app.catalog_slug') as slug,
+        current_setting('app.catalog_tenant') as tenant, current_setting('app.community_definer_tenant') as community`);
+      expect(scope).toEqual({ slug: "caller-slug", tenant: sentinel, community: sentinel });
+    }
+  });
+
   const { rows } = await f.admin.query(`select p.proname, has_function_privilege('harvest_worker', p.oid, 'execute') w, p.prosecdef d, p.proconfig c from pg_proc p
     where p.proname in ('catalog_landing','catalog_review_save','catalog_landing_photo') order by 1`);
   for (const row of rows) { expect(row.w).toBe(false); expect(row.d).toBe(true); expect(row.c).toEqual(["search_path=pg_catalog, pg_temp"]); }
@@ -156,7 +188,7 @@ it("removes the person's reviews when they delete their account", async () => {
   await deleteMyAccount(f.db, l1, new Date(), { confirm: "DELETE" }, { async deleteObject() {} }, new Date());
   const { rows } = await f.admin.query("select count(*)::int n from catalog_reviews where user_id = $1", [l1]);
   expect(rows[0].n).toBe(0);
-  expect((await publicLanding(f.db, "pray-daily"))?.rating).toEqual({ average: null, count: 0 });
+  expect((await publicLanding(f.db, "pray-daily"))?.rating).toEqual({ average: null, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
   // The admin who hid a review can delete their account too; the review stays hidden with no hider.
   await deleteMyAccount(f.db, admin, new Date(), { confirm: "DELETE" }, { async deleteObject() {} }, new Date());
   expect((await f.admin.query("select hidden_by, hidden_at is not null h from catalog_reviews where user_id = $1", [l2])).rows).toEqual([{ hidden_by: null, h: true }]);
