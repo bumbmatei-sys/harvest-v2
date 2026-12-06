@@ -201,21 +201,34 @@ it("lists courses and products from the canonical catalogue with opt-in, filters
 it("paginates with a bounded cursor", async () => {
   // Distinct prices (paid, list price known) so the price sort orders the whole set, across the page boundary.
   await q("delete from discover_listings where resource_type='product'");
-  const rows = Array.from({ length: 26 }, (_, i) => ({ id: randomUUID(), n: `Bulk ${String(i).padStart(2, "0")}` }));
+  const rows = Array.from({ length: 27 }, (_, i) => ({ id: randomUUID(), n: `Bulk ${String(i).padStart(2, "0")}` }));
   for (const r of rows) {
     await q("insert into catalog_items (tenant_id,id,kind,slug,title,state,visibility) values ($1,$2,'download',$3,$4,'published','listed')", [a, r.id, r.n.toLowerCase().replace(" ", "-"), r.n]);
     await q("insert into discover_listings(resource_type,resource_id,tenant_id,slug,name,host_name,pricing,admission,search_text,is_free,content_hash,audience) values ('product',$1,$2,$3,$4,'Grace Church','paid','{}',$5,false,$6,'church')", [r.id, a, r.n.toLowerCase().replace(" ", "-"), r.n, r.n.toLowerCase(), r.id]);
-    await q("update discover_listings set price_cents = $2, price_currency = 'EUR' where resource_id = $1", [r.id, 100 * (rows.indexOf(r) + 1)]);
+    const i = rows.indexOf(r);
+    await q("update discover_listings set price_cents=$2,price_currency=$3,is_free=$4 where resource_id=$1",
+      [r.id, i === 0 ? 0 : i < 23 ? i * 100 : i - 22, i === 0 ? null : i < 23 ? "USD" : i < 26 ? "EUR" : "RON", i === 0]);
     await q("insert into discover_controls(tenant_id,resource_type,resource_id,review_state,reviewed_by,reviewed_hash,current_hash,owner_opt_in) values ($1,'product',$2,'approved','x',$3,$3,true)", [a, r.id, r.id]);
   }
   const page1 = await search({ type: "product", sort: "price_asc" });
   expect(page1.items).toHaveLength(24); expect(page1.next).not.toBeNull();
   const page2 = await search({ type: "product", sort: "price_asc", cursor: page1.next! });
-  expect(page2.items).toHaveLength(2); expect(page2.next).toBeNull();
+  expect(page2.items).toHaveLength(3); expect(page2.next).toBeNull();
   expect([...page1.items, ...page2.items].map(i => i.name)).toEqual(rows.map(r => r.n));
-  expect(page1.items[0]).toMatchObject({ free: false, priceCents: 100, currency: "EUR" });
+  expect(page1.items[0]).toMatchObject({ free: true, priceCents: 0, currency: null });
+  expect(page1.items.at(-1)).toMatchObject({ priceCents: 1, currency: "EUR" });
+  expect(page2.items.map((item) => item.currency)).toEqual(["EUR", "EUR", "RON"]);
+  await expect(search({ type: "product", sort: "price_asc", currency: "EUR", cursor: page1.next! }))
+    .rejects.toMatchObject({ status: 422 });
+  const euros = await search({ type: "product", sort: "price_asc", currency: "EUR" });
+  expect(euros.items.slice(0, 4).map((item) => item.currency)).toEqual([null, "EUR", "EUR", "EUR"]);
   const down1 = await search({ type: "product", sort: "price_desc" }), down2 = await search({ type: "product", sort: "price_desc", cursor: down1.next! });
-  expect([...down1.items, ...down2.items].map(i => i.name)).toEqual(rows.map(r => r.n).reverse());
+  expect([...down1.items, ...down2.items].map(i => i.name))
+    .toEqual([...rows.slice(0, 23).reverse(), ...rows.slice(23, 26).reverse(), rows[26]].map(r => r.n));
+  // Removing a row before the boundary never shifts the next keyset page.
+  await q("delete from discover_listings where resource_id=$1", [rows[1].id]);
+  expect((await search({ type: "product", sort: "price_asc", cursor: page1.next! })).items.map(i => i.name))
+    .toEqual(page2.items.map(i => i.name));
   await q("delete from discover_controls where resource_type='product' and reviewed_by='x'");
   expect((await search({ type: "product" })).items).toEqual([]);
   await q("delete from discover_listings where resource_type='product'");

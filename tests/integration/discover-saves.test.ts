@@ -52,12 +52,12 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); });
 
 it("sorts by price both ways: free as 0 first when rising, an unknown price last in both directions, ties by the newest change", async () => {
-  const rising = await names({ sort: "price_asc" });
+  const rising = await names({ sort: "price_asc", currency: "EUR" });
   expect(rising.slice(0, 2).sort()).toEqual(["Free guide", "Open circle"]);
   expect(rising.slice(2)).toEqual(["Short course", "Deep course", "Paid circle"]);
-  expect(await names({ sort: "price_desc" })).toEqual(["Deep course", "Short course", ...rising.slice(0, 2), "Paid circle"]);
+  expect(await names({ sort: "price_desc", currency: "EUR" })).toEqual(["Deep course", "Short course", ...rising.slice(0, 2), "Paid circle"]);
   // Stable: the same query answers the same order.
-  expect(await names({ sort: "price_asc" })).toEqual(rising);
+  expect(await names({ sort: "price_asc", currency: "EUR" })).toEqual(rising);
   // Ties (both free, same change time) fall to the id, as every other sort does.
   const [x, y] = [ids["Free guide"], ids["Open circle"]].sort().reverse();
   expect(rising.slice(0, 2)).toEqual([x, y].map((id) => Object.keys(ids).find((name) => ids[name] === id)));
@@ -67,7 +67,7 @@ it("sorts by price both ways: free as 0 first when rising, an unknown price last
   expect(await names({ sort: "price_asc", type: "community" })).toEqual(["Open circle", "Paid circle"]);
   // Old links: name sorts as relevance; nothing errors.
   expect(await names({ sort: "name" })).toEqual(await names({}));
-  const card = (await search({ sort: "price_desc" })).items[0];
+  const card = (await search({ sort: "price_desc", currency: "EUR" })).items[0];
   expect(card).toMatchObject({ name: "Deep course", free: false, priceCents: 4900, currency: "EUR" });
   expect((await search({ type: "community", sort: "price_desc" })).items.find((i) => i.name === "Paid circle")).toMatchObject({ priceCents: null, currency: null });
 });
@@ -87,8 +87,8 @@ it("projects a RON list price through the canonical refresh and rejects an unkno
   const control = (await q("select version from discover_controls where resource_id=$1", [draft.id])).rows[0];
   await decideReview(f.workerPool, { tenantId: a, type: "course", id: draft.id, version: control.version, reviewer: "s-other" }, { decision: "approve" });
   const priced = await search({ sort: "price_asc", free: "0" });
-  expect(priced.items.map(item => item.name)).toEqual(["Short course", "Priced course", "Deep course", "Paid circle"]);
-  expect(priced.items[1]).toMatchObject({ priceCents: 2500, currency: "RON" });
+  expect(priced.items.map(item => item.name)).toEqual(["Short course", "Deep course", "Priced course", "Paid circle"]);
+  expect(priced.items[2]).toMatchObject({ priceCents: 2500, currency: "RON" });
   await q("delete from discover_listings where resource_id=$1", [draft.id]);
 });
 
