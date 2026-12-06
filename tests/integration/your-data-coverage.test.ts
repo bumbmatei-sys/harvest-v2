@@ -141,6 +141,7 @@ const reviewedNotExported = {
     community_applications: "decided_by",
     community_channel_members: "added_by user_id",
     community_channel_reads: "user_id",
+    community_view_presence: "user_id",
     recent_items: "user_id",
     crm_contact_stars: "user_id",
     community_channels: "created_by",

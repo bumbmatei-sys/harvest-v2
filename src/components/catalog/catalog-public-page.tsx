@@ -57,7 +57,7 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
   if (!landing) notFound();
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
-  const shown = displayPrice(landing.price);
+  const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
   const paid = shown !== null, price = shown?.price ?? t("free"), oldPrice = shown?.oldPrice ?? null, saleEndsAt = shown?.saleEndsAt ?? null;
   const featured = landing.reviews.find((review) => review.body) ?? null;
   const cta = landing.cta.label || l(paid ? "seeOptions" : "getIt");
@@ -69,7 +69,7 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
   return <PublicFrame personal notice={false} header={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
     <div className="space-y-16" data-slot="catalog-landing">
-      <LandingHero landing={landing} kind={kind} cta={cta} coverSrc={item.hasCover ? publicCoverSrc(slug) : null} />
+      <LandingHero landing={landing} kind={kind} cta={cta} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
         {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
           <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
@@ -88,7 +88,7 @@ export async function CatalogPublicPage({ slug, kind }: { slug: string; kind: Ca
         <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
           form={landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined} /></div>
         {(landing.about.heading || landing.about.body || landing.about.photo) && <div className="min-w-0"><LandingAbout heading={landing.about.heading} body={landing.about.body}
-          photoSrc={landing.about.photo ? `/api/catalog/${slug}/photo` : null} host={landing.host} /></div>}
+          photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
         {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
       </div>
       <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />

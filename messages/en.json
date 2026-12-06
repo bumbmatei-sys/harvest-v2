@@ -12657,7 +12657,10 @@
       "failed": "Could not save your review. Try again.",
       "notEligible": "Only people who have it can review it.",
       "signIn": "Sign in to review",
-      "learner": "Learner"
+      "learner": "Learner",
+      "ratingOf": "{value} out of {max}",
+      "noRating": "No rating selected",
+      "loadMore": "Load more"
     },
     "about": {
       "eyebrow": "About the creator",
@@ -12676,6 +12679,13 @@
     "footer": {
       "creator": "{host}",
       "soldBy": "Sold by {host}"
+    },
+    "gallery": {
+      "label": "Images",
+      "slide": "Image {index} of {count}",
+      "show": "Show image {index} of {count}",
+      "cover": "Cover",
+      "photo": "Photo of the creator"
     }
   },
   "Carousel": {
