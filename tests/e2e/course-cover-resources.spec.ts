@@ -124,6 +124,10 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   const listings = await (await owner.request.get(`${api}/discover/listings`)).json() as { items: { type: string; id: string; optIn: boolean }[] };
   expect(listings.items.find((listing) => listing.type === "course" && listing.id === created.id)?.optIn).toBe(true);
 
+  // The about photo (here the same image as the cover) makes the landing gallery two images: cover, then the photo.
+  const { landing } = await (await owner.request.get(`${api}/catalog/${created.id}/landing`)).json() as { landing: Record<string, unknown> };
+  expect((await owner.request.put(`${api}/catalog/${created.id}/landing`, { headers: { origin }, data: { ...landing, aboutPhotoId: item.coverFileId } })).status()).toBe(200);
+
   // A second course with no files, for the empty state.
   const plain = await (await owner.request.post(`${api}/catalog`, { headers: { origin }, data: { kind: "course", slug: plainSlug, title: "Plain course", visibility: "unlisted",
     sections: [{ title: "", lessons: [{ title: "Only", body: body("One lesson."), published: true }] }] } })).json() as { id: string; version: number };
@@ -134,7 +138,12 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   learner.on("pageerror", (error) => errors.push(error.message));
   await signIn(learner);
   await learner.goto(`/courses/${slug}`);
-  await expect(learner.locator("[data-slot=catalog-landing] img[data-catalog-cover-image]")).toBeVisible();
+  const gallery = learner.locator("[data-slot=landing-gallery]");
+  await expect(gallery.locator("img[data-catalog-cover-image]").first()).toBeVisible();
+  await expect(gallery.getByRole("button", { name: /^Show image \d of 2$/ })).toHaveCount(2);
+  await expect(gallery.getByRole("button", { name: "Show image 1 of 2" })).toHaveAttribute("aria-current", "true");
+  await gallery.getByRole("button", { name: "Show image 2 of 2" }).click();
+  await expect(gallery.getByRole("button", { name: "Show image 2 of 2" })).toHaveAttribute("aria-current", "true");
   for (const target of [slug, plainSlug]) expect((await learner.request.post(`/api/catalog/${target}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${slug}/learn`);
   await expect(learner.locator("img[data-catalog-cover-image]")).toBeVisible();

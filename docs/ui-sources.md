@@ -1129,6 +1129,34 @@ Reuse (no new item): lesson files are the `attachment4` chips (`src/components/u
 
 A video lesson follows the kit layout: the title row; the main column (two thirds) with the aspect-video player (Harvest's click-to-load embed for a pasted video link, not the kit's `<video>`), the lesson card, its files, mark complete, the private note, previous and next, then the ministry card (instructor section, with Share) and the course's About (course content); the right column with study progress (stored completion, milestones, Lesson n of m) and the course modules (rows linking to lessons, under level headings and section regions) in a Lessons or Resources tab. On phones the right column moves to the kit's two icon buttons: progress in Harvest's bottom `PhoneDrawer` and the lessons in a right Sheet. A text-only lesson (no video link) uses the same shell with a centred reading column (Eden `products-092`/`093`): the place, the title, the text, files, complete, note and previous/next, with no empty player. The page coupling `course-learner.tsx` is 12% because the kit page is 90 lines of layout around fixture data and Harvest adds the lesson, grouping and progress logic.
 
+### Product landing page: products/[id] kit pieces (6 Dec 2026)
+
+Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard/(auth)/pages/products/[id]/` (the founder approved Products list, create and detail on 25 Nov 2026), recorded in `adminDashboardProvenance`. Design rule: "Design of Eden, style of Studio Admin". The Eden landing layout and the approved `hero12` and `customer-reviews5` stay; only the products/[id] pieces that add to them are brought in. The layout is not swapped. Identical lines by `scripts/ui-identical.sh`:
+
+| Harvest file | Kit source | Identical |
+| --- | --- | --- |
+| `src/components/catalog/landing/landing-gallery.tsx` | `product-image-gallery.tsx` | 12 of 55 (21%) |
+| `src/components/catalog/landing/star-rating.tsx` | `star-rating.tsx` | 32 of 48 (66%) |
+| `src/components/catalog/landing/review-form.tsx` | `submit-review-form.tsx` | 29 of 69 (42%) |
+| `src/components/catalog/landing/landing-review-card.tsx` (`customer-reviews5` file) | `reviews.tsx` | 16 of 67 (23%) |
+| `src/components/catalog/landing/landing-reviews.tsx` (`testimonial11` file) | `reviews.tsx` | 9 of 43 (20%) |
+
+**Gallery (derived).** The kit gallery is built on `swiper`, which is not a Harvest dependency and is not installed. Its markup and thumbnail row are converted onto the shared `src/components/ui/carousel.tsx` (embla). The images are the cover, then the about photo when there is one. With one image it is shown plain with no carousel controls; with none, the course or download art. It sits in the `hero12` hero where the single cover was.
+
+**Reviews.** The review form is the kit's dialog behind an outline "Write a review" button (full screen on phones), with the kit star rating and its "n out of 5" line. There are no name or email fields because the reviewer is signed in. Review cards keep `customer-reviews5` and take the kit list's name-and-date row and outline rating badge. The list shows six reviews, then the kit's Load more button.
+
+**Not used: the 5-to-1 star breakdown.** `public.catalog_landing` returns at most the 30 newest visible reviews, while the average and count cover all of them. Counting stars from that list would be wrong once an item has more than 30 reviews. The breakdown is left out with no server change. It is a follow-up that needs per-star counts from the server. Also not used: the kit's price, options, stock, cart and sample images.
+
+### Course and download editor: Details step from products/create (6 Dec 2026)
+
+Converted code from `bumbmatei-sys/admin-dashboard` at `1631106`, `app/dashboard/(auth)/pages/products/create/add-product-form.tsx` (the founder approved Products list, create and detail on 25 Nov 2026), recorded in `adminDashboardProvenance`. The step moves out of `catalog-editor.tsx` into `src/components/catalog/catalog-details-step.tsx`: 36 of 83 lines identical (43%) by `scripts/ui-identical.sh`.
+
+**Kept.** The six-column grid. The wide column holds the details card (title, then the address, then the optional summary in place of the kit's description) and the images card, which holds the existing cover field (`form-layout11`). The narrow column holds the Status card.
+
+**Changed.** The two columns start at a 768px step width, using a container query rather than the kit's `lg` screen breakpoint, so they stack while the editor preview sits beside the step. The inner card is titled "Course details" or "Download details" because the wizard frame already says "Details". The Status card shows the state badge and who can open the item, with Change to the Access step; it replaces the kit's status select because Harvest changes state through Publish, Back to draft and Archive. The editor keeps its own state and Save bar (no react-hook-form, no toast).
+
+**Not used.** Categories (Harvest has none; no server change), SKU, barcode, variants, pricing (set on the Sales page step), media from URL and the multi-image drop zone.
+
 ### My learning (Library, Learning; academy approved 25 Nov 2026)
 
 The signed-in person's own courses at `/account/learning` (Library tab, Learning page; the rail's Library now opens it), following the Harvest Mobile prototype "Your learning" (`src/harvest/store.js`, `learningCards()` and `library()`). Converted code from `bumbmatei-sys/admin-dashboard` at `1631106` (`app/dashboard/(auth)/academy/components/`, part of the Courses and products approval of 25 Nov), recorded in `adminDashboardProvenance`. Identical lines by `scripts/ui-identical.sh`:
