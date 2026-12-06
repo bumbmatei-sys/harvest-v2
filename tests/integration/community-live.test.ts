@@ -1,5 +1,6 @@
 import { afterAll,beforeAll,expect,it,vi } from "vitest";
 import { sql } from "drizzle-orm";
+import { liveDonationLink } from "../../src/server/community-live-donation";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
@@ -9,11 +10,11 @@ import { autoCloseLiveEvents,listLiveEvents,saveLiveEvent } from "../../src/serv
 import { liveAutoCloseDue,liveInWindow,liveStates,liveTransitionAllowed } from "../../src/lib/community-live";
 vi.mock("server-only",()=>({}));
 let f:Awaited<ReturnType<typeof testDatabase>>,a:string,b:string,club:string,other:string;
-const raw=(state='scheduled',version=0)=>({title:'Live test',videoUrl:'https://youtu.be/dQw4w9WgXcQ',scheduledStart:new Date().toISOString(),state,version});
+const raw=(state='scheduled',version=0)=>({title:'Live test',videoUrl:'https://youtu.be/Synthetic01',scheduledStart:new Date().toISOString(),state,version});
 beforeAll(async()=>{
  f=await testDatabase({migrationOwner:true});
  vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('unexpected_network'));
- await f.db.insert(users).values(['l-owner','l-admin','l-mod','l-member','l-other','l-outsider','l-viewer','l-banned','l-bowner'].map(id=>({id,name:id,email:`${id}@example.test`,emailVerified:true})));
+ await f.db.insert(users).values(['l-owner','l-admin','l-mod','l-member','l-other','l-outsider','l-viewer','l-banned','l-bowner'].map(id=>({id,name:id,email:`${id}@example.invalid`,emailVerified:true})));
  a=(await createWorkspace(f.db,'l-owner','Live ministry','church')).tenantId;b=(await createWorkspace(f.db,'l-bowner','Other ministry','church')).tenantId;
  club=(await createCommunity(f.db,'l-owner',a,{name:'Live club',slug:'live-club'})).id;
  other=(await createCommunity(f.db,'l-owner',a,{name:'Other club',slug:'live-other'})).id;
@@ -87,4 +88,32 @@ it('SQL/TS state, window and auto-close parity; security properties',async()=>{
  expect((await f.admin.query("select relforcerowsecurity from pg_class where relname='community_live_events'")).rows[0].relforcerowsecurity).toBe(true);
  const funcs=(await f.admin.query("select proname,proconfig,has_function_privilege('public',oid,'execute') as public_exec from pg_proc where proname in ('community_live_save','community_live_auto_close','community_live_list')")).rows;
  for(const fn of funcs){expect(fn.public_exec).toBe(false);expect(fn.proconfig).toContain('search_path=pg_catalog, pg_temp');}
+});
+
+it("shares a configured donation URL only during a viewable live stream", async () => {
+  const slug = "live-club", manager = "l-admin", member = "l-member";
+  const config = raw();
+  const event = await saveLiveEvent(f.db, manager, slug, null, config);
+  const url = "https://giving.example.invalid/offer?appeal=local#give";
+  const setLink = (user: string, address: string, value: string | null) =>
+    liveDonationLink(f.db, user, address, event.id, { body: { url: value } });
+  for (const unsafe of ["http://giving.example.invalid", "https://user@giving.example.invalid", "https:giving.example.invalid",
+    "https://giving.example.invalid/a b", "https://giving.example.invalid\\test"]) {
+    await expect(setLink(manager, slug, unsafe)).rejects.toMatchObject({ name: "ZodError" });
+  }
+  for (const user of [member, "l-mod", "l-outsider"]) {
+    await expect(setLink(user, slug, url)).rejects.toMatchObject({ status: 404 });
+    await expect(liveDonationLink(f.db, user, slug, event.id)).rejects.toMatchObject({ status: 404 });
+  }
+  await expect(setLink("l-owner", "live-other", url)).rejects.toMatchObject({ status: 404 });
+  await expect(setLink("l-bowner", "live-third", url)).rejects.toMatchObject({ status: 404 });
+  expect(await setLink(manager, slug, url)).toEqual({ url });
+  expect((await listLiveEvents(f.db, member, slug, event.id))[0]).not.toHaveProperty("donation_link");
+  const live = await saveLiveEvent(f.db, manager, slug, event.id, { ...config, state: "live", version: event.version });
+  expect((await listLiveEvents(f.db, member, slug, event.id))[0].donation_link).toBe(url);
+  await expect(listLiveEvents(f.db, "l-outsider", slug, event.id)).rejects.toMatchObject({ status: 404 });
+  await expect(withUser(f.db, member, (tx) => tx.execute(sql`select url from public.community_live_donation_links`))).rejects.toThrow();
+  await saveLiveEvent(f.db, manager, slug, event.id, { ...config, state: "ended", version: live.version });
+  expect((await listLiveEvents(f.db, member, slug, event.id))[0]).not.toHaveProperty("donation_link");
+  expect(await setLink(manager, slug, null)).toEqual({ url: null });
 });

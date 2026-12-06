@@ -2575,6 +2575,17 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
 
+export const communityLiveDonationLinks = pgTable("community_live_donation_links", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
+  url: text("url").notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId] }),
+  foreignKey({ name: "community_live_donation_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  check("community_live_donation_https", sql`length(${t.url}) between 9 and 2048
+    and ${t.url} ~ '^https://[^/?#@[:space:]]+([/?#]|$)' and ${t.url} !~ '[[:space:]]' and strpos(${t.url},chr(92)) = 0`),
+]);
+
 export const communityLiveComments = pgTable("community_live_comments", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
