@@ -63,12 +63,12 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
   useEffect(() => { latest.current = value; }, [value]);
   const base = `/api/workspaces/${tenantId}/files`, byId = new Map(files.map((file) => [file.id, file]));
   const chosen = value.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
-  const available = files.filter((file) => file.visibility === "private" && !value.includes(file.id));
+  const available = files.filter((file) => file.visibility === "private" && (FILE_MIME_TYPES as readonly string[]).includes(file.mime) && !value.includes(file.id));
   const size = (file: CatalogFile) => { const { value: amount, unit } = fileSize(file.size); return format.number(amount, { style: "unit", unit, unitDisplay: "short" }); };
   const heading = chosenLabel ?? t("chosen");
 
   async function refresh() {
-    const result = await request<CatalogFile[]>(base, { method: "GET" });
+    const result = await request<CatalogFile[]>(`${base}?for=catalog`, { method: "GET" });
     if (result.ok) onFiles(result.data);
     return result.ok ? result.data : null;
   }
