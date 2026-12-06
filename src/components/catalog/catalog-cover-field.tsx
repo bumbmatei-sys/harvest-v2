@@ -59,7 +59,7 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
     setCoverError(null);
     const outcome = await uploadCatalogFile(request, tenantId, file, { accept: ACCEPTED_TYPES, onStage: setStage, onProgress: setProgress });
     if (fileRef.current) fileRef.current.value = "";
-    const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files`, { method: "GET" });
+    const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);
     if (!outcome.ok) { setCoverError("problem" in outcome ? t(`problems.${outcome.problem}`, { size: MAX_FILE_MB }) : outcome.error); return; }
     await save(outcome.id);
