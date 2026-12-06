@@ -3127,8 +3127,13 @@ export const catalogLessons = pgTable("catalog_lessons", {
   // 0130: the lesson's section, and an optional video stored as an allow-listed provider and its video id only (never a URL or HTML).
   sectionId: uuid("section_id").notNull(),
   videoProvider: text("video_provider", { enum: ["youtube", "vk"] }), videoId: text("video_id"),
+  // 0212: optional Scripture (a reference and passage, plain text) and outline (ordered short points) shown on the learner's Overview and Outline tabs.
+  scripture: text("scripture"), outline: text("outline").array(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.id] }), unique().on(t.tenantId, t.itemId, t.position),
+  check("catalog_lesson_scripture", sql`${t.scripture} is null or length(trim(${t.scripture})) between 1 and 2000`),
+  check("catalog_lesson_outline", sql`${t.outline} is null or (array_ndims(${t.outline}) = 1 and cardinality(${t.outline}) between 1 and 30
+    and array_position(${t.outline}, null) is null and octet_length(array_to_string(${t.outline}, '')) <= 24000)`),
   foreignKey({ columns: [t.tenantId, t.itemId, t.kind], foreignColumns: [catalogItems.tenantId, catalogItems.id, catalogItems.kind] }),
   foreignKey({ columns: [t.tenantId, t.itemId, t.sectionId], foreignColumns: [catalogSections.tenantId, catalogSections.itemId, catalogSections.id] }),
   check("catalog_lesson_video", sql`(${t.videoProvider} is null and ${t.videoId} is null)
