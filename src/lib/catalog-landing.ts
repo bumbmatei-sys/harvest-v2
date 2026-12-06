@@ -63,7 +63,7 @@ export type PublicLanding = {
   faq: { question: string; answer: string }[]; cta: { quote: string; label: string };
   price: LandingPrice | null;
   stats: { people: number | null; modules: number; lessons: number; files: number };
-  reviews: LandingReview[]; rating: { average: number | null; count: number };
+  reviews: LandingReview[]; rating: { average: number | null; count: number; breakdown: Record<1 | 2 | 3 | 4 | 5, number> };
   viewer: { signedIn: boolean; canReview: boolean; review: { rating: number; body: string; hidden: boolean } | null };
 };
 
