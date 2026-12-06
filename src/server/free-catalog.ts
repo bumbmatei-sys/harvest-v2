@@ -31,9 +31,9 @@ const plain = (value: string) => !/[\u0000-\u001f\u007f]/.test(value);
 const attachmentIds = z.array(uuid).max(20).refine(ids => new Set(ids).size === ids.length);
 // 0212: Scripture is plain text (line breaks kept, other control characters refused); the outline is up to 30 short points, blank ones dropped. Empty is null.
 const scripture = z.string().max(2000).refine((value) => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))
-  .nullable().optional().transform((value) => value?.trim() || null);
+  .nullable().optional().transform((value) => value === undefined ? undefined : value?.trim() || null);
 const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().optional()
-  .transform((items) => { const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
+  .transform((items) => { if (items === undefined) return undefined; const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
   .refine((items) => !items || items.length <= 30, "Too many outline points");
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
   scripture, outline }).strict()
@@ -226,6 +226,15 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
     if (sections.length) await tx.insert(catalogSections).values(sections.map((row, position) =>
       ({ ...owner, id: row.key, levelId: row.level, title: row.title, position })))
       .onConflictDoUpdate(upsert(catalogSections, { title: sql`excluded.title`, position: sql`excluded.position`, levelId: sql`excluded.level_id` }));
+    // Scripture and outline left out of a lesson keep their stored values (like attachmentFileIds); null clears them.
+    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined)).map((row) => row.id as string);
+    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline })
+      .from(catalogLessons).where(and(scope, inArray(catalogLessons.id, omitted)))).map((row) => [row.id, row] as const) : []);
+    for (const row of lessons) {
+      const kept = row.id ? stored.get(row.id) : undefined;
+      if (row.scripture === undefined) row.scripture = kept?.scripture ?? null;
+      if (row.outline === undefined) row.outline = kept?.outline ?? null;
+    }
     const lessonRows = lessons.map(({ section: sectionId, video, id, attachmentFileIds, ...row }, position) =>
       ({ record: { ...row, ...owner, id: id ?? randomUUID(), position, sectionId, videoProvider: video?.provider ?? null, videoId: video?.id ?? null }, attachmentFileIds }));
     if (lessonRows.length) await tx.insert(catalogLessons).values(lessonRows.map(({ record }) => record))
