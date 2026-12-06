@@ -37,7 +37,7 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
   }
 
   return (
-    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 shadow-none">
+    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0">
       <ul className="divide-y">
         {items.map((item) => {
           const Icon = icons[item.kind] ?? ListChecks;

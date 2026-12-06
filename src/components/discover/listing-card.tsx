@@ -63,7 +63,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
   const admission = item.type === "community" ? item.admission?.find((a): a is typeof admissionKeys[number] => (admissionKeys as readonly string[]).includes(a)) : undefined;
 
   return (
-    <Card data-slot="listing-card" data-type={item.type} className={cn("relative h-full gap-4 overflow-hidden py-4 pt-0 shadow-none", className)}>
+    <Card data-slot="listing-card" data-type={item.type} className={cn("relative h-full gap-4 overflow-hidden py-4 pt-0", className)}>
       <figure className="bg-muted relative aspect-video overflow-hidden">
         {item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer

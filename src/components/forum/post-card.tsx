@@ -43,7 +43,7 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
   const author = forumAuthorName(t, post.authorId, post.authorName), Title = detail ? "h2" : "h3", details = post.postDetails;
   return (
     <article aria-label={post.title} className="relative w-full min-w-0">
-      <Card className="relative w-full overflow-hidden shadow-none">
+      <Card className="relative w-full overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar>

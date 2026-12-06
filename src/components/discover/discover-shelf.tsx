@@ -68,7 +68,7 @@ export function DiscoverShelf({ title, subtitle, seeAll, items, onQuickLook, onR
           <CarouselContent className="-ml-4">
             {items.map((item) => (
               <CarouselItem key={`${item.type}:${item.id}`} className="basis-70 pl-4 sm:basis-80">
-                <ListingCard className="shadow-soft!" item={item} onQuickLook={() => onQuickLook(item)} onReport={() => onReport(item)} />
+                <ListingCard item={item} onQuickLook={() => onQuickLook(item)} onReport={() => onReport(item)} />
               </CarouselItem>
             ))}
           </CarouselContent>

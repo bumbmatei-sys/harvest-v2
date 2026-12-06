@@ -74,7 +74,7 @@ export function CommunityRows({ items, control }: { items: readonly DiscoverRowI
  */
 export function ProductRows({ items, control }: { items: readonly DiscoverRowItem[]; control?: SaveControl }) {
   const t = useTranslations("DiscoverScreens");
-  return <Card className="gap-0 rounded-2xl py-0 shadow-soft!" data-discover-growth="">
+  return <Card className="gap-0 rounded-2xl py-0" data-discover-growth="">
     <CardContent className="px-0">
       <ItemGroup className="gap-0">
         {items.map((item) => <div key={saveKey(item)} role="listitem" className="border-b last:border-b-0">

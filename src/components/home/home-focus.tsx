@@ -14,7 +14,7 @@ const icons = { task: ListChecks, campaignTask: Flag, event: CalendarDays } as c
  */
 export function HomeFocus({ rows }: { rows: readonly FocusRow[] }) {
   return (
-    <Card data-home-focus className="gap-0 rounded-2xl py-0 shadow-none">
+    <Card data-home-focus className="gap-0 rounded-2xl py-0">
       <CardContent className="px-0">
         <ol className="flex flex-col divide-y">
           {rows.map((row) => {
@@ -46,7 +46,7 @@ export function HomeFocus({ rows }: { rows: readonly FocusRow[] }) {
  */
 export function HomeEmptyCard({ id, text }: { id: string; text: string }) {
   return (
-    <Card data-home-empty={id} className="gap-0 rounded-2xl py-0 shadow-none">
+    <Card data-home-empty={id} className="gap-0 rounded-2xl py-0">
       <CardContent className="flex min-h-[54px] items-center px-3.5 py-2.5">
         <p className="text-muted-foreground text-sm">{text}</p>
       </CardContent>
