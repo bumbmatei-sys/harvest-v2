@@ -122,6 +122,12 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await expect(member.getByRole("heading", { name: "Foundations of Prayer", level: 1 })).toBeVisible();
   await expect(member.locator('[data-sidebar="sidebar"]').getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(member.locator("[data-catalog-ministry]")).toBeVisible();
+  // Compact hero (founder edit): the title block leads, beside a cover capped in width.
+  await expect(member.locator('[data-landing-hero="compact"]')).toBeVisible();
+  const titleBox = (await member.getByRole("heading", { name: "Foundations of Prayer", level: 1 }).boundingBox())!;
+  const coverBox = (await member.locator('[data-landing-hero="compact"] > div > :last-child').boundingBox())!;
+  expect(coverBox.width).toBeLessThanOrEqual(24 * 16 + 1);
+  expect(titleBox.x).toBeLessThan(coverBox.x);
   await audit(member, "member-course-page");
   await member.goto(`${root}/discover/products/${productSlug}`);
   await expect(member.getByRole("heading", { name: "Prayer Guide", level: 1 })).toBeVisible();
@@ -140,9 +146,13 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await expect(member.locator('[data-slot="my-purchases"]')).toHaveCount(0);
   await member.goto(`${root}/products?view=purchased`);
   await expect(member.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Purchased" })).toHaveAttribute("aria-current", "page");
-  await expect(member.locator('[data-slot="my-courses"]')).toContainText("Foundations of Prayer");
+  // Products: cards, two to a row (founder edit).
   const purchases = member.locator('[data-slot="my-purchases"]');
-  await expect(purchases.getByRole("table")).toContainText("Prayer Guide");
+  await expect(purchases.locator('[data-slot="listing-card"]')).toHaveCount(2);
+  await expect(purchases).toContainText("Foundations of Prayer");
+  await expect(purchases).toContainText("Prayer Guide");
+  const [first, second] = await purchases.locator('[data-slot="listing-card"]').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+  expect(Math.abs(first - second)).toBeLessThan(2);
   await expect(purchases.getByRole("link", { name: "Open Prayer Guide" })).toHaveAttribute("href", `${root}/discover/products/${productSlug}`);
   await hydrated(member);
   await audit(member, "member-products-purchased");
@@ -166,6 +176,10 @@ test("ministry Discover for every member, Your listings for owners, items under 
   // Owner: Browse | Your listings; Your listings is the existing listings page.
   await owner.goto(`${root}/discover`);
   const views = owner.getByRole("navigation", { name: "Discover views" });
+  // The pill sits on the title's row (founder edit).
+  const heading = (await owner.getByRole("heading", { name: "Discover", level: 1 }).boundingBox())!, pill = (await views.boundingBox())!;
+  expect(Math.abs((heading.y + heading.height / 2) - (pill.y + pill.height / 2))).toBeLessThan(12);
+  expect(pill.x).toBeGreaterThan(heading.x + heading.width);
   await expect(views.getByRole("link", { name: "Browse" })).toHaveAttribute("aria-current", "page");
   await hydrated(owner);
   await audit(owner, "owner-discover");

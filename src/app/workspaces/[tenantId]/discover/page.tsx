@@ -34,8 +34,11 @@ export default async function MinistryDiscoverPage({ params, searchParams }: { p
   const filters = parseFilters(await searchParams), base = `/workspaces/${tenantId}/discover`;
   const { initial, failed, savedKeys, shelves } = await loadDiscoverBrowse(filters, session.user.id, limited);
   return <div className="min-w-0 space-y-6">
-    <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-    <MinistryDiscoverViews tenantId={tenantId} active="browse" listings={can(workspace.role, "catalog:manage")} />
+    {/* The title and the views share one row (founder, 6 Dec 2026). */}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+      <MinistryDiscoverViews tenantId={tenantId} active="browse" listings={can(workspace.role, "catalog:manage")} />
+    </div>
     <DiscoverBrowser filters={filters} initial={initial} signedIn failed={failed} shelves={shelves} savedKeys={savedKeys} base={base} itemBase={base} />
   </div>;
 }

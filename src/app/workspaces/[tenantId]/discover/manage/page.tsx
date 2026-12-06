@@ -27,8 +27,8 @@ export default async function DiscoverManagePage({ params }: { params: Promise<{
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><Compass className="mb-4 size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-page-title font-semibold tracking-tight">{t("owner.title")}</h1></div>
       <div className="lg:hidden"><BrowseDiscoverLink /></div>
+      <MinistryDiscoverViews tenantId={tenantId} active="listings" listings />
     </div>
-    <MinistryDiscoverViews tenantId={tenantId} active="listings" listings />
     <MyListings tenantId={tenantId} initial={listings.items} canEdit />
   </div>;
 }

@@ -80,7 +80,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     : { tab: "discover", page: kind === "course" ? "course" : "product", signedIn: true, name: session.user.name, returnTo: here }) : null;
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const page = <div className="space-y-16" data-slot="catalog-landing">
-    <LandingHero landing={landing} kind={kind} cta={cta} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
+    <LandingHero landing={landing} kind={kind} cta={cta} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
       {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
         <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
@@ -104,7 +104,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     </div>
     <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
   </div>;
-  if (base) return <div className="min-w-0 space-y-10" data-catalog-ministry=""><LandingNav host={landing.host} signInHref={null} />{page}</div>;
+  // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
+  if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     phoneHeader={phone ? <FreePhoneHeader {...phone} /> : undefined}
     headerClassName={phone ? "max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3" : undefined}

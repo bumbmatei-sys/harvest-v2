@@ -12487,14 +12487,10 @@
       "course": "Course",
       "lessons": "Lessons",
       "progress": "Progress",
-      "action": "Open",
-      "product": "Product",
-      "added": "Added"
+      "action": "Open"
     },
-    "productsTitle": "Your products",
-    "products": "{count, plural, one {# product} other {# products}}",
-    "addedOn": "Added {date}",
-    "open": "Open"
+    "open": "Open",
+    "purchasedLabel": "Purchased"
   },
   "CommunityTakedown": {
     "report": {

@@ -13,7 +13,7 @@ import { Compass, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { CoursesListTable } from "@/components/catalog/learning/courses-list";
-import { PurchasesListTable } from "@/components/catalog/learning/purchases-list";
+import { PurchasesGrid } from "@/components/catalog/learning/purchases-grid";
 import { ViewPills } from "@/components/phone-nav/view-pills";
 import { discoverGateOpen } from "@/server/discover/gate";
 import { CatalogList } from "@/components/catalog/catalog-list";
@@ -61,9 +61,9 @@ async function PurchasedView({ tenantId, user, kind, title, views }: { tenantId:
     {views}
     {courses.length + products.length === 0
       ? <EmptyState icon={Compass} title={t("purchasedEmpty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />
-      : <>
-        {courses.length > 0 && <CoursesListTable courses={courses} />}
-        {products.length > 0 && <PurchasesListTable items={products} hrefOf={open} />}
-      </>}
+      : kind === "course"
+        ? <CoursesListTable courses={courses} />
+        // Products: everything the person has as cards, two to a row (founder, 6 Dec 2026).
+        : <PurchasesGrid courses={courses} products={products} productHref={open} />}
   </div>;
 }
