@@ -14,6 +14,21 @@ ALTER TABLE "community_live_notes" ADD CONSTRAINT "community_live_notes_doc_id_d
 ALTER TABLE "community_live_notes" ADD CONSTRAINT "community_live_notes_event_fk" FOREIGN KEY ("tenant_id","community_id","event_id") REFERENCES "public"."community_live_events"("tenant_id","community_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "community_live_notes_doc" ON "community_live_notes" USING btree ("doc_id");
 --> statement-breakpoint
+-- Clear this policy scope at the existing owner-definer entry points.
+DO $$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.retention_jobs') || ',';
+  addition constant text := quote_literal('app.live_notes_doc') || ',';
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_get_functiondef(signature::regprocedure);
+    IF length(definition) - length(replace(definition,anchor,'')) <> length(anchor) THEN
+      RAISE EXCEPTION 'expected one owner scope anchor in %',signature;
+    END IF;
+    EXECUTE replace(definition,anchor,anchor || addition);
+  END LOOP;
+END $$;
+--> statement-breakpoint
 ALTER TABLE public.community_live_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_live_notes FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.community_live_notes FROM PUBLIC, harvest_app;
