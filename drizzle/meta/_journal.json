@@ -1408,6 +1408,13 @@
       "when": 1796504413364,
       "tag": "0206_discover_currency_sort",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796504555209,
+      "tag": "0207_notification_area_preferences",
+      "breakpoints": true
     }
   ]
 }
