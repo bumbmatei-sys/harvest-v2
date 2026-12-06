@@ -12,6 +12,21 @@ ALTER TABLE "notification_area_preferences" ADD CONSTRAINT "notification_area_pr
 ALTER TABLE "notification_area_preferences" ADD CONSTRAINT "notification_area_preferences_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "notification_area_prefs_account" ON "notification_area_preferences" USING btree ("user_id");
 --> statement-breakpoint
+-- Clear this policy scope at the existing owner-definer entry points.
+DO $$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.retention_jobs') || ',';
+  addition constant text := quote_literal('app.notification_area_lookup') || ',';
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_get_functiondef(signature::regprocedure);
+    IF length(definition) - length(replace(definition,anchor,'')) <> length(anchor) THEN
+      RAISE EXCEPTION 'expected one owner scope anchor in %',signature;
+    END IF;
+    EXECUTE replace(definition,anchor,anchor || addition);
+  END LOOP;
+END $$;
+--> statement-breakpoint
 ALTER TABLE public.notification_area_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_area_preferences FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.notification_area_preferences FROM PUBLIC, harvest_app;
@@ -26,7 +41,9 @@ CREATE POLICY notification_area_own ON public.notification_area_preferences TO h
     AND EXISTS (SELECT FROM public.workspace_members m
       WHERE m.tenant_id=notification_area_preferences.tenant_id AND m.user_id=notification_area_preferences.user_id));
 DO $$ BEGIN
-  EXECUTE format('CREATE POLICY notification_area_producer_lookup ON public.notification_area_preferences FOR SELECT TO %I USING (true)',current_user);
+  EXECUTE format($p$CREATE POLICY notification_area_producer_lookup ON public.notification_area_preferences FOR SELECT TO %I
+    USING (current_setting('app.notification_area_lookup',true)=jsonb_build_array(tenant_id,user_id,area)::text
+      OR (user_id=nullif(current_setting('app.user_id',true),'') AND public.account_erase_active()))$p$,current_user);
   EXECUTE format($p$CREATE POLICY notification_area_erase ON public.notification_area_preferences FOR DELETE TO %I
     USING (user_id=nullif(current_setting('app.user_id',true),'') AND public.account_erase_active())$p$,current_user);
 END $$;
@@ -46,6 +63,20 @@ CREATE UNIQUE INDEX community_notifications_queue_group_idx
   ON public.community_notifications(recipient_id,community_id,in_app)
   WHERE kind='host_queue' AND read_at IS NULL;
 --> statement-breakpoint
+-- Invoker helper for owner definers. Never expose an arbitrary recipient lookup to the app role.
+CREATE FUNCTION public.notification_area_lookup(p_tenant uuid,p_user text,p_area text)
+RETURNS public.notification_area_preferences LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS $$
+DECLARE previous text := current_setting('app.notification_area_lookup',true);
+  preference public.notification_area_preferences%ROWTYPE;
+BEGIN
+  PERFORM set_config('app.notification_area_lookup',jsonb_build_array(p_tenant,p_user,p_area)::text,true);
+  SELECT * INTO preference FROM public.notification_area_preferences p
+    WHERE p.tenant_id=p_tenant AND p.user_id=p_user AND p.area=p_area;
+  PERFORM set_config('app.notification_area_lookup',coalesce(previous,''),true);
+  RETURN preference;
+END $$;
+REVOKE ALL ON FUNCTION public.notification_area_lookup(uuid,text,text) FROM PUBLIC, harvest_app;
+--> statement-breakpoint
 -- Used only by the notice-table insert triggers. Reporting a blocked insert as a skipped
 -- row lets the originating action, including any surrounding audit or state change, finish.
 CREATE FUNCTION public.notification_area_gate() RETURNS trigger
@@ -59,8 +90,7 @@ BEGIN
       WHEN NEW.kind IN ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested') THEN 'volunteers'
     END;
   END IF;
-  allowed := category IS NULL OR NOT EXISTS (SELECT FROM public.notification_area_preferences p
-    WHERE p.tenant_id=NEW.tenant_id AND p.user_id=payload->>TG_ARGV[0] AND p.area=category AND NOT p.enabled);
+  allowed := category IS NULL OR coalesce((public.notification_area_lookup(NEW.tenant_id,payload->>TG_ARGV[0],category)).enabled,true);
   IF category='communities' THEN
     NEW.in_app := allowed;
   ELSIF NOT allowed THEN
@@ -81,10 +111,9 @@ CREATE TRIGGER notification_area_gate BEFORE INSERT ON public.crm_notifications
 -- Announcements are projected from posts instead of inserted. The viewer can ask only
 -- for their own announcement cutoff. A re-enable starts a fresh window.
 CREATE FUNCTION public.notification_announcement_since(p_tenant uuid,p_since timestamptz)
-RETURNS timestamptz LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-  SELECT coalesce((SELECT CASE WHEN p.enabled THEN greatest(p_since,p.updated_at) ELSE 'infinity'::timestamptz END
-    FROM public.notification_area_preferences p
-    WHERE p.tenant_id=p_tenant AND p.user_id=nullif(current_setting('app.user_id',true),'') AND p.area='communities'),p_since)
+RETURNS timestamptz LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+  SELECT CASE WHEN p.enabled IS FALSE THEN 'infinity'::timestamptz ELSE greatest(p_since,p.updated_at) END
+    FROM public.notification_area_lookup(p_tenant,nullif(current_setting('app.user_id',true),''),'communities') p
 $$;
 REVOKE ALL ON FUNCTION public.notification_announcement_since(uuid,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.notification_announcement_since(uuid,timestamptz) TO harvest_app;
