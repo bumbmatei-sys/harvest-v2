@@ -59,6 +59,14 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(page.getByRole("heading", { name: "Bible basics", level: 1 })).toBeVisible();
   const itemId = page.url().split("/").pop()!;
   await hydrated(page);
+  // Details (kit add-product layout): the details and images cards, and the status card whose Change opens the Access step.
+  const details = page.locator("[data-slot=catalog-details]");
+  await expect(details.getByRole("heading", { name: "Course details", level: 3 })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Images", level: 3 })).toBeVisible();
+  await expect(details.getByLabel("Summary (optional)")).toBeVisible();
+  await expect(details.locator("[data-details-access]")).toHaveText(/^(Public|Link only|Community members): /);
+  await details.getByRole("button", { name: "Change" }).click();
+  await expect(page.locator("[data-access-summary]")).toBeVisible();
 
   // Lessons: add, write, reorder, publish one; Save keeps the order across a reload.
   await openStep(page, "Lessons");

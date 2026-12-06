@@ -11,17 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { FormSection } from "@/components/form-section";
-import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
-import { Textarea } from "@/components/ui/textarea";
 import { WizardLayout } from "@/components/wizard-layout";
 import { AccessDialog, type AccessChoice } from "@/components/catalog/access-dialog";
 import { AccessStats, type AccessStat } from "@/components/catalog/access-stats";
 import { CatalogCoverField } from "@/components/catalog/catalog-cover-field";
+import { CatalogDetailsStep } from "@/components/catalog/catalog-details-step";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
@@ -172,19 +168,13 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={steps} current={step} onStepChange={(id) => setStep(id as EditorStepId)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
-      {step === "details" && <FormSection title={t("detailsTitle")}>
-        <Field><FieldLabel htmlFor="catalog-title">{t("fields.title")}</FieldLabel>
-          <Input id="catalog-title" className="min-h-11" value={form.title} maxLength={120} required disabled={!editable} aria-invalid={attempted && found.includes("title") ? true : undefined}
-            onChange={(event) => { const value = event.target.value; set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} /></Field>
-        <Field><FieldLabel htmlFor="catalog-address">{t("fields.address")}</FieldLabel>
-          <InputGroup className="min-h-11"><InputGroupAddon><InputGroupText>{publicPath(kind, "")}</InputGroupText></InputGroupAddon>
-            <InputGroupInput id="catalog-address" dir="ltr" value={form.slug} maxLength={60} required readOnly={!editable || state === "published"} aria-invalid={attempted && found.includes("address") ? true : undefined}
-              onChange={(event) => { setFollows(false); set("slug", event.target.value.toLowerCase()); }} /></InputGroup></Field>
-        <Field><FieldLabel htmlFor="catalog-summary">{t("fields.summary")}</FieldLabel>
-          <Textarea id="catalog-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable} onChange={(event) => set("summary", event.target.value)} /></Field>
-        {writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
+      {step === "details" && <CatalogDetailsStep kind={kind} title={form.title} slug={form.slug} summary={form.summary} editable={editable} addressLocked={state === "published"}
+        invalid={{ title: attempted && found.includes("title"), address: attempted && found.includes("address") }}
+        onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }}
+        onAddress={(value) => { setFollows(false); set("slug", value); }} onSummary={(value) => set("summary", value)}
+        cover={writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
           disabled={!editable} onSaved={({ coverFileId, version }) => { setNotice(""); setError(""); setItem((current) => current && { ...current, coverFileId, version }); }} />}
-      </FormSection>}
+        status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
