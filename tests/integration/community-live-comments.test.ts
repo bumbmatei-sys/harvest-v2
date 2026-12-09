@@ -6,9 +6,10 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import * as schema from "../../src/db/schema";
 import { createCommunity, getCommunity, publishCommunity, updateCommunity } from "../../src/server/communities";
 import { enterCommunity, getPublicCommunity } from "../../src/server/community-joining";
-import { saveLiveEvent } from "../../src/server/community-live";
+import { listLiveEvents, recordLiveHeartbeat, saveLiveEvent } from "../../src/server/community-live";
 import { communityLiveCommentsRoute, listLiveComments, moderateLiveComment, postLiveComment, reportLiveComment } from "../../src/server/community-live-comments";
 import { actInLiveControlRoom, communityLiveControlRoute, getLiveControlRoom } from "../../src/server/community-live-control";
+import { listNotifications } from "../../src/server/community-notifications";
 import { moderateMember } from "../../src/server/community-moderation";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -287,7 +288,6 @@ it("runs the scheduled-to-replay control-room lifecycle with scoped held and rep
     expect((await room(admin)).selectedEvent?.state).toBe("replay");
     expect((await f.admin.query("select metadata->>'to' as state from audit_logs where target_id=$1 and action='community.live.save' order by (metadata->>'version')::integer", [event.id])).rows)
       .toEqual(["scheduled", "live", "ended", "replay"].map((state) => ({ state })));
-    expect((await f.admin.query("select count(*)::int as n from community_notifications where kind like 'live_%'")).rows).toEqual([{ n: 0 }]);
     expect(provider).not.toHaveBeenCalled();
   } finally { provider.mockRestore(); }
 });
@@ -407,4 +407,110 @@ it("keeps equal ranks, restores and other hosts' pins to higher ranks, and spare
   } finally {
     await f.admin.query("delete from rate_limits where key=$1", [key]);
   }
+});
+
+it("notifies each eligible member once and excludes live notices from community email", async () => {
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "enabled");
+  const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network in Live notice test"));
+  const address = "synthetic-live-notices";
+  const community = await createPublished(owner, tenant, address);
+  for (const user of [author, reader, mod]) await join(user, address);
+  await f.admin.query("update community_memberships set status='banned' where community_id=$1 and user_id=$2", [community, mod]);
+  await f.admin.query("insert into notification_area_preferences(tenant_id,user_id,area,enabled) values($1,$2,'communities',false)", [tenant, reader]);
+  const input = { title: "Synthetic live notice", videoUrl: "https://youtu.be/Synthetic01", scheduledStart: new Date().toISOString() };
+  const event = await saveLiveEvent(db, owner, address, null, { ...input, state: "scheduled", version: 0 });
+  const act = (action: string, version: number) =>
+    actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action, version });
+  const notices = async () => (await f.admin.query(
+    "select recipient_id, detail from community_notifications where community_id=$1 and target_id=$2 and kind='live' order by recipient_id",
+    [community, event.id],
+  )).rows;
+  try {
+    expect(await notices()).toEqual([]);
+    await act("start", event.version);
+    expect(await notices()).toEqual([author, owner].sort().map((user) => ({
+      recipient_id: user, detail: { eventId: event.id, title: input.title },
+    })));
+    expect((await listNotifications(db, author, address)).items).toContainEqual(
+      expect.objectContaining({ kind: "live", targetType: "live", detail: { eventId: event.id, title: input.title } }),
+    );
+    expect((await listNotifications(db, reader, address)).items).toEqual([]);
+
+    await f.admin.query("update notification_area_preferences set enabled=true where tenant_id=$1 and user_id=$2", [tenant, reader]);
+    await act("end", 2);
+    await act("start", 3);
+    expect((await notices()).map((n) => n.recipient_id)).toEqual([author, owner].sort());
+
+    await f.admin.query(`update community_memberships set email_frequency='daily',email_digest_cursor=now()-interval '2 days'
+      where community_id=$1 and user_id=$2`, [community, author]);
+    await f.admin.query("update community_notifications set updated_at=now()-interval '2 minutes' where community_id=$1 and kind='live'", [community]);
+    await f.workerPool.query("select public.community_email_enqueue(100)");
+    expect((await f.admin.query("select id from community_email_deliveries where community_id=$1", [community])).rows).toEqual([]);
+    // A pre-existing digest window must exclude the notice again at claim time.
+    await f.admin.query(`insert into community_email_deliveries
+      (tenant_id,community_id,recipient_id,kind,window_start,window_end,idempotency_key)
+      values($1,$2,$3,'digest',now()-interval '2 days',now(),'synthetic-live-digest')`, [tenant, community, author]);
+    const { rows: [{ result }] } = await f.workerPool.query("select public.community_email_claim(100) as result");
+    expect(result.jobs).toEqual([]);
+    expect(provider).not.toHaveBeenCalled();
+  } finally { provider.mockRestore(); }
+});
+
+it("counts distinct current member heartbeats for owners and admins and purges stale rows", async () => {
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "enabled");
+  const address = "synthetic-live-viewers", community = await createPublished(owner, tenant, address);
+  for (const user of [author, reader, mod]) await join(user, address);
+  await f.admin.query("update community_memberships set status='banned' where community_id=$1 and user_id=$2", [community, mod]);
+  await f.admin.query("update community_memberships set role='moderator' where community_id=$1 and user_id=$2", [community, reader]);
+  const event = await live("open", address);
+  const foreignEvent = await live("open", foreignSlug, outside);
+  const heartbeat = (user: string, target = address, id = event.id) => recordLiveHeartbeat(db, user, target, id);
+  const selected = async (user = owner) => (await getLiveControlRoom(db, user, address, event.id)).selectedEvent;
+  expect(await selected()).toMatchObject({ viewerCount: 0 });
+  for (const user of [mod, admin, outside]) await expect(heartbeat(user)).rejects.toMatchObject({ status: 404 });
+  await expect(heartbeat(author, address, foreignEvent.id)).rejects.toMatchObject({ status: 404 });
+  await expect(getLiveControlRoom(db, owner, foreignSlug, foreignEvent.id)).rejects.toMatchObject({ status: 404 });
+
+  const burst = await Promise.all([heartbeat(author), heartbeat(author), heartbeat(author)]);
+  expect(burst.filter(({ recorded }) => recorded)).toHaveLength(1);
+  expect(await selected()).toMatchObject({ viewerCount: 1 });
+  expect(await heartbeat(reader)).toEqual({ recorded: true });
+  expect(await selected(admin)).toMatchObject({ viewerCount: 2 });
+  expect(await selected(reader)).not.toHaveProperty("viewerCount");
+  expect((await listLiveEvents(db, author, address, event.id))[0]).not.toHaveProperty("viewerCount");
+
+  await withUser(db, author, async (tx) => {
+    await tx.execute(sql`select set_config('app.live_heartbeat_purge','caller-scope',true)`);
+    for (const [id, recorded] of [[event.id, false], [foreignEvent.id, null]] as const) {
+      expect((await tx.execute(sql`select public.community_live_heartbeat(${address},${id}::uuid) as recorded`)).rows)
+        .toEqual([{ recorded }]);
+      expect((await tx.execute(sql`select current_setting('app.live_heartbeat_purge') as scope, current_setting('app.user_id') as actor`)).rows)
+        .toEqual([{ scope: "caller-scope", actor: author }]);
+    }
+  });
+
+  const ageHeartbeat = (user: string, age: string) => f.admin.query(
+    "update community_live_heartbeats set seen_at=now()-$3::interval where event_id=$1 and user_id=$2", [event.id, user, age],
+  );
+  await f.admin.query("update community_live_events set started_at=now()-interval '20 minutes' where id=$1", [event.id]);
+  await ageHeartbeat(author, "31 seconds");
+  expect(await heartbeat(author)).toEqual({ recorded: true });
+  await ageHeartbeat(author, "61 seconds");
+  expect(await selected()).toMatchObject({ viewerCount: 1 });
+
+  await ageHeartbeat(author, "11 minutes");
+  await expect(f.pool.query("select public.community_live_purge_heartbeats()")).rejects.toMatchObject({ code: "42501" });
+  expect((await f.workerPool.query("select public.community_live_purge_heartbeats() as removed")).rows).toEqual([{ removed: 1 }]);
+  expect((await f.admin.query("select user_id from community_live_heartbeats where event_id=$1", [event.id])).rows).toEqual([{ user_id: reader }]);
+  await expect(f.pool.query("select * from community_live_heartbeats")).rejects.toMatchObject({ code: "42501" });
+  await expect(f.workerPool.query("select * from community_live_heartbeats")).rejects.toMatchObject({ code: "42501" });
+
+  await actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action: "end", version: event.version });
+  expect(await selected()).not.toHaveProperty("viewerCount");
+  await expect(heartbeat(reader)).rejects.toMatchObject({ status: 404 });
+  await actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action: "start", version: event.version + 1 });
+  expect(await selected()).toMatchObject({ viewerCount: 1 });
+  await f.admin.query("delete from community_memberships where community_id=$1 and user_id=$2", [community, reader]);
+  expect(await selected()).toMatchObject({ viewerCount: 0 });
+  expect((await f.admin.query("select user_id from community_live_heartbeats where event_id=$1", [event.id])).rows).toEqual([]);
 });

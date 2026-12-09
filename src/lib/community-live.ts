@@ -29,7 +29,7 @@ export function liveEmbedUrl(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&modestbranding=1`;
 }
 export function liveTransitionAllowed(from: LiveState, to: LiveState): boolean {
-  return from === to || ({ draft: ["scheduled", "cancelled"], scheduled: ["live", "cancelled"], live: ["ended"], ended: ["replay"], replay: ["ended"], cancelled: [] } as Record<LiveState, LiveState[]>)[from].includes(to);
+  return from === to || ({ draft: ["scheduled", "cancelled"], scheduled: ["live", "cancelled"], live: ["ended"], ended: ["replay", "live"], replay: ["ended"], cancelled: [] } as Record<LiveState, LiveState[]>)[from].includes(to);
 }
 export function liveInWindow(state: LiveState, start: Date, ended: Date | null, now: Date): boolean {
   return state === "replay" || (["scheduled", "live", "ended"].includes(state) && now.getTime() >= start.getTime() - 86400000 && now.getTime() <= (ended ?? start).getTime() + 7 * 86400000);

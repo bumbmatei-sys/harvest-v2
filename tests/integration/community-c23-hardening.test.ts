@@ -43,7 +43,7 @@ const appGrants: Record<string, string> = {
   community_live_prayers: "",
   community_event_replays: "", community_view_presence: "",
   community_live_notes: "",
-  community_live_donation_links: "",
+  community_live_donation_links: "", community_live_heartbeats: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
@@ -71,7 +71,7 @@ const scopedFlagDefiners: Record<string, string> = {
 
 // Worker-only definers (harvest_worker, 0044 and later). A new one is a reviewed decision.
 const workerDefiners = ["community_chat_purge_channels", "community_chat_purge_dm", "community_chat_purge_health", "community_chat_purge_record_failure",
-  "community_email_apply_feedback", "community_email_check_suppression", "community_email_claim", "community_email_complete", "community_email_enqueue", "community_purge_applications", "community_purge_notifications",
+  "community_email_apply_feedback", "community_email_check_suppression", "community_email_claim", "community_email_complete", "community_email_enqueue", "community_live_purge_heartbeats", "community_purge_applications", "community_purge_notifications",
   "discover_platform_decide", "discover_platform_queue", "discover_platform_reports", "discover_platform_resolve_report", "discover_platform_standing"];
 
 describe("catalog", () => {
