@@ -169,9 +169,12 @@ export async function getEventCheckinPass(db: Database, user: string, tenantId: 
 
 export async function applyEventCheckin(db: Database, user: string, tenantId: string, id: string, body: unknown) {
   const input = checkinAction.safeParse(body);
-  // PostgreSQL JSON cannot represent an embedded NUL. Keep the token invalid
-  // so the database still applies the rate limit and replay check first.
-  if (input.success && input.data.passToken?.includes("\0")) input.data.passToken = "invalid pass";
+  // PostgreSQL JSON rejects NUL and unpaired surrogates. Send an invalid
+  // token so the database still applies the rate limit and replay check first.
+  if (input.success && input.data.passToken !== undefined) {
+    const token = input.data.passToken;
+    if (token.includes("\0") || !token.isWellFormed()) input.data.passToken = "invalid pass";
+  }
   const result = await operateCheckin<CheckInWriteResponse>(db, user, tenantId, id, "apply", input.success ? input.data : {});
   switch (result.outcome) {
     case "ok": return result.data;

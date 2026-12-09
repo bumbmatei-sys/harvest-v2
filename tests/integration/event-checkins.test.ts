@@ -209,7 +209,7 @@ it("issues only the caller's Going pass and verifies its signature, event, expir
   expect(token).not.toContain(member);
   expect(await call(apply, other, admin, { body: qr(token) })).toMatchObject({ status: 422, body: { error: "pass_invalid" } });
   const forged = `${token.slice(0, -1)}${token.endsWith("0") ? "1" : "0"}`;
-  for (const invalid of [forged, "\0", "x".repeat(513)]) {
+  for (const invalid of [forged, "\0", "\ud800", "x".repeat(513)]) {
     expect(await call(apply, id, admin, { body: qr(invalid) })).toMatchObject({ status: 422, body: { error: "pass_invalid" } });
   }
 
