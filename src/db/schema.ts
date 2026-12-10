@@ -4666,11 +4666,12 @@ export const fundraisingPledges = pgTable("fundraising_pledges", {
   check("fundraising_pledge_idempotency_key", sql`length(${t.idempotencyKey}) between 1 and 200 and ${t.idempotencyKey} ~ '^[A-Za-z0-9._:-]+$'`)]);
 
 export const givingLedgerEntries = pgTable("giving_ledger_entries", {
-  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), fundraisingId: uuid("fundraising_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), fundraisingId: uuid("fundraising_id"),
+  campaignId: uuid("campaign_id"), fundName: text("fund_name"),
   pledgeId: uuid("pledge_id"),
   amountCents: bigint("amount_cents", { mode: "bigint" }).notNull(), currency: text("currency").notNull(),
   kind: text("kind").$type<"gift" | "reversal">().notNull(), correctionOf: uuid("correction_of"),
-  reason: text("reason").$type<"entered_in_error" | "wrong_amount" | "wrong_campaign" | "other">(),
+  reason: text("reason").$type<"entered_in_error" | "wrong_amount" | "wrong_campaign" | "other" | "refunded">(),
   giftDate: date("gift_date").notNull(),
   // Free text for now ("Bank transfer", "Cash"); a later "Ways to give" method id can sit beside it.
   methodLabel: text("method_label"), reference: text("reference"),
@@ -4686,10 +4687,15 @@ export const givingLedgerEntries = pgTable("giving_ledger_entries", {
   foreignKey({ columns: [t.tenantId, t.fundraisingId, t.currency], foreignColumns: [fundraisingCampaigns.tenantId, fundraisingCampaigns.id, fundraisingCampaigns.currency] }),
   foreignKey({ columns: [t.tenantId, t.pledgeId, t.fundraisingId], foreignColumns: [fundraisingPledges.tenantId, fundraisingPledges.id, fundraisingPledges.fundraisingId] }),
   foreignKey({ columns: [t.tenantId, t.correctionOf], foreignColumns: [t.tenantId, t.id] }),
+  foreignKey({ name: "giving_ledger_outreach_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  check("giving_ledger_destination", sql`(${t.fundraisingId} is null and ${t.pledgeId} is null and num_nonnulls(${t.campaignId}, ${t.fundName}) <= 1)
+    or (${t.fundraisingId} is not null and ${t.campaignId} is null and ${t.fundName} is null)`),
+  check("giving_ledger_currency", sql`${t.currency} in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')`),
+  check("giving_ledger_fund_name", sql`length(btrim(${t.fundName})) between 1 and 120`),
   check("giving_ledger_kind", sql`${t.kind} in ('gift', 'reversal')`),
   check("giving_ledger_amount", sql`(${t.kind} = 'gift' and ${t.amountCents} between 1 and 1000000000000) or (${t.kind} = 'reversal' and ${t.amountCents} between -1000000000000 and -1)`),
   check("giving_ledger_correction", sql`(${t.kind} = 'reversal') = (${t.reason} is not null) and (${t.kind} = 'gift' or ${t.correctionOf} is not null)`),
-  check("giving_ledger_reason", sql`${t.reason} in ('entered_in_error', 'wrong_amount', 'wrong_campaign', 'other')`),
+  check("giving_ledger_reason", sql`${t.reason} in ('entered_in_error', 'wrong_amount', 'wrong_campaign', 'other', 'refunded')`),
   check("giving_ledger_method", sql`length(btrim(${t.methodLabel})) between 1 and 80`),
   check("giving_ledger_reference", sql`length(btrim(${t.reference})) between 1 and 120`),
   check("giving_ledger_idempotency_key", sql`length(${t.idempotencyKey}) between 1 and 200 and ${t.idempotencyKey} ~ '^[A-Za-z0-9._:-]+$'`)]);
@@ -4707,6 +4713,62 @@ export const givingContactLinks = pgTable("giving_contact_links", {
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
   check("giving_contact_link_name", sql`length(btrim(${t.supporterName})) between 1 and 120`),
   check("giving_contact_link_some", sql`${t.contactId} is not null or ${t.supporterName} is not null`)]);
+
+export const givingReceiptSettings = pgTable("giving_receipt_settings", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
+  footer: text("footer").notNull().default(""),
+  lastNumber: bigint("last_number", { mode: "bigint" }).notNull().default(sql`0`),
+}, (t) => [check("giving_receipt_footer", sql`length(${t.footer}) <= 1000`)]);
+
+export const givingReceiptNumbers = pgTable("giving_receipt_numbers", {
+  tenantId: uuid("tenant_id").notNull().references(() => givingReceiptSettings.tenantId),
+  number: bigint("number", { mode: "bigint" }).notNull(),
+  entryId: uuid("entry_id"),
+  contactId: uuid("contact_id"),
+  year: integer("year"),
+  currency: text("currency"),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.number] }),
+  uniqueIndex("giving_receipt_entry_idx").on(t.tenantId, t.entryId),
+  uniqueIndex("giving_receipt_statement_idx").on(t.tenantId, t.contactId, t.year, t.currency),
+  foreignKey({ name: "giving_receipt_entry_fk", columns: [t.tenantId, t.entryId], foreignColumns: [givingLedgerEntries.tenantId, givingLedgerEntries.id] }),
+  foreignKey({ name: "giving_receipt_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  check("giving_receipt_subject", sql`num_nonnulls(${t.entryId}, ${t.contactId}) = 1 and (${t.year} is not null) = (${t.contactId} is not null) and (${t.currency} is not null) = (${t.contactId} is not null)`),
+]);
+
+export const givingRecurrences = pgTable("giving_recurrences", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  contactId: uuid("contact_id"),
+  supporterName: text("supporter_name"),
+  amountCents: bigint("amount_cents", { mode: "bigint" }).notNull(),
+  currency: text("currency").notNull(),
+  frequency: text("frequency", { enum: ["weekly", "monthly", "quarterly", "yearly"] }).notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on"),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "giving_recurrence_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
+  index("giving_recurrence_contact_idx").on(t.tenantId, t.contactId),
+  check("giving_recurrence_subject", sql`num_nonnulls(${t.contactId}, ${t.supporterName}) = 1 and (${t.supporterName} is null or length(btrim(${t.supporterName})) between 1 and 120)`),
+  check("giving_recurrence_schedule", sql`${t.frequency} in ('weekly','monthly','quarterly','yearly') and ${t.startsOn} >= date '1900-01-01' and (${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn})`),
+  check("giving_recurrence_amount", sql`${t.amountCents} between 1 and 1000000000000 and ${t.currency} in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')`),
+]);
+
+export const givingReminders = pgTable("giving_reminders", {
+  tenantId: uuid("tenant_id").notNull(),
+  recurrenceId: uuid("recurrence_id").notNull(),
+  dueOn: date("due_on").notNull(),
+  recipientUserId: text("recipient_user_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.recurrenceId, t.dueOn, t.recipientUserId] }),
+  foreignKey({ name: "giving_reminder_recurrence_fk", columns: [t.tenantId, t.recurrenceId], foreignColumns: [givingRecurrences.tenantId, givingRecurrences.id] }).onDelete("cascade"),
+  foreignKey({ name: "giving_reminder_member_fk", columns: [t.tenantId, t.recipientUserId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  index("giving_reminder_inbox_idx").on(t.tenantId, t.recipientUserId, t.createdAt),
+]);
 
 // Public fundraising page (/give/<slug>, founder 26 Nov). One page per fundraiser; the slug is global and fixed once the fundraiser leaves draft. Visitors read
 // it only through give_public_page and its siblings, which return an allow-listed answer for a published fundraiser and never a name, pledge or gift row.
