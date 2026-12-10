@@ -13421,6 +13421,7 @@
     "phone": "Phone",
     "note": "Note",
     "from": "From",
+    "unnamedChurch": "Unnamed church",
     "actionsTitle": "Decision",
     "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
     "responsibleSenderLine": "{name} stays responsible until you accept.",
@@ -13438,6 +13439,7 @@
       "pages": "Sent referral pages"
     },
     "columns": {
+      "church": "To",
       "referral": "Referral",
       "state": "Status",
       "sent": "Sent",
