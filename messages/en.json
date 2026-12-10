@@ -3593,7 +3593,6 @@
     "edited": "Edited",
     "likeCount": "{count, plural, one {# like} other {# likes}}",
     "mindPrompt": "What's on your mind?",
-    "addPhoto": "Add a photo",
     "shortcuts": "Add to your post",
     "shortcutPhoto": "Photo",
     "shortcutAttach": "Attach",

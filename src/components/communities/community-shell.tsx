@@ -11,6 +11,8 @@ import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesS
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { NotificationBell } from "@/components/communities/notification-bell";
+import { CommunityEmbedScope } from "@/components/communities/community-embed";
+import { PillRow } from "@/components/phone-nav/page-pills";
 import type { NotificationPrefs } from "@/lib/notifications";
 import { usePolling } from "@/hooks/use-polling";
 import { chatUnreadTotal, type ChatChannel } from "@/lib/chat-view";
@@ -20,6 +22,8 @@ const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
 
 type Item = RailItem & { match?: string[] };
+/** Inside the ministry app (founder, 6 Dec 2026): the community's address under the ministry, where its member screens open in the ministry shell. */
+export type CommunityEmbed = { base: string };
 
 /**
  * Member layout for a community (C09): the kit's icon rail (round buttons, the primary one active) in an inset sidebar and its
@@ -27,16 +31,18 @@ type Item = RailItem & { match?: string[] };
  * A page that marks an element `data-phone-fullscreen` (a detail screen with its own back bar) also gets no header and no bottom bar on phones.
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control).
  */
-export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs }; children: React.ReactNode }) {
-  const t = useTranslations("CommunityShell"), pathname = usePathname(), base = `/communities/${slug}`;
+export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+  /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
+  embed?: CommunityEmbed; children: React.ReactNode }) {
+  const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
   const [badge, setBadge] = useState(initialChatUnread);
   const etag = useRef<{ slug: string; tag: string | null }>(null);
   usePolling({
-    resource: chat && !chatView ? `/api${base}/chat/state` : null,
+    resource: chat && !chatView && !embed ? `/api${own}/chat/state` : null,
     mode: "rail",
     poll: async signal => {
       const current = etag.current?.slug === slug ? etag.current.tag : null;
-      const response = await fetch(`/api${base}/chat/state`, { signal, cache: "no-store", headers: current ? { "If-None-Match": current } : undefined });
+      const response = await fetch(`/api${own}/chat/state`, { signal, cache: "no-store", headers: current ? { "If-None-Match": current } : undefined });
       if (response.ok) {
         const data: { channels: ChatChannel[] } = await response.json();
         if (!signal.aborted) { etag.current = { slug, tag: response.headers.get("ETag") }; setBadge(chatUnreadTotal(data.channels)); }
@@ -46,13 +52,13 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     onStop: () => setBadge(0),
   });
   const items: Item[] = [
-    ...(chat ? [{ id: "chat", icon: MessagesSquare, href: `${base}/chat`, match: [`${base}/chat`], badge }] : []), { id: "forum", icon: LayoutList, href: `${base}/forum`, match: [`${base}/forum`, `${base}/posts`] },
+    ...(chat ? [{ id: "chat", icon: MessagesSquare, href: `${own}/chat`, match: [`${own}/chat`], badge }] : []), { id: "forum", icon: LayoutList, href: `${base}/forum`, match: [`${base}/forum`, `${base}/posts`] },
     ...(shelf ? [{ id: "classroom", icon: GraduationCap, href: `${base}/classroom`, match: [`${base}/classroom`] }] : []),
     ...(events ? [{ id: "events", icon: CalendarDays, href: `${base}/events`, match: [`${base}/events`] }] : [{ id: "events", icon: CalendarDays, soon: true as const }]),
     shelf ? { id: "products", icon: Package, href: `${base}/products`, match: [`${base}/products`] } : { id: "products", icon: Package, soon: true as const },
     { id: "members", icon: Users, href: `${base}/members`, match: [`${base}/members`] },
     ...(points ? [{ id: "points", icon: Trophy, href: `${base}/points`, match: [`${base}/points`] }] : []),
-    chat ? { id: "messages", icon: MessageCircle, href: `${base}/messages`, match: [`${base}/messages`] } : { id: "messages", icon: MessageCircle, soon: true as const },
+    chat ? { id: "messages", icon: MessageCircle, href: `${own}/messages`, match: [`${own}/messages`] } : { id: "messages", icon: MessageCircle, soon: true as const },
     { id: "about", icon: Info, href: `${base}/about`, match: [`${base}/about`] },
     // C12a: hosts only, with open reports plus held items as a badge.
     ...(moderation === null ? [] : [{ id: "moderation", icon: ShieldCheck, href: `${base}/moderation`, match: [`${base}/moderation`], badge: moderation }]),
@@ -60,6 +66,27 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
   const isActive = (item: Item) => Boolean(item.match?.some((m) => pathname.startsWith(m)));
   const label = (item: Item) => t(`items.${item.id}` as "items.forum");
   const section = items.find(isActive);
+
+  if (embed) {
+    // Chat and messages open in the community's own full-screen shell; the other sections are pills under the community's name.
+    const pills = items.filter((item) => item.href && !item.soon).map((item) => ({ id: item.id, href: item.href!, icon: item.icon, active: isActive(item),
+      label: item.badge && item.id !== "chat" ? `${label(item)} ${item.badge > 99 ? t("manyItems") : item.badge}` : label(item) }));
+    return <CommunityEmbedScope slug={slug} base={embed.base}>
+      <div className="space-y-4" data-community-embed-header="">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid min-w-0 gap-0.5">
+            <h1 className="text-page-title truncate font-semibold tracking-tight">{name}</h1>
+            {section && <p className="text-muted-foreground truncate text-sm">{label(section)}</p>}
+          </div>
+          {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
+        </div>
+        <PillRow id={`community-${slug}`} label={t("navigation")} items={pills} className="w-fit max-w-full" />
+      </div>
+      <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none has-[[data-surface=sunken]]:bg-muted">
+        <ChatUnreadContext.Provider value={setBadge}>{children}</ChatUnreadContext.Provider>
+      </div>
+    </CommunityEmbedScope>;
+  }
 
   return (
     <SidebarProvider

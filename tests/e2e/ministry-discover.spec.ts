@@ -109,12 +109,12 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await member.goto(`${root}/discover/manage`);
   await expect(member.getByRole("table", { name: "Your listings" })).toHaveCount(0);
 
-  // A course opens under the ministry address and the sidebar stays; a community keeps its own page.
+  // A course and a community open under the ministry address and the sidebar stays (communities: tests/e2e/ministry-community.spec.ts).
   await member.goto(`${root}/discover?type=course`);
   const courseLink = member.locator("main").getByRole("link", { name: "Foundations of Prayer" }).first();
   await expect(courseLink).toHaveAttribute("href", `${root}/discover/courses/${courseSlug}`);
   await member.goto(`${root}/discover?type=community`);
-  await expect(member.locator("main").getByRole("link", { name: "Grace Bible Study" }).first()).toHaveAttribute("href", `/communities/${communitySlug}`);
+  await expect(member.locator("main").getByRole("link", { name: "Grace Bible Study" }).first()).toHaveAttribute("href", `${root}/discover/communities/${communitySlug}`);
   await member.goto(`${root}/discover?type=course`);
   await hydrated(member);
   await member.locator("main").getByRole("link", { name: "Foundations of Prayer" }).first().click();
@@ -157,13 +157,13 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await hydrated(member);
   await audit(member, "member-products-purchased");
 
-  // Joined: the community, with the member's role, opening in its own shell.
+  // Joined: the community, with the member's role, opening inside the ministry shell on the desktop.
   await member.goto(`${root}/communities`);
   await member.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Joined" }).click();
   await expect(member).toHaveURL(new RegExp(`${root}/communities\\?view=joined$`));
   const joined = member.getByRole("table", { name: "Joined communities" });
   await expect(joined.getByRole("row", { name: /Grace Bible Study/ })).toContainText("Member");
-  await expect(joined.getByRole("link", { name: "Open Grace Bible Study" })).toHaveAttribute("href", `/communities/${communitySlug}/forum`);
+  await expect(joined.getByRole("link", { name: "Open Grace Bible Study" })).toHaveAttribute("href", `${root}/communities/joined/${communitySlug}/forum`);
   await hydrated(member);
   await audit(member, "member-communities-joined");
 

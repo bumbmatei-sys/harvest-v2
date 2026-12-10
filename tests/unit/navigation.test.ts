@@ -347,4 +347,9 @@ describe("approved sidebar structure (20 Nov)", () => {
       expect(resolveMode({ pathname }).mode, pathname).toBe("public");
     }
   });
+  it("marks only Discover current for a community opened from Discover, and only Communities from Joined", () => {
+    const top = (pathname: string) => resolveSidebarTop({ tenantId, role: "member", pathname, features: ["communities", "discover"] })?.items.filter((item) => item.active).map((item) => item.id);
+    expect(top(`${root}/discover/communities/grace/forum`)).toEqual(["discoverBrowse"]);
+    expect(top(`${root}/communities/joined/grace/forum`)).toEqual(["communities"]);
+  });
 });
