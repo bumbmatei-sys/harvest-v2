@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { GET as getCampaignsRoute } from "../../src/app/api/workspaces/[tenantId]/campaigns/route";
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { campaigns, users } from "../../src/db/schema";
@@ -12,6 +13,11 @@ import { setChecklistItem } from "../../src/server/campaign-checklist";
 import { withTenant } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/db/client", () => ({ getDb: () => fixture.db }));
+vi.mock("@/server/http", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../src/server/http")>(),
+  verifiedUser: async () => "viewer-a",
+}));
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, campaignA: string, campaignB: string;
@@ -82,8 +88,14 @@ describe("CW-01 campaign tenancy and creation", () => {
   it("returns setup progress to viewers without giving them checklist write access", async () => {
     await setChecklistItem(fixture.db, "owner-a", tenantA, campaignA, { item: "confirm_venues", done: true });
     try {
-      expect((await listCampaigns(fixture.db, "viewer-a", tenantA)).campaigns[0].checklist).toEqual({ done: 1, total: 9 });
-      expect((await listCampaigns(fixture.db, "owner-b", tenantB)).campaigns[0].checklist).toEqual({ done: 0, total: 9 });
+      const response = await getCampaignsRoute(new Request(`https://example.test/api/workspaces/${tenantA}/campaigns`), {
+        params: Promise.resolve({ tenantId: tenantA }),
+      });
+      expect(response.status).toBe(200);
+      const { campaigns: [card] } = await response.json();
+      expect(card.progress).toEqual({ done: 1, total: 9 });
+      expect(card).not.toHaveProperty("checklist");
+      expect((await listCampaigns(fixture.db, "owner-b", tenantB)).campaigns[0].progress).toEqual({ done: 0, total: 9 });
       await expect(setChecklistItem(fixture.db, "viewer-a", tenantA, campaignA, { item: "confirm_venues", done: false })).rejects.toMatchObject({ status: 403 });
     } finally {
       await setChecklistItem(fixture.db, "owner-a", tenantA, campaignA, { item: "confirm_venues", done: false });

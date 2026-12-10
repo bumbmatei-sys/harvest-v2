@@ -514,7 +514,7 @@ describe("setup checklist", () => {
     rows = await getChecklist(fixture.db, "member-a", tenantA, campaignId);
     expect(rows.find((row) => row.item === "assign_leaders")).toMatchObject({ done: true, automatic: true });
     const listed = (await listCampaigns(fixture.db, "viewer-a", tenantA)).campaigns.find((row) => row.id === campaignId);
-    expect(listed?.checklist).toEqual({ done: rows.filter((item) => item.done).length, total: rows.length });
+    expect(listed?.progress).toEqual({ done: rows.filter((item) => item.done).length, total: rows.length });
   });
   it("is for people who can write campaigns, and stays inside the ministry", async () => {
     const { campaignId } = await campaignWithDepartments();

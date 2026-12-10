@@ -50,15 +50,15 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
     const rows = await tx.select(columns).from(campaigns).where(where)
       .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(CAMPAIGN_PAGE_SIZE).offset((page - 1) * CAMPAIGN_PAGE_SIZE);
-    const progress = rows.length ? await tx.execute<{ id: string; done: number }>(sql`
+    const progressRows = rows.length ? await tx.execute<{ id: string; done: number }>(sql`
       select * from public.campaign_list_progress(${tenantId}::uuid, ${sql.param(rows.map((row) => row.id))}::uuid[], ${eventsEnabled()})
     `) : { rows: [] };
-    const byCampaign = new Map(progress.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
+    const byCampaign = new Map(progressRows.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
     return {
       campaigns: rows.flatMap((row) => {
-        const checklist = byCampaign.get(row.id);
+        const progress = byCampaign.get(row.id);
         // An archive committed between the list and progress reads removes the card.
-        return checklist ? [{ ...row, checklist }] : [];
+        return progress ? [{ ...row, progress }] : [];
       }),
       total, page, pageSize: CAMPAIGN_PAGE_SIZE,
     };

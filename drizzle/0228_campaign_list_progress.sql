@@ -81,6 +81,12 @@ BEGIN
   PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
   PERFORM set_config('app.events_tenant', prior_events_tenant, true);
   PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
+EXCEPTION WHEN OTHERS THEN
+  PERFORM set_config('app.campaign_list_progress', prior_campaign_list_progress, true);
+  PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
+  PERFORM set_config('app.events_tenant', prior_events_tenant, true);
+  PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
+  RAISE;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.campaign_list_progress(uuid, uuid[], boolean) FROM PUBLIC;
