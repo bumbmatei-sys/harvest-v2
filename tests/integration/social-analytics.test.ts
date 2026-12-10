@@ -108,7 +108,7 @@ it("summarizes scheduled posts, recent results and discovered inbox unread count
       values ($1,$2,'synthetic-unread','comment',now()), ($3,$4,'synthetic-foreign','comment',now())`, [p.tenant, ig, p.other, fb]);
     const summary = await socialDashboardSummary(f.db, p.admin, p.tenant, deps);
     expect(summary).toMatchObject({ scheduled: 1, sent: 1, unread: 1, inboxCoverage: "discovered",
-      recentPosts: [expect.objectContaining({ postId: planner.id, metrics: { likes: { value: 7 } } })] });
+      recentPosts: [{ postId: planner.id, metrics: { likes: { value: 7 } } }] });
     await expect(socialDashboardSummary(f.db, p.member, p.tenant, deps)).rejects.toMatchObject({ status: 404 });
   } finally {
     await q("delete from social_inbox_items where provider_ref in ('synthetic-unread', 'synthetic-foreign')");
