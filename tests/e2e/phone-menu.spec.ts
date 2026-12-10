@@ -90,7 +90,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) expect(await iconFill(closed)).toEqual({ kind: "outline", fill: "none", opacity: "1" });
   // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
   // through an invisible extension, so the check hits the element 21px above and below its centre.
-  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
+  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-notifications], [data-phone-search], [data-phone-account] button").all()) {
     const reach = await link.evaluate((el) => {
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
       const box = el.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
@@ -103,11 +103,13 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([40, 32, 4]);
   expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
   expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
-  // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
+  // The phone header is the prototype's top bar: avatar (profile menu), the section pills, the round bell (founder, 10 Dec 2026) and search; no
+  // breadcrumb or sidebar trigger.
   const header = page.locator("[data-shell-header]");
   await expect(header.locator("[data-phone-sections]")).toBeVisible();
   await expect(header.getByRole("navigation", { name: /breadcrumb/i })).toBeHidden();
-  await expect(header.getByRole("button", { name: /notifications/i })).toBeHidden();
+  await expect(header.getByRole("button", { name: /^notifications/i })).toHaveCount(1);
+  await expect(header.locator("[data-phone-notifications]")).toBeVisible();
   await expect(header.getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   await header.getByRole("button", { name: "Account menu" }).click();
   await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
@@ -194,6 +196,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-phone-sections]")).toBeHidden();
   await expect(page.locator("[data-phone-search]")).toBeHidden();
+  await expect(page.locator("[data-phone-notifications]")).toBeHidden();
   expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
   await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: /breadcrumb/i })).toBeVisible();
   expect(errors).toEqual([]);

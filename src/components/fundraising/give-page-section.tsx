@@ -183,6 +183,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
                 </InputGroupAddon>
                 <InputGroupInput
                   id="give-slug"
+                  className="max-lg:min-h-11"
                   dir="ltr"
                   autoComplete="off"
                   spellCheck={false}
@@ -245,6 +246,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
               <Field orientation="horizontal" className="min-h-11">
                 <Checkbox
                   id="give-show-amount"
+                  className="max-lg:relative max-lg:after:absolute max-lg:after:-inset-[14px] max-lg:after:content-['']"
                   checked={showAmount}
                   disabled={archived}
                   onCheckedChange={(checked) => setShowAmount(checked === true)}
