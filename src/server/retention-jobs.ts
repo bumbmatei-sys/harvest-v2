@@ -1,5 +1,7 @@
 import type { Pool } from "pg";
 import type { createPool } from "../db/pool";
+import { syntheticReferralsEnabled } from "./church-referral-mode";
+import { churchReferralRetention } from "./church-referral-retention";
 import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
 
 const rules = [
@@ -61,13 +63,16 @@ export async function runRetentionWorker(
   let pool: Pool | undefined;
   try {
     if (mode !== "run" && mode !== "check") throw new Error("RETENTION_USAGE");
-    pool = openPool(workerDatabaseUrl(env));
+    const databaseUrl = workerDatabaseUrl(env);
+    pool = openPool(databaseUrl);
     pool.on("error", () => output.error("retention_pool_failed"));
     await requireWorkerRole(pool);
     const runs = mode === "run" ? await runRetentionRules(pool) : [];
     const health = await checkRetentionRules(pool, sendAlert);
-    output.log(JSON.stringify({ runs, ...health }));
-    return health.healthy && !health.alertFailed && !runs.some(run => run.errorCode) ? 0 : 1;
+    const referrals = syntheticReferralsEnabled({ ...env, DATABASE_URL: databaseUrl }) ? await churchReferralRetention(pool, mode === "run") : null;
+    output.log(JSON.stringify({ runs, ...health, ...(referrals && { referrals }) }));
+    const referralBacklog = referrals && (referrals.late || referrals.stale || (mode === "run" && referrals.backlog));
+    return health.healthy && !health.alertFailed && !runs.some(run => run.errorCode) && !referralBacklog ? 0 : 1;
   } catch {
     output.error("retention_jobs_failed");
     return 1;

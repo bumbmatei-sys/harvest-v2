@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
-import { catalogCardPrice, type LandingPrice } from "../lib/catalog-landing";
+import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
 import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
 import { parseVideoLink, type LessonVideo } from "../lib/lesson-video";
@@ -84,7 +84,9 @@ const invalid = () => new AccessError(400, message("Errors.checkTheSuppliedDetai
 
 type Draft = z.infer<typeof draft>;
 type Item = typeof catalogItems.$inferSelect;
-type Metadata = { slug: string; title: string; summary: string; kind: Item["kind"]; priceLabel?: string; price?: LandingPrice | null; hasCover?: boolean };
+type Metadata = { slug: string; title: string; summary: string; kind: Item["kind"]; priceLabel?: string; price?: LandingPrice | null; hasCover?: boolean;
+  /** 0223: the author with a public author page in the item's ministry, else null. */
+  author?: LandingAuthor | null };
 type Content = Metadata & { lessons: { id: string; title: string; body: RichDoc; sectionId?: string; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null }[]; files: { id: string; name: string }[];
   labels?: CourseLabels; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[];
   /** 0131: the caller's own completed lessons and notes (published lessons only). */
