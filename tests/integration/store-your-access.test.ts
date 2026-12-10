@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { testDatabase } from "../database";
 import { readStoreYourAccess } from "../../src/server/store-your-access";
@@ -28,7 +29,7 @@ it("pages only the signed-in buyer's active grants, community joins and ready do
     await fixture.admin.query(`insert into community_product_links (tenant_id,community_id,item_id,position,kind)
       values ($1,$2,$3,0,'download')`, [tenant, circle, product]);
     await fixture.admin.query(`insert into files (tenant_id,id,owner_id,key,name,mime,size,checksum,status)
-      values ($1,$2,'owner','synthetic-private-key','Notes.pdf','application/pdf',10,repeat('a',64),'ready')`, [tenant, file]);
+      values ($1,$2,'owner',$3,'Notes.pdf','application/pdf',10,repeat('a',64),'ready')`, [tenant, file, `workspaces/${tenant}/files/${file}`]);
     await fixture.admin.query(`insert into catalog_files (tenant_id,item_id,file_id,position)
       values ($1,$2,$3,0)`, [tenant, product, file]);
 
@@ -51,8 +52,13 @@ it("pages only the signed-in buyer's active grants, community joins and ready do
       items: [expect.objectContaining({ id: circle })], downloads: [],
     });
     await withUser(fixture.db, "other", async (tx) => {
-      const result = await tx.execute("select current_setting('app.catalog_tenant', true) as tenant");
-      expect(result.rows[0].tenant || "").toBe("");
+      const prior = randomUUID();
+      await tx.execute(sql`select set_config('app.catalog_tenant', ${prior}, true),
+        set_config('app.community_definer_tenant', ${prior}, true)`);
+      await tx.execute(sql`select public.store_your_access(${tenant}::uuid, 1, 1)`);
+      const result = await tx.execute(sql`select current_setting('app.catalog_tenant', true) as catalog,
+        current_setting('app.community_definer_tenant', true) as community`);
+      expect(result.rows[0]).toEqual({ catalog: prior, community: prior });
     });
   } finally { await fixture.close(); }
 });
