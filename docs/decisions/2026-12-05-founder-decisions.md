@@ -19,3 +19,11 @@ These decisions are direction only. They activate nothing, approve no deployment
 ## Ledger charts
 
 - The income and expenses screen gets charts built from items already approved and in the app: the chart26 pattern, the report bars card and the stat-card12 sparklines.
+
+## HC-18 referrals between churches
+
+- The receiving ministry's owner or admin chooses its referral liaison.
+- The person shares their first name, exactly one contact (email or phone) and an optional note, with explicit consent to share them with one named church.
+- A referral is readable for 90 days, then erased.
+- The sending church stays responsible until the liaison accepts.
+- Design: `docs/superpowers/specs/2026-12-09-hc-18-referrals-design.md`. Its open questions still need the founder's answers before building.

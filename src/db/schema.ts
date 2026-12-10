@@ -2262,8 +2262,8 @@ export const communityNotifications = pgTable("community_notifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
   recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue"] as const }).notNull(),
-  targetType: text("target_type", { enum: ["post", "comment", "application", "warning", "appeal", "community"] as const }).notNull(),
+  kind: text("kind", { enum: ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue", "live"] as const }).notNull(),
+  targetType: text("target_type", { enum: ["post", "comment", "application", "warning", "appeal", "community", "live"] as const }).notNull(),
   targetId: text("target_id").notNull(),
   postId: uuid("post_id"),
   actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
@@ -2279,8 +2279,8 @@ export const communityNotifications = pgTable("community_notifications", {
   index("community_notifications_inbox_idx").on(t.recipientId, t.communityId, t.readAt, t.createdAt.desc()),
   uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId, t.inApp).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
   uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId, t.inApp).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
-  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm')`),
-  check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel') and length(${t.targetId}) between 1 and 200`),
+  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live')`),
+  check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel', 'live') and length(${t.targetId}) between 1 and 200`),
   check("community_notification_count", sql`${t.actorCount} >= 1`)]);
 
 // Social provider integration layer (migration 0051). Foundation only: nothing here can reach a provider.
@@ -2590,6 +2590,19 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
+
+export const communityLiveHeartbeats = pgTable("community_live_heartbeats", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  eventId: uuid("event_id").notNull(), userId: text("user_id").notNull(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId, t.userId] }),
+  foreignKey({ name: "community_live_heartbeat_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "community_live_heartbeat_member_fk", columns: [t.tenantId, t.communityId, t.userId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  index("community_live_heartbeat_seen_idx").on(t.seenAt),
+]);
 
 export const communityLiveNotes = pgTable("community_live_notes", {
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),

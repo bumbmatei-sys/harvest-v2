@@ -69,6 +69,16 @@ export function autoCloseLiveEvents(db: Database, userId: string, slug: string) 
   enabled(); return withUser(db,userId,async (tx) => (await tx.execute<{ closed: number }>(sql`select public.community_live_auto_close(${communitySlug.parse(slug)}) as closed`)).rows[0].closed);
 }
 
+/** Refresh an active member's presence. The database handles concurrent heartbeats. */
+export async function recordLiveHeartbeat(db: Database, userId: string, slug: string, eventId: string) {
+  enabled();
+  const parsed = communitySlug.parse(slug), id = z.uuid().parse(eventId);
+  const { rows: [{ recorded }] } = await withUser(db, userId, (tx) => tx.execute<{ recorded: boolean | null }>(
+    sql`select public.community_live_heartbeat(${parsed}, ${id}::uuid) as recorded`));
+  if (recorded === null) throw new AccessError(404, message("Errors.communityNotFound"));
+  return { recorded };
+}
+
 /** Gate before authentication and DB creation, including when the existing Communities flag is enabled. */
 export function communityLiveRoute<P>(run: Parameters<typeof communityRoute<P>>[0], options: { write: boolean; maxJsonBytes?: number }) {
   const route = communityRoute(run,options);
