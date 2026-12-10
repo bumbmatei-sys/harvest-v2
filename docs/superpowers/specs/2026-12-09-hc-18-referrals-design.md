@@ -1,16 +1,16 @@
 # HC-18 church-to-church referrals
 
-Draft for founder review. The 5 December decisions govern this design. The receiving ministry’s owner or admin chooses its referral liaison. The person shares their first name, exactly one contact (email or phone), and an optional note. They explicitly consent to share those details with the named church. The referral is readable for 90 days and then erased. The sending church remains responsible until the liaison accepts.
+The founder decisions of 5 and 10 December govern this design. The receiving ministry’s owner or admin chooses its referral liaison. The person shares their first name, exactly one contact (email or phone), and an optional note. They explicitly consent to share those details with the named church. The referral is readable for 90 days and then erased. The sending church remains responsible until the liaison accepts.
 
 ## Existing foundations
 
-Use the canonical [verified church directory](../../acceptance/church-directory-server.md) to resolve the recipient ministry ID and its published name. Check current eligibility on the server when sending. Use the existing [direct ministry links](../../acceptance/church-network-server.md) wherever an approved workflow calls for a link. A link currently shares limited aggregate information and confers zero referral or contact access. Whether HC-18 requires an active link is an open decision.
+Use the canonical [verified church directory](../../acceptance/church-directory-server.md) to resolve the recipient ministry ID and its published name. Check current eligibility on the server when sending. Require an active [direct ministry link](../../acceptance/church-network-server.md) for sending and pending disclosure. A link still confers zero referral or contact access by itself.
 
 Keep HC-18 separate from the [HC-13 follow-up case](../../prd/harvest-connect-slices.md) and [HC-14 withdrawal propagation](../../acceptance/hc-14.md). Reuse their authorization and transactional withdrawal patterns. A sending case can stay open while a referral is pending. A case, CRM record, campaign response, church link or broad workspace grant cannot authorize disclosure. Any integration with assisted intake must preserve its separate authorization and consent evidence.
 
 ## Data model and migration
 
-- Store one liaison assignment per receiving ministry, keyed by its tenant ID. Reference the selected workspace membership with a tenant-qualified foreign key. Record who made the assignment and when. Validate eligibility at assignment and on each use.
+- Store one row per liaison, keyed by receiving tenant and staff membership. Reference the selected workspace membership with a tenant-qualified foreign key. Record who made the assignment and when. Validate eligibility at assignment and on each use.
 - Store an opaque referral ID, sending and receiving tenant IDs, a server-resolved recipient name as shown for consent, state, version, sent and expiry timestamps, and decision timestamps. Enforce different sending and receiving tenants. Derive expiry from the database’s send timestamp plus 90 days. Scope any internal source reference to the sender and keep it out of the recipient projection.
 - Store the first name, one tagged contact value and optional note in a separate encrypted payload linked to the referral. Seal it with the Connect envelope pattern (`src/server/connect-intake-crypto.ts`: AES-256-GCM, a versioned envelope that records its key id, keys from the KeyProvider in `src/server/connect-key-provider.ts`, HC-DEC5), under a new key purpose for referrals and with the tenant and referral ids as the binding (AAD). Validate exactly one contact, normalize it server-side and bound all input lengths. Keep payload out of indexes, logs, audit, search and notification envelopes.
 - Record explicit consent atomically with the referral. Bind evidence to the verified subject or approved assisted session, destination ID and shown name, purpose, exact field set, notice version and locale, and grant timestamp. Keep subject linkage and consent evidence within the referral erasure boundary unless an approved retention rule requires distinct storage. Bind idempotency to a sender scope, actor and request key, reject changed submissions under the same key, and expire the key with the referral.
@@ -24,7 +24,7 @@ Deny base-table access to application callers. Scoped server functions verify th
 
 ## Consent
 
-**Founder-approved copy pending.** [Unchecked, standalone consent control naming **{receiving church}**, listing **first name, chosen email or phone, and optional note**, stating the referral purpose and 90-day readability, and explaining withdrawal and how to contact the responsible parties.]
+**Final activation copy pending founder approval.** The versioned wording and conditions are recorded below. The standalone control is unchecked by default and names both churches, the chosen contact channel, the optional note, the 90-day window and the withdrawal path.
 
 Present the final exact disclosure before consent and store the version used. A changed destination or payload requires a fresh grant. Preserve the existing separation from pastoral follow-up, account messages and newsletter consent. Recipient staff cannot use the grant for onward sharing or an unrelated purpose.
 
@@ -36,7 +36,7 @@ Present the final exact disclosure before consent and store the version used. A 
 | `accepted` | The current liaison accepts a still-readable, pending referral. Record the handoff and decision atomically. |
 | `declined` | The current liaison declines a pending referral. The sending church retains responsibility. |
 | `expired` | A pending referral that reaches its read deadline can no longer be accepted or read. The sending church retains responsibility. |
-| `withdrawn` | On verified withdrawal, stop referral disclosure immediately, including after acceptance. Record the withdrawal atomically with revocation. Post-acceptance responsibility and any external follow-up obligations require a founder decision. |
+| `withdrawn` | On verified withdrawal, stop referral disclosure immediately, including after acceptance. Record the withdrawal atomically with revocation. Record the acceptance as a historical handoff. The referral grant cannot authorize further contact after withdrawal. External follow-up obligations and controller responsibilities require approval before activation. |
 
 Accept and decline apply only from `sent`. Deadline checks apply to every state. At 90 days, erase the referral regardless of its prior state. Show `expired` only as a lifecycle outcome before erasure or as a privacy-approved audit event. Withdrawal never extends retention or reopens a referral. Concurrent decisions and retries use version checks and idempotency. A new referral requires a new consent grant.
 
@@ -63,10 +63,16 @@ Record the purpose, data categories and sensitivity of the optional note, subjec
 
 ## Open questions for the founder
 
-- Which roles are eligible to serve as liaison, and how should a vacant liaison role affect sending and pending referrals?
-- Which verified subject and assisted paths may grant or withdraw consent? What special rules apply to minors and sensitive notes?
-- Must the ministries have an active direct link? What should happen to existing referrals if a listing is unverified or a link ends?
-- Which sending roles may initiate or view a referral? Which churches are controllers at each stage, and what recipient agreement is required?
-- What is the approved consent wording? What may each church do after decline or withdrawal, particularly after the recipient has accepted?
-- After acceptance, may the liaison copy the person's contact into the receiving ministry's own CRM or records, or does it stay only in the referral until it is erased at 90 days?
-- Who owns abuse thresholds and escalations, which internal alerts are permitted, and how long can minimal audit evidence survive erasure?
+### Answers recorded 10 December 2026
+
+- **Liaisons.** Owners and admins can select one or more staff members. A church without an eligible liaison cannot receive referrals and is absent from the destination list.
+- **Consent and age.** The person consents on their own device, or staff record verbal consent given in person with the date, staff member and wording version. Under-16s are excluded. Both paths require age confirmation.
+- **Eligibility changes.** The churches need an active direct link. Ending it or removing the receiving listing's verification withdraws every open referral and erases its payload and evidence.
+- **Senders and responsibility.** Owners, admins and staff with Connect follow-up access can send. The sending church stays responsible until acceptance, as agreed on 5 December.
+- **Wording.** “I agree that [Sending church] may share my first name, [email or phone] and my note with [Receiving church] so they can contact me.” Version the string and obtain the founder's approval of the final copy before activation.
+- **Abuse.** Cap each sending church at 20 referrals per day. The receiving ministry can report spam, and Harvest staff can pause sending using staff review. Notices stay in-app.
+- **CRM and retention.** On acceptance the liaison can add the person to the receiving ministry CRM, with source “Referral from [Sending church]” and the consent purpose recorded. Erase the referral payload 90 days from sending in every state.
+
+### Remaining activation decisions
+
+Approve the final notice, legal bases and controller responsibilities through handoff and after withdrawal, the recipient agreement, safeguards for sensitive notes, jurisdiction and transfer coverage, and surviving audit linkage and retention. See the [HC-18 privacy register](../../decisions/hc-18-referrals-privacy.md).

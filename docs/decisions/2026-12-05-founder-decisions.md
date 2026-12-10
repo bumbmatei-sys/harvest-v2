@@ -26,4 +26,14 @@ These decisions are direction only. They activate nothing, approve no deployment
 - The person shares their first name, exactly one contact (email or phone) and an optional note, with explicit consent to share them with one named church.
 - A referral is readable for 90 days, then erased.
 - The sending church stays responsible until the liaison accepts.
-- Design: `docs/superpowers/specs/2026-12-09-hc-18-referrals-design.md`. Its open questions still need the founder's answers before building.
+- Design: [HC-18 referrals](../superpowers/specs/2026-12-09-hc-18-referrals-design.md).
+
+### Founder answers, 10 December 2026
+
+1. Receiving ministry owners and admins can designate one or more staff members. A ministry without an eligible liaison cannot receive referrals and is absent from the destination list.
+2. The person consents on their own device, or staff record verbal consent given in person with the date, staff member and wording version. The person must confirm they are 16 or older. Under-16s are excluded.
+3. Both churches need an active direct link. Ending the link or losing verification on the receiving listing withdraws open referrals and erases their payload and consent evidence.
+4. Owners, admins and staff with Connect follow-up access can send.
+5. The versioned wording is “I agree that [Sending church] may share my first name, [email or phone] and my note with [Receiving church] so they can contact me.” The founder approves the final copy before activation.
+6. Each sending church can send at most 20 referrals per day. The receiving church can report spam. Harvest staff can pause a church's sending through staff review. Notices are in-app only.
+7. On acceptance the liaison can add the person to the receiving ministry's CRM, with source “Referral from [Sending church]” and the consent purpose recorded. The referral payload is erased 90 days after sending in every state, including when a CRM copy was made.
