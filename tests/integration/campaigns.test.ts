@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -10,6 +10,8 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setChecklistItem } from "../../src/server/campaign-checklist";
 import { withTenant } from "../../src/server/tenancy";
+
+vi.mock("server-only", () => ({}));
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, campaignA: string, campaignB: string;
