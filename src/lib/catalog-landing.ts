@@ -67,6 +67,12 @@ export type PublicLanding = {
   viewer: { signedIn: boolean; canReview: boolean; review: { rating: number; body: string; hidden: boolean } | null };
 };
 
+/** The star bars under the reviews heading: 5 down to 1 with each count and its width against the largest count (the kit's scale); every width is 0 with no reviews. */
+export function ratingBars(breakdown: PublicLanding["rating"]["breakdown"]) {
+  const stars = [5, 4, 3, 2, 1] as const, max = Math.max(0, ...stars.map((star) => breakdown[star] ?? 0));
+  return stars.map((star) => { const count = breakdown[star] ?? 0; return { stars: star, count, percent: max ? Math.round((count / max) * 100) : 0 }; });
+}
+
 /** A price in the viewer's locale ("$29", "€12.50", "49 lei"), whole amounts without decimals. */
 export function formatMoney(cents: number, currency: string, locale = "en") {
   return formatMinor(cents, currency, locale, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2 });
