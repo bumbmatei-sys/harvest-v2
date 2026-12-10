@@ -13366,7 +13366,15 @@
       "nothing": "Nothing to review",
       "newUpload": "Upload another statement",
       "unnamed": "No name",
-      "expires": "Kept until {date}"
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
     },
     "settings": {
       "title": "Receipts",
