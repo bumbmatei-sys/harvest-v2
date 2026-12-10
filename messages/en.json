@@ -5985,6 +5985,7 @@
       "appearance": "Appearance",
       "ministry": "Ministry details",
       "members": "Members",
+      "churchNetwork": "Church network",
       "connections": "Connections",
       "crm": "CRM"
     },
@@ -6159,6 +6160,73 @@
       "revoked": "Invitation revoked"
     },
     "roleWithAreas": "{role} · {areas}"
+  },
+  "ChurchNetworkSettings": {
+    "linkChurch": "Link a church",
+    "empty": "No linked churches",
+    "unnamed": "Ministry without a public name",
+    "loadFailed": "Church links could not be loaded.",
+    "retry": "Try again",
+    "pending": "Pending",
+    "acceptShort": "Accept",
+    "accept": "Accept the request from {name}",
+    "decline": "Decline the request from {name}",
+    "cancel": "Cancel the request to {name}",
+    "unlink": "Unlink {name}",
+    "requested": "Request sent to {name}",
+    "groups": {
+      "incoming": "Requests to link",
+      "outreach": "Outreach in linked churches",
+      "linked": "Linked churches",
+      "outgoing": "Sent requests"
+    },
+    "roles": {
+      "incoming": "Wants to see your active outreach campaign count",
+      "outgoing": "Waiting for their owner",
+      "parent": "Shares its outreach campaign count with you",
+      "child": "Sees your outreach campaign count"
+    },
+    "outreach": {
+      "description": "Active outreach campaigns",
+      "active": "{count, plural, one {campaign} other {campaigns}}",
+      "failed": "Not available right now"
+    },
+    "confirm": {
+      "keep": "Keep",
+      "acceptTitle": "Link with {name}?",
+      "acceptBody": "{name} will see how many active outreach campaigns your ministry has. No contacts or other details are shared.",
+      "declineTitle": "Decline this request?",
+      "declineBody": "{name} won't be linked. They can ask again later.",
+      "decline": "Decline",
+      "cancelTitle": "Cancel this request?",
+      "cancelBody": "Your request to {name} will be withdrawn.",
+      "cancel": "Cancel request",
+      "unlinkTitle": "Unlink {name}?",
+      "unlinkBody": "The outreach campaign count stops being shared straight away.",
+      "unlink": "Unlink"
+    },
+    "done": {
+      "accept": "Linked with {name}",
+      "decline": "Request from {name} declined",
+      "cancel": "Request to {name} cancelled",
+      "unlink": "Unlinked {name}"
+    },
+    "link": {
+      "title": "Link a church",
+      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach campaign count.",
+      "search": "Search churches",
+      "noMatch": "No church matches.",
+      "unavailable": "The church directory isn't open yet.",
+      "failed": "The church directory could not be loaded.",
+      "pick": "Choose one church.",
+      "send": "Send request",
+      "needsName": "Publish your ministry profile with a public name first.",
+      "openMinistryPage": "Open the ministry page",
+      "states": {
+        "linked": "Already linked",
+        "pending": "Request pending"
+      }
+    }
   },
   "SocialAnalytics": {
     "title": "Analytics",
