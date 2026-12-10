@@ -354,7 +354,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[369.98px]:gap-1! max-[369.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
