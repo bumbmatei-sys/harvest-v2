@@ -93,7 +93,7 @@ export function yearlyGivingStatement(db: Database, user: string, workspace: str
       statements.push({ number, currency, amountCents: givingSummary(gifts).totals[0].amountCents, entries: gifts });
     }
     if (!statements.length) throw new AccessError(404, "No gifts were recorded for this calendar year.");
-    await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.statement.read", metadata: { year, currencyCount: statements.length } });
+    await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.statement.read", metadata: { year: String(year), currencyCount: String(statements.length) } });
     return { ...header, year, donorName: contact.name, statements };
   });
 }
