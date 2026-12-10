@@ -72,7 +72,7 @@ export async function newsletterAnalyticsOverview(db: Database, actor: string, w
 }
 
 type Outcomes = { withheld: boolean; archived: boolean; days: { day: string; metric: keyof Counts; count: number }[] };
-const sentStates = ["sending", "sent", "partial", "failed", "cancelled"];
+const sentStates: (typeof newsletterCampaigns.$inferSelect)["state"][] = ["sending", "sent", "partial", "failed", "cancelled"];
 
 /**
  * One campaign's aggregate figures for the 90 days the delivery records are kept: totals, a daily series from the first day with records, and the delivery
