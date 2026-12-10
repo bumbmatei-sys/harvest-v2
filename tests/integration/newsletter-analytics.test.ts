@@ -74,7 +74,10 @@ it("summarizes recent newsletter sends without disclosing small delivery cohorts
   const day = asOf.toISOString().slice(0, 10);
   const tiny = await seedCampaign(client, { tenant, user: owner, name: "Synthetic small send", days: [{ day, accepted: 2 }] });
   const visible = await seedCampaign(client, { tenant, user: owner, name: "Synthetic visible send", days: [{ day, accepted: 6 }] });
-  await client.query("update newsletter_campaigns set frozen_at=$1 where id in ($2,$3)", [asOf, tiny, visible]);
+  await client.query("set session_replication_role = replica");
+  try {
+    await client.query("update newsletter_campaigns set frozen_at=$1 where id in ($2,$3)", [asOf, tiny, visible]);
+  } finally { await client.query("set session_replication_role = origin"); }
   await expect(newsletterDashboardSummary(fixture.db, admin, tenant, asOf)).resolves.toMatchObject({
     subscribers: 0, recentCampaigns: expect.arrayContaining([
       expect.objectContaining({ id: tiny, sent: null }),
