@@ -1244,6 +1244,19 @@ Settings > Church network (F2, "Several churches together"): a Settings pop-up s
 
 Reuse (no new item, no kit code in the file): `alert-dialog1` (`ConfirmDialog`) asks before Accept (neutral: what is shared), Decline, Cancel and Unlink; `empty-state15` (`EmptyState`) when there are no links; the phone round + (`PhoneRoundButton`) and the Settings pop-up's full-screen phone section with its back bar. The panel that composes them (`church-network-panel.tsx`) has no kit header. The route lists no dates, so the rows show no "since" date.
 
+### Connect on phones (Harvest Mobile M4b, founder approval of reuse only, 10 Dec 2026)
+
+Connect > QR & links, the link detail, Responses with its detail, and Follow-up on phones (prototype `people.js`; Eden has no Connect screens). Founder approval of 10 Dec 2026 (kit list "phone batch 1", area 1): reuse only, no new kit item. The new files hold no kit code, so they carry a "Harvest-owned composition" header and no `kitProvenance` file entry; the approval is the `kitApprovals` row "Harvest Mobile M4b".
+
+| Screen | Kit item followed | Harvest parts reused |
+| --- | --- | --- |
+| QR & links list (`ministry-links.tsx`, `/connect/links`) | `list-block29` rows, `tables12` search, `product-list5` chips, `button-group15` round + | `Item` parts as in `ways-to-give-manager.tsx`, `StatusBadge` (badge1), `PhoneListHead`, `ChipRow`, `DataTable` on desktop, `CreateLinkDialog` (now with a campaign choice and full screen on a phone through `phoneFormDialog`, dashboard-modal19) |
+| Link detail (`/connect/links/[linkId]`) | `profile-block14` address row, `list-block4` detail rows, `switch-card1` settings | `QrImage` (the same renderer as the downloads), `CopyLink`, `DownloadMenu`, `LinkActions` |
+| Responses list and detail (`ministry-responses.tsx`, `/connect/responses`) | `list-block16` rows, `profile-block2` header, `list-block4` rows, `dashboard-modal19` full screen | `Avatar`, `StatusBadge`, `PhoneListHead`, `ChipRow`, `DataTable` on desktop, `Dialog` with `phoneFormDialog` |
+| Follow-up list (`follow-up-queue.tsx`) | `todo-app6` rows (as `crm/tasks/task-rows.tsx`) | `PhoneListHead` (no search: the round "Open cases" button sits at the end of the chip row), `ChipRow`, `StatusBadge`; the case page is unchanged (`record-layout.tsx`, `status-tracker.tsx`, `follow-up-timeline.tsx`) |
+
+Left out of the prototype: the Visits and Responses figures and the "Visits this week" chart on the link detail (visits are not stored per link); "Save as contact", "Mark reviewed" and "Create follow-up" on a response, and the submitted answers (the server returns metadata only, no Reviewed status exists, and association needs a verified claim); the completion checkbox on follow-up rows (a case closes through its reviewed state moves on the case page). Desktop keeps its tables.
+
 ### Statement import: Change match (10 Dec 2026, reuse only)
 
 Follow-up to PR #491 (server `choose_person` and `choose_recurring`). Giving > Import statement's review gains **Change match** on each row: the shared `FormDialog` (`form-layout8`, full screen on a phone) titled Change match with the payment line, the gift form's **person field** (`PersonField`, the CRM `RecordPicker`; the suggested person comes in first) and, once a person is chosen, a `RadioGroup` of 44px option rows: **No recurring gift**, then that person's live recurring gifts in the payment's currency (ended schedules and other currencies are left out; the list is Giving > Recurring gifts' own route). Confirm records the gift with the chosen person or schedule; the server checks the choice again and a second confirmation of the same row records nothing new. No new kit item; `giving-dialogs.tsx` is now 126 of 707 lines identical to `form-layout8` (17%, measured with `scripts/ui-identical.sh`); the `form-layout8` row in `src/lib/ui-provenance.ts` is updated.
