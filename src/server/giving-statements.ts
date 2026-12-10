@@ -1,14 +1,15 @@
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { contacts, givingLedgerEntries, givingStatementMappings, givingStatementRows } from "../db/schema";
+import { contacts, givingLedgerEntries, givingRecurrences, givingStatementMappings, givingStatementRows } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { normalizeName } from "../lib/crm-input";
 import { parseImportCsv } from "./crm-imports";
 import { recordStatementGift } from "./fundraising";
-import { giftAttribution, giftContact, supporterName } from "./giving-history";
+import { giftAttribution, giftContact, requireGivingContactAccess, supporterName } from "./giving-history";
 import { givingSchedule } from "./giving-recurrences";
+import { loadLiveContact } from "./contacts";
 import { mappedPayments, paymentFingerprint, readStatementUpload, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
 import { AccessError } from "./permissions";
 import { chargeRateLimit, rateLimitResponse } from "./request-rate-limit";
@@ -100,9 +101,12 @@ const match = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("recurring"), recurrenceId: z.uuid(), dueOn: z.iso.date() }),
   z.object({ kind: z.literal("person"), contactId: z.uuid() }),
   z.object({ kind: z.literal("new_gift") }),
+  // Staff picked someone other than the suggestion: any live person in the ministry, or a recurring schedule of a live person.
+  z.object({ kind: z.literal("choose_person"), contactId: z.uuid() }),
+  z.object({ kind: z.literal("choose_recurring"), recurrenceId: z.uuid() }),
 ]);
 type Match = z.output<typeof match>;
-type Suggestion = Match & { confidence: "high" | "medium" | "low"; name?: string; contactId?: string | null; supporterName?: string | null };
+type Suggestion = Extract<Match, { kind: "recurring" | "person" | "new_gift" }> & { confidence: "high" | "medium" | "low"; name?: string; contactId?: string | null; supporterName?: string | null };
 const noPerson = { kind: "new_gift", confidence: "low" } as const;
 
 // Bank exports frequently omit diacritics and reverse given/family name order.
@@ -175,7 +179,9 @@ export function reviewGivingStatementRows(db: Database, user: string, workspace:
   const input = selection.parse(data);
   const ids = input.action === "confirm" ? input.rows.map((row) => row.id) : input.ids;
   if (new Set(ids).size !== ids.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
-  return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
+  return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
+    // Picking a person needs the right to see people, like the gift form's person field.
+    if (input.action === "confirm" && input.rows.some((row) => row.match.kind === "choose_person" || row.match.kind === "choose_recurring")) requireGivingContactAccess(access);
     await lockStatementWrites(tx, tenantId);
     const chosen = and(eq(source.tenantId, tenantId), inArray(source.id, ids));
     if (input.action !== "confirm") {
@@ -206,7 +212,17 @@ export function reviewGivingStatementRows(db: Database, user: string, workspace:
 
 async function confirmPayment(tx: Transaction, user: string, tenantId: string, row: PendingRow, chosen: Match) {
   let donor: { contactId?: string | null; supporterName?: string | null } = {};
-  if (chosen.kind !== "new_gift") {
+  if (chosen.kind === "choose_person") {
+    donor = { contactId: (await loadLiveContact(tx, tenantId, chosen.contactId, "share")).id };
+  } else if (chosen.kind === "choose_recurring") {
+    // A schedule of a live person in this ministry, in the payment's currency. Its gifts settle it by person, amount and currency.
+    const [schedule] = await tx.select({ contactId: givingRecurrences.contactId, currency: givingRecurrences.currency }).from(givingRecurrences)
+      .where(and(eq(givingRecurrences.tenantId, tenantId), eq(givingRecurrences.id, chosen.recurrenceId)));
+    if (!schedule?.contactId) throw missing();
+    if (schedule.currency !== row.currency) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "currency" });
+    donor = { contactId: (await loadLiveContact(tx, tenantId, schedule.contactId, "share")).id };
+  } else if (chosen.kind !== "new_gift") {
+    // The suggestion path: the choice must still be the system's suggestion.
     const [suggestion] = await getSuggestions(tx, tenantId, [row]);
     if (chosen.kind === "person" && suggestion.contactId === chosen.contactId) donor = { contactId: chosen.contactId };
     else if (chosen.kind === "recurring" && suggestion.kind === "recurring" && suggestion.recurrenceId === chosen.recurrenceId && suggestion.dueOn === chosen.dueOn) {

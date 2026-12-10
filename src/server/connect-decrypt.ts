@@ -1,5 +1,5 @@
 import { openContactEnvelope, type ContactEnvelope } from "./contact-envelope";
-import { envelopeKeyId, openIntake, type SealedEnvelope } from "./connect-intake-crypto";
+import { envelopeKeyId, openIntake, openReferral, sealReferral, type SealedEnvelope } from "./connect-intake-crypto";
 
 // HC-DEC5: the single audited path for opening contact-detail envelopes.
 // Restricted decryption: only the invitation request/claim/dispatch paths and key rotation call this function.
@@ -41,4 +41,15 @@ export async function openAuditedStagedContact(envelope: StagedContactEnvelope, 
   return envelope.version === 3
     ? openContactEnvelope(envelope, envelope.binding)
     : decryptContactDetails(envelope, envelope.binding, purpose);
+}
+
+export type ReferralEnvelope = Extract<SealedEnvelope, { version: 2 }>;
+
+export function sealReferralDetails(value: unknown, tenant: string, id: string): ReferralEnvelope {
+  return sealReferral(value, `referral:${tenant}:${id}`);
+}
+
+/** The scoped HC-18 SQL read writes the disclosure audit. The caller opens the envelope in that same transaction. */
+export function openAuditedReferral(envelope: ReferralEnvelope, tenant: string, id: string) {
+  return openReferral(envelope, `referral:${tenant}:${id}`);
 }

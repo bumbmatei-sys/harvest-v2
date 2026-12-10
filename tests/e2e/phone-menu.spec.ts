@@ -98,11 +98,11 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
     });
     expect(reach, await link.getAttribute("href") ?? "create").toBe(true);
   }
-  // The prototype's sizes: a 40px section bar with 32px segments 4px inside it, and a 44px page pill with 34px buttons.
+  // Instagram's floating bar sizes (founder, 10 Dec 2026): a 44px section bar with 30px segments 7px inside it, and a 44px page pill with 30px buttons.
   const bar = await page.locator("[data-phone-sections] ul").boundingBox(), segment = await page.locator("[data-phone-sections] a[aria-current=page]").boundingBox();
-  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([40, 32, 4]);
+  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([44, 30, 7]);
   expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
-  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
+  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(30);
   // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
   const header = page.locator("[data-shell-header]");
   await expect(header.locator("[data-phone-sections]")).toBeVisible();

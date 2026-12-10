@@ -1,13 +1,13 @@
-import { BookUser, Building2, Cable, Network, Palette, UserRound, UserRoundCog, UsersRound, type LucideIcon } from "lucide-react";
+import { BookUser, Building2, Cable, Network, Palette, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
 /**
- * The Settings pop-up (profile menu), founder-approved structure of 20 Nov: You (Profile, Account, Appearance: founder request 3 Dec 2026) and Ministry (Ministry details, Members: 5 Dec 2026, Church network: 10 Dec 2026, owners only, Connections, CRM).
+ * The Settings pop-up (profile menu), founder-approved structure of 20 Nov: You (Profile, Account, Appearance: founder request 3 Dec 2026) and Ministry (Ministry details, Members: 5 Dec 2026, Church network: 10 Dec 2026, owners only, Referrals: 10 Dec 2026, Connections, CRM).
  * A section appears only when it already has a screen: Privacy and data and Billing are not built and are not listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "members", "churchNetwork", "connections", "crm"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 export type SettingsGroupId = "you" | "ministry";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon };
@@ -24,6 +24,8 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "members", group: "ministry", icon: UsersRound, visible: ({ staff, role }) => staff && can(role ?? "", "members:write") },
   // Church network (F2 screens, 10 Dec 2026): links with other churches; owners only, as the church network routes (a ministry owner requests, accepts and unlinks).
   { id: "churchNetwork", group: "ministry", icon: Network, visible: ({ staff, role }) => staff && role === "owner" },
+  // Referrals (HC-18 screens, 10 Dec 2026): the referral liaisons; owners and admins, as the liaison route; only while synthetic referrals are on (never in production).
+  { id: "referrals", group: "ministry", icon: Waypoints, visible: ({ staff, role, features }) => staff && can(role ?? "", "members:write") && features.includes("churchReferrals") },
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && features.includes("social") && can(role ?? "", "social:connect") },
   { id: "crm", group: "ministry", icon: BookUser, visible: ({ staff }) => staff },
 ];
