@@ -91,7 +91,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(dialog(page).getByText("Ministry", { exact: true })).toBeVisible();
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Members", "Connections", "CRM"]);
+  // Church network (10 Dec 2026) is for owners only; the admin below does not get it.
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Members", "Church network", "Connections", "CRM"]);
   await expect(page.getByRole("button", { name: /^(Billing|Privacy and data)/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");

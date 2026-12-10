@@ -1216,3 +1216,15 @@ Founder approval of 10 Dec 2026: `customer-reviews6` ([preview](https://shadcnui
 
 Reuse (no new item): the author page `/creators/{tenantId}/authors/{authorId}` renders the creator page (`CreatorPage`, `CreatorListings`, `ListingCard`, `ProductRows`, `BioCover` and the link in bio header, approved 5 Dec 2026) with the author's name, no tabs or About, and Load more on the author route's own cursor. Same public read limit, optional session and 404 as the creator page.
 
+
+### Church network screens (founder approval of reuse only, 10 Dec 2026)
+
+Settings > Church network (F2, "Several churches together"): a Settings pop-up section in the Ministry group, owners only, as the church network routes (`/api/workspaces/{tenantId}/church-network`, migration 0163 and 0170, `docs/acceptance/church-network-server.md`). Founder decision of 10 Dec 2026: reuse only, no new kit item. Registry JSON read 10 Dec 2026 from `https://shadcnuikit.com/r/{name}.json` and measured with `scripts/ui-identical.sh`; each new file is added to its item's existing `kitProvenance` row (no new row).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `list-block18` | premium (third file) | `src/components/settings/church-network/church-link-list.tsx` | 9 of 44 (20%) | Divided Item rows with a letter avatar, the counterpart's public name and a muted line saying what the link shares; Accept and Decline on requests to answer, Cancel (with a Pending badge from 640px) on requests sent, Unlink on linked churches; 44px below 1024px. |
+| `stat-card17` | premium (third file) | `src/components/settings/church-network/church-outreach-card.tsx` | 10 of 27 (37%) | The card header and the large figure with its muted unit: one linked church's active outreach campaign count, shown only to the parent ministry; no bar, limit popover or footer. |
+| `dashboard-modal3` | premium (second file) | `src/components/settings/church-network/link-church-dialog.tsx` | 17 of 101 (16%) | "Link a church": the dialog, the command search over the verified church directory (server search, one choice, this ministry left out, churches already linked or asked disabled), the footer with Send request; the 409 "publish your ministry profile with a public name first" stays in the dialog with a link to the ministry page; full screen on a phone. |
+
+Reuse (no new item, no kit code in the file): `alert-dialog1` (`ConfirmDialog`) asks before Accept (neutral: what is shared), Decline, Cancel and Unlink; `empty-state15` (`EmptyState`) when there are no links; the phone round + (`PhoneRoundButton`) and the Settings pop-up's full-screen phone section with its back bar. The panel that composes them (`church-network-panel.tsx`) has no kit header. The route lists no dates, so the rows show no "since" date.
