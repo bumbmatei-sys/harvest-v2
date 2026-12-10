@@ -12,7 +12,7 @@ import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
 const transitions = {
-  start: { from: ["scheduled", "ended"], to: "live" },
+  start: { from: ["scheduled"], to: "live" },
   end: { from: ["live", "replay"], to: "ended" },
   replay: { from: ["ended"], to: "replay" },
 } as const satisfies Record<string, { from: readonly LiveState[]; to: LiveState }>;

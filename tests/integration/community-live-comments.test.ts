@@ -428,7 +428,7 @@ it("notifies each eligible member once and excludes live notices from community 
   try {
     expect(await notices()).toEqual([]);
     await act("start", event.version);
-    expect(await notices()).toEqual([author, owner].sort().map((user) => ({
+    expect(await notices()).toEqual([author].map((user) => ({
       recipient_id: user, detail: { eventId: event.id, title: input.title },
     })));
     expect((await listNotifications(db, author, address)).items).toContainEqual(
@@ -438,8 +438,8 @@ it("notifies each eligible member once and excludes live notices from community 
 
     await f.admin.query("update notification_area_preferences set enabled=true where tenant_id=$1 and user_id=$2", [tenant, reader]);
     await act("end", 2);
-    await act("start", 3);
-    expect((await notices()).map((n) => n.recipient_id)).toEqual([author, owner].sort());
+    await expect(act("start", 3)).rejects.toMatchObject({ status: 409 });
+    expect((await notices()).map((n) => n.recipient_id)).toEqual([author]);
 
     await f.admin.query(`update community_memberships set email_frequency='daily',email_digest_cursor=now()-interval '2 days'
       where community_id=$1 and user_id=$2`, [community, author]);
@@ -508,9 +508,8 @@ it("counts distinct current member heartbeats for owners and admins and purges s
   await actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action: "end", version: event.version });
   expect(await selected()).not.toHaveProperty("viewerCount");
   await expect(heartbeat(reader)).rejects.toMatchObject({ status: 404 });
-  await actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action: "start", version: event.version + 1 });
-  expect(await selected()).toMatchObject({ viewerCount: 1 });
+  // An ended stream cannot start again (founder decision, 10 Dec 2026); a removed member's last-seen time goes with the membership.
+  await expect(actInLiveControlRoom(db, owner, address, event.id, { kind: "event", action: "start", version: event.version + 1 })).rejects.toMatchObject({ status: 409 });
   await f.admin.query("delete from community_memberships where community_id=$1 and user_id=$2", [community, reader]);
-  expect(await selected()).toMatchObject({ viewerCount: 0 });
   expect((await f.admin.query("select user_id from community_live_heartbeats where event_id=$1", [event.id])).rows).toEqual([]);
 });

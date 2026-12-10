@@ -64,21 +64,15 @@ BEGIN
   SELECT NEW.tenant_id,NEW.community_id,m.user_id,'live','live',NEW.id::text,
     nullif(current_setting('app.user_id',true),''),jsonb_build_object('eventId',NEW.id,'title',NEW.title)
   FROM public.community_memberships m
-  WHERE m.tenant_id=NEW.tenant_id AND m.community_id=NEW.community_id AND m.status='active';
-  -- The existing notification_area_gate skips inserts for Communities-off recipients.
+  WHERE m.tenant_id=NEW.tenant_id AND m.community_id=NEW.community_id AND m.status='active'
+    AND m.user_id IS DISTINCT FROM nullif(current_setting('app.user_id',true),'');
+  -- The host who starts the stream gets no notice. The existing notification_area_gate skips inserts for Communities-off recipients.
   RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION public.community_live_first_start_notice() FROM PUBLIC, harvest_app;
 CREATE TRIGGER community_live_first_start_notice AFTER UPDATE OF state ON public.community_live_events
   FOR EACH ROW WHEN (NEW.state='live' AND OLD.state='scheduled' AND OLD.started_at IS NULL)
   EXECUTE FUNCTION public.community_live_first_start_notice();
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.community_live_transition_allowed(p_from text,p_to text) RETURNS boolean
-LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
-  SELECT p_from=p_to OR CASE p_from
-    WHEN 'draft' THEN p_to IN ('scheduled','cancelled') WHEN 'scheduled' THEN p_to IN ('live','cancelled')
-    WHEN 'live' THEN p_to='ended' WHEN 'ended' THEN p_to IN ('live','replay') WHEN 'replay' THEN p_to='ended' ELSE false END
-$$;
 --> statement-breakpoint
 CREATE FUNCTION public.community_live_heartbeat(p_slug text,p_event uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
@@ -168,11 +162,6 @@ BEGIN
       $new$ prior := public.blog_scope_clear();
  PERFORM set_config('app.user_id',coalesce(actor,''),true);
  SELECT * INTO ctx FROM public.community_live_manager_context(p_slug);$new$,1),
-    ('public.community_live_save(text,uuid,integer,text,text,timestamptz,timestamptz,text,text)',
-      $old$started_at=CASE WHEN p_state='live' AND oldrow.started_at IS NULL THEN now() ELSE oldrow.started_at END,
-   ended_at=CASE WHEN oldrow.state='live' AND p_state='ended' THEN now() ELSE oldrow.ended_at END$old$,
-      $new$started_at=CASE WHEN p_state='live' AND oldrow.state<>'live' THEN clock_timestamp() ELSE oldrow.started_at END,
-   ended_at=CASE WHEN p_state='live' THEN NULL WHEN oldrow.state='live' AND p_state='ended' THEN now() ELSE oldrow.ended_at END$new$,1),
     ('public.community_live_save(text,uuid,integer,text,text,timestamptz,timestamptz,text,text)',
       $old$PERFORM public.community_definer_reset(); PERFORM set_config('app.live_community','',true);$old$,
       'PERFORM public.blog_scope_restore(prior);',2),
