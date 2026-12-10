@@ -7,6 +7,7 @@ import { responseLinkStatuses } from "../lib/connect-data";
 import { message } from "../i18n/messages";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
+import { getConnectLink } from "./connect-links";
 
 // M4b Connect on phones: ministry-wide lists across every campaign (QR codes and links, response metadata).
 // Links read through the same member policy and permission (campaigns:read) as the per-campaign links read.
@@ -64,11 +65,36 @@ export async function listMinistryConnectLinks(db: Database, userId: string, wor
       publicTitle: row.publicTitle, status: row.status, shortCode: row.shortCode, expiresAt: row.expiresAt, publishedAt: row.publishedAt, createdAt: row.createdAt,
       formVersionId: row.formVersionId, formName: row.formName, formVersion: row.formVersion, visits: null as number | null }));
     const last = rows.length > limit ? rows[limit - 1] : undefined;
-    return { items, total, nextCursor: last ? encodeCursor(last.cursorKey, last.id) : null,
-      permissions: { manage: can(role, "campaigns:write"), publish: can(role, "connect:publish") } };
+    const manage = can(role, "campaigns:write");
+    // For the new-link form: the live campaigns and the published form versions a link can attach (as the per-campaign read offers).
+    const choices = manage ? {
+      campaigns: await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
+        .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt))).orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(100),
+      formVersions: await tx.select({ id: formVersions.id, version: formVersions.version, formName: forms.name }).from(formVersions)
+        .innerJoin(forms, and(eq(forms.tenantId, formVersions.tenantId), eq(forms.id, formVersions.formId)))
+        .where(and(eq(formVersions.tenantId, tenantId), eq(formVersions.status, "published"), isNull(forms.archivedAt)))
+        .orderBy(forms.name, desc(formVersions.version)).limit(100),
+    } : { campaigns: [], formVersions: [] };
+    return { items, total, nextCursor: last ? encodeCursor(last.cursorKey, last.id) : null, ...choices,
+      permissions: { manage, publish: can(role, "connect:publish") } };
   });
 }
 export type MinistryConnectLink = Awaited<ReturnType<typeof listMinistryConnectLinks>>["items"][number];
+
+/**
+ * One link by its id alone, for the ministry-wide link detail. The owning campaign is looked up under the member policy, then the
+ * per-campaign organizer read (campaigns:write, live campaign only) answers; an unknown or other-ministry id is the same 404.
+ */
+export async function getMinistryConnectLink(db: Database, userId: string, workspace: string, link: string) {
+  const tenant = uuidInput.parse(workspace), linkId = uuidInput.parse(link);
+  const campaignId = await withTenant(db, userId, tenant, "campaigns:write", async (tx, tenantId) => {
+    const [row] = await tx.select({ campaignId: campaignResponseLinks.campaignId }).from(campaignResponseLinks)
+      .where(and(eq(campaignResponseLinks.tenantId, tenantId), eq(campaignResponseLinks.id, linkId)));
+    if (!row) throw new AccessError(404, message("Connect.linkNotFound"));
+    return row.campaignId;
+  });
+  return getConnectLink(db, userId, tenant, campaignId, linkId);
+}
 
 const responsePageInput = z.object({
   limit: z.number().int().min(1).optional(), cursor: z.string().max(200).optional(), status: z.enum(["pending", "associated"]).optional(),

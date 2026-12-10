@@ -8,7 +8,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createContact } from "../../src/server/contacts";
 import { createConnectLink } from "../../src/server/connect-links";
 import { withTenant, withUser } from "../../src/server/tenancy";
-import { listMinistryConnectLinks, listMinistryConnectResponses } from "../../src/server/connect-ministry";
+import { getMinistryConnectLink, listMinistryConnectLinks, listMinistryConnectResponses } from "../../src/server/connect-ministry";
 
 // M4b Connect on phones: ministry-wide QR codes/links and response metadata. Every read runs as harvest_app through the real service.
 vi.mock("server-only", () => ({}));
@@ -122,6 +122,25 @@ describe("ministry-wide QR codes and links", () => {
     expect((await listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA, { q: "100%_" })).items).toEqual([]);
     await expect(listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA, { cursor: "not a cursor" })).rejects.toThrow();
     await expect(listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA, { status: "bogus" as never })).rejects.toThrow();
+  });
+
+  it("offers live campaigns and published form versions to organizers only, for the new-link form", async () => {
+    const owner = await listMinistryConnectLinks(ctx.f.db, "d-owner", ctx.tenantA);
+    expect(owner.campaigns.map((campaign) => campaign.id).sort()).toEqual([ctx.campaign, ctx.emptyCampaign, secondCampaign].sort());
+    expect(owner.formVersions).toEqual([{ id: ctx.version, version: 1, formName: "Dec2 form" }]);
+    const viewer = await listMinistryConnectLinks(ctx.f.db, "d-viewer", ctx.tenantA);
+    expect(viewer).toMatchObject({ campaigns: [], formVersions: [] });
+  });
+
+  it("opens one link by id for organizers, and 404s archived campaigns, other ministries and unknown ids", async () => {
+    for (const user of ["d-owner", "d-admin", "d-member"]) {
+      const detail = await getMinistryConnectLink(ctx.f.db, user, ctx.tenantA, linksIn.second[0]);
+      expect(detail).toMatchObject({ campaign: { id: secondCampaign, name: "Harvest picnic" }, link: { id: linksIn.second[0], label: "Picnic poster" } });
+    }
+    await expect(getMinistryConnectLink(ctx.f.db, "d-viewer", ctx.tenantA, linksIn.second[0])).rejects.toMatchObject({ status: 403 });
+    await expect(getMinistryConnectLink(ctx.f.db, "d-other", ctx.tenantA, linksIn.second[0])).rejects.toMatchObject({ status: 403 });
+    for (const id of [linksIn.archived[0], linksIn.b[0], randomUUID()]) await expect(getMinistryConnectLink(ctx.f.db, "d-owner", ctx.tenantA, id)).rejects.toMatchObject({ status: 404 });
+    await expect(getMinistryConnectLink(ctx.f.db, "d-owner", ctx.tenantA, "not-a-uuid")).rejects.toThrow();
   });
 
   it("serves the route with no-store and maps refusals", async () => {
