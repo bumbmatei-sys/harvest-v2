@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { can } from "../lib/permissions";
@@ -8,7 +9,7 @@ import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
 export function requireGivingContactAccess(access: string) {
-  if (!can(access, "contacts:read")) throw new AccessError(403, "Contact access is required.");
+  if (!can(access, "contacts:read")) throw new AccessError(403, message("Errors.workspaceAccessDenied"));
 }
 
 // For a reversal, attribution follows its original gift. Pledge-backed gifts use the pledge's detachable attribution.
@@ -66,7 +67,7 @@ export async function giftForReceipt(tx: Transaction, tenant: string, entry: str
     ${fundraisingCampaignJoin}
     where g.tenant_id = ${tenant} and g.id = ${entry} and g.kind = 'gift'
   `);
-  if (!gift) throw new AccessError(404, "Gift is unavailable.");
+  if (!gift) throw new AccessError(404, message("Errors.theRelatedRecordIsNotAvailable"));
   return gift;
 }
 

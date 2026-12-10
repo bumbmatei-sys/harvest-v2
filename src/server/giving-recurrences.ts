@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
 import { givingRecurrences, givingReminders } from "../db/schema";
 import { centsInput, fundraisingCurrencies } from "../lib/fundraising";
@@ -39,8 +40,8 @@ export function changeGivingRecurrenceEnd(db: Database, user: string, workspace:
   return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
     const where = and(eq(givingRecurrences.tenantId, tenantId), eq(givingRecurrences.id, id));
     const [recurrence] = await tx.select({ startsOn: givingRecurrences.startsOn }).from(givingRecurrences).where(where).for("update");
-    if (!recurrence) throw new AccessError(404, "Recurring gift schedule is unavailable.");
-    if (endsOn && endsOn < recurrence.startsOn) throw new AccessError(400, "The end date must be on or after the start date.");
+    if (!recurrence) throw new AccessError(404, message("Errors.theRelatedRecordIsNotAvailable"));
+    if (endsOn && endsOn < recurrence.startsOn) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "end_before_start" });
     await tx.update(givingRecurrences).set({ endsOn }).where(where);
     return { id, endsOn };
   });

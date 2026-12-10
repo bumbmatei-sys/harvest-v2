@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, givingReceiptNumbers, givingReceiptSettings, ministryLocations, ministryProfileFields, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -92,7 +93,7 @@ export function yearlyGivingStatement(db: Database, user: string, workspace: str
       const number = await receiptNumber(tx, tenant, { contactId: person, year, currency });
       statements.push({ number, currency, amountCents: givingSummary(gifts).totals[0].amountCents, entries: gifts });
     }
-    if (!statements.length) throw new AccessError(404, "No gifts were recorded for this calendar year.");
+    if (!statements.length) throw new AccessError(404, message("MinistryHome.noGifts"), { reason: "no_gifts_in_year" });
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.statement.read", metadata: { year: String(year), currencyCount: String(statements.length) } });
     return { ...header, year, donorName: contact.name, statements };
   });
