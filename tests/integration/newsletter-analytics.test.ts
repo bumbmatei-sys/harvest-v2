@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { withTenant } from "../../src/server/tenancy";
 import { users } from "../../src/db/schema";
 import { createContact, recordConsent } from "../../src/server/contacts";
-import { analyticsUnavailable, newsletterAnalyticsOverview, newsletterCampaignAnalytics } from "../../src/server/newsletter-campaigns/analytics-overview";
+import { analyticsUnavailable, newsletterAnalyticsOverview, newsletterCampaignAnalytics, newsletterDashboardSummary } from "../../src/server/newsletter-campaigns/analytics-overview";
 import { changeMemberAccess } from "../../src/server/access";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { periodRange } from "../../src/lib/newsletter-analytics";
@@ -67,6 +67,22 @@ it("withholds groups of fewer than 5 everywhere and never lists a person", async
   // The other days of the same window still carry their own figures.
   expect(week.days.find((day) => day.day === daysAgo(3))?.counts?.sent).toBe(20);
   expect(JSON.stringify(week)).not.toMatch(/@|subscriber|address/i);
+});
+
+it("summarizes recent newsletter sends without disclosing small delivery cohorts", async () => {
+  const asOf = new Date("2031-02-11T12:00:00Z");
+  const day = asOf.toISOString().slice(0, 10);
+  const tiny = await seedCampaign(client, { tenant, user: owner, name: "Synthetic small send", days: [{ day, accepted: 2 }] });
+  const visible = await seedCampaign(client, { tenant, user: owner, name: "Synthetic visible send", days: [{ day, accepted: 6 }] });
+  await client.query("update newsletter_campaigns set frozen_at=$1 where id in ($2,$3)", [asOf, tiny, visible]);
+  await expect(newsletterDashboardSummary(fixture.db, admin, tenant, asOf)).resolves.toMatchObject({
+    subscribers: 0, recentCampaigns: expect.arrayContaining([
+      expect.objectContaining({ id: tiny, sent: null }),
+      expect.objectContaining({ id: visible, sent: 6 }),
+    ]),
+  });
+  await expect(newsletterDashboardSummary(fixture.db, member, tenant, asOf)).rejects.toMatchObject({ status: 404 });
+  await expect(newsletterDashboardSummary(fixture.db, other, elsewhere, asOf)).resolves.toMatchObject({ recentCampaigns: [] });
 });
 
 it("applies the small-group rule to the audience counts and respects do not contact", async () => {
