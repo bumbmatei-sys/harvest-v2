@@ -92,7 +92,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(dialog(page).getByText("Ministry", { exact: true })).toBeVisible();
   // Church network (10 Dec 2026) is for owners only; the admin below does not get it.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Members", "Church network", "Connections", "CRM"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Members", "Church network", "Referrals", "Connections", "CRM"]);
   await expect(page.getByRole("button", { name: /^(Billing|Privacy and data)/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
@@ -177,7 +177,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Ministry details", "Members", "Connections", "CRM"] : ["Profile", "Account", "Appearance"]);
+    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Ministry details", "Members", "Referrals", "Connections", "CRM"] : ["Profile", "Account", "Appearance"]);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
