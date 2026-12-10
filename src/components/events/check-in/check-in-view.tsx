@@ -35,7 +35,7 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
 
   return <div className="min-w-0 space-y-4" data-checkin-view="">
     <OfflineBar online={state.online} waiting={state.waiting} open={showWaiting} onToggle={() => setShowWaiting((value) => !value)} onSend={() => void state.retry()} />
-    {showWaiting && <WaitingList entries={state.entries} onRetry={(entry) => void state.retry(entry)} onDiscard={(entry) => void state.discard(entry)} onChoose={() => setLater(null)} />}
+    {showWaiting && <WaitingList entries={state.entries} onRetry={(entry) => void state.retry(entry)} onDiscard={(entry) => void state.discard(entry)} onChoose={(entry) => { state.choose(entry.clientActionId); setLater(null); }} />}
 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">

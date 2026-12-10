@@ -21,7 +21,7 @@ import {
 const tone = { waiting: "warning", conflict: "info", rejected: "danger" } as const;
 
 /** The actions stored on this device for this event, oldest first: Retry sends now, Discard drops the action, Choose opens the version choice. */
-export function WaitingList({ entries, onRetry, onDiscard, onChoose }: { entries: readonly QueuedAction[]; onRetry: (entry: QueuedAction) => void; onDiscard: (entry: QueuedAction) => void; onChoose: () => void }) {
+export function WaitingList({ entries, onRetry, onDiscard, onChoose }: { entries: readonly QueuedAction[]; onRetry: (entry: QueuedAction) => void; onDiscard: (entry: QueuedAction) => void; onChoose: (entry: QueuedAction) => void }) {
   const t = useTranslations("CheckIn"), format = useFormatter();
   if (entries.length === 0) return null;
   return <section id="checkin-waiting" aria-labelledby="checkin-waiting-title" className="space-y-2" data-waiting-list="">
@@ -43,7 +43,7 @@ export function WaitingList({ entries, onRetry, onDiscard, onChoose }: { entries
           </ItemContent>
           <ItemActions className="gap-1">
             {entry.state === "conflict"
-              ? <Button type="button" variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("chooseName", { name })} onClick={onChoose}><Scale aria-hidden="true" /></Button>
+              ? <Button type="button" variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("chooseName", { name })} onClick={() => onChoose(entry)}><Scale aria-hidden="true" /></Button>
               : (entry.state === "waiting" || entry.error === "refused") && <Button type="button" variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("retryName", { name })} onClick={() => onRetry(entry)}><RotateCw aria-hidden="true" /></Button>}
             <Button type="button" variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("discardName", { name })} onClick={() => onDiscard(entry)}><X aria-hidden="true" /></Button>
           </ItemActions>

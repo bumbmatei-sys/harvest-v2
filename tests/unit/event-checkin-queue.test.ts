@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { backoff, flushQueue, memoryStore, openQueue, type QueuedAction } from "../../src/lib/event-checkin/queue";
+import { readFileSync, readdirSync } from "node:fs";
+import { backoff, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, type QueuedAction } from "../../src/lib/event-checkin/queue";
+import { signOut } from "../../src/lib/sign-out";
 import { retryable, sendCheckIn } from "../../src/lib/event-checkin/client";
 import type { CheckInRecord, CheckInRequest, SendOutcome } from "../../src/lib/event-checkin/contract";
 import { CHECKIN_DB, clearCheckInsForOtherMinistry, deleteCheckInDevice } from "../../src/lib/event-checkin/idb-store";
@@ -136,6 +138,24 @@ describe("flushQueue", () => {
     expect((await queue.list(other.eventId))[0].state).toBe("waiting");
   });
 
+  it("with two stored conflicts, Choose shows the chosen one, otherwise the first", async () => {
+    const store = memoryStore(), queue = await openQueue(store, scope), server = fakeServer();
+    server.current = record({ checkedIn: false, version: 4 });
+    const first = action({ baseVersion: 1, name: "Andrew Example" }), second = action({ baseVersion: 2, name: "Rebecca Example", target: { userId: "member-2" } });
+    await queue.put(first); await queue.put(second);
+    const result = await flushQueue(queue, eventId, async (entry) => server.handle(entry));
+    expect(result.conflicts).toHaveLength(2);
+    const conflicts = pendingConflicts([], await queue.list(eventId));
+    expect(conflicts.map((item) => item.stored)).toEqual([true, true]);
+    expect(pickConflict(conflicts, null)?.entry.clientActionId).toBe(first.clientActionId);
+    expect(pickConflict(conflicts, second.clientActionId)?.entry.clientActionId).toBe(second.clientActionId);
+    expect(pickConflict(conflicts, "gone")?.entry.clientActionId).toBe(first.clientActionId);
+    // One taken online (in memory) comes before the stored ones.
+    const online = { entry: action({ name: "Samuel Example" }), current: record({ version: 9 }), stored: false };
+    expect(pickConflict(pendingConflicts([online], await queue.list(eventId)), null)).toBe(online);
+    expect(pickConflict([], null)).toBeNull();
+  });
+
   it("backs off from 2 s up to a minute", () => {
     expect(backoff(0, () => 0)).toBe(2000);
     expect(backoff(1, () => 0)).toBe(4000);
@@ -173,6 +193,51 @@ describe("device clearing", () => {
     vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { deleted.push(name); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
     await deleteCheckInDevice();
     expect(deleted).toEqual([CHECKIN_DB]);
+  });
+  it("deletes a store held for another ministry, and keeps one for this ministry", async () => {
+    vi.stubGlobal("indexedDB", { databases: async () => [{ name: CHECKIN_DB }] });
+    const remove = vi.fn(async () => undefined);
+    await clearCheckInsForOtherMinistry(scope.tenantId, async () => ({ ...scope, tenantId: "33333333-3333-4333-8333-333333333333" }), remove);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await clearCheckInsForOtherMinistry(scope.tenantId, async () => scope, remove);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+  it("every sign-out deletes the device store before the session ends", async () => {
+    const order: string[] = [];
+    vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { order.push(`delete ${name}`); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
+    const result = await signOut(async () => { order.push("sign out"); return { data: { success: true }, error: null } as never; }, { count: async () => 0, ask: null });
+    expect(order).toEqual([`delete ${CHECKIN_DB}`, "sign out"]);
+    expect(result).toMatchObject({ error: null });
+  });
+  it("asks first while check-ins are waiting: Cancel keeps everything, Sign out deletes and signs out; no question when none wait", async () => {
+    const deleted: string[] = [];
+    vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { deleted.push(name); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
+    const end = vi.fn(async () => ({ data: { success: true }, error: null }) as never);
+    const ask = vi.fn(async () => false);
+    expect(await signOut(end, { count: async () => 3, ask })).toBeNull();
+    expect(ask).toHaveBeenCalledWith(3);
+    expect(end).not.toHaveBeenCalled();
+    expect(deleted).toEqual([]);
+    ask.mockResolvedValueOnce(true);
+    expect(await signOut(end, { count: async () => 3, ask })).toMatchObject({ error: null });
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(deleted).toEqual([CHECKIN_DB]);
+    ask.mockClear();
+    await signOut(end, { count: async () => 0, ask });
+    expect(ask).not.toHaveBeenCalled();
+    expect(end).toHaveBeenCalledTimes(2);
+  });
+  it("no screen signs out without the shared helper (phone menu, Connect, account deletion, staff reviews, app shell)", () => {
+    const callers = ["src/components/app-shell.tsx", "src/components/phone-nav/free-account-menu.tsx", "src/components/connect/personal-sign-out.tsx", "src/components/connect/claim-form.tsx",
+      "src/components/delete-account-form.tsx", "src/components/discover/staff-review.tsx", "src/components/communities/staff-community-review.tsx", "src/components/giving/staff-giving-review.tsx"];
+    for (const file of callers) {
+      const source = readFileSync(file, "utf8");
+      expect(source, file).toContain('from "@/lib/sign-out"');
+      expect(source, file).not.toContain("authClient.signOut");
+    }
+    const search = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((item) =>
+      item.isDirectory() ? search(`${dir}/${item.name}`) : /\.tsx?$/.test(item.name) ? [`${dir}/${item.name}`] : []);
+    expect(search("src").filter((file) => file !== "src/lib/sign-out.ts" && readFileSync(file, "utf8").includes("authClient.signOut"))).toEqual([]);
   });
   it("does nothing on a ministry switch when the device holds no store", async () => {
     const open = vi.fn();

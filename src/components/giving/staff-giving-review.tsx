@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { StaffGivingReport } from "@/server/platform/giving";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -38,7 +38,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
     if (!result.ok) return result.status === 401 ? t("reauth") : result.error;
     setBanner(done); await refresh(status);
   }
-  async function signInAgain() { await authClient.signOut().catch(() => undefined); window.location.replace("/sign-in?next=%2Fplatform%2Fgiving"); }
+  async function signInAgain() { if (await signOutDevice().catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fgiving"); }
 
   const columns: DataTableColumn[] = [
     // Text columns wrap (cells default to one line), so the row fits the container at desktop widths instead of pushing the actions out of view.

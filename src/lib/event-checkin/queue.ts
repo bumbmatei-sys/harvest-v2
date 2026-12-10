@@ -72,6 +72,19 @@ export async function openQueue(store: QueueStore, scope: QueueScope, subtle: Su
   };
 }
 
+/** A check-in that met a newer version on the server and waits for the person's choice: in memory (taken online) or stored (sent from the queue). */
+export type PendingConflict = { entry: QueuedAction; current: CheckInRecord; stored: boolean };
+
+/** Every conflict waiting for a choice: those taken online first, then the stored ones in the order they were taken. */
+export function pendingConflicts(memory: readonly PendingConflict[], entries: readonly QueuedAction[]): PendingConflict[] {
+  return [...memory, ...entries.filter((entry) => entry.state === "conflict" && entry.current).map((entry) => ({ entry, current: entry.current!, stored: true }))];
+}
+
+/** The conflict the dialog shows: the one the person chose (Choose on its row), otherwise the first. */
+export function pickConflict(conflicts: readonly PendingConflict[], chosen: string | null) {
+  return conflicts.find((item) => item.entry.clientActionId === chosen) ?? conflicts[0] ?? null;
+}
+
 export type FlushResult = { sent: { entry: QueuedAction; record: CheckInRecord }[]; conflicts: QueuedAction[]; rejected: QueuedAction[]; retryLater: boolean };
 
 /**

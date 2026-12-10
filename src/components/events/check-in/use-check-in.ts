@@ -4,11 +4,11 @@ import { useTranslations } from "next-intl";
 import { notify } from "@/lib/toast";
 import { listCheckIns, retryable, sendCheckIn } from "@/lib/event-checkin/client";
 import { matchesAction, type CheckInAction, type CheckInRecord, type CheckInRejection, type CheckInRequest, type SendOutcome } from "@/lib/event-checkin/contract";
-import { backoff, deviceTime, flushQueue, memoryStore, openQueue, type CheckInQueue, type QueuedAction } from "@/lib/event-checkin/queue";
+import { backoff, deviceTime, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, type CheckInQueue, type PendingConflict, type QueuedAction } from "@/lib/event-checkin/queue";
 import { idbStore } from "@/lib/event-checkin/idb-store";
 
 export type RowBadge = "waiting" | "sent" | "conflict" | "rejected";
-export type PendingConflict = { entry: QueuedAction; current: CheckInRecord; stored: boolean };
+export type { PendingConflict };
 export type ActResult = { kind: "done"; record: CheckInRecord } | { kind: "queued" } | { kind: "conflict" } | { kind: "rejected"; error: CheckInRejection | "refused" };
 type Counts = { checkedIn: number; going: number };
 type Load = "loading" | "ready" | "offline" | "error";
@@ -46,7 +46,8 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
   const flushing = useRef(false), attempt = useRef(0), timer = useRef<ReturnType<typeof setTimeout> | null>(null), queryRef = useRef(""), fetched = useRef<string | null>(null);
 
   const queue = useCallback(() => (queueRef.current ??= openQueue(idbStore(), { userId, tenantId }).catch(() => openQueue(memoryStore(), { userId, tenantId }))), [tenantId, userId]);
-  const refreshEntries = useCallback(async () => { setEntries(await (await queue()).list(eventId)); }, [eventId, queue]);
+  // After sign-out the device store is gone: reads then show nothing rather than failing.
+  const refreshEntries = useCallback(async () => { setEntries(await (await queue()).list(eventId).catch(() => [])); }, [eventId, queue]);
 
   /** Server truth for one person; counts move only when the checked-in state changes. (No state update runs inside another's updater: React may call updaters twice.) */
   const recordsRef = useRef<CheckInRecord[]>([]);
@@ -91,7 +92,8 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
     flushing.current = true;
     try {
       const q = await queue();
-      const result = await flushQueue(q, eventId, (entry) => sendCheckIn(tenantId, eventId, body(entry)));
+      const result = await flushQueue(q, eventId, (entry) => sendCheckIn(tenantId, eventId, body(entry))).catch(() => null);
+      if (!result) return; // the device store was deleted (signed out)
       result.sent.forEach(({ record }) => applyRecord(record));
       markSent(result.sent.map(({ record }) => record.userId));
       if (result.sent.length) notify.success(t("sentToast", { count: result.sent.length }), { id: `checkin-sent-${eventId}` });
@@ -144,13 +146,14 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
       baseVersion: record?.version ?? 0, occurredAt: deviceTime(), name: record?.name ?? "", state: "waiting", attempts: 0, queuedAt: Date.now() });
   }, [eventId, send]);
 
-  const storedConflicts = useMemo(() => entries.filter((entry) => entry.state === "conflict" && entry.current).map((entry) => ({ entry, current: entry.current!, stored: true })), [entries]);
-  const conflict: PendingConflict | null = memoryConflicts[0] ?? storedConflicts[0] ?? null;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const conflict = useMemo(() => pickConflict(pendingConflicts(memoryConflicts, entries), chosen), [chosen, entries, memoryConflicts]);
 
   const resolve = useCallback(async (choice: "mine" | "current") => {
     if (!conflict) return;
     if (conflict.stored) await (await queue()).remove(conflict.entry.clientActionId);
-    else setMemoryConflicts((list) => list.slice(1));
+    else setMemoryConflicts((list) => list.filter((item) => item.entry.clientActionId !== conflict.entry.clientActionId));
+    setChosen(null);
     if (choice === "current") applyRecord(conflict.current);
     else await send({ ...conflict.entry, clientActionId: crypto.randomUUID(), baseVersion: conflict.current.version, state: "waiting", current: undefined, error: undefined, attempts: 0, queuedAt: Date.now() });
     await refreshEntries();
@@ -211,5 +214,5 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
     return { ...counts, checkedIn: Math.max(0, counts.checkedIn + delta) };
   }, [counts, entries, records]);
 
-  return { rows: view, counts: shownCounts, cursor, query, setQuery, load, online, entries, waiting, conflict, act, resolve, discard, retry, reload, loadMore };
+  return { rows: view, counts: shownCounts, cursor, query, setQuery, load, online, entries, waiting, conflict, choose: setChosen, act, resolve, discard, retry, reload, loadMore };
 }

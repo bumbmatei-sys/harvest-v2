@@ -17,8 +17,8 @@ import { EditingSidebar } from "@/components/editor/editing-sidebar";
 import { ContextualSidebar } from "@/components/editor/contextual-sidebar";
 import { EditorProvider, useContextualPortal, useEditorSidebar } from "@/components/editor/editor-context";
 import type { Audience } from "@/lib/audience";
-import { authClient } from "@/lib/auth-client";
-import { clearCheckInsForOtherMinistry, deleteCheckInDevice } from "@/lib/event-checkin/idb-store";
+import { signOut as signOutDevice } from "@/lib/sign-out";
+import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrandThemeMenu, ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
@@ -308,9 +308,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   async function signOut() {
     setBusy(true); setError("");
     try {
-      const result = await authClient.signOut();
+      const result = await signOutDevice();
+      if (result === null) return; // kept: check-ins are still waiting to send
       if (result.error) setError(t("couldNotSignOutTryAgain"));
-      else { await deleteCheckInDevice(); router.replace("/sign-in"); router.refresh(); }
+      else { router.replace("/sign-in"); router.refresh(); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
   }

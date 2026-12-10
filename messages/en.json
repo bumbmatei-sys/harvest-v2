@@ -13050,5 +13050,10 @@
     "chooseName": "Choose a version for {name}",
     "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
     "actionAt": "{action} · {time}"
+  },
+  "SignOutConfirm": {
+    "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
+    "confirm": "Sign out",
+    "cancel": "Cancel"
   }
 }

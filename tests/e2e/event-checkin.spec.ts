@@ -317,5 +317,29 @@ test("event check-in: roster tap, scan code, offline queue sent once on reconnec
     } finally { await context.close(); }
   });
 
+  await test.step("sign-out with a check-in still waiting asks first; Cancel keeps it, Sign out deletes the device store", async () => {
+    server.control.hold = true;
+    await row("Grace Example").getByRole("button", { name: "Undo check-in for Grace Example" }).click();
+    await expect(row("Grace Example").getByText("Waiting", { exact: true })).toBeVisible();
+    const signOutFromMenu = async () => {
+      await owner.getByRole("button", { name: "Account menu" }).first().click();
+      await owner.getByRole("menuitem", { name: "Sign out" }).click();
+    };
+    await signOutFromMenu();
+    const ask = owner.getByRole("alertdialog", { name: "1 check-in hasn't been sent yet. Sign out anyway?" });
+    await expect(ask).toBeVisible();
+    await settleForAxe(owner);
+    expect((await new AxeBuilder({ page: owner }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
+    await owner.screenshot({ path: `${shots}/checkin-signout-confirm-1440-light.png`, animations: "disabled" });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(owner).toHaveURL(/\/roster/);
+    expect((await deviceRows(owner)).count).toBe(1);
+    await signOutFromMenu();
+    await ask.getByRole("button", { name: "Sign out" }).click();
+    await expect(owner).toHaveURL(/\/sign-in/);
+    await expect.poll(() => owner.evaluate(async () => (await indexedDB.databases()).some((item) => item.name === "harvest-checkin"))).toBe(false);
+  });
+
   expect(errors).toEqual([]);
 });
