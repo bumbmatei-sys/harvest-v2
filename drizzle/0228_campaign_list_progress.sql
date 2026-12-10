@@ -28,20 +28,29 @@ CREATE FUNCTION public.campaign_list_progress(p_tenant uuid, p_campaigns uuid[],
 RETURNS TABLE (id uuid, done integer, total integer)
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
-SET app.campaign_list_progress = ''
-SET app.campaign_budget_tenant = ''
-SET app.events_tenant = ''
-SET app.community_definer_tenant = ''
 AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), '');
   stored_role text; manage_events boolean;
+  prior_campaign_list_progress text := coalesce(current_setting('app.campaign_list_progress', true), '');
+  prior_campaign_budget_tenant text := coalesce(current_setting('app.campaign_budget_tenant', true), '');
+  prior_events_tenant text := coalesce(current_setting('app.events_tenant', true), '');
+  prior_community_definer_tenant text := coalesce(current_setting('app.community_definer_tenant', true), '');
 BEGIN
-  -- Function-level SET restores the caller's values on every exit.
+  -- Rejected arguments leave the caller's scope untouched.
   IF actor IS NULL OR p_tenant IS NULL OR cardinality(p_campaigns) NOT BETWEEN 1 AND 100
     OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN; END IF;
+  PERFORM set_config('app.campaign_list_progress', '', true);
+  PERFORM set_config('app.campaign_budget_tenant', '', true);
+  PERFORM set_config('app.events_tenant', '', true);
+  PERFORM set_config('app.community_definer_tenant', '', true);
   PERFORM set_config('app.campaign_list_progress', p_tenant::text, true);
   SELECT m.role_id INTO stored_role FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor;
-  IF coalesce(public.access_role(p_tenant, actor, 'campaigns', stored_role), '') NOT IN ('owner', 'admin', 'member', 'viewer') THEN RETURN; END IF;
+  IF coalesce(public.access_role(p_tenant, actor, 'campaigns', stored_role), '') NOT IN ('owner', 'admin', 'member', 'viewer') THEN
+    PERFORM set_config('app.campaign_list_progress', prior_campaign_list_progress, true);
+    PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
+    PERFORM set_config('app.events_tenant', prior_events_tenant, true);
+    PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
+    RETURN; END IF;
   manage_events := public.access_role(p_tenant, actor, 'communities', stored_role) IN ('owner', 'admin');
   PERFORM set_config('app.campaign_budget_tenant', p_tenant::text, true);
   IF p_events THEN
@@ -71,6 +80,11 @@ BEGIN
       WHERE a.tenant_id = p_tenant AND a.draft_id = d.id AND a.role = 'leader'
     ) leaders ON true
     WHERE c.tenant_id = p_tenant AND c.id = ANY(p_campaigns) AND c.archived_at IS NULL;
+  PERFORM set_config('app.campaign_list_progress', prior_campaign_list_progress, true);
+  PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
+  PERFORM set_config('app.events_tenant', prior_events_tenant, true);
+  PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
+
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.campaign_list_progress(uuid, uuid[], boolean) FROM PUBLIC;

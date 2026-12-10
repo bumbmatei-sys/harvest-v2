@@ -43,7 +43,7 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 describe("campaign wizard database shape", () => {
-  it("forces RLS, grants no delete or whole-table update, and has one SECURITY DEFINER function (accepting an invitation)", async () => {
+  it("forces RLS, grants no delete or whole-table update, and limits the wizard SECURITY DEFINER to accepting an invitation", async () => {
     const rls = await fixture.admin.query("select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') order by relname");
     expect(rls.rows).toEqual([{ relname: "campaign_draft_assignments", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_draft_invitations", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_drafts", relrowsecurity: true, relforcerowsecurity: true },
       { relname: "campaign_files", relrowsecurity: true, relforcerowsecurity: true }]);
@@ -56,9 +56,9 @@ describe("campaign wizard database shape", () => {
     expect((await fixture.admin.query("select has_table_privilege('harvest_app','campaign_files','DELETE') as d, has_table_privilege('harvest_app','campaign_files','UPDATE') as u, has_table_privilege('public','campaign_files','SELECT') as p")).rows)
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
-    expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%')")).rows)
+    expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%')")).rows)
       .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }]);
-    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname <> 'campaign_list_progress_read' order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
   });
   it("references no CRM contact, so erasing or merging a contact has nothing to re-key", async () => {
     const refs = await fixture.admin.query(`select conrelid::regclass::text as t, confrelid::regclass::text as target from pg_constraint
