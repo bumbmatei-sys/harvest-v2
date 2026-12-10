@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
 import { readSocialAnalytics, readSocialPostAnalytics } from "../../src/server/social/analytics";
+import { socialDashboardSummary } from "../../src/server/social/dashboard-summary";
 import { runSocialAnalyticsRefresh, SOCIAL_ANALYTICS_REFRESH_ENABLED } from "../../src/server/social/analytics-worker";
 import { SocialProviderError } from "../../src/server/social/port";
 import { schedulePost, linkConnection, setConnectionEnabled } from "../../src/server/social/service";
@@ -94,6 +95,24 @@ it("distinguishes measured zero from unavailable and excludes analytics text fro
   expect(JSON.stringify((await q("select metrics from social_analytics_posts")).rows)).not.toContain("post-body-canary");
   for (const values of [{likes:"post-body-canary"},{likes:{number:1}},{message:"post-body-canary"}]) {
     await expect(snapshot(ig,randomUUID(),"2026-11-20T10:00:00Z","2026-11-19T10:00:00Z",values)).rejects.toMatchObject({code:"23514"});
+  }
+});
+
+it("summarizes scheduled posts, recent results and discovered inbox unread counts", async () => {
+  fake.analyticsPosts.set("acc-ig-1", [metric(planner.ref, { likes: 7 })]);
+  await run();
+  const scheduled = await schedulePost(f.db, p.owner, p.tenant, { connectionId: ig, content: "Synthetic scheduled post",
+    scheduledFor: new Date(Date.now() + 120_000).toISOString() }, deps);
+  try {
+    await q(`insert into social_inbox_items (tenant_id, connection_id, provider_ref, kind, activity_at)
+      values ($1,$2,'synthetic-unread','comment',now()), ($3,$4,'synthetic-foreign','comment',now())`, [p.tenant, ig, p.other, fb]);
+    const summary = await socialDashboardSummary(f.db, p.admin, p.tenant, deps);
+    expect(summary).toMatchObject({ scheduled: 1, sent: 1, unread: 1, inboxCoverage: "discovered",
+      recentPosts: [{ postId: planner.id, metrics: { likes: { value: 7 } } }] });
+    await expect(socialDashboardSummary(f.db, p.member, p.tenant, deps)).rejects.toMatchObject({ status: 404 });
+  } finally {
+    await q("delete from social_inbox_items where provider_ref in ('synthetic-unread', 'synthetic-foreign')");
+    await q("delete from social_posts where id=$1", [scheduled.post.id]);
   }
 });
 
