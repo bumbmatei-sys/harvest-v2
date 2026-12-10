@@ -470,6 +470,11 @@ describe("definers without superuser or BYPASSRLS", () => {
       // The newsletter wrappers scope access to delivery jobs and subscriber rows independently.
       await fixture.admin.query(`grant select, insert, update, delete on newsletter_subscribers, newsletter_subscriptions to ${role}`);
       for (const table of ["newsletter_subscribers", "newsletter_subscriptions"]) await fixture.admin.query(`create policy test_crm06_nl02 on ${table} to ${role} using (tenant_id = nullif(current_setting('app.nl02_tenant',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.nl02_tenant',true),'')::uuid)`);
+      // Manual giving (0220): the merge moves recurring gifts and erasure clears receipt numbers under the definer's owner, scoped by
+      // app.manual_giving_contact_tenant, as the migration's own owner policies do on Neon.
+      await fixture.admin.query(`grant select, update, delete on giving_recurrences, giving_receipt_numbers to ${role}`);
+      for (const table of ["giving_recurrences", "giving_receipt_numbers"]) await fixture.admin.query(`create policy test_crm06_manual_giving on ${table} to ${role}
+        using (tenant_id = nullif(current_setting('app.manual_giving_contact_tenant',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.manual_giving_contact_tenant',true),'')::uuid)`);
       for (const table of tables) await fixture.admin.query(`create policy test_crm06_definer on ${table} to ${role} using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
       // This fixture reassigns the merge definer without reassigning the stars table.
       await fixture.admin.query(`grant select, insert on crm_contact_stars to ${role}`);

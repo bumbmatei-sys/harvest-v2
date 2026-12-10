@@ -1,3 +1,5 @@
+import type { DiscoverCard } from "../server/discover/public";
+import type { LandingPrice } from "./catalog-landing";
 import type { BioNetwork, BioView } from "./link-in-bio";
 
 // Pure shaping for the public creator page (/creators/{tenantId}): the server answer in, plain values for the screens out. No Node imports: client components use this file.
@@ -59,4 +61,16 @@ export function creatorBioView(view: CreatorProfileView): BioView {
   }
   return { handle: "", ministryName: view.name, name: view.name, bio: view.line ?? "", tabs: [], layout: "single", showCover: true, photoAlign: "center", iconStyle: "outline",
     hasPhoto: view.logo !== null, hasCover: view.cover !== null, scheme: "auto", buttons: "filled", brandTheme: null, socials };
+}
+
+/** One course or product as the author page's server read returns it (the public catalogue directory row). */
+export type AuthorItem = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; price: LandingPrice | null; paid: boolean; priceLabel: string;
+  coverHref: string | null; author: { id: string; name: string } | null };
+/** The public author page (/creators/{tenantId}/authors/{authorId}), below its ministry's creator page. */
+export const authorPath = (tenant: string, author: string) => `/creators/${encodeURIComponent(tenant)}/authors/${encodeURIComponent(author)}`;
+/** The author page's items as the creator page's cards: the same Discover card fields, with the author as the card's host line. */
+export function authorCards(items: AuthorItem[], authorName: string): DiscoverCard[] {
+  return items.map((item) => ({ type: item.kind === "course" ? "course" : "product", id: item.id, slug: item.slug, name: item.title, summary: item.summary || null, hostName: authorName,
+    category: null, language: null, audience: null, free: !item.paid, pricing: item.priceLabel, admission: null, updatedAt: "",
+    priceCents: item.paid ? item.price?.cents ?? null : 0, currency: item.paid ? item.price?.currency ?? null : null, coverUrl: item.coverHref }));
 }

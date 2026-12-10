@@ -31555,6 +31555,225 @@
       },
       "isRLSEnabled": false
     },
+    "public.event_checkin_actions": {
+      "name": "event_checkin_actions",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_action_id": {
+          "name": "client_action_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record": {
+          "name": "record",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "event_checkin_actions_rsvp": {
+          "name": "event_checkin_actions_rsvp",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_checkin_actions_retention": {
+          "name": "event_checkin_actions_retention",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_action_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "event_checkin_actions_tenant_id_event_id_user_id_event_rsvps_tenant_id_event_id_user_id_fk": {
+          "name": "event_checkin_actions_tenant_id_event_id_user_id_event_rsvps_tenant_id_event_id_user_id_fk",
+          "tableFrom": "event_checkin_actions",
+          "tableTo": "event_rsvps",
+          "columnsFrom": [
+            "tenant_id",
+            "event_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "event_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_checkin_actions_tenant_id_event_id_client_action_id_pk": {
+          "name": "event_checkin_actions_tenant_id_event_id_client_action_id_pk",
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "client_action_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.event_checkin_limits": {
+      "name": "event_checkin_limits",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staff_id": {
+          "name": "staff_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requests": {
+          "name": "requests",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_checkin_limits_staff_id_users_id_fk": {
+          "name": "event_checkin_limits_staff_id_users_id_fk",
+          "tableFrom": "event_checkin_limits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "staff_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "event_checkin_limits_tenant_id_event_id_events_tenant_id_id_fk": {
+          "name": "event_checkin_limits_tenant_id_event_id_events_tenant_id_id_fk",
+          "tableFrom": "event_checkin_limits",
+          "tableTo": "events",
+          "columnsFrom": [
+            "tenant_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_checkin_limits_tenant_id_event_id_staff_id_pk": {
+          "name": "event_checkin_limits_tenant_id_event_id_staff_id_pk",
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "staff_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.event_files": {
       "name": "event_files",
       "schema": "",
@@ -31809,6 +32028,38 @@
       },
       "isRLSEnabled": false
     },
+    "public.event_pass_signing_key": {
+      "name": "event_pass_signing_key",
+      "schema": "",
+      "columns": {
+        "singleton": {
+          "name": "singleton",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "secret": {
+          "name": "secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()::text || gen_random_uuid()::text"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "event_pass_signing_key_singleton": {
+          "name": "event_pass_signing_key_singleton",
+          "value": "\"event_pass_signing_key\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.event_rsvps": {
       "name": "event_rsvps",
       "schema": "",
@@ -31830,6 +32081,57 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "checkin_user_id": {
+          "name": "checkin_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "pass_id": {
+          "name": "pass_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "checked_in_at": {
+          "name": "checked_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_in_by": {
+          "name": "checked_in_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checkin_undone_at": {
+          "name": "checkin_undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checkin_method": {
+          "name": "checkin_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checkin_version": {
+          "name": "checkin_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "state": {
           "name": "state",
@@ -31943,6 +32245,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "event_rsvps_checked_in_by_users_id_fk": {
+          "name": "event_rsvps_checked_in_by_users_id_fk",
+          "tableFrom": "event_rsvps",
+          "tableTo": "users",
+          "columnsFrom": [
+            "checked_in_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "event_rsvps_tenant_id_event_id_events_tenant_id_id_fk": {
           "name": "event_rsvps_tenant_id_event_id_events_tenant_id_id_fk",
           "tableFrom": "event_rsvps",
@@ -31969,9 +32284,32 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "event_rsvps_checkin_user": {
+          "name": "event_rsvps_checkin_user",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "checkin_user_id"
+          ]
+        },
+        "event_rsvps_pass": {
+          "name": "event_rsvps_pass",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "event_id",
+            "pass_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "event_rsvp_checkin": {
+          "name": "event_rsvp_checkin",
+          "value": "\"event_rsvps\".\"checkin_version\" >= 0 and\n    (\"event_rsvps\".\"checked_in_at\" is null) = (\"event_rsvps\".\"checkin_method\" is null) and\n    (\"event_rsvps\".\"checkin_method\" is null or \"event_rsvps\".\"checkin_method\" in ('tap','qr'))"
+        },
         "event_rsvp_state": {
           "name": "event_rsvp_state",
           "value": "\"event_rsvps\".\"state\" in ('going','maybe','not_going','waitlisted') and (\"event_rsvps\".\"state\" = 'waitlisted') = (\"event_rsvps\".\"waitlisted_at\" is not null) and \"event_rsvps\".\"version\" > 0 and jsonb_typeof(\"event_rsvps\".\"sources\") = 'object'"
@@ -34977,485 +35315,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.giving_receipt_numbers": {
-      "name": "giving_receipt_numbers",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "number": {
-          "name": "number",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "entry_id": {
-          "name": "entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "year": {
-          "name": "year",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "giving_receipt_entry_idx": {
-          "name": "giving_receipt_entry_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entry_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "giving_receipt_statement_idx": {
-          "name": "giving_receipt_statement_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "year",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "currency",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "giving_receipt_numbers_tenant_id_giving_receipt_settings_tenant_id_fk": {
-          "name": "giving_receipt_numbers_tenant_id_giving_receipt_settings_tenant_id_fk",
-          "tableFrom": "giving_receipt_numbers",
-          "tableTo": "giving_receipt_settings",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "giving_receipt_entry_fk": {
-          "name": "giving_receipt_entry_fk",
-          "tableFrom": "giving_receipt_numbers",
-          "tableTo": "giving_ledger_entries",
-          "columnsFrom": [
-            "tenant_id",
-            "entry_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "giving_receipt_contact_fk": {
-          "name": "giving_receipt_contact_fk",
-          "tableFrom": "giving_receipt_numbers",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "tenant_id",
-            "contact_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giving_receipt_numbers_tenant_id_number_pk": {
-          "name": "giving_receipt_numbers_tenant_id_number_pk",
-          "columns": [
-            "tenant_id",
-            "number"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "giving_receipt_subject": {
-          "name": "giving_receipt_subject",
-          "value": "num_nonnulls(\"giving_receipt_numbers\".\"entry_id\", \"giving_receipt_numbers\".\"contact_id\") = 1 and (\"giving_receipt_numbers\".\"year\" is not null) = (\"giving_receipt_numbers\".\"contact_id\" is not null) and (\"giving_receipt_numbers\".\"currency\" is not null) = (\"giving_receipt_numbers\".\"contact_id\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.giving_receipt_settings": {
-      "name": "giving_receipt_settings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "footer": {
-          "name": "footer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "last_number": {
-          "name": "last_number",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "giving_receipt_settings_tenant_id_workspaces_tenant_id_fk": {
-          "name": "giving_receipt_settings_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "giving_receipt_settings",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "giving_receipt_footer": {
-          "name": "giving_receipt_footer",
-          "value": "length(\"giving_receipt_settings\".\"footer\") <= 1000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.giving_recurrences": {
-      "name": "giving_recurrences",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "contact_id": {
-          "name": "contact_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supporter_name": {
-          "name": "supporter_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_cents": {
-          "name": "amount_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "frequency": {
-          "name": "frequency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_on": {
-          "name": "ends_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "giving_recurrence_contact_idx": {
-          "name": "giving_recurrence_contact_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "contact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "giving_recurrences_tenant_id_workspaces_tenant_id_fk": {
-          "name": "giving_recurrences_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "giving_recurrences",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "giving_recurrence_contact_fk": {
-          "name": "giving_recurrence_contact_fk",
-          "tableFrom": "giving_recurrences",
-          "tableTo": "contacts",
-          "columnsFrom": [
-            "tenant_id",
-            "contact_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giving_recurrences_tenant_id_id_pk": {
-          "name": "giving_recurrences_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "giving_recurrence_subject": {
-          "name": "giving_recurrence_subject",
-          "value": "num_nonnulls(\"giving_recurrences\".\"contact_id\", \"giving_recurrences\".\"supporter_name\") = 1 and (\"giving_recurrences\".\"supporter_name\" is null or length(btrim(\"giving_recurrences\".\"supporter_name\")) between 1 and 120)"
-        },
-        "giving_recurrence_schedule": {
-          "name": "giving_recurrence_schedule",
-          "value": "\"giving_recurrences\".\"frequency\" in ('weekly','monthly','quarterly','yearly') and \"giving_recurrences\".\"starts_on\" >= date '1900-01-01' and (\"giving_recurrences\".\"ends_on\" is null or \"giving_recurrences\".\"ends_on\" >= \"giving_recurrences\".\"starts_on\")"
-        },
-        "giving_recurrence_amount": {
-          "name": "giving_recurrence_amount",
-          "value": "\"giving_recurrences\".\"amount_cents\" between 1 and 1000000000000 and \"giving_recurrences\".\"currency\" in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.giving_reminders": {
-      "name": "giving_reminders",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recurrence_id": {
-          "name": "recurrence_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_on": {
-          "name": "due_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient_user_id": {
-          "name": "recipient_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "giving_reminder_inbox_idx": {
-          "name": "giving_reminder_inbox_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recipient_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "giving_reminder_recurrence_fk": {
-          "name": "giving_reminder_recurrence_fk",
-          "tableFrom": "giving_reminders",
-          "tableTo": "giving_recurrences",
-          "columnsFrom": [
-            "tenant_id",
-            "recurrence_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "giving_reminder_member_fk": {
-          "name": "giving_reminder_member_fk",
-          "tableFrom": "giving_reminders",
-          "tableTo": "workspace_members",
-          "columnsFrom": [
-            "tenant_id",
-            "recipient_user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giving_reminders_tenant_id_recurrence_id_due_on_recipient_user_id_pk": {
-          "name": "giving_reminders_tenant_id_recurrence_id_due_on_recipient_user_id_pk",
-          "columns": [
-            "tenant_id",
-            "recurrence_id",
-            "due_on",
-            "recipient_user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.giving_report_quotas": {
       "name": "giving_report_quotas",
       "schema": "",
@@ -35754,253 +35613,6 @@
         "giving_standing_hidden_reason": {
           "name": "giving_standing_hidden_reason",
           "value": "not \"giving_standing\".\"hidden\" or \"giving_standing\".\"reason\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.giving_statement_mappings": {
-      "name": "giving_statement_mappings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "layout": {
-          "name": "layout",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mapping": {
-          "name": "mapping",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "giving_statement_mappings_tenant_id_workspaces_tenant_id_fk": {
-          "name": "giving_statement_mappings_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "giving_statement_mappings",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giving_statement_mappings_tenant_id_layout_pk": {
-          "name": "giving_statement_mappings_tenant_id_layout_pk",
-          "columns": [
-            "tenant_id",
-            "layout"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.giving_statement_rows": {
-      "name": "giving_statement_rows",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "gift_date": {
-          "name": "gift_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_cents": {
-          "name": "amount_cents",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reference": {
-          "name": "reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counterparty_name": {
-          "name": "counterparty_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gift_id": {
-          "name": "gift_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "giving_statement_row_pending_idx": {
-          "name": "giving_statement_row_pending_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fingerprint",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"giving_statement_rows\".\"fingerprint\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "giving_statement_row_expiry_idx": {
-          "name": "giving_statement_row_expiry_idx",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"giving_statement_rows\".\"expires_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "giving_statement_row_review_idx": {
-          "name": "giving_statement_row_review_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "giving_statement_rows_tenant_id_workspaces_tenant_id_fk": {
-          "name": "giving_statement_rows_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "giving_statement_rows",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "giving_statement_row_gift_fk": {
-          "name": "giving_statement_row_gift_fk",
-          "tableFrom": "giving_statement_rows",
-          "tableTo": "giving_ledger_entries",
-          "columnsFrom": [
-            "tenant_id",
-            "gift_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giving_statement_rows_tenant_id_id_pk": {
-          "name": "giving_statement_rows_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "giving_statement_row_payload": {
-          "name": "giving_statement_row_payload",
-          "value": "(\"giving_statement_rows\".\"gift_id\" is null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 5\n    and \"giving_statement_rows\".\"amount_cents\" between 1 and 1000000000000 and \"giving_statement_rows\".\"fingerprint\" ~ '^[0-9a-f]{64}$') or\n    (\"giving_statement_rows\".\"gift_id\" is not null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"reference\", \"giving_statement_rows\".\"counterparty_name\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 0)"
         }
       },
       "isRLSEnabled": false
@@ -50158,6 +49770,732 @@
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.giving_recurrences": {
+      "name": "giving_recurrences",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supporter_name": {
+          "name": "supporter_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "frequency": {
+          "name": "frequency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "giving_recurrence_contact_idx": {
+          "name": "giving_recurrence_contact_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "giving_recurrences_tenant_id_workspaces_tenant_id_fk": {
+          "name": "giving_recurrences_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "giving_recurrences",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "giving_recurrence_contact_fk": {
+          "name": "giving_recurrence_contact_fk",
+          "tableFrom": "giving_recurrences",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "tenant_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "giving_recurrences_tenant_id_id_pk": {
+          "name": "giving_recurrences_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "giving_recurrence_subject": {
+          "name": "giving_recurrence_subject",
+          "value": "num_nonnulls(\"giving_recurrences\".\"contact_id\", \"giving_recurrences\".\"supporter_name\") = 1 and (\"giving_recurrences\".\"supporter_name\" is null or length(btrim(\"giving_recurrences\".\"supporter_name\")) between 1 and 120)"
+        },
+        "giving_recurrence_schedule": {
+          "name": "giving_recurrence_schedule",
+          "value": "\"giving_recurrences\".\"frequency\" in ('weekly','monthly','quarterly','yearly') and \"giving_recurrences\".\"starts_on\" >= date '1900-01-01' and (\"giving_recurrences\".\"ends_on\" is null or \"giving_recurrences\".\"ends_on\" >= \"giving_recurrences\".\"starts_on\")"
+        },
+        "giving_recurrence_amount": {
+          "name": "giving_recurrence_amount",
+          "value": "\"giving_recurrences\".\"amount_cents\" between 1 and 1000000000000 and \"giving_recurrences\".\"currency\" in ('USD','EUR','GBP','CAD','AUD','NZD','CHF','ZAR','BRL','MXN','INR','PHP','KES','NGN','GHS','RON')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.giving_receipt_numbers": {
+      "name": "giving_receipt_numbers",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "giving_receipt_entry_idx": {
+          "name": "giving_receipt_entry_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "giving_receipt_statement_idx": {
+          "name": "giving_receipt_statement_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "currency",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "giving_receipt_numbers_tenant_id_giving_receipt_settings_tenant_id_fk": {
+          "name": "giving_receipt_numbers_tenant_id_giving_receipt_settings_tenant_id_fk",
+          "tableFrom": "giving_receipt_numbers",
+          "tableTo": "giving_receipt_settings",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "giving_receipt_entry_fk": {
+          "name": "giving_receipt_entry_fk",
+          "tableFrom": "giving_receipt_numbers",
+          "tableTo": "giving_ledger_entries",
+          "columnsFrom": [
+            "tenant_id",
+            "entry_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "giving_receipt_contact_fk": {
+          "name": "giving_receipt_contact_fk",
+          "tableFrom": "giving_receipt_numbers",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "tenant_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "giving_receipt_numbers_tenant_id_number_pk": {
+          "name": "giving_receipt_numbers_tenant_id_number_pk",
+          "columns": [
+            "tenant_id",
+            "number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "giving_receipt_subject": {
+          "name": "giving_receipt_subject",
+          "value": "num_nonnulls(\"giving_receipt_numbers\".\"entry_id\", \"giving_receipt_numbers\".\"contact_id\") = 1 and (\"giving_receipt_numbers\".\"year\" is not null) = (\"giving_receipt_numbers\".\"contact_id\" is not null) and (\"giving_receipt_numbers\".\"currency\" is not null) = (\"giving_receipt_numbers\".\"contact_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.giving_receipt_settings": {
+      "name": "giving_receipt_settings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "footer": {
+          "name": "footer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "last_number": {
+          "name": "last_number",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "giving_receipt_settings_tenant_id_workspaces_tenant_id_fk": {
+          "name": "giving_receipt_settings_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "giving_receipt_settings",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "giving_receipt_footer": {
+          "name": "giving_receipt_footer",
+          "value": "length(\"giving_receipt_settings\".\"footer\") <= 1000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.giving_reminders": {
+      "name": "giving_reminders",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurrence_id": {
+          "name": "recurrence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_user_id": {
+          "name": "recipient_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "giving_reminder_inbox_idx": {
+          "name": "giving_reminder_inbox_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recipient_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "giving_reminder_recurrence_fk": {
+          "name": "giving_reminder_recurrence_fk",
+          "tableFrom": "giving_reminders",
+          "tableTo": "giving_recurrences",
+          "columnsFrom": [
+            "tenant_id",
+            "recurrence_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "giving_reminder_member_fk": {
+          "name": "giving_reminder_member_fk",
+          "tableFrom": "giving_reminders",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "recipient_user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "giving_reminders_tenant_id_recurrence_id_due_on_recipient_user_id_pk": {
+          "name": "giving_reminders_tenant_id_recurrence_id_due_on_recipient_user_id_pk",
+          "columns": [
+            "tenant_id",
+            "recurrence_id",
+            "due_on",
+            "recipient_user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.giving_statement_rows": {
+      "name": "giving_statement_rows",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "gift_date": {
+          "name": "gift_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counterparty_name": {
+          "name": "counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gift_id": {
+          "name": "gift_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "giving_statement_row_pending_idx": {
+          "name": "giving_statement_row_pending_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"giving_statement_rows\".\"fingerprint\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "giving_statement_row_expiry_idx": {
+          "name": "giving_statement_row_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"giving_statement_rows\".\"expires_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "giving_statement_row_review_idx": {
+          "name": "giving_statement_row_review_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "giving_statement_rows_tenant_id_workspaces_tenant_id_fk": {
+          "name": "giving_statement_rows_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "giving_statement_rows",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "giving_statement_row_gift_fk": {
+          "name": "giving_statement_row_gift_fk",
+          "tableFrom": "giving_statement_rows",
+          "tableTo": "giving_ledger_entries",
+          "columnsFrom": [
+            "tenant_id",
+            "gift_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "giving_statement_rows_tenant_id_id_pk": {
+          "name": "giving_statement_rows_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "giving_statement_row_payload": {
+          "name": "giving_statement_row_payload",
+          "value": "(\"giving_statement_rows\".\"gift_id\" is null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 5\n    and \"giving_statement_rows\".\"amount_cents\" between 1 and 1000000000000 and \"giving_statement_rows\".\"fingerprint\" ~ '^[0-9a-f]{64}$') or\n    (\"giving_statement_rows\".\"gift_id\" is not null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"reference\", \"giving_statement_rows\".\"counterparty_name\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.giving_statement_mappings": {
+      "name": "giving_statement_mappings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "layout": {
+          "name": "layout",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mapping": {
+          "name": "mapping",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "giving_statement_mappings_tenant_id_workspaces_tenant_id_fk": {
+          "name": "giving_statement_mappings_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "giving_statement_mappings",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "giving_statement_mappings_tenant_id_layout_pk": {
+          "name": "giving_statement_mappings_tenant_id_layout_pk",
+          "columns": [
+            "tenant_id",
+            "layout"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

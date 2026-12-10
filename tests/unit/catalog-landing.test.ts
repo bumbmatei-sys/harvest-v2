@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToInput, formatMoney, landingBody, landingInput, saleProblem, toCents } from "../../src/lib/catalog-landing";
+import { centsToInput, formatMoney, landingBody, landingInput, ratingBars, saleProblem, toCents } from "../../src/lib/catalog-landing";
 
 const now = Date.parse("2026-11-27T12:00:00Z");
 const price = { cents: 2900, currency: "USD" as const };
@@ -35,5 +35,16 @@ describe("landing sale rules", () => {
   it("keeps the long text as sanitised block JSON", () => {
     expect(landingBody(null)).toBeNull();
     expect(landingBody({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] })).toMatchObject({ type: "doc" });
+  });
+});
+
+describe("rating bars", () => {
+  it("lists 5 down to 1 with counts, scaled to the largest count", () => {
+    expect(ratingBars({ 1: 1, 2: 0, 3: 0, 4: 2, 5: 4 })).toEqual([
+      { stars: 5, count: 4, percent: 100 }, { stars: 4, count: 2, percent: 50 }, { stars: 3, count: 0, percent: 0 }, { stars: 2, count: 0, percent: 0 }, { stars: 1, count: 1, percent: 25 }]);
+  });
+  it("has empty bars with no reviews and counts beyond the listed cards", () => {
+    expect(ratingBars({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }).map((bar) => bar.percent)).toEqual([0, 0, 0, 0, 0]);
+    expect(ratingBars({ 1: 0, 2: 0, 3: 3, 4: 0, 5: 31 })[0]).toEqual({ stars: 5, count: 31, percent: 100 });
   });
 });
