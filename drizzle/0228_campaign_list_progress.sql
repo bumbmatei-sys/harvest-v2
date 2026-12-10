@@ -25,7 +25,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.campaign_list_progress(p_tenant uuid, p_campaigns uuid[], p_events boolean)
-RETURNS TABLE (id uuid, done integer, total integer)
+RETURNS TABLE (id uuid, done integer)
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -37,25 +37,22 @@ DECLARE actor text := nullif(current_setting('app.user_id', true), '');
   prior_community_definer_tenant text := coalesce(current_setting('app.community_definer_tenant', true), '');
 BEGIN
   -- Rejected arguments leave the caller's scope untouched.
-  IF actor IS NULL OR p_tenant IS NULL OR cardinality(p_campaigns) NOT BETWEEN 1 AND 100
+  IF actor IS NULL OR p_tenant IS NULL OR coalesce(cardinality(p_campaigns), 0) NOT BETWEEN 1 AND 100
     OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN; END IF;
-  PERFORM set_config('app.campaign_list_progress', '', true);
-  PERFORM set_config('app.campaign_budget_tenant', '', true);
-  PERFORM set_config('app.events_tenant', '', true);
-  PERFORM set_config('app.community_definer_tenant', '', true);
   PERFORM set_config('app.campaign_list_progress', p_tenant::text, true);
   SELECT m.role_id INTO stored_role FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor;
-  IF coalesce(public.access_role(p_tenant, actor, 'campaigns', stored_role), '') NOT IN ('owner', 'admin', 'member', 'viewer') THEN
+  IF stored_role IS NULL OR coalesce(public.access_role(p_tenant, actor, 'campaigns', stored_role), '') NOT IN ('owner', 'admin', 'member', 'viewer') THEN
     PERFORM set_config('app.campaign_list_progress', prior_campaign_list_progress, true);
-    PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
-    PERFORM set_config('app.events_tenant', prior_events_tenant, true);
-    PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
-    RETURN; END IF;
+    RETURN;
+  END IF;
   manage_events := public.access_role(p_tenant, actor, 'communities', stored_role) IN ('owner', 'admin');
   PERFORM set_config('app.campaign_budget_tenant', p_tenant::text, true);
   IF p_events THEN
     PERFORM set_config('app.events_tenant', p_tenant::text, true);
     PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
+  ELSE
+    PERFORM set_config('app.events_tenant', '', true);
+    PERFORM set_config('app.community_definer_tenant', '', true);
   END IF;
 
   -- Mirror the automatic checklist items. Event evidence uses the same visibility predicate as the campaign events list.
@@ -72,7 +69,7 @@ BEGIN
         WHERE l.tenant_id = p_tenant AND l.campaign_id = c.id
           AND (manage_events OR (e.published_at IS NOT NULL AND e.status = 'published'
             AND public.events_sources(p_tenant, e.id, actor, statement_timestamp()) <> '{}'::jsonb)))
-    ) completed), 9
+    ) completed)
     FROM public.campaigns c
     LEFT JOIN public.campaign_drafts d ON d.tenant_id = c.tenant_id AND d.campaign_id = c.id
     LEFT JOIN LATERAL (
@@ -84,7 +81,6 @@ BEGIN
   PERFORM set_config('app.campaign_budget_tenant', prior_campaign_budget_tenant, true);
   PERFORM set_config('app.events_tenant', prior_events_tenant, true);
   PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
-
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.campaign_list_progress(uuid, uuid[], boolean) FROM PUBLIC;
