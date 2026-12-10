@@ -2,5 +2,5 @@ import { MinistryCommunityPage, ministryCommunityMetadata, type MinistryCommunit
 
 // A community opened from the ministry's Discover, inside the ministry shell on the desktop (founder, 6 Dec 2026).
 export const dynamic = "force-dynamic";
-export function generateMetadata(props: MinistryCommunityProps) { return ministryCommunityMetadata(props); }
+export function generateMetadata() { return ministryCommunityMetadata(); }
 export default function MinistryDiscoverCommunityPage(props: MinistryCommunityProps) { return MinistryCommunityPage(props, "discover"); }

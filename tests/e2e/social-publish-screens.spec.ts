@@ -82,7 +82,12 @@ const fixtures: Record<string, Buffer> = {
 const snap = (page: Page, name: string) => page.screenshot({ path: `${shots}/${name}.png`, animations: "disabled" });
 async function tapTargets(page: Page, selector: string) {
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const item of await page.locator(selector).all()) { if (!(await item.isVisible())) continue; const box = await item.boundingBox(); if (box) expect(box.height, await item.innerText().catch(() => selector)).toBeGreaterThanOrEqual(43.5); }
+  // One atomic read of every visible match: per-element locators can re-render away after the resize and wait 30 s.
+  const boxes = await page.locator(selector).evaluateAll((nodes) => nodes.flatMap((node) => {
+    const rect = node.getBoundingClientRect(), style = getComputedStyle(node);
+    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" ? [{ height: rect.height, label: node.textContent?.trim() || node.getAttribute("aria-label") || "" }] : [];
+  }));
+  for (const box of boxes) expect(box.height, box.label || selector).toBeGreaterThanOrEqual(43.5);
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 

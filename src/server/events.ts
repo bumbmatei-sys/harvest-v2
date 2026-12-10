@@ -7,6 +7,7 @@ import { withUser } from "./tenancy";
 import { AccessError } from "./permissions";
 import { communitiesEnabled } from "./communities-mode";
 import { communityRoute } from "./community-route";
+import { workerSettings } from "./worker-settings";
 
 export function eventsEnabled(env: Record<string, string | undefined> = process.env) {
   return env.NODE_ENV !== "production" && communitiesEnabled(env);
@@ -106,4 +107,94 @@ export function eventsRoute<P>(run: Parameters<typeof communityRoute<P>>[0], opt
   const route = communityRoute(run, options);
   return (request: Request, context: { params: Promise<P> }) =>
     eventsEnabled() ? route(request, context) : Promise.resolve(new Response(null, { status: 404 }));
+}
+
+export type CheckInRecord = {
+  userId: string;
+  name: string;
+  rsvp: State;
+  checkedIn: boolean;
+  checkedInAt: string | null;
+  method: "tap" | "qr" | null;
+  version: number;
+};
+
+type CheckInPage = { items: CheckInRecord[]; counts: { checkedIn: number; going: number }; nextCursor: string | null };
+type CheckInPass = { token: string; expiresAt: string };
+type CheckInResult = { status: "applied" | "replayed"; record: CheckInRecord };
+type CheckInConflict = {
+  status: "conflict";
+  current: CheckInRecord;
+  attempted: { action: "check_in" | "undo"; occurredAt: string };
+};
+type CheckInError = "pass_invalid" | "pass_expired" | "not_signed_up" | "event_not_open" | "action_id_reused";
+type CheckInWriteResponse = { outcome: "ok"; data: CheckInResult } | { outcome: "conflict"; data: CheckInConflict }
+  | { outcome: CheckInError | "not_found" | "invalid" } | { outcome: "limited"; retryAfter: number };
+
+const checkinAction = z.object({
+  clientActionId: uuid,
+  action: z.enum(["check_in", "undo"]),
+  userId: uuid.optional(),
+  passToken: z.string().optional(),
+  baseVersion: version,
+  occurredAt: datetime,
+}).strict().refine((value) => (value.userId === undefined) !== (value.passToken === undefined));
+
+function eventCheckinsEnabled() {
+  const env = workerSettings.getStore()?.features ?? process.env;
+  return eventsEnabled() && eventsEnabled(env) && env.HARVEST_EVENT_CHECKINS === "1";
+}
+
+async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass", input: object = {}) {
+  const tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
+  if (!eventCheckinsEnabled() || !tenant.success || !event.success) {
+    throw new AccessError(404, message("Errors.communityNotFound"));
+  }
+  return withUser(db, user, async (tx) => (await tx.execute<{ result: T }>(
+    sql`select public.event_checkin_operate(${tenant.data}::uuid, ${event.data}::uuid, ${action}, ${JSON.stringify(input)}::jsonb) as result`,
+  )).rows[0].result);
+}
+
+export async function listEventCheckins(db: Database, user: string, tenantId: string, id: string, after: string | null, q: string | null) {
+  const input = {
+    after: uuid.nullable().parse(after || null),
+    q: z.string().trim().max(255).refine(plainText).nullable().parse(q),
+  };
+  return resultData(await operateCheckin<EventResponse<CheckInPage>>(db, user, tenantId, id, "list", input));
+}
+
+export async function getEventCheckinPass(db: Database, user: string, tenantId: string, id: string) {
+  return resultData(await operateCheckin<EventResponse<CheckInPass>>(db, user, tenantId, id, "pass"));
+}
+
+export async function applyEventCheckin(db: Database, user: string, tenantId: string, id: string, body: unknown) {
+  const input = checkinAction.safeParse(body);
+  // PostgreSQL JSON rejects NUL and unpaired surrogates. Send an invalid
+  // token so the database still applies the rate limit and replay check first.
+  if (input.success && input.data.passToken !== undefined) {
+    const token = input.data.passToken;
+    if (token.includes("\0") || !token.isWellFormed()) input.data.passToken = "invalid pass";
+  }
+  const result = await operateCheckin<CheckInWriteResponse>(db, user, tenantId, id, "apply", input.success ? input.data : {});
+  switch (result.outcome) {
+    case "ok": return result.data;
+    case "conflict": return Response.json(result.data, { status: 409 });
+    case "not_found": throw new AccessError(404, message("Errors.communityNotFound"));
+    case "invalid": throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+    case "limited": return Response.json({ error: message("Errors.communityWriteLimited") }, {
+      status: 429, headers: { "Retry-After": String(result.retryAfter) },
+    });
+    default: return Response.json({ error: result.outcome }, { status: 422 });
+  }
+}
+
+export function eventCheckinsRoute<P>(run: Parameters<typeof eventsRoute<P>>[0], options: { write: boolean; maxJsonBytes?: number }) {
+  const route = eventsRoute(run, options);
+  return async (request: Request, context: { params: Promise<P> }) => {
+    const response = eventCheckinsEnabled()
+      ? await route(request, context)
+      : Response.json({ error: message("Errors.communityNotFound") }, { status: 404 });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  };
 }

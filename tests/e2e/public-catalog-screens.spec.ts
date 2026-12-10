@@ -186,6 +186,44 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await visitor.keyboard.press("Escape");
   await visitor.setViewportSize({ width: 1280, height: 900 });
 
+  // The author page: the creator page's screen for the owner's public courses and products; each card opens its landing page; anything else is 404.
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
+  expect((await visitor.goto(authorPage))?.status()).toBe(200);
+  await hydrated(visitor);
+  await expect(visitor.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
+  const authorCards = visitor.locator("[data-creator-grid] [data-slot=listing-card]");
+  await expect(authorCards).toHaveCount(3);
+  await expect(visitor.locator("[data-creator-grid]").getByRole("heading", { name: "Grace Bible Study" })).toHaveCount(0);
+  await expect(visitor.locator("[data-creator-grid]").getByRole("link", { name: /Foundations of Prayer/ }).first()).toHaveAttribute("href", `/courses/prayer-${suffix}`);
+  await expect(visitor.locator("[data-creator-grid]").getByRole("link", { name: /Welcome guide/ }).first()).toHaveAttribute("href", `/products/welcome-guide-${suffix}`);
+  await expect(visitor.getByRole("navigation", { name: "Type" })).toHaveCount(0);
+  await visitor.getByRole("button", { name: "Share" }).click();
+  await expect(visitor.getByRole("dialog", { name: "Share this page" }).getByRole("textbox", { name: "Link" })).toHaveValue(new RegExp(`/creators/${tenant}/authors/${authorId}$`));
+  await visitor.keyboard.press("Escape");
+  await visitor.locator("[data-creator-grid]").getByRole("link", { name: /Foundations of Prayer/ }).first().click();
+  await expect(visitor).toHaveURL(new RegExp(`/courses/prayer-${suffix}$`));
+  await expect(visitor.getByRole("heading", { name: "Foundations of Prayer", level: 1 })).toBeVisible();
+  // Unknown author, a signed-in person with nothing public in this ministry, an unknown ministry and a malformed address all answer 404.
+  const nobody = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
+  await signIn(nobody);
+  expect((await nobody.request.put("/api/account/profile", { headers: { origin }, data: { name: "Mark Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const nobodyId = (await (await nobody.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (const path of [`/creators/${tenant}/authors/${crypto.randomUUID()}`, `/creators/${tenant}/authors/${nobodyId}`, `/creators/${crypto.randomUUID()}/authors/${authorId}`, `/creators/not-a-ministry/authors/${authorId}`]) {
+    expect((await visitor.goto(path))?.status(), path).toBe(404);
+  }
+  await nobody.context().close();
+  await visitor.goto(authorPage);
+  await hydrated(visitor);
+  await audit(visitor, "author");
+  // Phone: the detail bar over the cover and the rows; More holds Share.
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  await visitor.goto(authorPage);
+  await hydrated(visitor);
+  await expect(visitor.getByTestId("phone-detail-header")).toBeVisible();
+  await expect(visitor.locator("[data-creator-phone] [data-discover-row]")).toHaveCount(3);
+  await visitor.setViewportSize({ width: 1280, height: 900 });
+
   // Signed in on desktop the pages sit in the member shell (the icon rail with the free app's tabs); signed out they do not.
   for (const path of ["/discover", "/courses", "/products", `/creators/${tenant}`]) {
     await page.goto(path);

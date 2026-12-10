@@ -94,7 +94,7 @@ export async function MinistryCommunityPage({ params, searchParams }: MinistryCo
   </CommunityEmbedScope>;
 }
 
-export async function ministryCommunityMetadata({ params }: MinistryCommunityProps) {
-  const { slug } = await params, community = communitiesEnabled() ? await getPublicCommunity(getDb(), slug).catch(() => null) : null;
-  return { ...(community ? { title: community.name } : {}), referrer: "no-referrer" as const, robots: { index: false, follow: false } };
+// Static metadata: no community read here, so the head cannot bypass the page's read charge and membership check.
+export function ministryCommunityMetadata() {
+  return { referrer: "no-referrer" as const, robots: { index: false, follow: false } };
 }
