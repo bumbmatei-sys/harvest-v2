@@ -55,6 +55,7 @@ import { GivingMark } from "@/components/giving/giving-logos";
 import { MethodDialog, fromMethod, toInput } from "@/components/giving/ways-to-give-method-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { givingLimits } from "@/lib/ways-to-give";
+import { tapArea } from "@/lib/tap-area";
 import type { GivingMethod, GivingStanding } from "@/server/ways-to-give";
 
 const summary = (m: GivingMethod) => m.iban ? `${m.iban.slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? new URL(m.url).hostname : "");
@@ -177,7 +178,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
                 <ItemActions>
                   <label className="flex size-11 items-center justify-center lg:size-auto">
                   <Switch
-                    className="max-lg:relative max-lg:after:absolute max-lg:after:-inset-[13px] max-lg:after:content-['']"
+                    className={tapArea.switch}
                     checked={method.enabled}
                     disabled={busy}
                     aria-label={t("showLabel", { label: method.label })}
