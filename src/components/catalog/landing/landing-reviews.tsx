@@ -4,14 +4,15 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import type { LandingReview } from "@/lib/catalog-landing";
-import { LandingReviewCard, Stars } from "./landing-review-card";
+import type { LandingReview, PublicLanding } from "@/lib/catalog-landing";
+import { LandingRatingSummary } from "./landing-rating-summary";
+import { LandingReviewCard } from "./landing-review-card";
 
-/** The reviews section: header with the average, then the review cards (customer-reviews5) in the kit's two-column grid, six at first with the products/[id]
+/** The reviews section: header, the rating summary with the star bars (customer-reviews6), then the review cards (customer-reviews5) in the kit's two-column grid, six at first with the products/[id]
  * list's Load more button for the rest, and the caller's review form. */
 const page = 6;
-export function LandingReviews({ reviews, rating, form }: { reviews: LandingReview[]; rating: { average: number | null; count: number }; form?: React.ReactNode }) {
-  const t = useTranslations("CatalogLanding"), r = useTranslations("CatalogLanding.reviews");
+export function LandingReviews({ reviews, rating, form }: { reviews: LandingReview[]; rating: PublicLanding["rating"]; form?: React.ReactNode }) {
+  const r = useTranslations("CatalogLanding.reviews");
   const [shown, setShown] = useState(page);
   return (
     <section className="w-full" aria-labelledby="landing-reviews" id="reviews">
@@ -24,11 +25,8 @@ export function LandingReviews({ reviews, rating, form }: { reviews: LandingRevi
           <h2 id="landing-reviews" className="text-3xl leading-tight font-bold md:text-4xl">
             {r("title")}
           </h2>
-          {rating.average !== null && <div className="text-muted-foreground flex flex-wrap items-center gap-2 md:text-lg">
-            <Stars value={rating.average} />
-            <p>{t("meta.ratingLine", { average: rating.average.toFixed(1), count: rating.count })}</p>
-          </div>}
         </header>
+        <div className="mb-6 empty:hidden"><LandingRatingSummary rating={rating} /></div>
 
         {reviews.length === 0 ? <p className="text-muted-foreground">{r("empty")}</p> : <div className="grid gap-4 md:grid-cols-2">
           {reviews.slice(0, shown).map((review, i) => (
