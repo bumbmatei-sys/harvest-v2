@@ -80,7 +80,7 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
           </div>
           {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
         </div>
-        <PillRow id={`community-${slug}`} label={t("navigation")} items={pills} />
+        <PillRow id={`community-${slug}`} label={t("navigation")} items={pills} className="w-fit max-w-full" />
       </div>
       <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none has-[[data-surface=sunken]]:bg-muted">
         <ChatUnreadContext.Provider value={setBadge}>{children}</ChatUnreadContext.Provider>

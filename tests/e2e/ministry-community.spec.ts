@@ -80,8 +80,18 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await expect(sidebar).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).not.toHaveAttribute("aria-current", "page");
+  // The pill bar is only as wide as its pills (founder feedback, 10 Dec 2026): it ends just after the last one.
+  const bar = (await pills.boundingBox())!, last = (await pills.getByRole("link").last().boundingBox())!;
+  expect(bar.x + bar.width - (last.x + last.width), "space after the last pill").toBeLessThan(12);
+  expect(bar.width).toBeLessThan((await viewer.locator("[data-community-embed-header]").boundingBox())!.width - 100);
   await expect(viewer.locator("[data-community-bar]")).toHaveCount(0);
   await hydrated(viewer);
+  await viewer.screenshot({ path: `${shots}/pills-fit-1440-light.png` });
+  // The composer card keeps Photo and Attach, without the separate photo icon beside the prompt (founder, 10 Dec 2026).
+  await expect(viewer.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
+  await expect(viewer.getByRole("group", { name: "Add to your post" }).getByRole("button")).toHaveText(["Photo", "Attach"]);
+  await viewer.getByRole("button", { name: "What's on your mind?", exact: true }).scrollIntoViewIfNeeded();
+  await viewer.getByRole("button", { name: "What's on your mind?", exact: true }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${shots}/composer-1440-light.png` });
   await audit(viewer, "community-forum");
   // A member opening the community's page goes to its forum; the section pills stay in the shell.
   await viewer.goto(base);
@@ -112,11 +122,13 @@ test("another ministry's community opens inside the ministry shell on the deskto
 
   // Phones are unchanged: the ministry address opens the community's own shell (its bottom bar), from Discover and from Joined.
   await viewer.setViewportSize({ width: 390, height: 844 });
-  await viewer.goto(`${base}/forum`);
+  // The page forwards a phone while it loads, so wait only for the response and then for the new address.
+  await viewer.goto(`${base}/forum`, { waitUntil: "commit" });
   await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`);
   await expect(viewer.locator("[data-community-bar]")).toBeVisible();
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
-  await viewer.goto(`${root}/communities/joined/${slug}/members`);
+  // The page forwards a phone while it loads, so wait only for the response and then for the new address.
+  await viewer.goto(`${root}/communities/joined/${slug}/members`, { waitUntil: "commit" });
   await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/members`);
   await viewer.setViewportSize({ width: 1440, height: 900 });
 
