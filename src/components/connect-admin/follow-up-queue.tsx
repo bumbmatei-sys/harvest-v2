@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { HeartHandshake } from "lucide-react";
+import { CalendarDays, ChevronRight, HeartHandshake } from "lucide-react";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -24,7 +26,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   tenantId: string; rows: QueueRow[]; tabs: QueueTab[]; state: QueueTab; campaign?: string; nextCursor: string | null; hasCursor: boolean;
   currentUserId: string; members: { id: string; name: string }[]; manage: boolean;
 }) {
-  const t = useTranslations("FollowUp");
+  const t = useTranslations("FollowUp"), ministry = useTranslations("ConnectMinistry");
   const format = useFormatter();
   const router = useRouter();
   const base = `/workspaces/${tenantId}/connect/follow-up`;
@@ -52,12 +54,29 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
     {hasCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state, campaign })}>{t("firstPage")}</Link></Button> : <span />}
     {nextCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state, campaign, cursor: nextCursor })}>{t("nextPage")}</Link></Button> : null}
   </nav> : undefined;
+  // Phone list (prototype "Follow-up", todo-app6 rows as in crm/tasks/task-rows.tsx): the state chips and the count line in PhoneListHead, then one row per
+  // case with its state and owner and the date. No completion checkbox: a case closes through its own reviewed state moves on the case page.
+  const phone = <div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
+    <div {...phoneListSlot("chips")}><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0"
+      chips={tabs.map((value) => ({ id: value, label: t(value === "all" ? "tabs.all" : `states.${value}`), active: state === value, href: queueHref(base, { state: value, campaign }) }))} /></div>
+    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{nextCursor ? ministry("followUpCountMore", { count: rows.length }) : ministry("followUpCount", { count: rows.length })}</p>
+    {rows.length ? <ul aria-label={t("queueLabel")} className="divide-y" data-phone-rows data-follow-up-rows="">{rows.map((row) => <li key={row.id}>
+      {/* The link is named by the case number alone (as on desktop); the owner, date and state are its description. */}
+      <Link href={`${base}/${row.id}`} aria-label={t("caseNumber", { reference: caseReference(row.id) })} aria-describedby={`case-${row.id}-owner case-${row.id}-date case-${row.id}-state`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium">{t("caseNumber", { reference: caseReference(row.id) })}</span>
+          <span id={`case-${row.id}-owner`} className="block truncate text-xs text-muted-foreground">{assignee(row.assigneeId)}</span>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" /><time id={`case-${row.id}-date`} dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time></span></span>
+        <span id={`case-${row.id}-state`} className="contents"><StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot /></span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      </Link></li>)}</ul> : empty}
+    {pagination}
+  </div>;
   const table = <DataTable label={t("queueLabel")} columns={columns} rows={tableRows} empty={empty} pagination={pagination}
     tabs={{ label: t("filterByState"), value: state, onValueChange: (value) => router.push(queueHref(base, { state: value as QueueTab, campaign })), items: tabs.map((value) => ({ value, label: t(value === "all" ? "tabs.all" : `states.${value}`) })) }} />;
-  if (!campaign) return table;
-  return <div className="space-y-3">
-    <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">{t("campaignFilter")}</span>
-      <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state })}>{t("allCampaigns")}</Link></Button></div>
-    {table}
+  return <div {...phoneListFlat} className="space-y-3">
+    {campaign && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">{t("campaignFilter")}</span>
+      <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state })}>{t("allCampaigns")}</Link></Button></div>}
+    {phone}
+    <div className="phone-list:hidden">{table}</div>
   </div>;
 }
