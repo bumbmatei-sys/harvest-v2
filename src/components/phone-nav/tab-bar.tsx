@@ -30,8 +30,8 @@ function TabLink({ tab }: { tab: PhoneTab }) {
   return <li className="relative min-w-0 flex-1">
     <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={tab.active ? "on" : "off"}
-      className={cn("flex h-14 w-full select-none flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "text-control-muted hover:text-control-foreground data-[state=on]:bg-control-selected data-[state=on]:text-control-foreground data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]")}
+      className={cn("group flex h-11 w-full select-none items-center justify-center rounded-full outline-none [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "text-control-muted hover:text-control-foreground data-[state=on]:text-control-foreground")}
       onPointerDown={(event) => {
         held.current = false;
         if (!menu || event.button !== 0) return;
@@ -43,8 +43,12 @@ function TabLink({ tab }: { tab: PhoneTab }) {
       onClick={(event) => { if (held.current) { event.preventDefault(); held.current = false; } }}
       onContextMenu={(event) => { if (!menu) return; event.preventDefault(); clear(); setOpen(true); }}
       onKeyDown={(event) => { if (menu && event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
-      <NavIcon icon={tab.icon} active={tab.active} aria-hidden="true" className="size-5" />
-      <span className="max-w-full truncate px-1">{label}</span>
+      {/* Sizes measured from Instagram's floating bar (founder, 10 Dec 2026), at a 360 px wide phone: the whole 44 px row is the tap
+          target; the visible selection pill is 56 x 30 with an 18 px icon. Icons only; the label stays for screen readers. */}
+      <span className="flex h-[30px] w-14 items-center justify-center rounded-full transition-colors group-data-[state=on]:bg-control-selected group-data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]">
+        <NavIcon icon={tab.icon} active={tab.active} aria-hidden="true" className="size-[18px]" />
+      </span>
+      <span className="sr-only">{label}</span>
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
@@ -61,7 +65,7 @@ function TabLink({ tab }: { tab: PhoneTab }) {
 /** The bottom tabs: a floating pill bar on the prototype's control surface and border (.hv-nav); the open tab on the control selection fill with its inset ring. */
 export function PhoneTabBar({ tabs }: { tabs: PhoneTab[] }) {
   const t = useTranslations("ComponentsAppShell");
-  return <nav aria-label={t("phoneMenu")} data-phone-tabs className="rounded-full border border-control-border bg-control/95 p-1 shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
-    <ul className="flex items-stretch gap-1">{tabs.map((tab) => <TabLink key={tab.id} tab={tab} />)}</ul>
+  return <nav aria-label={t("phoneMenu")} data-phone-tabs className="h-11 rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+    <ul className="flex h-full items-center">{tabs.map((tab) => <TabLink key={tab.id} tab={tab} />)}</ul>
   </nav>;
 }
