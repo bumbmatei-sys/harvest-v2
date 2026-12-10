@@ -72,7 +72,7 @@ export async function newsletterAnalyticsOverview(db: Database, actor: string, w
 }
 
 type Outcomes = { withheld: boolean; archived: boolean; days: { day: string; metric: keyof Counts; count: number }[] };
-const sentStates = ["sending", "sent", "partial", "failed", "cancelled"];
+const sentStates: (typeof newsletterCampaigns.$inferSelect)["state"][] = ["sending", "sent", "partial", "failed", "cancelled"];
 
 /**
  * One campaign's aggregate figures for the 90 days the delivery records are kept: totals, a daily series from the first day with records, and the delivery
@@ -111,6 +111,30 @@ export async function newsletterCampaignAnalytics(db: Database, actor: string, w
     accepted: totals.providerAccepted.count ?? 0, delivered: totals.outcomes.delivered.count ?? 0 } : null;
   return { campaign, sent: true, range, generatedAt: now.toISOString(), totals: counts(data.totals), days, outcomeDays, outcomesArchived: outcomes.archived, status,
     clicks: report.clicks ? clickFigures(report.clicks, days.map((day) => day.day)) : null };
+}
+
+/** Five most recent sends in the delivery reporting window, with the same cohort and click suppression as Analytics. */
+export async function newsletterDashboardSummary(db: Database, actor: string, workspace: string, now = new Date()) {
+  const range = periodRange(90, now);
+  const recentCampaigns = await withNewsletter(db, actor, workspace, "newsletter:analytics", async (tx, tenant, _role, access) => {
+    if (access !== "owner" && access !== "admin") throw unavailable();
+    const candidates = await tx.select({ id: newsletterCampaigns.id, name: newsletterCampaigns.name, state: newsletterCampaigns.state })
+      .from(newsletterCampaigns)
+      .where(and(eq(newsletterCampaigns.tenantId, tenant), inArray(newsletterCampaigns.state, sentStates),
+        sql`${newsletterCampaigns.frozenAt} >= (${range.from}::date::timestamp at time zone 'UTC')`,
+        sql`${newsletterCampaigns.frozenAt} < (${range.until}::date::timestamp at time zone 'UTC')`))
+      .orderBy(desc(newsletterCampaigns.frozenAt), desc(newsletterCampaigns.id)).limit(5);
+    const campaigns = [];
+    for (const campaign of candidates) {
+      const delivery = await analyticsIn(tx, tenant, range, campaign.id);
+      const clicks = await clicksIn(tx, tenant, range, campaign.id);
+      const sent = delivery.totals.visibility === "visible" ? hideSmall(delivery.totals.providerAccepted.count ?? 0) : null;
+      campaigns.push({ ...campaign, sent, clicks: clicks.total });
+    }
+    return campaigns;
+  });
+  const { counts: status } = await audienceOverview(db, actor, workspace);
+  return { range, subscribers: hideSmall(status.subscribed), recentCampaigns };
 }
 
 /** The deployment has no suppression keys, so aggregates cannot be computed: the pages show "Analytics unavailable" instead of an error page. */
