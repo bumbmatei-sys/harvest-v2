@@ -1499,6 +1499,13 @@
       "when": 1796912871035,
       "tag": "0220_manual_giving",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1796914902793,
+      "tag": "0221_giving_statement_import",
+      "breakpoints": true
     }
   ]
 }

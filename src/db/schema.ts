@@ -4721,8 +4721,10 @@ export const givingLedgerEntries = pgTable("giving_ledger_entries", {
   confirmedBy: text("confirmed_by").notNull().references(() => users.id),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
   idempotencyKey: text("idempotency_key").notNull(), fingerprint: text("fingerprint").notNull(),
+  statementFingerprint: text("statement_fingerprint"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   uniqueIndex("giving_ledger_idempotency_idx").on(t.tenantId, t.idempotencyKey),
+  uniqueIndex("giving_ledger_statement_fingerprint_idx").on(t.tenantId, t.statementFingerprint).where(sql`${t.statementFingerprint} is not null`),
   uniqueIndex("giving_ledger_one_reversal_idx").on(t.tenantId, t.correctionOf).where(sql`${t.kind} = 'reversal'`),
   uniqueIndex("giving_ledger_one_replacement_idx").on(t.tenantId, t.correctionOf).where(sql`${t.kind} = 'gift' and ${t.correctionOf} is not null`),
   index("giving_ledger_campaign_idx").on(t.tenantId, t.fundraisingId, t.confirmedAt, t.id),
@@ -4741,7 +4743,36 @@ export const givingLedgerEntries = pgTable("giving_ledger_entries", {
   check("giving_ledger_reason", sql`${t.reason} in ('entered_in_error', 'wrong_amount', 'wrong_campaign', 'other', 'refunded')`),
   check("giving_ledger_method", sql`length(btrim(${t.methodLabel})) between 1 and 80`),
   check("giving_ledger_reference", sql`length(btrim(${t.reference})) between 1 and 120`),
+  check("giving_ledger_statement_gift", sql`${t.statementFingerprint} is null or (${t.kind} = 'gift' and ${t.correctionOf} is null and ${t.statementFingerprint} ~ '^[0-9a-f]{64}$')`),
   check("giving_ledger_idempotency_key", sql`length(${t.idempotencyKey}) between 1 and 200 and ${t.idempotencyKey} ~ '^[A-Za-z0-9._:-]+$'`)]);
+
+export const givingStatementMappings = pgTable("giving_statement_mappings", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  layout: text("layout").notNull(),
+  mapping: jsonb("mapping").notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.layout] })]);
+
+export const givingStatementRows = pgTable("giving_statement_rows", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  giftDate: date("gift_date"),
+  amountCents: bigint("amount_cents", { mode: "bigint" }),
+  currency: text("currency"),
+  reference: text("reference"),
+  counterpartyName: text("counterparty_name"),
+  fingerprint: text("fingerprint"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  giftId: uuid("gift_id"),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "giving_statement_row_gift_fk", columns: [t.tenantId, t.giftId], foreignColumns: [givingLedgerEntries.tenantId, givingLedgerEntries.id] }),
+  uniqueIndex("giving_statement_row_pending_idx").on(t.tenantId, t.fingerprint).where(sql`${t.fingerprint} is not null`),
+  index("giving_statement_row_expiry_idx").on(t.expiresAt, t.tenantId, t.id).where(sql`${t.expiresAt} is not null`),
+  index("giving_statement_row_review_idx").on(t.tenantId, t.expiresAt, t.id),
+  check("giving_statement_row_payload", sql`(${t.giftId} is null and num_nonnulls(${t.giftDate}, ${t.amountCents}, ${t.currency}, ${t.fingerprint}, ${t.expiresAt}) = 5
+    and ${t.amountCents} between 1 and 1000000000000 and ${t.fingerprint} ~ '^[0-9a-f]{64}$') or
+    (${t.giftId} is not null and num_nonnulls(${t.giftDate}, ${t.amountCents}, ${t.currency}, ${t.reference}, ${t.counterpartyName}, ${t.fingerprint}, ${t.expiresAt}) = 0)`),
+]);
 
 // Who a gift came from, when it was not recorded against a pledge. Detachable: erasing or unlinking removes this row and never touches the money.
 export const givingContactLinks = pgTable("giving_contact_links", {
