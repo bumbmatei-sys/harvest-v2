@@ -174,7 +174,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },
   // Public > Community. ADR 0013: every ministry role lists communities; owners/admins edit (enforced by the API). Hidden until activated.
-  { id: "communities", group: "community", legacyGroup: "workspace", mode: "public", label: "communities", icon: MessagesSquare, path: "/communities", match: has("/communities"), permission: "communities:read", feature: "communities" },
+  { id: "communities", group: "community", legacyGroup: "workspace", mode: "public", label: "communities", icon: MessagesSquare, path: "/communities", match: under("/communities"), permission: "communities:read", feature: "communities" },
   { id: "live", group: "community", mode: "public", status: "planned", label: "live", icon: Podcast, path: "/live", match: under("/live") },
   // Public > Courses and products (their own group: sold or given outside a community too).
   // Free courses and downloads: live only where the catalogue server is (feature "catalog"; off in production with it). Every role can read the list; the server gates authoring.
@@ -276,7 +276,7 @@ export function sectionLabel(pathname: string, audience?: Audience | null, entri
 }
 
 /**
- * C19: the ministry-side Points pages of one community. They sit below the `communities` entry (its `has("/communities")` match keeps the sidebar item, the
+ * C19: the ministry-side Points pages of one community. They sit below the `communities` entry (its `under("/communities")` match keeps the sidebar item, the
  * breadcrumb section and the phone section active), so they need no sidebar item of their own: a community id is not a static sidebar path. Every link to
  * them is built here, so a route change is one edit and the navigation tests cover it.
  */

@@ -37,17 +37,17 @@ export function CommunitiesTable({ tenantId, communities, manage }: { tenantId: 
 
 export type JoinedCommunity = { slug: string; name: string; role: "owner" | "admin" | "moderator" | "contributor" | "member" };
 /**
- * Communities the signed-in person joined, from any ministry (the Communities page's Joined view, founder 6 Dec 2026), in the same table. Each opens in the
- * community's own shell. `explore` is where the empty state points.
+ * Communities the signed-in person joined, from any ministry (the Communities page's Joined view, founder 6 Dec 2026), in the same table. Each opens at
+ * `openBase` (the ministry's address for it: in the ministry shell on the desktop, its own shell on phones). `explore` is where the empty state points.
  */
-export function JoinedCommunitiesTable({ communities, explore }: { communities: JoinedCommunity[]; explore: string }) {
+export function JoinedCommunitiesTable({ communities, explore, openBase }: { communities: JoinedCommunity[]; explore: string; openBase: string }) {
   const t = useTranslations("CommunitiesPage");
   const columns: DataTableColumn[] = [{ id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") }, { id: "open", header: t("open"), srOnlyHeader: true, align: "end", card: "actions" }];
   const rows: DataTableRow[] = communities.map((community) => ({ id: community.slug, label: community.name, cells: {
     name: <span className="inline-flex min-h-11 items-center gap-3 font-medium lg:min-h-0">
       <Avatar aria-hidden="true" className="rounded-lg border"><AvatarFallback className="rounded-lg text-xs font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar>{community.name}</span>,
     role: t(`roles.${community.role}`),
-    open: <Button asChild size="sm" variant="outline" className="min-h-11 lg:min-h-9"><Link href={`/communities/${community.slug}/forum`} prefetch={false}>{t("open")}<span className="sr-only"> {community.name}</span></Link></Button>,
+    open: <Button asChild size="sm" variant="outline" className="min-h-11 lg:min-h-9"><Link href={`${openBase}/${encodeURIComponent(community.slug)}/forum`} prefetch={false}>{t("open")}<span className="sr-only"> {community.name}</span></Link></Button>,
   } }));
   return <DataTable label={t("joinedTitle")} columns={columns} rows={rows}
     empty={<EmptyState icon={MessagesSquare} title={t("joinedEmpty")} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />} />;

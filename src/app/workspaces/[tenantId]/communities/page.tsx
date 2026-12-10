@@ -15,7 +15,7 @@ import { myCommunities } from "@/server/community-joining";
 import { CreateCommunityDialog } from "@/components/communities/create-community-dialog";
 
 // Created | Joined (founder, 6 Dec 2026): Created is the ministry's own communities; Joined is every community the signed-in person belongs to, from any
-// ministry, each opening in the community's own shell. The views are desktop only; phones keep the page as it was.
+// ministry, each opening inside the ministry shell on the desktop (its own shell on phones). The views are desktop only; phones keep the page as it was.
 export default async function CommunitiesPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ view?: string | string[] }> }) {
   if (!communitiesEnabled()) notFound();
   const t = await getTranslations("CommunitiesPage"), session = await pageSession(), { tenantId } = await params;
@@ -30,7 +30,7 @@ export default async function CommunitiesPage({ params, searchParams }: { params
     {manage && !joined && <CreateCommunityDialog tenantId={tenantId} />}
   </div>;
   if (joined) return <div className="min-w-0 space-y-6">{head}{views}
-    <JoinedCommunitiesTable communities={(await myCommunities(getDb(), session.user.id)).joined} explore={`/workspaces/${tenantId}/discover?type=community`} /></div>;
+    <JoinedCommunitiesTable communities={(await myCommunities(getDb(), session.user.id)).joined} explore={`/workspaces/${tenantId}/discover?type=community`} openBase={`${root}/joined`} /></div>;
   const communities = await listCommunities(getDb(), session.user.id, tenantId);
   return <div className="min-w-0 space-y-6">
     {head}{views}
