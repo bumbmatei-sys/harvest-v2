@@ -160,6 +160,9 @@ export type StatementSuggestion =
 export type StatementRow = { id: string; giftDate: string; amountCents: string; currency: string; reference: string | null; counterpartyName: string | null; expiresAt: string; suggestion: StatementSuggestion };
 export type StatementPage = { page: number; hasMore: boolean; rows: StatementRow[] };
 
+/** A match staff choose in the import review instead of the suggestion (the server re-checks both, PR #491). */
+export type StatementChoice = { kind: "choose_person"; contactId: string } | { kind: "choose_recurring"; recurrenceId: string };
+
 /** The match a confirmation sends for a row: the server's suggestion as it stands (it re-checks it), or a plain gift. */
 export function statementMatch(suggestion: StatementSuggestion) {
   if (suggestion.kind === "recurring") return { kind: "recurring" as const, recurrenceId: suggestion.recurrenceId, dueOn: suggestion.dueOn };

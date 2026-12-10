@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Check, FileUp, Trash2, Upload } from "lucide-react";
+import { Check, FileUp, Trash2, Upload, UserRoundPen } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { errorMessage, message } from "@/i18n/messages";
 import { CSV_MAX_BYTES } from "@/lib/csv";
@@ -12,8 +12,9 @@ import { formatCents } from "@/lib/fundraising";
 import { dayDate } from "@/lib/ministry-ledger";
 import {
   csvSample, statementColumns, statementDateFormats, statementDecimalSeparators, statementFields, statementMatch, statementMappingFrom,
-  type StatementField, type StatementMapping, type StatementPage, type StatementRow,
+  type StatementChoice, type StatementField, type StatementMapping, type StatementPage, type StatementRow,
 } from "@/lib/manual-giving";
+import { StatementMatchDialog } from "@/components/fundraising/giving-dialogs";
 import { Stepper } from "@/components/stepper";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -48,7 +49,8 @@ async function sendStatement(endpoint: string, file: File, action: "inspect" | "
  * Giving > Import statement (the CRM import flow for a bank statement CSV): Upload → Map columns (one select per column, Date, Amount, Currency,
  * Reference and Payer name each once; the ministry's last mapping for the same header row comes back) → Review. Review lists the staged incoming
  * payments with the server's suggestion (a recurring gift's due date, a person with that name, or a new gift); each row or a selection is confirmed
- * (recorded as a gift) or discarded. Outgoing payments are left out; a payment already recorded is never staged again.
+ * (recorded as a gift) or discarded. Outgoing payments are left out; a payment already recorded is never staged again. Change match confirms one
+ * row with a person staff choose (any live person in the ministry) and, optionally, one of that person's live recurring gifts in the payment's currency.
  */
 export function StatementImport({ tenantId, initial }: { tenantId: string; initial: StatementPage }) {
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
@@ -58,6 +60,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   const [columns, setColumns] = useState<(StatementField | null)[]>([]);
   const [formats, setFormats] = useState<Pick<StatementMapping, "dateFormat" | "decimalSeparator">>({ dateFormat: "iso", decimalSeparator: "auto" });
   const [page, setPage] = useState(initial), [selected, setSelected] = useState<string[]>([]);
+  const [changing, setChanging] = useState<StatementRow | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [result, setResult] = useState<Result | null>(null), [notice, setNotice] = useState("");
   const mapping = statementMappingFrom(columns, formats);
   // Selection (Confirm or Discard several) from 1024px; a phone confirms or discards row by row with 44px buttons.
@@ -104,6 +107,17 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     await reload();
     router.refresh();
   }
+  // Change match: one row with the person (and schedule) staff picked. The row's error stays in the dialog; the list reloads after a confirmation.
+  async function confirmChosen(row: StatementRow, choice: StatementChoice) {
+    setError(""); setNotice("");
+    const answer = await request<{ confirmed?: unknown[] }>(`${endpoint}/review`, { method: "POST", body: { action: "confirm", rows: [{ id: row.id, match: choice }] } });
+    if (!answer.ok) return answer.error;
+    setChanging(null);
+    setNotice(t("import.confirmedCount", { count: answer.data.confirmed?.length ?? 0 }));
+    await reload();
+    router.refresh();
+    return null;
+  }
   const restart = () => { setStep("upload"); setUpload(null); setFile(null); setResult(null); setError(""); setNotice(""); };
 
   const match = (row: StatementRow) => {
@@ -135,6 +149,8 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
       actions: <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => void review([row], "confirm")}
           aria-label={`${t("import.confirm")} ${row.counterpartyName ?? t("import.unnamed")}`}><Check aria-hidden="true" /><span className="max-sm:sr-only">{t("import.confirm")}</span></Button>
+        <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => setChanging(row)} data-statement-change=""
+          aria-label={`${t("import.change")} ${row.counterpartyName ?? t("import.unnamed")}`}><UserRoundPen aria-hidden="true" /><span className="max-sm:sr-only">{t("import.change")}</span></Button>
         <Button type="button" size="sm" variant="ghost" className="max-lg:min-h-11" disabled={busy} onClick={() => void review([row], "reject")}
           aria-label={`${t("import.discard")} ${row.counterpartyName ?? t("import.unnamed")}`}><Trash2 aria-hidden="true" /><span className="max-sm:sr-only">{t("import.discard")}</span></Button>
       </div>,
@@ -211,5 +227,9 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
           <Button type="button" variant="outline" className="min-h-11" onClick={restart}><Upload aria-hidden="true" />{t("import.newUpload")}</Button>
         </div>
       </CardContent></Card>}
+    {changing && <StatementMatchDialog key={changing.id} tenantId={tenantId} open onOpenChange={(value) => { if (!value) setChanging(null); }}
+      payment={{ label: changing.counterpartyName ?? t("import.unnamed"), amountCents: changing.amountCents, currency: changing.currency, giftDate: changing.giftDate }}
+      initial={changing.suggestion.kind !== "new_gift" && changing.suggestion.contactId ? { id: changing.suggestion.contactId, label: changing.suggestion.name ?? t("import.unnamed") } : null}
+      onConfirm={(choice) => confirmChosen(changing, choice)} />}
   </div>;
 }

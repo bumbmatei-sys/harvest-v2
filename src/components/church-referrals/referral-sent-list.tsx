@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Send } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
-import { isPending, referralReference, referralTone, type ReferralStatus } from "@/lib/church-referral-ui";
+import { churchLabel, isPending, referralReference, referralTone, type ReferralListItem } from "@/lib/church-referral-ui";
 import { notify } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -14,14 +14,15 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 
 /**
- * Referrals this ministry sent, with their state and who is responsible (this ministry until the receiving liaison accepts). The sending church sees
- * status only, never the details again. A pending referral can be withdrawn; the route checks the sender, the state and the version.
+ * Referrals this ministry sent: the receiving church's published public name (a neutral label when it has none), the state and who is responsible
+ * (this ministry until the receiving liaison accepts). The sending church sees status only, never the person's details again. A pending referral can be withdrawn; the route checks the sender, the state and the version.
  */
-export function ReferralSentList({ tenantId, items, pagination }: { tenantId: string; items: readonly ReferralStatus[]; pagination?: React.ReactNode }) {
+export function ReferralSentList({ tenantId, items, pagination }: { tenantId: string; items: readonly ReferralListItem[]; pagination?: React.ReactNode }) {
   const t = useTranslations("ChurchReferrals"), format = useFormatter(), request = useRequest(), router = useRouter();
-  const [withdrawing, setWithdrawing] = useState<ReferralStatus | null>(null);
+  const [withdrawing, setWithdrawing] = useState<ReferralListItem | null>(null);
   const columns: DataTableColumn[] = [
-    { id: "referral", header: t("columns.referral"), card: "title" },
+    { id: "church", header: t("columns.church"), card: "title" },
+    { id: "referral", header: t("columns.referral") },
     { id: "state", header: t("columns.state") },
     { id: "sent", header: t("columns.sent"), showFrom: "@md" },
     { id: "responsible", header: t("columns.responsible"), showFrom: "@lg" },
@@ -30,8 +31,10 @@ export function ReferralSentList({ tenantId, items, pagination }: { tenantId: st
   ];
   const rows: DataTableRow[] = items.map((item) => {
     const reference = t("reference", { reference: referralReference(item.id) });
-    return { id: item.id, label: reference, cells: {
-      referral: <span className="font-medium" data-sent-referral={item.id}>{reference}</span>,
+    const church = churchLabel(item.counterpartName, t("unnamedChurch"));
+    return { id: item.id, label: `${church} ${reference}`, cells: {
+      church: <span className="font-medium" data-sent-church={item.id}>{church}</span>,
+      referral: <span className="text-muted-foreground" data-sent-referral={item.id}>{reference}</span>,
       state: <StatusBadge tone={referralTone(item.state)} label={t(`states.${item.state}`)} dot />,
       sent: <time dateTime={item.sentAt}>{format.dateTime(new Date(item.sentAt), "date")}</time>,
       responsible: t(item.responsibleTenant === tenantId ? "responsibleUs" : "responsibleThem"),
