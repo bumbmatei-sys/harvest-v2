@@ -153,10 +153,10 @@ function filteredLedger(tenantId: string, filters: Filters) {
   return sql`
     select * from (
       select g.id, 'income' as entry_type, g.kind, g.gift_date as entry_date, 'gift' as category,
-        f.campaign_id as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
-        g.currency, g.amount_cents, null::text as note, null::int as version, null::timestamptz as "voidedAt"
+        coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
+        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt"
       from public.giving_ledger_entries g
-      join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
+      left join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
       where g.tenant_id = ${tenantId}
       union all
       select id, 'expense', 'expense', spent_on, category, campaign_id, null, null,

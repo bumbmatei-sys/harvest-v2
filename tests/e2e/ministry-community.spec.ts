@@ -122,14 +122,18 @@ test("another ministry's community opens inside the ministry shell on the deskto
 
   // Phones are unchanged: the ministry address opens the community's own shell (its bottom bar), from Discover and from Joined.
   await viewer.setViewportSize({ width: 390, height: 844 });
-  // The page forwards a phone while it loads, so wait only for the response and then for the new address.
-  await viewer.goto(`${base}/forum`, { waitUntil: "commit" });
-  await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`);
+  // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.
+  await Promise.all([
+    viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`),
+    viewer.goto(`${base}/forum`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
+  ]);
   await expect(viewer.locator("[data-community-bar]")).toBeVisible();
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
-  // The page forwards a phone while it loads, so wait only for the response and then for the new address.
-  await viewer.goto(`${root}/communities/joined/${slug}/members`, { waitUntil: "commit" });
-  await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/members`);
+  // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.
+  await Promise.all([
+    viewer.waitForURL((url) => url.pathname === `/communities/${slug}/members`),
+    viewer.goto(`${root}/communities/joined/${slug}/members`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
+  ]);
   await viewer.setViewportSize({ width: 1440, height: 900 });
 
   // Someone who is not a member of the viewing ministry gets 404 (the host is a member of the community, not of this ministry).

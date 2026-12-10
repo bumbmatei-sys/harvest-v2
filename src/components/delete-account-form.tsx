@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Trash2Icon } from "lucide-react";
 
 import { useHydrated } from "@/hooks/use-hydrated";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialogFooter,
@@ -29,7 +29,7 @@ const kept = ["keptPosts", "keptAudit", "keptMinistry"] as const;
 export function DeleteAccountForm({ fresh, blockers }: { fresh: boolean; blockers: { id: string; name: string }[] }) {
   const t = useTranslations("YourData"), hydrated = useHydrated();
   const [typed, setTyped] = React.useState(""), [busy, setBusy] = React.useState(false), [error, setError] = React.useState(""), [stale, setStale] = React.useState(!fresh), [done, setDone] = React.useState(false);
-  async function signInAgain() { await authClient.signOut().catch(() => undefined); window.location.replace("/sign-in?personal=1&next=%2Faccount%2Fdelete"); }
+  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?personal=1&next=%2Faccount%2Fdelete"); }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (typed !== word || busy) return;
