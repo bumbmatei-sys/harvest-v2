@@ -109,8 +109,10 @@ export const navEntries: readonly NavEntry[] = [
   // CRM-06: imports run for owners, admins and members; viewers never see a dead link.
   { id: "imports", group: "crm", mode: "operations", label: "imports", icon: FileUp, path: "/crm/imports", match: has("/crm/imports"), permission: "crm:import" },
   // Operations > Connect. Reserved entries (status planned) are never rendered or linked; their module's PR flips the status.
-  { id: "connectLinks", group: "connect", mode: "operations", status: "planned", label: "qrAndLinks", icon: ScanQrCode, path: "/connect/links", match: under("/connect/links") },
-  { id: "responses", group: "connect", mode: "operations", status: "planned", label: "responses", icon: ClipboardList, path: "/connect/responses", match: under("/connect/responses") },
+  // M4b (10 Dec 2026): every QR code and link across campaigns, read as each campaign's links are (campaigns:read; viewers read, organizers manage).
+  { id: "connectLinks", area: "campaigns", group: "connect", mode: "operations", label: "qrAndLinks", icon: ScanQrCode, path: "/connect/links", match: under("/connect/links"), permission: "campaigns:read" },
+  // M4b: response metadata across campaigns, owners and admins only (the audited read's rule, HC-DEC2); everyone else never sees a dead link.
+  { id: "responses", group: "connect", mode: "operations", label: "responses", icon: ClipboardList, path: "/connect/responses", match: under("/connect/responses"), permission: "connect:privacy" },
   { id: "forms", group: "connect", mode: "operations", status: "planned", label: "forms", icon: ClipboardCheck, path: "/connect/forms", match: under("/connect/forms") },
   // Operations > Office (Storage, the former Files, moved here from the Ministry group; its legacy sidebar group stays Ministry).
   // Office Mail: each owner or admin's own mailbox. Hidden unless the server reports the Office screens open (never in production); the page takes over the sidebar (exitTo) like the social Inbox.

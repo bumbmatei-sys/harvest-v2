@@ -10,7 +10,7 @@ import { readReferral } from "@/server/church-referrals";
 import { syntheticReferralsEnabled } from "@/server/church-referral-mode";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { referralReference, referralTone, type ReferralDetail } from "@/lib/church-referral-ui";
+import { churchLabel, referralReference, referralTone, type ReferralDetail } from "@/lib/church-referral-ui";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
@@ -40,7 +40,8 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
     .then((item) => item as ReferralDetail, (error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; }) : null;
   if (!found) return <EmptyState solid icon={SearchX} title={t("unavailable")} headingLevel={2}
     action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToReferrals")}</Link></Button>} />;
-  const item = found, contact = item.payload.contact;
+  // The sending church as the directory and church network show it now: its published public name, or the neutral label when it has none.
+  const item = found, contact = item.payload.contact, from = churchLabel(item.counterpartName, t("unnamedChurch"));
   const row = (icon: React.ReactNode, label: string, value: React.ReactNode, attr?: string) => <div className="flex items-start justify-between gap-3 text-sm" data-referral-field={attr}>
     <dt className="flex shrink-0 items-center gap-2 text-muted-foreground">{icon}{label}</dt><dd className="min-w-0 text-right break-words">{value}</dd></div>;
   return <div className="space-y-4" data-referral-detail={item.id}>
@@ -55,11 +56,11 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
           {row(contact.kind === "email" ? <Mail className="size-4" aria-hidden="true" /> : <Phone className="size-4" aria-hidden="true" />, t(contact.kind === "email" ? "email" : "phone"),
             <a className="inline-flex min-h-11 items-center underline-offset-4 hover:underline lg:min-h-0" href={contact.kind === "email" ? `mailto:${contact.value}` : `tel:${contact.value}`}>{contact.value}</a>, "contact")}
           {item.payload.note && row(<NotebookText className="size-4" aria-hidden="true" />, t("note"), <span className="whitespace-pre-wrap">{item.payload.note}</span>, "note")}
-          {row(<Building2 className="size-4" aria-hidden="true" />, t("from"), item.sendingName, "from")}
+          {row(<Building2 className="size-4" aria-hidden="true" />, t("from"), from, "from")}
         </dl></CardContent></Card>}
       context={<Card className="gap-3 shadow-soft"><CardHeader><CardTitle className="text-sm"><h2>{t("actionsTitle")}</h2></CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{t(item.responsibleTenant === tenantId ? "responsibleUsLine" : "responsibleSenderLine", { name: item.sendingName })}</p>
+          <p className="text-sm text-muted-foreground">{t(item.responsibleTenant === tenantId ? "responsibleUsLine" : "responsibleSenderLine", { name: from })}</p>
           <ReferralActions tenantId={tenantId} id={item.id} state={item.state} version={item.version} sendingName={item.sendingName} layout="page" after={back} />
         </CardContent></Card>}
       history={<Card className="gap-3 shadow-soft"><CardHeader><CardTitle className="text-sm"><h2>{t("history.title")}</h2></CardTitle></CardHeader>

@@ -1522,10 +1522,24 @@
       "breakpoints": true
     },
     {
-      "idx": 227,
+      "idx": 224,
       "version": "7",
-      "when": 1796935522400,
-      "tag": "0227_church_network_since",
+      "when": 1796928949451,
+      "tag": "0224_connect_ministry_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1796933158588,
+      "tag": "0225_church_referral_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1796933218588,
+      "tag": "0226_church_network_since",
       "breakpoints": true
     }
   ]
