@@ -4,7 +4,7 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, UserRound, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -43,8 +43,10 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
+import { RecordPicker } from "@/components/crm/record-picker";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { phoneFormDialog } from "@/lib/phone-form";
+import { recurrenceFrequencies } from "@/lib/manual-giving";
 
 type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -434,7 +436,7 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
 }
 
 /** Reverses a gift and, with a correct amount, records it again. The original stays in the history. */
-export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChange, currency, onSaved }: Common & { entryId: string; currency: string; onSaved: () => void }) {
+export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChange, currency, onSaved, path }: Common & { entryId: string; currency: string; onSaved: () => void; path?: string }) {
   const t = useTranslations("Fundraising"), request = useRequest();
   return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
     onSubmit={async (form, key) => {
@@ -442,7 +444,7 @@ export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChan
       if (replacementText && !replacementCents) return t("invalidAmount");
       const replacementDate = text(form, "replacementDate");
       if (replacementCents && !replacementDate) return t("dateRequired");
-      const result = await request(`${endpoint}/gifts/${entryId}`, { method: "POST", headers: { "Idempotency-Key": key },
+      const result = await request(path ?? `${endpoint}/gifts/${entryId}`, { method: "POST", headers: { "Idempotency-Key": key },
         body: { reason: form.get("reason"), replacementCents, replacementDate: replacementCents ? replacementDate : null, confirmed: true } });
       if (!result.ok) return result.error;
       onSaved(); return null;
@@ -517,6 +519,173 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
         <TextField name="note" label={t("fields.note")} max={500} defaultValue={entry?.note} optional />
       </FieldGroup>
     </FieldSet>
+  </FormDialog>;
+}
+
+type Person = { id: string; label: string } | null;
+
+/** An optional CRM person (the shared RecordPicker over the people list), submitted as `contactId`; without one, the name field takes a free-text donor. */
+function PersonField({ tenantId, value, onChange }: { tenantId: string; value: Person; onChange: (person: Person) => void }) {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), id = useId();
+  return (
+    <Field>
+      <FieldLabel id={id}>
+        {t("fields.person")}{" "}
+        <span className="text-muted-foreground font-normal">{f("optional")}</span>
+      </FieldLabel>
+      <input type="hidden" name="contactId" value={value?.id ?? ""} />
+      <div role="group" aria-labelledby={id} className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
+        <UserRound className="text-muted-foreground size-4" aria-hidden="true" />
+        <span className={cn("min-w-0 flex-1 truncate text-sm", !value && "text-muted-foreground")} data-gift-person="">{value?.label ?? t("noPerson")}</span>
+        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
+          title={t("choosePerson")} placeholder={t("searchPeople")} emptyLabel={t("noPeople")} align="end"
+          trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changePerson") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>}
+          onSelect={(item) => { onChange({ id: item.id, label: item.label }); }} />
+        {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("clearPerson")} onClick={() => onChange(null)}><X aria-hidden="true" /></Button>}
+      </div>
+    </Field>
+  );
+}
+
+function CurrencyField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const f = useTranslations("Fundraising"), id = useId();
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{f("fields.currency")}</FieldLabel>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="min-h-11 w-full lg:min-h-9"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {fundraisingCurrencies.map((code) => <SelectItem key={code} value={code} className="max-lg:min-h-11">{code}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+export type GiftDefaults = { person?: Person; supporterName?: string | null; amountCents?: string; currency?: string; giftDate?: string };
+
+/**
+ * Record a general gift (not tied to a fundraising page): amount and currency, date, an optional outreach campaign or fund name, an optional CRM person
+ * or name, and the method and reference. `defaults` prefills a recurring gift's due date or a person's page.
+ */
+export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open, onOpenChange, defaults, onSaved }: Common & {
+  tenantId: string; campaigns: { id: string; name: string }[]; defaults?: GiftDefaults; onSaved: () => void;
+}) {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
+  const [currency, setCurrency] = useState(defaults?.currency ?? "USD"), [person, setPerson] = useState<Person>(defaults?.person ?? null);
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={f("saving")} attest={f("attest")}
+    onSubmit={async (form, key) => {
+      const amountCents = parseCents(String(form.get("amount") ?? ""));
+      if (!amountCents) return f("invalidAmount");
+      if (!text(form, "giftDate")) return f("dateRequired");
+      const campaignId = text(form, "campaignId"), fundName = text(form, "fundName");
+      if (campaignId && fundName) return t("campaignOrFund");
+      if (looksLikeAccountNumber(text(form, "methodLabel")) || looksLikeAccountNumber(text(form, "reference"))) return f("accountNumber");
+      const result = await request(`${endpoint}/gifts`, { method: "POST", headers: { "Idempotency-Key": key }, body: {
+        amountCents, currency, giftDate: text(form, "giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : text(form, "supporterName"),
+        methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true } });
+      if (!result.ok) return result.error;
+      onSaved(); return null;
+    }}>
+    <FieldSet>
+      <FieldLegend>{f("sections.gift")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-[160px_1fr]">
+        <CurrencyField value={currency} onChange={setCurrency} />
+        <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={defaults?.amountCents ? centsText(defaults.amountCents) : undefined} />
+      </FieldGroup>
+      <FieldGroup className="grid sm:grid-cols-2">
+        <DateField name="giftDate" label={f("fields.giftDate")} defaultValue={defaults?.giftDate ?? today()} />
+      </FieldGroup>
+    </FieldSet>
+
+    <FieldSeparator />
+
+    <FieldSet>
+      <FieldLegend>{t("sections.destination")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-2">
+        {campaigns.length > 0 && <OptionField name="campaignId" label={t("fields.campaign")} defaultValue={NONE}
+          options={[{ value: NONE, label: t("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
+        <TextField name="fundName" label={t("fields.fund")} max={120} placeholder={t("fields.fundPlaceholder")} optional />
+      </FieldGroup>
+    </FieldSet>
+
+    <FieldSeparator />
+
+    <FieldSet>
+      <FieldLegend>{t("sections.donor")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-2">
+        <PersonField tenantId={tenantId} value={person} onChange={setPerson} />
+        {!person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} defaultValue={defaults?.supporterName} optional />}
+      </FieldGroup>
+    </FieldSet>
+
+    <FieldSeparator />
+
+    <FieldSet>
+      <FieldLegend>{f("sections.method")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-2">
+        <TextField name="methodLabel" label={f("fields.method")} max={80} placeholder={f("fields.methodPlaceholder")} optional />
+        <TextField name="reference" label={f("fields.reference")} max={120} hint={f("fields.referenceHint")} optional />
+      </FieldGroup>
+    </FieldSet>
+  </FormDialog>;
+}
+
+/** Add a recurring gift: a CRM person or a name, the amount and currency, how often, and when it starts and (optionally) ends. */
+export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
+  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null);
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
+    onSubmit={async (form) => {
+      const amountCents = parseCents(String(form.get("amount") ?? ""));
+      if (!amountCents) return f("invalidAmount");
+      const supporterName = person ? null : text(form, "supporterName");
+      if (!person && !supporterName) return t("personOrName");
+      const startsOn = text(form, "startsOn");
+      if (!startsOn) return f("dateRequired");
+      const result = await request(endpoint, { method: "POST", body: { contactId: person?.id ?? null, supporterName, amountCents, currency,
+        frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") } });
+      if (!result.ok) return result.error;
+      setPerson(null); onSaved(); return null;
+    }}>
+    <FieldSet>
+      <FieldLegend>{t("sections.donor")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-2">
+        <PersonField tenantId={tenantId} value={person} onChange={setPerson} />
+        {!person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} />}
+      </FieldGroup>
+    </FieldSet>
+
+    <FieldSeparator />
+
+    <FieldSet>
+      <FieldLegend>{t("sections.schedule")}</FieldLegend>
+      <FieldGroup className="grid sm:grid-cols-[160px_1fr]">
+        <CurrencyField value={currency} onChange={setCurrency} />
+        <AmountField name="amount" label={f("fields.amount")} currency={currency} />
+      </FieldGroup>
+      <FieldGroup className="grid sm:grid-cols-3">
+        <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
+          options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
+        <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today()} />
+        <DateField name="endsOn" label={t("fields.endsOn")} optional />
+      </FieldGroup>
+    </FieldSet>
+  </FormDialog>;
+}
+
+/** Change (or clear) a recurring gift's end date; the server keeps it on or after the start. */
+export function RecurrenceEndDialog({ endpoint, open, onOpenChange, endsOn, onSaved }: Common & { endsOn: string | null; onSaved: () => void }) {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
+  return <FormDialog open={open} onOpenChange={onOpenChange} title={t("recurring.endChangeTitle")} submitLabel={t("recurring.save")} busyLabel={f("saving")}
+    onSubmit={async (form) => {
+      const result = await request(endpoint, { method: "PATCH", body: { endsOn: text(form, "endsOn") } });
+      if (!result.ok) return result.error;
+      onSaved(); return null;
+    }}>
+    <FieldGroup className="grid sm:grid-cols-2">
+      <DateField name="endsOn" label={t("fields.endsOn")} defaultValue={endsOn ?? undefined} optional />
+    </FieldGroup>
   </FormDialog>;
 }
 

@@ -17,34 +17,42 @@ import { ledgerIcon } from "./ledger-phone-rows";
 
 /**
  * One ledger entry: a receipt-style head (icon, signed amount, entry, status), then label and value rows. Full screen on a phone with the round back
- * button and Edit and Void in its More menu; a side sheet with the same actions as buttons from 1024px. Gifts and corrections have no actions.
+ * button and Edit and Void in its More menu; a side sheet with the same actions as buttons from 1024px. Gifts and corrections have no actions here; the Gifts screen passes `gift` for a general gift's Receipt, Correct and Refund.
  */
-export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, onVoid }: {
+export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, onVoid, gift }: {
   entry: LedgerEntry | null; title: (entry: LedgerEntry) => string; campaignName: (entry: LedgerEntry) => string | null;
-  onClose: () => void; onEdit: (entry: LedgerEntry) => void; onVoid: (entry: LedgerEntry) => void;
+  onClose: () => void; onEdit?: (entry: LedgerEntry) => void; onVoid?: (entry: LedgerEntry) => void;
+  /** Gifts screen: the gift's state badge and, when it may change, its actions (Receipt, Correct, Refund) as menu items and as footer buttons. */
+  gift?: { state: (entry: LedgerEntry) => { tone: "success" | "neutral" | "warning"; label: string } | null; menu: (entry: LedgerEntry) => React.ReactNode; buttons: (entry: LedgerEntry) => React.ReactNode };
 }) {
   const t = useTranslations("Ledger"), phone = useMediaQuery("(max-width: 1023.98px)");
-  const canChange = entry ? editable(entry) : false;
-  const menu = entry && canChange ? <DropdownMenu>
+  const canChange = entry && onEdit && onVoid ? editable(entry) : false;
+  const giftMenu = entry && gift ? gift.menu(entry) : null;
+  const menu = entry && (canChange || giftMenu) ? <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={t("entryActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-44">
-      <DropdownMenuItem className="min-h-11" onSelect={() => onEdit(entry)}><Pencil aria-hidden="true" />{t("edit")}</DropdownMenuItem>
-      <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onVoid(entry)}><Trash2 aria-hidden="true" />{t("void")}</DropdownMenuItem>
+      {canChange && <>
+        <DropdownMenuItem className="min-h-11" onSelect={() => onEdit?.(entry)}><Pencil aria-hidden="true" />{t("edit")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onVoid?.(entry)}><Trash2 aria-hidden="true" />{t("void")}</DropdownMenuItem>
+      </>}
+      {giftMenu}
     </DropdownMenuContent>
   </DropdownMenu> : undefined;
+  const giftButtons = entry && gift && !phone ? gift.buttons(entry) : null;
   return <Sheet open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
     <SheetContent side="right" showCloseButton={!phone} className="w-full gap-3 sm:max-w-md max-lg:pt-0" data-ledger-entry="">
       {phone && <PhoneDetailHeader title="" backLabel={t("back")} onBack={onClose} action={menu} />}
-      {entry && <EntryBody entry={entry} title={title(entry)} campaign={campaignName(entry)} />}
+      {entry && <EntryBody entry={entry} title={title(entry)} campaign={campaignName(entry)} state={gift?.state(entry) ?? null} />}
       {entry && canChange && !phone && <SheetFooter className="flex-row justify-end gap-2 border-t">
-        <Button type="button" variant="outline" onClick={() => onVoid(entry)}><Trash2 aria-hidden="true" />{t("void")}</Button>
-        <Button type="button" onClick={() => onEdit(entry)}><Pencil aria-hidden="true" />{t("edit")}</Button>
+        <Button type="button" variant="outline" onClick={() => onVoid?.(entry)}><Trash2 aria-hidden="true" />{t("void")}</Button>
+        <Button type="button" onClick={() => onEdit?.(entry)}><Pencil aria-hidden="true" />{t("edit")}</Button>
       </SheetFooter>}
+      {giftButtons && <SheetFooter className="flex-row flex-wrap justify-end gap-2 border-t">{giftButtons}</SheetFooter>}
     </SheetContent>
   </Sheet>;
 }
 
-function EntryBody({ entry, title, campaign }: { entry: LedgerEntry; title: string; campaign: string | null }) {
+function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; title: string; campaign: string | null; state: { tone: "success" | "neutral" | "warning"; label: string } | null }) {
   const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale();
   const signed = signedCents(entry), incoming = BigInt(signed) > 0n, Icon = ledgerIcon[entry.kind];
   const details = [
@@ -62,7 +70,8 @@ function EntryBody({ entry, title, campaign }: { entry: LedgerEntry; title: stri
         {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}
       </SheetTitle>
       <SheetDescription className="text-foreground">{title}</SheetDescription>
-      <StatusBadge tone={entry.voidedAt ? "neutral" : incoming ? "success" : "info"} label={entry.voidedAt ? t("voided") : t(`types.${entry.type}`)} dot />
+      {state ? <StatusBadge tone={state.tone} label={state.label} dot />
+        : <StatusBadge tone={entry.voidedAt ? "neutral" : incoming ? "success" : "info"} label={entry.voidedAt ? t("voided") : t(`types.${entry.type}`)} dot />}
     </SheetHeader>
     <ReviewSummary title={t("details")} details={details} />
   </div>;

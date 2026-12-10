@@ -44,7 +44,8 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
           const type = t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") });
           return (
             <li key={item.id}>
-              <Link href={href} className="hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50">
+              {/* A notice without a task is a recurring gift not recorded yet (manual giving): it opens Recurring gifts. */}
+              <Link href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} className="hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50">
                 <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="truncate text-sm leading-snug font-medium">{item.taskTitle}</p>
