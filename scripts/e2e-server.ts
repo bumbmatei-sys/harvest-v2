@@ -56,6 +56,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   FILES_REQUIRE_SCAN_PRIVATE: "false",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
+  // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
+  HARVEST_EVENT_CHECKINS: "1",
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };

@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Flag, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { QueueItem } from "@/server/discover/platform";
 import { request, type RequestResult } from "@/hooks/use-request";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { DiscoverType } from "@/lib/discover-taxonomy";
 import { languageName, reviewTone, type DiscoverCategory } from "@/lib/discover-ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -53,7 +53,7 @@ export function StaffReview({ role }: { role: Role }) {
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeZone: "UTC" });
   const count = (n: number | undefined) => (n === undefined ? undefined : n >= pageSize ? `${pageSize}+` : n);
 
-  async function signInAgain() { await authClient.signOut().catch(() => undefined); window.location.replace("/sign-in?next=%2Fplatform%2Fdiscover"); }
+  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fdiscover"); }
   async function done(message: string) { setSelected(null); setBanner(message); await refresh(); }
 
   const queueColumns: DataTableColumn[] = [
