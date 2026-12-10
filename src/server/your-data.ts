@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
+import { referralSubjectExport } from "./church-referrals";
 import { listSubjectResponses, type SubjectResponse } from "./connect-subject-rights";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
@@ -49,7 +50,10 @@ export async function exportMyData(db: Database, storage: StorageAdapter | null,
   return {
     format: "harvest-your-data", version: 1, generatedAt: now.toISOString(),
     ...result.data, files,
-    consents: { connectResponses: await connectResponses(db, userId) },
+    consents: {
+      connectResponses: await connectResponses(db, userId),
+      churchReferrals: await referralSubjectExport(db, userId),
+    },
     notes: {
       newsletters: message("YourData.newslettersNote"),
       truncated: result.truncated,

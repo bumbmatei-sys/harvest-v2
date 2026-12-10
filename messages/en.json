@@ -1000,7 +1000,9 @@
     "form_follow_up": "Form follow-up",
     "newsletter": "Newsletter",
     "connect-immutable": "Immutable response notice",
-    "subject-withdrawal": "Response evidence erased; withdrawal retained"
+    "subject-withdrawal": "Response evidence erased; withdrawal retained",
+    "church_referral_follow_up": "Church referral follow-up",
+    "church-referral-v1": "Church referral notice version 1"
   },
   "Calendar": {
     "previousMonth": "Go to previous month",
