@@ -9,7 +9,7 @@ it("returns suppressed UTC enrolments and joins to ministry owners and admins", 
   try {
     await fixture.admin.query(`insert into users (id, name, email)
       select 'synthetic-' || n, 'Synthetic fixture', 'synthetic-' || n || '@example.invalid' from generate_series(1, 7) n`);
-    await fixture.admin.query("insert into workspaces (tenant_id, name) values ($1, 'Synthetic store')", [tenant]);
+    await fixture.admin.query("insert into workspaces (tenant_id, name, created_by) values ($1, 'Synthetic store', 'synthetic-1')", [tenant]);
     await fixture.admin.query(`insert into workspace_members (tenant_id,user_id,role_id)
       values ($1,'synthetic-1','owner'), ($1,'synthetic-2','admin'), ($1,'synthetic-3','member')`, [tenant]);
     await fixture.admin.query(`insert into catalog_items (tenant_id,id,slug,title,kind)

@@ -33,7 +33,7 @@ BEGIN
     OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN NULL; END IF;
   PERFORM set_config('app.store_analytics_tenant', p_tenant::text, true);
   IF EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor
-      AND m.role_id IN ('owner', 'admin')) THEN
+      AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')) THEN
     PERFORM set_config('app.catalog_tenant', p_tenant::text, true);
     PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
     WITH activity AS (
