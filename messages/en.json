@@ -12730,6 +12730,7 @@
   "CatalogLanding": {
     "signIn": "Sign in",
     "byHost": "By {host}",
+    "byAuthor": "By <link>{name}</link>",
     "creatorLabel": "Creator",
     "meta": {
       "modules": "{count, plural, one {# module} other {# modules}}",

@@ -55,9 +55,14 @@ export function catalogCardPrice(price: LandingPrice | null, freeLabel = "Free")
   return { price, paid: price !== null, priceLabel: price ? formatMoney(price.cents, price.currency) : freeLabel };
 }
 export type LandingReview = { name: string; rating: number; body: string; updatedAt: string };
+/**
+ * The item's author when they have a public author page in the item's ministry (/creators/{tenantId}/authors/{id}, the same rule as that page), else null.
+ * The ministry id is there only to build that link.
+ */
+export type LandingAuthor = { tenantId: string; id: string; name: string };
 /** What public.catalog_landing returns for a public item. */
 export type PublicLanding = {
-  slug: string; title: string; summary: string; kind: "course" | "download"; host: string;
+  slug: string; title: string; summary: string; kind: "course" | "download"; host: string; author: LandingAuthor | null;
   subtitle: string; body: DocContent | null; included: string[];
   about: { heading: string; body: string; photo: boolean };
   faq: { question: string; answer: string }[]; cta: { quote: string; label: string };
