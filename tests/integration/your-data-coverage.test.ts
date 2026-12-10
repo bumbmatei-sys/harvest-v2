@@ -137,6 +137,8 @@ const reviewedNotExported = {
     giving_contact_links: "created_by",
     giving_ledger_entries: "confirmed_by",
     giving_methods: "created_by",
+    // Operational bell state for ministry staff, erased with the recipient membership.
+    giving_reminders: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",

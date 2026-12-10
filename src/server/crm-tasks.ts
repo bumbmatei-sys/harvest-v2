@@ -12,6 +12,8 @@ import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
+import { fundraisingEnabled } from "./fundraising";
+import { markGivingRemindersRead, visibleGivingReminders } from "./giving-recurrences";
 
 const missingTask = () => new AccessError(404, message("Errors.thisTaskIsNotAvailable"));
 const missingNote = () => new AccessError(404, message("Errors.thisNoteIsNotAvailable"));
@@ -591,20 +593,26 @@ function ownVisibleNotifications(tenantId: string, userId: string, preferences: 
 
 /** Generate due reminders and count unread task notices without loading list rows. */
 export function unreadNotificationCount(db: Database, userId: string, workspace: string) {
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
-    await generateDueNotifications(tx, tenantId, userId, preferences, new Date());
+    const now = new Date();
+    await generateDueNotifications(tx, tenantId, userId, preferences, now);
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const givingUnread = giving.filter((row) => row.readAt === null).length;
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
       .innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
-    return { unread };
+    return { unread: unread + givingUnread };
   });
 }
 
 export function listNotifications(db: Database, userId: string, workspace: string) {
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
-    await generateDueNotifications(tx, tenantId, userId, preferences, new Date());
+    const now = new Date();
+    await generateDueNotifications(tx, tenantId, userId, preferences, now);
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const givingUnread = giving.filter((row) => row.readAt === null).length;
     // RLS limits these rows to the caller; the explicit filter keeps the intent obvious.
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const rows = await tx.select({ id: crmNotifications.id, kind: crmNotifications.kind, taskId: crmNotifications.taskId, readAt: crmNotifications.readAt, createdAt: crmNotifications.createdAt, dueAt: crmNotifications.dueAt,
@@ -616,10 +624,19 @@ export function listNotifications(db: Database, userId: string, workspace: strin
       .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, actorIds))) : [];
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
     const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
-    return {
-      items: rows.map((row) => { const actor = actors.find((item) => item.id === row.actorUserId); return { ...row, actorName: actor ? actor.name || actor.email : null }; }),
-      unread, overdue, preferences,
-    };
+    const taskItems = rows.map((row) => {
+      const actor = actors.find((item) => item.id === row.actorUserId);
+      return { ...row, actorName: actor ? actor.name || actor.email : null };
+    });
+    // The existing bell can render a due notice with a title. The giving payload identifies the schedule for API consumers.
+    const givingItems = giving.map((row) => ({
+      id: row.id, kind: "task_due" as const, readAt: row.readAt, createdAt: row.createdAt, actorName: null,
+      dueAt: new Date(row.dueOn), taskId: null, taskTitle: `Recurring gift expected (${row.dueOn})`,
+      taskStatus: "open", taskArchived: null, actorUserId: null,
+      givingReminder: { recurrenceId: row.recurrenceId, dueOn: row.dueOn },
+    }));
+    const items = [...taskItems, ...givingItems].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)).slice(0, 20);
+    return { items, unread: unread + givingUnread, overdue, preferences };
   });
 }
 /** Turn due or overdue notices on or off for the caller in this ministry (default on). */
@@ -633,11 +650,13 @@ export function setNotificationPreferences(db: Database, userId: string, workspa
 }
 export function markNotificationsRead(db: Database, userId: string, workspace: string, ids: string[] | "all") {
   const list = ids === "all" ? "all" : ids.map((id) => uuidInput.parse(id));
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const updated = await tx.update(crmNotifications).set({ readAt: new Date() })
       .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), isNull(crmNotifications.readAt), isNull(crmNotifications.ownershipOfferId), isNull(crmNotifications.volunteerSlotId), list === "all" ? undefined : inArray(crmNotifications.id, list.length ? list : ["00000000-0000-4000-8000-000000000000"])))
       .returning({ id: crmNotifications.id });
-    return { marked: updated.length };
+    const givingMarked = fundraisingEnabled() && can(access, "giving:read_donors")
+      ? await markGivingRemindersRead(tx, tenantId, userId, list) : 0;
+    return { marked: updated.length + givingMarked };
   });
 }
 /** Whether a role may write tasks or notes (for hiding controls). */

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
   auditLogs, companies, contactCompanyLinks, contactConsents, contactFirstSources, contactFormSources, contactSourceEvents,
-  contacts, crmContactRestrictions, crmNotes, crmPipelineStages, crmRightsRequests, crmTasks, followUpCases, newsletterLists, newsletterSubscribers,
+  contacts, crmContactRestrictions, crmNotes, crmPipelineStages, crmRightsRequests, crmTasks, followUpCases, givingReceiptNumbers, givingRecurrences, newsletterLists, newsletterSubscribers,
   newsletterSubscriptions, opportunities,
 } from "../db/schema";
 import type { FieldDefinition, FieldValue } from "../lib/crm-fields";
@@ -11,6 +11,7 @@ import { message } from "../i18n/messages";
 import { loadRecordValues } from "./crm-fields";
 import { loadDefinitions } from "./crm-filters";
 import { readIdentifiers } from "./crm-identifiers";
+import { personGivingEntries } from "./giving-history";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -22,7 +23,7 @@ export const CONTACT_EXPORT_LIMIT = 1000;
  * listed by fixed code so the export never claims to be complete when it is not.
  */
 export const notIncluded = [
-  "connect_responses", "crm_form_responses", "crm_associations", "ad_leads", "fundraising_pledges", "giving_links", "volunteer_records",
+  "connect_responses", "crm_form_responses", "crm_associations", "ad_leads", "fundraising_pledges", "volunteer_records",
   "bio_messages", "social_inbox_items", "office_references", "newsletter_deliveries", "newsletter_automation_runs", "import_rows",
 ] as const;
 
@@ -99,13 +100,23 @@ async function collect(tx: Transaction, user: string, tenant: string, contact: s
     .innerJoin(newsletterSubscriptions, and(eq(newsletterSubscriptions.tenantId, newsletterSubscribers.tenantId), eq(newsletterSubscriptions.subscriberId, newsletterSubscribers.id)))
     .innerJoin(newsletterLists, and(eq(newsletterLists.tenantId, newsletterSubscriptions.tenantId), eq(newsletterLists.id, newsletterSubscriptions.listId)))
     .where(and(eq(newsletterSubscribers.tenantId, tenant), eq(newsletterSubscribers.contactId, contact))).orderBy(asc(newsletterSubscriptions.createdAt)).limit(limit), "newsletterSubscriptions", truncated);
+  const givingEntries = await bounded(personGivingEntries(tx, tenant, contact, undefined, limit), "givingEntries", truncated);
+  const givingSchedules = await bounded(tx.select({
+    amountCents: sql<string>`${givingRecurrences.amountCents}::text`, currency: givingRecurrences.currency,
+    frequency: givingRecurrences.frequency, startsOn: givingRecurrences.startsOn, endsOn: givingRecurrences.endsOn,
+  }).from(givingRecurrences).where(and(eq(givingRecurrences.tenantId, tenant), eq(givingRecurrences.contactId, contact)))
+    .orderBy(asc(givingRecurrences.startsOn), asc(givingRecurrences.id)).limit(limit), "givingSchedules", truncated);
+  const givingStatements = await bounded(tx.select({
+    number: sql<string>`${givingReceiptNumbers.number}::text`, year: givingReceiptNumbers.year, currency: givingReceiptNumbers.currency,
+  }).from(givingReceiptNumbers).where(and(eq(givingReceiptNumbers.tenantId, tenant), eq(givingReceiptNumbers.contactId, contact)))
+    .orderBy(asc(givingReceiptNumbers.number)).limit(limit), "givingStatements", truncated);
   const [restriction] = await tx.select({ restrictedAt: crmContactRestrictions.restrictedAt }).from(crmContactRestrictions)
     .where(and(eq(crmContactRestrictions.tenantId, tenant), eq(crmContactRestrictions.contactId, contact)));
   return {
     person: { ...person, restrictedAt: restriction?.restrictedAt ?? null }, identifiers, consents, crmNotes: crmNotesRows, tasks, deals, companies: companyLinks,
     customFields: await bounded(Promise.resolve(customValues(definitions, values.get(contact) ?? {}, related)), "customFields", truncated),
     sources: { first: firstSource ?? null, events: sourceEvents, forms },
-    followUpCases: followUps, newsletterSubscriptions: subscriptions,
+    followUpCases: followUps, newsletterSubscriptions: subscriptions, givingEntries, givingSchedules, givingStatements,
   };
 }
 
@@ -130,6 +141,7 @@ export async function exportContactForRequest(db: Database, user: string, worksp
       identifiers: data.identifiers.length, consents: data.consents.length, crmNotes: data.crmNotes.length, tasks: data.tasks.length, deals: data.deals.length,
       companies: data.companies.length, customFields: data.customFields.length, sourceEvents: data.sources.events.length, forms: data.sources.forms.length,
       followUpCases: data.followUpCases.length, newsletterSubscriptions: data.newsletterSubscriptions.length,
+      givingEntries: data.givingEntries.length, givingSchedules: data.givingSchedules.length, givingStatements: data.givingStatements.length,
     };
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "privacy.rights_export", targetId: request.id,
       metadata: { type: request.kind, ...Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, String(value)])), truncated: String(truncated.length) } });
