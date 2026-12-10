@@ -3,15 +3,15 @@ CREATE FUNCTION public.store_your_access(p_tenant uuid, p_page integer, p_downlo
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
-  prior_catalog_tenant text := coalesce(current_setting('app.catalog_tenant', true), '');
-  prior_community_definer_tenant text := coalesce(current_setting('app.community_definer_tenant', true), '');
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb; prior jsonb;
 BEGIN
-  -- Rejected arguments leave the caller's scope untouched.
+  prior := public.blog_scope_clear();
   IF actor IS NULL OR p_tenant IS NULL OR p_page IS NULL OR p_downloads_page IS NULL
-    OR p_page NOT BETWEEN 1 AND 100000 OR p_downloads_page NOT BETWEEN 1 AND 100000 THEN RETURN NULL; END IF;
-  PERFORM set_config('app.catalog_tenant', '', true);
-  PERFORM set_config('app.community_definer_tenant', '', true);
+    OR p_page NOT BETWEEN 1 AND 100000 OR p_downloads_page NOT BETWEEN 1 AND 100000 THEN
+    PERFORM public.blog_scope_restore(prior);
+    RETURN NULL;
+  END IF;
+  PERFORM set_config('app.user_id', actor, true);
   PERFORM set_config('app.catalog_tenant', p_tenant::text, true);
   PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
   WITH joined_catalog AS MATERIALIZED (
@@ -45,9 +45,11 @@ BEGIN
       FROM (SELECT * FROM joined ORDER BY "joinedAt" DESC, kind, id OFFSET (p_page - 1) * 50 LIMIT 51) j), '[]'::jsonb),
     'downloads', coalesce((SELECT jsonb_agg(to_jsonb(d) - 'position' ORDER BY d."productId", d.position, d."fileId") FROM downloads d), '[]'::jsonb)
   ) INTO result;
-  PERFORM set_config('app.catalog_tenant', prior_catalog_tenant, true);
-  PERFORM set_config('app.community_definer_tenant', prior_community_definer_tenant, true);
+  PERFORM public.blog_scope_restore(prior);
   RETURN result;
+EXCEPTION WHEN OTHERS THEN
+  PERFORM public.blog_scope_restore(prior);
+  RAISE;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.store_your_access(uuid, integer, integer) FROM PUBLIC;

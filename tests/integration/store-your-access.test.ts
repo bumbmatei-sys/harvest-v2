@@ -51,14 +51,23 @@ it("pages only the signed-in buyer's active grants, community joins and ready do
     expect(await readStoreYourAccess(fixture.db, "buyer", tenant, query)).toMatchObject({
       items: [expect.objectContaining({ id: circle })], downloads: [],
     });
+    // The restricted definer owner can read the seeded course grant only while the inherited flag is cleared.
+    await fixture.admin.query(`create policy test_store_access_scope on public.entitlements
+      as restrictive for select to ${fixture.migrationOwner}
+      using (current_setting('app.catalog_my_learning', true) = '')`);
     await withUser(fixture.db, "other", async (tx) => {
       const prior = randomUUID();
       await tx.execute(sql`select set_config('app.catalog_tenant', ${prior}, true),
-        set_config('app.community_definer_tenant', ${prior}, true)`);
-      await tx.execute(sql`select public.store_your_access(${tenant}::uuid, 1, 1)`);
+        set_config('app.community_definer_tenant', ${prior}, true),
+        set_config('app.catalog_my_learning', 'on', true)`);
+      const access = await tx.execute(sql`select public.store_your_access(${tenant}::uuid, 1, 1) as access`);
+      expect(access.rows[0]).toMatchObject({
+        access: { items: [expect.objectContaining({ id: course, kind: "course" })], downloads: [] },
+      });
       const result = await tx.execute(sql`select current_setting('app.catalog_tenant', true) as catalog,
-        current_setting('app.community_definer_tenant', true) as community`);
-      expect(result.rows[0]).toEqual({ catalog: prior, community: prior });
+        current_setting('app.community_definer_tenant', true) as community,
+        current_setting('app.catalog_my_learning', true) as my_learning`);
+      expect(result.rows[0]).toEqual({ catalog: prior, community: prior, my_learning: "on" });
     });
   } finally { await fixture.close(); }
 });
