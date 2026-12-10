@@ -74,6 +74,8 @@ type Referral = {
   acceptedAt: string | null;
   responsibleTenant: string;
 };
+/** The other church's current published public name (the name the church network and directory show), or null when it has none published. */
+type Named = { counterpartName: string | null };
 type Quote = { sendingName: string; receivingName: string; receivingTenant: string; expiresAt: string };
 type SealedReferral = Referral & { envelope: ReferralEnvelope; bindingTenant: string };
 type Refusal = { error: "conflict" | "consent_changed" | "invalid_liaisons" };
@@ -168,7 +170,7 @@ export function listReferrals(db: Database, user: string, workspace: string, sid
   const tenant = uuid.parse(workspace);
   const cursor = raw === undefined ? null : pageCursor.parse(raw);
   return run(db, user, async tx => {
-    const rows = await query<Referral[]>(tx, sql`
+    const rows = await query<(Referral & Named)[]>(tx, sql`
       select public.church_referral_list(${tenant}::uuid, ${side}, ${cursor?.before ?? null}::timestamptz, ${cursor?.id ?? null}::uuid) as result`);
     return { items: rows.slice(0, 50), next: rows.length > 50 ? { before: rows[49].sentAt, id: rows[49].id } : null };
   });
@@ -184,10 +186,10 @@ export function readReferral(db: Database, user: string, workspace: string, rawI
   const tenant = uuid.parse(workspace);
   const id = uuid.parse(rawId);
   return run(db, user, async tx => {
-    const record = await query<SealedReferral>(tx, sql`
+    const record = await query<SealedReferral & Named>(tx, sql`
       select public.church_referral_action(${tenant}::uuid, ${id}::uuid, 'read', null, false) as result`);
     const decoded = open(record);
-    return { ...decoded.referral, sendingName: decoded.consent.sendingName, payload: decoded.payload };
+    return { ...decoded.referral, counterpartName: record.counterpartName, sendingName: decoded.consent.sendingName, payload: decoded.payload };
   });
 }
 
