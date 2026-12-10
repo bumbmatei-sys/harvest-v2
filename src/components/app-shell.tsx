@@ -18,6 +18,7 @@ import { ContextualSidebar } from "@/components/editor/contextual-sidebar";
 import { EditorProvider, useContextualPortal, useEditorSidebar } from "@/components/editor/editor-context";
 import type { Audience } from "@/lib/audience";
 import { authClient } from "@/lib/auth-client";
+import { clearCheckInsForOtherMinistry, deleteCheckInDevice } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrandThemeMenu, ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
@@ -285,6 +286,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
+  // Check-ins waiting on this device belong to one ministry: opening another ministry deletes them (founder decision, 9 Dec 2026).
+  useEffect(() => { if (selected) void clearCheckInsForOtherMinistry(selected); }, [selected]);
   // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
   const displayName = name?.trim() || email.split("@")[0];
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
@@ -307,7 +310,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     try {
       const result = await authClient.signOut();
       if (result.error) setError(t("couldNotSignOutTryAgain"));
-      else { router.replace("/sign-in"); router.refresh(); }
+      else { await deleteCheckInDevice(); router.replace("/sign-in"); router.refresh(); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
   }
