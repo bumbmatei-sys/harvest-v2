@@ -108,7 +108,8 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   const actions = main.getByRole("group", { name: "Contact actions" });
   await expect(actions.locator("a, button")).toHaveText(["Email", "Call", "Note"]);
   const tabs = main.getByRole("navigation", { name: "Record sections" });
-  await expect(tabs.getByRole("button")).toHaveText(["Overview", "Activity", "Consent history"]);
+  // The owner sees the Giving tab too where fundraising is on (manual giving, 10 Dec 2026), as in the e2e environment.
+  await expect(tabs.getByRole("button")).toHaveText(["Overview", "Activity", "Consent history", "Giving"]);
   await expect(main.locator('[data-record-region="profile"]')).toBeVisible();
   await expect(main.locator('[data-record-region="history"]')).toBeHidden();
   await checkScreen(page, "person");

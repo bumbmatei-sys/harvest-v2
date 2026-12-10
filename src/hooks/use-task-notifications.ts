@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 
-export type TaskNotice = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string; taskTitle: string; taskStatus: string; readAt: string | null; createdAt: string; actorName: string | null };
+export type TaskNotice = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; taskStatus: string; readAt: string | null; createdAt: string; actorName: string | null;
+  /** A recurring gift with no gift recorded for its due date (manual giving); the notice opens Recurring gifts. */
+  givingReminder?: { recurrenceId: string; dueOn: string } };
 export type TaskReminderKey = "due" | "overdue";
 export type TaskNotifications = { items: TaskNotice[]; unread: number; overdue: number; preferences: Record<TaskReminderKey, boolean> };
 
