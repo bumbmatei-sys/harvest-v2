@@ -27,13 +27,20 @@ export function CatalogViewBar({ sort, onSort, view, onView }: { sort: DiscoverF
         </SelectContent>
       </Select>
     </div>
-    <ButtonGroup aria-label={t("catalog.viewLabel")} className="rounded-md shadow-soft">
-      <Button type="button" size="icon" variant="outline" className={cn(view === "list" && "bg-muted")} aria-pressed={view === "list"} aria-label={t("catalog.listView")} onClick={() => onView("list")}>
+    <ViewToggle view={view} onView={onView} label={t("catalog.viewLabel")} listLabel={t("catalog.listView")} gridLabel={t("catalog.gridView")} />
+  </div>;
+}
+
+/** The list or grid switch of product-list3 on its own (a two-button group, the pressed one on the muted fill); the Files screen uses it on phones. */
+export function ViewToggle({ view, onView, label, listLabel, gridLabel, className, buttonClassName }: {
+  view: "grid" | "list"; onView: (view: "grid" | "list") => void; label: string; listLabel: string; gridLabel: string; className?: string; buttonClassName?: string;
+}) {
+  return <ButtonGroup aria-label={label} className={cn("rounded-md shadow-soft", className)}>
+      <Button type="button" size="icon" variant="outline" className={cn(view === "list" && "bg-muted", buttonClassName)} aria-pressed={view === "list"} aria-label={listLabel} onClick={() => onView("list")}>
         <List aria-hidden="true" />
       </Button>
-      <Button type="button" size="icon" variant="outline" className={cn(view === "grid" && "bg-muted")} aria-pressed={view === "grid"} aria-label={t("catalog.gridView")} onClick={() => onView("grid")}>
+      <Button type="button" size="icon" variant="outline" className={cn(view === "grid" && "bg-muted", buttonClassName)} aria-pressed={view === "grid"} aria-label={gridLabel} onClick={() => onView("grid")}>
         <LayoutGrid aria-hidden="true" />
       </Button>
-    </ButtonGroup>
-  </div>;
+    </ButtonGroup>;
 }

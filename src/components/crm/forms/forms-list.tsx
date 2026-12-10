@@ -4,14 +4,22 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUpDown, ClipboardList, Copy, MoreHorizontal, Plus, Search, Star } from "lucide-react";
+import { ArrowUpDown, ClipboardList, Copy, Ellipsis, MoreHorizontal, Plus, Search, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { StatusBadge } from "@/components/status-badge";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { defineStatusTones } from "@/lib/status-tone";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useContextualSidebar } from "@/components/editor/editor-context";
 import { useCrmRequest } from "@/components/crm/request";
 import { templateIcon } from "@/components/crm/forms/template-icons";
@@ -21,6 +29,8 @@ import type { FormSummary } from "@/server/crm-forms";
 
 type SortKey = "opened" | "edited" | "name" | "created";
 const sortKeys: readonly SortKey[] = ["opened", "edited", "name", "created"];
+type Show = "all" | "published" | "draft";
+const stateTone = defineStatusTones({ published: "success", retired: "warning", draft: "neutral" });
 
 function usePrefs(tenantId: string) {
   const subscribe = (notify: () => void) => { window.addEventListener("harvest-form-prefs", notify); window.addEventListener("storage", notify); return () => { window.removeEventListener("harvest-form-prefs", notify); window.removeEventListener("storage", notify); }; };
@@ -32,8 +42,9 @@ function usePrefs(tenantId: string) {
 /** The Forms list: templates, then a searchable, sortable table. Favorites and recents are per-browser conveniences. */
 export function FormsList({ tenantId, forms, destinationLabels, backHref, backLabel }: { tenantId: string; forms: FormSummary[]; destinationLabels: Record<string, string>; backHref: string; backLabel: string }) {
   const t = useTranslations("CrmForms"), tt = useTranslations("CrmForms.templates"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
-  const { prefs, favorite, opened } = usePrefs(tenantId);
-  const [query, setQuery] = useState(""), [sort, setSort] = useState<SortKey>("edited"), [error, setError] = useState("");
+  const { prefs, favorite, opened } = usePrefs(tenantId), phone = useIsMobile();
+  const [query, setQuery] = useState(""), [sort, setSort] = useState<SortKey>("edited"), [error, setError] = useState(""), [show, setShow] = useState<Show>("all");
+  const tb = useTranslations("CrmForms.bar"), tp = useTranslations("CrmForms.phone");
   const base = `/workspaces/${tenantId}/crm/forms`;
   const { hosted, slot } = useContextualSidebar({ title: t("forms"), back: { href: backHref, label: backLabel }, label: t("sidebar.label") });
   const byId = useMemo(() => new Map(forms.map((f) => [f.id, f])), [forms]);
@@ -43,10 +54,11 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const list = forms.filter((f) => !needle || f.title.toLowerCase().includes(needle));
+    // The phone pills (All, Published, Draft) filter the same list; the desktop never sets them, so it always shows all.
+    const list = forms.filter((f) => (!needle || f.title.toLowerCase().includes(needle)) && (show === "all" || (show === "published") === (f.state === "published")));
     const when = (f: FormSummary) => sort === "opened" ? prefs.viewed[f.id] ?? 0 : Date.parse(sort === "created" ? f.createdAt : f.updatedAt);
     return [...list].sort((a, b) => sort === "name" ? a.title.localeCompare(b.title) : when(b) - when(a));
-  }, [forms, query, sort, prefs.viewed]);
+  }, [forms, query, sort, prefs.viewed, show]);
 
   async function duplicate(id: string) {
     setError("");
@@ -74,6 +86,20 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     } };
   });
 
+  const stateLabel = (f: FormSummary) => f.state === "published" ? tb("published") : f.state === "retired" ? tb("retired") : tb("draft");
+  const phoneItems: PhoneItem[] = rows.map((f) => {
+    const starred = prefs.favorites.includes(f.id);
+    return { id: f.id, icon: <ClipboardList aria-hidden="true" />, title: f.title, href: `${base}/${f.id}`, data: { "data-form-row": f.id },
+      badge: <StatusBadge tone={stateTone(f.state)} label={stateLabel(f)} dot />, meta: tp("meta", { fields: f.blocks, responses: f.responses }),
+      actions: <>
+        <Button type="button" variant="ghost" size="icon" className="size-11" aria-pressed={starred} aria-label={starred ? t("row.unfavorite", { title: f.title }) : t("row.favorite", { title: f.title })} onClick={() => favorite(f.id)}><Star className={starred ? "fill-primary text-primary" : undefined} aria-hidden="true" /></Button>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("row.menu", { title: f.title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(`${base}/${f.id}`); }}>{t("row.open")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></> };
+  });
+  const sortMenu = <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>;
+  const noneShown = <EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
+
   const panel = <nav aria-label={t("sidebar.label")} className="space-y-5 px-2 text-sm" data-forms-sidebar>
     <div><Link href={base} aria-current="page" className="flex min-h-11 items-center gap-2 rounded-md bg-accent px-3 font-medium"><ClipboardList className="size-4" aria-hidden="true" />{t("sidebar.all")}</Link></div>
     <section aria-labelledby="forms-fav"><h3 id="forms-fav" className="px-3 pb-1 text-xs font-medium text-muted-foreground">{t("sidebar.favorites")}</h3>
@@ -82,8 +108,25 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       {recent.length === 0 ? <p className="px-3 py-2 text-muted-foreground">{t("sidebar.recentsEmpty")}</p> : <ul>{recent.map((f) => <li key={f.id}><Link href={`${base}/${f.id}`} onClick={() => opened(f.id)} className="flex min-h-11 items-center gap-2 truncate rounded-md px-3 hover:bg-accent"><ClipboardList className="size-4 text-muted-foreground" aria-hidden="true" />{f.title}</Link></li>)}</ul>}</section>
   </nav>;
 
-  return <div className="min-w-0 space-y-6" data-forms-list>
+  // Phones (founder's prototype, Forms list): the shared PhoneListHead with the search, More (sort) and the round add button, the All, Published and
+  // Draft pills, the count, then one card of form rows. The templates are on New form; the desktop layout below is unchanged.
+  return <PhoneListHead className="min-w-0 space-y-6" data-forms-list="">
     {hosted && slot ? createPortal(panel, slot) : null}
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} /></InputGroup></div>
+      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-forms-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort.label")}</DropdownMenuLabel>{sortMenu}</DropdownMenuContent></DropdownMenu>
+        <PhoneRoundButton asChild label={t("newForm")} data-list-add=""><Link href={`${base}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>
+      </div>
+      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={(["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{tp("count", { count: rows.length })}</p>
+    </div>
+    {phone && error && <Alert variant="destructive" role="alert" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
+    {/* Rendered on a phone only, so the page never holds two empty states. */}
+    {phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("tableLabel")} items={phoneItems} /> : noneShown}</div>}
+    <div className="phone-list:hidden">
     <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
       {!hosted && <aside className="max-lg:hidden">{panel}</aside>}
       <div className={`min-w-0 space-y-6 ${hosted ? "lg:col-span-2" : ""}`}>
@@ -103,5 +146,6 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
           empty={<EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
       </div>
     </div>
-  </div>;
+    </div>
+  </PhoneListHead>;
 }

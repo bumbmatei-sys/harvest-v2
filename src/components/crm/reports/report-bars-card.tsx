@@ -17,7 +17,8 @@ export type ReportSeries = { key: string; label: string; color: string };
  * figures (money, for instance) in the tooltip and table; `empty` replaces the chart and table when there is no row. Axis labels longer than the
  * axis are shortened with an ellipsis (the table keeps the full label).
  */
-export function ReportBarsCard({ id, title, description, caption, keyHeader, rows, series, action, format: write, empty }: {
+export function ReportBarsCard({ id, title, description, caption, keyHeader, rows, series, action, format: write, empty, helper = false }: {
+  /** The description only explains the card: on a phone it is left to screen readers (no helper paragraphs). */ helper?: boolean;
   action?: ReactNode; id: string; title: string; description: string; caption: string; keyHeader: string; rows: readonly ReportBar[]; series: readonly ReportSeries[];
   format?: (value: number) => string; empty?: ReactNode;
 }) {
@@ -30,7 +31,7 @@ export function ReportBarsCard({ id, title, description, caption, keyHeader, row
     <Card className="h-full" data-testid={`report-card-${id}`}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardDescription className={helper ? "max-lg:sr-only" : undefined}>{description}</CardDescription>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

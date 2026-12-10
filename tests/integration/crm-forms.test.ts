@@ -23,7 +23,7 @@ describe("CRM forms drafts (no migration: forms and form_versions)", () => {
     const { id } = await createCrmForm(fixture.db, "owner-a", tenantA, { template: "visitor", destination: { type: "people" } });
     const list = await listCrmForms(fixture.db, "owner-a", tenantA);
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id, title: "Visitor card", destination: { type: "people" }, createdBy: "owner-a" });
+    expect(list[0]).toMatchObject({ id, title: "Visitor card", destination: { type: "people" }, createdBy: "owner-a", state: "draft", responses: 0 });
     const loaded = await getCrmForm(fixture.db, "owner-a", tenantA, id);
     expect(loaded.definition.blocks.at(-1)?.type).toBe("consent");
     expect(loaded.definition.revision).toBe(1);

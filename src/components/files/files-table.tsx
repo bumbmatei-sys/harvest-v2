@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/file-manager/components/table-recent-files.tsx and app/dashboard/(auth)/apps/file-manager/components/file-manager.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useState, useSyncExternalStore } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,14 +8,29 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { EntryIcon } from "@/components/files/entry-icon";
+import { FileDetail } from "@/components/files/file-detail";
+import { ViewToggle } from "@/components/discover/catalog-view-bar";
+import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { byteSize, glyphOf, type FileEntry } from "@/lib/files-screen";
 
 const scanTone = defineStatusTones({ ready: "success", uploaded: "pending", pending: "pending", quarantined: "danger" });
 
+// The phone list or grid choice (prototype Files), shared by the recent and folder lists and kept per browser; it falls back to the list.
+const viewKey = "harvest-files-view", viewEvent = "harvest-files-view";
+let memoryView: "list" | "grid" = "list";
+function readView(): "list" | "grid" { try { const stored = localStorage.getItem(viewKey); if (stored) return stored === "grid" ? "grid" : "list"; } catch { /* storage blocked: the choice lives in memory */ } return memoryView; }
+function writeView(view: "list" | "grid") { memoryView = view; try { localStorage.setItem(viewKey, view); } catch { /* kept in memory until the page closes */ } window.dispatchEvent(new Event(viewEvent)); }
+function usePhoneView() {
+  const view = useSyncExternalStore((notify) => { window.addEventListener(viewEvent, notify); return () => window.removeEventListener(viewEvent, notify); }, readView, () => "list" as const);
+  return [view, writeView] as const;
+}
+
 /**
  * Files and folders as one table (cards below 768px). Harvest rows keep the existing actions and scan states exactly (download only when ready, the public link,
  * retry verification, quarantined files unavailable). Provider rows can only be opened (folders) or previewed (files): download, share, upload and delete are
- * hard-off on the server and have no control here. While `marked` is true each row names its source in the accessible name of the entry.
+ * hard-off on the server and have no control here. While `marked` is true each row names its source in the accessible name of the entry. On a phone (below
+ * 1024px) the rows are the list-block13 phone rows or a two-column grid (the product-list3 switch above them), and a file opens full screen (FileDetail).
  */
 export function FilesTable({ entries, marked, label, note, busyId, onOpenFolder, onHarvestAction, onPreview, state = "ready", empty, error, pagination, bordered = false }: {
   entries: readonly FileEntry[]; marked: boolean; label: string; note?: string; busyId: string | null;
@@ -24,6 +40,7 @@ export function FilesTable({ entries, marked, label, note, busyId, onOpenFolder,
   const t = useTranslations("FilesScreen");
   const h = useTranslations("ComponentsFilesFileList");
   const format = useFormatter();
+  const phone = useIsMobile(), [view, setView] = usePhoneView(), [opened, setOpened] = useState<FileEntry | null>(null);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("columns.name"), card: "title", className: "min-w-0 whitespace-normal break-words" },
     ...(marked ? [{ id: "source", header: t("columns.source"), showFrom: "@lg" as const }] : []),
@@ -54,5 +71,32 @@ export function FilesTable({ entries, marked, label, note, busyId, onOpenFolder,
         : <Button variant="outline" size="sm" onClick={() => onPreview(entry)} aria-label={t("previewValue", { name: entry.name })}><Eye aria-hidden="true" />{t("preview")}</Button>,
     } };
   });
-  return <DataTable label={label} note={note} columns={columns} rows={rows} state={state} bordered={bordered} empty={empty} error={error} pagination={pagination} loadingLabel={t("loading")} />;
+  const table = <DataTable label={label} note={note} columns={columns} rows={rows} state={state} bordered={bordered} empty={empty} error={error} pagination={pagination} loadingLabel={t("loading")} />;
+  if (!phone || state !== "ready" || entries.length === 0) return table;
+  const open = (entry: FileEntry) => entry.kind === "folder" ? onOpenFolder(entry) : setOpened(entry);
+  const sizeOf = (entry: FileEntry) => { const size = entry.size === null ? null : byteSize(entry.size); return size ? t("sizeValue", { value: format.number(size.value, size.unit === "B" ? "integer" : "fileSize"), unit: size.unit }) : null; };
+  const meta = (entry: FileEntry) => [sizeOf(entry), entry.addedAt ? format.dateTime(new Date(entry.addedAt), "date") : null, marked ? entry.source.name : null].filter(Boolean).join(" · ");
+  const badge = (entry: FileEntry) => entry.harvest && entry.harvest.status !== "ready" ? <StatusBadge tone={scanTone(entry.harvest.status)} label={h(`statusValues.${entry.harvest.status}`)} /> : undefined;
+  const nameOf = (entry: FileEntry) => marked ? t("entryIn", { kind: entry.kind, name: entry.name, source: entry.source.name }) : undefined;
+  return <div className="space-y-3 p-3" data-files-phone={view}>
+    <div className="flex items-center justify-between gap-2">
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : <span />}
+      <ViewToggle view={view} onView={setView} label={t("detail.view")} listLabel={t("detail.list")} gridLabel={t("detail.grid")} buttonClassName="size-11" />
+    </div>
+    {view === "list"
+      ? <PhoneItemList label={label} flat items={entries.map((entry) => ({ id: entry.key, bareIcon: true,
+          icon: <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} />, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry),
+          badge: badge(entry), meta: entry.kind === "folder" ? undefined : meta(entry), data: { "data-file-row": entry.kind } }))} />
+      : <ul aria-label={label} className="grid grid-cols-2 gap-3" data-phone-grid="">{entries.map((entry) => <li key={entry.key}>
+          <button type="button" onClick={() => open(entry)} aria-label={nameOf(entry)} data-file-tile={entry.kind}
+            className="flex min-h-11 w-full flex-col items-start gap-2 rounded-xl border bg-card p-3 text-start outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} size="lg" />
+            <span className="w-full min-w-0 truncate text-sm font-medium">{entry.name}</span>
+            <span className="w-full min-w-0 truncate text-xs text-muted-foreground">{entry.kind === "folder" ? entry.source.name : sizeOf(entry) ?? entry.source.name}</span>
+            {badge(entry)}
+          </button></li>)}</ul>}
+    {pagination}
+    <FileDetail entry={opened} onClose={() => setOpened(null)} busy={busyId !== null && busyId === opened?.harvest?.id} tone={scanTone}
+      onHarvestAction={onHarvestAction} onPreview={onPreview} />
+  </div>;
 }

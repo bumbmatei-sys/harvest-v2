@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/empty-state";
 import { EntryIcon } from "@/components/files/entry-icon";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
+import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
 import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
 import { docHref, docsHref, folderPath, folderSubtree, type ListView } from "@/lib/docs-list";
@@ -129,18 +130,16 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       actions: <div className="flex items-center justify-end gap-1">
         {!inTrash && <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-pressed={doc.favorite} aria-label={doc.favorite ? t("unfavorite", { name }) : t("favorite", { name })}
           onClick={() => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}><Star className={cn("size-4", doc.favorite && "fill-current text-warning")} aria-hidden="true" /></Button>}
-        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-label={t("docMenu", { name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {!inTrash && <DropdownMenuItem className="min-h-11" onSelect={() => router.push(docHref(tenantId, doc.id))}><FileText aria-hidden="true" />{t("open")}</DropdownMenuItem>}
-            {mayChange && !inTrash && <DropdownMenuItem className="min-h-11" onSelect={() => setDialog({ kind: "renameDoc", doc })}><Pencil aria-hidden="true" />{t("rename")}</DropdownMenuItem>}
-            {canWrite && !inTrash && <DropdownMenuItem className="min-h-11" onSelect={async () => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); }}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem>}
-            {mayChange && !inTrash && <DropdownMenuItem className="min-h-11" onSelect={() => setDialog({ kind: "moveDoc", doc })}><FolderInput aria-hidden="true" />{t("moveTo")}</DropdownMenuItem>}
-            {mayChange && !inTrash && (doc.archivedAt
-              ? <DropdownMenuItem className="min-h-11" onSelect={() => void call("PATCH", `/${doc.id}`, { archived: false })}><ArchiveRestore aria-hidden="true" />{t("unarchive")}</DropdownMenuItem>
-              : <DropdownMenuItem className="min-h-11" onSelect={() => void call("PATCH", `/${doc.id}`, { archived: true })}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
-            {mayChange && inTrash && <DropdownMenuItem className="min-h-11" onSelect={() => void call("PATCH", `/${doc.id}`, { trashed: false })}><Undo2 aria-hidden="true" />{t("restore")}</DropdownMenuItem>}
-            {mayChange && !inTrash && <><DropdownMenuSeparator /><DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setDialog({ kind: "trashDoc", doc })}><Trash2 aria-hidden="true" />{t("moveToTrash")}</DropdownMenuItem></>}
-          </DropdownMenuContent></DropdownMenu></div>,
+        <DocRowMenu label={t("docMenu", { name })} title={name} actions={[
+          ...(!inTrash ? [{ id: "open", icon: FileText, label: t("open"), onSelect: () => router.push(docHref(tenantId, doc.id)) }] : []),
+          ...(mayChange && !inTrash ? [{ id: "rename", icon: Pencil, label: t("rename"), onSelect: () => setDialog({ kind: "renameDoc", doc }) }] : []),
+          ...(canWrite && !inTrash ? [{ id: "duplicate", icon: Copy, label: t("duplicate"), onSelect: async () => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); } }] : []),
+          ...(mayChange && !inTrash ? [{ id: "move", icon: FolderInput, label: t("moveTo"), onSelect: () => setDialog({ kind: "moveDoc", doc }) }] : []),
+          ...(mayChange && !inTrash ? [doc.archivedAt ? { id: "unarchive", icon: ArchiveRestore, label: t("unarchive"), onSelect: () => void call("PATCH", `/${doc.id}`, { archived: false }) }
+            : { id: "archive", icon: Archive, label: t("archive"), onSelect: () => void call("PATCH", `/${doc.id}`, { archived: true }) }] : []),
+          ...(mayChange && inTrash ? [{ id: "restore", icon: Undo2, label: t("restore"), onSelect: () => void call("PATCH", `/${doc.id}`, { trashed: false }) }] : []),
+          ...(mayChange && !inTrash ? [{ id: "trash", icon: Trash2, label: t("moveToTrash"), onSelect: () => setDialog({ kind: "trashDoc", doc }), danger: true, separated: true }] : []),
+        ]} /></div>,
     } };
   });
 
