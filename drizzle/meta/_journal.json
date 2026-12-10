@@ -1478,6 +1478,13 @@
       "when": 1796561757736,
       "tag": "0217_landing_star_breakdown",
       "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1796812218001,
+      "tag": "0218_community_live_presence",
+      "breakpoints": true
     }
   ]
 }

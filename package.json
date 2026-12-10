@@ -39,7 +39,8 @@
     "newsletter:deliver:test": "tsx scripts/run-newsletter-worker.ts",
     "newsletter:domains:test": "tsx scripts/run-newsletter-worker.ts recheck-domains",
     "newsletter:purge:test": "tsx scripts/run-newsletter-worker.ts purge",
-    "newsletter:audience:test": "tsx scripts/run-newsletter-worker.ts audience-snapshot"
+    "newsletter:audience:test": "tsx scripts/run-newsletter-worker.ts audience-snapshot",
+    "communities:purge-live-heartbeats": "tsx scripts/purge-community-live-heartbeats.ts"
   },
   "engines": {
     "node": ">=22"
