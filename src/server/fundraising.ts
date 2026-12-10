@@ -307,45 +307,64 @@ const generalGiftInput = giftCreateInput.omit({ pledgeId: true }).extend({
   fundName: z.string().trim().max(120).nullish().transform((value) => value || null),
 }).refine((value) => !value.campaignId || !value.fundName);
 
-export function recordGeneralGift(db: Database, userId: string, workspace: string, data: unknown, key: unknown) {
+type GiftInput = z.output<typeof giftCreateInput>;
+type GeneralGiftDestination = { currency: FundraisingCurrency; campaignId: string | null; fundName: string | null };
+
+function parseGeneralGift(data: unknown) {
   const { currency, campaignId, fundName, ...input } = generalGiftInput.parse(data);
-  return recordGiftFor(db, userId, workspace, null, { ...input, pledgeId: null }, idempotencyKeyInput.parse(key), { currency, campaignId, fundName });
+  return { input: { ...input, pledgeId: null }, destination: { currency, campaignId, fundName } };
 }
 
-function recordGiftFor(db: Database, userId: string, workspace: string, id: string | null, input: z.output<typeof giftCreateInput>,
-  idempotencyKey: string, general: { currency: FundraisingCurrency; campaignId: string | null; fundName: string | null } | null) {
-  return mapped(withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
-    const campaign = id ? await campaignForRecords(tx, tenantId, id) : null;
-    if (campaign?.status === "archived") throw fail(409, "Fundraising.archived");
-    if (general?.campaignId) {
-      const [visible] = await tx.select({ id: campaigns.id }).from(campaigns)
-        .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, general.campaignId), isNull(campaigns.archivedAt)));
-      if (!visible) throw fail(404, "Fundraising.campaignNotFound");
-    }
-    if (id && input.pledgeId) {
-      const [pledge] = await tx.select({ status: fundraisingPledges.status }).from(fundraisingPledges)
-        .where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id), eq(fundraisingPledges.id, input.pledgeId))).for("share");
-      if (!pledge) throw fail(404, "Fundraising.pledgeNotFound");
-      if (pledge.status === "cancelled") throw fail(409, "Fundraising.pledgeCancelled");
-    }
-    // A gift recorded against a pledge takes its supporter from the pledge; otherwise the optional supporter goes in the detachable link row.
-    const contactId = input.pledgeId ? null : await liveContact(tx, tenantId, input.contactId), supporterName = input.pledgeId ? null : input.supporterName;
-    const values = { fundraisingId: id, amountCents: input.amountCents, giftDate: input.giftDate, pledgeId: input.pledgeId, methodLabel: input.methodLabel, reference: input.reference, contactId, supporterName };
-    const fingerprint = workFingerprint("giving.gift", general ? { ...values, ...general } : values);
-    const currency = general?.currency ?? campaign?.currency;
-    if (!currency) throw notFound();
-    const [inserted] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: input.pledgeId, amountCents: BigInt(input.amountCents), currency,
-      campaignId: general?.campaignId, fundName: general?.fundName, kind: "gift", giftDate: input.giftDate, methodLabel: input.methodLabel, reference: input.reference, confirmedBy: userId, idempotencyKey, fingerprint })
-      .onConflictDoNothing().returning({ id: givingLedgerEntries.id });
-    if (!inserted) {
-      const existing = await replay(tx, tenantId, idempotencyKey, fingerprint);
-      if (!existing) throw fail(409, "Fundraising.conflict");
-      return { id: existing };
-    }
-    if (contactId || supporterName) await tx.insert(givingContactLinks).values({ tenantId, entryId: inserted.id, contactId, supporterName, createdBy: userId });
-    await audit(tx, tenantId, userId, "giving.gift.confirm", inserted.id, { ...(id ? { fundraising: id } : {}), ...(input.pledgeId ? { pledge: input.pledgeId } : {}) });
-    return { id: inserted.id };
-  }));
+export function recordGeneralGift(db: Database, userId: string, workspace: string, data: unknown, key: unknown) {
+  const { input, destination } = parseGeneralGift(data);
+  return recordGiftFor(db, userId, workspace, null, input, idempotencyKeyInput.parse(key), destination);
+}
+
+/** A statement confirmation already holds the tenant's giving:record scope and the pending row lock. */
+export function recordStatementGift(tx: Transaction, userId: string, tenantId: string, data: unknown, rowId: string, rowFingerprint: string) {
+  const { input, destination } = parseGeneralGift(data);
+  const key = `statement.${workFingerprint("giving.statement.confirm", { rowId, rowFingerprint })}`;
+  return mapped(recordGiftInTenant(tx, userId, tenantId, null, input, key, destination, rowFingerprint));
+}
+
+function recordGiftFor(db: Database, userId: string, workspace: string, id: string | null, input: GiftInput,
+  idempotencyKey: string, general: GeneralGiftDestination | null) {
+  return mapped(withTenant(db, userId, uuidInput.parse(workspace), "giving:record", (tx, tenantId) =>
+    recordGiftInTenant(tx, userId, tenantId, id, input, idempotencyKey, general)));
+}
+
+async function recordGiftInTenant(tx: Transaction, userId: string, tenantId: string, id: string | null, input: GiftInput,
+  idempotencyKey: string, general: GeneralGiftDestination | null, statementFingerprint?: string) {
+  const campaign = id ? await campaignForRecords(tx, tenantId, id) : null;
+  if (campaign?.status === "archived") throw fail(409, "Fundraising.archived");
+  if (general?.campaignId) {
+    const [visible] = await tx.select({ id: campaigns.id }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, general.campaignId), isNull(campaigns.archivedAt)));
+    if (!visible) throw fail(404, "Fundraising.campaignNotFound");
+  }
+  if (id && input.pledgeId) {
+    const [pledge] = await tx.select({ status: fundraisingPledges.status }).from(fundraisingPledges)
+      .where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id), eq(fundraisingPledges.id, input.pledgeId))).for("share");
+    if (!pledge) throw fail(404, "Fundraising.pledgeNotFound");
+    if (pledge.status === "cancelled") throw fail(409, "Fundraising.pledgeCancelled");
+  }
+  // A gift recorded against a pledge takes its supporter from the pledge; otherwise the optional supporter goes in the detachable link row.
+  const contactId = input.pledgeId ? null : await liveContact(tx, tenantId, input.contactId), supporterName = input.pledgeId ? null : input.supporterName;
+  const values = { fundraisingId: id, amountCents: input.amountCents, giftDate: input.giftDate, pledgeId: input.pledgeId, methodLabel: input.methodLabel, reference: input.reference, contactId, supporterName };
+  const fingerprint = workFingerprint("giving.gift", general ? { ...values, ...general } : values);
+  const currency = general?.currency ?? campaign?.currency;
+  if (!currency) throw notFound();
+  const [inserted] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: input.pledgeId, amountCents: BigInt(input.amountCents), currency,
+    campaignId: general?.campaignId, fundName: general?.fundName, kind: "gift", giftDate: input.giftDate, methodLabel: input.methodLabel, reference: input.reference, confirmedBy: userId, idempotencyKey, fingerprint, statementFingerprint })
+    .onConflictDoNothing().returning({ id: givingLedgerEntries.id });
+  if (!inserted) {
+    const existing = await replay(tx, tenantId, idempotencyKey, fingerprint);
+    if (!existing) throw fail(409, "Fundraising.conflict");
+    return { id: existing };
+  }
+  if (contactId || supporterName) await tx.insert(givingContactLinks).values({ tenantId, entryId: inserted.id, contactId, supporterName, createdBy: userId });
+  await audit(tx, tenantId, userId, "giving.gift.confirm", inserted.id, { ...(id ? { fundraising: id } : {}), ...(input.pledgeId ? { pledge: input.pledgeId } : {}) });
+  return { id: inserted.id };
 }
 
 /** The replacement's key derives from the server-made reversal id, in a prefix client keys may not use, so it can never meet a client's key. */

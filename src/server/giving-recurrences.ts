@@ -71,7 +71,7 @@ function matchKey(row: Pick<MatchingGift, "contactId" | "supporterName" | "curre
   return JSON.stringify([...donor, row.currency, row.amountCents.toString()]);
 }
 
-async function givingSchedule(tx: Transaction, tenant: string, through: string) {
+export async function givingSchedule(tx: Transaction, tenant: string, through: string) {
   const schedules = await tx.select().from(givingRecurrences)
     .where(and(eq(givingRecurrences.tenantId, tenant), sql`(${givingRecurrences.contactId} is null or exists (
       select 1 from public.contacts c where (c.tenant_id, c.id) = (${givingRecurrences.tenantId}, ${givingRecurrences.contactId}) and c.erased_at is null

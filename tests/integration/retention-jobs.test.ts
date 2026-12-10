@@ -34,10 +34,10 @@ it("runs and records all the existing retention lanes through the restricted wor
   await expect(f.pool.query("select public.retention_run_rule('audit_logs')")).rejects.toMatchObject({ code: "42501" });
   await expect(f.workerPool.query("select * from public.retention_rule_runs")).rejects.toMatchObject({ code: "42501" });
   const outcomes = await runRetentionRules(f.workerPool);
-  expect(outcomes).toHaveLength(14);
+  expect(outcomes).toHaveLength(15);
   expect(outcomes.filter(r => r.errorCode)).toEqual([]);
   const { rows } = await f.admin.query("select rule, duration_ms, deleted, anonymised, error_code from public.retention_rule_runs");
-  expect(rows).toHaveLength(14);
+  expect(rows).toHaveLength(15);
   expect(rows).toContainEqual({ rule: "connect_tombstones", duration_ms: expect.any(Number), deleted: 0, anonymised: 0, error_code: null });
   expect((await checkRetentionRules(f.workerPool)).healthy).toBe(true);
   const { rows: suppressed } = await f.pool.query("select public.connect_suppress_small(n) as shown from generate_series(1,5) as n");
