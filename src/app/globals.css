@@ -210,3 +210,10 @@ html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { ani
 @keyframes harvest-section-in-next { from { transform: translate3d(calc(100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
 @keyframes harvest-section-out-prev { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 @keyframes harvest-section-in-prev { from { transform: translate3d(calc(-100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
+
+/* Gift receipts and giving statements (manual giving, 10 Dec 2026): Print shows only the document, without the app shell or its own buttons. */
+@media print {
+  body:has([data-print-document]) * { visibility: hidden; }
+  body:has([data-print-document]) [data-print-document], body:has([data-print-document]) [data-print-document] * { visibility: visible; }
+  body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
+}
