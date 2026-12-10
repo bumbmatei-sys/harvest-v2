@@ -77,7 +77,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
   // Profile is listed when the shell offers community profiles; Account and Appearance always.
   expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance"]);
-  expect(await labels("ministry")).toEqual(["Ministry details", "Members", "Church network", "Connections", "CRM"]);
+  expect(await labels("ministry")).toEqual(["Ministry details", "Members", "Church network", "Referrals", "Connections", "CRM"]);
   expect(await labels("notifications")).toEqual(["Task due reminders", "Overdue task reminders"]);
   expect(await labels("account")).toEqual(["Email", "Sign out", "Delete account"]);
   await expect(row(page, "appearance").locator("[data-settings-value]")).toHaveText("System");

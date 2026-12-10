@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { CatalogKind } from "@/lib/catalog";
 import type { PublicLanding } from "@/lib/catalog-landing";
+import { authorPath } from "@/lib/creator-page";
 import { Stars } from "./landing-review-card";
 import { SaleCountdown } from "./sale-countdown";
 import LandingGallery from "./landing-gallery";
@@ -42,7 +43,7 @@ export function LandingNav({ host, signInHref }: { host: string; signInHref: str
 }
 
 /**
- * Hero: rating line, big title, subtitle, the meta line ("By X · N modules · N files · N people have it · N reviews"), a sale pill with a live countdown, the primary
+ * Hero: rating line, big title, subtitle, the meta line ("By X" (the author, linked to their author page, when they have one) · N modules · N files · N people have it · N reviews"), a sale pill with a live countdown, the primary
  * button to the buy box and the gallery (cover, then the about photo; the course or download art when there is no image).
  */
 export function LandingHero({ landing, kind, cta, images = [], compact = false }: { landing: PublicLanding; kind: CatalogKind; cta: string; /** Published image routes in order: the cover, then the about photo, each only when set. */ images?: string[];
@@ -53,7 +54,9 @@ export function LandingHero({ landing, kind, cta, images = [], compact = false }
   compact?: boolean }) {
   const t = useTranslations("CatalogLanding");
   const meta = [
-    t("byHost", { host: landing.host }),
+    // The author's name links to their public author page when they have one; otherwise the ministry's name, as before.
+    landing.author ? t.rich("byAuthor", { name: landing.author.name, link: (chunks) => <Link href={authorPath(landing.author!.tenantId, landing.author!.id)}
+      className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline lg:min-h-0 lg:min-w-0">{chunks}</Link> }) : t("byHost", { host: landing.host }),
     ...(landing.stats.modules > 0 ? [t("meta.modules", { count: landing.stats.modules })] : []),
     ...(landing.stats.lessons > 0 ? [t("meta.lessons", { count: landing.stats.lessons })] : []),
     ...(landing.stats.files > 0 ? [t("meta.files", { count: landing.stats.files })] : []),

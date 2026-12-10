@@ -36,6 +36,8 @@ export const consentPurposeRegistry = {
   messaging: purpose({ ledger: true, staffRecordable: true, connectOffered: false, connectCrmProjected: false, association: true }),
   form_follow_up: purpose({ ledger: true, staffRecordable: true, connectOffered: false, connectCrmProjected: false, association: true }),
   newsletter: purpose({ ledger: true, staffRecordable: true, connectOffered: true, connectCrmProjected: true, association: true }),
+  // HC-18: written only by the referral definers on acceptance with a CRM copy (notice `church-referral-v1`), withdrawn with the referral.
+  church_referral_follow_up: purpose({ ledger: true, staffRecordable: false, connectOffered: false, connectCrmProjected: false, association: false }),
 } as const;
 
 export type ConsentPurpose = keyof typeof consentPurposeRegistry;

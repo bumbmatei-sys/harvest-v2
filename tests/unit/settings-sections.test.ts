@@ -14,6 +14,13 @@ describe("settings sections by role", () => {
     expect(ids(viewer("collaborator;settings=manage"))).not.toContain("churchNetwork");
     expect(openSection("churchNetwork", resolveSettingsSections(viewer("admin")))).toBe("profile");
   });
+  it("shows Referrals (liaisons) to owners and admins only while referrals are on", () => {
+    expect(ids(viewer("owner", { features: ["social", "churchReferrals"] }))).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"]);
+    expect(ids(viewer("admin", { features: ["churchReferrals"] }))).toContain("referrals");
+    expect(ids(viewer("collaborator;settings=manage", { features: ["churchReferrals"] }))).not.toContain("referrals");
+    expect(ids(viewer("member", { features: ["churchReferrals"] }))).not.toContain("referrals");
+    expect(ids(viewer("owner"))).not.toContain("referrals");
+  });
   it.each(["member", "viewer"])("shows only You to %s", (role) => {
     expect(ids(viewer(role))).toEqual(["profile", "account", "appearance"]);
   });
@@ -31,7 +38,7 @@ describe("settings sections by role", () => {
     expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "crm"]);
   });
   it("lists no section that has no screen yet (Privacy and data, Billing)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "connections", "crm"]);
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"]);
     expect(settingsGroups).toEqual(["you", "ministry"]);
   });
   it("gives every section its own icon and puts the groups in order", () => {

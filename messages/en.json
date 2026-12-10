@@ -322,7 +322,8 @@
     "gifts": "Gifts",
     "recurringGifts": "Recurring gifts",
     "givingImport": "Import statement",
-    "receiptSettings": "Receipts"
+    "receiptSettings": "Receipts",
+    "referrals": "Referrals"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1000,7 +1001,9 @@
     "form_follow_up": "Form follow-up",
     "newsletter": "Newsletter",
     "connect-immutable": "Immutable response notice",
-    "subject-withdrawal": "Response evidence erased; withdrawal retained"
+    "subject-withdrawal": "Response evidence erased; withdrawal retained",
+    "church_referral_follow_up": "Church referral follow-up",
+    "church-referral-v1": "Church referral notice version 1"
   },
   "Calendar": {
     "previousMonth": "Go to previous month",
@@ -5986,6 +5989,7 @@
       "ministry": "Ministry details",
       "members": "Members",
       "churchNetwork": "Church network",
+      "referrals": "Referrals",
       "connections": "Connections",
       "crm": "CRM"
     },
@@ -12728,6 +12732,7 @@
   "CatalogLanding": {
     "signIn": "Sign in",
     "byHost": "By {host}",
+    "byAuthor": "By <link>{name}</link>",
     "creatorLabel": "Creator",
     "meta": {
       "modules": "{count, plural, one {# module} other {# modules}}",
@@ -13361,7 +13366,15 @@
       "nothing": "Nothing to review",
       "newUpload": "Upload another statement",
       "unnamed": "No name",
-      "expires": "Kept until {date}"
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
     },
     "settings": {
       "title": "Receipts",
@@ -13470,5 +13483,148 @@
     "privateNote": "Names, contact details and answers stay private.",
     "followUpCount": "{count, plural, one {# case} other {# cases}}",
     "followUpCountMore": "{count}+ cases"
+  },
+  "ChurchReferrals": {
+    "title": "Referrals",
+    "area": "Connect",
+    "detailTitle": "Referral",
+    "reference": "Referral {reference}",
+    "states": {
+      "sent": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "expired": "Expired"
+    },
+    "sentOn": "Sent {date}",
+    "readableUntil": "Readable until {date}",
+    "nextPage": "Next page",
+    "unavailable": "This referral is not available",
+    "backToReferrals": "Back to referrals",
+    "person": "Person",
+    "firstName": "First name",
+    "email": "Email",
+    "phone": "Phone",
+    "note": "Note",
+    "from": "From",
+    "actionsTitle": "Decision",
+    "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
+    "responsibleSenderLine": "{name} stays responsible until you accept.",
+    "inbox": {
+      "title": "Received",
+      "label": "Received referrals",
+      "empty": "No referrals received",
+      "open": "Open {reference}",
+      "pages": "Received referral pages"
+    },
+    "sent": {
+      "title": "Sent",
+      "label": "Sent referrals",
+      "empty": "No referrals sent",
+      "pages": "Sent referral pages"
+    },
+    "columns": {
+      "referral": "Referral",
+      "state": "Status",
+      "sent": "Sent",
+      "responsible": "Responsible",
+      "until": "Readable until",
+      "actions": "Actions"
+    },
+    "responsibleUs": "Your ministry",
+    "responsibleThem": "Receiving church",
+    "withdraw": {
+      "open": "Withdraw",
+      "label": "Withdraw {reference}",
+      "title": "Withdraw this referral?",
+      "body": "The receiving church can no longer open it and its details are erased.",
+      "confirm": "Withdraw",
+      "done": "Referral withdrawn"
+    },
+    "actions": {
+      "accept": "Accept",
+      "decline": "Decline",
+      "spam": "Report spam",
+      "more": "More actions",
+      "keep": "Keep",
+      "declineTitle": "Decline this referral?",
+      "declineBody": "Your ministry can no longer open it. The sending church stays responsible.",
+      "declineConfirm": "Decline",
+      "spamTitle": "Report this referral as spam?",
+      "spamBody": "Harvest staff review the report. Nothing is sent to the sending church.",
+      "spamConfirm": "Report",
+      "accepted": "Referral accepted",
+      "acceptedAdded": "Referral accepted and added to your CRM",
+      "declined": "Referral declined",
+      "reported": "Reported as spam"
+    },
+    "accept": {
+      "title": "Add to my CRM?",
+      "body": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral from {name}.",
+      "bodyUnnamed": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral.",
+      "addToCrm": "Accept and add to CRM",
+      "acceptOnly": "Accept only"
+    },
+    "history": {
+      "title": "History",
+      "label": "Referral history",
+      "sent": "Referral sent",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "until": "Readable until, then erased"
+    },
+    "refer": {
+      "open": "Refer to another church",
+      "title": "Refer to another church",
+      "description": "Linked churches with a referral contact.",
+      "search": "Search churches",
+      "noMatch": "No churches match.",
+      "none": "No linked church can receive referrals yet.",
+      "unavailable": "Referrals are not available.",
+      "failed": "Churches could not be loaded.",
+      "pick": "Pick a church.",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "back": "Back",
+      "send": "Send referral",
+      "close": "Done",
+      "detailsTitle": "What they want to share",
+      "consentTitle": "Their consent",
+      "doneTitle": "Referral sent",
+      "summary": "From {from} to {to}",
+      "from": "From",
+      "to": "To",
+      "firstName": "First name",
+      "contactKind": "Contact by",
+      "email": "Email",
+      "phone": "Phone",
+      "note": "Note (optional)",
+      "wordingEmail": "email address",
+      "wordingPhone": "phone number",
+      "shareFirstName": "First name: {value}",
+      "shareEmail": "Email: {value}",
+      "sharePhone": "Phone: {value}",
+      "shareNote": "Their note",
+      "agreedInPerson": "They agreed in person to this wording",
+      "age16": "They confirmed they are 16 or older",
+      "consentDate": "Date of consent",
+      "doneBody": "{name} can review it for 90 days.",
+      "accessCode": "Their access code",
+      "copyAccessCode": "Copy access code",
+      "sent": "Referral sent"
+    },
+    "liaisons": {
+      "title": "Referral contacts",
+      "find": "Find people",
+      "noMatch": "No people match.",
+      "chosen": "Chosen",
+      "notChosen": "Not chosen",
+      "summary": "{count, plural, one {# contact} other {# contacts}}: {names}",
+      "none": "No contacts: your ministry cannot receive referrals.",
+      "save": "Save",
+      "saved": "Referral contacts saved",
+      "loadFailed": "Referral contacts could not be loaded.",
+      "retry": "Try again"
+    }
   }
 }

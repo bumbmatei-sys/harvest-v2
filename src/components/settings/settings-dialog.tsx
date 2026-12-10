@@ -17,6 +17,7 @@ import { AccountPanel, ConnectionsPanel, CrmPanel, MinistryPanel } from "@/compo
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { MembersPanel } from "@/components/settings/members/members-panel";
 import { ChurchNetworkPanel } from "@/components/settings/church-network/church-network-panel";
+import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
 import { can } from "@/lib/permissions";
 import { AppearancePanel } from "@/components/appearance-panel";
 
@@ -63,6 +64,7 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
           {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
           {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
+          {section === "referrals" && shell.tenantId && <ReferralLiaisonsPanel tenantId={shell.tenantId} />}
           {section === "connections" && shell.tenantId && <ConnectionsPanel tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} />}
           {section === "crm" && shell.tenantId && <CrmPanel tenantId={shell.tenantId} />}
         </>}
