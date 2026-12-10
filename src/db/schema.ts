@@ -2996,6 +2996,14 @@ export const eventRsvps = pgTable("event_rsvps", {
   tenantId: uuid("tenant_id").notNull(),
   eventId: uuid("event_id").notNull(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  checkinUserId: uuid("checkin_user_id").notNull().defaultRandom(),
+  passId: uuid("pass_id").notNull().defaultRandom(),
+  checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }),
+  checkedInBy: text("checked_in_by").references(() => users.id, { onDelete: "set null" }),
+  checkinUndoneAt: timestamp("checkin_undone_at", { withTimezone: true }),
+  checkinMethod: text("checkin_method", { enum: ["tap", "qr"] }),
+  checkinVersion: integer("checkin_version").notNull().default(0),
   state: text("state", { enum: ["going", "maybe", "not_going", "waitlisted"] }).notNull(),
   waitlistedAt: timestamp("waitlisted_at", { withTimezone: true }),
   sources: jsonb("sources").notNull(),
@@ -3004,9 +3012,44 @@ export const eventRsvps = pgTable("event_rsvps", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.eventId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  unique("event_rsvps_checkin_user").on(t.tenantId, t.eventId, t.checkinUserId),
+  unique("event_rsvps_pass").on(t.tenantId, t.eventId, t.passId),
+  check("event_rsvp_checkin", sql`${t.checkinVersion} >= 0 and
+    (${t.checkedInAt} is null) = (${t.checkinMethod} is null) and
+    (${t.checkinMethod} is null or ${t.checkinMethod} in ('tap','qr'))`),
   index("event_rsvps_going_idx").on(t.tenantId, t.eventId).where(sql`${t.state} = 'going'`),
   index("event_rsvps_waitlist_idx").on(t.tenantId, t.eventId, t.waitlistedAt, t.userId).where(sql`${t.state} = 'waitlisted'`),
   check("event_rsvp_state", sql`${t.state} in ('going','maybe','not_going','waitlisted') and (${t.state} = 'waitlisted') = (${t.waitlistedAt} is not null) and ${t.version} > 0 and jsonb_typeof(${t.sources}) = 'object'`),
+]);
+
+export const eventPassSigningKey = pgTable("event_pass_signing_key", {
+  singleton: boolean("singleton").primaryKey().default(true),
+  secret: text("secret").notNull().default(sql`gen_random_uuid()::text || gen_random_uuid()::text`),
+}, (t) => [check("event_pass_signing_key_singleton", sql`${t.singleton}`)]);
+
+export const eventCheckinActions = pgTable("event_checkin_actions", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  clientActionId: uuid("client_action_id").notNull(),
+  userId: text("user_id").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  record: jsonb("record").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.eventId, t.clientActionId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId, t.userId], foreignColumns: [eventRsvps.tenantId, eventRsvps.eventId, eventRsvps.userId] }).onDelete("cascade"),
+  index("event_checkin_actions_rsvp").on(t.tenantId, t.eventId, t.userId),
+  index("event_checkin_actions_retention").on(t.createdAt, t.tenantId, t.eventId, t.clientActionId),
+]);
+
+export const eventCheckinLimits = pgTable("event_checkin_limits", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  staffId: text("staff_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  requests: timestamp("requests", { withTimezone: true }).array().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.eventId, t.staffId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
 ]);
 
 export const newsletterSignupForms = pgTable("newsletter_signup_forms", {

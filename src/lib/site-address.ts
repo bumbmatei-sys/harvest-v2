@@ -132,6 +132,7 @@ export const bioLink = (handle: string) => appLink(`/l/${segment(handle)}`);
 /** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
 const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
 export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);
+export const authorLink = (tenant: string, author: string) => shareable(`/creators/${segment(tenant)}/authors/${segment(author)}`);
 export const catalogLink = (kind: "course" | "download", slug: string) => shareable(`/${kind === "course" ? "courses" : "products"}/${segment(slug)}`);
 export const giveLink = (slug: string) => appLink(`/give/${segment(slug)}`);
 export const giveCoverLink = (slug: string) => appLink(`/give/${segment(slug)}/cover`);
