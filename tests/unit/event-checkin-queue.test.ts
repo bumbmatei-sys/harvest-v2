@@ -202,12 +202,24 @@ describe("device clearing", () => {
     await clearCheckInsForOtherMinistry(scope.tenantId, async () => scope, remove);
     expect(remove).toHaveBeenCalledTimes(1);
   });
-  it("every sign-out deletes the device store before the session ends", async () => {
+  it("a successful sign-out deletes the device store after the session ends", async () => {
     const order: string[] = [];
     vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { order.push(`delete ${name}`); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
     const result = await signOut(async () => { order.push("sign out"); return { data: { success: true }, error: null } as never; }, { count: async () => 0, ask: null });
-    expect(order).toEqual([`delete ${CHECKIN_DB}`, "sign out"]);
+    expect(order).toEqual(["sign out", `delete ${CHECKIN_DB}`]);
     expect(result).toMatchObject({ error: null });
+  });
+  it("a failed sign-out leaves the store (the person is still signed in) unless the screen forces it", async () => {
+    const deleted: string[] = [];
+    vi.stubGlobal("indexedDB", { deleteDatabase: (name: string) => { deleted.push(name); const request: Record<string, unknown> = {}; queueMicrotask(() => (request.onsuccess as () => void)()); return request; } });
+    const options = { count: async () => 1, ask: async () => true };
+    const failed = async () => ({ data: null, error: { status: 500, message: "server" } }) as never;
+    expect(await signOut(failed, options)).toMatchObject({ error: { status: 500 } });
+    await expect(signOut(async () => { throw new TypeError("offline"); }, options)).rejects.toThrow("offline");
+    expect(deleted).toEqual([]);
+    await signOut(failed, { ...options, force: true });
+    await expect(signOut(async () => { throw new TypeError("offline"); }, { ...options, force: true })).rejects.toThrow("offline");
+    expect(deleted).toEqual([CHECKIN_DB, CHECKIN_DB]);
   });
   it("asks first while check-ins are waiting: Cancel keeps everything, Sign out deletes and signs out; no question when none wait", async () => {
     const deleted: string[] = [];

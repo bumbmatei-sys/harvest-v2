@@ -335,6 +335,14 @@ test("event check-in: roster tap, scan code, offline queue sent once on reconnec
     await expect(ask).toHaveCount(0);
     await expect(owner).toHaveURL(/\/roster/);
     expect((await deviceRows(owner)).count).toBe(1);
+    // The sign-out request fails (server error): the person stays signed in and the waiting check-in stays on the device.
+    await owner.route("**/api/auth/sign-out", (route) => route.fulfill({ status: 500, json: { message: "unavailable" } }));
+    await signOutFromMenu();
+    await ask.getByRole("button", { name: "Sign out" }).click();
+    await expect(owner.getByText("Could not sign out. Try again.")).toBeVisible();
+    await expect(owner).toHaveURL(/\/roster/);
+    expect((await deviceRows(owner)).count).toBe(1);
+    await owner.unroute("**/api/auth/sign-out");
     await signOutFromMenu();
     await ask.getByRole("button", { name: "Sign out" }).click();
     await expect(owner).toHaveURL(/\/sign-in/);

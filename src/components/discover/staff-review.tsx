@@ -53,7 +53,7 @@ export function StaffReview({ role }: { role: Role }) {
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeZone: "UTC" });
   const count = (n: number | undefined) => (n === undefined ? undefined : n >= pageSize ? `${pageSize}+` : n);
 
-  async function signInAgain() { if (await signOutDevice().catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fdiscover"); }
+  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fdiscover"); }
   async function done(message: string) { setSelected(null); setBanner(message); await refresh(); }
 
   const queueColumns: DataTableColumn[] = [

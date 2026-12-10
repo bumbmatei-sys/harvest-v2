@@ -35,7 +35,7 @@ export function ClaimForm({ready,email,automatic=false,organizer=""}:{ready:bool
   setBusy(true);setError("");const r=await post<{next:string}>("/api/connect/invitations/claim",{action});
   setBusy(false);if(!r.ok){if(r.status===401){window.location.replace("/sign-in?connect=1");return;}setError(r.data?.details?.reason==="mismatch"?t("mismatch"):r.status===409?t("unavailable"):t("failed"));return;}if(r.data)window.location.replace(r.data.next);
  }
- async function switchAccount(){if(await signOutDevice()===null)return;window.location.replace("/sign-in?connect=1");}
+ async function switchAccount(){if(await signOutDevice(undefined,{force:true})===null)return;window.location.replace("/sign-in?connect=1");}
  return <div className="space-y-5">
   {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
   {token===null?<p>{t("saving")}</p>:token?<><p>{t("claimBody")}</p><Button disabled={busy} className="min-h-11" onClick={()=>void prepare()}>{t(busy?"saving":"prepare")}</Button></>:ready?<>

@@ -38,7 +38,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
     if (!result.ok) return result.status === 401 ? t("reauth") : result.error;
     setBanner(done); await refresh(status);
   }
-  async function signInAgain() { if (await signOutDevice().catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fgiving"); }
+  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fgiving"); }
 
   const columns: DataTableColumn[] = [
     // Text columns wrap (cells default to one line), so the row fits the container at desktop widths instead of pushing the actions out of view.

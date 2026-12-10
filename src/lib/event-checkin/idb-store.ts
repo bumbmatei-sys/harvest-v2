@@ -72,6 +72,7 @@ export async function clearCheckInsForOtherMinistry(tenantId: string, readScope 
 /**
  * How many check-ins this device still holds (waiting, needing a choice or refused), for the sign-out question. Counts rows only: nothing is
  * decrypted, and nothing is created when there is no store. 0 when the browser cannot tell.
+ * Also 0 when indexedDB.databases() is missing, or when the check-in queue fell back to memory (nothing stored on the device then).
  */
 export async function waitingCheckInCount(): Promise<number> {
   try {
