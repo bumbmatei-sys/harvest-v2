@@ -19,6 +19,7 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   APP_HYPERDRIVE?: { connectionString: string };
   FILES?: FileBucket;
   HARVEST_COMMUNITIES?: string;
+  HARVEST_EVENT_CHECKINS?: string;
   FILES_REQUIRE_SCAN_PRIVATE?: string;
   /** QA-2: accepted on a preview, staging or local Worker only, never production; see qa-preview-gate.ts. */
   QA_PREVIEW_TOKEN?: string;
@@ -52,7 +53,8 @@ export function readWorkerSettings(env: WorkerBindings) {
     contactKeys: stage === "production" ? {} : { CONTACT_KEK_V1: env.CONTACT_KEK_V1, CONTACT_KEK_V2: env.CONTACT_KEK_V2 },
     // Hard-off in production until the Gate 5 activation (security review, recovery rehearsal) is approved.
     crmContactKeys: (stage === "production" ? {} : Object.fromEntries(crmKeyNames.map((name) => [name, env[name]]))) as CrmKeyEnvironment,
-    features: { NODE_ENV: stage === "production" ? "production" : "development", HARVEST_COMMUNITIES: env.HARVEST_COMMUNITIES },
+    features: { NODE_ENV: stage === "production" ? "production" : "development", HARVEST_COMMUNITIES: env.HARVEST_COMMUNITIES,
+      HARVEST_EVENT_CHECKINS: env.HARVEST_EVENT_CHECKINS },
     requirePrivateScan: stage === "production" || (env.FILES_REQUIRE_SCAN_PRIVATE !== undefined && env.FILES_REQUIRE_SCAN_PRIVATE !== "false"),
   };
 }
