@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
  * The one shared 44px check (discover-screens, c20-recommendations, phase0-audit): visible buttons, links and fields under 44px, as
  * "TAG label WxH" lines. A control's tap area includes an absolutely positioned ::after or ::before that takes pointer events and fully
  * contains the control (an inset of 0 or a negative inset): a Discover card's or phone row's title link that covers the whole card or row
- * (the kit's stretched link) and the phone menu's invisible extension around its 32px and 34px pills. A pseudo-element smaller than the
+ * (the kit's stretched link) and the phone menu's invisible extension around its 30px pills. A pseudo-element smaller than the
  * control, offset from it or ignoring the pointer never counts. Hidden, off-canvas and inert controls are skipped.
  * `heightOnly` checks the height alone; by default both sides must reach 44px.
  */

@@ -58,6 +58,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
   HARVEST_EVENT_CHECKINS: "1",
+  // HC-18 church referrals: synthetic mode against this disposable database only (the Connect test key above seals the details); nothing is ever sent.
+  HARVEST_CHURCH_REFERRALS: "synthetic",
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };

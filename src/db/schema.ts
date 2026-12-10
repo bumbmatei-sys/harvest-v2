@@ -515,9 +515,9 @@ export const contactConsents = pgTable("contact_consents", {
   check("consent_channel", sql`${t.channel} in ('email', 'sms', 'social')`), check("consent_status", sql`${t.status} in ('granted', 'withdrawn', 'unknown')`),
   check("consent_source_length", sql`length(trim(${t.source})) between 1 and 200`), check("consent_evidence_length", sql`length(trim(${t.evidence})) between 1 and 2000`),
   // CRM-07 adds messaging, form follow-up and newsletter: separate opt-ins, never one bundled box.
-  check("consent_purpose", sql`${t.purpose} in ('marketing', 'outreach_follow_up', 'event_administration', 'account_communications', 'legacy_unspecified', 'messaging', 'form_follow_up', 'newsletter')`),
+  check("consent_purpose", sql`${t.purpose} in ('marketing', 'outreach_follow_up', 'event_administration', 'account_communications', 'legacy_unspecified', 'messaging', 'form_follow_up', 'newsletter', 'church_referral_follow_up')`),
   check("consent_occurrence_bound", sql`${t.occurredAt} <= ${t.recordedAt} + interval '5 minutes'`),
-  check("consent_notice_version", sql`${t.noticeVersion} in ('notice-v1', 'legacy-unversioned', 'connect-immutable', 'subject-withdrawal', 'newsletter-subject-v1', 'ad-lead-form-v1')`),
+  check("consent_notice_version", sql`${t.noticeVersion} in ('notice-v1', 'legacy-unversioned', 'connect-immutable', 'subject-withdrawal', 'newsletter-subject-v1', 'ad-lead-form-v1', 'church-referral-v1')`),
   check("consent_redaction", sql`(${t.redactedAt} is null and ${t.contactId} is not null and ${t.channel} is not null and ${t.source} is not null and ${t.evidence} is not null) or (${t.redactedAt} is not null and ${t.channel} is null and ${t.source} is null and ${t.evidence} is null and ${t.recordedBy} is null)`)]);
 // CRM-01: organizations and explicit, tenant-scoped person-organization links.
 export const companies = pgTable("companies", {
@@ -5480,3 +5480,108 @@ export const crmContactStars = pgTable("crm_contact_stars", {
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
 ]);
+
+// HC-18. The application and worker read these tables only through scoped functions.
+export const churchReferralLiaisons = pgTable("church_referral_liaisons", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  assignedBy: text("assigned_by").references(() => users.id, { onDelete: "set null" }),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.userId] }),
+  foreignKey({ name: "church_referral_liaison_member_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+]);
+
+export const churchReferralInvites = pgTable("church_referral_invites", {
+  id: uuid("id").primaryKey(),
+  sendingTenant: uuid("sending_tenant").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  receivingTenant: uuid("receiving_tenant").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  senderUserId: text("sender_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  linkId: uuid("link_id").notNull(),
+  sendingName: text("sending_name").notNull(),
+  receivingName: text("receiving_name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, t => [index("church_referral_invite_expiry").on(t.expiresAt, t.id)]);
+
+export const churchReferrals = pgTable("church_referrals", {
+  id: uuid("id").primaryKey(),
+  sendingTenant: uuid("sending_tenant").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  receivingTenant: uuid("receiving_tenant").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  senderUserId: text("sender_user_id").references(() => users.id, { onDelete: "set null" }),
+  linkId: uuid("link_id").notNull(),
+  state: text("state").notNull().default("sent"),
+  version: integer("version").notNull().default(1),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+}, t => [
+  index("church_referral_inbox").on(t.receivingTenant, t.sentAt.desc(), t.id.desc()),
+  index("church_referral_outbox").on(t.sendingTenant, t.sentAt.desc(), t.id.desc()),
+  index("church_referral_expiry").on(t.expiresAt, t.id),
+  index("church_referral_open_link").on(t.linkId).where(sql`${t.state} = 'sent'`),
+  check("church_referral_distinct_churches", sql`${t.sendingTenant} <> ${t.receivingTenant}`),
+  check("church_referral_state", sql`${t.state} in ('sent','accepted','declined','expired','withdrawn')`),
+  check("church_referral_lifetime", sql`${t.expiresAt} = ${t.sentAt} + interval '2160 hours' and ${t.version} >= 1`),
+  check("church_referral_decision_shape", sql`(${t.state} = 'sent') = (${t.decidedAt} is null) and (${t.state} <> 'accepted' or ${t.acceptedAt} is not null)`),
+]);
+
+export const churchReferralSecrets = pgTable("church_referral_secrets", {
+  referralId: uuid("referral_id").primaryKey().references(() => churchReferrals.id, { onDelete: "cascade" }),
+  subjectUserId: text("subject_user_id").references(() => users.id, { onDelete: "cascade" }),
+  envelope: jsonb("envelope").notNull(),
+  requestHash: text("request_hash").notNull(),
+  inviteHash: text("invite_hash").notNull(),
+  withdrawalHash: text("withdrawal_hash").notNull(),
+  crmConsentId: uuid("crm_consent_id"),
+}, t => [
+  index("church_referral_subject").on(t.subjectUserId, t.referralId),
+  check("church_referral_envelope", sql`jsonb_typeof(${t.envelope}) = 'object' and ${t.envelope}->>'version' = '2' and pg_column_size(${t.envelope}) <= 16384`),
+  index("church_referral_crm_consent").on(t.crmConsentId).where(sql`${t.crmConsentId} is not null`),
+]);
+
+export const churchReferralNotices = pgTable("church_referral_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  recipientUserId: text("recipient_user_id").notNull(),
+  referralId: uuid("referral_id").notNull().references(() => churchReferrals.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, t => [
+  foreignKey({ name: "church_referral_notice_member_fk", columns: [t.tenantId, t.recipientUserId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  index("church_referral_notice_recipient").on(t.tenantId, t.recipientUserId, t.createdAt.desc(), t.id),
+  index("church_referral_notice_referral").on(t.referralId),
+  check("church_referral_notice_kind", sql`${t.kind} in ('sent','accepted','declined','withdrawn')`),
+]);
+
+export const churchReferralAudit = pgTable("church_referral_audit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  referralId: uuid("referral_id"),
+  actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
+  liaisonUserId: text("liaison_user_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  index("church_referral_audit_expiry").on(t.createdAt, t.id),
+  index("church_referral_audit_referral").on(t.referralId),
+  check("church_referral_audit_action", sql`${t.action} in ('liaison_added','liaison_removed','consented','sent','disclosed','accepted','declined','withdrawn','expired','erased','spam','crm_requested','crm_added','subject_read')`),
+]);
+
+export const churchReferralPause = pgTable("church_referral_pause", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  paused: boolean("paused").notNull(),
+});
+
+export const churchReferralLimits = pgTable("church_referral_limits", {
+  day: date("day").notNull(),
+  scope: text("scope").notNull(),
+  count: integer("count").notNull(),
+}, t => [primaryKey({ columns: [t.day, t.scope] }), check("church_referral_limit_count", sql`${t.count} between 1 and 20`)]);
+
+export const churchReferralRetentionStatus = pgTable("church_referral_retention_status", {
+  singleton: boolean("singleton").primaryKey().default(true),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull(),
+}, t => [check("church_referral_retention_singleton", sql`${t.singleton}`)]);

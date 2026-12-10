@@ -21,5 +21,5 @@ export const PhoneRoundButton = forwardRef<HTMLButtonElement, React.ComponentPro
 
 /** The round 44px create button beside the page pills; it opens the create menu (used as that sheet's trigger). */
 export const PhoneCreateButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button> & { label: string }>(function PhoneCreateButton(props, ref) {
-  return <PhoneRoundButton ref={ref} data-phone-create dock {...props}><Plus aria-hidden="true" className="size-[22px]" /></PhoneRoundButton>;
+  return <PhoneRoundButton ref={ref} data-phone-create dock {...props}><Plus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>;
 });
