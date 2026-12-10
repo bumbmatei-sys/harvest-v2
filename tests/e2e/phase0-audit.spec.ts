@@ -30,7 +30,6 @@ const todo: Record<string, string> = {
   "newsletterSender@phone": "under 44px: unlabelled button 18px",
   "appearance@phone": "under 44px: input \"Find a theme\" 36px",
   "ministrySettings@phone": "under 44px: unlabelled button 16px",
-  "create-event@phone": "under 44px: a \"Events\" 20px",
   "create-automation@phone": "under 44px: select \"Someone joins a si\" 36px",
   "create-adCampaign@phone": "under 44px: a \"Ads\" 20px",
   "create-course@phone": "under 44px: a \"Courses\" 20px, unlabelled input 36px",
