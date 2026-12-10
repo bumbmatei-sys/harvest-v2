@@ -2262,8 +2262,8 @@ export const communityNotifications = pgTable("community_notifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
   recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue"] as const }).notNull(),
-  targetType: text("target_type", { enum: ["post", "comment", "application", "warning", "appeal", "community"] as const }).notNull(),
+  kind: text("kind", { enum: ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue", "live"] as const }).notNull(),
+  targetType: text("target_type", { enum: ["post", "comment", "application", "warning", "appeal", "community", "live"] as const }).notNull(),
   targetId: text("target_id").notNull(),
   postId: uuid("post_id"),
   actorId: text("actor_id").references(() => users.id, { onDelete: "set null" }),
@@ -2279,8 +2279,8 @@ export const communityNotifications = pgTable("community_notifications", {
   index("community_notifications_inbox_idx").on(t.recipientId, t.communityId, t.readAt, t.createdAt.desc()),
   uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId, t.inApp).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
   uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId, t.inApp).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
-  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm')`),
-  check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel') and length(${t.targetId}) between 1 and 200`),
+  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live')`),
+  check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel', 'live') and length(${t.targetId}) between 1 and 200`),
   check("community_notification_count", sql`${t.actorCount} >= 1`)]);
 
 // Social provider integration layer (migration 0051). Foundation only: nothing here can reach a provider.
@@ -2590,6 +2590,19 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
   check("community_live_started", sql`${t.state} not in ('live','ended','replay') or ${t.startedAt} is not null`),
   check("community_live_ended", sql`${t.state} not in ('ended','replay') or ${t.endedAt} is not null`)]);
+
+export const communityLiveHeartbeats = pgTable("community_live_heartbeats", {
+  tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
+  eventId: uuid("event_id").notNull(), userId: text("user_id").notNull(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.eventId, t.userId] }),
+  foreignKey({ name: "community_live_heartbeat_event_fk", columns: [t.tenantId, t.communityId, t.eventId],
+    foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.communityId, communityLiveEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "community_live_heartbeat_member_fk", columns: [t.tenantId, t.communityId, t.userId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  index("community_live_heartbeat_seen_idx").on(t.seenAt),
+]);
 
 export const communityLiveNotes = pgTable("community_live_notes", {
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(), eventId: uuid("event_id").notNull(),
@@ -2983,6 +2996,14 @@ export const eventRsvps = pgTable("event_rsvps", {
   tenantId: uuid("tenant_id").notNull(),
   eventId: uuid("event_id").notNull(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  checkinUserId: uuid("checkin_user_id").notNull().defaultRandom(),
+  passId: uuid("pass_id").notNull().defaultRandom(),
+  checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }),
+  checkedInBy: text("checked_in_by").references(() => users.id, { onDelete: "set null" }),
+  checkinUndoneAt: timestamp("checkin_undone_at", { withTimezone: true }),
+  checkinMethod: text("checkin_method", { enum: ["tap", "qr"] }),
+  checkinVersion: integer("checkin_version").notNull().default(0),
   state: text("state", { enum: ["going", "maybe", "not_going", "waitlisted"] }).notNull(),
   waitlistedAt: timestamp("waitlisted_at", { withTimezone: true }),
   sources: jsonb("sources").notNull(),
@@ -2991,9 +3012,44 @@ export const eventRsvps = pgTable("event_rsvps", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.eventId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  unique("event_rsvps_checkin_user").on(t.tenantId, t.eventId, t.checkinUserId),
+  unique("event_rsvps_pass").on(t.tenantId, t.eventId, t.passId),
+  check("event_rsvp_checkin", sql`${t.checkinVersion} >= 0 and
+    (${t.checkedInAt} is null) = (${t.checkinMethod} is null) and
+    (${t.checkinMethod} is null or ${t.checkinMethod} in ('tap','qr'))`),
   index("event_rsvps_going_idx").on(t.tenantId, t.eventId).where(sql`${t.state} = 'going'`),
   index("event_rsvps_waitlist_idx").on(t.tenantId, t.eventId, t.waitlistedAt, t.userId).where(sql`${t.state} = 'waitlisted'`),
   check("event_rsvp_state", sql`${t.state} in ('going','maybe','not_going','waitlisted') and (${t.state} = 'waitlisted') = (${t.waitlistedAt} is not null) and ${t.version} > 0 and jsonb_typeof(${t.sources}) = 'object'`),
+]);
+
+export const eventPassSigningKey = pgTable("event_pass_signing_key", {
+  singleton: boolean("singleton").primaryKey().default(true),
+  secret: text("secret").notNull().default(sql`gen_random_uuid()::text || gen_random_uuid()::text`),
+}, (t) => [check("event_pass_signing_key_singleton", sql`${t.singleton}`)]);
+
+export const eventCheckinActions = pgTable("event_checkin_actions", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  clientActionId: uuid("client_action_id").notNull(),
+  userId: text("user_id").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  record: jsonb("record").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.eventId, t.clientActionId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId, t.userId], foreignColumns: [eventRsvps.tenantId, eventRsvps.eventId, eventRsvps.userId] }).onDelete("cascade"),
+  index("event_checkin_actions_rsvp").on(t.tenantId, t.eventId, t.userId),
+  index("event_checkin_actions_retention").on(t.createdAt, t.tenantId, t.eventId, t.clientActionId),
+]);
+
+export const eventCheckinLimits = pgTable("event_checkin_limits", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  staffId: text("staff_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  requests: timestamp("requests", { withTimezone: true }).array().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.eventId, t.staffId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
 ]);
 
 export const newsletterSignupForms = pgTable("newsletter_signup_forms", {

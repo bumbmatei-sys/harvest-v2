@@ -58,6 +58,12 @@ const reviewedNotExported = {
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
     workspace_member_access: "granted_by user_id",
+    // Replay receipts duplicate attendance data and are kept for idempotency.
+    event_checkin_actions: "user_id",
+    // Staff rate-limit counters are internal abuse controls.
+    event_checkin_limits: "staff_id",
+    // Staff attribution concerns another person's RSVP. The roster UUID is an internal routing identifier.
+    event_rsvps: "checked_in_by checkin_user_id",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
     ads_audience_uploads: "requested_by",
@@ -142,6 +148,8 @@ const reviewedNotExported = {
     community_channel_members: "added_by user_id",
     community_channel_reads: "user_id",
     community_view_presence: "user_id",
+    // Transient viewer presence, removed with its membership or by the retention worker.
+    community_live_heartbeats: "user_id",
     recent_items: "user_id",
     crm_contact_stars: "user_id",
     community_channels: "created_by",

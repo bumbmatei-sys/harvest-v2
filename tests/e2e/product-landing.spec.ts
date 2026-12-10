@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -39,6 +40,25 @@ async function shots(page: Page, name: string, scope = "main") {
   }
   await scheme(page, "light");
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+/** The rating summary: total, average and one bar per star (5 down to 1); null bars means only the total is checked. */
+async function expectBars(page: Page, total: number, average: string | null, bars: number[] | null) {
+  const summary = page.locator("[data-slot=landing-rating-summary]");
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText("Total reviews")).toBeVisible();
+  await expect(summary.locator(".text-3xl").first()).toHaveText(String(total));
+  if (average) await expect(summary.locator(".text-3xl").nth(1)).toHaveText(average);
+  if (!bars) return;
+  const list = summary.getByRole("list", { name: "Reviews by stars" });
+  await expect(list.getByRole("listitem")).toHaveCount(5);
+  const max = Math.max(...bars);
+  for (const [index, count] of bars.entries()) {
+    const stars = 5 - index, row = list.locator(`li[data-stars="${stars}"]`);
+    await expect(row).toHaveAttribute("data-count", String(count));
+    await expect(row).toContainText(`${stars} ${stars === 1 ? "star" : "stars"}: ${count} ${count === 1 ? "review" : "reviews"}`);
+    const width = await row.locator("div > div").evaluate((bar) => (bar as HTMLElement).style.width);
+    expect(width, `${stars} stars bar`).toBe(`${max ? Math.round((count / max) * 100) : 0}%`);
+  }
 }
 async function person(browser: Browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", deviceScaleFactor: 2 }), page = await context.newPage();
@@ -117,6 +137,9 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();
   await expect(anon.getByRole("link", { name: "Sign in to enrol" })).toBeVisible();
   await expect(anon.getByText(/checkout/i)).toHaveCount(0);
+  // No reviews yet: no rating summary or star bars, only the empty line.
+  await expect(anon.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
+  await expect(anon.getByText("No reviews yet.")).toBeVisible();
   const html = await anon.content();
   expect(html).not.toContain(tenant);
   expect(html).not.toContain(course.id);
@@ -143,6 +166,8 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await anon.reload();
   await expect(anon.getByText("Clear, gentle and practical. I pray every morning now.").first()).toBeVisible();
   await expect(anon.getByText("4.5 out of 5 · 2 reviews").first()).toBeVisible();
+  // The star bars (customer-reviews6): 5 down to 1 with counts, empty bars at zero.
+  await expectBars(anon, 2, "4.5", [1, 1, 0, 0, 0]);
   await hydrated(anon);
   await shots(anon, "course-free");
 
@@ -168,6 +193,24 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(reviews.getByText("Hidden", { exact: true })).toHaveCount(1);
   await anon.goto(`/courses/${slug}`);
   await expect(anon.getByText(/out of 5 · 1 review$/).first()).toBeVisible();
+  await expectBars(anon, 1, null, null);
+
+  // More than 30 reviews: the page lists the latest 30 cards, and the total, average and bars count every visible review.
+  const admin = await discoverAdmin();
+  try {
+    const ratings = [...Array(20).fill(5), ...Array(10).fill(4), ...Array(3).fill(1)] as number[];
+    await admin.q(`with people as (select n, 'e2e-bars-' || $1 || '-' || n as id from generate_series(1, $2::int) n),
+        added as (insert into users (id, name, email, email_verified) select id, 'Reviewer ' || n, id || '@example.invalid', true from people returning id)
+      insert into catalog_reviews (tenant_id, item_id, user_id, rating, body, updated_at)
+      select $3::uuid, $4::uuid, p.id, ($5::int[])[p.n], 'Synthetic review ' || p.n, now() - make_interval(mins => p.n) from people p`, [stamp, ratings.length, tenant, paid.id, ratings]);
+  } finally { await admin.end(); }
+  await anon.goto(`/courses/${paidSlug}`);
+  await hydrated(anon);
+  await expectBars(anon, 33, "4.3", [20, 10, 0, 0, 3]);
+  const section = anon.locator("#reviews");
+  for (let i = 0; i < 4; i += 1) { const more = section.getByRole("button", { name: "Load more" }); if (await more.count()) await more.click(); }
+  await expect(section.getByText(/^Synthetic review \d+$/)).toHaveCount(30);
+  await shots(anon, "course-reviews-30");
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);
 });
