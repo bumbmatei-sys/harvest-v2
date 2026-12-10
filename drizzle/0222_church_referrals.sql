@@ -163,28 +163,40 @@ BEGIN
     WITH CHECK (%s AND purpose = 'church_referral_follow_up' AND notice_version = 'church-referral-v1')$policy$, current_user, crm_scope);
 END $$;
 --> statement-breakpoint
-CREATE FUNCTION public.church_referral_sender(p_tenant uuid, p_user text) RETURNS boolean
+-- Referral staff: owners, admins, members and collaborators with Connect manage access, through access_role.
+-- access_role reads a collaborator's grant only for the tenant in app.tenant_id, so the check sets it for the
+-- tenant being asked about and restores the caller's value on every exit. The membership and Connect grant rows
+-- stay share-locked so a role or access change cannot race the operation that relies on them.
+CREATE FUNCTION public.church_referral_staff(p_tenant uuid, p_user text) RETURNS boolean
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-DECLARE role text;
+DECLARE role text; eligible boolean;
+DECLARE prior_tenant text := current_setting('app.tenant_id', true);
 BEGIN
+  IF p_tenant IS NULL OR p_user IS NULL THEN RETURN false; END IF;
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
   SELECT m.role_id INTO role FROM public.workspace_members m
     WHERE m.tenant_id = p_tenant AND m.user_id = p_user FOR SHARE;
-  IF role IN ('owner','admin','member') THEN RETURN true; END IF;
-  IF role = 'collaborator' THEN
-    PERFORM 1 FROM public.workspace_member_access WHERE tenant_id = p_tenant AND user_id = p_user
-      AND area = 'connect' AND level = 'manage' FOR SHARE;
-    RETURN FOUND;
-  END IF;
-  RETURN false;
+  PERFORM 1 FROM public.workspace_member_access WHERE tenant_id = p_tenant AND user_id = p_user AND area = 'connect' FOR SHARE;
+  eligible := public.access_role(p_tenant, p_user, 'connect', role) IN ('owner','admin','member');
+  PERFORM set_config('app.tenant_id', coalesce(prior_tenant, ''), true);
+  RETURN coalesce(eligible, false);
+EXCEPTION WHEN OTHERS THEN
+  PERFORM set_config('app.tenant_id', coalesce(prior_tenant, ''), true);
+  RAISE;
 END $$;
 --> statement-breakpoint
+CREATE FUNCTION public.church_referral_sender(p_tenant uuid, p_user text) RETURNS boolean
+LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
+  SELECT public.church_referral_staff(p_tenant, p_user)
+$$;
+--> statement-breakpoint
+-- A liaison must still hold referral staff access: narrowing a liaison's Connect access ends eligibility at once.
 CREATE FUNCTION public.church_referral_liaison(p_tenant uuid, p_user text) RETURNS boolean
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  PERFORM 1 FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-    WHERE l.tenant_id = p_tenant AND l.user_id = p_user AND m.role_id IN ('owner','admin','member','collaborator')
-    FOR SHARE OF l, m;
-  RETURN FOUND;
+  PERFORM 1 FROM public.church_referral_liaisons l WHERE l.tenant_id = p_tenant AND l.user_id = p_user FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  RETURN public.church_referral_staff(p_tenant, p_user);
 END $$;
 --> statement-breakpoint
 -- Serialise against unlink and verification changes before locking a pending referral. The change
@@ -223,15 +235,13 @@ BEGIN
   BEGIN
     -- Same ordering for the two settings writers. Locks on membership also protect the staff role.
     IF p_users IS NOT NULL THEN PERFORM pg_advisory_xact_lock(hashtextextended('referral-liaisons:' || p_tenant, 0)); END IF;
-    PERFORM 1 FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = actor
-      AND role_id IN ('owner','admin') FOR SHARE;
+    PERFORM 1 FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor
+      AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner','admin') FOR SHARE;
     IF NOT FOUND THEN answer := NULL; EXIT operation; END IF;
     IF p_users IS NOT NULL THEN
       IF cardinality(p_users) > 25 OR array_position(p_users, NULL) IS NOT NULL THEN answer := NULL; EXIT operation; END IF;
-      PERFORM 1 FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = ANY(p_users)
-        AND role_id IN ('owner','admin','member','collaborator') ORDER BY user_id FOR SHARE;
-      IF (SELECT count(*) FROM public.workspace_members WHERE tenant_id = p_tenant AND user_id = ANY(p_users)
-        AND role_id IN ('owner','admin','member','collaborator')) <> cardinality(p_users) THEN
+      IF (SELECT count(*) FROM (SELECT DISTINCT u FROM unnest(p_users) u ORDER BY u) d
+        WHERE public.church_referral_staff(p_tenant, d.u)) <> cardinality(p_users) THEN
         answer := jsonb_build_object('error', 'invalid_liaisons'); EXIT operation;
       END IF;
       WITH removed AS (
@@ -245,8 +255,8 @@ BEGIN
         SELECT p_tenant, actor, user_id, 'liaison_added' FROM added;
     END IF;
     answer := (SELECT coalesce(jsonb_agg(jsonb_build_object('userId', l.user_id, 'assignedAt', l.assigned_at) ORDER BY l.user_id), '[]')
-      FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-      WHERE l.tenant_id = p_tenant AND m.role_id IN ('owner','admin','member','collaborator')); EXIT operation;
+      FROM public.church_referral_liaisons l
+      WHERE l.tenant_id = p_tenant AND public.church_referral_staff(l.tenant_id, l.user_id)); EXIT operation;
   END operation;
   PERFORM set_config('app.church_referral', coalesce(prior_referral, ''), true);
   RETURN answer;
@@ -278,8 +288,8 @@ BEGIN
           AND f.field = 'name' AND f.visibility = 'public' AND nullif(trim(f.value #>> '{}'), '') IS NOT NULL
           AND EXISTS (SELECT FROM public.church_network_links n WHERE n.accepted_at IS NOT NULL AND n.unlinked_at IS NULL
             AND ((n.parent_id = p_tenant AND n.child_id = e.tenant_id) OR (n.child_id = p_tenant AND n.parent_id = e.tenant_id)))
-          AND EXISTS (SELECT FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-            WHERE l.tenant_id = e.tenant_id AND m.role_id IN ('owner','admin','member','collaborator'))
+          AND EXISTS (SELECT FROM public.church_referral_liaisons l
+            WHERE l.tenant_id = e.tenant_id AND public.church_referral_staff(l.tenant_id, l.user_id))
         ORDER BY e.tenant_id LIMIT 51
       ) d); EXIT operation;
   END operation;
@@ -318,8 +328,8 @@ BEGIN
     IF EXISTS (SELECT FROM public.church_referral_pause WHERE tenant_id = p_sender AND paused) THEN answer := NULL; EXIT operation; END IF;
     linked := public.church_referral_connection(p_sender, p_receiver, NULL);
     IF linked IS NULL THEN answer := NULL; EXIT operation; END IF;
-    PERFORM 1 FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-      WHERE l.tenant_id = p_receiver AND m.role_id IN ('owner','admin','member','collaborator') FOR SHARE OF l, m;
+    PERFORM 1 FROM public.church_referral_liaisons l
+      WHERE l.tenant_id = p_receiver AND public.church_referral_staff(l.tenant_id, l.user_id) FOR SHARE OF l;
     IF NOT FOUND THEN answer := NULL; EXIT operation; END IF;
     sending_name := public.church_referral_public_name(p_sender);
     receiving_name := public.church_referral_public_name(p_receiver);
@@ -403,8 +413,8 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('referral-send:' || i.sending_tenant, 0));
     IF EXISTS (SELECT FROM public.church_referral_pause WHERE tenant_id = i.sending_tenant AND paused)
       OR public.church_referral_connection(i.sending_tenant, i.receiving_tenant, i.link_id) IS NULL THEN answer := NULL; EXIT operation; END IF;
-    PERFORM 1 FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-      WHERE l.tenant_id = i.receiving_tenant AND m.role_id IN ('owner','admin','member','collaborator') FOR SHARE OF l, m;
+    PERFORM 1 FROM public.church_referral_liaisons l
+      WHERE l.tenant_id = i.receiving_tenant AND public.church_referral_staff(l.tenant_id, l.user_id) FOR SHARE OF l;
     IF NOT FOUND THEN answer := NULL; EXIT operation; END IF;
     IF i.sending_name IS DISTINCT FROM p_sending_name OR i.receiving_name IS DISTINCT FROM p_receiving_name
       OR i.sending_name IS DISTINCT FROM public.church_referral_public_name(i.sending_tenant)
@@ -429,8 +439,8 @@ BEGIN
     INSERT INTO public.church_referral_audit(tenant_id, referral_id, actor_id, action)
       VALUES (r.sending_tenant, r.id, actor, 'consented'), (r.sending_tenant, r.id, i.sender_user_id, 'sent');
     INSERT INTO public.church_referral_notices(tenant_id, recipient_user_id, referral_id, kind)
-      SELECT l.tenant_id, l.user_id, r.id, 'sent' FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-        WHERE l.tenant_id = r.receiving_tenant AND m.role_id IN ('owner','admin','member','collaborator');
+      SELECT l.tenant_id, l.user_id, r.id, 'sent' FROM public.church_referral_liaisons l
+        WHERE l.tenant_id = r.receiving_tenant AND public.church_referral_staff(l.tenant_id, l.user_id);
     answer := public.church_referral_status(r); EXIT operation;
   END operation;
   PERFORM set_config('app.church_referral', coalesce(prior_referral, ''), true);
@@ -477,8 +487,8 @@ BEGIN
       VALUES (r.sending_tenant, r.id, CASE WHEN p_actor IS DISTINCT FROM s.subject_user_id THEN p_actor END, 'withdrawn');
     PERFORM public.church_referral_notice(r, 'withdrawn');
     INSERT INTO public.church_referral_notices(tenant_id, recipient_user_id, referral_id, kind)
-      SELECT l.tenant_id, l.user_id, r.id, 'withdrawn' FROM public.church_referral_liaisons l JOIN public.workspace_members m USING (tenant_id, user_id)
-      WHERE l.tenant_id = r.receiving_tenant AND m.role_id IN ('owner','admin','member','collaborator');
+      SELECT l.tenant_id, l.user_id, r.id, 'withdrawn' FROM public.church_referral_liaisons l
+      WHERE l.tenant_id = r.receiving_tenant AND public.church_referral_staff(l.tenant_id, l.user_id);
     answer := public.church_referral_status(r); EXIT operation;
   END operation;
   PERFORM set_config('app.church_referral_crm', coalesce(prior_crm, ''), true);
@@ -611,7 +621,8 @@ BEGIN
     SELECT * INTO r FROM public.church_referrals WHERE id = p_id FOR UPDATE;
     IF NOT FOUND OR r.expires_at <= clock_timestamp() THEN answer := NULL; EXIT operation; END IF;
     IF p_action = 'read' THEN
-      IF r.state NOT IN ('sent','accepted','declined') THEN answer := NULL; EXIT operation; END IF;
+      -- Data minimisation (founder, 10 Dec 2026): after a decline the receiving church can no longer open the referral.
+      IF r.state NOT IN ('sent','accepted') THEN answer := NULL; EXIT operation; END IF;
       SELECT * INTO s FROM public.church_referral_secrets WHERE referral_id = r.id;
       IF NOT FOUND THEN answer := NULL; EXIT operation; END IF;
       INSERT INTO public.church_referral_audit(tenant_id, referral_id, actor_id, action) VALUES (p_tenant, r.id, actor, 'disclosed');
@@ -811,11 +822,18 @@ EXCEPTION WHEN OTHERS THEN
   RAISE;
 END $$;
 --> statement-breakpoint
+-- Removing a membership, or a role or access change that leaves the liaison without referral staff access
+-- (workspace_access_change writes grants before the role), removes the appointment and its notices.
 CREATE FUNCTION public.church_referral_liaison_lost() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE prior_referral text := current_setting('app.church_referral', true);
 BEGIN
   PERFORM set_config('app.church_referral', 'on', true);
+  IF TG_OP = 'UPDATE' AND (NOT EXISTS (SELECT FROM public.church_referral_liaisons WHERE tenant_id = NEW.tenant_id AND user_id = NEW.user_id)
+    OR public.church_referral_staff(NEW.tenant_id, NEW.user_id)) THEN
+    PERFORM set_config('app.church_referral', coalesce(prior_referral, ''), true);
+    RETURN NEW;
+  END IF;
   WITH removed AS (
     DELETE FROM public.church_referral_liaisons WHERE tenant_id = OLD.tenant_id AND user_id = OLD.user_id RETURNING user_id
   ) INSERT INTO public.church_referral_audit(tenant_id, liaison_user_id, action)
@@ -831,8 +849,7 @@ END $$;
 CREATE TRIGGER church_referral_membership_deleted BEFORE DELETE ON public.workspace_members
   FOR EACH ROW EXECUTE FUNCTION public.church_referral_liaison_lost();
 CREATE TRIGGER church_referral_membership_demoted AFTER UPDATE OF role_id ON public.workspace_members
-  FOR EACH ROW WHEN (OLD.role_id IS DISTINCT FROM NEW.role_id AND NEW.role_id NOT IN ('owner','admin','member','collaborator'))
-  EXECUTE FUNCTION public.church_referral_liaison_lost();
+  FOR EACH ROW EXECUTE FUNCTION public.church_referral_liaison_lost();
 --> statement-breakpoint
 CREATE FUNCTION public.church_referral_crm_erased() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -941,7 +958,7 @@ EXCEPTION WHEN OTHERS THEN
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
-  public.church_referral_sender(uuid,text), public.church_referral_liaison(uuid,text),
+  public.church_referral_staff(uuid,text), public.church_referral_sender(uuid,text), public.church_referral_liaison(uuid,text),
   public.church_referral_connection(uuid,uuid,uuid), public.church_referral_public_name(uuid),
   public.church_referral_rate(date,text,integer), public.church_referral_status(public.church_referrals),
   public.church_referral_notice(public.church_referrals,text), public.church_referral_withdraw_locked(public.church_referrals,text),

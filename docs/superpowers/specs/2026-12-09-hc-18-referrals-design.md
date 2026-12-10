@@ -34,7 +34,7 @@ Present the final exact disclosure before consent and store the version used. A 
 | --- | --- |
 | `sent` | On verified consent and a successful send, the recipient liaison can review the referral. The sending church retains responsibility. |
 | `accepted` | The current liaison accepts a still-readable, pending referral. Record the handoff and decision atomically. |
-| `declined` | The current liaison declines a pending referral. The sending church retains responsibility. |
+| `declined` | The current liaison declines a pending referral. The sending church retains responsibility. The receiving church can no longer open the referral (founder data-minimisation decision, 10 December 2026); the sending church keeps its own status view. |
 | `expired` | A pending referral that reaches its read deadline can no longer be accepted or read. The sending church retains responsibility. |
 | `withdrawn` | On verified withdrawal, stop referral disclosure immediately, including after acceptance. Record the withdrawal atomically with revocation. Record the acceptance as a historical handoff. The referral grant cannot authorize further contact after withdrawal. External follow-up obligations and controller responsibilities require approval before activation. |
 
@@ -68,10 +68,11 @@ Record the purpose, data categories and sensitivity of the optional note, subjec
 - **Liaisons.** Owners and admins can select one or more staff members. A church without an eligible liaison cannot receive referrals and is absent from the destination list.
 - **Consent and age.** The person consents on their own device, or staff record verbal consent given in person with the date, staff member and wording version. Under-16s are excluded. Both paths require age confirmation.
 - **Eligibility changes.** The churches need an active direct link. Ending it or removing the receiving listing's verification withdraws every open referral and erases its payload and evidence.
-- **Senders and responsibility.** Owners, admins and staff with Connect follow-up access can send. The sending church stays responsible until acceptance, as agreed on 5 December.
+- **Senders and responsibility.** Owners, admins and staff with Connect follow-up access can send. Sender and liaison eligibility both use `access_role` for the Connect area, so a collaborator needs Connect manage access, and narrowing it ends eligibility at once. The sending church stays responsible until acceptance, as agreed on 5 December.
 - **Wording.** “I agree that [Sending church] may share my first name, [email or phone] and my note with [Receiving church] so they can contact me.” Version the string and obtain the founder's approval of the final copy before activation.
 - **Abuse.** Cap each sending church at 20 referrals per day. The receiving ministry can report spam, and Harvest staff can pause sending using staff review. Notices stay in-app.
 - **CRM and retention.** On acceptance the liaison can add the person to the receiving ministry CRM, with source “Referral from [Sending church]” and the consent purpose recorded. Erase the referral payload 90 days from sending in every state.
+- **Data minimisation (10 December 2026).** After a liaison declines, the receiving church can no longer open the referral. The recipient read path serves only `sent` and `accepted` referrals.
 
 ### Remaining activation decisions
 

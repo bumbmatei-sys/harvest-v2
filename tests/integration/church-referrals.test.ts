@@ -40,6 +40,7 @@ const sender = "referral-sender", receiver = "referral-receiver", admin = "refer
 const liaison = "referral-liaison", colleague = "referral-colleague", member = "referral-member";
 const collaborator = "referral-connect-manage", viewOnly = "referral-connect-view", viewer = "referral-viewer";
 const subject = "referral-subject", unverified = "referral-unverified", eraseSubject = "referral-erase-subject";
+const receivingCollaborator = "referral-receiving-connect-manage";
 const stranger = "referral-stranger", staff = "referral-platform-admin", reviewer = "referral-platform-reviewer";
 const sendingName = "Hope Test Chapel", receivingName = "Grace Test Chapel";
 const payload = { firstName: "Synthetic First", contact: { kind: "email", value: "referral.contact@example.invalid" }, note: "Synthetic private note" };
@@ -78,7 +79,7 @@ beforeAll(async () => {
   vi.stubEnv("CRM_LOOKUP_KEY_V1", "52".repeat(32));
   vi.stubGlobal("fetch", outbound);
   await f.db.insert(schema.users).values([sender, receiver, admin, liaison, colleague, member, collaborator,
-    viewOnly, viewer, subject, unverified, eraseSubject, stranger, staff, reviewer].map(id => ({
+    viewOnly, viewer, subject, unverified, eraseSubject, stranger, staff, reviewer, receivingCollaborator].map(id => ({
     id, name: id, email: `${id}@example.invalid`, emailVerified: id !== unverified,
   })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'synthetic-ops')", [staff]);
@@ -329,7 +330,48 @@ it("declines idempotently and withdraws open referrals and their data on either 
   await staffVerifyChurch(f.db, staff, receiving, { verified: false });
   expect((await f.admin.query("select referral_id from church_referral_secrets where referral_id = any($1)", [[pending.id, open.id]])).rows).toEqual([]);
   expect((await f.admin.query("select state from church_referrals where id = $1", [open.id])).rows).toEqual([{ state: "withdrawn" }]);
-  expect(await readReferral(f.db, liaison, receiving, declined.id)).toMatchObject({ state: "declined" });
+  // Data minimisation (founder, 10 Dec 2026): after a decline the receiving church can no longer open the referral.
+  await expect(readReferral(f.db, liaison, receiving, declined.id)).rejects.toMatchObject(inaccessible);
+  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toContainEqual(expect.objectContaining({ id: declined.id, state: "declined" }));
+});
+
+it("checks referral staff through access_role: restricted Connect access stops sending and a narrowed liaison loses eligibility", async () => {
+  // A collaborator with Connect manage access can send until the grant is narrowed to view.
+  const handoff = await prepare("verbal", collaborator);
+  await f.admin.query("update workspace_member_access set level = 'view' where tenant_id = $1 and user_id = $2 and area = 'connect'", [sending, collaborator]);
+  await expect(referralDestinations(f.db, collaborator, sending)).rejects.toMatchObject(inaccessible);
+  await expect(prepare("verbal", collaborator)).rejects.toMatchObject(inaccessible);
+  await expect(sendReferral(f.db, collaborator, handoff)).rejects.toMatchObject(inaccessible);
+  await f.admin.query("delete from workspace_member_access where tenant_id = $1 and user_id = $2", [sending, collaborator]);
+  await expect(prepare("verbal", collaborator)).rejects.toMatchObject(inaccessible);
+
+  // A receiving collaborator needs Connect manage access to be appointed and to stay eligible as liaison.
+  await f.admin.query("insert into workspace_members(tenant_id, user_id, role_id) values ($1,$2,'collaborator')", [receiving, receivingCollaborator]);
+  await expect(referralLiaisons(f.db, admin, receiving, { userIds: [receivingCollaborator] })).rejects.toMatchObject({ status: 400 });
+  await f.admin.query("insert into workspace_member_access(tenant_id, user_id, area, level, granted_by) values ($1,$2,'connect','manage',$3)",
+    [receiving, receivingCollaborator, receiver]);
+  await referralLiaisons(f.db, admin, receiving, { userIds: [receivingCollaborator] });
+  const { referral } = await submit();
+  expect(await readReferral(f.db, receivingCollaborator, receiving, referral.id)).toMatchObject({ payload });
+  expect(await referralNotices(f.db, receivingCollaborator, receiving)).toHaveLength(1);
+
+  // Narrowing the grant ends eligibility at once: no payload, no inbox, no destination, no new handoff.
+  await f.admin.query("update workspace_member_access set level = 'view' where tenant_id = $1 and user_id = $2 and area = 'connect'", [receiving, receivingCollaborator]);
+  await expect(readReferral(f.db, receivingCollaborator, receiving, referral.id)).rejects.toMatchObject(inaccessible);
+  await expect(listReferrals(f.db, receivingCollaborator, receiving, "inbox")).rejects.toMatchObject(inaccessible);
+  await expect(decideReferral(f.db, receivingCollaborator, receiving, referral.id, { action: "accept", version: 1 })).rejects.toMatchObject(inaccessible);
+  expect((await referralDestinations(f.db, sender, sending)).items).toEqual([]);
+  await expect(inviteToReferral(f.db, sender, sending, { receivingTenant: receiving })).rejects.toMatchObject(inaccessible);
+  await expect(referralLiaisons(f.db, admin, receiving)).resolves.toEqual({ liaisons: [] });
+
+  // The access change path (grants, then role) removes the appointment and its notices; the referral stays pending with the sender.
+  await f.admin.query("update workspace_members set role_id = 'collaborator' where tenant_id = $1 and user_id = $2", [receiving, receivingCollaborator]);
+  expect((await f.admin.query("select user_id from church_referral_liaisons where tenant_id = $1", [receiving])).rows).toEqual([]);
+  expect((await f.admin.query("select count(*)::int as n from church_referral_notices where tenant_id = $1 and recipient_user_id = $2",
+    [receiving, receivingCollaborator])).rows).toEqual([{ n: 0 }]);
+  expect((await f.admin.query("select count(*)::int as n from church_referral_audit where tenant_id = $1 and liaison_user_id = $2 and action = 'liaison_removed'",
+    [receiving, receivingCollaborator])).rows).toEqual([{ n: 1 }]);
+  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toEqual([expect.objectContaining({ id: referral.id, state: "sent", responsibleTenant: sending })]);
 });
 
 it("serializes acceptance, subject withdrawal and retries through separate PostgreSQL connections", async () => {
@@ -448,11 +490,13 @@ it("denies base tables and private functions and restores all settings on succes
   await expect(f.workerPool.query("select * from church_referral_secrets")).rejects.toMatchObject({ code: "42501" });
   await expect(f.workerPool.query("select public.church_referral_action($1,$2,'read',null,false)", [receiving, referral.id])).rejects.toMatchObject({ code: "42501" });
   await withUser(f.db, liaison, async tx => {
-    await tx.execute(sql`select set_config('app.church_referral', 'outer', true), set_config('app.church_referral_crm', 'prior', true)`);
+    await tx.execute(sql`select set_config('app.church_referral', 'outer', true), set_config('app.church_referral_crm', 'prior', true),
+      set_config('app.tenant_id', ${other}, true)`);
     for (const id of [referral.id, missingId]) {
       await tx.execute(sql`select public.church_referral_action(${receiving}::uuid, ${id}::uuid, 'read', null, false)`);
       expect((await tx.execute(sql`select current_setting('app.church_referral') as scope, current_setting('app.church_referral_crm') as crm,
-        current_setting('app.user_id') as actor`)).rows).toEqual([{ scope: "outer", crm: "prior", actor: liaison }]);
+        current_setting('app.user_id') as actor, current_setting('app.tenant_id') as tenant`)).rows)
+        .toEqual([{ scope: "outer", crm: "prior", actor: liaison, tenant: other }]);
     }
   });
   await f.admin.query("begin");
