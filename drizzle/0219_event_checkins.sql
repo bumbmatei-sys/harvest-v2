@@ -81,6 +81,41 @@ BEGIN
     WITH CHECK (false)$policy$, current_user);
 END $$;
 --> statement-breakpoint
+-- Use the account definers' existing scopes. The export only reads the person's
+-- RSVP, and erasure keeps other attendees' records while detaching the staff ID.
+DO $$
+DECLARE
+  export_definition text := pg_get_functiondef('public.account_export()'::regprocedure);
+  delete_definition text := pg_get_functiondef('public.account_delete(text)'::regprocedure);
+  export_anchor constant text := $anchor$'answer', r.state, 'createdAt', r.created_at, 'updatedAt', r.updated_at$anchor$;
+  delete_anchor constant text := 'DELETE FROM public.workspace_members WHERE user_id = actor;';
+  erasing constant text := 'public.account_erase_active()';
+  actor constant text := $actor$nullif(current_setting('app.user_id', true), '')$actor$;
+BEGIN
+  EXECUTE format('CREATE POLICY account_erase_checkin_staff_read ON public.event_rsvps FOR SELECT TO %I
+    USING (%s AND (checked_in_by = %s OR checked_in_by IS NULL))', current_user, erasing, actor);
+  EXECUTE format('CREATE POLICY account_erase_checkin_staff_update ON public.event_rsvps FOR UPDATE TO %I
+    USING (%s AND checked_in_by = %s) WITH CHECK (%s AND checked_in_by IS NULL)', current_user, erasing, actor, erasing);
+  EXECUTE format('CREATE POLICY account_erase_checkin_limits_read ON public.event_checkin_limits FOR SELECT TO %I
+    USING (%s AND staff_id = %s)', current_user, erasing, actor);
+  EXECUTE format('CREATE POLICY account_erase_checkin_limits_delete ON public.event_checkin_limits FOR DELETE TO %I
+    USING (%s AND staff_id = %s)', current_user, erasing, actor);
+
+  IF length(export_definition) - length(replace(export_definition, export_anchor, '')) <> length(export_anchor) THEN
+    RAISE EXCEPTION 'event check-in: expected one account export RSVP anchor';
+  END IF;
+  EXECUTE replace(export_definition, export_anchor,
+    export_anchor || $fields$, 'checkedInAt', r.checked_in_at, 'checkinMethod', r.checkin_method$fields$);
+
+  IF length(delete_definition) - length(replace(delete_definition, delete_anchor, '')) <> length(delete_anchor) THEN
+    RAISE EXCEPTION 'event check-in: expected one account erase membership anchor';
+  END IF;
+  -- The person's own check-in ID and replay receipts already go with their RSVP.
+  EXECUTE replace(delete_definition, delete_anchor, delete_anchor || $cleanup$
+  UPDATE public.event_rsvps SET checked_in_by = NULL WHERE checked_in_by = actor;
+  DELETE FROM public.event_checkin_limits WHERE staff_id = actor;$cleanup$);
+END $$;
+--> statement-breakpoint
 -- Roster and check-in use the same permission predicate. Their callers hold a
 -- share lock on the actor's workspace membership before calling it.
 CREATE FUNCTION public.events_is_manager(p_tenant uuid, p_actor text)

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET as list, POST as apply } from "../../src/app/api/workspaces/[tenantId]/events/[eventId]/check-ins/route";
 import { GET as pass } from "../../src/app/api/workspaces/[tenantId]/events/[eventId]/pass/route";
-import { users } from "../../src/db/schema";
+import * as schema from "../../src/db/schema";
 import { createCommunity } from "../../src/server/communities";
 import { eventRoster, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 import { AccessError } from "../../src/server/permissions";
@@ -15,10 +17,11 @@ const deniedRoles = ["member", "viewer", "collaborator", "guest", "campaign_gues
 const email = (user: string) => `${user}@example.invalid`;
 const when = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
+let routeDb: typeof fixture.db;
 let tenantId: string, foreign: string, communityId: string;
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/db/client", async (original) => ({ ...await original<typeof import("../../src/db/client")>(), getDb: () => fixture.db }));
+vi.mock("@/db/client", async (original) => ({ ...await original<typeof import("../../src/db/client")>(), getDb: () => routeDb }));
 vi.mock("@/server/http", async (original) => ({
   ...await original<typeof import("../../src/server/http")>(),
   verifiedUser: async (request: Request) => {
@@ -32,8 +35,9 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("HARVEST_EVENT_CHECKINS", "1");
   fixture = await testDatabase({ migrationOwner: true });
+  routeDb = fixture.db;
   const people = [owner, admin, member, visitor, outsider, ...deniedRoles.filter(role => role !== "member")];
-  await fixture.db.insert(users).values(people.map(id => ({
+  await fixture.db.insert(schema.users).values(people.map(id => ({
     id, name: id === member ? "Sample Member" : id === visitor ? "Sample Visitor" : id,
     email: email(id), emailVerified: true,
   })));
@@ -176,6 +180,39 @@ it("identifies replay across staff, returns the original record after undo, and 
     { action: "events.checkin.undo", metadata: { userId, clientActionId: undo.clientActionId } },
     { action: "events.checkin.replay", metadata: { userId, clientActionId: input.clientActionId } },
   ]);
+});
+
+it("applies concurrent duplicate check-ins and competing undos exactly once", async () => {
+  const id = await create();
+  const userId = (await call(list, id, owner, { search: "?q=member" })).body.items[0].userId;
+  const pool = new Pool({ connectionString: fixture.appURL, max: 4 });
+  routeDb = drizzle(pool, { schema });
+  try {
+    const body = tap(userId);
+    const checkins = await Promise.all([owner, admin, owner, admin].map(actor => call(apply, id, actor, { body })));
+    expect(checkins.map(result => result.status)).toEqual([200, 200, 200, 200]);
+    expect(checkins.map(result => result.body.status).sort()).toEqual(["applied", "replayed", "replayed", "replayed"]);
+    const record = checkins.find(result => result.body.status === "applied")!.body.record;
+    expect(record).toMatchObject({ userId, checkedIn: true, version: 1 });
+    for (const result of checkins) expect(result.body.record).toEqual(record);
+
+    const undos = await Promise.all([owner, admin].map(actor => call(apply, id, actor, {
+      body: { ...tap(userId, record.version), action: "undo" },
+    })));
+    const undone = { ...record, checkedIn: false, checkedInAt: null, method: null, version: 2 };
+    expect(undos).toEqual(expect.arrayContaining([
+      expect.objectContaining({ status: 200, body: { status: "applied", record: undone } }),
+      expect.objectContaining({ status: 409, body: {
+        status: "conflict", current: undone, attempted: { action: "undo", occurredAt: expect.any(String) },
+      } }),
+    ]));
+    expect((await fixture.admin.query(`select checkin_version, checked_in_at from event_rsvps
+      where event_id = $1 and user_id = $2`, [id, member])).rows).toEqual([{ checkin_version: 2, checked_in_at: null }]);
+    expect((await fixture.admin.query("select count(*)::int from event_checkin_actions where event_id = $1", [id])).rows[0].count).toBe(2);
+  } finally {
+    routeDb = fixture.db;
+    await pool.end();
+  }
 });
 
 it("requires a strict body and rejects stale versions after an RSVP cancellation", async () => {
