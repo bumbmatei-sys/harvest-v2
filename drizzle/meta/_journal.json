@@ -1522,6 +1522,13 @@
       "breakpoints": true
     },
     {
+      "idx": 224,
+      "version": "7",
+      "when": 1796928949451,
+      "tag": "0224_connect_ministry_lists",
+      "breakpoints": true
+    },
+    {
       "idx": 225,
       "version": "7",
       "when": 1796933158588,
