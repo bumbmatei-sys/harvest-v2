@@ -211,6 +211,30 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   for (let i = 0; i < 4; i += 1) { const more = section.getByRole("button", { name: "Load more" }); if (await more.count()) await more.click(); }
   await expect(section.getByText(/^Synthetic review \d+$/)).toHaveCount(30);
   await shots(anon, "course-reviews-30");
+
+  // Before the author has anything public the line names the ministry; once the free course is approved in Discover, the author's name links to
+  // their author page (0223), which opens.
+  await anon.goto(`/courses/${slug}`);
+  await expect(anon.getByText("By Grace Community Church", { exact: true })).toBeVisible();
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
+  const listings = (await (await page.request.get(`${api}/discover/listings`)).json()) as { items: { id: string; version: number }[] };
+  const listing = await page.request.patch(`${api}/discover/listings/course/${course.id}`, { headers: { origin },
+    data: { version: listings.items.find((entry) => entry.id === course.id)?.version ?? 0, optIn: true, category: "discipleship", language: "en" } });
+  expect(listing.status(), "opt in").toBeLessThan(300);
+  const reviewer = await discoverAdmin();
+  try { expect(await reviewer.decide("course", course.id, "approve")).toBe("approved"); } finally { await reviewer.end(); }
+  await anon.goto(`/courses/${slug}`);
+  const byline = anon.getByRole("list", { name: "Creator" }).getByRole("link", { name: "Pastor Ruth Example" });
+  await expect(byline).toHaveAttribute("href", authorPage);
+  // A phone-sized tap target, like every other link on the page.
+  await anon.setViewportSize({ width: 390, height: 844 });
+  const target = await byline.boundingBox();
+  expect(target && target.height >= 43.5 && target.width >= 43.5, "author link 44px").toBe(true);
+  await anon.setViewportSize({ width: 1440, height: 900 });
+  await byline.click();
+  await expect(anon).toHaveURL(new RegExp(`${authorPage}$`));
+  await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);
 });

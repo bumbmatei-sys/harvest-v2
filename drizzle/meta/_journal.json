@@ -1506,6 +1506,13 @@
       "when": 1796914902793,
       "tag": "0221_giving_statement_import",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1796926559098,
+      "tag": "0223_landing_author",
+      "breakpoints": true
     }
   ]
 }
