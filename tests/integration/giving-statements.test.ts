@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { GET as listRoute, POST as uploadRoute } from "../../src/app/api/workspaces/[tenantId]/giving/statements/route";
 import { POST as reviewRoute } from "../../src/app/api/workspaces/[tenantId]/giving/statements/review/route";
 import { changeMemberAccess } from "../../src/server/access";
-import { createContact } from "../../src/server/contacts";
+import { createContact, eraseContact } from "../../src/server/contacts";
 import { correctGeneralGift, recordGeneralGift } from "../../src/server/fundraising";
 import { createGivingRecurrence, listGivingRecurrences } from "../../src/server/giving-recurrences";
 import { withTenant } from "../../src/server/tenancy";
@@ -123,6 +123,53 @@ it("uses explicit suggestions for a recurring gift, a CRM person and an anonymou
     expect.objectContaining({ recurrenceId: recurrence.id, status: "expected", giftId: null }));
   expect(await (await submit(data)).json()).toEqual({ staged: 0, dropped: 0, duplicates: 3 });
   expect((await fixture.admin.query("select id from giving_ledger_entries where kind='gift'")).rowCount).toBe(3);
+});
+
+it("lets staff confirm a row with a person or a recurring schedule other than the suggestion, checked in the ministry, once", async () => {
+  const { db } = fixture, { owner, admin, tenant, outsider, other } = people;
+  const suggested = await createContact(db, owner, tenant, { name: "Synthetic Suggested" });
+  const picked = await createContact(db, owner, tenant, { name: "Synthetic Picked" });
+  const scheduled = await createContact(db, owner, tenant, { name: "Synthetic Scheduled" });
+  const erased = await createContact(db, owner, tenant, { name: "Synthetic Erased" });
+  const foreign = await createContact(db, outsider, other, { name: "Synthetic Foreign" });
+  const schedule = await createGivingRecurrence(db, owner, tenant, { contactId: scheduled.id, startsOn: "2026-12-01", amountCents: "4200", currency: "GBP", frequency: "monthly" });
+  const named = await createGivingRecurrence(db, owner, tenant, { supporterName: "Synthetic Name Only", startsOn: "2026-12-01", amountCents: "4200", currency: "GBP", frequency: "monthly" });
+  const otherCurrency = await createGivingRecurrence(db, owner, tenant, { contactId: scheduled.id, startsOn: "2026-12-01", amountCents: "4200", currency: "USD", frequency: "monthly" });
+  const foreignSchedule = await createGivingRecurrence(db, outsider, other, { contactId: foreign.id, startsOn: "2026-12-01", amountCents: "4200", currency: "GBP", frequency: "monthly" });
+  await eraseContact(db, owner, tenant, erased.id);
+  const data = csv("2026-12-08,7.10,GBP,Synthetic pick person,Synthetic Suggested,unused", "2026-12-08,42.00,GBP,Synthetic pick schedule,Someone Else,unused");
+  expect(await (await submit(data)).json()).toEqual({ staged: 2, dropped: 0, duplicates: 0 });
+  const personRow = await pending("Synthetic pick person"), scheduleRow = await pending("Synthetic pick schedule");
+  expect(personRow.suggestion).toMatchObject({ kind: "person", contactId: suggested.id });
+  // The suggestion path still refuses a different person as stale.
+  expect(await (await review({ action: "confirm", rows: [confirm(personRow.id, { kind: "person", contactId: picked.id })] })).json()).toMatchObject({ details: { reason: "stale" } });
+  // Erased, other-ministry or unknown people and schedules, a name-only schedule and a schedule in another currency are refused; nothing is recorded.
+  for (const [match, status] of [[{ kind: "choose_person", contactId: erased.id }, 404], [{ kind: "choose_person", contactId: foreign.id }, 404],
+    [{ kind: "choose_person", contactId: randomUUID() }, 404], [{ kind: "choose_recurring", recurrenceId: foreignSchedule.id }, 404],
+    [{ kind: "choose_recurring", recurrenceId: named.id }, 404], [{ kind: "choose_recurring", recurrenceId: randomUUID() }, 404],
+    [{ kind: "choose_recurring", recurrenceId: otherCurrency.id }, 400]] as const) {
+    expect((await review({ action: "confirm", rows: [confirm(scheduleRow.id, match)] })).status, JSON.stringify(match)).toBe(status);
+  }
+  // Another ministry's staff cannot confirm this ministry's row, even naming its own person.
+  expect((await review({ action: "confirm", rows: [confirm(personRow.id, { kind: "choose_person", contactId: foreign.id })] }, outsider, other)).status).toBe(404);
+  expect((await fixture.admin.query("select id from giving_ledger_entries where tenant_id = $1 and gift_date = '2026-12-08' and currency = 'GBP'", [tenant])).rowCount).toBe(0);
+
+  const selection = { action: "confirm", rows: [confirm(personRow.id, { kind: "choose_person", contactId: picked.id }),
+    confirm(scheduleRow.id, { kind: "choose_recurring", recurrenceId: schedule.id })] };
+  const first = await review(selection, admin);
+  expect(first.status).toBe(200);
+  const confirmed = (await first.json()).confirmed as Array<{ id: string; giftId: string }>;
+  // Confirming again, or with a different pick, returns the same gifts and records nothing new.
+  expect(await (await review(selection)).json()).toEqual({ confirmed });
+  expect(await (await review({ action: "confirm", rows: [confirm(personRow.id, { kind: "choose_person", contactId: scheduled.id })] })).json())
+    .toEqual({ confirmed: [confirmed.find(({ id }) => id === personRow.id)] });
+  const { rows: gifts } = await fixture.admin.query(`select g.id, l.contact_id from giving_ledger_entries g join giving_contact_links l on (l.tenant_id, l.entry_id) = (g.tenant_id, g.id)
+    where g.tenant_id = $1 and g.gift_date = '2026-12-08' and g.currency = 'GBP' order by g.amount_cents`, [tenant]);
+  expect(gifts).toEqual([{ id: confirmed.find(({ id }) => id === personRow.id)!.giftId, contact_id: picked.id },
+    { id: confirmed.find(({ id }) => id === scheduleRow.id)!.giftId, contact_id: scheduled.id }]);
+  // The schedule's gift settles its due date.
+  expect((await listGivingRecurrences(db, admin, tenant, new Date("2026-12-08T12:00Z"))).occurrences).toContainEqual(
+    expect.objectContaining({ recurrenceId: schedule.id, status: "settled", giftId: confirmed.find(({ id }) => id === scheduleRow.id)!.giftId }));
 });
 
 it("skips a previously entered matching gift within the ministry and supports rejecting or ignoring rows", async () => {
