@@ -17,6 +17,7 @@ import { communityTakedownFor } from "@/server/community-takedown";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listCommunityShelf } from "@/server/free-catalog";
 import { communityLiveEnabled, listLiveEvents } from "@/server/community-live";
+import { docsEnabled } from "@/server/docs-access";
 
 export default async function CommunityEditPage({ params }: { params: Promise<{ tenantId: string; communityId: string }> }) {
   if (!communitiesEnabled()) notFound();
@@ -43,7 +44,8 @@ export default async function CommunityEditPage({ params }: { params: Promise<{ 
   const shelf = shelfItems ? { tenantId, items: shelfItems, writable: can(workspace.role, "catalog:manage") } : null;
   // Community Live L2: the community's streams (drafts included for managers) while the Live gate is on (never in production).
   const liveEvents = communityLiveEnabled() ? await listLiveEvents(db, session.user.id, community.slug).catch(denied) : null;
-  const live = liveEvents ? { events: liveEvents, writable } : null;
+  // Sermon notes are chosen from the ministry's documents, so only where documents are on.
+  const live = liveEvents ? { events: liveEvents, writable, notesTenant: docsEnabled() ? tenantId : null } : null;
   // 0184: whether Harvest staff paused it; only owners and admins can read the reason (row security), everyone else reads "not paused".
   const takedown = await communityTakedownFor(db, session.user.id, tenantId, communityId).catch(denied);
   return <CommunityEditor live={live} harvestPause={takedown?.hidden ? { reason: takedown.reason, appeal: takedown.appeal } : null} chat={chat} shelf={shelf} initial={community} members={members} invites={invites} applications={applications} categories={categories} host={workspace.name}

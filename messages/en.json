@@ -13452,6 +13452,14 @@
       "close": "Close",
       "slowDown": "You've sent several requests. Try again in a minute."
     },
+    "wall": {
+      "title": "Prayer wall",
+      "refresh": "Refresh the prayer wall",
+      "loading": "Loading the prayer wall…",
+      "failed": "The prayer wall could not be loaded.",
+      "empty": "Nothing on the prayer wall yet",
+      "more": "Load more"
+    },
     "prayerQueue": {
       "title": "Prayer requests",
       "refresh": "Refresh",
@@ -13460,8 +13468,10 @@
       "empty": "No prayer requests waiting",
       "more": "Load more",
       "rowLabel": "Prayer request",
+      "noName": "No name on the account",
       "columns": {
         "request": "Request",
+        "sender": "From",
         "identity": "Shown as",
         "state": "Status",
         "wall": "Prayer wall",
@@ -13598,7 +13608,35 @@
       "fixFields": "Check the highlighted fields.",
       "savedNotice": "Saved",
       "scheduledNotice": "Scheduled. Members see it from 24 hours before it starts.",
-      "cancelledNotice": "Stream cancelled"
+      "cancelledNotice": "Stream cancelled",
+      "notes": {
+        "title": "Sermon notes",
+        "loading": "Loading…",
+        "none": "No document chosen",
+        "untitled": "Untitled document",
+        "notPublished": "Not published",
+        "publishedAt": "Published {when}",
+        "choose": "Choose document",
+        "change": "Change document",
+        "remove": "Remove",
+        "publish": "Publish",
+        "publishAgain": "Publish again",
+        "unpublish": "Unpublish",
+        "chosen": "Document chosen. Publish to show members a read-only copy.",
+        "removed": "Document removed",
+        "publishedNotice": "Published. Members see a read-only copy.",
+        "unpublishedNotice": "Unpublished. Members no longer see the notes."
+      },
+      "notesPicker": {
+        "title": "Choose sermon notes",
+        "description": "Members see a read-only copy only after you publish it.",
+        "search": "Find a document",
+        "noMatch": "No documents match.",
+        "failed": "Documents could not be loaded.",
+        "untitled": "Untitled document",
+        "pick": "Pick one document.",
+        "use": "Use as notes"
+      }
     }
   }
 }

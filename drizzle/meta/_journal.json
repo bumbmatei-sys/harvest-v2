@@ -1520,6 +1520,13 @@
       "when": 1796926559098,
       "tag": "0223_landing_author",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1796934335464,
+      "tag": "0226_live_prayer_sender",
+      "breakpoints": true
     }
   ]
 }
