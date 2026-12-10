@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AlarmClock, CheckCheck, Clock, ListChecks } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -54,7 +54,7 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
  */
 export function NotificationRows({ tenantId, items, onOpen }: { tenantId: string; items: OverviewNotification[]; onOpen?: () => void }) {
   const t = useTranslations("MinistryHome");
-  const format = useFormatter();
+  const format = useFormatter(), now = useNow({ updateInterval: 60_000 });
   const href = `/workspaces/${tenantId}/crm/tasks?assignee=me&status=all`;
   return (
     <ul className="divide-y" data-notification-rows="">
@@ -71,7 +71,7 @@ export function NotificationRows({ tenantId, items, onOpen }: { tenantId: string
                   <span className="truncate">{type}</span>
                   <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
                   {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
-                  <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(item.createdAt))}</span>
+                  <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(item.createdAt), now)}</span>
                 </div>
               </div>
               {item.unread && <span data-unread-dot className="bg-accent-sage size-[5px] shrink-0 rounded-full"><span className="sr-only">{t("unread")}</span></span>}
