@@ -21,7 +21,7 @@ BEGIN
     WHERE e.tenant_id = p_tenant AND e.user_id = actor AND e.revoked_at IS NULL
       AND e.valid_from <= now() AND (e.valid_until IS NULL OR e.valid_until > now())
       AND i.state = 'published'
-      AND (i.visibility IN ('listed', 'unlisted') OR (i.visibility = 'hidden' AND EXISTS (
+      AND (i.visibility IN ('listed', 'unlisted', 'public') OR (i.visibility IN ('hidden', 'community') AND EXISTS (
         SELECT FROM public.community_product_links l
         JOIN public.communities c ON c.tenant_id = l.tenant_id AND c.id = l.community_id AND c.status = 'published'
         WHERE l.tenant_id = p_tenant AND l.item_id = i.id AND public.community_can_read(l.tenant_id, l.community_id))))
