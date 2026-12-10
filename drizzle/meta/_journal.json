@@ -1520,6 +1520,13 @@
       "when": 1796926559098,
       "tag": "0223_landing_author",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1796936660119,
+      "tag": "0231_bio_page_views",
+      "breakpoints": true
     }
   ]
 }

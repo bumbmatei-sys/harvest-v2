@@ -1,7 +1,7 @@
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { qrColors, qrMatrix, qrPng, qrSvg } from "./connect-qr";
-import { getPublicBio } from "./link-in-bio";
+import { lookupPublicBio } from "./link-in-bio";
 import { readSiteAddresses, type SiteAddressEnvironment } from "../lib/site-address";
 
 /** The page's public address on the configured site (the shared site-address module), never from a request's Host header. */
@@ -14,7 +14,7 @@ export function bioPageUrl(handle: string, env: Record<string, string | undefine
  * address, built from the stored handle; null when the page is not public (unpublished, missing and production answer alike) or no site address is set.
  */
 export async function bioPageQr(db: Database, handle: string, format: "svg" | "png", env: Record<string, string | undefined> = process.env) {
-  const view = await getPublicBio(db, handle, env);
+  const view = await lookupPublicBio(db, handle, env);
   const url = view ? bioPageUrl(view.handle, env) : null;
   if (!view || !url) return null;
   const matrix = qrMatrix(url), colors = qrColors("standard");
