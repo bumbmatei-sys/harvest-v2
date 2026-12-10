@@ -30,6 +30,7 @@ import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
 import { CommunityInvites, type CommunityInvite } from "@/components/communities/community-invites";
 import { CommunityShelfEditor, type ShelfOption } from "@/components/communities/community-shelf-editor";
+import { CommunityLiveStep, type LiveStepEvent } from "@/components/communities/live/community-live-step";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
@@ -69,12 +70,14 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
   holdFirstPosts: c.holdFirstPosts, bannedWords: c.bannedWords, welcomeMessage: c.welcomeMessage, introCategoryId: c.introCategoryId, forumPosting: c.forumPosting ?? "everyone" });
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
-export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
+export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
   /** 0184: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */
-  shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null; endpoint: string; listHref: string; host: string; writable: boolean;
+  shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null;
+  /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
+  live?: { events: LiveStepEvent[]; writable: boolean } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
   discoverTenant?: string; discoverListing?: OwnListing }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), request = useCrmRequest();
@@ -141,7 +144,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   function discard() { setFields(fieldsOf(data)); setSlugFollows(slugFollowsName(data)); setRulesOn(data.rulesList.length > 0); setQuestionsOn(data.joinQuestions.length > 0); setNotice(""); setError(""); setConflict(false); }
 
   const soon = (id: CommunityEditorStep) => comingSoonSteps.includes(id) && !(id === "products" && shelf);
-  const steps = communityEditorSteps.map((id) => ({ id, label: t(`steps.${id}`), disabled: soon(id), badge: soon(id) ? t("comingSoon") : undefined,
+  const steps = communityEditorSteps.filter((id) => id !== "live" || live).map((id) => ({ id, label: t(`steps.${id}`), disabled: soon(id), badge: soon(id) ? t("comingSoon") : undefined,
     done: id === "basics" ? checklist[0].done : id === "joining" ? checklist[1].done : id === "publish" ? data.status === "published" : id === "offer" || (id === "people" && members.length > 0),
     attention: stepNeedsAttention(id, checklist, data.status === "published") }));
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: data.status === "published" ? "live" as const : "draft" as const, label: t(`status.${data.status}`) }, back: { href: listHref, label: t("back") },
@@ -245,6 +248,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <CommunityInvites endpoint={endpoint} initial={invites} />
         {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
       </div>}
+      {step === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} />}
       {step === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((item) => <li key={item.key} className="flex min-h-11 items-center gap-3 rounded-md border px-3">

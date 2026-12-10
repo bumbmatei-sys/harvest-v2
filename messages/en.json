@@ -3195,6 +3195,7 @@
       "messages": "Messages",
       "people": "People",
       "products": "Classroom and products",
+      "live": "Live",
       "page": "Page",
       "publish": "Publish"
     },
@@ -3700,7 +3701,8 @@
       "messages": "Messages",
       "about": "About",
       "moderation": "Moderation",
-      "points": "Points"
+      "points": "Points",
+      "live": "Live"
     },
     "comingSoon": "Coming soon",
     "soon": "{name}: coming soon",
@@ -13392,5 +13394,208 @@
       "withDate": " · {date}"
     },
     "receiptAction": "Receipt"
+  },
+  "CommunityLive": {
+    "back": "Back",
+    "empty": "No live streams right now",
+    "cancelled": "This stream was cancelled",
+    "controlRoom": "Control room",
+    "otherStreams": "Other streams",
+    "panels": "Stream panels",
+    "states": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "live": "Live",
+      "ended": "Ended",
+      "replay": "Replay",
+      "cancelled": "Cancelled"
+    },
+    "comments": {
+      "title": "Live comments",
+      "member": "Member",
+      "held": "Waiting for approval",
+      "pinned": "Pinned comment",
+      "loading": "Loading comments…",
+      "empty": "No comments yet",
+      "add": "Add a comment",
+      "slowDown": "You're commenting quickly. Try again in a moment.",
+      "off": "Comments are off for this stream.",
+      "notYet": "Comments open when the stream starts.",
+      "closed": "Comments are closed.",
+      "unavailable": "Comments are not available.",
+      "by": "{name}:"
+    },
+    "notes": {
+      "title": "Sermon notes",
+      "none": "No notes for this stream",
+      "untitled": "Untitled",
+      "pages": "Note pages"
+    },
+    "prayer": {
+      "open": "Prayer request",
+      "title": "Send a prayer request",
+      "request": "Your request",
+      "count": "{count} of 1000",
+      "identity": "How should it appear?",
+      "notice": "Anonymous hides your name from other members. The community's owners, admins and moderators can always see who sent a request, for safety. Requests are deleted 90 days after you send them.",
+      "named": "Show my name",
+      "anonymous": "Post anonymously",
+      "sharing": "Sharing",
+      "consent": "Owners, admins and moderators may read my request privately",
+      "wall": "Also share it on the prayer wall",
+      "send": "Send request",
+      "sending": "Sending…",
+      "sent": "Thank you. Your request was sent to the prayer team.",
+      "close": "Close",
+      "slowDown": "You've sent several requests. Try again in a minute."
+    },
+    "prayerQueue": {
+      "title": "Prayer requests",
+      "refresh": "Refresh",
+      "loading": "Loading prayer requests…",
+      "failed": "Prayer requests could not be loaded.",
+      "empty": "No prayer requests waiting",
+      "more": "Load more",
+      "rowLabel": "Prayer request",
+      "columns": {
+        "request": "Request",
+        "identity": "Shown as",
+        "state": "Status",
+        "wall": "Prayer wall",
+        "received": "Received",
+        "actions": "Actions"
+      },
+      "identity": {
+        "named": "Named",
+        "anonymous": "Anonymous to members"
+      },
+      "states": {
+        "new": "New",
+        "in_prayer": "Praying"
+      },
+      "wall": {
+        "on": "On the wall",
+        "asked": "Asked for the wall",
+        "no": "Private"
+      },
+      "actions": {
+        "pray": "Praying",
+        "publish": "Publish to wall",
+        "unpublish": "Remove from wall",
+        "archive": "Archive"
+      }
+    },
+    "control": {
+      "title": "Control room",
+      "back": "Back to stream",
+      "noEvents": "No streams to run",
+      "pickStream": "Stream",
+      "sections": "Control room sections",
+      "member": "Member",
+      "tabs": {
+        "stream": "Stream",
+        "comments": "Comments ({count})",
+        "prayer": "Prayer"
+      },
+      "stats": {
+        "viewers": "Watching now",
+        "viewersUnit": "{count, plural, one {member} other {members}}",
+        "held": "Held comments",
+        "reports": "Reported comments",
+        "commentsUnit": "{count, plural, one {comment} other {comments}}",
+        "prayer": "New prayer requests",
+        "prayerUnit": "{count, plural, one {request} other {requests}}"
+      },
+      "scheduled": "Scheduled",
+      "started": "Started",
+      "commentsMode": "Comments",
+      "modes": {
+        "open": "Open",
+        "held": "Held for approval",
+        "off": "Off"
+      },
+      "lifecycle": {
+        "start": "Go live",
+        "end": "End stream",
+        "replay": "Show replay"
+      },
+      "confirm": {
+        "start": {
+          "title": "Go live now?",
+          "body": "Members are told the stream has started."
+        },
+        "end": {
+          "title": "End this stream?",
+          "body": "An ended stream can't go live again. Schedule a new stream instead."
+        },
+        "replay": {
+          "title": "Show the replay?",
+          "body": "Members can watch the recording on this page."
+        }
+      },
+      "cancel": "Cancel",
+      "autoCloseTitle": "Running over 12 hours",
+      "autoCloseBody": "This stream is due to close automatically. End it when you're done.",
+      "heldTitle": "Held comments",
+      "heldEmpty": "No held comments",
+      "reportsTitle": "Reported comments",
+      "reportsEmpty": "No reported comments",
+      "columns": {
+        "comment": "Comment",
+        "author": "From",
+        "time": "Time",
+        "actions": "Actions",
+        "reports": "Reports",
+        "state": "Status"
+      },
+      "heldRow": "Held comment",
+      "reportRow": "Reported comment",
+      "loadingComment": "Loading comment…",
+      "reportCount": "{count, plural, one {# report} other {# reports}}",
+      "commentStates": {
+        "visible": "Visible",
+        "held": "Held",
+        "hidden": "Hidden"
+      },
+      "decisions": {
+        "approve": "Approve",
+        "hide": "Hide",
+        "delete": "Delete",
+        "dismiss": "Dismiss reports"
+      },
+      "by": "{name}:"
+    },
+    "editor": {
+      "streams": "Live streams",
+      "add": "Add a stream",
+      "empty": "No live streams yet",
+      "newTitle": "New stream",
+      "editTitle": "Edit stream",
+      "unlistedNotice": "Anyone with the video's own link can watch it outside Harvest, so use an unlisted video.",
+      "title": "Title",
+      "video": "Video link",
+      "videoInvalid": "Use a supported video or live stream link.",
+      "start": "Starts",
+      "startFixed": "The start time is fixed once the stream has started.",
+      "comments": "Comments",
+      "modes": {
+        "held": "Held for approval",
+        "open": "Open",
+        "off": "Off"
+      },
+      "give": "Give link (optional)",
+      "giveInvalid": "Use a link that starts with https://.",
+      "schedule": "Schedule",
+      "saveDraft": "Save draft",
+      "save": "Save",
+      "cancelStream": "Cancel stream",
+      "cancelTitle": "Cancel this stream?",
+      "cancelBody": "Members won't see it. This can't be undone.",
+      "keep": "Keep stream",
+      "fixFields": "Check the highlighted fields.",
+      "savedNotice": "Saved",
+      "scheduledNotice": "Scheduled. Members see it from 24 hours before it starts.",
+      "cancelledNotice": "Stream cancelled"
+    }
   }
 }

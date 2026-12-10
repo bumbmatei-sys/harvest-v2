@@ -10,6 +10,8 @@ import { communityChatEnabled } from "@/server/community-chat";
 import { eventsEnabled } from "@/server/events";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { harvestPaused } from "@/server/community-takedown";
+import { communityLiveEnabled, listLiveEvents } from "@/server/community-live";
+import { memberLiveStates } from "@/lib/community-live-view";
 import { CommunityShell, type CommunityEmbed } from "@/components/communities/community-shell";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,6 +36,8 @@ export async function CommunityMemberFrame({ user, slug, embed, children }: { us
   const unread = await unreadCount(getDb(), user, ctx.slug);
   // C19: members see the Points tab while the community has points on (the summary answers "not found" otherwise); hosts always see it.
   const points = ["owner", "admin", "moderator"].includes(ctx.role) || await readPointsSummary(getDb(), user, ctx.tenantId, ctx.id).then(() => true, () => false);
-  return <CommunityShell slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
+  // Community Live: the Live tab shows while a stream is in the member window (24 hours before until 7 days after) or a replay is up; never in production.
+  const live = communityLiveEnabled() && (await listLiveEvents(getDb(), user, ctx.slug)).some((event) => memberLiveStates.includes(event.state));
+  return <CommunityShell live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
     notifications={{ unread, prefs: ctx.prefs }} embed={embed}>{children}</CommunityShell>;
 }

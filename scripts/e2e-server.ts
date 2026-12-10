@@ -58,6 +58,10 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
   HARVEST_EVENT_CHECKINS: "1",
+  // Community Live comments, control room and prayer requests are hard-off in production; the browser tests turn them on against this disposable
+  // database only, with a throwaway prayer encryption key for this run.
+  HARVEST_COMMUNITY_LIVE_COMMENTS: "enabled", HARVEST_COMMUNITY_LIVE_CONTROL_ROOM: "enabled", HARVEST_COMMUNITY_LIVE_PRAYER: "enabled",
+  LIVE_PRAYER_KEK_V1: randomBytes(32).toString("hex"),
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };
