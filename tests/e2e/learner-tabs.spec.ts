@@ -21,13 +21,15 @@ async function check(page: Page, name: string, width: number, scheme: string) {
 }
 /** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
 async function openLesson(page: Page) {
+  // Phones (M8): a lesson is a row that opens it full screen.
+  if (page.viewportSize()!.width < 1024) { await page.locator("[data-lesson-row]").first().click(); return; }
   const edit = page.locator("[data-lesson]").first().getByRole("button", { name: "Edit lesson" });
   if (await edit.isVisible()) await edit.click();
 }
 async function openStep(page: Page, name: string) {
   if (page.viewportSize()!.width < 1024) {
-    await page.getByRole("button", { name: /Show all steps/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
+    // Phones (M8): the course and download editor's numbered rail.
+    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   } else await page.getByRole("navigation", { name: "Steps", exact: true }).getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
 }
 

@@ -255,7 +255,7 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     await page.goto(`/workspaces/${tenant}/products/${withCover.id}`);
     await hydrated(page);
     const width = page.viewportSize()!.width;
-    if (width < 1024) { await page.getByRole("button", { name: /Show all steps/ }).click(); await page.getByRole("dialog").getByRole("button", { name: /Access/ }).first().click(); }
+    if (width < 1024) { await page.locator("[data-layout=rail]").getByRole("button", { name: /^Access\b/ }).click(); }
     else await page.getByRole("button", { name: /^(Step \d+ )?Access/ }).first().click();
   };
   await openAccess();

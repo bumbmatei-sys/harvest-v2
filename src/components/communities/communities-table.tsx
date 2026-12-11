@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { MessagesSquare, Plus, Search, Trophy } from "lucide-react";
+import { MessagesSquare, Plus, Search, Settings, Trophy } from "lucide-react";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -57,10 +58,26 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
     visibility: t(`visibilities.${community.visibility}`),
     points: <Link className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline lg:min-h-0" href={communityPointsHref(tenantId, community.id)} prefetch={false}><Trophy aria-hidden="true" className="size-4" />{t("points")}</Link>,
   } }));
+  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState icon={MessagesSquare} title={t(manage ? "emptyManage" : "empty")} />;
+  // Phones (Harvest Mobile M8; list-block29 rows through the shared Item parts, as the QR & links rows): picture, name, "visibility · status" and the
+  // settings mark; the row opens the community's editor, whose More menu holds Points. Desktop keeps the table.
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={manage ? `${views.created}?create=community` : null} />
-    <DataTable label={t("title")} columns={columns} rows={rows}
-      empty={query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState icon={MessagesSquare} title={t(manage ? "emptyManage" : "empty")} />} />
+    <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? <ItemGroup className="gap-3" aria-label={t("title")} data-community-rows="">
+      {communities.map((community) => <div key={community.id} role="listitem" data-community-row={community.id}>
+        <Item asChild variant="outline" className="min-h-16 rounded-2xl bg-card shadow-soft"><Link href={`/workspaces/${tenantId}/communities/${community.id}/edit`}>
+          <ItemMedia className="self-start"><Avatar aria-hidden="true" className="size-10 rounded-[10px] border">
+            {community.picture && <AvatarImage src={community.picture} alt="" className="object-cover" data-community-picture />}
+            <AvatarFallback className="rounded-[10px] text-xs font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar></ItemMedia>
+          <ItemContent className="min-w-0 gap-1">
+            <ItemTitle className="w-full min-w-0 justify-between gap-2"><span className="truncate">{community.name}</span><StatusBadge tone={communityTone(community.status)} label={t(`statuses.${community.status}`)} /></ItemTitle>
+            <ItemDescription className="truncate text-xs">{t(`visibilities.${community.visibility}`)}</ItemDescription>
+          </ItemContent>
+          <ItemActions><Settings aria-hidden="true" className="size-4 text-muted-foreground" /></ItemActions>
+        </Link></Item>
+      </div>)}
+    </ItemGroup> : empty}</div>
+    <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={empty} /></div>
   </>;
 }
 

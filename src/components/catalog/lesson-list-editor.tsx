@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, BookOpen, ChevronDown, FileText, Paperclip, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, ChevronDown, ChevronRight, FileText, Paperclip, Plus, Tags, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from "@/components/ui/attachment";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +25,8 @@ import {
 } from "@/lib/course-structure";
 import { parseVideoLink } from "@/lib/lesson-video";
 import { cn } from "@/lib/utils";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 type Value = Pick<CatalogForm, "levels" | "sections" | "lessons" | "labels">;
 type Names = Record<LabelKind, { title: string; word: string }>;
@@ -93,17 +95,17 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
   </div>;
 }
 
-function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested }: {
+function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested, phone }: {
+  /** Below 1024px (Harvest Mobile M8, list-block26 rows): a row that opens the lesson full screen in the phone drawer. */ phone: boolean;
   lesson: LessonForm; nested: boolean; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
   onChange: (next: CourseStructure) => void; patch: (key: string, change: Partial<LessonForm>) => void; disabled: boolean; problems: boolean;
 }) {
   const t = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
-  const expanded = open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
+  const [sheet, setSheet] = useState(false);
+  const expanded = phone ? sheet : open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
   const badVideo = problems && lesson.videoUrl.trim() !== "" && !parseVideoLink(lesson.videoUrl), word = names.lesson.word;
   const badOutline = problems && !validOutline(lesson.outline);
-  // Inside a section panel the nested card stays flat; a plain lesson list is top level and keeps the shared lift.
-  return <li><Card data-lesson className={cn("gap-0 py-0", nested && "shadow-none")}>
-    <CardContent className="space-y-4 p-4">
+  const fields = <>
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium tabular-nums">{number}</span>
         <Field className="min-w-48 flex-1">
@@ -113,7 +115,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
         </Field>
         <MoveButtons label={word} number={number} disabled={disabled} up={canMoveLesson(value, lesson.key, -1)} down={canMoveLesson(value, lesson.key, 1)}
           onMove={(direction) => onChange(moveLesson(value, lesson.key, direction))} removable
-          onRemove={() => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) setOpen(null); }} />
+          onRemove={() => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) { setOpen(null); setSheet(false); } }} />
       </div>
       <Field data-invalid={badVideo ? true : undefined}>
         <FieldLabel htmlFor={videoId}>{t("video")}</FieldLabel>
@@ -128,9 +130,9 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
         </Label>
         <div className="flex items-center gap-2">
           {!lesson.published && <StatusBadge tone="neutral" label={t("draft")} />}
-          <Button type="button" variant="ghost" className="min-h-11" aria-expanded={expanded} aria-controls={`lesson-body-${lesson.key}`} onClick={() => setOpen(expanded ? null : lesson.key)}>
+          {!phone && <Button type="button" variant="ghost" className="min-h-11" aria-expanded={expanded} aria-controls={`lesson-body-${lesson.key}`} onClick={() => setOpen(expanded ? null : lesson.key)}>
             {t(expanded ? "hideBody" : "editBody")}<ChevronDown className={cn("transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden="true" />
-          </Button>
+          </Button>}
         </div>
       </div>
       <LessonFiles lesson={lesson} number={number} word={word} context={context} patch={patch} disabled={disabled} />
@@ -149,7 +151,26 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
           {badOutline && <FieldError id={`lesson-outline-${lesson.key}-error`}>{t("outlineInvalid")}</FieldError>}
         </Field>
       </div>}
-    </CardContent>
+  </>;
+  if (phone) {
+    const name = lesson.title.trim() || s("numbered", { label: names.lesson.title, number });
+    const caption = [lesson.videoUrl.trim() ? t("video") : null, lesson.published ? t("published") : t("draft")].filter(Boolean).join(" · ");
+    const invalid = problems && (!lesson.title.trim() || badVideo || badOutline);
+    return <li>
+      <button type="button" onClick={() => setSheet(true)} data-lesson-row="" data-invalid={invalid || undefined}
+        className={cn("flex min-h-14 w-full items-center gap-3 rounded-lg border bg-card p-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", invalid && "border-destructive")}>
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium tabular-nums">{number}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{caption}</span></span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      <PhoneDrawer open={sheet} onOpenChange={setSheet} size="full" title={name} data-lesson-sheet="">
+        <div data-lesson className="space-y-4 p-4">{fields}</div>
+      </PhoneDrawer>
+    </li>;
+  }
+  // Inside a section panel the nested card stays flat; a plain lesson list is top level and keeps the shared lift.
+  return <li><Card data-lesson className={cn("gap-0 py-0", nested && "shadow-none")}>
+    <CardContent className="space-y-4 p-4">{fields}</CardContent>
   </Card></li>;
 }
 
@@ -162,8 +183,8 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   value: Value; onChange: (next: CourseStructure) => void; onLabels: (next: LabelsForm) => void; disabled: boolean; problems: boolean;
   /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void;
 }) {
-  const t = useTranslations("Catalog.structure"), names = useNames(value.labels);
-  const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null);
+  const t = useTranslations("Catalog.structure"), names = useNames(value.labels), phone = useMediaQuery("(max-width: 1023.98px)");
+  const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null), [namesOpen, setNamesOpen] = useState(false);
   // The editor's change callback may outlive a render, so edits are applied to the latest value, not the one the callback was created with.
   const latest = useRef(value);
   useEffect(() => { latest.current = value; }, [value]);
@@ -178,7 +199,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   }
   const number = (key: string) => value.lessons.findIndex((lesson) => lesson.key === key) + 1;
   const sectionName = (index: number, title: string) => title.trim() || t("numbered", { label: names.section.title, number: index });
-  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
+  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} phone={phone} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
     onChange={onChange} patch={patch} disabled={disabled} problems={problems} context={{ tenantId, files, onFiles }} />;
   const addLessonButton = (section?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons} onClick={() => add(section)}>
     <Plus aria-hidden="true" />{t("add", { label: names.lesson.word })}</Button>;
@@ -242,8 +263,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
       {!disabled && addLevelButton}
     </div>;
   }
-  return <div className="space-y-6">
-    <FormSection title={t("namesTitle")}>
+  const namesForm = <FormSection title={t("namesTitle")}>
       <div className="grid gap-4 sm:grid-cols-3">
         {labelKinds.map((kind) => {
           const bad = problems && !validLabel(value.labels[kind]);
@@ -254,7 +274,14 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
           </Field>;
         })}
       </div>
-    </FormSection>
+    </FormSection>;
+  // Phones: the course's own names are a row that opens them full screen, so the lessons come first (Harvest Mobile M8).
+  return <div className="space-y-6">
+    {phone ? <>
+      <Button type="button" variant="outline" className="min-h-11 w-full justify-between" onClick={() => setNamesOpen(true)} data-course-names-row="">
+        <span className="flex items-center gap-2"><Tags aria-hidden="true" />{t("namesTitle")}</span><ChevronRight aria-hidden="true" /></Button>
+      <PhoneDrawer open={namesOpen} onOpenChange={setNamesOpen} size="full" title={t("namesTitle")}><div className="p-4">{namesForm}</div></PhoneDrawer>
+    </> : namesForm}
     {body}
   </div>;
 }
