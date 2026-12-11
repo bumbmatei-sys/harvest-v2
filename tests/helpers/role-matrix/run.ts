@@ -50,7 +50,8 @@ export function runRoleMatrix<Records>(
       const operation = await row.prepare?.(fixture, records, actor);
       const call = (overrides?: Record<string, string>) => {
         const params: Record<string, string> = { tenantId: fixture.people.tenant, ...operation?.params, ...overrides };
-        const path = row.path.replaceAll(/\[([^\]]+)\]/g, (_, key: string) => {
+        const path = row.path.replaceAll(/\[([^\]]+)\]/g, (_, segment: string) => {
+          const key = segment.replace(/^\.\.\./, "");
           const value = params[key];
           if (!value) throw new Error(`Missing ${key} for ${row.path}`);
           return encodeURIComponent(value);
@@ -70,7 +71,7 @@ export function runRoleMatrix<Records>(
       if (before !== undefined && row.tables) {
         expect(await snapshot(fixture, row.tables, row.denialAuditAction), `${actor.label} changed persisted rows`).toEqual(before);
       }
-      expect(response.status, `${row.method} ${row.path}, ${actor.label}: ${content}`).toBe(actor.cookie ? allowed ? row.status ?? 200 : denied ?? row.denied : 401);
+      expect(response.status, `${row.method} ${row.path}, ${actor.label}: ${content}`).toBe(actor.cookie ? allowed ? row.status ?? 200 : denied ?? row.denied : row.signedOut ?? 401);
       const excluded = [...(operation?.excluded ?? [])];
       if (row.path.startsWith("/api/workspaces/[tenantId]")) excluded.push(fixture.people.other);
       for (const value of excluded) {

@@ -16,6 +16,8 @@ type Access = {
   deniedFor?: (actor: Actor) => 403 | 404 | undefined;
   allMembers?: boolean;
   allSignedIn?: boolean;
+  /** A route that is switched off before it reads the session answers signed-out callers with this status too. */
+  signedOut?: 404;
 };
 
 type Operation = {
