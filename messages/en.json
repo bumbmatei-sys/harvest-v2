@@ -475,6 +475,16 @@
     "progressStatus": "{phase} {progress}"
   },
   "FilesScreen": {
+    "detail": {
+      "title": "File",
+      "type": "Type",
+      "access": "Ministry access",
+      "public": "Public link",
+      "private": "Private to ministry",
+      "view": "View",
+      "list": "List view",
+      "grid": "Grid view"
+    },
     "title": "Storage",
     "pageTitle": "Storage",
     "folders": "Folders",
@@ -1810,6 +1820,11 @@
     "loadingTasks": "Loading tasks"
   },
   "CrmReports": {
+    "phone": {
+      "periodButton": "Reporting period: {period}",
+      "more": "More actions",
+      "exports": "Download as CSV"
+    },
     "pageTitle": "Reports · Harvest",
     "title": "Reports",
     "crm": "CRM",
@@ -2015,6 +2030,11 @@
     "none": "Not finished"
   },
   "Imports": {
+    "phone": {
+      "more": "More actions",
+      "count": "{count, plural, one {# import} other {# imports}}",
+      "chooseCsv": "Choose a CSV file"
+    },
     "report": {
       "row": "Row",
       "problem": "Problem"
@@ -6425,6 +6445,17 @@
     }
   },
   "CrmForms": {
+    "phone": {
+      "more": "More actions",
+      "show": "Show",
+      "chips": {
+        "all": "All",
+        "published": "Published",
+        "draft": "Draft"
+      },
+      "count": "{count, plural, one {# form} other {# forms}}",
+      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}"
+    },
     "pageTitle": "Forms",
     "newPageTitle": "New form",
     "forms": "Forms",
@@ -6624,6 +6655,9 @@
       "lists": "Choose lists that exist in this ministry."
     },
     "bar": {
+      "kind": "Form",
+      "signupKind": "Sign-up form",
+      "more": "More actions",
       "saving": "Saving",
       "saved": "Saved",
       "conflictShort": "Out of date",

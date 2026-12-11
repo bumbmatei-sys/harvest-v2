@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, CircleCheck, ExternalLink, Loader2, Play, Redo2, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleCheck, Copy, Ellipsis, ExternalLink, Loader2, Play, Redo2, Undo2, Upload } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,8 @@ import { notify } from "@/lib/toast";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useCrmRequest } from "@/components/crm/request";
 import { PublicForm } from "@/components/forms/public-form";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
 import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
@@ -136,8 +138,10 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const status = shown === "saving" ? tb("saving") : shown === "saved" ? tb("saved") : shown === "conflict" ? tb("conflictShort") : tb("saveFailed");
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
+    {/* The page's name for screen readers; on a phone the top bar's pill names the kind ("Form", prototype). */}
+    <h1 className="sr-only" data-phone-heading={signup ? tb("signupKind") : tb("kind")}>{form.title}</h1>
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+      <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
         <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`} className="inline-flex min-h-11 items-center hover:underline">{signup ? t("newsletter.breadcrumb") : t("forms")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{form.title}</span></nav>
       <div className="flex items-center gap-1">
         <span role="status" className={cn("me-2 inline-flex items-center gap-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-save-status={shown}>
@@ -146,6 +150,18 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={tb("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
       </div>
     </header>
+    {/* Phones (founder's prototype, Form builder): the shell's top bar holds More (open, copy link, unpublish) and the Publish pill; the desktop row above is hidden there. */}
+    <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center gap-1 lg:hidden" data-form-phone-bar="">
+      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
+            : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
+          <DropdownMenuItem className="min-h-11" disabled={!published || !available} onSelect={() => void copyLink()}><Copy aria-hidden="true" />{tb("copyLink")}</DropdownMenuItem>
+          {published && <DropdownMenuItem className="min-h-11" disabled={acting} onSelect={() => openDialog("unpublish")}><Upload aria-hidden="true" className="rotate-180" />{tb("unpublish")}</DropdownMenuItem>}
+        </DropdownMenuContent></DropdownMenu>
+      {!available ? <Button type="button" variant="outline" className="min-h-11 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
+        : (!published || pending) && <Button type="button" className="min-h-11 rounded-full px-4" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>}
+    </div></ShellHeaderPortal>
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
     {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}
@@ -155,7 +171,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
       <Badge variant="outline" className="h-8 rounded-md px-3 text-sm font-normal" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</Badge>
       <Badge variant={published ? "default" : "secondary"} className="h-8 rounded-md px-3 text-sm font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
       <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{(signup ? ["build", "settings", "preview", "share", "signups"] as const : ["build", "settings", "preview"] as const).map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 phone-page:hidden">
         {published && available
           ? <Button asChild variant="ghost" size="icon" className="size-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer" aria-label={tb("open")} data-open-form><ExternalLink aria-hidden="true" /></a></Button>
           : <Button type="button" variant="ghost" size="icon" className="size-11" aria-disabled="true" aria-label={tb("open")} onClick={unavailable}><ExternalLink aria-hidden="true" /></Button>}

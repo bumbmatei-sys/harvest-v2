@@ -116,10 +116,15 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
+  // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
+  const periodButton = page.locator("[data-report-period-button]");
+  expect((await periodButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await periodButton.click();
   for (const period of ["last7", "last30", "last90", "thisMonth", "lastMonth"]) {
-    const box = await page.getByTestId(`period-${period}`).boundingBox();
+    const box = await page.getByTestId(`phone-period-${period}`).boundingBox();
     expect(box!.height, period).toBeGreaterThanOrEqual(43.5);
   }
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Member: own work only, no contact sections, and three of six deals read "Fewer than 5".

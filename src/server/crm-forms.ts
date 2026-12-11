@@ -34,7 +34,8 @@ export async function checkNewsletterDefinition(tx: Parameters<Parameters<typeof
   return stampNewsletterForm(definition, ministry?.name ?? "");
 }
 
-export type FormSummary = { id: string; title: string; destination: FormDestination | null; blocks: number; createdAt: string; updatedAt: string; createdBy: string };
+/** `state`: published (a live version), retired (unpublished, its address kept) or draft (never published); `responses` counts the unexpired responses. */
+export type FormSummary = { id: string; title: string; destination: FormDestination | null; blocks: number; createdAt: string; updatedAt: string; createdBy: string; state: "published" | "retired" | "draft"; responses: number };
 
 const createInput = z.object({ template: z.string().nullable().default(null), destination: z.object({ type: z.enum(["people", "organizations", "pipeline"]), pipelineId: z.uuid().optional() }).strict().nullable().default(null) }).strict();
 const saveInput = z.object({ definition: formDefinitionSchema, revision: z.number().int().min(1) }).strict();
@@ -56,13 +57,17 @@ export async function checkDestination(tx: Parameters<Parameters<typeof withTena
 export function listCrmForms(db: Database, userId: string, workspace: string): Promise<FormSummary[]> {
   return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
     const rows = (await tx.execute(sql`select f.id::text as id, f.name, f.created_at as "createdAt", coalesce(nullif(u.name, ''), u.email) as "createdBy",
-        v.definition->>'title' as title, v.definition->'destination' as destination, jsonb_array_length(coalesce(v.definition->'blocks', '[]'::jsonb)) as blocks, v.definition->>'updatedAt' as "updatedAt"
+        v.definition->>'title' as title, v.definition->'destination' as destination, jsonb_array_length(coalesce(v.definition->'blocks', '[]'::jsonb)) as blocks, v.definition->>'updatedAt' as "updatedAt",
+        a.slug, a.version_id as "publishedId",
+        (select count(*)::int from crm_form_responses r where r.tenant_id = f.tenant_id and r.form_id = f.id and r.expires_at > now()) as responses
       from forms f join lateral (select definition from form_versions where tenant_id = f.tenant_id and form_id = f.id
         and status = 'draft' and definition->>'kind' = ${FORM_KIND} order by version desc limit 1) v on true
       left join users u on u.id = f.created_by
+      left join crm_form_addresses a on a.tenant_id = f.tenant_id and a.form_id = f.id
       where f.tenant_id = ${tenantId} and f.archived_at is null and v.definition->>'kind' = ${FORM_KIND} and v.definition->'newsletter' is null and v.definition->'ads' is null
-      order by f.created_at desc, f.id limit ${LIMIT}`)).rows as { id: string; name: string; createdAt: Date | string; createdBy: string; title: string | null; destination: FormDestination | null; blocks: number; updatedAt: string | null }[];
-    return rows.map((row) => ({ id: row.id, title: row.title || row.name, destination: row.destination, blocks: Number(row.blocks), createdAt: new Date(row.createdAt).toISOString(), updatedAt: row.updatedAt ?? new Date(row.createdAt).toISOString(), createdBy: row.createdBy }));
+      order by f.created_at desc, f.id limit ${LIMIT}`)).rows as { id: string; name: string; createdAt: Date | string; createdBy: string; title: string | null; destination: FormDestination | null; blocks: number; updatedAt: string | null; slug: string | null; publishedId: string | null; responses: number }[];
+    return rows.map((row) => ({ id: row.id, title: row.title || row.name, destination: row.destination, blocks: Number(row.blocks), createdAt: new Date(row.createdAt).toISOString(), updatedAt: row.updatedAt ?? new Date(row.createdAt).toISOString(), createdBy: row.createdBy,
+      state: row.publishedId ? "published" as const : row.slug ? "retired" as const : "draft" as const, responses: Number(row.responses) }));
   });
 }
 
