@@ -103,7 +103,13 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
-  expect((await page.getByTestId("report-export-stages").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  // Phones (phone batch 2, 10 Dec 2026): the card exports move into the top row's round More menu, a 44px target; the stage export is one of its items.
+  await expect(page.getByTestId("report-export-stages")).toBeHidden();
+  const more = page.locator("[data-report-more]");
+  expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await more.click();
+  expect((await page.getByTestId("phone-report-export-stages").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Settings: the zone is a field of Ministry settings for owners and admins.
