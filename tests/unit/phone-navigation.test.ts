@@ -36,14 +36,22 @@ describe("phone menu (Harvest Mobile M1)", () => {
     // A record page is no section home page.
     expect(phone("owner", `${root}/crm/people/00000000-0000-4000-8000-000000000009`).landing).toBe(false);
   });
-  it("orders the Social pills like the prototype: Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover, Dashboard", () => {
+  it("orders the Social pills: Dashboard first (founder, 11 Dec 2026), then Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
     const social = phone("owner", `${root}/social/publish`);
-    expect(social.section?.items.map((item) => item.id)).toEqual(["socialPublish", "planner", "socialAnalytics", "inbox", "autoDm", "ads", "discover", "socialDashboard"]);
-    expect(social.section?.items.map((item) => shellLabels[item.label])).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover", "Dashboard"]);
+    expect(social.section?.items.map((item) => item.id)).toEqual(["socialDashboard", "socialPublish", "planner", "socialAnalytics", "inbox", "autoDm", "ads", "discover"]);
+    expect(social.section?.items.map((item) => shellLabels[item.label])).toEqual(["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
     expect(social.section?.items.find((item) => item.active)?.id).toBe("socialPublish");
     expect(social.dock).toBe(true);
     expect(phone("owner", `${root}/social/planner`).section?.items.find((item) => item.active)?.id).toBe("planner");
+  });
+  it("puts every section's Dashboard pill first (founder, 11 Dec 2026)", () => {
+    for (const tab of phone("owner").tabs) for (const section of tab.sections) {
+      const at = section.items.findIndex((item) => item.label === "phoneDashboard");
+      if (at >= 0) expect(at, `${tab.id}/${section.id}`).toBe(0);
+    }
+    // The open section's landing page is then its Dashboard.
+    expect(phone("owner", `${root}/social/publish`).section?.href).toBe(`${root}/social/dashboard`);
   });
   it("hides entries whose feature is off", () => {
     expect(ids("owner", [])).not.toContain("planner");
@@ -55,8 +63,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
     const social = phone("owner", `${root}/discover/manage`);
     expect([social.tab?.id, social.section?.id]).toEqual(["publish", "social"]);
-    expect(social.section?.items.map((item) => item.id).at(-2)).toBe("discover");
-    expect(social.section?.items.map((item) => item.id).at(-1)).toBe("socialDashboard");
+    expect(social.section?.items.map((item) => item.id).at(-1)).toBe("discover");
     expect(phone("owner", `${root}/communities`).section?.id).toBe("selling");
   });
   it("marks the tab, section and page of the current route", () => {

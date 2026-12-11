@@ -97,7 +97,7 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/social/publish`);
   const pills = page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
-  await expect(pills.getByRole("link").last()).toHaveText("Dashboard");
+  await expect(pills.getByRole("link").first()).toHaveText("Dashboard");
   await expect(pills.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", `${root}/social/dashboard`);
   await page.goto(`${root}/social/dashboard`);
   const dashboard = page.getByTestId("phone-social-dashboard");

@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Area, AreaChart, YAxis } from "recharts";
+import { Area, ComposedChart as AreaChart, Line, YAxis } from "recharts";
 import { useFormatter, useTranslations } from "next-intl";
 
 import {
@@ -21,7 +21,13 @@ const chartConfig = { value: { label: "", color: "var(--chart-1)" } } satisfies 
 export function PhoneViewsChart({ title, points, timezone }: { title: string; points: readonly SeriesPoint[]; timezone: string }) {
   const t = useTranslations("SocialAnalytics.series"), format = useFormatter();
   const day = (value: string, style: "short" | "long") => format.dateTime(new Date(`${value}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", ...(style === "long" ? { year: "numeric" } : {}) });
-  const data = React.useMemo(() => points.map((point) => ({ day: point.day, value: point.value })), [points]);
+  // The axis always spans the whole range from its first day (founder, 11 Dec 2026). Days between two readings are bridged by the line; days before the
+  // first reading or after the last are unknown, drawn as a dashed "No data" line on the baseline (never as a zero reading).
+  const data = React.useMemo(() => {
+    const known = points.flatMap((point, index) => point.value === null ? [] : [index]), first = known[0] ?? -1, last = known.at(-1) ?? -1;
+    return points.map((point, index) => ({ day: point.day, value: point.value, gap: index < first || index > last ? 0 : index === first && first > 0 || index === last && last < points.length - 1 ? 0 : null }));
+  }, [points]);
+  const gaps = data.some((point) => point.value === null && point.gap === 0);
   const first = points[0]?.day, last = points.at(-1)?.day;
   return (
     <Card className="w-full gap-3 rounded-2xl py-4" data-testid="phone-views-chart">
@@ -42,12 +48,14 @@ export function PhoneViewsChart({ title, points, timezone }: { title: string; po
               <YAxis hide domain={[0, "auto"]} />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" labelFormatter={(_, payload) => day(String(payload?.[0]?.payload?.day ?? ""), "long")} />} />
               <Area dataKey="value" type="linear" stroke="var(--color-value)" strokeWidth={2} fill="url(#phone-views-fill)" connectNulls dot={data.filter((point) => point.value !== null).length <= 3} isAnimationActive={false} />
+              {gaps && <Line dataKey="gap" type="linear" stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} tooltipType="none" />}
             </AreaChart>
           </ChartContainer>
         ) : (
           <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{t("unavailable")}</div>
         )}
         {first && last && <div className="text-muted-foreground mt-3 flex items-center justify-between text-xs" aria-hidden="true"><span>{day(first, "short")}</span><span>{day(last, "short")}</span></div>}
+        {gaps && hasAnyValue(points) && <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs" data-testid="series-no-data"><span aria-hidden="true" className="inline-block w-5 border-t-[1.5px] border-dashed border-muted-foreground" />{t("noData")}</p>}
         <table className="sr-only">
           <caption>{t("tableCaption", { metric: title })}</caption>
           <thead><tr><th scope="col">{t("day")}</th><th scope="col">{title}</th></tr></thead>

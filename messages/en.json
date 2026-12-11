@@ -6361,7 +6361,8 @@
       "day": "Day",
       "unavailable": "Unavailable for these accounts in this range.",
       "unavailableValue": "Unavailable",
-      "subtitle": "{metric} · {zone}"
+      "subtitle": "{metric} · {zone}",
+      "noData": "No data"
     },
     "platforms": {
       "title": "By platform",
