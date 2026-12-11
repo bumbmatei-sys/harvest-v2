@@ -20,6 +20,10 @@ beforeAll(async () => {
   seed = await seedYourData(f.db, f.admin);
   await f.admin.query("insert into sessions(id, token, expires_at, ip_address, user_agent, user_id) values ('yd-s', 'yd-secret-token', now() + interval '1 day', '203.0.113.7', 'Synthetic browser', $1)", [me]);
   const { tenant, community, event, myPost, peerPost, file } = seed;
+  await f.admin.query(`insert into crm_notification_preferences (tenant_id, user_id, due, overdue)
+    values ($1,$2,false,true), ($1,$3,true,false)`, [tenant, me, peer]);
+  await f.admin.query(`insert into notification_area_preferences (tenant_id, user_id, area, enabled)
+    values ($1,$2,'social',false), ($1,$3,'communities',true)`, [tenant, me, peer]);
   await f.admin.query(`update event_rsvps set checked_in_at = '2026-11-27T09:00:00Z', checkin_method = 'qr', checked_in_by = $1
     where event_id = $2 and user_id = $3`, [peer, event, me]);
   await f.admin.query(`update event_rsvps set checked_in_at = '2026-11-27T09:15:00Z', checkin_method = 'tap', checked_in_by = $1
@@ -110,6 +114,13 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "donationReceipts")).toEqual([expect.objectContaining({ amountMinor: 1234, currency: "EUR" })]);
   expect(rows(data, "paymentIntents")).toEqual([expect.objectContaining({ amountMinor: 1234, currency: "EUR" })]);
   expect(rows(data, "catalogReviews")).toEqual([expect.objectContaining({ rating: 5, text: "My synthetic course review", hidden: true })]);
+  // The download includes the caller's own notification preferences, even in a shared ministry.
+  expect(rows(data, "taskNotificationPreferences")).toEqual([
+    { ministryId: seed.tenant, due: false, overdue: true, updatedAt: expect.any(String) },
+  ]);
+  expect(rows(data, "notificationAreaPreferences")).toEqual([
+    { ministryId: seed.tenant, area: "social", enabled: false, updatedAt: expect.any(String) },
+  ]);
   const encoded = JSON.stringify(data);
   for (const detail of ["Peer private location", "Private staff note", "private-request-key", "fake-your-data", "Peer private review"]) {
     expect(encoded).not.toContain(detail);
