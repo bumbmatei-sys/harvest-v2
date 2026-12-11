@@ -48,7 +48,7 @@ export function CatalogDetailsStep({ kind, title, slug, summary, editable, addre
                   <Field>
                     <FieldLabel htmlFor="catalog-address">{t("fields.address")}</FieldLabel>
                     <InputGroup className="min-h-11"><InputGroupAddon><InputGroupText>{publicPath(kind, "")}</InputGroupText></InputGroupAddon>
-                      <InputGroupInput id="catalog-address" dir="ltr" value={slug} maxLength={60} required readOnly={!editable || addressLocked} aria-invalid={invalid.address || undefined}
+                      <InputGroupInput id="catalog-address" className="min-h-11" dir="ltr" value={slug} maxLength={60} required readOnly={!editable || addressLocked} aria-invalid={invalid.address || undefined}
                         onChange={(event) => onAddress(event.target.value.toLowerCase())} /></InputGroup>
                   </Field>
                   <Field>
