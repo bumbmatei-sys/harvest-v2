@@ -5,13 +5,11 @@ import { eventCalendarFile, type CalendarEvent } from "../lib/event-calendar";
 import { message } from "../i18n/messages";
 import { withUser } from "./tenancy";
 import { AccessError } from "./permissions";
-import { communitiesEnabled } from "./communities-mode";
+import { eventsEnabled } from "./events-mode";
 import { communityRoute } from "./community-route";
 import { workerSettings } from "./worker-settings";
 
-export function eventsEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && communitiesEnabled(env);
-}
+export { eventsEnabled } from "./events-mode";
 
 const rsvpState = z.enum(["going", "maybe", "not_going", "waitlisted"]);
 type State = z.infer<typeof rsvpState>;
