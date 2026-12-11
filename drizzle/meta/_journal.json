@@ -1597,6 +1597,13 @@
       "when": 1796985177208,
       "tag": "0234_feature_role_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797018685457,
+      "tag": "0235_schedule_natural_times",
+      "breakpoints": true
     }
   ]
 }

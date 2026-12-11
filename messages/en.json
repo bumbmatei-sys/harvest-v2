@@ -5073,6 +5073,7 @@
       "day": "Day",
       "time": "Time",
       "removeSlot": "Remove slot",
+      "natural": "Natural posting times",
       "addSlot": "Add slot",
       "save": "Save",
       "back": "Back",
@@ -13137,7 +13138,8 @@
       "topPosts": "Top posts",
       "bottomPosts": "Bottom posts",
       "likes": "{count, plural, one {# like} other {# likes}}",
-      "age": "{days}d"
+      "age": "{days}d",
+      "usual": "{multiple}× usual"
     },
     "inbox": {
       "title": "Social inbox"
