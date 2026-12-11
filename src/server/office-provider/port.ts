@@ -108,9 +108,13 @@ export interface OfficeProvider {
   thread(credential: Credential, account: OfficeAccount, threadRef: string): Promise<ThreadDetail>;
   event(credential: Credential, account: OfficeAccount, eventRef: string, calendarRef?: string): Promise<EventDetail>;
   file(credential: Credential, account: OfficeAccount, fileRef: string): Promise<FileDetail>;
+  /** A one-time export of a document (HTML) or spreadsheet (CSV) for Docs import. Nothing is kept by Harvest beyond the request (docs/acceptance/docs-drive-import.md). */
+  exportFile(credential: Credential, account: OfficeAccount, fileRef: string): Promise<FileExport>;
   perform(credential: Credential, account: OfficeAccount, request: ProviderRequest): Promise<OfficeResult>;
 }
 
 export type ThreadDetail = { ref: string; subject: string; messages: { ref: string; subject: string; body: string; from: string; to: string[]; date?: string; bodyUnavailable?: boolean }[] };
 export type EventDetail = { ref: string; calendarRef: string; version?: string; timezone?: string; title: string; description?: string; start: string; end: string; allDay?: boolean; attendees: string[]; meetingLink: string | null; meetingKind?: "meet" | "teams" };
-export type FileDetail = { ref: string; name: string; kind: "file" | "folder"; parentRef: string | null; mimeType: string | null; size: number | null; webUrl: string | null };
+export type FileDetail = { ref: string; name: string; kind: "file" | "folder"; parentRef: string | null; mimeType: string | null; size: number | null; webUrl: string | null; modifiedAt?: string | null };
+/** A provider export of one file: documents as HTML, spreadsheets as CSV. */
+export type FileExport = { name: string; mimeType: string; format: "html" | "csv"; text: string };

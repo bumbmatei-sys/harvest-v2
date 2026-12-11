@@ -1329,3 +1329,14 @@ Reuse (no new item, no kit code in the file):
 - Campaign page on phones: the in-page back link and the tool cards' helper lines are desktop only (the top bar has the back button).
 
 Not built in area 1, with the reason: Share on the event detail (an event has no single address; it is shown per community), "Led by" on teams (the roster has no team lead), the campaign card's bar until the list sends progress, and the Ministry dashboard aggregate (out of scope for this batch).
+
+### Docs import from a drive (founder approval, 11 Dec 2026)
+
+Founder approval of 11 Dec 2026 ("approve all"): `dashboard-modal3` reused for the picker and `empty-state15` taken as kit code for the empty Docs list. Registry JSON (`files[].content`) read with the shadcn CLI (`npx shadcn@latest view @shadcnuikit/<item>`) on 11 Dec 2026; identical lines by `scripts/ui-identical.sh` against each item's `index.tsx`, kept outside the repository. Record: `kitProvenance` (both items gain a file) and `kitApprovals` "Docs import from a drive" in `src/lib/ui-provenance.ts`. Server and switch: `docs/acceptance/docs-drive-import.md`.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `empty-state15` | premium (second file, first kit code) | `src/components/docs/docs-empty.tsx` | 24 of 39 (61%) | The Empty with icon media, title, description and Create and Import side by side. Changed: full width (no `mx-auto max-w-3xl`), dashed border and the shared EmptyState height, a doc icon, catalogue copy, icons in the buttons, 44px buttons below 1024px; Import opens the drive picker when the person has a drive, otherwise the file chooser. The shared `EmptyState` is not changed. |
+| `dashboard-modal3` | premium (sixth file) | `src/components/docs/drive-import-dialog.tsx` | 19 of 113 (16%) | Same pattern as `live-notes-picker.tsx`: header and description, command search over avatar rows with a two-line row and a check mark, footer with the choice and Import. Rows are the person's own drive documents and spreadsheets (server-side search), each with its type icon, the small source mark (`SourceLogo`) and the modified date; one file; spinner while importing, failure in the dialog, success toast with Open; full screen on a phone. |
+
+Reuse (no new item, no kit code in the file): `docs-screen.tsx` adds Import from drive beside New folder and New on desktop, in the phone More menu and in the phone + menu, only for a person whose own drive is connected; `toast1` (`notify`) for the Open toast; `SourceLogo` (Files screen source marks).
