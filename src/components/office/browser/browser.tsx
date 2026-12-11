@@ -138,20 +138,21 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="office-browser">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-      {notice && (
-        <Alert className="shadow-soft items-center has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]" data-testid="browser-notice" role="status">
-          <InfoIcon aria-hidden="true" />
-          <AlertDescription>{t("notice")}</AlertDescription>
-          <Button type="button" variant="ghost" size="icon" className="-my-1.5 size-8 max-lg:size-11" aria-label={t("dismissNotice")} onClick={dismissNotice} data-testid="browser-notice-dismiss">
-            <XIcon aria-hidden="true" />
-          </Button>
-        </Alert>
-      )}
+      <h1 className="sr-only">{t("title")}</h1>
       <Tabs value={current.id} onValueChange={setActive} className="min-w-0 gap-3">
         <div className="max-lg:hidden">
           <BrowserTabStrip tabs={views} max={browserTabsMax} onClose={closeTab} onNew={openTab} />
         </div>
+        {/* The tabs sit at the top of the page (founder, 11 Dec 2026: no visible title); the notice follows them until dismissed. */}
+        {notice && (
+          <Alert className="shadow-soft items-center has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]" data-testid="browser-notice" role="status">
+            <InfoIcon aria-hidden="true" />
+            <AlertDescription>{t("notice")}</AlertDescription>
+            <Button type="button" variant="ghost" size="icon" className="-my-1.5 size-8 max-lg:size-11" aria-label={t("dismissNotice")} onClick={dismissNotice} data-testid="browser-notice-dismiss">
+              <XIcon aria-hidden="true" />
+            </Button>
+          </Alert>
+        )}
         <div className="flex min-w-0 flex-wrap items-start gap-2" data-testid="browser-toolbar">
           <AddressBar address={address} bookmarked={Boolean(bookmark)} busy={busy} onLoad={load} onToggleBookmark={() => void toggleBookmark()} className="basis-0" />
           <Button type="button" variant="outline" className="size-11 shrink-0 rounded-full px-0 tabular-nums lg:hidden" onClick={() => setSwitcher(true)}

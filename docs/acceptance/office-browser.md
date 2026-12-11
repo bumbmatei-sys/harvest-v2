@@ -29,9 +29,10 @@ Writes need the same-origin check; bodies over 8 KB are refused; responses are `
 
 ## Screen
 
+- No visible page title (founder, 11 Dec 2026): the h1 "Browser" is for screen readers only, the tab strip sits at the top under the app header and the notice follows it until dismissed.
 - Tabs live only in page state (never stored), up to 10, at least one always open (closing the last leaves a new empty tab). Ctrl/Cmd+T opens and Ctrl/Cmd+W closes a tab while focus is on the page; Delete closes the focused tab; the More menu has New tab and Close tab.
 - The tab icon is an `<img>` of the site's own `/favicon.ico`, loaded by the browser with no referrer, with a globe fallback. Harvest never fetches, proxies or stores a site.
-- Address bar: `https://` prefix, Enter loads, invalid input shows "Enter a web address". No search engine. The star adds or removes a bookmark for the loaded address.
+- Address bar: `https://` prefix (hidden while the text carries its own scheme, so an http address shows whole and no scheme shows twice), Enter loads, invalid input shows "Enter a web address". No search engine. The star adds or removes a bookmark for the loaded address.
 - Back and forward walk the tab's own history of addresses entered in Harvest; reload re-mounts the frame.
 - Harvest's own origin (the configured app origin, passed from the server) is never framed: with scripts and same-origin allowed, a page of that origin could lift its sandbox and script the page around it. Such an address shows the card with Open in a new tab at once (`framable` in `src/lib/office/browser.ts`).
 - The frame: `sandbox="allow-scripts allow-forms allow-popups allow-same-origin"`, `referrerpolicy="no-referrer"`, only for the address the person entered. A browser cannot tell reliably whether a site refuses framing, so when the frame errors or no load event arrives within 8 seconds the empty-state17 card "This site can't be shown here" offers Open in a new tab (`noopener noreferrer`). The More menu always offers it.

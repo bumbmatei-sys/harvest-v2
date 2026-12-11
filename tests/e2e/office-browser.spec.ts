@@ -62,7 +62,10 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   const screen = `/workspaces/${tenant}/browser`, api = `/api/workspaces/${tenant}/office`;
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(screen);
-  await expect(page.getByRole("heading", { level: 1, name: "Browser" })).toBeVisible();
+  // No visible title: the h1 is for screen readers only, and the tabs sit at the top with the notice under them.
+  await expect(page.getByRole("heading", { level: 1, name: "Browser" })).toHaveClass(/\bsr-only\b/);
+  const stripBox = await page.getByTestId("browser-tab-strip").boundingBox(), noticeBox = await page.getByTestId("browser-notice").boundingBox();
+  expect(stripBox && noticeBox && stripBox.y < noticeBox.y).toBe(true);
   await expect(page.getByTestId("browser-notice")).toContainText("Some sites refuse to open inside Harvest and open in a new tab instead.");
   const tabs = page.getByTestId("browser-tab");
   await expect(tabs).toHaveCount(1);
@@ -85,6 +88,9 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await expect(frame).toHaveAttribute("src", local);
   await expect(page.frameLocator("[data-testid=browser-frame]").locator("body")).not.toBeEmpty();
   await expect(tabs.first()).toContainText(new URL(localOrigin).host);
+  // The field never repeats the scheme: an http address is shown whole, without the https:// prefix.
+  await expect(page.getByTestId("browser-address-scheme")).toHaveCount(0);
+  await expect(page.getByTestId("browser-address-input")).toHaveValue(local);
   await expect(page.getByTestId("browser-back")).toBeDisabled();
 
   // ---- Harvest's own origin is never framed: the card offers it in a new tab at once ----------------------------------------------------------------
@@ -100,6 +106,7 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   // ---- A site that never loads shows the blocked card; back and forward walk this tab's own history ---------------------------------------------
   await enter(page, blockedHost);
   await expect(page.getByTestId("browser-address-input")).toHaveValue(`${blockedHost}/`);
+  await expect(page.getByTestId("browser-address-scheme")).toHaveText("https://");
   const blocked = page.getByTestId("browser-blocked");
   await expect(blocked).toBeVisible({ timeout: 20_000 });
   await expect(blocked.getByRole("heading", { name: "This site can't be shown here" })).toBeVisible();
@@ -204,7 +211,7 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await expect(page.getByTestId("browser-notice")).toHaveCount(0);
   await expect.poll(async () => (await (await page.request.get(`${api}/bookmarks`)).json()).noticeDismissed).toBe(true);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Browser" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Browser" })).toBeAttached();
   await expect(page.getByTestId("browser-notice")).toHaveCount(0);
 
   // ---- Another person, not a member of this ministry: the neutral 404 -------------------------------------------------------------------------

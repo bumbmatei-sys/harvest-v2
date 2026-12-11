@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressFieldText, browserAddress, browserFavicon, browserHost, createBookmarkInput, framable } from "../../src/lib/office/browser";
+import { addressFieldText, browserAddress, typedScheme, browserFavicon, browserHost, createBookmarkInput, framable } from "../../src/lib/office/browser";
 import { can } from "../../src/lib/permissions";
 import { roleToken } from "../../src/lib/access-areas";
 
@@ -33,7 +33,21 @@ describe("office browser addresses", () => {
     expect(browserHost("https://example.org:8443/a")).toBe("example.org:8443");
     expect(browserFavicon("https://example.org/a/b")).toBe("https://example.org/favicon.ico");
     expect(addressFieldText("https://example.org/a")).toBe("example.org/a");
-    expect(addressFieldText("http://example.org/a")).toBe("http://example.org/a");
+    expect(addressFieldText("http://localhost:3221/offline.html")).toBe("http://localhost:3221/offline.html");
+    expect(addressFieldText(null)).toBe("");
+  });
+  it("never shows the scheme twice: the https:// prefix shows only when the field text has no scheme of its own", () => {
+    for (const address of ["https://example.org/a", "http://localhost:3221/offline.html", "HTTP://Example.org/"].map((a) => browserAddress(a)!)) {
+      const text = addressFieldText(address), prefixShown = !typedScheme(text);
+      // What the person sees is the prefix (when shown) followed by the text: exactly one scheme, and it loads the same address.
+      const seen = (prefixShown ? "https://" : "") + text;
+      expect(seen.match(/https?:\/\//gi), address).toHaveLength(1);
+      expect(browserAddress(text)).toBe(address);
+    }
+    expect(typedScheme("localhost:3221/offline.html")).toBe(false);
+    // Typing or pasting a full address still works; a bare domain gets https://.
+    expect(browserAddress("http://example.org/x")).toBe("http://example.org/x");
+    expect(browserAddress("example.org")).toBe("https://example.org/");
   });
   it("normalizes the bookmark input and rejects unknown keys", () => {
     expect(createBookmarkInput.parse({ url: "example.org" })).toEqual({ url: "https://example.org/" });

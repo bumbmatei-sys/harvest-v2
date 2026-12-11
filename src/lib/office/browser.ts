@@ -40,10 +40,15 @@ export function browserFavicon(address: string): string | null {
   try { const url = new URL(address); return `${url.protocol}//${url.host}/favicon.ico`; } catch { return null; }
 }
 
-/** What the address field shows after https:// (the prefix is drawn by the field). */
-export function addressFieldText(address: string): string {
-  return address.replace(/^https:\/\//i, "");
+/**
+ * What the address field shows. The field's fixed https:// prefix stands for an https address, so the input holds only the rest; an http address
+ * is shown whole, and the prefix hides whenever the text carries its own scheme (`typedScheme`), so a scheme never shows twice.
+ */
+export function addressFieldText(address: string | null): string {
+  return address ? address.replace(/^https:\/\//i, "") : "";
 }
+/** Whether the typed text carries its own scheme (then the field hides its https:// prefix). */
+export const typedScheme = (text: string) => /^[a-z][a-z0-9+.-]*:\/\//i.test(text.trim());
 
 export const bookmarkTitleInput = z.string().trim().min(1).max(bookmarkTitleMax);
 export const bookmarkUrlInput = z.string().max(bookmarkUrlMax).transform((value, context) => {

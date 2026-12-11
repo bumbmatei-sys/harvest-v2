@@ -12,23 +12,25 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
-import { addressFieldText, browserAddress } from "@/lib/office/browser";
+import { addressFieldText, browserAddress, typedScheme } from "@/lib/office/browser";
 import { cn } from "@/lib/utils";
 
 /**
- * The address bar: input-group4's https:// prefix field and its star toggle. Enter loads the address; only http(s) addresses are accepted (a bare
+ * The address bar: input-group4's https:// prefix field (hidden while the text carries its own scheme, such as an http address) and its star toggle. Enter loads the address; only http(s) addresses are accepted (a bare
  * domain gets https:// added), anything else shows "Enter a web address" under the field. The star bookmarks or un-bookmarks the loaded address.
  */
 export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy = false, className }: {
   address: string | null; bookmarked: boolean; onLoad: (address: string) => void; onToggleBookmark: () => void; busy?: boolean; className?: string;
 }) {
   const t = useTranslations("OfficeBrowser");
-  const [query, setQuery] = React.useState(address ? addressFieldText(address) : "");
+  const [query, setQuery] = React.useState(() => addressFieldText(address));
   const [shown, setShown] = React.useState(address);
   const [error, setError] = React.useState(false);
   const errorId = React.useId();
   // A new address (another tab, back, forward, a bookmark) replaces what the field shows.
-  if (shown !== address) { setShown(address); setQuery(address ? addressFieldText(address) : ""); setError(false); }
+  if (shown !== address) { setShown(address); setQuery(addressFieldText(address)); setError(false); }
+  // The https:// prefix hides while the text carries its own scheme (an http address, or a pasted full address), so no scheme shows twice.
+  const prefixed = !typedScheme(query);
 
   return (
     <form
@@ -45,14 +47,16 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
       }}
     >
       <InputGroup className="shadow-soft h-9 rounded-full bg-card max-lg:h-11" data-testid="browser-address">
-        <InputGroupAddon>
-          <InputGroupText>{t("httpsPrefix")}</InputGroupText>
-        </InputGroupAddon>
+        {prefixed && (
+          <InputGroupAddon>
+            <InputGroupText data-testid="browser-address-scheme">{t("httpsPrefix")}</InputGroupText>
+          </InputGroupAddon>
+        )}
         <InputGroupInput
           value={query}
           onChange={(event) => { setQuery(event.target.value); if (error) setError(false); }}
           placeholder={t("addressPlaceholder")}
-          className="pl-0.5! max-lg:h-11"
+          className={cn(prefixed && "pl-0.5!", "max-lg:h-11")}
           aria-label={t("address")}
           aria-invalid={error || undefined}
           aria-describedby={error ? errorId : undefined}
