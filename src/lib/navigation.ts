@@ -414,6 +414,14 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: L
  * section home pages.
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean };
+/**
+ * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
+ * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.
+ */
+export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab">): { pills: PhoneSection | null; create: boolean } {
+  const create = nav.create.length > 0 && nav.landing && nav.tab?.id === "home";
+  return { pills: nav.section && nav.section.items.length > 1 ? nav.section : null, create };
+}
 /** The open section's current page when it is not the section's home page, else null. */
 export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));

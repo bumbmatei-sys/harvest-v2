@@ -195,6 +195,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    only the default short cross-fade. Transform and opacity only. */
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-swipe-surface] { view-transition-name: harvest-section-page; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-phone-dock] { view-transition-name: harvest-phone-dock; view-transition-class: harvest-section; }
+/* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
+:root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-indicator] { view-transition-name: harvest-section-indicator; view-transition-class: harvest-section; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="0"] { view-transition-name: harvest-section-pill-0; view-transition-class: harvest-section; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="1"] { view-transition-name: harvest-section-pill-1; view-transition-class: harvest-section; }

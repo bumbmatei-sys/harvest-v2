@@ -130,6 +130,9 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
   await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveCount(0);
+  // One page in the section: no pill row at all (founder, 11 Dec 2026), and the content keeps only the tab bar's space.
+  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);
