@@ -8,6 +8,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
 import { publishIntakeForm, readIntakeManifest, submitIntake } from "../../src/server/connect-intake";
 import { listPendingResponsePage, listPendingResponseSummaries } from "../../src/server/connect-responses";
+import { listMinistryConnectLinks, listMinistryConnectResponses } from "../../src/server/connect-ministry";
 
 // The audited read when the migration owner is a real non-superuser, non-BYPASSRLS role (FORCE RLS applies to the definer owner),
 // on a response that arrived through the real synthetic intake path.
@@ -41,5 +42,14 @@ it("reads and audits pending metadata as a restricted owner", async () => {
     expect(JSON.stringify(await audit())).not.toContain("guest-dec2@example.test");
     await expect(listPendingResponseSummaries(f.db, "do-member", tenant, campaign)).rejects.toMatchObject({ status: 403 });
     expect(await audit()).toHaveLength(2);
+
+    // 0224: the ministry-wide lists under the same restricted owner. Metadata only, audited with a count.
+    const ministry = await listMinistryConnectResponses(f.db, "do-admin", tenant);
+    expect(ministry).toMatchObject({ items: [{ id: rows[0].id, status: "pending", campaignId: campaign, linkId: link.id, formVersionId: version.id }], nextCursor: null });
+    expect(JSON.stringify(ministry)).not.toContain("guest-dec2@example.test");
+    expect((await f.admin.query("select actor_id, target_id, metadata from audit_logs where tenant_id = $1 and action = 'connect.responses.read'", [tenant])).rows)
+      .toEqual([{ actor_id: "do-admin", target_id: tenant, metadata: { count: "1", status: "all" } }]);
+    await expect(listMinistryConnectResponses(f.db, "do-member", tenant)).rejects.toMatchObject({ status: 403 });
+    expect((await listMinistryConnectLinks(f.db, "do-member", tenant)).items.map((item) => item.id)).toEqual([link.id]);
   } finally { await f.close(); }
 });

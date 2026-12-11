@@ -252,13 +252,13 @@ it("enforces sending roles and current liaison access; inbox and outbox metadata
     await expect(readReferral(f.db, user, tenant, referral.id)).rejects.toMatchObject(inaccessible);
   }
   await expect(readReferral(f.db, liaison, receiving, missingId)).rejects.toMatchObject(inaccessible);
-  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toEqual([referral]);
-  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([referral]);
+  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toEqual([{ ...referral, counterpartName: receivingName }]);
+  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([{ ...referral, counterpartName: sendingName }]);
   const stored = (await f.admin.query("select envelope from church_referral_secrets where referral_id = $1", [referral.id])).rows[0].envelope;
   expect(JSON.stringify(stored)).not.toContain(payload.contact.value);
   expect(() => openReferral(stored, `referral:${other}:${referral.id}`)).toThrow();
   expect(() => openReferral(stored, `referral:${receiving}:${missingId}`)).toThrow();
-  expect(await readReferral(f.db, liaison, receiving, referral.id)).toMatchObject({ sendingName, payload });
+  expect(await readReferral(f.db, liaison, receiving, referral.id)).toMatchObject({ sendingName, counterpartName: sendingName, payload });
   await referralLiaisons(f.db, admin, receiving, { userIds: [colleague] });
   await expect(readReferral(f.db, liaison, receiving, referral.id)).rejects.toMatchObject(inaccessible);
   expect(await referralNotices(f.db, liaison, receiving)).toEqual([]);
@@ -304,7 +304,7 @@ it("reuses a CRM identity, rolls back acceptance if encryption fails, and clears
   try {
     await expect(decideReferral(f.db, liaison, receiving, referral.id, { action: "accept", version: 1, addToCrm: true })).rejects.toThrow();
   } finally { vi.stubEnv("CRM_CONTACT_KEK_V1", "25".repeat(32)); }
-  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([referral]);
+  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([{ ...referral, counterpartName: sendingName }]);
   expect((await f.admin.query("select action from church_referral_audit where referral_id = $1 and action = 'accepted'", [referral.id])).rows).toEqual([]);
   await decideReferral(f.db, liaison, receiving, referral.id, { action: "accept", version: 1, addToCrm: true });
   const copied = (await f.admin.query("select contact_id from contact_consents where tenant_id = $1 and purpose = 'church_referral_follow_up'", [receiving])).rows;
@@ -407,8 +407,8 @@ it("blocks all reads at the deadline and erases each state in bounded restartabl
   for (const id of ids) await expect(readReferral(f.db, liaison, receiving, id)).rejects.toMatchObject(inaccessible);
   await expect(decideReferral(f.db, liaison, receiving, sent.referral.id, { action: "accept", version: 1 })).rejects.toMatchObject(inaccessible);
   await expect(referralSubjectRights(f.db, subject, { id: sent.referral.id }, false)).rejects.toMatchObject(inaccessible);
-  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toEqual([fresh]);
-  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([fresh]);
+  expect((await listReferrals(f.db, sender, sending, "outbox")).items).toEqual([{ ...fresh, counterpartName: receivingName }]);
+  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([{ ...fresh, counterpartName: sendingName }]);
   expect(await referralNotices(f.db, sender, sending)).toEqual([]);
   expect(await churchReferralRetention(f.workerPool, false)).toMatchObject({ deleted: 0, backlog: true, stale: true });
   const sweep = () => f.workerPool.query("select public.church_referral_retention(true, 1) as result");
@@ -477,6 +477,52 @@ it("supports ID-only spam review and pause, and caps sending at 20 in a UTC day"
   await expect(sendReferral(f.db, sender, over)).rejects.toMatchObject({ cause: { code: "P0429" } });
   expect((await f.admin.query("select count(*)::int as n from church_referrals where sending_tenant = $1", [sending])).rows).toEqual([{ n: 20 }]);
   expect(await sendReferral(f.db, sender, input)).toMatchObject({ referral });
+});
+
+it("names the other church in the lists and the detail, shows no name for an unpublished church and keeps the person out of the lists", async () => {
+  const { referral } = await submit();
+  const keys = ["id", "state", "version", "sentAt", "expiresAt", "decidedAt", "acceptedAt", "responsibleTenant", "counterpartName"].sort();
+  const [outbox] = (await listReferrals(f.db, sender, sending, "outbox")).items;
+  const [inbox] = (await listReferrals(f.db, liaison, receiving, "inbox")).items;
+  expect(outbox).toMatchObject({ id: referral.id, counterpartName: receivingName });
+  expect(inbox).toMatchObject({ id: referral.id, counterpartName: sendingName });
+  for (const row of [outbox, inbox]) {
+    expect(Object.keys(row).sort()).toEqual(keys);
+    for (const secret of [payload.firstName, payload.contact.value, payload.note]) expect(JSON.stringify(row)).not.toContain(secret);
+  }
+  // The other ministry, its liaison and a sender who is not a liaison see nothing of this referral.
+  await referralLiaisons(f.db, stranger, other, { userIds: [liaison] });
+  expect((await listReferrals(f.db, liaison, other, "inbox")).items).toEqual([]);
+  expect((await listReferrals(f.db, stranger, other, "outbox")).items).toEqual([]);
+  await expect(listReferrals(f.db, sender, receiving, "outbox")).rejects.toMatchObject(inaccessible);
+  await expect(listReferrals(f.db, sender, sending, "inbox")).rejects.toMatchObject(inaccessible);
+  await expect(listReferrals(f.db, stranger, receiving, "inbox")).rejects.toMatchObject(inaccessible);
+
+  // The sending church withdraws its public name: the inbox and the detail show no name; the consent keeps the shown name.
+  await f.admin.query("update ministry_profile_fields set visibility = 'staff' where tenant_id = $1 and field = 'name'", [sending]);
+  expect((await listReferrals(f.db, liaison, receiving, "inbox")).items).toEqual([expect.objectContaining({ id: referral.id, counterpartName: null })]);
+  expect(await readReferral(f.db, liaison, receiving, referral.id)).toMatchObject({ counterpartName: null, sendingName, payload });
+  await f.admin.query("update ministry_profile_fields set visibility = 'public' where tenant_id = $1 and field = 'name'", [sending]);
+  expect(await readReferral(f.db, liaison, receiving, referral.id)).toMatchObject({ counterpartName: sendingName });
+
+  // The receiving church unpublishes: its pending referral is withdrawn and the sent list keeps the row with no name.
+  await f.admin.query("update ministry_profiles set published = false where tenant_id = $1", [receiving]);
+  expect((await listReferrals(f.db, sender, sending, "outbox")).items)
+    .toEqual([expect.objectContaining({ id: referral.id, state: "withdrawn", counterpartName: null })]);
+
+  // The name helper is private, and the list restores every setting on success and refusal.
+  await expect(f.pool.query("select public.church_referral_counterpart_name($1)", [sending])).rejects.toMatchObject({ code: "42501" });
+  await expect(f.workerPool.query("select public.church_referral_counterpart_name($1)", [sending])).rejects.toMatchObject({ code: "42501" });
+  await withUser(f.db, sender, async tx => {
+    await tx.execute(sql`select set_config('app.church_referral', 'outer', true), set_config('app.church_referral_crm', 'prior', true),
+      set_config('app.tenant_id', ${other}, true)`);
+    for (const [tenant, side] of [[sending, "outbox"], [sending, "inbox"], [receiving, "outbox"]] as const) {
+      await tx.execute(sql`select public.church_referral_list(${tenant}::uuid, ${side}, null, null)`);
+      expect((await tx.execute(sql`select current_setting('app.church_referral') as scope, current_setting('app.church_referral_crm') as crm,
+        current_setting('app.user_id') as actor, current_setting('app.tenant_id') as tenant`)).rows)
+        .toEqual([{ scope: "outer", crm: "prior", actor: sender, tenant: other }]);
+    }
+  });
 });
 
 it("denies base tables and private functions and restores all settings on success and refusal", async () => {
