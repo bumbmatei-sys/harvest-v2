@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { tapArea } from "@/lib/tap-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Field,
@@ -183,6 +184,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
                 </InputGroupAddon>
                 <InputGroupInput
                   id="give-slug"
+                  className="max-lg:min-h-11"
                   dir="ltr"
                   autoComplete="off"
                   spellCheck={false}
@@ -245,6 +247,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
               <Field orientation="horizontal" className="min-h-11">
                 <Checkbox
                   id="give-show-amount"
+                  className={tapArea.box}
                   checked={showAmount}
                   disabled={archived}
                   onCheckedChange={(checked) => setShowAmount(checked === true)}

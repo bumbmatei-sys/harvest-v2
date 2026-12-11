@@ -301,6 +301,13 @@
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
+    "phoneNotificationsBack": "Back",
+    "notificationSettings": "Notification settings",
+    "notificationReminders": "Remind me",
+    "notificationFilter": "Show",
+    "notificationAll": "All",
+    "notificationUnreadCount": "{count, plural, =0 {No unread notifications} one {# unread} other {# unread}}",
+    "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
     "phoneActivity": "Activity",
     "phoneAll": "All",
@@ -556,7 +563,9 @@
       "subtitle": "Files are added to this ministry's Harvest files."
     },
     "noValue": "–",
-    "location": "File location"
+    "location": "File location",
+    "views": "Show",
+    "phoneCount": "{count, plural, one {# file} other {# files}}"
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -3172,7 +3181,11 @@
     },
     "open": "Open",
     "explore": "Explore Discover",
-    "joinedTitle": "Joined communities"
+    "joinedTitle": "Joined communities",
+    "search": "Search communities",
+    "newCommunity": "New community",
+    "phoneCount": "{count, plural, one {# community} other {# communities}}",
+    "noMatches": "No communities match"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -5693,7 +5706,10 @@
       "AUTO_DM_RULE_LIMIT": "The limit of 250 rules is reached.",
       "AUTO_DM_ALREADY_ENABLED": "The rule is already on.",
       "AUTO_DM_REVIEW_REQUIRED": "The review expired. Start it again."
-    }
+    },
+    "searchRules": "Search rules",
+    "phoneCount": "{count, plural, one {# rule} other {# rules}}",
+    "noMatches": "No rules match"
   },
   "SocialInbox": {
     "title": "Inbox",
@@ -6930,7 +6946,9 @@
       "starred": "Starred",
       "linked": "Linked to a person",
       "draftNoRecipient": "(no recipient)",
-      "filters": "Folders"
+      "filters": "Folders",
+      "phoneCount": "· {more, select, more {{count}+ conversations} other {{count, plural, one {# conversation} other {# conversations}}}}",
+      "phoneCountDrafts": "· {more, select, more {{count}+ drafts} other {{count, plural, one {# draft} other {# drafts}}}}"
     },
     "search": {
       "label": "Search email",
@@ -7762,7 +7780,9 @@
         "picture": "Picture",
         "video": "Video"
       }
-    }
+    },
+    "moreActions": "More actions",
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -11582,7 +11602,17 @@
     "moveUpItem": "Move up",
     "moveDownItem": "Move down",
     "removeItem": "Remove",
-    "dialogDescription": "Shown on your public pages."
+    "dialogDescription": "Shown on your public pages.",
+    "search": "Search ways to give",
+    "showFilter": "Show",
+    "chips": {
+      "all": "All",
+      "shown": "Shown",
+      "hidden": "Hidden"
+    },
+    "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
+    "noMatches": "No ways to give match",
+    "resetFilters": "Reset filters"
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -11775,7 +11805,11 @@
     "nextPage": "Next page",
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
-    "characterCount": "{count}/{max}"
+    "characterCount": "{count}/{max}",
+    "phoneKind": "Fundraiser",
+    "moreActions": "More actions",
+    "phoneAll": "All",
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -13293,7 +13327,9 @@
       "filterAll": "All",
       "scheduleLine": "{frequency} · {since}",
       "dueLine": "Due {date} · {amount}",
-      "noNext": "None"
+      "noNext": "None",
+      "all": "All",
+      "phoneCount": "{count, plural, one {# recurring giver} other {# recurring givers}}"
     },
     "import": {
       "title": "Import bank statement",
