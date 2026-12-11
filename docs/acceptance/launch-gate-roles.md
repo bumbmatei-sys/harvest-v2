@@ -5,10 +5,10 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 | Inventory status | Methods |
 | --- | ---: |
 | Explicit API methods | 752 |
-| Role matrix | 484 |
+| Role matrix | 485 |
 | Not covered by ministry roles | 82 |
-| Pending route fixtures and assertions | 186 |
-| Route methods fixed | 19 |
+| Pending route fixtures and assertions | 185 |
+| Route methods fixed | 20 |
 
 The matrix runs owner, admin, member, viewer, collaborators with and without applicable grants, a signed-in non-member, a signed-out caller and an owner of a different ministry. The original cases exercise every feature grant. Area matrices exercise both grant levels for the relevant feature and include an unrelated manage grant. Signed-out requests to these enabled routes receive 401. The route inventory below includes explicit Next handlers. Next's implicit HEAD and OPTIONS follow framework dispatch, and the auth catch-all has its own endpoint allowlist.
 
@@ -32,8 +32,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 - Membership management checks ministry permission before resolving an email address. The regression test compares existing and unknown emails for denied callers.
 - Contact detail returns the same 404 for a contact from another ministry and a missing contact ID when the caller can read the requested ministry. Collection reads check for synthetic data from each ministry.
 - The inventory test fails when a route or explicit method is added or removed without updating this record. The Origin test uses the inventory to check every browser mutation at Next ingress. Auth POSTs validate Origin in the auth route. Signed webhooks, signed-token unsubscribe and the QA shortcut authenticate in their handlers.
-- **Remaining pending methods (186).** 99 are community member routes under `/api/communities/[slug]`, which need a published community and a community membership as well as a ministry role. The other 87 need a module record or body that this matrix does not build yet: uploads and covers (files, link in bio, newsletter and social media, campaign, community and fundraising covers), Connect link actions, exports and assisted responses, docs imports, templates and public links, church directory and network links, community shelves, points and review requests, event check-ins and passes, follow-up case writes, Discover listing changes, saves and reports, volunteers, account community appeals and donation receipts, an approval notice or reply addressed to one person, and a few writes beside routes already proven. Probing found no leak in them, but none is proven yet.
-- **Observation.** `GET /api/workspaces/[tenantId]/files` uses `workspace:read`, so every member and collaborator, including one with no grant, receives the ministry's file metadata list. That matches the route's stated capability and is not changed here; it is listed for a product decision.
+- **Remaining pending methods (185).** 99 are community member routes under `/api/communities/[slug]`, which need a published community and a community membership as well as a ministry role. The other 86 need a module record or body that this matrix does not build yet: uploads and covers (files, link in bio, newsletter and social media, campaign, community and fundraising covers), Connect link actions, exports and assisted responses, docs imports, templates and public links, church directory and network links, community shelves, points and review requests, event check-ins and passes, follow-up case writes, Discover listing changes, saves and reports, volunteers, account community appeals and donation receipts, an approval notice or reply addressed to one person, and a few writes beside routes already proven. Probing found no leak in them, but none is proven yet.
+- **File metadata (founder decision, 11 Dec).** `GET /api/workspaces/[tenantId]/files` needs Files access. Owners, admins, members and viewers keep their access, and so does a collaborator with Office at manage. Any other collaborator or guest receives the neutral 404. The catalog picker list (`?for=catalog`) also serves Catalog managers. Non-members and other ministries keep the 403 every ministry route gives.
 - **Gate evidence is incomplete.** A method with no role evidence or exclusion still needs a route fixture and authorization assertions. Community and account operations can require a second relationship, such as a channel membership or ownership of the target record.
 
 ## Area matrices
@@ -80,6 +80,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | Use the scoped staff permission when creating a cover upload. |
 | `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | Use the scoped staff permission and enforce the existing uploader check. |
 | `DELETE /api/workspaces/[tenantId]/newsletter/audience/lists/[listId]/people` | Answer 404, not 500, when the caller cannot reach the person's CRM contact, matching how adding people treats an unreachable contact. |
+| `GET /api/workspaces/[tenantId]/files` | Refuse file metadata to a collaborator or guest without Files access with the neutral 404 (founder decision, 11 Dec). |
 
 ## Sign-in and request integrity
 
@@ -472,7 +473,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/pass` | GET | Pending |
 | `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | PUT |
-| `/api/workspaces/[tenantId]/files` | GET, POST | Pending |
+| `/api/workspaces/[tenantId]/files` | GET, POST | GET |
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | Pending |
 | `/api/workspaces/[tenantId]/followup-cases` | GET, POST | GET |

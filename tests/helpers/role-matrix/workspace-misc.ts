@@ -5,7 +5,7 @@ import {
   workspaceInvitations,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
-import { areaCases, managers, permit, type MatrixCase, type MatrixFixture } from "./cases";
+import { areaCases, managers, permit, readers, type MatrixCase, type MatrixFixture } from "./cases";
 
 /**
  * Routes whose permitted callers reach a record lookup or input check. The caller-chosen identifiers are fresh, so a permitted caller
@@ -19,7 +19,8 @@ const ids = () => ({
   docId: randomUUID(), pageId: randomUUID(), userId: "matrix-nobody", caseId: randomUUID(), fundraisingId: randomUUID(), invitationId: randomUUID(),
   jobId: randomUUID(), messageId: randomUUID(), requestId: randomUUID(), conversationId: randomUUID(), runId: randomUUID(), referralId: randomUUID(),
 });
-type Access = ReturnType<typeof permit> | { staff: readonly ("owner" | "admin")[]; grants?: readonly ["communities"]; denied: 403 | 404 };
+type Access = ReturnType<typeof permit> | { staff: readonly ("owner" | "admin")[]; grants?: readonly ["communities"]; denied: 403 | 404 }
+  | { staff: typeof readers; grants: readonly ["office" | "catalog", "manage"]; denied: 404 };
 function row(path: string, method: MatrixCase<Records>["method"], access: Access, status: number, body?: unknown, tables: readonly [PgTable, ...PgTable[]] = [auditLogs]): MatrixCase<Records> {
   const prepare = () => ({ params: ids(), body: method === "GET" ? undefined : body ?? {} });
   return { path, method, ...access, status, prepare, tables } as MatrixCase<Records>;
@@ -57,6 +58,13 @@ export const workspaceMiscCases = areaCases<Records>("", [
   row("/docs/[docId]/pages/[pageId]/shares", "GET", p("docs:read", 403), 404),
   row("/docs/[docId]/pages/[pageId]/shares/[userId]", "DELETE", p("docs:read", 403), 404),
   row("/docs/drive-import", "POST", p("docs:manage", 404), 400),
+  // File metadata (founder decision, 11 Dec): staff roles and Files access; other collaborators receive the neutral 404. The catalog picker
+  // list also serves catalog managers.
+  { ...row("/files", "GET", { staff: readers, grants: ["office", "manage"], denied: 404 } as Access, 200),
+    deniedFor: (actor) => actor.label === "non-member" || actor.label === "other ministry" ? 403 : undefined },
+  { ...row("/files", "GET", { staff: readers, grants: ["catalog", "manage"], denied: 404 } as Access, 200),
+    scenario: "the catalog picker list", prepare: () => ({ params: ids(), query: new URLSearchParams({ for: "catalog" }) }),
+    deniedFor: (actor) => actor.label === "non-member" || actor.label === "other ministry" ? 403 : undefined },
   // Follow-up cases.
   row("/followup-cases", "GET", p("followup:work", 403), 200),
   row("/followup-cases/[caseId]", "GET", p("followup:manage", 403), 404),

@@ -6,7 +6,8 @@ import { z } from "zod";
 import type { Database } from "../../db/client";
 import { files } from "../../db/schema";
 import { fileKey, publicFilePath, uploadInput } from "../../lib/files";
-import { AccessError } from "../permissions";
+import { parseRoleToken } from "../../lib/access-areas";
+import { AccessError, can } from "../permissions";
 import { withTenant } from "../tenancy";
 import { InvalidStoredFile, type ImageMime, type StorageAdapter } from "../storage/adapter";
 import { workerSettings } from "../worker-settings";
@@ -27,7 +28,12 @@ function requireWriter(role: string) {
  * read those rows, but the catalogue refuses them).
  */
 export function listFiles(db: Database, userId: string, workspaceHint: string, { catalog = false }: { catalog?: boolean } = {}) {
-  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId) => {
+  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, _role, access) => {
+    // Founder decision (11 Dec): file metadata needs Files access. A collaborator or guest without it receives the neutral 404; owners, admins,
+    // members and viewers keep their original access. The catalog picker list is also open to catalog managers, who attach files to items.
+    const { role } = parseRoleToken(access);
+    if ((role === "collaborator" || role === "guest" || role === "campaign_guest")
+      && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
     const scope = catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
     const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
