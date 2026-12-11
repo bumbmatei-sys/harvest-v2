@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { deploySiteAddressVars } from "../../src/lib/site-address";
+import { parseSender, readEmailProvider } from "../../src/server/email-provider";
 
 // CF-07b: writes cloudflare/wrangler.staging.json (gitignored) for the whole-app staging Worker. It references the
 // disposable staging resources by ID only and holds no secrets; deploy it with Wrangler after the OpenNext build and
@@ -20,6 +21,13 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
   if (origin === production) throw new Error("The staging Worker needs an isolated origin");
   const hyperdrive = setting("CF07_STAGING_HYPERDRIVE_ID", /^[a-f0-9]{32}$/);
   if (hyperdrive === setting("CF07_PRODUCTION_HYPERDRIVE_ID", /^[a-f0-9]{32}$/)) throw new Error("The staging Worker needs an isolated Hyperdrive");
+  // Transactional email (docs/runbooks/email-sending.md). Staging defaults to the Resend path, which the `resend` alias
+  // below hands to the test mailbox. "cloudflare" needs a real sender on the onboarded domain in CF07_STAGING_EMAIL_FROM.
+  const emailFrom = process.env.CF07_STAGING_EMAIL_FROM || "fixture@example.invalid";
+  const emailProvider = readEmailProvider(process.env.CF07_STAGING_EMAIL_PROVIDER);
+  if (emailProvider === "cloudflare" && /\.(?:invalid|test|example)$/.test(parseSender(emailFrom).email)) {
+    throw new Error("Set CF07_STAGING_EMAIL_FROM to a sender on the onboarded domain before switching staging to Cloudflare");
+  }
   const config = {
     name, main: "app-worker.mjs", compatibility_date: "2026-11-19",
     compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
@@ -33,11 +41,13 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
       HARVEST_ENV: "staging", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: production,
       // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional.
       ...deploySiteAddressVars(process.env, "CF07_STAGING", origin),
-      APP_DATABASE_NAME: setting("CF07_STAGING_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: "fixture@example.invalid",
-      NEXT_TELEMETRY_DISABLED: "1",
+      APP_DATABASE_NAME: setting("CF07_STAGING_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: emailFrom,
+      EMAIL_PROVIDER: emailProvider, NEXT_TELEMETRY_DISABLED: "1",
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) }],
+    // Cloudflare Email Service, restricted to the one staging sender address; declared only when switched to it.
+    ...(emailProvider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(emailFrom).email] }] } : {}),
     services: [{ binding: "MAILBOX", service: setting("CF07_STAGING_MAILBOX_SERVICE", /^[a-z0-9][a-z0-9-]+$/), entrypoint: "Mailbox" }],
     observability: { enabled: true },
     // The OpenNext bundle's source maps are about 62 MiB, above the 60 MiB upload limit (error 10021).
