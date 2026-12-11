@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -15,14 +16,14 @@ import { PhoneRoundButton } from "./create-button";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-export function PhoneSearch({ tabs }: { tabs: PhoneTab[] }) {
+export function PhoneSearch({ tabs, className = "ms-auto" }: { tabs: PhoneTab[]; /** `ms-auto` pushes it to the right edge; the shell drops it when the bell sits before it. */ className?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState("");
   const id = useId();
   const shown = useMemo(() => filterPhoneSearch(tabs, query, (key) => t(key)), [tabs, query, t]);
   if (!tabs.length) return null;
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (!value) setQuery(""); }}>
-    <SheetTrigger asChild><PhoneRoundButton label={t("phoneSearch")} data-phone-search className="ms-auto lg:hidden"><Search aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
+    <SheetTrigger asChild><PhoneRoundButton label={t("phoneSearch")} data-phone-search className={cn(className, "lg:hidden")}><Search aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
     <SheetContent side="bottom" aria-describedby={undefined} data-phone-search-menu className="max-h-[85dvh] overflow-y-auto" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       <SheetHeader className="pb-0"><SheetTitle>{t("phoneSearch")}</SheetTitle></SheetHeader>
       <div className="px-4">

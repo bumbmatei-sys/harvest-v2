@@ -327,7 +327,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await page.goto(url);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await expect(rows.first()).toBeVisible();
-    // Prototype layout: no breadcrumbs, no bell, no visible page title or subtitle; the top bar's section pills (Social active) and the page pills
+    // Prototype layout: no breadcrumbs, no visible page title or subtitle; the top bar's section pills (Social active) and the page pills
     // (Inbox active) give the context. Under the top bar: the status chips and the round filter button, then the rows.
     const header = page.locator("[data-shell-header]");
     await expect(header.getByRole("navigation", { name: /breadcrumb/i })).toBeHidden();

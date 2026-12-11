@@ -1,9 +1,9 @@
 /** Derived from Shadcn UI Kit item form-layout8 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { CalendarIcon, UserRound, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -46,7 +46,12 @@ import { useRequest } from "@/hooks/use-request";
 import { RecordPicker } from "@/components/crm/record-picker";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { phoneFormDialog } from "@/lib/phone-form";
-import { recurrenceFrequencies } from "@/lib/manual-giving";
+import { recurrenceActive, recurrenceFrequencies, type RecurrenceList, type RecurrenceSchedule, type StatementChoice } from "@/lib/manual-giving";
+import { formatCents } from "@/lib/fundraising";
+import { dayDate } from "@/lib/ministry-ledger";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { tapArea } from "@/lib/tap-area";
 
 type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -525,13 +530,13 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
 type Person = { id: string; label: string } | null;
 
 /** An optional CRM person (the shared RecordPicker over the people list), submitted as `contactId`; without one, the name field takes a free-text donor. */
-function PersonField({ tenantId, value, onChange }: { tenantId: string; value: Person; onChange: (person: Person) => void }) {
+function PersonField({ tenantId, value, onChange, optional = true }: { tenantId: string; value: Person; onChange: (person: Person) => void; optional?: boolean }) {
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), id = useId();
   return (
     <Field>
       <FieldLabel id={id}>
-        {t("fields.person")}{" "}
-        <span className="text-muted-foreground font-normal">{f("optional")}</span>
+        {t("fields.person")}{optional && <>{" "}
+        <span className="text-muted-foreground font-normal">{f("optional")}</span></>}
       </FieldLabel>
       <input type="hidden" name="contactId" value={value?.id ?? ""} />
       <div role="group" aria-labelledby={id} className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
@@ -691,3 +696,52 @@ export function RecurrenceEndDialog({ endpoint, open, onOpenChange, endsOn, onSa
 
 /** Router refresh helper shared by the dialogs' callers. */
 export function useRefresh() { const router = useRouter(); return () => router.refresh(); }
+
+/**
+ * Statement import: confirm one payment with a person staff choose instead of the suggestion (form-layout8's form in the shared FormDialog, full
+ * screen on a phone). The person field is the gift form's RecordPicker over the ministry's people; once a person is chosen, that person's live
+ * recurring gifts in the payment's currency are offered (ended schedules are left out), or no schedule. The server checks the choice again
+ * (choose_person, choose_recurring) and records the gift idempotently for the row.
+ */
+export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenChange, onConfirm }: {
+  tenantId: string; payment: { label: string; amountCents: string; currency: string; giftDate: string }; initial: Person; open: boolean;
+  onOpenChange: (open: boolean) => void; onConfirm: (choice: StatementChoice) => Promise<string | null>;
+}) {
+  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale(), request = useRequest();
+  const [person, setPerson] = useState<Person>(initial), [schedule, setSchedule] = useState("");
+  const [schedules, setSchedules] = useState<RecurrenceSchedule[] | null>(null), [loadError, setLoadError] = useState("");
+  // The person's live recurring gifts in the payment's currency (Giving > Recurring gifts' own list, read again for each person).
+  useEffect(() => {
+    let live = true;
+    if (!person) return;
+    void request<RecurrenceList>(`/api/workspaces/${tenantId}/giving/recurrences`, { method: "GET" }).then((result) => {
+      if (!live) return;
+      if (!result.ok) { setLoadError(result.error); setSchedules([]); return; }
+      const today = new Date().toISOString().slice(0, 10);
+      setLoadError("");
+      setSchedules(result.data.schedules.filter((item) => item.contactId === person.id && item.currency === payment.currency && recurrenceActive(item, today)));
+    });
+    return () => { live = false; };
+  }, [person, payment.currency, request, tenantId]);
+  const choose = (next: Person) => { setPerson(next); setSchedule(""); setSchedules(null); };
+  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+
+  return <FormDialog open={open} onOpenChange={onOpenChange} title={t("import.changeTitle")} submitLabel={t("import.confirm")} busyLabel={t("import.confirming")}
+    description={t("import.changePayment", { payer: payment.label, amount: formatCents(payment.amountCents, payment.currency, locale), date: day(payment.giftDate) })}
+    onSubmit={async () => {
+      if (!person) return t("import.choosePersonFirst");
+      return onConfirm(schedule ? { kind: "choose_recurring", recurrenceId: schedule } : { kind: "choose_person", contactId: person.id });
+    }}>
+    <PersonField tenantId={tenantId} value={person} onChange={choose} optional={false} />
+    {person && <Field data-statement-schedules="">
+      <FieldLabel id="statement-schedule-label">{t("import.schedule")}</FieldLabel>
+      {loadError && <p role="alert" className="text-destructive text-sm">{loadError}</p>}
+      {schedules === null ? <Spinner label={t("loading")} /> : <RadioGroup value={schedule} onValueChange={setSchedule} aria-labelledby="statement-schedule-label" className="gap-2">
+        {[{ id: "", text: t("import.noSchedule") }, ...schedules.map((item) => ({ id: item.id,
+          text: t("import.scheduleLine", { amount: formatCents(item.amountCents, item.currency, locale), frequency: t(`recurring.frequencies.${item.frequency}`), since: day(item.startsOn) }) }))]
+          .map((option) => <Label key={option.id || "none"} htmlFor={`statement-schedule-${option.id || "none"}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal" data-schedule-option={option.id || "none"}>
+            <RadioGroupItem id={`statement-schedule-${option.id || "none"}`} value={option.id} className={tapArea.box} />{option.text}</Label>)}
+      </RadioGroup>}
+    </Field>}
+  </FormDialog>;
+}
