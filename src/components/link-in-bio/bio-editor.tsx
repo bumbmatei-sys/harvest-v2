@@ -11,6 +11,7 @@ import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
+import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -244,6 +245,12 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   // (the page preview in the phone drawer, drawer1 with dashboard-modal2's frame), then the content and messages rows (list-block13).
   if (phone && !editing) {
     const shown = definition.blocks.filter((block) => !block.hidden).length;
+    // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
+    const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
+    const days = Array.from({ length: 30 }, (_, back) => new Date(Date.now() - (29 - back) * 86_400_000).toISOString().slice(0, 10));
+    const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
+    const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
+    const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
     return <div className="flex min-w-0 flex-col gap-4" data-bio-summary>
       <h1 className="sr-only">{title}</h1>
       <section className="@container overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")}>
@@ -259,12 +266,23 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           </div>
         </div>
       </section>
+      <PhoneStatPair format={(value) => value.toLocaleString()} periodLabel={t("phone.period")} stats={[
+        { key: "views", label: t("phone.views"), reading: { value: views, availability: withheld ? "partial" : "available" }, delta: null, points: viewPoints, color: "var(--chart-1)", note: t("phone.last30") },
+        { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
+      ]} />
       <PhoneItemList label={t("phone.more")} items={[
         { id: "content", icon: <LayoutList aria-hidden="true" />, title: t("steps.content"), onOpen: () => { setStep("content"); setEditing(true); }, meta: t("phone.blocks", { count: shown }) },
         { id: "messages", icon: <Inbox aria-hidden="true" />, title: t("messages"), href: messagesHref, meta: data.newMessages ? t("messagesNew", { count: data.newMessages }) : undefined },
         ...(published ? [{ id: "open", icon: <ExternalLink aria-hidden="true" />, title: t("openPage"), href: path }] : []),
       ]} />
-      <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="p-4" data-bio-preview-drawer="">{preview}</PhoneDrawer>
+      {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
+      <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="p-0" data-bio-preview-drawer="">
+        <div data-theme={forced} className={cn("min-h-full", forced === "dark" ? "dark" : undefined)}>
+          <div className="theme-preview @container min-h-full bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+          </div>
+        </div>
+      </PhoneDrawer>
     </div>;
   }
 

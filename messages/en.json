@@ -9573,7 +9573,11 @@
       "summary": "Your page",
       "edit": "Edit",
       "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
-      "address": "/l/{handle}"
+      "address": "/l/{handle}",
+      "views": "Page views",
+      "clicks": "Link clicks",
+      "last30": "Last 30 days",
+      "period": "the previous period"
     }
   },
   "NewsletterAutomations": {
