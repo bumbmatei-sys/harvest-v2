@@ -10,8 +10,8 @@ import { createAutoDmRule } from "@/server/social/auto-dm";
 import { changeDraft, saveDraft } from "@/server/social/drafts";
 import { listInbox } from "@/server/social/inbox-read";
 import { linkConnection } from "@/server/social/service";
-import { useTestKeys } from "../../integration/social-layer-fixture";
-import { areaCases, permit, type MatrixFixture } from "./cases";
+import { useTestKeys as installTestKeys } from "../../integration/social-layer-fixture";
+import { areaCases, permit, type MatrixCase, type MatrixFixture } from "./cases";
 
 const rule = { name: "Synthetic matrix rule", trigger: "dm", match: { mode: "word", keywords: ["matrix"] },
   response: { text: "Synthetic reply, {{firstName}}" }, serviceOnly: true, hours: "ignore" };
@@ -20,7 +20,7 @@ const later = () => ({ kind: "time", scheduledFor: new Date(Date.now() + 3_600_0
 const inboxTables = [socialInboxItems, socialInboxNotes, socialInboxLabels, socialInboxItemLabels, socialInboxReplies, crmTasks] as const;
 
 export async function seedSocialOps(fixture: MatrixFixture) {
-  useTestKeys();
+  installTestKeys();
   const { db, people } = fixture;
   const deps = socialRouteDeps();
   const link = async (user: string, tenant: string, platform: string) => (await linkConnection(db, user, tenant,
@@ -58,9 +58,10 @@ const media = permit("social:schedule", 404);
 /** The legacy post endpoints and the ads proxy stay hard-off: every caller, owners included, receives the neutral 404. */
 const off = { staff: [], grants: ["social"], denied: 404 } as const;
 
-export const socialOpsCases = areaCases<Records>("/social", [
-  ...(["GET", "POST", "PATCH", "DELETE"] as const).map((method) => (
-    { path: "/ads/[...path]", method, ...off, signedOut: 404, tables: [socialConnections], prepare: (fixture: MatrixFixture, records: Records) => ({ ...ids(fixture, records), body: method === "GET" ? undefined : {} }) })),
+const ads: MatrixCase<Records>[] = (["GET", "POST", "PATCH", "DELETE"] as const).map((method) => (
+    { path: "/ads/[...path]", method, ...off, signedOut: 404, tables: [socialConnections], prepare: (fixture: MatrixFixture, records: Records) => ({ ...ids(fixture, records), body: method === "GET" ? undefined : {} }) }) as MatrixCase<Records>);
+
+export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCases<Records>("/social", [
   { path: "/posts", method: "GET", ...off, prepare: ids },
   { path: "/posts", method: "POST", ...off, tables: [socialPosts], prepare: withBody({ content: "Synthetic", connectionIds: [] }) },
   { path: "/posts/[postId]", method: "GET", ...off, prepare: (fixture, records) => ({ ...ids(fixture, records), params: { postId: randomUUID() } }) },
@@ -81,9 +82,9 @@ export const socialOpsCases = areaCases<Records>("/social", [
     } },
   { path: "/connections/[connectionId]", method: "PATCH", ...permit("social:connect", 403), tables: [socialConnections], prepare: withBody({ enabled: true }) },
   // Inbox.
-  { path: "/inbox", method: "POST", ...inbox, prepare: withBody({}), verify: (text, records) => expect(text).toContain(records.item) },
+  { path: "/inbox", method: "POST", ...inbox, tables: inboxTables, prepare: withBody({}), verify: (text, records) => expect(text).toContain(records.item) },
   { path: "/inbox/sidebar", method: "GET", ...inbox, prepare: ids },
-  { path: "/inbox/metadata", method: "POST", ...inbox, prepare: withBody({ status: "open" }) },
+  { path: "/inbox/metadata", method: "POST", ...inbox, tables: inboxTables, prepare: withBody({ status: "open" }) },
   { path: "/inbox/accounts/[connectionId]/hours", method: "GET", ...inbox, prepare: ids },
   { path: "/inbox/accounts/[connectionId]/hours", method: "PATCH", ...inbox, tables: [socialInboxHours],
     prepare: async (fixture, records) => {
@@ -101,7 +102,7 @@ export const socialOpsCases = areaCases<Records>("/social", [
   // A follow-up task needs the inbox and Office Tasks at manage.
   { path: "/inbox/items/[itemId]/follow-up", method: "POST", ...inbox, additionalGrant: "tasks", status: 201, tables: inboxTables,
     prepare: onItem((version) => ({ version, task: { title: "Synthetic follow-up" } })) },
-  { path: "/inbox/items/[itemId]/reply-eligibility", method: "POST", ...reply, prepare: withBody({ mode: "message" }) },
+  { path: "/inbox/items/[itemId]/reply-eligibility", method: "POST", ...reply, tables: inboxTables, prepare: withBody({ mode: "message" }) },
   { path: "/inbox/saved-replies", method: "GET", ...saved, prepare: ids },
   { path: "/inbox/saved-replies", method: "POST", ...saved, tables: [socialInboxSavedReplies],
     prepare: withBody({ action: "create", name: `Matrix ${randomUUID().slice(0, 8)}`, template: "Synthetic {{name}}" }) },
@@ -113,7 +114,7 @@ export const socialOpsCases = areaCases<Records>("/social", [
     prepare: (fixture, records) => ({ ...ids(fixture, records), body: { platform: "instagram", rule, sample: "matrix" } }) },
   { path: "/auto-dm/[ruleId]", method: "GET", ...autoDm, prepare: ids, foreign: foreignRule },
   { path: "/auto-dm/[ruleId]", method: "PATCH", ...autoDm, tables: [socialAutoDmRules], prepare: withBody({ action: "review", version: 1 }) },
-  { path: "/inbox/items/[itemId]/conversation", method: "POST", ...inbox, prepare: withBody({}) },
+  { path: "/inbox/items/[itemId]/conversation", method: "POST", ...inbox, tables: inboxTables, prepare: withBody({}) },
   // Reply delivery stays hard-off outside the synthetic worker suite, so every caller receives the neutral 404 and nothing is queued.
   { path: "/inbox/items/[itemId]/replies", method: "POST", ...off, tables: inboxTables,
     prepare: withBody({ id: randomUUID(), mode: "message", text: "Synthetic matrix reply" }) },
@@ -145,7 +146,7 @@ export const socialOpsCases = areaCases<Records>("/social", [
   { path: "/media", method: "GET", ...media, prepare: ids },
   { path: "/media", method: "POST", ...media, status: 201, tables: [files],
     prepare: withBody({ name: "synthetic.png", size: 1024, checksum: "a".repeat(64), mime: "image/png" }) },
-]);
+]));
 
 /** Social and Office Tasks at manage: the only collaborator who can turn an inbox item into a task. */
 export const socialOpsCollaborators = [{

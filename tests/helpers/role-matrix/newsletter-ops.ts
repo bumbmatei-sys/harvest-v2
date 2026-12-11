@@ -50,7 +50,6 @@ const foreign = (key: "automation" | "form" | "identity", param: string) => (rec
   foreign: { [param]: records.otherOps[key] }, missing: { [param]: randomUUID() },
 });
 
-const manage = permit("newsletter:manage", 403);
 const forms = permit("newsletter:manage", 403);
 const delivery = permit("newsletter:delivery", 404);
 const campaigns = permit("newsletter:campaigns", 404);

@@ -17,7 +17,7 @@ type Access = {
   allMembers?: boolean;
   allSignedIn?: boolean;
   /** A route that is switched off before it reads the session answers signed-out callers with this status too. */
-  signedOut?: 404;
+  signedOut?: number;
 };
 
 type Operation = {
@@ -54,11 +54,11 @@ const staffRoles: Staff[] = ["owner", "admin", "member", "viewer"];
  * The documented contract for a route guarded by one capability: the staff roles and collaborator grant levels that hold it
  * (the parity-tested rules in src/lib/permissions.ts), and the status the route returns to everyone else.
  */
-export function permit(permission: Permission, denied: 403 | 404) {
+export function permit(permission: Permission, denied: 403 | 404): Pick<Access, "staff" | "grants" | "denied" | "allMembers"> {
   const staff = staffRoles.filter((role) => can(role, permission));
   const area = permissionArea[permission];
-  if (area === "workspace") return { staff, allMembers: true, denied } as const;
-  if (area === "owner_admin") return { staff, denied } as const;
+  if (area === "workspace") return { staff, allMembers: true, denied };
+  if (area === "owner_admin") return { staff, denied };
   const levels = accessLevels.filter((level) => can(roleToken("collaborator", { [area]: level }), permission));
-  return { staff, grants: [area, ...levels] as readonly [AccessArea, ...AccessLevel[]], denied } as const;
+  return { staff, grants: [area, ...levels] as readonly [AccessArea, ...AccessLevel[]], denied };
 }

@@ -12,7 +12,7 @@ import { areaCases, managers, permit, type MatrixCase, type MatrixFixture } from
  * receives the route's own "not found" or validation answer, and every other caller is refused before that point. That is the role
  * boundary; each module suite covers the success path with its own records.
  */
-export const seedWorkspaceMisc = async (_: MatrixFixture) => ({});
+export const seedWorkspaceMisc = async (fixture: MatrixFixture) => ({ tenant: fixture.people.tenant });
 type Records = Awaited<ReturnType<typeof seedWorkspaceMisc>>;
 const ids = () => ({
   campaignId: randomUUID(), linkId: randomUUID(), draftId: randomUUID(), fileId: randomUUID(), itemId: randomUUID(), communityId: randomUUID(),
