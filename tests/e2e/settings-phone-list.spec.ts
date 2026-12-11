@@ -80,7 +80,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   expect(await labels("ministry")).toEqual(["Ministry details", "Members", "Church network", "Referrals", "Connections", "CRM"]);
   // The task reminders lead the Notifications group; the area switches after them are checked in m21-notification-areas-phone.spec.ts.
   expect((await labels("notifications")).slice(0, 2)).toEqual(["Task due reminders", "Overdue task reminders"]);
-  expect(await labels("account")).toEqual(["Email", "Sign out", "Delete account"]);
+  expect(await labels("account")).toEqual(["Email", "Sign out", "Sign out everywhere", "Delete account"]);
   await expect(row(page, "appearance").locator("[data-settings-value]")).toHaveText("System");
   await expect(row(page, "ministry").locator("[data-settings-value]")).toHaveText("Grace Community Church");
   await expect(row(page, "email").locator("[data-settings-value]")).toHaveText(email);

@@ -4,7 +4,7 @@ import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronRight, ExternalLink, PackageOpen, Pencil, Plus, Search } from "lucide-react";
+import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {none
-      ? <EmptyState icon={PackageOpen} illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
+      ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}

@@ -9,6 +9,7 @@ import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/co
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { useTaskNotifications, type TaskReminderKey } from "@/hooks/use-task-notifications";
 import { useNotificationAreas, type NotificationArea } from "@/hooks/use-notification-areas";
+import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
 import { notificationAreasFor, settingsGroups, showsTaskReminders, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 
 const modeLabels = { light: "day", dark: "night", system: "system" } as const;
@@ -49,7 +50,7 @@ function WithTaskReminders({ tenantId, areas }: { tenantId: string; areas: reado
 
 /**
  * The Settings pop-up on a phone: the person (avatar, name, email), then You and Ministry with a row per section the viewer can open (the same
- * sections as the desktop side list), the notification switches (task reminders and one per area) where a ministry is open, and Account: the email, Sign out and Delete account.
+ * sections as the desktop side list), the notification switches (task reminders and one per area) where a ministry is open, and Account: the email, Sign out, Sign out everywhere and Delete account.
  */
 export function SettingsHome({ sections, shell, onSection }: { sections: readonly SettingsSection[]; shell: SettingsShell; onSection: (section: SettingsSectionId) => void }) {
   const t = useTranslations("SettingsDialog"), modes = useTranslations("ComponentsAppearancePicker");
@@ -60,9 +61,11 @@ export function SettingsHome({ sections, shell, onSection }: { sections: readonl
     id: group, label: t(`groups.${group}`),
     rows: sections.filter((item) => item.group === group).map((item) => ({ id: item.id, kind: "open", icon: item.icon, label: t(`sectionNames.${item.id}`), value: value(item.id), onSelect: () => onSection(item.id) })),
   }));
+  const everywhere = useSignOutEverywhere();
   const account: SettingsListRow[] = [
     { id: "email", kind: "value", icon: Mail, label: t("home.email"), value: shell.email },
     ...(shell.onSignOut ? [{ id: "sign-out", kind: "open", icon: LogOut, label: t("home.signOut"), destructive: true, disabled: shell.signingOut, onSelect: shell.onSignOut } as const] : []),
+    everywhere.row,
     { id: "delete-account", kind: "link", icon: Trash2, label: t("home.deleteAccount"), destructive: true, href: "/account/delete" },
   ];
   return <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-6" data-settings-home="">
@@ -76,5 +79,6 @@ export function SettingsHome({ sections, shell, onSection }: { sections: readonl
       ? <WithTaskReminders tenantId={shell.tenantId} areas={notificationAreasFor({ role: shell.role, features: shell.features })} />
       : <NotificationList tenantId={shell.tenantId} areas={notificationAreasFor({ role: shell.role, features: shell.features })} />)}
     <SettingsList groups={[{ id: "account", label: t("home.groups.account"), rows: account }]} />
+    {everywhere.dialog}
   </div>;
 }

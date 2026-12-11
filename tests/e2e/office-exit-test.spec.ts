@@ -132,7 +132,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(person.sourceKinds).toContain("form");
         await owner.goto(`${root}/crm/people/${person.id}`);
         await expect(owner.getByRole("heading", { name: guestName, exact: true })).toBeVisible();
-        await expect(owner.getByText("Event registration", { exact: true })).toBeVisible();
+        await expect(owner.locator("#main-content").getByText("Event registration", { exact: true })).toBeVisible();
         return person;
       });
 

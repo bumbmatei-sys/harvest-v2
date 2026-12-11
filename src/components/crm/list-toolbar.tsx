@@ -1,6 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { ArrowDownUp, Check, Search, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
@@ -14,13 +14,7 @@ import { useListState } from "./list-state";
 import { PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
 import { isChipFilter, type PeopleTag } from "@/lib/people-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-
-const phoneListQuery = "(width < 64rem)";
-/** True on a phone list page (the phone menu's section list layout), where the search shows a short placeholder that fits. */
-function usePhoneList() {
-  return useSyncExternalStore((change) => { const media = window.matchMedia(phoneListQuery); media.addEventListener("change", change); return () => media.removeEventListener("change", change); },
-    () => window.matchMedia(phoneListQuery).matches && document.querySelector('[data-phone-shell="list"]') !== null, () => false);
-}
+import { usePhoneList } from "@/hooks/use-phone-list";
 
 export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
