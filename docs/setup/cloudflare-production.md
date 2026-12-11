@@ -51,6 +51,7 @@ Checked locally on 26 Nov with fixture values (not real ones): the generated con
 | R2 bucket | `harvest-production-files` | Private, no public access, no `r2.dev` URL; location hint Europe |
 | Worker | `harvest-production` | Created by the first `wrangler secret put` or the first deploy |
 | Worker secrets (names only) | `BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY` | New production values, each 32+ characters where generated; the two app secrets must differ. Never reuse staging or local values |
+| Email sending | `SEND_EMAIL` binding, `EMAIL_PROVIDER` | Declared in the generated config, restricted to the `EMAIL_FROM` address. `CF08_PRODUCTION_EMAIL_PROVIDER` stays `resend` until the founder switches it (`docs/runbooks/email-sending.md`); `RESEND_API_KEY` stays set as the backup |
 | GitHub environment | `cloudflare-production` | Required reviewers; deployment branches `main` only; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Cloudflare API token | production only | Permission **Account → Workers Scripts → Edit** for this account only. No zone or DNS permission (the config has no routes); no other accounts. Optional client IP filter is not practical with GitHub runners |
 

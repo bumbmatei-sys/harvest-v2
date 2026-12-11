@@ -349,4 +349,27 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
       expect(output).not.toContain("Synthetic provider detail");
     } finally { vi.restoreAllMocks(); }
   });
+
+  it("sends the sign-in code through the Cloudflare binding when EMAIL_PROVIDER chooses it, and releases the reservation on failure", async () => {
+    const binding = { send: vi.fn(async () => ({ messageId: "fake" })) };
+    const cloudflare = makeAuth(fixture.db, { secret, baseURL, mail: { provider: "cloudflare", binding, from: "Harvest <noreply@example.test>" } });
+    const target = "cloudflare-path@example.test";
+    await cloudflare.api.sendVerificationOTP({ body: { email: target, type: "sign-in" } });
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(binding.send).toHaveBeenCalledTimes(1);
+    const sent = (binding.send.mock.calls[0] as unknown as [{ to: string; text: string; replyTo: string }])[0];
+    expect(sent).toMatchObject({ to: target, replyTo: "noreply@example.test" });
+    const code = sent.text.match(/\b\d{6}\b/)?.[0];
+    expect((await cloudflare.handler(authRequest("/sign-in/email-otp", { email: target, otp: code }))).status).toBe(200);
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const failing = "cloudflare-failure@example.test";
+      binding.send.mockRejectedValueOnce(new Error(`synthetic binding error for ${failing}`));
+      await expect(cloudflare.api.sendVerificationOTP({ body: { email: failing, type: "sign-in" } })).rejects.toThrow("Email delivery failed");
+      // The cooldown reservation is released, so the person can retry at once.
+      expect((await fixture.admin.query("select sent_at from otp_cooldowns where email = $1 and sent_at > '-infinity'", [failing])).rows).toEqual([]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(failing);
+    } finally { vi.restoreAllMocks(); }
+  });
 });

@@ -42,3 +42,11 @@ These decisions are direction only. They activate nothing, approve no deployment
 ## Illustration system drawn in code (founder exception 11 Dec 2026)
 
 - The founder said on 11 Dec 2026: "Just build them and it's fine." The illustration system (empty, success, error, no access, offline and 404 pictures, the Docs, Forms and Newsletter template covers and the Ads objective pictures) is drawn in code as a one-off exception to the 3 Dec rule against building visuals from scratch. Neither the kit's illustrations nor free packs fitted the app. The exception covers the illustration system only. Record: `docs/ui-sources.md`, "Illustration system drawn in code".
+
+## Transactional email on Cloudflare Email Service (founder decision 11 Dec 2026)
+
+- Sign-in codes and other transactional email will be sent with Cloudflare Email Service (public beta) through the Workers `send_email` binding. This replaces the 26 Nov choice in CF-06 that sign-in mail stays on Resend.
+- Resend stays as the backup, switched by one setting, `EMAIL_PROVIDER` (`cloudflare` or `resend`). It defaults to `resend` until the founder switches it, so a deploy changes nothing on its own.
+- The sending domain is theharvestos.com, with the planned sender `noreply@theharvestos.com`. Its DNS records (SPF, DKIM, DMARC) are added later; nothing changes DNS now.
+- On switch day, one real test sign-in email is sent to confirm delivery. Nothing else is sent for the check.
+- Newsletter and community email stay on Amazon SES. Runbook: `docs/runbooks/email-sending.md`.
