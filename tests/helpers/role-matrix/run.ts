@@ -5,7 +5,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, expect, it } from "vitest";
 import { auditLogs } from "@/db/schema";
 import type { MatrixCase, MatrixFixture, Staff } from "./cases";
-import { origin, setupRoleMatrix, type ExtraCollaborator } from "./fixture";
+import { origin, setupRoleMatrix, type ExtraCollaborator, type ExtraUser } from "./fixture";
 
 type Handler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 const routes = import.meta.glob<Record<string, Handler>>("../../../src/app/api/**/route.ts");
@@ -27,11 +27,12 @@ export function runRoleMatrix<Records>(
   rows: MatrixCase<Records>[],
   seed: (fixture: MatrixFixture) => Promise<Records>,
   extraCollaborators?: ExtraCollaborator[],
+  extraUsers?: ExtraUser[],
 ) {
   let fixture: MatrixFixture;
   let records: Records;
   beforeAll(async () => {
-    fixture = await setupRoleMatrix(extraCollaborators);
+    fixture = await setupRoleMatrix(extraCollaborators, extraUsers);
     records = await seed(fixture);
   }, 120_000);
 
@@ -44,7 +45,7 @@ export function runRoleMatrix<Records>(
     const actors = fixture.actors.filter((actor) => !actor.area || actor.area === row.grants?.[0] || actor === unrelated);
     for (const actor of actors) {
       const denied = row.deniedFor?.(actor);
-      const allowed = actor.cookie && (row.allSignedIn || row.staff.includes(actor.label as Staff) || (row.allMembers && actor.label.startsWith("collaborator"))
+      const allowed = actor.cookie && (row.allowedFor ? row.allowedFor(actor) : row.allSignedIn || row.staff.includes(actor.label as Staff) || (row.allMembers && actor.label.startsWith("collaborator"))
         || (row.grants?.[0] === actor.area && actor.level && row.grants?.slice(1).includes(actor.level)
           && (!row.additionalGrant || actor.extraGrants?.[row.additionalGrant] === "manage")));
       const operation = await row.prepare?.(fixture, records, actor);
@@ -71,7 +72,7 @@ export function runRoleMatrix<Records>(
       if (before !== undefined && row.tables) {
         expect(await snapshot(fixture, row.tables, row.denialAuditAction), `${actor.label} changed persisted rows`).toEqual(before);
       }
-      expect(response.status, `${row.method} ${row.path}, ${actor.label}: ${content}`).toBe(actor.cookie ? allowed ? row.status ?? 200 : denied ?? row.denied : row.signedOut ?? 401);
+      expect(response.status, `${row.method} ${row.path}, ${actor.label}: ${content}`).toBe(actor.cookie ? allowed ? row.statusFor?.(actor) ?? row.status ?? 200 : denied ?? row.denied : row.signedOut ?? 401);
       const excluded = [...(operation?.excluded ?? [])];
       if (row.path.startsWith("/api/workspaces/[tenantId]")) excluded.push(fixture.people.other);
       for (const value of excluded) {

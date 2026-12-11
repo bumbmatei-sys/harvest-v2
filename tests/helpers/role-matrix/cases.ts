@@ -16,6 +16,8 @@ type Access = {
   deniedFor?: (actor: Actor) => 403 | 404 | undefined;
   allMembers?: boolean;
   allSignedIn?: boolean;
+  /** Replaces the staff and grant rule for routes that authorize a second relationship, such as a community membership. */
+  allowedFor?: (actor: Actor) => boolean;
   /** A route that is switched off before it reads the session answers signed-out callers with this status too. */
   signedOut?: number;
 };
@@ -30,6 +32,8 @@ type Operation = {
 export type MatrixCase<Records> = Access & {
   path: string;
   status?: number;
+  /** The success status for a permitted caller whose answer differs from `status`, such as a pending member's own record. */
+  statusFor?: (actor: Actor) => number | undefined;
   scenario?: string;
   denialAuditAction?: string;
   prepare?: (fixture: MatrixFixture, records: Records, actor: Actor) => Operation | Promise<Operation>;

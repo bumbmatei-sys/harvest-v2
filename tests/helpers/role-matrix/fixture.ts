@@ -33,7 +33,10 @@ async function signIn(user: string, index: number) {
   return cookie.split(";")[0];
 }
 
-export async function setupRoleMatrix(extraCollaborators: ExtraCollaborator[] = []) {
+/** A signed-in account outside the ministry, such as a community member, that the area seed relates to its records. */
+export type ExtraUser = { label: string; user: string };
+
+export async function setupRoleMatrix(extraCollaborators: ExtraCollaborator[] = [], extraUsers: ExtraUser[] = []) {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-role-matrix-sign-in-secret-only");
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
@@ -49,12 +52,13 @@ export async function setupRoleMatrix(extraCollaborators: ExtraCollaborator[] = 
       label: `collaborator ${area} ${level}`, user: `matrix-${area}-${level}`, area, level,
     }))),
     ...extraCollaborators.map((actor) => ({ ...actor })),
+    ...extraUsers.map((actor) => ({ ...actor })),
     { label: "non-member", user: "matrix-nonmember" }, { label: "signed out" },
     { label: "other ministry", user: people.outsider },
   ];
   const collaborators = actors.filter(({ label }) => label.startsWith("collaborator"));
   await f.db.insert(users).values(
-    [...collaborators.map(({ user }) => user!), "matrix-nonmember"]
+    [...collaborators.map(({ user }) => user!), ...extraUsers.map(({ user }) => user), "matrix-nonmember"]
       .map((id) => ({ id, name: id, email: email(id) })),
   );
   for (const { user, area, level, extraGrants } of collaborators) {

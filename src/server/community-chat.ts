@@ -123,9 +123,14 @@ export function chatResponse(result: Record<string, unknown>) {
   return Response.json(result, { status, headers });
 }
 
-export function saveChatSettings(db: Database, user: string, slug: string, raw: unknown) {
+export async function saveChatSettings(db: Database, user: string, slug: string, raw: unknown) {
   enabled(); const input = z.object({ chatEnabled: z.boolean(), dmPolicy: z.enum(["channels_only", "members"]) }).strict().parse(raw);
-  return call(db, user, sql`select public.community_chat_settings_save(${communitySlug.parse(slug)},${input.chatEnabled},${input.dmPolicy}) result`);
+  const parsed = communitySlug.parse(slug);
+  const result = await call(db, user, sql`select public.community_chat_settings_save(${parsed},${input.chatEnabled},${input.dmPolicy}) result`);
+  // The save refuses everyone below chat admin alike. Keep that 403 for an active member of the published community, and give anyone
+  // else (an outsider, or a draft community's address) the neutral 404. Chat being off never affects this, so an owner can switch it back on.
+  if (result.outcome === "forbidden" && !await withUser(db, user, tx => forumContextTx(tx, user, parsed))) throw notFound();
+  return result;
 }
 
 export function chatModeration(db: Database, user: string, slug: string, source: "held" | "reports") {
