@@ -51,7 +51,7 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
     </div>
 
     <form role="search" onSubmit={(event) => event.preventDefault()}>
-      <InputGroup className="h-11 border-transparent bg-muted shadow-soft lg:h-9">
+      <InputGroup className="h-11 border-transparent bg-muted shadow-search lg:h-9">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={state.query} maxLength={100} onChange={(event) => state.setQuery(event.target.value)} />
       </InputGroup>
