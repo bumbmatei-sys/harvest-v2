@@ -25,7 +25,7 @@ Writes need the same-origin check; bodies over 8 KB are refused; responses are `
 - `office_bookmarks` (`id`, `tenant_id`, `user_id`, `title` ≤ 120, `url` ≤ 2048 and http(s) only, `position`, `created_at`) and `office_browser_settings` (`tenant_id`, `user_id`, `notice_dismissed_at`): the notice dismissal is a small per-person row (chosen over a column on a shared table so the same own-rows policy covers it). Both cascade with the membership.
 - Row security enabled and forced; `harvest_app` sees and writes only rows whose `tenant_id` and `user_id` match the transaction's settings. Updates are column-limited (`title`, `position`; `notice_dismissed_at`).
 - The 200 limit is also a `BEFORE INSERT` trigger behind a per-person transaction lock (the service takes the same lock first and answers 409 before the trigger's check violation).
-- The person's data export does not include these rows yet: listed in `tests/integration/your-data-coverage.test.ts` as reviewed, to wire before activation (the screens are synthetic-only behind the Office gate).
+- Download my data (`account_export`) lists the person's own rows in every ministry as `officeBookmarks` (ministry, title, address, position, created) and `officeBrowserSettings` (ministry, notice dismissed), through an export-only read policy (the `discover_saves` pattern of 0190). Account deletion needs no patch: both tables cascade with the membership rows it removes.
 
 ## Screen
 
@@ -33,6 +33,7 @@ Writes need the same-origin check; bodies over 8 KB are refused; responses are `
 - The tab icon is an `<img>` of the site's own `/favicon.ico`, loaded by the browser with no referrer, with a globe fallback. Harvest never fetches, proxies or stores a site.
 - Address bar: `https://` prefix, Enter loads, invalid input shows "Enter a web address". No search engine. The star adds or removes a bookmark for the loaded address.
 - Back and forward walk the tab's own history of addresses entered in Harvest; reload re-mounts the frame.
+- Harvest's own origin is never framed: with scripts and same-origin allowed, a page of that origin could lift its sandbox and script the page around it. Such an address shows the card with Open in a new tab at once (`framable` in `src/lib/office/browser.ts`).
 - The frame: `sandbox="allow-scripts allow-forms allow-popups allow-same-origin"`, `referrerpolicy="no-referrer"`, only for the address the person entered. A browser cannot tell reliably whether a site refuses framing, so when the frame errors or no load event arrives within 8 seconds the empty-state17 card "This site can't be shown here" offers Open in a new tab (`noopener noreferrer`). The More menu always offers it.
 - The notice ("Some sites refuse to open inside Harvest and open in a new tab instead.") has a dismiss button; the dismissal is saved per person on the server, not in browser storage.
 - Bookmarks menu: list (title over host), open in the current tab, rename in place, remove.
@@ -40,8 +41,8 @@ Writes need the same-origin check; bodies over 8 KB are refused; responses are `
 
 ## Tests
 
-- Unit `tests/unit/office-browser.test.ts`: address validation and normalization, host, favicon and field text, input schema, the capability matrix.
-- Integration `tests/integration/office-browser.test.ts`: add, list, rename, remove; URL and title validation in the service and in database checks; own rows only (row security, including a refused insert for someone else); members, viewers, other ministries and malformed ids → neutral 404; the 200 limit in the service (409) and the database (trigger); notice dismissal per person; rows go with the membership.
-- E2E `tests/e2e/office-browser.spec.ts`: tabs (Ctrl+T, +, ×, Ctrl+W), address validation, a local page served by the test server (`/offline.html`) in the frame, a held-open synthetic host showing the blocked card, back, forward and reload, bookmarks add, rename (kept across a reload), open and remove, the phone tab switcher, the notice dismissal kept after a reload, the neutral 404 for a non-member; axe WCAG 2.2 AA (the site inside the frame excluded), no sideways scroll and 44px phone targets at 1280, 768 and 390 in light and dark.
+- Unit `tests/unit/office-browser.test.ts`: address validation and normalization, the same-origin rule, host, favicon and field text, input schema, the capability matrix.
+- Integration `tests/integration/office-browser.test.ts`: add, list, rename, remove; URL and title validation in the service and in database checks; own rows only (row security, including a refused insert for someone else); members, viewers, other ministries and malformed ids → neutral 404; the 200 limit in the service (409) and the database (trigger); notice dismissal per person; the person's own bookmarks and notice row in Download my data and nobody else's; rows go with the membership.
+- E2E `tests/e2e/office-browser.spec.ts`: tabs (Ctrl+T, +, ×, Ctrl+W), address validation, a local page served by the test server under another origin (`localhost` instead of `127.0.0.1`, `/offline.html`) in the frame, Harvest's own origin shown as the card and never framed, a held-open synthetic host showing the blocked card, back, forward and reload, bookmarks add, rename (kept across a reload), open and remove, the phone tab switcher, the notice dismissal kept after a reload, the neutral 404 for a non-member; axe WCAG 2.2 AA (the site inside the frame excluded), no sideways scroll and 44px phone targets at 1280, 768 and 390 in light and dark.
 
 Nothing is activated: no production migration, deployment or real outbound traffic. HC-02 activation gates remain unapproved.

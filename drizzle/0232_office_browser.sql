@@ -51,3 +51,33 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.office_bookmarks_limit() FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE TRIGGER office_bookmarks_limit BEFORE INSERT ON public.office_bookmarks
   FOR EACH ROW EXECUTE FUNCTION public.office_bookmarks_limit();
+--> statement-breakpoint
+-- Download my data (0134 pattern, as discover_saves in 0190): the caller's own bookmarks and notice rows in every ministry. Account deletion needs no
+-- patch: both tables cascade with the membership rows account_delete removes.
+DO $$ BEGIN
+  EXECUTE format($p$CREATE POLICY export_personal_entry ON public.office_bookmarks FOR SELECT TO %I
+    USING (current_setting('app.account_export', true) = 'on' AND user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+  EXECUTE format($p$CREATE POLICY export_personal_entry ON public.office_browser_settings FOR SELECT TO %I
+    USING (current_setting('app.account_export', true) = 'on' AND user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+END $$;--> statement-breakpoint
+DO $$ DECLARE def text; patched text;
+  export_anchor constant text := $a$  LOOP
+    IF pg_catalog.jsonb_array_length(section) > cap$a$;
+  export_new constant text := $s$    UNION ALL
+    SELECT 'officeBookmarks', coalesce(jsonb_agg(x ORDER BY tenant_id, position, created_at, id), '[]') FROM (
+      SELECT b.tenant_id, b.position, b.created_at, b.id, jsonb_build_object('ministryId', b.tenant_id, 'title', b.title, 'url', b.url, 'position', b.position,
+        'createdAt', b.created_at) x
+      FROM public.office_bookmarks b WHERE b.user_id = actor ORDER BY b.tenant_id, b.position, b.created_at, b.id LIMIT cap + 1) q
+    UNION ALL
+    SELECT 'officeBrowserSettings', coalesce(jsonb_agg(x ORDER BY tenant_id), '[]') FROM (
+      SELECT s.tenant_id, jsonb_build_object('ministryId', s.tenant_id, 'noticeDismissedAt', s.notice_dismissed_at) x
+      FROM public.office_browser_settings s WHERE s.user_id = actor ORDER BY s.tenant_id LIMIT cap + 1) q
+$s$;
+BEGIN
+  def := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
+  patched := pg_catalog.replace(def, export_anchor, export_new || export_anchor);
+  IF pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(export_new) THEN
+    RAISE EXCEPTION 'account_export: expected one section insertion point';
+  END IF;
+  EXECUTE patched;
+END $$;

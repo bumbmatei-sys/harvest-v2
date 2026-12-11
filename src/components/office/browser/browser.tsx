@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDrawer } from "@/components/phone-drawer";
-import { browserApi, BrowserApiError, browserHost, browserTabsMax, type Bookmark } from "@/lib/office/browser";
+import { browserApi, BrowserApiError, browserHost, browserTabsMax, framable, type Bookmark } from "@/lib/office/browser";
 import { notify } from "@/lib/toast";
 import { AddressBar } from "./address-bar";
 import { BrowserBlockedCard } from "./blocked-card";
@@ -209,10 +209,13 @@ function BrowserFrame({ address }: { address: string }) {
   const t = useTranslations("OfficeBrowser");
   const [state, setState] = React.useState<"loading" | "loaded" | "blocked">("loading");
   React.useEffect(() => {
+    if (!framable(address, window.location.origin)) return;
     const timer = window.setTimeout(() => setState((now) => now === "loading" ? "blocked" : now), browserLoadTimeout);
     return () => window.clearTimeout(timer);
-  }, []);
-  if (state === "blocked") return <div className="shadow-soft bg-card rounded-xl border"><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
+  }, [address]);
+  // Harvest's own origin is never framed (it could lift the sandbox): the card offers it in a new tab straight away.
+  const own = typeof window !== "undefined" && !framable(address, window.location.origin);
+  if (state === "blocked" || own) return <div className="shadow-soft bg-card rounded-xl border" data-reason={own ? "same-origin" : "not-loaded"}><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
   return (
     <div className="shadow-soft bg-card overflow-hidden rounded-xl border">
       <iframe

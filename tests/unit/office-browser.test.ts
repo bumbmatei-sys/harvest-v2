@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressFieldText, browserAddress, browserFavicon, browserHost, createBookmarkInput } from "../../src/lib/office/browser";
+import { addressFieldText, browserAddress, browserFavicon, browserHost, createBookmarkInput, framable } from "../../src/lib/office/browser";
 import { can } from "../../src/lib/permissions";
 import { roleToken } from "../../src/lib/access-areas";
 
@@ -17,6 +17,17 @@ describe("office browser addresses", () => {
       "mailto:a@example.invalid", "about:blank", "https://user:pw@example.org", "https://", "//example.org", `https://example.org/${"a".repeat(2048)}`]) {
       expect(browserAddress(input), input).toBeNull();
     }
+  });
+  it("never frames Harvest's own origin (same scheme, host and port), so a page cannot lift the frame's sandbox", () => {
+    const app = "https://app.example.org";
+    expect(framable("https://app.example.org/workspaces/x", app)).toBe(false);
+    expect(framable("https://APP.example.org:443/", app)).toBe(false);
+    expect(framable("http://127.0.0.1:3100/offline.html", "http://127.0.0.1:3100")).toBe(false);
+    expect(framable("http://localhost:3100/offline.html", "http://127.0.0.1:3100")).toBe(true);
+    expect(framable("http://app.example.org/", app)).toBe(true);
+    expect(framable("https://app.example.org:8443/", app)).toBe(true);
+    expect(framable("https://other.example.org/", app)).toBe(true);
+    expect(framable("not an address", app)).toBe(false);
   });
   it("derives the host, the site icon and the field text", () => {
     expect(browserHost("https://example.org:8443/a")).toBe("example.org:8443");

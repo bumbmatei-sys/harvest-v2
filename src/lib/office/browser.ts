@@ -22,6 +22,14 @@ export function browserAddress(input: string): string | null {
   return href.length > bookmarkUrlMax ? null : href;
 }
 
+/**
+ * Whether an address may be shown in the frame. Never Harvest's own origin: with scripts and same-origin allowed, a page of the same origin could
+ * lift its own sandbox and script the Harvest page around it, so such an address is offered in a new tab instead.
+ */
+export function framable(address: string, appOrigin: string): boolean {
+  try { return new URL(address).origin !== new URL(appOrigin).origin; } catch { return false; }
+}
+
 /** The host shown as a tab title and a bookmark's default title. */
 export function browserHost(address: string): string {
   try { return new URL(address).host; } catch { return address; }

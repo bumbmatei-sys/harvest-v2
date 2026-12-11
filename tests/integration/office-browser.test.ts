@@ -5,6 +5,7 @@ import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { addBookmark, browserState, dismissBrowserNotice, removeBookmark, renameBookmark } from "../../src/server/office-browser";
 import { AccessError } from "../../src/server/permissions";
+import { withUser } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, people: Awaited<ReturnType<typeof seedPeople>>, spy: ReturnType<typeof noNetwork>;
@@ -93,8 +94,24 @@ describe("office browser bookmarks", () => {
     }
   });
 
+  it("puts the person's own bookmarks and notice row in Download my data, and nobody else's", async () => {
+    await dismissBrowserNotice(f.db, people.owner, people.tenant);
+    const exportOf = async (actor: string) => (await withUser(f.db, actor, (tx) => tx.execute<{ v: { outcome: string; data: Record<string, Record<string, unknown>[]> } }>(sql`select public.account_export() as v`))).rows[0].v;
+    const mine = await exportOf(people.owner);
+    expect(mine.outcome).toBe("ok");
+    const own = (await browserState(f.db, people.owner, people.tenant)).bookmarks;
+    expect(own.length).toBeGreaterThan(0);
+    expect(mine.data.officeBookmarks.map((row) => row.url)).toEqual(own.map((row) => row.url));
+    expect(mine.data.officeBookmarks.every((row) => row.ministryId === people.tenant && !JSON.stringify(row).includes("example.org/199"))).toBe(true);
+    expect(mine.data.officeBrowserSettings).toEqual([expect.objectContaining({ ministryId: people.tenant })]);
+    // The admin's 200 bookmarks are theirs alone; the member has none.
+    expect((await exportOf(people.admin)).data.officeBookmarks).toHaveLength(200);
+    expect((await exportOf(people.admin)).data.officeBookmarks.some((row) => own.some((b) => b.url === row.url && row.title === b.title))).toBe(false);
+    expect((await exportOf(people.member)).data.officeBookmarks).toEqual([]);
+  });
+
   it("remembers the notice dismissal per person, and drops rows with the membership", async () => {
-    expect((await browserState(f.db, people.owner, people.tenant)).noticeDismissed).toBe(false);
+    expect((await browserState(f.db, people.owner, people.tenant)).noticeDismissed).toBe(true);
     expect(await dismissBrowserNotice(f.db, people.owner, people.tenant)).toEqual({ noticeDismissed: true });
     expect(await dismissBrowserNotice(f.db, people.owner, people.tenant)).toEqual({ noticeDismissed: true });
     expect((await browserState(f.db, people.owner, people.tenant)).noticeDismissed).toBe(true);

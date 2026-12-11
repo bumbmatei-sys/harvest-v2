@@ -4,13 +4,15 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Office Browser: tabs (Ctrl/Cmd+T, Ctrl/Cmd+W, +, ×), the address bar's validation, a local page served by this test server in the sandboxed frame,
+// Office Browser: tabs (Ctrl/Cmd+T, Ctrl/Cmd+W, +, ×), the address bar's validation, a local page served by this test server (under another origin) in the sandboxed frame, Harvest's own origin never framed,
 // the blocked card for a site that never loads (a synthetic host whose request is held open by the test; nothing leaves the machine), back and forward,
 // bookmarks (add, rename, remove, kept across a reload), the notice dismissal kept on the server, the phone tab switcher, and axe, no sideways scroll
 // and 44px phone targets at 1280, 768 and 390 in light and dark.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
-const local = `${origin}/offline.html`;
+// The local page is served by this test server under another origin (localhost instead of 127.0.0.1): Harvest's own origin is never framed.
+const localOrigin = origin.replace("127.0.0.1", "localhost");
+const local = `${localOrigin}/offline.html`;
 const blockedHost = "blocked-site.example.invalid";
 
 async function ministry(page: Page, name: string) {
@@ -82,8 +84,18 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
   await expect(frame).toHaveAttribute("src", local);
   await expect(page.frameLocator("[data-testid=browser-frame]").locator("body")).not.toBeEmpty();
-  await expect(tabs.first()).toContainText("127.0.0.1");
+  await expect(tabs.first()).toContainText(new URL(localOrigin).host);
   await expect(page.getByTestId("browser-back")).toBeDisabled();
+
+  // ---- Harvest's own origin is never framed: the card offers it in a new tab at once ----------------------------------------------------------------
+  await page.getByTestId("browser-new-tab").click();
+  await enter(page, `${origin}/offline.html`);
+  const own = page.locator("[data-reason=same-origin]");
+  await expect(own.getByTestId("browser-blocked")).toBeVisible();
+  await expect(own.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", `${origin}/offline.html`);
+  await expect(page.getByTestId("browser-frame")).toHaveCount(1);
+  await tabs.nth(1).getByTestId("browser-tab-close").click();
+  await expect(tabs).toHaveCount(1);
 
   // ---- A site that never loads shows the blocked card; back and forward walk this tab's own history ---------------------------------------------
   await enter(page, blockedHost);
@@ -100,7 +112,7 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await page.keyboard.press("Escape");
   await page.getByTestId("browser-back").click();
   await expect(page.getByTestId("browser-frame")).toHaveAttribute("data-state", "loaded");
-  await expect(page.getByTestId("browser-address-input")).toHaveValue("http://127.0.0.1:3100/offline.html".replace("3100", new URL(origin).port));
+  await expect(page.getByTestId("browser-address-input")).toHaveValue(local);
   await expect(page.getByTestId("browser-forward")).toBeEnabled();
   await page.getByTestId("browser-forward").click();
   await expect(page.getByTestId("browser-address-input")).toHaveValue(`${blockedHost}/`);
@@ -134,7 +146,7 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await page.getByTestId("browser-bookmarks").click();
   const menu = page.getByTestId("browser-bookmarks-menu");
   await expect(menu.getByTestId("browser-bookmark")).toHaveCount(1);
-  await expect(menu.getByTestId("browser-bookmark-title")).toHaveText(new URL(origin).host);
+  await expect(menu.getByTestId("browser-bookmark-title")).toHaveText(new URL(localOrigin).host);
   await menu.getByTestId("browser-bookmark-more").click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await menu.getByTestId("browser-bookmark-rename").fill("Offline page");
