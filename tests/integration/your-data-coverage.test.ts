@@ -161,6 +161,9 @@ const reviewedNotExported = {
     community_live_heartbeats: "user_id",
     recent_items: "user_id",
     crm_contact_stars: "user_id",
+    // Office browser (0232): synthetic-only behind the Office gate; private per person and erased with the membership. Wire into the export before activation.
+    office_bookmarks: "user_id",
+    office_browser_settings: "user_id",
     community_channels: "created_by",
     community_comments: "removed_by",
     community_dm_blocks: "blocked_id blocker_id",
