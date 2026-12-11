@@ -79,7 +79,7 @@ Section accents colour the icons (not the text) of section pills, page pills, th
 
 Flat surfaces are not the target look. Cards and search boxes carry the same soft lift as the phone filter pill (`src/components/phone-nav/page-pills.tsx`):
 
-- One shared token only, defined once in `src/app/globals.css`: `shadow-soft` = `0 3px 10px` at **12%** of `--shadow-color` (the founder asked for "5% softer" than the pill's original 13%), and `shadow-soft-ring` = the same plus the 1px inner control border. Never inline another shadow value for cards, search boxes or pill bars.
+- One shared token only, defined once in `src/app/globals.css`: `shadow-soft` = `0 3px 10px` at **12%** of `--shadow-color` (the founder asked for "5% softer" than the pill's original 13%), and `shadow-soft-ring` = the same plus the 1px inner control border. Never inline another shadow value for cards, search boxes or pill bars. Search boxes use the softer `shadow-search` = `0 2px 8px` at **7%** (founder, 11 Dec 2026: "make it softer a bit"), also defined once in `globals.css`; the phone search pill uses the same token.
 - Applies to: every card, every search box (search inputs and search input groups), pill bars, the sort select and view toggles on list pages.
 - Stays flat: cards nested inside another card or a framed list (no shadow on shadow), plain form inputs, tables, dialogs, the sidebar.
 - Dark mode: the same token; it reads faint on dark surfaces by design and must never look muddy.

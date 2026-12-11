@@ -233,7 +233,7 @@ const reviewedNotExported = {
 };
 
 const notYetExported = {
-    // Synthetic Live content. Account deletion already deletes the person's prayers.
+    // Synthetic-only and hard-disabled. Account deletion already deletes the person's prayers; author export (both) and erasure of comments must be wired before activation.
     community_live_comments: "author_id",
     community_live_prayers: "author_id",
     // The person's own Assistant chats (0169). Export is deferred in AI-1b.

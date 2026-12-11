@@ -205,7 +205,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
             <BreadcrumbItem>{crumb.onSelect ? <BreadcrumbLink asChild><button type="button" onClick={crumb.onSelect} className="inline-flex min-h-11 items-center rounded-md px-1 lg:min-h-8">{crumb.label}</button></BreadcrumbLink> : <BreadcrumbPage>{crumb.label}</BreadcrumbPage>}</BreadcrumbItem></Fragment>)}
         </BreadcrumbList></Breadcrumb></CardHeader>
         <CardContent className="p-0">
-          <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={harvestNote} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
+          <FilesTable {...tableProps} entries={explorerEntries} label={t("listLabel")} note={harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && explorerEntries.length === 0 ? "loading" : "ready"}
             empty={<EmptyState icon={FolderOpen} size="compact" title={search ? t("noMatches") : t("emptyFolder")} />} pagination={<>{moreButtons}</>} />
         </CardContent>
       </Card>
@@ -215,7 +215,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
         <Card className="gap-0 py-0" data-testid="recent-files">
           <CardHeader className="border-b py-4"><CardTitle><h2>{t("recent")}</h2></CardTitle><CardAction><Button type="button" variant="outline" size="responsive" onClick={() => setBrowseAll(true)} data-testid="view-all">{t("viewAll")}</Button></CardAction></CardHeader>
           <CardContent className="p-0">
-            <FilesTable {...tableProps} entries={recent} label={t("recent")} note={harvestNote} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet} />
+            <FilesTable {...tableProps} entries={recent} label={t("recent")} note={harvestNote} phoneNote={harvestFiles.length >= HARVEST_LIMIT} state={listingBusy && recent.length === 0 ? "loading" : "ready"} empty={noneYet} />
           </CardContent>
         </Card>
         {harvestShown && <StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} />}

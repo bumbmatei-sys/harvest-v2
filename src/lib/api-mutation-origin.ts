@@ -6,7 +6,7 @@ import { appOriginIfConfigured } from "./site-address";
 const delegatedPostPaths = [
   /^\/api\/auth\//,
   /^\/api\/integrations\/(?:social\/|ads\/)?webhook\/[^/]+\/?$/,
-  /^\/api\/(?:payments\/stripe\/connect-webhook|newsletter\/(?:callback|unsubscribe)|communities\/unsubscribe|qa\/sign-in)\/?$/,
+  /^\/api\/(?:payments\/stripe\/connect-webhook|newsletter\/(?:callback|unsubscribe)|communities\/(?:unsubscribe|email-feedback)|qa\/sign-in)\/?$/,
 ];
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

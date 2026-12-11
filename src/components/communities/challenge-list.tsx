@@ -33,7 +33,7 @@ export function ChallengeList({ base, challenges, now, host, target, settings, s
     <div className="flex items-center gap-2">
       {/* Phones: the shared phone search pill (globals.css, `data-phone-pill-search`, the same rule as the phone list header's search). */}
       <form role="search" data-phone-pill-search="" className="min-w-0 flex-1" onSubmit={(event) => event.preventDefault()}>
-        <InputGroup className="min-h-11 lg:min-h-9 lg:rounded-md lg:bg-card lg:shadow-soft!">
+        <InputGroup className="min-h-11 lg:min-h-9 lg:rounded-md lg:bg-card lg:shadow-search!">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="size-11 lg:size-6" aria-label={t("search")} onClick={() => setQuery("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
