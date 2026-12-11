@@ -1381,3 +1381,24 @@ Founder decision, 11 Dec 2026: "Just build them and it's fine." A one-off except
 - Colour: only tokens. `--illustration-line`, `--illustration-accent` and `--illustration-backdrop` are generated for every theme in Day and Night by `scripts/themes/build-palettes.ts` (line: the theme's sage accent warmed 30% toward its sand; accent: its chart-4; backdrop: the card blended toward the sage), and object faces use `--surface-card`. Lines and accent keep 3:1 on the backdrop, the card and the page (`tests/unit/theme-contract.test.ts`); `tests/unit/illustrations.test.ts` rejects hex and named colours in the art.
 - Pictures and where they are used: empty states (list, people, files, events, messages, giving, courses, community, search) through `EmptyState` and `CardsEmptyState`'s new `illustration` prop; error (`src/app/workspaces/error.tsx`, `src/app/workspaces/[tenantId]/error.tsx`); no access and not found (`AccessState`, `PublicUnavailable`, follow-up case and referral detail); offline (the PWA fallback from `scripts/generate-offline.ts`, check-in offline); success (registered for the success screens, no consumer yet); template covers (Docs templates panel by category, Forms new-form picker and the forms list's template row, Newsletter template picker beside the real email thumbnails); Ads objectives (`ObjectiveArt` in the objective step, one per `adGoals` entry plus the generic target).
 - Review page: `/workspaces/[tenantId]/settings/illustrations` (owners and admins, not in the navigation).
+
+### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
+
+Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish on phones, the rest"; no new kit item). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item, so no `kitProvenance` row changes and nothing was measured with `scripts/ui-identical.sh`. Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Social')`, `workflows(true)`, `ads()`); Eden has no reference for these screens beyond the Publish home (M7a). Desktop (1024px and up) is unchanged.
+
+| Piece | Approved item | Reused Harvest file | Change |
+| --- | --- | --- | --- |
+| Dashboard pair (Reach or Views, Engagement) | `stat-card12` | `phone-stat-pair.tsx` | A figure may carry its own number format (the Ads pair mixes money and a count). |
+| People reached chart | `chart69` | `phone-views-chart.tsx` | None. |
+| Latest conversations | `chat-ui1` | the chat row of `phone-inbox-list.tsx` (`chat-list-row.tsx`) | Used by the new Harvest-owned `phone-social-dashboard.tsx`; a row opens the conversation full screen in the inbox. |
+| Auto-DM rule cards with a switch | `switch-card1` | `rule-row.tsx` | Phone card: platform tile, name and trigger (opens the rule), "keyword → reply" line, "Account · On/Off" with the switch. Counts move to the rule's Activity. |
+| Sending is off | `banner1` | `ui/banner.tsx` through `hard-off-notice.tsx` | Phones show the warning bar with the title only; desktop keeps the card. |
+| Rule editor steps | `stepper1` (`stepper3` not installed) | `stepper.tsx`, `rule-editor.tsx` | Settings and Activity as chips on phones; the in-page back link is the shell's back arrow. |
+| Test mode | `drawer1` | `phone-drawer.tsx` | On phones test mode opens in the bottom drawer from "Try it" under the preview. |
+| Turn on (review) | `dashboard-modal24` (desktop), `dashboard-modal19` pattern | `enable-review.tsx`, `phone-form.ts` | Full screen on phones. |
+| Ads pair (Spend, Link clicks) | `stat-card12` | `phone-stat-pair.tsx` via `AdsPhoneSummary` | Cost per click under Link clicks. |
+| Campaign cards | `tables14` | `ads-table.tsx` (`AdsPhoneCards`) | Name and delivery status, "network · goal", budget, reach, clicks, switch; the card opens the edit panel (full width). |
+| Ads list header | phone list header, `button-group15` | `phone-list-head.tsx`, `create-button.tsx` | Account picker, round Create and More (Refresh, Overview, Rules, Leads, Boost a post), level chips, range button, count. |
+| New ad | `form-layout20` + `stepper1` | `ad-wizard.tsx`, `ad-steps.tsx` | The mode choice is a select on phones (three segments do not fit). |
+
+Not built in this PR: the newsletter, link in bio and articles phone screens (second PR); the dashboard's "Next posts and drafts" row (the prototype dashboard has none; Publish and Scheduled show them).

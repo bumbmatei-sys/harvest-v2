@@ -135,7 +135,7 @@ test("ads manager: accounts, three-level table, filters, switches, columns, edit
   expect(errors).toEqual([]);
 });
 
-test("ads manager on a phone: cards instead of a table, 44px targets", async ({ page }) => {
+test("ads manager on a phone: campaign cards instead of a table, 44px targets", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 360, height: 800 });
   const tenant = await workspace(page);
@@ -143,8 +143,9 @@ test("ads manager on a phone: cards instead of a table, 44px targets", async ({ 
   await page.locator("[data-ads-find]").click();
   await page.getByRole("button", { name: "Refresh" }).first().click();
   await ready(page);
-  await expect(page.locator('[data-slot="data-table-cards"]')).toBeVisible();
-  const small = await page.locator('[data-slot="data-table-cards"] [role=switch], [data-slot="data-table-cards"] [data-ads-open]').evaluateAll((els) => els.filter((el) => { const r = (el.closest("label") ?? el).getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length);
+  // Harvest Mobile M7b: the prototype's campaign cards (AdsPhoneCards) replace the table on a phone.
+  await expect(page.locator("[data-ads-phone-cards]")).toBeVisible();
+  const small = await page.locator("[data-ads-phone-cards] [role=switch], [data-ads-phone-cards] [data-ads-open]").evaluateAll((els) => els.filter((el) => { const r = (el.closest("label") ?? el).getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length);
   expect(small).toBe(0);
 });
 

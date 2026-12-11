@@ -95,7 +95,7 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await page.goto(publishUrl);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     // The Social page pills in the prototype's order, Publish active.
-    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
+    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover", "Dashboard"]);
     await expect(pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
     await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
     await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();

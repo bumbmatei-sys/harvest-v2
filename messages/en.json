@@ -5414,7 +5414,8 @@
       "edit": "Edit",
       "activity": "Activity",
       "enabledToast": "{name} is on",
-      "disabledToast": "{name} is off"
+      "disabledToast": "{name} is off",
+      "then": "then"
     },
     "triggers": {
       "comment": {
@@ -5651,7 +5652,8 @@
         "stop": "Stopped by a stop word",
         "unavailable": "Needs text to decide"
       },
-      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest."
+      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest.",
+      "open": "Try it"
     },
     "activity": {
       "loadFailed": "The activity could not be loaded.",
@@ -10868,6 +10870,19 @@
       "flagged": "Flagged",
       "failed": "Failed",
       "unavailable": "Unavailable"
+    },
+    "phone": {
+      "more": "More actions",
+      "spend": "Spend",
+      "clicks": "Link clicks",
+      "perClick": "{amount} per click",
+      "budget": "Budget",
+      "reach": "Reach",
+      "clicksShort": "Clicks",
+      "count": "{level, select, campaigns {{count, plural, one {# campaign} other {# campaigns}}} adsets {{count, plural, one {# ad set} other {# ad sets}}} other {{count, plural, one {# ad} other {# ads}}}}",
+      "open": "Open {name}",
+      "on": "On",
+      "off": "Off"
     }
   },
   "DiscoverScreens": {
@@ -13042,6 +13057,17 @@
     },
     "inbox": {
       "title": "Social inbox"
+    },
+    "dashboard": {
+      "title": "Social dashboard",
+      "figures": "Figures for the last 28 days",
+      "reached": "People reached",
+      "perDay": "{metric} per day",
+      "conversations": "Conversations",
+      "seeAll": "See all",
+      "noConversationsTitle": "You are all caught up",
+      "noConversations": "New messages and comments show up here.",
+      "openInbox": "Open the inbox"
     }
   },
   "SocialCalendarFeed": {

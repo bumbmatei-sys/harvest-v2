@@ -174,6 +174,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "autoDm", group: "publishing", mode: "public", label: "autoDm", icon: MessageCircleReply, path: "/social/auto-dm", match: under("/social/auto-dm"), permission: "social:auto_dm", feature: "social", phoneRank: 5 },
   { id: "ads", group: "publishing", mode: "public", label: "ads", icon: Target, path: "/social/ads", match: under("/social/ads"), permission: "ads:manage", feature: "social", phoneRank: 6 },
   { id: "socialAnalytics", group: "publishing", mode: "public", label: "socialAnalytics", icon: ChartNoAxesCombined, path: "/social/analytics", match: under("/social/analytics"), permission: "social:analytics", feature: "social", phoneRank: 3 },
+  // Harvest Mobile M7b: the prototype's Social Dashboard pill, last after Discover (phone only; desktop keeps Analytics in the sidebar).
+  { id: "socialDashboard", group: "publishing", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/social/dashboard", match: under("/social/dashboard"), permission: "social:analytics", feature: "social", phoneOnly: true, phoneRank: 3000 },
   // Public > Newsletter, Website.
   { id: "newsletterAnalytics", group: "newsletter", mode: "public", label: "newsletterAnalytics", icon: ChartLine, path: "/newsletter/analytics", match: under("/newsletter/analytics"), permission: "newsletter:analytics", feature: "newsletter" },
   { id: "newsletterCampaigns", group: "newsletter", mode: "public", label: "newsletterCampaigns", icon: MailPlus, path: "/newsletter/campaigns", match: under("/newsletter/campaigns"), permission: "newsletter:campaigns", feature: "newsletter" },

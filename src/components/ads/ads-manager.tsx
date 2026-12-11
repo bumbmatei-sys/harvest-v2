@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { LayoutDashboard, ListChecks, Megaphone, Plus, Rocket, RotateCw, Target, Users } from "lucide-react";
+import { Ellipsis, LayoutDashboard, ListChecks, Megaphone, Plus, Rocket, RotateCw, Target, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,12 @@ import { RangePicker } from "@/components/social/analytics/range-picker";
 import { AdsEditPanel, type EditActions } from "@/components/ads/ads-edit-panel";
 import { useAdsError } from "@/components/ads/ads-error";
 import { AdsHealthBanner } from "@/components/ads/ads-health-banner";
-import { AdsSummary } from "@/components/ads/ads-summary";
-import { AdsTable, ColumnsMenu } from "@/components/ads/ads-table";
+import { AdsPhoneSummary, AdsSummary } from "@/components/ads/ads-summary";
+import { AdsPhoneCards, AdsTable, ColumnsMenu } from "@/components/ads/ads-table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useAdsManager } from "@/components/ads/use-ads-manager";
 import { bulkItems, columnsFor, flatten, pruneSelection, visibleRows, type ColumnGroup, type ColumnId, type Entity, type Tab } from "@/lib/ads/view";
 import { presetRange, todayIn } from "@/lib/social/analytics-view";
@@ -68,11 +72,36 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   const refresh = async () => { setRefreshing(true); setNotice(""); const result = await data.refresh(); setRefreshing(false); if (result.ok) notify.success(t("refreshed")); else setNotice(t("errors.provider")); };
   const find = async () => { setFinding(true); setNotice(""); try { const result = await data.findAccounts(); if (!result.linked) setNotice(result.connections ? t("empty.noneFound") : t("empty.noConnection")); } catch { setNotice(t("errors.generic")); } finally { setFinding(false); } };
 
-  const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+  const base = `/workspaces/${tenantId}/social/ads`;
+  const accountSelect = (className: string, phone = false) => <NativeSelect value={data.account?.id ?? ""} onChange={(event) => { data.selectAccount(event.target.value); setPicked({ campaigns: [], adsets: [], ads: [] }); }} className={className} aria-label={t("account.label")} {...(phone ? { "data-ads-phone-account": "" } : { "data-ads-account": "" })}>
+    {data.accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{t("account.option", { name: account.name, network: t.has(`networks.${account.network}`) ? t(`networks.${account.network}`) : t("networks.other") })}</NativeSelectOption>)}</NativeSelect>;
+  // Phones (prototype publish.js `ads()` in the shared phone list header): the account picker with the round Create and More buttons, the level
+  // chips with the compact range button, then the count. Refresh, Overview, Rules, Leads and Boost sit in More; desktop keeps its header.
+  const phoneHead = <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+    <h1 className="sr-only">{t("title")}</h1>
+    <div {...phoneListSlot("lead")} className="min-w-0">{data.accounts.length > 0 ? accountSelect("min-h-11 w-full", true) : <span aria-hidden="true" />}</div>
+    <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      {data.account && <PhoneRoundButton asChild label={t("create")} data-list-add=""><Link href={`${base}/new?account=${data.account.id}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-ads-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {data.account && <DropdownMenuItem className="min-h-11" disabled={refreshing} onSelect={() => void refresh()}><RotateCw aria-hidden="true" />{refreshing ? t("refreshing") : t("refresh")}</DropdownMenuItem>}
+          <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/overview`}><LayoutDashboard aria-hidden="true" />{t("overviewLink")}</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/rules`}><ListChecks aria-hidden="true" />{t("rulesLink")}</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/leads`}><Users aria-hidden="true" />{t("leadsLink")}</Link></DropdownMenuItem>
+          {data.account && <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/new?mode=boost&account=${data.account.id}`}><Rocket aria-hidden="true" />{t("boost")}</Link></DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+    {data.account && flat.campaigns.length > 0 && <div {...phoneListSlot("chips")} className="min-w-0"><ChipRow label={t("tabs.label")} labelHidden className="mx-0 px-0"
+      chips={(["campaigns", "adsets", "ads"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, onSelect: () => setTab(id) }))} /></div>}
+    {data.account && <div {...phoneListSlot("chips-end")}><RangePicker compact range={range} today={today} onChange={setRange} /></div>}
+    {data.account && flat.campaigns.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { level: tab, count: rows.length })}</p>}
+  </div>;
+  const header = <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 phone-list:hidden">
     <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone: timezone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
-      {data.accounts.length > 0 && <NativeSelect value={data.account?.id ?? ""} onChange={(event) => { data.selectAccount(event.target.value); setPicked({ campaigns: [], adsets: [], ads: [] }); }} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={t("account.label")} data-ads-account>
-        {data.accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{t("account.option", { name: account.name, network: t.has(`networks.${account.network}`) ? t(`networks.${account.network}`) : t("networks.other") })}</NativeSelectOption>)}</NativeSelect>}
+      {data.accounts.length > 0 && accountSelect("min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9")}
       {data.account && <RangePicker range={range} today={today} onChange={setRange} />}
       {data.account && <Button type="button" variant="outline" size="responsive" disabled={refreshing} onClick={() => void refresh()}><RotateCw aria-hidden="true" />{refreshing ? t("refreshing") : t("refresh")}</Button>}
       <Button asChild variant="outline" size="responsive"><Link href={`/workspaces/${tenantId}/social/ads/overview`}><LayoutDashboard aria-hidden="true" />{t("overviewLink")}</Link></Button>
@@ -96,21 +125,25 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="ads-content" data-ads-ready={busy ? undefined : "true"}>
     <AdsHealthBanner account={data.account} alerts={data.alerts} onDismiss={(id) => void data.mutate(() => data.api.dismissAlert(id)).catch((error) => setNotice(explain(error)))} />
     {data.truncated && <Alert role="status"><AlertDescription>{t("states.truncated")}</AlertDescription></Alert>}
-    <AdsSummary results={data.results} ids={campaignIds} range={range} currency={currency} />
+    <div className="phone-list:hidden"><AdsSummary results={data.results} ids={campaignIds} range={range} currency={currency} /></div>
+    <div className="hidden phone-list:block"><AdsPhoneSummary results={data.results} ids={campaignIds} range={range} currency={currency} /></div>
+    {flat.campaigns.length > 0 && <div className="hidden phone-list:block"><AdsPhoneCards rows={rows} results={data.results} currency={currency} today={today}
+      network={t.has(`networks.${data.account.network}`) ? t(`networks.${data.account.network}`) : t("networks.other")} onToggle={(row, on) => request([row], on)} onOpen={(row) => setOpened(row.id)} busyId={busyId} writable
+      empty={<EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />} /></div>}
     {flat.campaigns.length === 0
       ? <EmptyState icon={Target} title={t("empty.noCampaignsTitle")} description={t("empty.noCampaigns")} solid
         action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/ads/new?account=${data.account.id}`}>{t("create")}</Link></Button>}
         secondary={<Button type="button" variant="outline" size="responsive" disabled={refreshing} onClick={() => void refresh()}>{t("refresh")}</Button>} />
-      : <AdsTable tab={tab} rows={rows} results={data.results} currency={currency} today={today} columns={columnsFor(group, custom)} selected={picked[tab]} onSelect={(ids) => setPicked((current) => ({ ...current, [tab]: ids }))}
+      : <div className="phone-list:hidden"><AdsTable tab={tab} rows={rows} results={data.results} currency={currency} today={today} columns={columnsFor(group, custom)} selected={picked[tab]} onSelect={(ids) => setPicked((current) => ({ ...current, [tab]: ids }))}
         tabs={{ value: tab, onChange: setTab, counts }} onToggle={(row, on) => request([row], on)} onOpen={(row) => setOpened(row.id)} busyId={busyId} writable loading={busy && rows.length === 0}
         toolbar={<ColumnsMenu group={group} custom={custom} onGroup={setGroup} onCustom={setCustom} />}
         bulk={<><Button type="button" size="responsive" variant="outline" onClick={() => request(rows.filter((row) => picked[tab].includes(row.id)), true)}>{t("table.bulkOn")}</Button>
           <Button type="button" size="responsive" variant="outline" onClick={() => request(rows.filter((row) => picked[tab].includes(row.id)), false)}>{t("table.bulkOff")}</Button></>}
-        empty={<EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />} />}
+        empty={<EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />} /></div>}
   </div>;
 
-  return <div className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined}>
-    {header}
+  return <PhoneListHead className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined}>
+    {header}{phoneHead}
     {notice && <Alert variant="destructive" role="alert"><AlertDescription>{notice}</AlertDescription></Alert>}
     <div className={busy && data.status !== "loading" ? "opacity-60 transition-opacity" : undefined}>{body}</div>
     <AdsEditPanel row={open} currency={currency} today={today} actions={actions} onClose={() => setOpened(null)} />
@@ -118,5 +151,5 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
       title={pending && pending.rows.length === 1 ? t("confirmOn.title", { name: pending.rows[0].name }) : t("confirmOn.titleMany", { count: pending?.rows.length ?? 0 })}
       description={t("confirmOn.body")} confirmLabel={t("confirmOn.confirm")} cancelLabel={t("confirmOn.cancel")}
       onConfirm={async () => { const current = pending; setPending(null); if (current) await toggleNow(current.rows, true); }} />
-  </div>;
+  </PhoneListHead>;
 }
