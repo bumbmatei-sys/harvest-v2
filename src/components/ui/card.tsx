@@ -1,12 +1,14 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+/** Elevation (docs/design-system.md "Elevation"): every card takes the shared `shadow-soft` lift; a nested card stays flat, inside another card or a dialog, sheet or popover. */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
       className={cn(
         "flex flex-col gap-(--card-gap) rounded-xl border bg-card py-(--card-pad) text-card-foreground shadow-soft",
+        "in-data-[slot=card]:shadow-none in-data-[slot=dialog-content]:shadow-none in-data-[slot=sheet-content]:shadow-none in-data-[slot=popover-content]:shadow-none",
         className
       )}
       {...props}
