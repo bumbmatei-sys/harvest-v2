@@ -5,7 +5,7 @@
 ## What it covers
 
 - A ministry owner publishes a community event. A guest creates a free account with a test email and code, joins the community, and RSVPs **Going** from the member event page.
-- The guest submits the hosted CRM **Event registration** form once, through the form's API (the same approach as `crm-forms-publication.spec.ts`). People contains a single contact with the form as a source.
+- The guest submits the hosted CRM **Event registration** form once, through the form's API. People contains a single contact with the form as a source.
 - A ministry admin checks the guest in online by tapping the roster control. The check-in survives a reload, and the guest's account data export records the RSVP and attendance for that event.
 - The guest explicitly requests follow-up through Connect and verifies the request with their existing account. The claim reuses the People contact. Staff opens the case from Follow-up, assigns it, and works it through to **Closed**. The case links back to the same contact. The account export and case records establish the order of RSVP, check-in, opening the case, and closure.
 - The unassigned member receives the same 403 for an existing or unknown case. The check-in API returns the same 404 for an existing or unknown event when access is denied. A separate ministry cannot retrieve the contact, check-in, or case.
@@ -18,7 +18,7 @@
 - Changing the `@example.invalid` vs `@example.test` intake rule. The hosted synthetic intake accepts `@example.test`, which the test uses.
 - Opening a Follow-up case from the People page or from an RSVP/check-in rule. The existing **Open cases** action uses verified Connect responses.
 - Displaying attendance and the combined RSVP, check-in, and follow-up history on the People activity timeline. The test reads attendance from the guest's data export and follow-up events from the case.
-- The hosted form page itself; `crm-forms-publication.spec.ts` covers it, and this journey submits through the form's API.
+- The hosted form page itself rendered in a browser. This journey, and `crm-forms-publication.spec.ts`, use the form's API (`GET /f/{slug}` for the proof, `POST /f/{slug}/submit`), and no browser spec renders the public form page yet.
 - Offline check-in, QR passes, dark mode and real delivery.
 
 ## Run locally
