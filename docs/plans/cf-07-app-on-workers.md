@@ -41,4 +41,4 @@ Founder-authorized disposable resources, all deleted afterwards: a schema-only N
 - With static assets (deploy job with its own token): manifest, offline page and the existing browser and PWA suites against staging.
 - Load profile (including connection pressure from holding a connection for the whole page transfer, up to the 15 s deadline), observability, deploy and rollback rehearsal, and the runbook. Exact devDependency pins for `@opennextjs/cloudflare` 1.20.18 and `@opennextjs/aws` 4.2.0, and report the cookie interop bug upstream. Make the build reproducible in CI (pinned devDependencies or a tooling job) with the patch step.
 - Multipart and large uploads, the public download redirect, and the CF-04 Queue/Cron run on real Workers.
-- CF-06 (Cloudflare email) is **skipped for launch** (founder, 26 Nov). Resend stays the transactional provider.
+- CF-06 (Cloudflare email) was skipped for launch (founder, 26 Nov). **Replaced 11 Dec 2026:** transactional email moves to Cloudflare Email Service behind `EMAIL_PROVIDER` (default `resend`, Resend stays the backup); see `docs/runbooks/email-sending.md`.

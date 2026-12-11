@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { tapArea } from "@/lib/tap-area";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { CopyButton } from "@/components/copy-button";
@@ -200,7 +201,7 @@ export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: st
     <section id="sender-clicks" aria-labelledby="sender-clicks-title" className="scroll-mt-20 space-y-3" data-click-tracking={clicks.clickTracking ? "on" : "off"}>
       <h2 id="sender-clicks-title" className="text-lg font-semibold">{t("clicks.title")}</h2>
       <div className="flex max-w-xl items-start gap-3">
-        <Switch id="sender-click-tracking" className="mt-1" checked={clicks.clickTracking} disabled={!clicks.canEdit || clicksState === "saving"}
+        <Switch id="sender-click-tracking" className={`mt-1 ${tapArea.switch}`} checked={clicks.clickTracking} disabled={!clicks.canEdit || clicksState === "saving"}
           aria-describedby="sender-click-tracking-description" onCheckedChange={(on) => void saveClicks(on)} />
         <div className="min-w-0 space-y-1">
           <Label htmlFor="sender-click-tracking" className="flex min-h-11 items-center text-sm font-medium sm:min-h-0">{t("clicks.label")}</Label>

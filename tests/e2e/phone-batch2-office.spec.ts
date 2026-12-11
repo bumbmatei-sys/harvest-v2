@@ -1,0 +1,223 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
+
+// Phone batch 2 (founder approval of 10 Dec 2026, no new kit items): M4 Reports, Forms and Imports and M5 Docs and Storage details on phones, from the
+// founder's prototype (people.js, office.js). Desktop stays as it was. Synthetic @example.invalid data and the local test database only.
+// Screenshots go to B2_SHOTS (default audit-shots/, which CI uploads); they are never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+const dir = process.env.B2_SHOTS ?? "audit-shots";
+const post = (page: Page, url: string, data: unknown) => page.request.post(url, { headers: { origin }, data, timeout: 120_000 });
+// A 2 x 2 PNG, enough for the file detail's picture preview.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAAOAAEXu8jxAAAAAElFTkSuQmCC", "base64");
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+/** Light and dark at the current width: a screenshot each, no sideways scroll, 44px targets, axe (WCAG 2.2 AA). */
+async function checkScreen(page: Page, name: string, { scope = "[data-shell-content]", axe = true }: { scope?: string; axe?: boolean } = {}) {
+  const width = page.viewportSize()!.width;
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.screenshot({ path: `${dir}/b2-${name}-${width}-${mode}.png` });
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} ${mode} sideways scroll`).toBe(true);
+    expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${width} ${mode} targets under 44px`).toEqual([]);
+    if (axe && width === 390) {
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+      expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    }
+  }
+}
+
+test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged", async ({ page }) => {
+  test.setTimeout(1_200_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`, api = `/api${root}`;
+  const tag = randomUUID().slice(0, 6);
+  for (const name of ["Andrei Pop", "Daniel Stan", "Elena Radu", "Maria Ionescu", "Ana Lupu", "Ioan Marin"]) expect((await post(page, `${api}/contacts`, { name, email: `${name.split(" ")[0]!.toLowerCase()}-${tag}@example.invalid` })).ok()).toBe(true);
+  const prayer = (await (await post(page, `${api}/crm/forms`, { template: "prayer", destination: { type: "people" } })).json()).id as string;
+  const { definition } = await (await page.request.get(`${api}/crm/forms/${prayer}`)).json() as { definition: { revision: number } };
+  expect((await post(page, `${api}/crm/forms/${prayer}/publication`, { action: "publish", slug: `prayer-${tag}`, revision: definition.revision })).ok()).toBe(true);
+  expect((await post(page, `${api}/crm/forms`, { template: "event", destination: { type: "people" } })).ok()).toBe(true);
+  const imported = (await (await post(page, `${api}/crm/imports`, { entity: "person", clientKey: randomUUID(), fileName: "people.csv", csv: "Name,Email\nSynthetic A,a@example.invalid\nSynthetic B,b@example.invalid" })).json()).id as string;
+  const doc = (await (await post(page, `${api}/docs`, { title: "Sunday service" })).json()).id as string;
+  expect((await post(page, `${api}/docs`, { title: "Good Friday" })).ok()).toBe(true);
+  const main = page.locator("main");
+
+  // Two ministry uploads (desktop upload dialog): a picture and a text file.
+  await page.goto(`${root}/files`);
+  for (const file of [{ name: "welcome.png", mimeType: "image/png", buffer: png }, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic notes\n") }]) {
+    await page.getByTestId("upload-open").click();
+    await page.getByLabel("Choose file").setInputFiles(file);
+    await page.getByRole("button", { name: "Upload file", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "File uploaded and ready." })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+
+  // Desktop unchanged: the period tabs and card exports, the forms table and templates, the imports table, the files table.
+  await page.goto(`${root}/crm/reports`);
+  await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeVisible();
+  await expect(main.locator("[data-report-phone-bar]")).toBeHidden();
+  await expect(main.getByTestId("report-export-deals")).toBeVisible();
+  for (const [name, path, ready] of [["reports", "/crm/reports", main.getByTestId("report-export-deals")], ["forms", "/crm/forms", main.getByRole("table")],
+    ["imports", "/crm/imports", main.getByRole("table", { name: "Import history" })], ["files", "/files", main.getByTestId("recent-files")], ["docs", "/docs", main.getByRole("table")]] as const) {
+    await page.goto(`${root}${path}`);
+    await expect(ready).toBeVisible();
+    for (const rows of await main.locator("[data-phone-rows]").all()) await expect(rows).toBeHidden();
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${name} desktop sideways scroll`).toBe(false);
+    for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/b2-${name}-1440-${mode}.png` }); }
+  }
+  await page.goto(`${root}/crm/forms/${prayer}`);
+  await expect(main.locator("[data-publication-state]")).toHaveText("Published");
+  await expect(page.locator("[data-form-phone-bar]")).toBeHidden();
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.screenshot({ path: `${dir}/b2-form-1440-${mode}.png` }); }
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const full = width === 390;
+
+    // Reports: the period button (a menu of the five periods), the scope badge and More with the CSV exports; the stat cards in pairs.
+    await page.goto(`${root}/crm/reports`);
+    const bar = main.locator("[data-report-phone-bar]");
+    await expect(bar.getByRole("button", { name: "Reporting period: 30 days" })).toBeVisible();
+    await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
+    await expect(main.getByTestId("report-export-deals")).toBeHidden();
+    const cards = main.getByTestId("report-stat");
+    const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+    expect(Math.abs(first.y - second.y)).toBeLessThan(1);
+    await checkScreen(page, "reports");
+    if (full) {
+      await bar.getByRole("button", { name: "More actions" }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
+      await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
+      await page.keyboard.press("Escape");
+      await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();
+      await page.getByRole("menuitemradio", { name: "7 days" }).click();
+      await expect(main.getByTestId("reports-page")).toHaveAttribute("data-period", "last7");
+      await expect(bar.getByRole("button", { name: "Reporting period: 7 days" })).toBeVisible();
+    }
+
+    // Forms: the phone list header (search, More and +), All/Published/Draft pills, the count, then one card of rows with status and counts.
+    await page.goto(`${root}/crm/forms`);
+    await expect(main.locator("[data-phone-count]")).toHaveText("2 forms");
+    expect(await phoneListOrderProblems(page)).toEqual([]);
+    const rows = main.locator("[data-phone-rows] [data-form-row]");
+    await expect(rows).toHaveCount(2);
+    await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("Published");
+    await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("0 responses");
+    await checkScreen(page, "forms");
+    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
+    await expect(main.locator("[data-phone-count]")).toHaveText("1 form");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Event registration");
+
+    // New form: templates as compact cards, the shell's back button instead of the close button.
+    await page.goto(`${root}/crm/forms/new`);
+    await expect(main.locator("[data-form-new] a[aria-label]").first()).toBeHidden();
+    await checkScreen(page, "form-new");
+
+    // The form builder: no breadcrumb; More and the Publish pill in the top bar; the add-question menu in the bottom drawer.
+    await page.goto(`${root}/crm/forms/${prayer}`);
+    await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
+    await expect(page.locator("[data-phone-title]")).toHaveText("Form");
+    const formBar = page.locator("[data-form-phone-bar]");
+    await expect(formBar.getByRole("button", { name: "More actions" })).toBeVisible();
+    await expect(main.locator("[data-publish]")).toBeHidden();
+    await checkScreen(page, "form", { scope: "body" });
+    if (full) {
+      await formBar.getByRole("button", { name: "More actions" }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish"]);
+      await page.keyboard.press("Escape");
+      await main.locator("[data-add-question]").click();
+      const drawer = page.getByRole("dialog", { name: "Add question" });
+      await expect(drawer).toBeVisible();
+      await checkScreen(page, "form-add-question", { scope: "[role=dialog]" });
+      await drawer.locator("[data-group]").first().click();
+      await expect(drawer.locator("[data-submenu]")).toBeVisible();
+      await drawer.getByRole("button", { name: "Back" }).first().click();
+      await expect(drawer.locator("[data-submenu]")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+
+    // Imports: More (import status) and +, the count, one card of rows; New import fills the screen with the drop area.
+    await page.goto(`${root}/crm/imports`);
+    await expect(main.locator("[data-phone-count]")).toHaveText("1 import");
+    expect(await phoneListOrderProblems(page, { lead: false, chips: false })).toEqual([]);
+    await expect(main.locator("[data-phone-rows] li")).toHaveCount(1);
+    await expect(main.getByRole("table", { name: "Import history" })).toBeHidden();
+    await checkScreen(page, "imports");
+    await main.locator("[data-list-add]").click();
+    const dialog = page.getByRole("dialog", { name: "Import a CSV file" });
+    expect((await dialog.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);
+    await expect(dialog.locator("[data-drop-zone]")).toBeVisible();
+    await checkScreen(page, "import-new", { scope: "[role=dialog]" });
+    await page.keyboard.press("Escape");
+
+    // One import: the status line kept, the compact "Step 1 of 4" stepper.
+    await page.goto(`${root}/crm/imports/${imported}`);
+    await expect(main.locator('[data-slot="stepper-compact"]')).toContainText("Step 1 of 4");
+    await expect(main.getByText("Mapping", { exact: true })).toBeVisible();
+    await checkScreen(page, "import");
+
+    // Docs: the row menu in the bottom drawer, rename and move full screen, the page tools in the drawer frame.
+    await page.goto(`${root}/docs`);
+    await expect(page.locator('[data-hydrated="true"]')).toHaveCount(1);
+    await main.getByRole("button", { name: "Actions for Good Friday" }).click();
+    const menu = page.locator("[data-doc-row-menu]");
+    await expect(menu.getByRole("button")).toContainText(["Open", "Rename", "Duplicate", "Move to…", "Archive", "Move to trash"]);
+    await checkScreen(page, "docs-row-menu", { scope: "[role=dialog]" });
+    await menu.getByRole("button", { name: "Rename" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename doc" });
+    expect((await rename.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);
+    await checkScreen(page, "docs-rename", { scope: "[role=dialog]" });
+    await page.keyboard.press("Escape");
+    await page.goto(`${root}/docs/${doc}`);
+    await page.locator("[data-docs-menu-trigger]").click();
+    await page.getByRole("tab", { name: "This page" }).click();
+    await page.locator("[data-docs-menu]").getByRole("button", { name: "Show page history" }).click();
+    await expect(page.locator('[data-docs-panel-sheet="drawer"]')).toBeVisible();
+    const history = page.locator('[data-docs-panel-sheet="drawer"] [data-docs-panel="history"]');
+    await expect(history.getByText("No earlier versions yet").or(history.locator("[data-history] li").first())).toBeVisible();
+    await checkScreen(page, "doc-history", { scope: '[data-docs-panel-sheet="drawer"]' });
+    await page.keyboard.press("Escape");
+
+    // Storage: the folder row scrolls sideways; the files as phone rows or a grid; a file opens full screen.
+    await page.goto(`${root}/files`);
+    const folders = main.getByTestId("folder-cards");
+    expect(await folders.evaluate((list) => getComputedStyle(list).overflowX)).toBe("auto");
+    const recent = main.getByTestId("recent-files");
+    await expect(recent.locator("[data-phone-rows] li")).toHaveCount(2);
+    await checkScreen(page, "files");
+    await recent.getByRole("button", { name: "welcome.png" }).click();
+    const detail = page.locator("[data-file-detail]");
+    await expect(detail.locator('[data-file-preview="image"] img')).toBeVisible();
+    await expect(detail.locator("[data-file-facts]")).toContainText("Private to ministry");
+    await expect(detail.getByRole("button", { name: "Download welcome.png" })).toBeVisible();
+    await checkScreen(page, "file-detail", { scope: "[data-file-detail]" });
+    await detail.getByRole("button", { name: "Back" }).click();
+    await recent.getByRole("button", { name: "Grid view" }).click();
+    await expect(recent.locator("[data-phone-grid] li")).toHaveCount(2);
+    await checkScreen(page, "files-grid");
+    await recent.getByRole("button", { name: "List view" }).click();
+    await page.locator("[data-list-add], [data-testid=upload-open-phone], [data-testid=upload-open]").filter({ visible: true }).first().click();
+    const upload = page.getByRole("dialog", { name: "Upload a file" });
+    expect((await upload.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);
+    await expect(upload.locator("[data-drop-zone]")).toBeVisible();
+    await checkScreen(page, "upload", { scope: "[role=dialog]" });
+    await page.keyboard.press("Escape");
+  }
+  expect(errors).toEqual([]);
+});

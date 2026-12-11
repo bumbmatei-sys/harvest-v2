@@ -6,7 +6,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createContact, eraseContact, linkCompany, patchContact } from "../../src/server/contacts";
 import { createCompany } from "../../src/server/companies";
 import { createDeal, getDeal, listPipelines, moveDeal, updateDeal } from "../../src/server/crm-deals";
-import { createNote, createTask, getTask, listNotifications, listRelatedTasks, listTasks, markNotificationsRead, updateNote, updateTask } from "../../src/server/crm-tasks";
+import { createNote, createTask, getTask, listNotifications, listRelatedTasks, listTasks, markNotificationsRead, unreadNotificationCount, updateNote, updateTask } from "../../src/server/crm-tasks";
 import { getTimeline } from "../../src/server/activity";
 import { appendOutboxEvent } from "../../src/server/jobs/outbox";
 import { flushOutbox } from "../../src/server/jobs/service";
@@ -24,10 +24,10 @@ const outbox = (key: string) => fixture.admin.query("select kind, payload from o
 
 beforeAll(async () => {
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "member-a2", "viewer-a", "owner-b", "outsider"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.test` })));
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "member-a2", "viewer-a", "owner-b", "outsider"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Tasks A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Tasks B")).tenantId;
-  for (const [email, role] of [["admin-a", "admin"], ["member-a", "member"], ["member-a2", "member"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${email}@example.test`, role);
+  for (const [email, role] of [["admin-a", "admin"], ["member-a", "member"], ["member-a2", "member"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${email}@example.invalid`, role);
   personA = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Priscilla" })).id;
   companyA = (await createCompany(fixture.db, "owner-a", tenantA, { name: "Corinth Tents" })).id;
   await listPipelines(fixture.db, "owner-a", tenantA);
@@ -309,4 +309,18 @@ describe("erasure", () => {
     expect((await getTimeline(fixture.db, "owner-a", tenantA, "company", companyA)).items.some((item) => item.kind === "event" && item.task?.id === task.id)).toBe(true);
     await expect(getTimeline(fixture.db, "owner-a", tenantA, "person", person.id)).rejects.toMatchObject({ status: 404 });
   });
+});
+
+it("counts unread assignments and overdue reminders for one person and ministry", async () => {
+  const db = fixture.db;
+  const count = () => unreadNotificationCount(db, "member-a", tenantA);
+  const before = (await count()).unread;
+  await createTask(db, "member-a", tenantA, { title: "Synthetic overdue reminder", assigneeUserId: "member-a", dueAt: hoursFromNow(-2) });
+  expect(await count()).toEqual({ unread: before + 1 });
+  await createTask(db, "owner-a", tenantA, { title: "Synthetic unread assignment", assigneeUserId: "member-a" });
+  await createTask(db, "owner-a", tenantA, { title: "Synthetic other recipient", assigneeUserId: "member-a2" });
+  expect(await count()).toEqual({ unread: before + 2 });
+  await expect(unreadNotificationCount(db, "member-a", tenantB)).rejects.toMatchObject({ status: 403 });
+  await markNotificationsRead(db, "member-a", tenantA, "all");
+  expect(await count()).toEqual({ unread: 0 });
 });

@@ -9,8 +9,8 @@ export const intakeFingerprint = (value: unknown) => createHmac("sha256", key("i
 type EnvelopeBody = { binding: string; iv: string; tag: string; ciphertext: string };
 export type SealedEnvelope = (EnvelopeBody & { version: 1 }) | (EnvelopeBody & { version: 2; keyId: string });
 export const envelopeKeyId = (envelope: SealedEnvelope) => envelope.version === 2 ? envelope.keyId : LEGACY_KEY_ID;
-function seal(value: unknown, binding: string, keyId: string) {
-  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", getKeyProvider().resolveKey("pending-intake:v1", keyId), iv);
+function seal(value: unknown, binding: string, keyId: string, purpose: KeyPurpose = "pending-intake:v1") {
+  const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", getKeyProvider().resolveKey(purpose, keyId), iv);
   cipher.setAAD(Buffer.from(binding));
   const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return { binding, iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), ciphertext: ciphertext.toString("base64") };
@@ -40,12 +40,28 @@ export function verifyIntakeCapability(token: string, kind: string, code: string
 }
 
 // Raw opener, no audit. Only connect-decrypt.ts may import it; tests/unit/connect-crypto-guard.test.ts enforces that.
-export function openIntake(envelope: SealedEnvelope, expectedBinding: string) {
+function openEnvelope(envelope: SealedEnvelope, expectedBinding: string, purpose: KeyPurpose) {
  if((envelope.version!==1 && envelope.version!==2) || envelope.binding!==expectedBinding)throw new Error("INVALID_ENVELOPE");
  const keyId=envelopeKeyId(envelope);
  if(typeof keyId!=="string")throw new Error("INVALID_ENVELOPE");
- const cipher=createDecipheriv("aes-256-gcm",getKeyProvider().resolveKey("pending-intake:v1",keyId),Buffer.from(envelope.iv,"base64"));
+ const cipher=createDecipheriv("aes-256-gcm",getKeyProvider().resolveKey(purpose,keyId),Buffer.from(envelope.iv,"base64"));
  cipher.setAAD(Buffer.from(expectedBinding));cipher.setAuthTag(Buffer.from(envelope.tag,"base64"));
  return JSON.parse(Buffer.concat([cipher.update(Buffer.from(envelope.ciphertext,"base64")),cipher.final()]).toString("utf8")) as unknown;
 }
 export const invitationRecipientHash=(email:string,binding:string)=>createHmac("sha256",key("invitation-recipient:v1")).update(JSON.stringify([binding,email.toLowerCase()])).digest("hex");
+
+export function openIntake(envelope: SealedEnvelope, expectedBinding: string) {
+  return openEnvelope(envelope, expectedBinding, "pending-intake:v1");
+}
+
+export function sealReferral(value: unknown, binding: string) {
+  const purpose = "church-referral:v1";
+  const keyId = getKeyProvider().currentKeyId(purpose);
+  return { version: 2 as const, keyId, ...seal(value, binding, keyId, purpose) };
+}
+
+// The referral service opens this only after a scoped database read has written the disclosure audit.
+export function openReferral(envelope: SealedEnvelope, binding: string) {
+  if (envelope.version !== 2) throw new Error("INVALID_ENVELOPE");
+  return openEnvelope(envelope, binding, "church-referral:v1");
+}

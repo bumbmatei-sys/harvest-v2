@@ -10,7 +10,7 @@ import { inspectCommunityUpload } from "./files/community-upload-verification";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
-import { withUser } from "./tenancy";
+import { withEventActor } from "./events";
 
 const uuid = z.uuid();
 const uploadInput = communityUploadInput.refine(input => input.kind === "cover");
@@ -29,7 +29,7 @@ async function eventCoverOperation<T>(db: Database, user: string, scope: Scope, 
   if (!eventsEnabled()) throw missing();
   const tenant = uuid.safeParse(scope.tenantId), event = uuid.safeParse(scope.eventId);
   if (!tenant.success || !event.success || (file !== null && !uuid.safeParse(file).success)) throw missing();
-  const { outcome, ...result } = await withUser(db, user, async (tx) => (await tx.execute<{ result: Result<T> }>(sql`
+  const { outcome, ...result } = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: Result<T> }>(sql`
     select public.events_cover_operate(${tenant.data}::uuid,${event.data}::uuid,${action},
       ${file}::uuid,${JSON.stringify(input)}::jsonb) as result`)).rows[0].result);
   if (outcome === "ok" && "data" in result) return result.data;

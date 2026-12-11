@@ -1,4 +1,6 @@
 import { acceptsLegacyCallback, legacyRedirect } from "@/lib/site-address";
+import { apiMutationOriginError } from "@/lib/api-mutation-origin";
+import { apiDenialRoute } from "@/lib/api-denial-route";
 // Explicit entry point for the buffered CF-03 API. Rendering and multipart
 // uploads are outside this entry point until their Worker lifetimes are proven.
 import * as auth from "@/app/api/auth/[...all]/route";
@@ -66,18 +68,6 @@ function privateResponse(response: Response) {
   return result;
 }
 
-async function redactAuthToken(path: string, response: Response) {
-  if (!response.ok || (path !== "/api/auth/get-session" && path !== "/api/auth/sign-in/email-otp")) return response;
-  const body = await response.json() as { token?: string; session?: { token?: string } } | null;
-  if (body) {
-    delete body.token;
-    if (body.session) delete body.session.token;
-  }
-  const headers = new Headers(response.headers);
-  headers.delete("content-length");
-  return Response.json(body, { status: response.status, headers });
-}
-
 export async function fetchBufferedApi(request: Request, env: WorkerBindings) {
   const url = new URL(request.url);
   try {
@@ -87,11 +77,17 @@ export async function fetchBufferedApi(request: Request, env: WorkerBindings) {
     if (url.origin !== settings.origin && !acceptsLegacyCallback(request, settings.addresses)) return privateResponse(new Response(null, { status: 421 }));
     const route = matchApi(request, url.pathname);
     if (!route && url.pathname !== FILE_TRANSFER_PATH) return privateResponse(new Response(null, { status: 404 }));
+    // R2 handles its signed transfer grant and write Origin together below.
+    const originError = route && apiMutationOriginError(request, url.pathname, settings.origin);
+    if (originError) {
+      console.warn({ route: apiDenialRoute(url.pathname) ?? "/api/:route", reason: "origin_denied" });
+      return privateResponse(originError);
+    }
 
     const withAuth = <T>(run: () => Promise<T>) => withWorkerRequest({
       APP_HYPERDRIVE: settings.hyperdrive, database: settings.databaseName, BETTER_AUTH_SECRET: settings.authSecret, addresses: settings.addresses,
       AUTH_IP_ADDRESS_HEADERS: "cf-connecting-ip", cookiePrefix: `harvest-${settings.stage}`,
-      mail: { apiKey: settings.mailKey, from: settings.mailFrom },
+      mail: settings.mail,
     }, request, run);
     const response = await workerSettings.run(settings, async () => {
       if (route) return withAuth(route);
@@ -100,7 +96,7 @@ export async function fetchBufferedApi(request: Request, env: WorkerBindings) {
       return storage.transfer(request, () => withAuth(async () =>
         (await getAuth().api.getSession({ headers: request.headers }))?.user.id));
     });
-    return privateResponse(await redactAuthToken(url.pathname, response));
+    return privateResponse(response);
   } catch {
     console.error("worker_request_failed");
     return privateResponse(new Response(null, { status: 503 }));

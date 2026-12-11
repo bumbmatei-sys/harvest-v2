@@ -1,10 +1,10 @@
-/** Derived from Shadcn UI Kit item product-list7 (premium), registry retrieved 2026-11-25, approved 2026-11-25 (Discover screens). Visual reference only; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item product-list7 (premium), registry retrieved 2026-11-25, approved 2026-11-25 (Discover screens) Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Bookmark, BookmarkCheck, BookOpen, Compass, LayoutGrid, MessagesSquare, Package, Search, SearchX, TriangleAlert } from "lucide-react";
+import { Bookmark, BookmarkCheck, BookOpen, Compass, Gift, LayoutGrid, MessagesSquare, Package, Search, SearchX, Tag, TriangleAlert } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
 import { discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
 import { clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, saveKey, type DiscoverFilters } from "@/lib/discover-ui";
@@ -15,7 +15,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { CatalogViewBar } from "./catalog-view-bar";
 import { DiscoverShelf } from "./discover-shelf";
+import { DiscoverItemBase } from "./item-href";
 import { CommunityRows, ProductRows, SaveToggle, type DiscoverRowItem, type SaveControl } from "./discover-rows";
 import { FilterPopover } from "./filter-popover";
 import { ListingCard, type ListingCardItem } from "./listing-card";
@@ -26,6 +28,7 @@ export type DiscoverPage = { items: DiscoverCard[]; facets: Record<DiscoverType,
 /** The shelves above "All". The page fills them only on the plain browse view with enough listings (src/lib/discover-shelves.ts); an empty shelf is not shown. */
 export type DiscoverShelves = { picks: DiscoverCard[]; personal: boolean; newest: DiscoverCard[]; free: DiscoverCard[] };
 const noShelves: DiscoverShelves = { picks: [], personal: false, newest: [], free: [] };
+const isCatalogBase = (base: string) => base === "/products" || base === "/courses";
 const typeIcons = { all: LayoutGrid, community: MessagesSquare, course: BookOpen, product: Package } as const;
 /** On "All" the phone shows this many communities above the courses and products (prototype `cards(true, { limit: 2 })`). */
 const peopleOnAll = 2;
@@ -37,10 +40,16 @@ const peopleOnAll = 2;
  * ("Find your people", "Made for your growth"); from 1024px the card grid with the shelves. The page URL is the state (every change is a navigation
  * that the server answers), so a link, a reload and the back button all give the same results; "Load more" appends the next server page in place.
  */
-export function DiscoverBrowser({ filters, initial, signedIn, failed, between, shelves = noShelves, savedKeys = [] }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean;
-  failed: boolean; between?: React.ReactNode; shelves?: DiscoverShelves; savedKeys?: readonly string[] }) {
+export function DiscoverBrowser({ filters, initial, signedIn, failed, between, shelves = noShelves, savedKeys = [], base = "/discover", itemBase = null }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean;
+  failed: boolean; between?: React.ReactNode; shelves?: DiscoverShelves; savedKeys?: readonly string[];
+  /**
+   * The page this browser lives on. `/products` and `/courses` are the catalog pages: the same browser locked to one type, with Free and Paid pills, a sort select and a list or
+   * grid switch. Any other base (the ministry's own Discover, `/workspaces/:id/discover`) is the full browser at that address.
+   */
+  base?: string;
+  /** Inside the ministry app: courses and products open under this address so the ministry sidebar stays (see item-href.tsx). */ itemBase?: string | null }) {
   const t = useTranslations("DiscoverScreens"), router = useRouter(), [pending, start] = useTransition();
-  const hrefFor = (to: DiscoverFilters) => `/discover?${filtersToParams(to)}`.replace(/\?$/, "");
+  const catalog = isCatalogBase(base), hrefFor = (to: DiscoverFilters) => `${base}?${filtersToParams(to)}`.replace(/\?$/, "");
   const go = (to: DiscoverFilters) => start(() => router.replace(hrefFor(to), { scroll: false }));
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(savedKeys)), [saveError, setSaveError] = useState(false);
   const here = hrefFor(filters), signInHref = `/sign-in?next=${encodeURIComponent(here)}`;
@@ -59,10 +68,10 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
     filters.category ? t(`categories.${filters.category}`) : "", filters.language ? languageName(filters.language) : ""].filter(Boolean);
   const savedLabel = filters.saved ? t("phone.showAll") : t("phone.showSaved");
 
-  return <div className="space-y-5 lg:space-y-8">
+  return <DiscoverItemBase base={itemBase}><div className="space-y-5 lg:space-y-8">
     <div className="space-y-3.5">
       <div className="flex items-center gap-2">
-        <form role="search" aria-label={t("searchLabel")} action="/discover" method="get" className="min-w-0 flex-1">
+        <form role="search" aria-label={t("searchLabel")} action={base} method="get" className="min-w-0 flex-1">
           {Object.entries({ type: filters.type, category: filters.category, language: filters.language, free: filters.free === undefined ? undefined : filters.free ? "1" : "0",
             saved: filters.saved ? "1" : undefined, sort: filters.sort === "relevance" ? undefined : filters.sort })
             .filter((entry): entry is [string, string] => entry[1] !== undefined).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
@@ -72,7 +81,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
               className="h-11 rounded-full bg-card ps-11 text-base md:text-sm" />
           </div>
         </form>
-        <FilterPopover filters={filters} onChange={go} />
+        <FilterPopover filters={filters} onChange={go} active={filters.free !== undefined || !!filters.category || !!filters.language || filters.sort !== "relevance"} />
         {signedIn
           ? <PhoneRoundButton label={savedLabel} aria-pressed={!!filters.saved} data-discover-saved="" onClick={() => go({ ...filters, saved: filters.saved ? undefined : true })}>
             {filters.saved ? <BookmarkCheck aria-hidden="true" className="size-[18px]" /> : <Bookmark aria-hidden="true" className="size-[18px]" />}
@@ -85,26 +94,32 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
         <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
         <Button type="button" variant="link" className="h-11 min-w-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
       </div>}
-      <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
-        label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type }))} />
+      {catalog
+        ? <PillRow id={`catalog-${base}`} label={t("catalog.pillsLabel")} className="w-fit max-w-full max-lg:hidden" items={[
+          { id: "all", href: hrefFor({ ...filters, free: undefined }), label: t("types.all"), icon: LayoutGrid, active: filters.free === undefined },
+          { id: "free", href: hrefFor({ ...filters, free: true }), label: t("free"), icon: Gift, active: filters.free === true },
+          { id: "paid", href: hrefFor({ ...filters, free: false }), label: t("paid"), icon: Tag, active: filters.free === false }]} />
+        : <PillRow id="discover-types" label={t("typesLabel")} className="w-fit max-w-full max-lg:hidden" items={([undefined, ...discoverTypes] as const).map((type) => ({ id: type ?? "all", href: hrefFor({ ...filters, type }),
+          label: t(`types.${type ?? "all"}`), icon: typeIcons[type ?? "all"], active: filters.type === type }))} />}
       {saveError && <Alert variant="destructive" role="alert"><AlertDescription>{t("phone.saveFailed")}</AlertDescription></Alert>}
     </div>
 
     {between}
 
     <div aria-busy={pending}>
-      <Results key={filtersToParams(filters).toString()} filters={filters} initial={initial} signedIn={signedIn} failed={failed} shelves={shelves} control={control} />
+      <Results key={filtersToParams(filters).toString()} filters={filters} initial={initial} signedIn={signedIn} failed={failed} shelves={shelves} control={control} base={base} onSort={(sort) => go({ ...filters, sort })} />
     </div>
-  </div>;
+  </div></DiscoverItemBase>;
 }
 
 /** The shelves and the results for one search. Keyed by the search, so a new search starts from the server's first page, while the controls above stay mounted. */
-function Results({ filters, initial, signedIn, failed, shelves, control }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean; failed: boolean; shelves: DiscoverShelves;
-  control: SaveControl }) {
+function Results({ filters, initial, signedIn, failed, shelves, control, base, onSort }: { filters: DiscoverFilters; initial: DiscoverPage; signedIn: boolean; failed: boolean; shelves: DiscoverShelves;
+  control: SaveControl; base: string; onSort: (sort: DiscoverFilters["sort"]) => void }) {
   const t = useTranslations("DiscoverScreens");
   const [items, setItems] = useState<DiscoverRowItem[]>(initial.items), [next, setNext] = useState(initial.next), [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
   const [look, setLook] = useState<ListingCardItem | null>(null), [report, setReport] = useState<ListingCardItem | null>(null);
-  const here = `/discover?${filtersToParams(filters)}`.replace(/\?$/, "");
+  const catalog = isCatalogBase(base), [view, setView] = useState<"grid" | "list">("grid");
+  const here = `${base}?${filtersToParams(filters)}`.replace(/\?$/, "");
   const total = filters.type ? initial.facets[filters.type] : discoverTypes.reduce((sum, type) => sum + initial.facets[type], 0);
   const shelf = { onQuickLook: setLook, onReport: setReport };
   const people = items.filter((item) => item.type === "community"), growth = items.filter((item) => item.type !== "community");
@@ -129,38 +144,42 @@ function Results({ filters, initial, signedIn, failed, shelves, control }: { fil
       ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><Link href={here} prefetch={false}>{t("retry")}</Link></Button>} />
       : items.length === 0
         ? hasAnyFilter(filters)
-          ? <EmptyState icon={SearchX} title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href="/discover" prefetch={false}>{t("resetFilters")}</Link></Button>} />
+          ? <EmptyState icon={SearchX} illustration="emptySearch" title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
           : <EmptyState icon={Compass} title={t("emptyTitle")} description={t("emptyBody")} />
         : <>
-          {/* Phone (prototype): rows, no shelves. */}
+          {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}
           <div className="space-y-6 lg:hidden" data-discover-phone="">
+            {catalog && <p role="status" className="text-xs text-muted-foreground" data-catalog-count="">{t("resultCount", { count: total })}</p>}
             {shownPeople.length > 0 && <section aria-labelledby="discover-people" className="space-y-3">
               <h2 id="discover-people" className="text-sm font-normal text-muted-foreground">{filters.type === "community" ? t("types.community") : t("phone.people")}</h2>
               <CommunityRows items={shownPeople} control={control} />
             </section>}
             {growth.length > 0 && <section aria-labelledby="discover-growth" className="space-y-3">
-              <h2 id="discover-growth" className="text-sm font-normal text-muted-foreground">{growthTitle}</h2>
+              <h2 id="discover-growth" className={catalog ? "sr-only" : "text-sm font-normal text-muted-foreground"}>{growthTitle}</h2>
               <ProductRows items={growth} control={control} />
             </section>}
           </div>
           {/* From 1024px: the shelves and the card grid. */}
           <div className="hidden space-y-10 lg:block" data-discover-desktop="">
             {shelves.picks.length > 0 && <DiscoverShelf slot="discover-recommended" title={t("shelves.picks")} subtitle={shelves.personal ? t("shelves.picksPersonal") : t("shelves.picksBody")} items={shelves.picks} {...shelf} />}
-            {shelves.newest.length > 0 && <DiscoverShelf slot="discover-newest" title={t("shelves.newest")} seeAll={`/discover?${filtersToParams({ ...filters, sort: "newest" })}`} items={shelves.newest} {...shelf} />}
-            {shelves.free.length > 0 && <DiscoverShelf slot="discover-free" title={t("shelves.free")} seeAll={`/discover?${filtersToParams({ ...filters, free: true })}`} items={shelves.free} {...shelf} />}
+            {shelves.newest.length > 0 && <DiscoverShelf slot="discover-newest" title={t("shelves.newest")} seeAll={`${base}?${filtersToParams({ ...filters, sort: "newest" })}`} items={shelves.newest} {...shelf} />}
+            {shelves.free.length > 0 && <DiscoverShelf slot="discover-free" title={t("shelves.free")} seeAll={`${base}?${filtersToParams({ ...filters, free: true })}`} items={shelves.free} {...shelf} />}
             <section aria-labelledby="discover-all" className="space-y-4">
               <header className="flex items-baseline gap-3">
                 <h2 id="discover-all" className="text-lg leading-tight font-semibold">{t("shelves.all")}</h2>
                 <p role="status" className="text-sm text-muted-foreground">{t("resultCount", { count: total })}</p>
               </header>
-              <ul className="grid grid-cols-3 gap-6 md:gap-y-8 xl:grid-cols-4">
+              {catalog && <CatalogViewBar sort={filters.sort} onSort={onSort} view={view} onView={setView} />}
+              {catalog && view === "list"
+                ? <ProductRows items={items} control={control} />
+                : <ul className="grid grid-cols-3 gap-6 md:gap-y-8 xl:grid-cols-4">
                 {items.map((item) => <li key={saveKey(item)} className="relative min-w-0">
                   <ListingCard item={card(item)} onQuickLook={() => setLook(item)} onReport={() => setReport(item)} />
-                  <div className="absolute top-2 right-12 z-10 rounded-full bg-background/90 shadow-sm backdrop-blur-sm lg:top-1.5 lg:right-11 [&_button,&_a]:size-9">
+                  <div className="absolute top-2 right-[3.75rem] z-10 rounded-full bg-background/90 shadow-sm backdrop-blur-sm lg:top-3 lg:right-14 max-lg:[&_button,&_a]:size-11 lg:[&_button,&_a]:size-8">
                     <SaveToggle item={item} control={control} />
                   </div>
                 </li>)}
-              </ul>
+              </ul>}
             </section>
           </div>
           {more === "failed" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void loadMore()}>{t("retry")}</Button></AlertDescription></Alert>}

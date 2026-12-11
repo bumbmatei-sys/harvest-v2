@@ -6,7 +6,9 @@ import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyNotes } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
-import { PublicFrame } from "@/components/connect/public-frame";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,10 +21,15 @@ export default async function MyNotes() {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("MyNotes");
   const notes = await listMyNotes(getDb(), session.user.id);
-  return <PublicFrame personal notice={false}>
+  // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Notes page).
+  const phone: FreePhoneProps = { tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes" };
+  const brand = (await getTranslations("Invitations"))("personalBrand");
+  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      {notes.length === 0 ? <EmptyState icon={NotebookPen} title={t("empty")} description={t("emptyDescription")} />
+      {notes.length === 0 ? <EmptyState icon={NotebookPen} illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />
         : <ul aria-label={t("title")} className="grid gap-4 lg:grid-cols-2">{notes.map((note) => <li key={`${note.lessonId}`} data-my-note>
           <Card className="h-full gap-4"><CardHeader className="space-y-1">
             <CardTitle><h2 className="text-base font-semibold break-words">{note.lesson ?? note.course?.title ?? t("unavailable")}</h2></CardTitle>
@@ -35,5 +42,5 @@ export default async function MyNotes() {
               <Link href={`/courses/${note.course.slug}/learn?lesson=${note.lessonId}`} prefetch={false}>{t("open")}<span className="sr-only"> {note.lesson}</span></Link></Button>}
           </CardContent></Card></li>)}</ul>}
     </div>
-  </PublicFrame>;
+  </DiscoverFrame>;
 }

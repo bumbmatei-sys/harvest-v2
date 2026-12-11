@@ -5,6 +5,8 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { docsEnabled, listDocs } from "@/server/docs";
+import { driveImportAvailable } from "@/server/docs-drive-import";
+import { officeRouteDeps } from "@/server/office-gate";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -30,5 +32,7 @@ export default async function DocsPage({ params, searchParams }: { params: Promi
   const list = await listDocs(db, user, tenantId, query).catch(async (error: unknown) => { if (error instanceof Error && error.name === "ZodError") return listDocs(db, user, tenantId, {}); throw error; });
   const folderId = query.folderId && list.folders.some((f) => f.id === query.folderId) ? query.folderId : null;
   const status = query.status === "archived" || query.status === "trash" ? query.status : "active";
-  return <DocsScreen tenantId={tenantId} list={list} folderId={folderId} q={query.q ?? ""} status={status} sort={query.sort === "title" ? "title" : "updated"} favorites={query.favorites === "1"} />;
+  // Import from drive is offered only to someone with their own connected drive, behind the non-production Office gate.
+  const driveImport = await driveImportAvailable(db, user, tenantId, officeRouteDeps());
+  return <DocsScreen tenantId={tenantId} list={list} folderId={folderId} q={query.q ?? ""} status={status} sort={query.sort === "title" ? "title" : "updated"} favorites={query.favorites === "1"} driveImport={driveImport} />;
 }

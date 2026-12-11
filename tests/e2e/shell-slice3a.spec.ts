@@ -107,7 +107,7 @@ test("editing sidebar: swap, steps, back link, open page, mode switcher and prev
   // The in-page step list is gone; the steps are one ordered list in the sidebar.
   await expect(page.locator("main").getByRole("navigation", { name: "Community setup" })).toHaveCount(0);
   const list = steps(page).getByRole("listitem");
-  await expect(list).toHaveCount(9);
+  await expect(list).toHaveCount(10);
   await expect(steps(page).getByRole("button", { name: /Basics/ })).toHaveAttribute("aria-current", "step");
   await expect(steps(page).getByRole("button", { name: /Basics/ })).toContainText("Current step");
   await expect(steps(page).getByRole("button", { name: /Offer/ })).toContainText("Done");
@@ -239,7 +239,7 @@ test("steps need attention when the name is cleared; keyboard path through the s
   await expect(heading(page, "Joining")).toBeFocused();
 });
 
-test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px targets, phone menu", async ({ page }) => {
+test("phone and tablet: the steps as pills, preview sheet, 44px targets, phone menu", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
@@ -250,50 +250,30 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     await setColorMode(page, scheme, url);
     await page.setViewportSize({ width: 360, height: 780 });
     await expect(page.locator("[data-editor-hosted]")).toBeVisible();
-    // No sidebar column and no in-page step list below 1024px; the step bar leads the editor.
+    // No sidebar column and no step bar below 1024px: the community editor's steps are a pill row (Harvest Mobile M8, scroll-shadow11 PillRow).
     await expect(page.locator("[data-sidebar='sidebar']")).toHaveCount(0);
-    await expect(page.locator("main").getByRole("navigation", { name: "Community setup" })).toHaveCount(0);
-    const bar = page.locator("[data-slot='editor-step-bar']");
-    const trigger = bar.getByRole("button", { name: /Show all steps/ });
-    await expect(trigger).toHaveAccessibleName("Step 2 of 9: Basics. Show all steps");
-    await expect(bar).toContainText("Step 2 of 9");
-    expect(await short(bar.getByRole("button"))).toEqual([]);
+    await expect(page.locator("[data-slot='editor-step-bar']")).toHaveCount(0);
+    const pills = page.locator("[data-editor-phone-steps]").getByRole("navigation", { name: "Community setup" });
+    await expect(pills).toBeVisible();
+    await expect(pills.getByRole("button", { name: "Basics" })).toHaveAttribute("aria-current", "step");
+    // Steps that are not built yet (Messages, Page) are left out of the pills.
+    await expect(pills.getByRole("button", { name: "Messages" })).toHaveCount(0);
+    // The pills keep the shared PillRow's 44px tap area (an invisible ::after, checked by the phone menu specs); the round Preview is 44px itself.
+    expect(await short(page.locator("[data-editor-phone-preview]"))).toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await axe(page);
-    await page.screenshot({ path: `${evidence}/phone-360-step-bar-${scheme}.png` });
+    await page.screenshot({ path: `${evidence}/phone-360-step-pills-${scheme}.png` });
 
-    // The All steps sheet: steps with states, back link, picking one closes it and focuses the step heading.
-    await trigger.click();
-    const sheet = page.getByRole("dialog", { name: "All steps" });
-    await expect(sheet).toBeVisible();
-    const list = sheet.getByRole("navigation", { name: "Community setup" });
-    await expect(list.getByRole("listitem")).toHaveCount(9);
-    await expect(list.getByRole("button", { name: /Basics/ })).toHaveAttribute("aria-current", "step");
-    await expect(list.getByRole("button", { name: /Joining/ })).toContainText("Needs attention");
-    await expect(list.getByRole("button", { name: /Offer/ })).toContainText("Done");
-    await expect(list.getByRole("button", { name: /Channels/ })).toContainText("Not started");
-    await expect(sheet.getByRole("link", { name: "Back to Communities", exact: true })).toBeVisible();
-    expect(await short(sheet.locator("button, a"))).toEqual([]);
-    await axe(page);
-    await page.screenshot({ path: `${evidence}/phone-360-all-steps-${scheme}.png` });
-    await expect(list.getByRole("button", { name: /Messages/ })).toHaveAttribute("aria-disabled", "true");
-    await list.getByRole("button", { name: /Messages/ }).dispatchEvent("click");
-    await expect(sheet).toBeVisible();
-    await list.getByRole("button", { name: /Joining/ }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(heading(page, "Joining")).toBeFocused();
-    await expect(trigger).toHaveAccessibleName("Step 3 of 9: Joining. Show all steps");
-    await trigger.click();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await pills.getByRole("button", { name: "Joining" }).click();
+    await expect(heading(page, "Joining")).toBeVisible();
+    await expect(pills.getByRole("button", { name: "Joining" })).toHaveAttribute("aria-current", "step");
     // Reloading keeps the step from the address (?step=joining, shell slice S8); open the plain address to start again from Basics.
     await page.reload();
     await expect(heading(page, "Joining")).toBeFocused();
     await page.goto(url);
     await expect(page.locator("[data-hydrated=true]")).toBeVisible();
 
-    // The preview is a sheet on phones; Back and Next are the form's footer.
+    // The preview is a sheet on phones (the round button beside the pills); Back and Next are the form's footer.
     await page.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Preview (draft)" }).getByText("Grace Bible Study").first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -301,16 +281,10 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     await expect(heading(page, "Joining")).toBeFocused();
     expect(await short(page.getByRole("button", { name: /^(Next|Back)$/ }))).toEqual([]);
 
-    // Phones get the phone menu (founder default, 4 Dec 2026): no sidebar toggle and no drawer, so the step bar's All steps sheet is the way to
-    // every step; choosing one closes it.
+    // Phones get the phone menu (founder default, 4 Dec 2026): no sidebar toggle and no drawer, so the pills are the way to every step.
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
-    await trigger.click();
-    const steps360 = page.getByRole("dialog", { name: "All steps" });
-    await expect(steps360).toBeVisible();
-    if (scheme === "light") await page.screenshot({ path: `${evidence}/phone-360-steps-sheet-light.png` });
-    await steps360.getByRole("button", { name: /Channels/ }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(heading(page, "Channels")).toBeFocused();
+    await pills.getByRole("button", { name: "Channels" }).click();
+    await expect(heading(page, "Channels")).toBeVisible();
   }
 });
 
@@ -326,7 +300,7 @@ test("five widths in light and dark: axe, no overflow, step bar below 1024px and
       await page.setViewportSize({ width, height });
       await expect(page.locator("[data-editor-hosted]")).toBeVisible();
       const desktop = width >= 1024;
-      await expect(page.locator("[data-slot='editor-step-bar']")).toBeVisible({ visible: !desktop });
+      await expect(page.locator("[data-editor-phone-steps]")).toBeVisible({ visible: !desktop });
       if (desktop) { await expect(sidebar(page)).toBeVisible(); }
       await expect(page.getByRole("complementary", { name: "Preview" })).toBeVisible({ visible: width >= 1280 });
       if (width >= 1280) {
@@ -368,7 +342,7 @@ test("role matrix: owner and admin edit; member and viewer see the sidebar read-
       await other.goto(url);
       await expect(other.locator("[data-hydrated=true]")).toBeVisible();
       await expect(sidebar(other)).toBeVisible();
-      await expect(steps(other).getByRole("listitem")).toHaveCount(9);
+      await expect(steps(other).getByRole("listitem")).toHaveCount(10);
       await expect(other.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
       const writable = role === "admin";
       await expect(other.getByLabel("Name", { exact: true })).toBeEnabled({ enabled: writable });

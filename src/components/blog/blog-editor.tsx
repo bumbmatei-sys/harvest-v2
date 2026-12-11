@@ -6,9 +6,11 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarClock, ExternalLink, ImageIcon, ImagePlus, Send, Undo2, X } from "lucide-react";
+import { CalendarClock, ExternalLink, ImageIcon, ImagePlus, MoreHorizontal, Send, Settings2, Undo2, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +47,7 @@ const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: po
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
-const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc"];
+const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
 /** Tomorrow at 9:00 in the ministry's zone, as a datetime-local value. */
 const defaultSlot = (zone: string) => `${scheduleInputValue(new Date(Date.now() + 86_400_000), zone).slice(0, 10)}T09:00`;
 
@@ -117,9 +119,18 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const title = fields.title.trim() || t("untitled");
   const publicHref = blogPath(settings.handle, post.slug);
   const canPublish = missing.length === 0 && !slugProblem;
+  // Phones keep the title bar clear: publishing, scheduling, settings and the open article sit in one "..." menu (founder's layout, 4 Dec 2026).
+  const phoneItem = "min-h-11";
   const actions = <>
-    {post.status === "published" && post.harvestPage && <Button asChild variant="outline" size="sm" className="min-h-11 max-sm:min-w-11 max-sm:px-0 lg:min-h-8"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" /><span className="max-sm:sr-only">{t("openArticle")}</span></Link></Button>}
-    {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</Button>}
+    <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { title: fields.title || t("untitled") })} className="lg:hidden" data-blog-phone-menu=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {post.status !== "published" && <DropdownMenuItem className={phoneItem} disabled={busy || !canPublish} onSelect={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</DropdownMenuItem>}
+        <DropdownMenuItem className={phoneItem} onSelect={() => setStep("publish")}><CalendarClock aria-hidden="true" />{t("schedule")}</DropdownMenuItem>
+        <DropdownMenuItem className={phoneItem} onSelect={() => setStep("settings")}><Settings2 aria-hidden="true" />{t("steps.settings")}</DropdownMenuItem>
+        {post.status === "published" && post.harvestPage && <DropdownMenuItem asChild className={phoneItem}><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openArticle")}</Link></DropdownMenuItem>}
+      </DropdownMenuContent></DropdownMenu>
+    {post.status === "published" && post.harvestPage && <Button asChild variant="outline" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" /><span className="max-sm:sr-only">{t("openArticle")}</span></Link></Button>}
+    {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</Button>}
   </>;
   const done = { write: Boolean(fields.title.trim()) && !missing.includes("body"), settings: !slugProblem, publish: post.status !== "draft" };
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: id === "settings" && Boolean(slugProblem) }));
@@ -142,7 +153,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <div className="flex h-[calc(100dvh-8rem)] min-h-[30rem] flex-col overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
-        extraExtensions={extensions} slashExclude={slashExclude} mentions={false} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
+        extraExtensions={extensions} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
           <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
@@ -155,7 +166,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             {fields.coverFileId && <Button type="button" variant="ghost" className="min-h-11 px-2 text-muted-foreground lg:min-h-9" onClick={() => set({ coverFileId: null })}>{t("removeCover")}</Button>}
           </div>
         </div>}
-        onChange={(read) => { readBody.current = read; setBodyDirty(true); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template") setInsertMode(kind); }}
+        onChange={(read) => { readBody.current = read; setBodyDirty(true); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
     </div>}
     {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>

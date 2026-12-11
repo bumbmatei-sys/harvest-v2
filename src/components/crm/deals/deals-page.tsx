@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RecordPagination } from "../record-pagination";
 import { DealBoard } from "./deal-board";
 import { DealForm } from "./deal-form";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { DealToolbar } from "./deal-toolbar";
 import { StaleBadge, StageBadge } from "./stage-badge";
 
@@ -47,14 +48,16 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
   const filtered = !!(query.q || query.stage || query.owner || query.stale || query.min || query.max);
   const stageOf = (id: string) => pipeline?.stages.find((stage) => stage.id === id);
   return <div className="space-y-4">
-    {/* Phone list (Harvest Mobile M4, prototype pipelines()): the title with a count line and a round add button, the open and weighted values as
-        a pair of figure cards, then the stage chips and the filter sheet (DealToolbar). */}
-    <div className="flex flex-wrap items-end justify-between gap-3 phone-list:flex-nowrap phone-list:items-start">
-      <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
+    {/* Phone list (Harvest Mobile M4, prototype pipelines(); order by the founder's rule of 5 Dec 2026 through PhoneListHead): the pipeline picker
+        (no search on this page) with the round add button on its right, the stage chips and the filter sheet (DealToolbar), the count line, then
+        the open and weighted values as a pair of figure cards. */}
+    <PhoneListHead className="space-y-4">
+    <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 phone-list:flex-nowrap phone-list:items-start">
+      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
           {pipeline && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge>}</h1>
-        {pipeline && <p data-phone-count className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneDealCount", { count: result.total })}</p>}
-        {pipeline ? <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground phone-list:mt-0 phone-list:text-xs">
+        {pipeline && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneDealCount", { count: result.total })}</p>}
+        {pipeline ? <div {...phoneListSlot("lead")} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground phone-list:mt-0 phone-list:text-xs">
           {result.pipelines.length > 1 ? <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="-ml-2 h-7 gap-1 px-2 text-sm font-medium text-foreground">{pipeline.name}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="start"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("switchPipeline")}</DropdownMenuLabel>
@@ -66,7 +69,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
           {result.staleCount > 0 && <span className="text-warning">{t("staleCount", { count: result.staleCount })}</span>}
         </div> : <p className="mt-1 text-sm text-muted-foreground">{t("pipelinesDescription")}</p>}
       </div>
-      {writable && pipeline && <div className="flex shrink-0 items-center"><DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} phoneTrigger /></div>}
+      {writable && pipeline && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} phoneTrigger /></div>}
     </div>
     {pipeline && <div className="hidden phone-list:block"><HomeFigures figures={[
       { id: "open", label: t("phoneOpenValue"), value: money(result.openTotal), note: t("phoneOpenNote"), icon: WalletCards },
@@ -74,10 +77,11 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
     ]} /></div>}
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidViewNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyDeals")}</AlertDescription></Alert>}
+    {pipeline && <DealToolbar query={query} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} />}
+    </PhoneListHead>
     {!pipeline ? <Empty className="min-h-[280px] border border-solid bg-card p-7 sm:p-10">
       <EmptyHeader><EmptyMedia variant="icon"><Kanban aria-hidden="true" /></EmptyMedia><EmptyTitle><h2>{t("noPipelineYet")}</h2></EmptyTitle><EmptyDescription>{t("noPipelineYetHelp")}</EmptyDescription></EmptyHeader>
     </Empty> : <>
-      <DealToolbar query={query} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} />
       {result.deals.length === 0 ? <Empty className="min-h-[280px] border border-solid bg-card p-7 sm:p-10">
         <EmptyHeader><EmptyMedia variant="icon"><Kanban aria-hidden="true" /></EmptyMedia>
           <EmptyTitle><h2>{filtered || !result.empty ? t("noMatchingDeals") : t("noDealsYet")}</h2></EmptyTitle>

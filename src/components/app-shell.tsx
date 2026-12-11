@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
+import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
@@ -17,7 +18,8 @@ import { EditingSidebar } from "@/components/editor/editing-sidebar";
 import { ContextualSidebar } from "@/components/editor/contextual-sidebar";
 import { EditorProvider, useContextualPortal, useEditorSidebar } from "@/components/editor/editor-context";
 import type { Audience } from "@/lib/audience";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
+import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { BrandThemeMenu, ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
@@ -285,6 +287,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
+  // Check-ins waiting on this device belong to one ministry: opening another ministry deletes them (founder decision, 9 Dec 2026).
+  useEffect(() => { if (selected) void clearCheckInsForOtherMinistry(selected); }, [selected]);
   // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
   const displayName = name?.trim() || email.split("@")[0];
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
@@ -305,7 +309,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   async function signOut() {
     setBusy(true); setError("");
     try {
-      const result = await authClient.signOut();
+      const result = await signOutDevice();
+      if (result === null) return; // kept: check-ins are still waiting to send
       if (result.error) setError(t("couldNotSignOutTryAgain"));
       else { router.replace("/sign-in"); router.refresh(); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
@@ -348,8 +353,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     </Sidebar>
     <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
-          section pills and a search button. No breadcrumb, sidebar trigger or notification bell on the phone; desktop is unchanged. */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
+          section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
@@ -366,7 +371,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <SidePaneAssistantButton className={phone ? "max-lg:hidden" : undefined} />}
           {workspace && <div className={cn("flex", phone && "max-lg:hidden")}><NotificationsMenu tenantId={workspace.tenantId} /></div>}
         </div>}
-        {phone && pills && <PhoneSearch tabs={phone.tabs} />}
+        {/* The bell (founder, 10 Dec 2026) sits between the section pills and the search, on the pages that show the pills. Below 370px the header's
+            gaps narrow to 4px so the longest section names (Overview, Office, Ministry) still fit beside the four round buttons. */}
+        {phone && pills && workspace && <PhoneNotifications tenantId={workspace.tenantId} />}
+        {phone && pills && <PhoneSearch tabs={phone.tabs} className={workspace ? "" : undefined} />}
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
@@ -388,5 +396,5 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
   // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
   const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
-  return <SettingsProvider shell={{ email, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
 }

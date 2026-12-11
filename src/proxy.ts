@@ -1,4 +1,5 @@
 import { apiDenialRoute, apiDenialRouteHeader } from "@/lib/api-denial-route";
+import { apiMutationOriginError } from "@/lib/api-mutation-origin";
 import { legacyRedirect } from "@/lib/site-address";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -10,11 +11,16 @@ export function proxy(request: NextRequest) {
   headers.delete("x-harvest-workspace");
   headers.delete(apiDenialRouteHeader);
   const denialRoute = apiDenialRoute(request.nextUrl.pathname);
+  const originError = apiMutationOriginError(request, request.nextUrl.pathname);
+  if (originError) {
+    console.warn({ route: denialRoute ?? "/api/:route", reason: "origin_denied" });
+    return originError;
+  }
   if (denialRoute) headers.set(apiDenialRouteHeader, denialRoute);
   const candidate = request.nextUrl.pathname.match(/^\/workspaces\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if (candidate) headers.set("x-harvest-workspace", candidate);
   const response = NextResponse.next({ request: { headers } });
-  if (/^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
+  if (/^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }
 // Public pages and API reads also need legacy-origin redirects. The redirect helper handles the callback exceptions.

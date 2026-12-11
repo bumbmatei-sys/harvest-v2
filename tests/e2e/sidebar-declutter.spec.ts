@@ -139,7 +139,7 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   const member = await addMember(page, browser, "member", `/api/workspaces/${tenant}`);
   await member.page.goto(`${root}/crm/people`);
   await expect(member.page.locator("[data-hydrated=true]")).toBeVisible();
-  await expect(nav(member.page).locator("[data-sidebar-top] a")).toHaveText(["Home", "Communities"]);
+  await expect(nav(member.page).locator("[data-sidebar-top] a")).toHaveText(["Home", "Discover", "Communities"]);
   await nav(member.page).getByRole("button", { name: "Create", exact: true }).click();
   const memberSheet = member.page.getByRole("dialog", { name: "Create" });
   await expect(memberSheet.getByRole("link", { name: "Person" })).toBeVisible();

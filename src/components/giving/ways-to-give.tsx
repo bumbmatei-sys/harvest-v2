@@ -50,7 +50,7 @@ export function WaysToGive({ methods, title, ministryName, inert = false, headin
   );
 
   return (
-    <Card role="region" aria-labelledby={`${id}-title`} className="w-full shadow-none" data-ways-to-give>
+    <Card role="region" aria-labelledby={`${id}-title`} className="w-full" data-ways-to-give>
       <CardHeader>
         <CardTitle><Heading id={`${id}-title`}>{title || t("title")}</Heading></CardTitle>
         <CardDescription data-giving-notice>{t("notice", { ministry: ministryName.trim() || t("theMinistry") })}</CardDescription>

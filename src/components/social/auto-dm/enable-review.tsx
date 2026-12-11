@@ -15,6 +15,8 @@ import { useAutoDmReason } from "@/components/social/auto-dm/use-auto-dm";
 import { autoDmApi, type AutoDmAccountView, type AutoDmRuleView } from "@/lib/social/auto-dm-api";
 import { promotionalFlags, ruleTemplates, sym } from "@/lib/social/auto-dm-ui";
 import { platformLabels } from "@/lib/social/labels";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 
 type Review = { token: string; expiresAt: string; rule: AutoDmRuleView };
 /**
@@ -47,7 +49,7 @@ export function EnableReview({ tenantId, rule, account, open, onOpenChange, onEn
   }
   const shown = review?.rule ?? rule, templates = shown ? ruleTemplates(shown) : [], flags = shown ? promotionalFlags(...templates.map((item) => item.text)) : [];
   const row = (label: string, value: React.ReactNode) => <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 text-right font-medium break-words">{value}</dd></div>;
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl" data-testid="enable-review">
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={cn("max-h-[92dvh] overflow-y-auto sm:max-w-xl", phoneFormDialog)} data-phone-form="" data-testid="enable-review">
     <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{shown?.name}</DialogDescription></DialogHeader>
     {state === "loading" && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner />{t("preparing")}</p>}
     {state === "failed" && <Alert variant="destructive" role="alert" data-testid="review-error"><TriangleAlert aria-hidden="true" /><AlertDescription>{error}</AlertDescription></Alert>}

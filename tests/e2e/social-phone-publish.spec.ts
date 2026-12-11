@@ -95,7 +95,7 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await page.goto(publishUrl);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     // The Social page pills in the prototype's order, Publish active.
-    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
+    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
     await expect(pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
     await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
     await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();
@@ -327,7 +327,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await page.goto(url);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await expect(rows.first()).toBeVisible();
-    // Prototype layout: no breadcrumbs, no bell, no visible page title or subtitle; the top bar's section pills (Social active) and the page pills
+    // Prototype layout: no breadcrumbs, no visible page title or subtitle; the top bar's section pills (Social active) and the page pills
     // (Inbox active) give the context. Under the top bar: the status chips and the round filter button, then the rows.
     const header = page.locator("[data-shell-header]");
     await expect(header.getByRole("navigation", { name: /breadcrumb/i })).toBeHidden();

@@ -1,0 +1,37 @@
+import { expect } from "vitest";
+import { accountExportRequests, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { email, type Actor } from "./fixture";
+import type { MatrixCase } from "./cases";
+
+type Ministries = { tenant: string; other: string };
+const account = { staff: [], allSignedIn: true, denied: 404 } as const;
+const profile = (actor: Actor) => ({ name: `Synthetic profile ${actor.label}`, locale: null, cityRegion: "Synthetic Region" });
+const profileTables = [users, userProfiles] as const;
+const workspaceName = (actor: Actor) => `Synthetic role matrix workspace ${actor.label}`;
+
+export const accountCases: MatrixCase<Ministries>[] = [
+  { path: "/api/account/profile", method: "GET", ...account,
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), name: actor.user }) },
+  { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,
+    prepare: (_, __, actor) => ({ body: profile(actor) }),
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), ...profile(actor) }) },
+  { path: "/api/account/onboarding", method: "POST", ...account, tables: profileTables,
+    prepare: (_, __, actor) => ({ body: { action: "save", ...profile(actor) } }),
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), onboarding: "completed" }) },
+  { path: "/api/account/data", method: "POST", ...account, tables: [accountExportRequests],
+    prepare: (fixture, _, actor) => ({ excluded: fixture.actors.filter((other) => other.user && other !== actor).map((other) => email(other.user!)) }),
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ format: "harvest-your-data", account: { id: actor.user, email: email(actor.user!) } }) },
+  { path: "/api/account/delete", method: "GET", ...account,
+    verify: (text, records, actor) => {
+      const ids = JSON.parse(text).ownershipTransfers.map(({ id }: { id: string }) => id);
+      expect(ids).toEqual(actor.label === "owner" ? [records.tenant] : actor.label === "other ministry" ? [records.other] : []);
+    } },
+  { path: "/api/workspaces", method: "GET", ...account,
+    verify: (text, records, actor) => {
+      const ids = JSON.parse(text).map(({ tenantId }: { tenantId: string }) => tenantId);
+      expect(ids).toEqual(actor.label === "non-member" ? [] : actor.label === "other ministry" ? [records.other] : [records.tenant]);
+    } },
+  { path: "/api/workspaces", method: "POST", ...account, tables: [workspaces, workspaceMembers], status: 201,
+    prepare: (_, __, actor) => ({ body: { name: workspaceName(actor), audience: "church" } }),
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ name: workspaceName(actor) }) },
+];

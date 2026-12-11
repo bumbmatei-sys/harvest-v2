@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDrafts, campaigns, contacts, fundraisingCampaigns, fundraisingPledges, givingContactLinks, givingLedgerEntries, users } from "../db/schema";
@@ -57,7 +58,7 @@ async function totalsFor(tx: Transaction, tenantId: string, ids: string[]): Prom
   const gifts = await tx.select({ id: givingLedgerEntries.fundraisingId, raised: sql<string>`coalesce(sum(${givingLedgerEntries.amountCents}), 0)::text`,
     count: sql<number>`(count(*) filter (where ${givingLedgerEntries.kind} = 'gift') - count(*) filter (where ${givingLedgerEntries.kind} = 'reversal'))::int` })
     .from(givingLedgerEntries).where(and(eq(givingLedgerEntries.tenantId, tenantId), inArray(givingLedgerEntries.fundraisingId, ids))).groupBy(givingLedgerEntries.fundraisingId);
-  for (const row of gifts) Object.assign(result.get(row.id)!, { raisedCents: row.raised, giftCount: row.count });
+  for (const row of gifts) if (row.id) Object.assign(result.get(row.id)!, { raisedCents: row.raised, giftCount: row.count });
   const pledges = await tx.select({ id: fundraisingPledges.fundraisingId, pledged: sql<string>`coalesce(sum(${fundraisingPledges.amountCents}), 0)::text`, count: sql<number>`count(*)::int` })
     .from(fundraisingPledges).where(and(eq(fundraisingPledges.tenantId, tenantId), inArray(fundraisingPledges.fundraisingId, ids), ne(fundraisingPledges.status, "cancelled")))
     .groupBy(fundraisingPledges.fundraisingId);
@@ -185,7 +186,8 @@ export async function updateFundraising(db: Database, userId: string, workspace:
 /** A same-ministry CRM contact the person can see and that is not erased. Linking is an explicit staff choice, never an email match. */
 async function liveContact(tx: Transaction, tenantId: string, contactId: string | null) {
   if (!contactId) return null;
-  const [row] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, contactId), isNull(contacts.erasedAt)));
+  const [row] = await tx.select({ id: contacts.id }).from(contacts)
+    .where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, contactId), isNull(contacts.erasedAt))).for("share");
   if (!row) throw fail(404, "Fundraising.contactNotFound");
   return row.id;
 }
@@ -277,8 +279,9 @@ export function listGifts(db: Database, userId: string, workspace: string, fundr
       .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.fundraisingId, id)))
       .orderBy(desc(givingLedgerEntries.confirmedAt), desc(givingLedgerEntries.id)).limit(PAGE);
     await audit(tx, tenantId, userId, "giving.donors.read", id, { view: "gifts" });
+    // The existing campaign screen uses the shared reason labels. Donor history retains the ledger reason.
     return rows.map(({ linkName, linkContact, pledgeName, pledgeContact, ...row }): GiftRow => ({
-      ...row, amountCents: row.amountCents.toString(), confirmedAt: row.confirmedAt.toISOString(), reversed: Boolean(row.reversed),
+      ...row, reason: row.reason === "refunded" ? "other" : row.reason, amountCents: row.amountCents.toString(), confirmedAt: row.confirmedAt.toISOString(), reversed: Boolean(row.reversed),
       supporterName: linkName ?? pledgeName ?? null, contactId: linkContact ?? pledgeContact ?? null,
     }));
   });
@@ -295,27 +298,73 @@ async function replay(tx: Transaction, tenantId: string, idempotencyKey: string,
 /** Records a gift the ministry confirmed outside Harvest (amount, date, optional pledge or supporter, method as free text). Owners and admins. */
 export async function recordGift(db: Database, userId: string, workspace: string, fundraising: string, data: unknown, key: unknown) {
   const id = uuidInput.parse(fundraising), input = giftCreateInput.parse(data), idempotencyKey = idempotencyKeyInput.parse(key);
-  return mapped(withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
-    const campaign = await campaignForRecords(tx, tenantId, id);
-    if (campaign.status === "archived") throw fail(409, "Fundraising.archived");
-    if (input.pledgeId) {
-      const [pledge] = await tx.select({ status: fundraisingPledges.status }).from(fundraisingPledges)
-        .where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id), eq(fundraisingPledges.id, input.pledgeId))).for("share");
-      if (!pledge) throw fail(404, "Fundraising.pledgeNotFound");
-      if (pledge.status === "cancelled") throw fail(409, "Fundraising.pledgeCancelled");
-    }
-    // A gift recorded against a pledge takes its supporter from the pledge; otherwise the optional supporter goes in the detachable link row.
-    const contactId = input.pledgeId ? null : await liveContact(tx, tenantId, input.contactId), supporterName = input.pledgeId ? null : input.supporterName;
-    const values = { fundraisingId: id, amountCents: input.amountCents, giftDate: input.giftDate, pledgeId: input.pledgeId, methodLabel: input.methodLabel, reference: input.reference, contactId, supporterName };
-    const fingerprint = workFingerprint("giving.gift", values);
-    const [inserted] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: input.pledgeId, amountCents: BigInt(input.amountCents), currency: campaign.currency,
-      kind: "gift", giftDate: input.giftDate, methodLabel: input.methodLabel, reference: input.reference, confirmedBy: userId, idempotencyKey, fingerprint })
-      .onConflictDoNothing().returning({ id: givingLedgerEntries.id });
-    if (!inserted) return { id: (await replay(tx, tenantId, idempotencyKey, fingerprint)) ?? (() => { throw fail(409, "Fundraising.conflict"); })() };
-    if (contactId || supporterName) await tx.insert(givingContactLinks).values({ tenantId, entryId: inserted.id, contactId, supporterName, createdBy: userId });
-    await audit(tx, tenantId, userId, "giving.gift.confirm", inserted.id, { fundraising: id, ...(input.pledgeId ? { pledge: input.pledgeId } : {}) });
-    return { id: inserted.id };
-  }));
+  return recordGiftFor(db, userId, workspace, id, input, idempotencyKey, null);
+}
+
+const generalGiftInput = giftCreateInput.omit({ pledgeId: true }).extend({
+  currency: z.enum(fundraisingCurrencies),
+  campaignId: z.uuid().nullish().transform((value) => value ?? null),
+  fundName: z.string().trim().max(120).nullish().transform((value) => value || null),
+}).refine((value) => !value.campaignId || !value.fundName);
+
+type GiftInput = z.output<typeof giftCreateInput>;
+type GeneralGiftDestination = { currency: FundraisingCurrency; campaignId: string | null; fundName: string | null };
+
+function parseGeneralGift(data: unknown) {
+  const { currency, campaignId, fundName, ...input } = generalGiftInput.parse(data);
+  return { input: { ...input, pledgeId: null }, destination: { currency, campaignId, fundName } };
+}
+
+export function recordGeneralGift(db: Database, userId: string, workspace: string, data: unknown, key: unknown) {
+  const { input, destination } = parseGeneralGift(data);
+  return recordGiftFor(db, userId, workspace, null, input, idempotencyKeyInput.parse(key), destination);
+}
+
+/** A statement confirmation already holds the tenant's giving:record scope and the pending row lock. */
+export function recordStatementGift(tx: Transaction, userId: string, tenantId: string, data: unknown, rowId: string, rowFingerprint: string) {
+  const { input, destination } = parseGeneralGift(data);
+  const key = `statement.${workFingerprint("giving.statement.confirm", { rowId, rowFingerprint })}`;
+  return mapped(recordGiftInTenant(tx, userId, tenantId, null, input, key, destination, rowFingerprint));
+}
+
+function recordGiftFor(db: Database, userId: string, workspace: string, id: string | null, input: GiftInput,
+  idempotencyKey: string, general: GeneralGiftDestination | null) {
+  return mapped(withTenant(db, userId, uuidInput.parse(workspace), "giving:record", (tx, tenantId) =>
+    recordGiftInTenant(tx, userId, tenantId, id, input, idempotencyKey, general)));
+}
+
+async function recordGiftInTenant(tx: Transaction, userId: string, tenantId: string, id: string | null, input: GiftInput,
+  idempotencyKey: string, general: GeneralGiftDestination | null, statementFingerprint?: string) {
+  const campaign = id ? await campaignForRecords(tx, tenantId, id) : null;
+  if (campaign?.status === "archived") throw fail(409, "Fundraising.archived");
+  if (general?.campaignId) {
+    const [visible] = await tx.select({ id: campaigns.id }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, general.campaignId), isNull(campaigns.archivedAt)));
+    if (!visible) throw fail(404, "Fundraising.campaignNotFound");
+  }
+  if (id && input.pledgeId) {
+    const [pledge] = await tx.select({ status: fundraisingPledges.status }).from(fundraisingPledges)
+      .where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id), eq(fundraisingPledges.id, input.pledgeId))).for("share");
+    if (!pledge) throw fail(404, "Fundraising.pledgeNotFound");
+    if (pledge.status === "cancelled") throw fail(409, "Fundraising.pledgeCancelled");
+  }
+  // A gift recorded against a pledge takes its supporter from the pledge; otherwise the optional supporter goes in the detachable link row.
+  const contactId = input.pledgeId ? null : await liveContact(tx, tenantId, input.contactId), supporterName = input.pledgeId ? null : input.supporterName;
+  const values = { fundraisingId: id, amountCents: input.amountCents, giftDate: input.giftDate, pledgeId: input.pledgeId, methodLabel: input.methodLabel, reference: input.reference, contactId, supporterName };
+  const fingerprint = workFingerprint("giving.gift", general ? { ...values, ...general } : values);
+  const currency = general?.currency ?? campaign?.currency;
+  if (!currency) throw notFound();
+  const [inserted] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: input.pledgeId, amountCents: BigInt(input.amountCents), currency,
+    campaignId: general?.campaignId, fundName: general?.fundName, kind: "gift", giftDate: input.giftDate, methodLabel: input.methodLabel, reference: input.reference, confirmedBy: userId, idempotencyKey, fingerprint, statementFingerprint })
+    .onConflictDoNothing().returning({ id: givingLedgerEntries.id });
+  if (!inserted) {
+    const existing = await replay(tx, tenantId, idempotencyKey, fingerprint);
+    if (!existing) throw fail(409, "Fundraising.conflict");
+    return { id: existing };
+  }
+  if (contactId || supporterName) await tx.insert(givingContactLinks).values({ tenantId, entryId: inserted.id, contactId, supporterName, createdBy: userId });
+  await audit(tx, tenantId, userId, "giving.gift.confirm", inserted.id, { ...(id ? { fundraising: id } : {}), ...(input.pledgeId ? { pledge: input.pledgeId } : {}) });
+  return { id: inserted.id };
 }
 
 /** The replacement's key derives from the server-made reversal id, in a prefix client keys may not use, so it can never meet a client's key. */
@@ -326,16 +375,34 @@ const replacementKey = (reversalId: string) => `replacement.${reversalId}`;
  * One reversal per gift (unique index), so a second or concurrent correction of the same gift is refused; a retried request replays.
  */
 export async function correctGift(db: Database, userId: string, workspace: string, fundraising: string, entry: string, data: unknown, key: unknown) {
-  const id = uuidInput.parse(fundraising), entryId = uuidInput.parse(entry), input = giftCorrectionInput.parse(data), idempotencyKey = idempotencyKeyInput.parse(key);
+  return correctGiftFor(db, userId, workspace, uuidInput.parse(fundraising), entry, data, key);
+}
+
+export function correctGeneralGift(db: Database, userId: string, workspace: string, entry: string, data: unknown, key: unknown) {
+  return correctGiftFor(db, userId, workspace, null, entry, data, key);
+}
+
+const refundInput = z.object({ reason: z.literal("refunded"), confirmed: z.literal(true) }).strict()
+  .transform((value) => ({ ...value, replacementCents: null, replacementDate: null }));
+const manualCorrection = z.union([giftCorrectionInput, refundInput]);
+
+function correctGiftFor(db: Database, userId: string, workspace: string, id: string | null, entry: string, data: unknown, key: unknown) {
+  const entryId = uuidInput.parse(entry), input = manualCorrection.parse(data), idempotencyKey = idempotencyKeyInput.parse(key);
   return mapped(withTenant(db, userId, uuidInput.parse(workspace), "giving:correct", async (tx, tenantId) => {
-    await campaignForRecords(tx, tenantId, id);
+    if (id) await campaignForRecords(tx, tenantId, id);
     const [original] = await tx.select().from(givingLedgerEntries)
-      .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.fundraisingId, id), eq(givingLedgerEntries.id, entryId)));
+      .where(and(eq(givingLedgerEntries.tenantId, tenantId), id ? eq(givingLedgerEntries.fundraisingId, id) : isNull(givingLedgerEntries.fundraisingId), eq(givingLedgerEntries.id, entryId)));
     if (!original) throw notFound();
+    // A replacement may copy attribution. Lock a linked contact against concurrent erasure.
+    if (input.replacementCents) {
+      const [linked] = await tx.select({ contactId: givingContactLinks.contactId }).from(givingContactLinks)
+        .where(and(eq(givingContactLinks.tenantId, tenantId), eq(givingContactLinks.entryId, entryId)));
+      if (linked?.contactId) await liveContact(tx, tenantId, linked.contactId);
+    }
     if (original.kind !== "gift") throw fail(409, "Fundraising.invalidTransition");
     const fingerprint = workFingerprint("giving.correct", { entryId, reason: input.reason, replacementCents: input.replacementCents, replacementDate: input.replacementDate });
     const today = new Date().toISOString().slice(0, 10);
-    const [reversal] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: original.pledgeId, amountCents: -original.amountCents, currency: original.currency,
+    const [reversal] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, campaignId: original.campaignId, fundName: original.fundName, pledgeId: original.pledgeId, amountCents: -original.amountCents, currency: original.currency,
       kind: "reversal", correctionOf: entryId, reason: input.reason, giftDate: today, confirmedBy: userId, idempotencyKey, fingerprint })
       .onConflictDoNothing().returning({ id: givingLedgerEntries.id });
     if (!reversal) {
@@ -347,14 +414,14 @@ export async function correctGift(db: Database, userId: string, workspace: strin
     }
     let replacementId: string | null = null;
     if (input.replacementCents) {
-      const [replacement] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, pledgeId: original.pledgeId, amountCents: BigInt(input.replacementCents),
+      const [replacement] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, campaignId: original.campaignId, fundName: original.fundName, pledgeId: original.pledgeId, amountCents: BigInt(input.replacementCents),
         currency: original.currency, kind: "gift", correctionOf: entryId, giftDate: input.replacementDate!, methodLabel: original.methodLabel, reference: original.reference,
         confirmedBy: userId, idempotencyKey: replacementKey(reversal.id), fingerprint }).returning({ id: givingLedgerEntries.id });
       replacementId = replacement.id;
       const [link] = await tx.select().from(givingContactLinks).where(and(eq(givingContactLinks.tenantId, tenantId), eq(givingContactLinks.entryId, entryId)));
       if (link) await tx.insert(givingContactLinks).values({ tenantId, entryId: replacementId, contactId: link.contactId, supporterName: link.supporterName, createdBy: userId });
     }
-    await audit(tx, tenantId, userId, "giving.gift.correct", entryId, { fundraising: id, reason: input.reason, reversal: reversal.id, ...(replacementId ? { replacement: replacementId } : {}) });
+    await audit(tx, tenantId, userId, "giving.gift.correct", entryId, { ...(id ? { fundraising: id } : {}), reason: input.reason, reversal: reversal.id, ...(replacementId ? { replacement: replacementId } : {}) });
     return { reversalId: reversal.id, replacementId };
   }));
 }

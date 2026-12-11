@@ -1,0 +1,273 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database, Transaction } from "../db/client";
+import { campaigns, ministryExpenses } from "../db/schema";
+import { message } from "../i18n/messages";
+import { budgetCurrencyOf } from "../lib/campaign-budget";
+import { uuidInput } from "../lib/contact-input";
+import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
+import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
+import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
+import { audit, changedFields } from "./audit";
+import { workFingerprint } from "./jobs/primitives";
+import { AccessError } from "./permissions";
+import { withTenant } from "./tenancy";
+
+const category = z.string().trim().min(1).max(80);
+const filtersInput = z.object({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  type: z.enum(["income", "expense"]).optional(),
+  category: category.optional(),
+  campaignId: uuidInput.optional(),
+  fundraisingId: uuidInput.optional(),
+}).strict().refine(({ from, to }) => !from || !to || from <= to);
+const listInput = z.object({
+  ...filtersInput.shape,
+  offset: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.number().max(2_147_483_647)).default(0),
+  limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().min(1).max(200)).default(50),
+}).strict().refine(({ from, to }) => !from || !to || from <= to);
+
+const expenseInput = z.object({
+  amountCents: centsInput,
+  currency: z.enum(fundraisingCurrencies),
+  date: z.iso.date(),
+  category,
+  note: z.string().trim().max(500).nullable().refine((note) => !looksLikeAccountNumber(note)).optional(),
+  campaignId: uuidInput.nullish(),
+}).strict();
+const version = z.number().int().min(1).max(2_147_483_647);
+const changeInput = z.union([
+  z.object({ action: z.literal("void"), version }).strict(),
+  expenseInput.partial().extend({ action: z.literal("edit"), version }).refine(
+    ({ amountCents, currency, date, category, note, campaignId }) =>
+      [amountCents, currency, date, category, note, campaignId].some((value) => value !== undefined),
+  ),
+]);
+
+type Filters = z.output<typeof filtersInput>;
+type LedgerRow = {
+  id: string;
+  type: "income" | "expense";
+  kind: "gift" | "reversal" | "expense";
+  date: string;
+  category: string;
+  campaignId: string | null;
+  fundraisingId: string | null;
+  correctionOf: string | null;
+  currency: string;
+  amountCents: string;
+  note: string | null;
+  version: number | null;
+  voidedAt: string | null;
+};
+type LedgerPage = {
+  entries: LedgerRow[];
+  count: number;
+  totals: { currency: string; incomeCents: string; expenseCents: string; netCents: string }[];
+  campaignBudgets: {
+    campaignId: string;
+    currency: string;
+    budgetCents: string;
+    actualCents: string;
+    remainingCents: string;
+  }[];
+} & LedgerAggregates;
+
+const asFinance = <T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
+  withTenant(db, userId, uuidInput.parse(workspace), "giving:record", run);
+
+function conflict() {
+  return new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
+}
+
+async function checkCampaign(tx: Transaction, tenantId: string, campaignId: string | null | undefined) {
+  if (!campaignId) return;
+  const [campaign] = await tx.select({ id: campaigns.id }).from(campaigns)
+    .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId))).for("key share");
+  if (!campaign) throw new AccessError(404, message("Campaigns.notFound"));
+}
+
+export function createMinistryExpense(db: Database, userId: string, workspace: string, raw: unknown, key: unknown) {
+  return asFinance(db, userId, workspace, async (tx, tenantId) => {
+    const { amountCents, date, category, currency, campaignId = null, note = null } = expenseInput.parse(raw);
+    const idempotencyKey = idempotencyKeyInput.parse(key);
+    const fingerprint = workFingerprint("giving.expense.create", { amountCents, date, category, currency, campaignId, note });
+    await checkCampaign(tx, tenantId, campaignId);
+    const [inserted] = await tx.insert(ministryExpenses).values({
+      tenantId, campaignId, spentOn: date, category, currency, note, amountCents: BigInt(amountCents), idempotencyKey, fingerprint,
+    }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] })
+      .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
+    if (inserted) {
+      await audit(tx, tenantId, userId, "giving.expense.create", inserted.id, {
+        version: inserted.version, fields: ["amountCents", "spentOn", "category", "currency", "note", "campaignId"],
+      });
+      return inserted;
+    }
+
+    const [existing] = await tx.select({ id: ministryExpenses.id, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
+      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
+    if (existing?.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
+    return { id: existing.id, version: 1 };
+  });
+}
+
+export function changeMinistryExpense(db: Database, userId: string, workspace: string, expense: string, raw: unknown) {
+  return asFinance(db, userId, workspace, async (tx, tenantId) => {
+    const id = uuidInput.parse(expense);
+    const input = changeInput.parse(raw);
+    const expenseScope = and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.id, id));
+    const [current] = await tx.select()
+      .from(ministryExpenses).where(expenseScope);
+    if (!current) throw new AccessError(404, message("CampaignBudget.expenseNotFound"));
+    if (current.voidedAt || current.version !== input.version) throw conflict();
+
+    const nextVersion = input.version + 1;
+    const edits = input.action === "edit" ? {
+      amountCents: input.amountCents === undefined ? undefined : BigInt(input.amountCents),
+      spentOn: input.date, campaignId: input.campaignId, category: input.category, note: input.note, currency: input.currency,
+    } : undefined;
+    const changes = edits ?? { voidedAt: sql`now()` };
+    if (input.action === "edit") await checkCampaign(tx, tenantId, input.campaignId);
+    const [row] = await tx.update(ministryExpenses).set({ ...changes, version: nextVersion })
+      .where(and(expenseScope, eq(ministryExpenses.version, input.version), isNull(ministryExpenses.voidedAt)))
+      .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
+    if (!row) throw conflict();
+    await audit(tx, tenantId, userId, `giving.expense.${input.action}`, id, {
+      version: row.version, fields: edits ? changedFields(edits, current) : ["voidedAt"],
+    });
+    return row;
+  });
+}
+
+/** Preserve the canonical signed gift and reversal entries and their original ledger dates. */
+function filteredLedger(tenantId: string, filters: Filters) {
+  const predicates = [
+    filters.from && sql`entry_date >= ${filters.from}::date`,
+    filters.to && sql`entry_date <= ${filters.to}::date`,
+    filters.type && sql`entry_type = ${filters.type}`,
+    filters.category && sql`category = ${filters.category}`,
+    filters.campaignId && sql`"campaignId" = ${filters.campaignId}::uuid`,
+    filters.fundraisingId && sql`"fundraisingId" = ${filters.fundraisingId}::uuid`,
+  ].filter(Boolean);
+  return sql`
+    select * from (
+      select g.id, 'income' as entry_type, g.kind, g.gift_date as entry_date, 'gift' as category,
+        coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
+        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt"
+      from public.giving_ledger_entries g
+      left join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
+      where g.tenant_id = ${tenantId}
+      union all
+      select id, 'expense', 'expense', spent_on, category, campaign_id, null, null,
+        currency, amount_cents, note, version, voided_at
+      from public.ministry_expenses where tenant_id = ${tenantId}
+    ) ledger
+    ${predicates.length ? sql`where ${sql.join(predicates, sql` and `)}` : sql.empty()}
+  `;
+}
+
+const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",
+  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt"`;
+const ledgerOrder = sql`entry_date desc, entry_type, id`;
+
+/** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */
+function chartMonths(filters: Filters) {
+  const end = filters.to ? sql`${filters.to}::date` : filters.from ? sql`greatest(current_date, ${filters.from}::date)` : sql`current_date`;
+  const start = filters.from ? sql`${filters.from}::date` : sql`(${end} - interval '11 months')`;
+  return sql`select to_char(month, 'YYYY-MM') as month from generate_series(
+    date_trunc('month', greatest(${start}, ${end} - interval '119 months')), date_trunc('month', ${end}), interval '1 month') month`;
+}
+
+export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
+  return asFinance(db, userId, workspace, async (tx, tenantId) => {
+    const { limit, offset, ...filters } = listInput.parse(raw);
+    const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
+    const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
+    const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
+    // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
+    // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
+    const { rows: [page] } = await tx.execute<LedgerPage>(sql`
+      with filtered as (${filteredLedger(tenantId, filters)}),
+      page as (select ${rowColumns}, entry_date, entry_type from filtered order by ${ledgerOrder} limit ${limit} offset ${offset}),
+      currency_totals as (
+        select currency,
+          coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
+          coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0) as expenses
+        from filtered group by currency
+      ),
+      months as (${chartMonths(filters)}),
+      month_sums as (
+        select currency, to_char(entry_date, 'YYYY-MM') as month,
+          coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
+          coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0) as expenses
+        from filtered group by 1, 2
+      ),
+      monthly as (
+        select c.currency, m.month, coalesce(s.income, 0) as income, coalesce(s.expenses, 0) as expenses
+        from currency_totals c cross join months m left join month_sums s on s.currency = c.currency and s.month = m.month
+      ),
+      category_sums as (
+        select currency, category, sum(amount_cents) as expenses
+        from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
+      ),
+      campaign_currency as (
+        select c.id, coalesce(d.budget->>'currency', ${budgetCurrencyOf(null)}) as currency
+        from public.campaigns c
+        left join public.campaign_drafts d on d.tenant_id = c.tenant_id and d.campaign_id = c.id
+        where c.tenant_id = ${tenantId} ${campaignFilter}
+      ),
+      campaign_plan as (
+        select l.campaign_id, l.currency, sum(l.planned_cents) as planned
+        from public.campaign_budget_lines l where l.tenant_id = ${tenantId} ${budgetCategoryFilter}
+        group by l.campaign_id, l.currency
+      ),
+      campaign_actual as (
+        select "campaignId", currency, sum(amount_cents) as spent
+        from filtered where entry_type = 'expense' and "voidedAt" is null and "campaignId" is not null
+        group by "campaignId", currency
+      ),
+      campaign_comparison as (
+        select c.id, c.currency, coalesce(p.planned, 0) as budget, coalesce(a.spent, 0) as actual
+        from campaign_currency c
+        left join campaign_plan p on p.campaign_id = c.id and p.currency = c.currency
+        left join campaign_actual a on a."campaignId" = c.id and a.currency = c.currency
+        where c.currency in (${supportedCurrencies})
+      )
+      select
+        (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' order by ${ledgerOrder}), '[]') from page) as entries,
+        (select count(*)::int from filtered) as count,
+        (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'incomeCents', income::text,
+          'expenseCents', expenses::text, 'netCents', (income - expenses)::text) order by currency), '[]') from currency_totals) as totals,
+        (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'month', month, 'incomeCents', income::text,
+          'expenseCents', expenses::text) order by currency, month), '[]') from monthly) as monthly,
+        (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'category', category, 'expenseCents', expenses::text)
+          order by currency, expenses desc, category), '[]') from category_sums) as categories,
+        (select coalesce(jsonb_agg(jsonb_build_object('campaignId', id, 'currency', currency, 'budgetCents', budget::text,
+          'actualCents', actual::text, 'remainingCents', (budget - actual)::text) order by id), '[]') from campaign_comparison) as "campaignBudgets",
+        to_char(current_date, 'YYYY-MM') as "currentMonth"
+    `);
+    const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
+    return { entries: page.entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
+      monthly, categories, currentMonth, limit, offset };
+  });
+}
+
+export function exportMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
+  return asFinance(db, userId, workspace, async (tx, tenantId) => {
+    const filters = filtersInput.parse(raw);
+    const { rows } = await tx.execute<LedgerRow>(sql`
+      select ${rowColumns} from (${filteredLedger(tenantId, filters)}) filtered
+      order by ${ledgerOrder} limit ${CSV_MAX_ROWS + 1}
+    `);
+    if (rows.length > CSV_MAX_ROWS) throw new AccessError(413, message("Errors.exportFilterLimit", { max: CSV_MAX_ROWS }));
+    const body = CSV_BOM + csvLine([
+      "id", "type", "kind", "date", "category", "campaignId", "fundraisingId", "correctionOf", "currency", "amountCents", "note", "version", "voidedAt",
+    ]) + rows.map((row) => csvLine([
+      row.id, row.type, row.kind, row.date, row.category, row.campaignId, row.fundraisingId, row.correctionOf,
+      row.currency, row.amountCents, row.note, row.version, row.voidedAt,
+    ])).join("");
+    await audit(tx, tenantId, userId, "giving.ledger.export", null, { count: rows.length });
+    return body;
+  });
+}

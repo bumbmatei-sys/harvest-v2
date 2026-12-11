@@ -15,6 +15,7 @@ import { AccessError } from "@/server/permissions";
 import type { BrandTheme } from "@/lib/theme";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { Toaster } from "@/components/ui/sonner";
+import { SignOutConfirmHost } from "@/components/sign-out-confirm";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase } from "@/lib/site-address";
 import "./globals.css";
@@ -37,5 +38,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider><RegisterServiceWorker />{children}<Toaster /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider><RegisterServiceWorker />{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

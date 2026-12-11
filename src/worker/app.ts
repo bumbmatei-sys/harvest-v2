@@ -42,7 +42,7 @@ function withScope(settings: WorkerSettings, request: Request, run: () => Promis
   return withWorkerRequest({
     APP_HYPERDRIVE: settings.hyperdrive, database: settings.databaseName, BETTER_AUTH_SECRET: settings.authSecret,
     addresses: settings.addresses, AUTH_IP_ADDRESS_HEADERS: "cf-connecting-ip", cookiePrefix: `harvest-${settings.stage}`,
-    mail: { apiKey: settings.mailKey, from: settings.mailFrom },
+    mail: settings.mail,
   }, request, run);
 }
 

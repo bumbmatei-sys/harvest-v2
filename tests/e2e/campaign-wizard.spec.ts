@@ -751,7 +751,7 @@ test("step 7: six options, all off, dependent ones blocked with a reason, tool h
   await shoot(page, "step-7-dashboard-forms");
   await formLink.click();
   await expect(page).toHaveURL(new RegExp(`${formPath}$`));
-  await expect(page.getByText("Connect campaign registration")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect campaign registration", exact: true })).toHaveCount(1);
   await expect(page.getByText(/not published|unpublished|Draft/i).first()).toBeVisible();
   await page.goBack();
   await page.getByRole("link", { name: "Open the response QR links" }).click();

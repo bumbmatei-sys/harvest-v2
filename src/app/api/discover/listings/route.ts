@@ -3,8 +3,11 @@ import { searchDiscover } from "@/server/discover/public";
 
 export const runtime = "nodejs";
 // Public, sanitized, hard-off, throttled per visitor (shared Discover budget). Unified search across communities, courses and products.
-// "Saved only" (saved=1) is the one signed-in view: it needs a session and lists only the caller's own saves.
+// Saved listings require a session. A signed-in price sort can use a viewer currency.
 export function GET(request: Request) {
   const params = new URL(request.url).searchParams, saved = params.get("saved") === "1";
-  return discoverResponse(request, { write: false, session: saved, throttle: "discover" }, (db, user, deps) => searchDiscover(db, params, deps, saved ? user : null));
+  const sort = params.get("sort");
+  const needsViewerCurrency = (sort === "price_asc" || sort === "price_desc") && !params.has("currency");
+  const session = saved || (needsViewerCurrency ? "optional" : false);
+  return discoverResponse(request, { write: false, session, throttle: "discover" }, (db, user, deps) => searchDiscover(db, params, deps, user || null));
 }

@@ -62,11 +62,11 @@ test("community editor: ?step= opens the step, falls back safely and follows ste
     await expect(current(page)).toContainText("Basics");
   }
 
-  // Phone: the step bar shows the linked step.
+  // Phone: the step pills (Harvest Mobile M8) mark the linked step.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${url}?step=publish`);
   await expect(stepHeading(page, "Publish")).toBeFocused();
-  await expect(page.locator('[data-slot="editor-step-bar"]')).toContainText("Step 9 of 9");
+  await expect(page.locator("[data-editor-phone-steps] [aria-current=step]")).toHaveText("Publish");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

@@ -13,6 +13,10 @@ import { associationPermissions } from "@/server/crm-associations";
 import { ContactPermissions } from "@/components/crm/associations/contact-permissions";
 import { LogActivityDialog } from "@/components/crm/associations/log-activity-dialog";
 import { listRelatedDeals } from "@/server/crm-deals";
+import { fundraisingEnabled } from "@/server/fundraising";
+import { donorGivingHistory } from "@/server/giving-history";
+import { givingNames } from "@/server/giving-page-data";
+import { DonorGivingCard } from "@/components/giving/donor-giving-card";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import type { ConsentLabel } from "@/lib/consent-labels";
@@ -62,12 +66,16 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   if (!Array.isArray(result)) return <AccessState missing={result.status === 404} href={result.status === 404 ? back : "/workspaces"} />;
   const [workspace, contact, activity, custom, permissions] = result, writable = can(workspace.role, "contacts:write"), controls = consentControls(workspace.role);
   const related = can(workspace.role, "opportunities:read") ? await listRelatedDeals(getDb(), session.user.id, tenantId, "person", contactId) : null;
+  // Giving tab (manual giving, 10 Dec 2026): owners and admins (giving:read_donors), wherever fundraising is on; nobody else sees the tab.
+  const giving = fundraisingEnabled() && can(workspace.role, "giving:read_donors") && can(workspace.role, "contacts:read")
+    ? await Promise.all([donorGivingHistory(getDb(), session.user.id, tenantId, contactId), givingNames(getDb(), session.user.id, tenantId, workspace.role)]) : null;
+  const givingT = await getTranslations("ManualGiving");
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
-  const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }];
+  const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
     <RecordPhoneTabs heading={t("person")}>
       <RecordHeader back={<RecordBackLink href={back} label={t("allPeople")} />}>
@@ -124,7 +132,9 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
                 customLabels={Object.fromEntries(custom.definitions.map((field) => [field.key, field.label]))} canWriteNotes={can(workspace.role, "notes:write")} canModerate={workspace.role === "owner" || workspace.role === "admin"} /></CardContent></Card> },
             { ...tabs[2]!, content: <Card><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle className="text-sm">{old("consentHistory")}</CardTitle>{controls.canRecord && <ConsentForm tenantId={tenantId} contactId={contactId} statuses={controls.statuses} />}</CardHeader>
               <CardContent>{contact.consents.length ? <ItemGroup className="gap-5">{contact.consents.map((consent) => <Item role="listitem" key={consent.id} className="min-w-0 items-start rounded-none border-l-2 border-l-border p-0 pl-4"><ItemContent className="min-w-0"><ItemHeader><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium capitalize">{consent.channel ? labels(consent.channel as ConsentLabel) : old("channelUnavailable")}</span><StatusBadge tone={consentTone(consent.status)} label={labels(consent.status as ConsentLabel)} />{consent.status === "granted" && contact.effectiveConsents.some((event) => event.channel === consent.channel && event.purpose === consent.purpose && event.status === "withdrawn") && <StatusBadge tone="neutral" label={old("didNotOverrideWithdrawal")} />}<time className="ml-auto text-xs text-muted-foreground" dateTime={consent.occurredAt.toISOString()}>{format.dateTime(consent.occurredAt, "dateTime")}</time></div></ItemHeader><ItemTitle className="text-xs">{old("consentNotice", { purpose: labels(consent.purpose as ConsentLabel), version: labels(consent.noticeVersion as ConsentLabel) })}</ItemTitle><p className="mt-1 text-xs text-muted-foreground">{old("recordedBy", { date: format.dateTime(consent.recordedAt, "dateTime"), actor: consent.recordedBy ? consent.recordedBy === session.user.id ? old("you") : old("aWorkspaceMember") : consent.noticeVersion==="connect-immutable"?old("responseChoice"):consent.noticeVersion==="subject-withdrawal"?old("privacyRequest"):old("legacyActorUnavailable") })}</p><p className="mt-2 break-words text-xs font-medium">{consent.source}</p><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{consent.evidence}</p></ItemContent></Item>)}</ItemGroup>
-                : <Empty className="p-3 py-5 md:p-3"><EmptyHeader><EmptyMedia variant="icon"><ShieldCheck aria-hidden="true" /></EmptyMedia><EmptyTitle className="text-sm">{old("noConsentRecorded")}</EmptyTitle><EmptyDescription>{old("whenSomeoneSharesAChannelPreferenceRecordTheir")}</EmptyDescription></EmptyHeader></Empty>}</CardContent></Card> }]} />
+                : <Empty className="p-3 py-5 md:p-3"><EmptyHeader><EmptyMedia variant="icon"><ShieldCheck aria-hidden="true" /></EmptyMedia><EmptyTitle className="text-sm">{old("noConsentRecorded")}</EmptyTitle><EmptyDescription>{old("whenSomeoneSharesAChannelPreferenceRecordTheir")}</EmptyDescription></EmptyHeader></Empty>}</CardContent></Card> },
+            ...(giving ? [{ ...tabs[3]!, content: <DonorGivingCard tenantId={tenantId} contact={{ id: contact.id, name: contact.name }} history={giving[0]}
+              names={{ campaigns: giving[1].campaigns, fundraising: giving[1].fundraising }} campaigns={giving[1].campaignList} /> }] : [])]} />
         </>} />
       {can(workspace.role, "contacts:erase") && <div data-record-overview className="flex justify-end"><EraseContact tenantId={tenantId} contactId={contactId} /></div>}
     </RecordPhoneTabs>

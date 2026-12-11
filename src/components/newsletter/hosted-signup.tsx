@@ -66,7 +66,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
   // Keyed by the wording, so a page that reloads a changed wording starts again with the box unticked.
   return (
     <section className={cn("w-full", !embed && "px-4 py-14 lg:py-24")}>
-      <Card className="bg-muted/50 mx-auto max-w-4xl shadow-none">
+      <Card className="bg-muted/50 mx-auto max-w-4xl">
         <CardContent className="grid gap-10 md:grid-cols-2 md:items-center md:gap-12 md:p-4">
           <div className="space-y-6">
             <FormCover cover={manifest.cover} className="sm:h-28" />

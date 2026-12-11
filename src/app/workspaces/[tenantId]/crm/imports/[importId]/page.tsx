@@ -50,16 +50,17 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
     <RecordHeader back={<RecordBackLink href={back} label={t("backToImports")} />}>
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-2xl font-semibold tracking-tight">{t("importTitle", { file: item.fileName })}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><ImportStatusBadge status={item.status} /><span>{list}</span>
+        <p data-phone-keep="" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><ImportStatusBadge status={item.status} /><span>{list}</span>
           <span>{t("rowCount", { count: item.rowCount })}</span><time dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, "date")}</time>{item.creatorName && <span>{item.creatorName}</span>}</p>
       </div>
     </RecordHeader>
-    <Stepper label={t("steps.label")} compact="never" current={importSteps[step]} steps={importSteps.map((name) => ({ id: name, label: t(`steps.${name}`) }))} />
-    {mapping && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("mapTitle")}</h2></CardTitle><CardDescription>{t("mapDescription")}</CardDescription></CardHeader>
+    {/* Phones: the shared Stepper's compact "Step n of 4" line with its bar (stepper1, compact); from 768px the full list as before. */}
+    <Stepper label={t("steps.label")} current={importSteps[step]} steps={importSteps.map((name) => ({ id: name, label: t(`steps.${name}`) }))} />
+    {mapping && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("mapTitle")}</h2></CardTitle><CardDescription className="max-lg:sr-only">{t("mapDescription")}</CardDescription></CardHeader>
       <CardContent><MappingStep tenantId={tenantId} importId={item.id} entity={item.entity} headers={item.headers} samples={samples} mapping={item.mapping} onMatch={item.onMatch} version={item.version} /></CardContent></Card>}
     {!mapping && <Card className="gap-4">
       <CardHeader><CardTitle><h2 className="text-base">{finished ? t("resultsTitle") : t("previewTitle")}</h2></CardTitle>
-        <CardDescription>{item.status === "rolled_back" ? t("rolledBackDescription", { removed: stats.removed ?? 0, reverted: stats.reverted ?? 0, kept: stats.kept ?? 0 })
+        <CardDescription className={item.status === "rolled_back" || item.status === "failed" ? undefined : "max-lg:sr-only"}>{item.status === "rolled_back" ? t("rolledBackDescription", { removed: stats.removed ?? 0, reverted: stats.reverted ?? 0, kept: stats.kept ?? 0 })
           : item.status === "failed" ? t("failedDescription") : item.status === "completed" ? t("completedDescription") : t("previewDescription")}</CardDescription></CardHeader>
       <CardContent className="space-y-4">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

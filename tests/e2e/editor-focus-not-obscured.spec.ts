@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect as playwrightExpect, test, type Page } from "./helpers/test";
 import { signIn, origin } from "./helpers/session";
 
@@ -8,14 +7,12 @@ const expect = playwrightExpect.configure({ timeout: 15_000 });
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 
-async function communityEditor(page: Page) {
+// The event editor keeps the shared step bar on phones (the community and course editors show their own phone steps since Harvest Mobile M8).
+async function eventEditor(page: Page) {
   await signIn(page);
   const ministry = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Grace Church" } });
   expect(ministry.status()).toBe(201);
-  const tenant = (await ministry.json()).tenantId as string;
-  const created = await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Grace Bible Study", slug: `grace-${randomUUID().slice(0, 8)}` } });
-  expect(created.status()).toBe(201);
-  return `/workspaces/${tenant}/communities/${(await created.json()).id as string}/edit`;
+  return `/workspaces/${(await ministry.json()).tenantId as string}/events/new`;
 }
 
 /** Where the focused element sits against the sticky step bar, for a focused element inside the editor's form (null otherwise). */
@@ -34,7 +31,7 @@ test("phone: Tab and Shift+Tab through the editor never leave the focused field 
   test.setTimeout(180_000);
   // 390px wide and short, so the form scrolls under the bar.
   await page.setViewportSize({ width: 390, height: 560 });
-  const url = await communityEditor(page);
+  const url = await eventEditor(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await expect(page.locator("[data-editor-hosted]")).toBeVisible();

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { sql } from "drizzle-orm";
+import { GET as churchNetworkRoute } from "../../src/app/api/workspaces/[tenantId]/church-network/route";
 import { users } from "../../src/db/schema";
 import { acceptChurchLink, churchNetworkSummary, listChurchLinks, requestChurchLink, unlinkChurch } from "../../src/server/church-network";
 import { createContact, getContact } from "../../src/server/contacts";
@@ -9,6 +10,14 @@ import { withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
+vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
+vi.mock("../../src/server/auth-instance", () => ({
+  getAuth: () => ({ api: { getSession: ({ headers }: { headers: Headers }) => {
+    const id = headers.get("x-test-user");
+    return id ? { user: { id } } : null;
+  } } }),
+}));
+
 const parentOwner = "network-parent", childOwner = "network-child", childAdmin = "network-admin", otherOwner = "network-other";
 let f: Awaited<ReturnType<typeof testDatabase>>, parent: string, child: string, other: string, contactId: string;
 const publicName = (name: string, visibility = "public", published = true) =>
@@ -16,7 +25,7 @@ const publicName = (name: string, visibility = "public", published = true) =>
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values([parentOwner, childOwner, childAdmin, otherOwner].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
+  await f.db.insert(users).values([parentOwner, childOwner, childAdmin, otherOwner].map(id => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   parent = (await createWorkspace(f.db, parentOwner, "Parent fixture", "church")).tenantId;
   child = (await createWorkspace(f.db, childOwner, "Child fixture", "church")).tenantId;
   other = (await createWorkspace(f.db, otherOwner, "Other fixture", "church")).tenantId;
@@ -35,13 +44,33 @@ it("requires explicit acceptance from the child owner and shares only the fixed 
   expect(link).toEqual({ id: expect.any(String), parentId: parent, childId: child, status: "pending" });
   expect(await requestChurchLink(f.db, parentOwner, parent, { childId: child })).toEqual(link);
   // The child sees the requester's public name. The child has no public profile, so the parent sees null.
-  expect(await listChurchLinks(f.db, childOwner, child)).toEqual({ links: [{ ...link, counterpartName: "Parent Public Name" }] });
-  expect(await listChurchLinks(f.db, parentOwner, parent)).toEqual({ links: [{ ...link, counterpartName: null }] });
+  const getLinks = (actor: string, tenantId: string) => churchNetworkRoute(
+    new Request(`https://example.invalid/api/workspaces/${tenantId}/church-network`, { headers: { "x-test-user": actor } }),
+    { params: Promise.resolve({ tenantId }) },
+  );
+  const pending = await getLinks(childOwner, child);
+  expect(pending.status).toBe(200);
+  const { links: [pendingLink] } = await pending.json();
+  expect(pendingLink).toEqual({ ...link, counterpartName: "Parent Public Name", requestedAt: expect.any(String), linkedAt: null });
+  const { rows: [storedRequest] } = await f.admin.query("select requested_at from church_network_links where id = $1", [link.id]);
+  expect(new Date(pendingLink.requestedAt)).toEqual(storedRequest.requested_at);
+  expect(await listChurchLinks(f.db, parentOwner, parent)).toEqual({ links: [{ ...pendingLink, counterpartName: null }] });
+  expect((await getLinks(otherOwner, child)).status).toBe(404);
+  expect((await getLinks(childAdmin, child)).status).toBe(404);
+  expect(await (await getLinks(otherOwner, other)).json()).toEqual({ links: [] });
   await expect(churchNetworkSummary(f.db, parentOwner, parent, link.id)).rejects.toMatchObject({ status: 404 });
   await expect(acceptChurchLink(f.db, childAdmin, child, link.id, { accept: true })).rejects.toMatchObject({ status: 404 });
   await expect(acceptChurchLink(f.db, parentOwner, parent, link.id, { accept: true })).rejects.toMatchObject({ status: 404 });
   expect(() => acceptChurchLink(f.db, childOwner, child, link.id, { accept: false })).toThrow();
   await expect(acceptChurchLink(f.db, childOwner, child, link.id, { accept: true })).resolves.toMatchObject({ status: "linked" });
+  const linked = await getLinks(parentOwner, parent);
+  expect(linked.status).toBe(200);
+  const { links: [linkedLink] } = await linked.json();
+  expect(linkedLink).toEqual({ ...pendingLink, status: "linked", counterpartName: null, linkedAt: expect.any(String) });
+  const { rows: [storedAcceptance] } = await f.admin.query("select accepted_at from church_network_links where id = $1", [link.id]);
+  expect(new Date(linkedLink.linkedAt)).toEqual(storedAcceptance.accepted_at);
+  expect(await listChurchLinks(f.db, childOwner, child)).toEqual({ links: [{ ...linkedLink, counterpartName: "Parent Public Name" }] });
+  expect((await getLinks(otherOwner, parent)).status).toBe(404);
   expect(await churchNetworkSummary(f.db, parentOwner, parent, link.id)).toEqual({ ...link, status: "linked", activeOutreachCampaigns: 1 });
   await expect(churchNetworkSummary(f.db, childOwner, child, link.id)).rejects.toMatchObject({ status: 404 });
   await expect(getContact(f.db, parentOwner, child, contactId)).rejects.toMatchObject({ status: 403 });
@@ -74,11 +103,11 @@ it("requires the requesting ministry to have a published public name, when askin
 
   await saveMinistryProfile(f.db, otherOwner, other, { ...publicName("Other Public Name"), version: 2 });
   const link = await requestChurchLink(f.db, otherOwner, other, { childId: child });
-  expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual({ ...link, counterpartName: "Other Public Name" });
+  expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual(expect.objectContaining({ ...link, counterpartName: "Other Public Name" }));
 
   // The requester unpublishes after asking: the child sees no name and can't accept.
   await saveMinistryProfile(f.db, otherOwner, other, { version: 3, published: false });
-  expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual({ ...link, counterpartName: null });
+  expect((await listChurchLinks(f.db, childOwner, child)).links).toContainEqual(expect.objectContaining({ ...link, counterpartName: null }));
   await expect(acceptChurchLink(f.db, childOwner, child, link.id, { accept: true })).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select accepted_at from church_network_links where id = $1", [link.id])).rows).toEqual([{ accepted_at: null }]);
 
@@ -95,4 +124,19 @@ it("keeps the name flag out of reach of the application", async () => {
   expect(rows).toEqual([]);
   await expect(withUser(f.db, childOwner, tx => tx.execute(sql`select public.church_network_public_name(${parent}::uuid)`)))
     .rejects.toMatchObject({ cause: { code: "42501" } });
+});
+
+it("restores transaction-local scope after both the allowed and refused list reads", async () => {
+  await withUser(f.db, parentOwner, async tx => {
+    await tx.execute(sql`select set_config('app.access_tenant', ${other}, true),
+      set_config('app.church_network_names', 'previous', true), set_config('app.tenant_id', ${child}, true)`);
+    for (const tenant of [parent, other]) {
+      const { rows: [result] } = await tx.execute(sql`select public.church_network_invitations(${tenant}::uuid) as data`);
+      expect(result.data).toEqual(tenant === parent ? [] : null);
+      const { rows } = await tx.execute(sql`select current_setting('app.user_id') as actor,
+        current_setting('app.access_tenant') as access, current_setting('app.church_network_names') as names,
+        current_setting('app.tenant_id') as tenant`);
+      expect(rows).toEqual([{ actor: parentOwner, access: other, names: "previous", tenant: child }]);
+    }
+  });
 });

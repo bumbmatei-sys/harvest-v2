@@ -117,7 +117,7 @@ export async function publicLanding(db: Database, slug: string, user?: string | 
     : await db.transaction((tx) => tx.execute<{ data: PublicLanding | null }>(query));
   const data = result.rows[0]?.data ?? null;
   if (!data) return null;
-  return { ...data, rating: { average: data.rating.average === null ? null : Number(data.rating.average), count: Number(data.rating.count) } };
+  return { ...data, rating: { ...data.rating, average: data.rating.average === null ? null : Number(data.rating.average), count: Number(data.rating.count) } };
 }
 
 const reviewInput = z.object({ rating: z.number().int().min(1).max(5), body: z.string().max(landingLimits.review) }).strict();

@@ -15,6 +15,8 @@ import { OfficeProviderError, type Credential } from "./types";
 export const OFFICE_INTEGRATION_ENABLED = false;
 export const OFFICE_MAIL_SEND_ENABLED = false;
 export const OFFICE_CALENDAR_WRITE_ENABLED = false;
+/** Real provider file exports for Docs import. Off until the provider confirms the export endpoint (docs/acceptance/docs-drive-import.md). */
+export const OFFICE_FILE_EXPORT_ENABLED = false;
 export type Connection = typeof officeConnections.$inferSelect;
 export type OfficeDeps = {
   provider: OfficeProvider;
@@ -25,12 +27,18 @@ export type OfficeDeps = {
   testDelivery?: true;
   /** Set by the non-production route gate only. Calendar writes also need the synthetic provider and a non-production environment. */
   calendarWrites?: true;
+  /** Set by the non-production route gate only: Docs import may export from the synthetic provider. */
+  fileExports?: true;
 };
 
 const calendarWriteActions = ["createEvent", "updateEvent", "deleteEvent"];
 /** The literal flag, or the synthetic provider behind the non-production route gate (`officeGateOpen`, which never opens in production). Real provider writes stay behind OFFICE_CALENDAR_WRITE_ENABLED. */
 export const calendarWritesOn = (deps: Pick<OfficeDeps, "provider" | "calendarWrites">) =>
   OFFICE_CALENDAR_WRITE_ENABLED || (deps.calendarWrites === true && deps.provider.id === "fake");
+
+/** Same rule as calendar writes: the literal flag, or the synthetic provider behind the non-production route gate. */
+export const fileExportsOn = (deps: Pick<OfficeDeps, "provider" | "fileExports">) =>
+  OFFICE_FILE_EXPORT_ENABLED || (deps.fileExports === true && deps.provider.id === "fake");
 
 export const unavailable = () => new AccessError(404, message("Errors.workspaceUnavailable"));
 export async function withOffice<T>(db: Database, actor: string, workspace: string, permission: Permission, deps: OfficeDeps | null,

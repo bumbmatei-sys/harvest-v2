@@ -9,6 +9,7 @@ import { refreshDiscoverListing } from "./discover/refresh";
 import { discoverEligible, emailHash, emailHint, hashSecret, listingFor, newInviteToken } from "../lib/community-listing";
 import { communityStaffRoles, type CommunityRole } from "../lib/community-permissions";
 import { communityAddressLocked, readyToPublish } from "../lib/community-editor";
+import { suppressSmall } from "../lib/connect-retention";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -76,6 +77,23 @@ export async function createCommunity(db: Database, userId: string, workspace: s
 export function listCommunities(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:read", (tx, tenantId) =>
     tx.select().from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.createdAt));
+}
+
+/**
+ * Active members per community of a ministry, for the owner's "Who can open this" screen: the counts of the given communities only, read in the manage path (owners and admins).
+ * A count of 1 to 4 is withheld (null, the small-group rule) so it cannot point at one person; zero and 5 or more are shown. Never who they are.
+ */
+export function activeMemberCounts(db: Database, userId: string, workspace: string, ids: readonly string[]) {
+  const wanted = [...new Set(ids.filter((id) => z.uuid().safeParse(id).success))].slice(0, communityLimit);
+  return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
+    const counts: Record<string, number | null> = Object.fromEntries(wanted.map((id) => [id, 0]));
+    if (wanted.length === 0) return counts;
+    const rows = await tx.select({ id: communityMemberships.communityId, n: sql<number>`count(*)::int` }).from(communityMemberships)
+      .where(and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.status, "active"), sql`${communityMemberships.communityId} = any(${`{${wanted.join(",")}}`}::uuid[])`))
+      .groupBy(communityMemberships.communityId);
+    for (const row of rows) counts[row.id] = suppressSmall(row.n);
+    return counts;
+  });
 }
 
 export async function updateCommunity(db: Database, userId: string, workspace: string, communityId: string, raw: unknown) {

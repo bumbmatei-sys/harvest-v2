@@ -52,6 +52,11 @@ export function effectiveStatus(status: LinkStatus, expiresAt: Date | string | n
 export function publicLinkUrls(origin: string, link: { publicCode: string; shortCode: string }) {
   const base = new URL(origin);
   const qr = new URL(`/c/${link.publicCode}`, base).toString();
-  const short = new URL(`/s/${formatShortCode(link.shortCode)}`, base);
+  const short = shortLinkUrl(origin, link.shortCode);
   return { qr, short: short.toString(), shortDisplay: `${short.host}${short.pathname}` };
 }
+/** The typed short address alone (list rows show it without the QR code). */
+export function shortLinkUrl(origin: string, shortCode: string) {
+  return new URL(`/s/${formatShortCode(shortCode)}`, new URL(origin));
+}
+export const shortLinkDisplay = (origin: string, shortCode: string) => { const short = shortLinkUrl(origin, shortCode); return `${short.host}${short.pathname}`; };

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BookOpen, Ellipsis, Eye, FileText, Flag, MessagesSquare } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
-import { categoryIcons, publicHref, typeIcons } from "@/lib/discover-ui";
+import { categoryIcons, typeIcons } from "@/lib/discover-ui";
+import { useListingHref } from "./item-href";
 import type { DiscoverCategory } from "@/lib/discover-ui";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
@@ -58,12 +59,12 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
   action?: React.ReactNode;
   headingLevel?: 2 | 3; className?: string }) {
   const t = useTranslations("DiscoverScreens");
-  const href = publicHref(item), Heading = `h${headingLevel}` as const, Content = contentIcons[item.type];
+  const href = useListingHref()(item), Heading = `h${headingLevel}` as const, Content = contentIcons[item.type];
   const Category = item.category ? categoryIcons[item.category as DiscoverCategory] : undefined;
   const admission = item.type === "community" ? item.admission?.find((a): a is typeof admissionKeys[number] => (admissionKeys as readonly string[]).includes(a)) : undefined;
 
   return (
-    <Card data-slot="listing-card" data-type={item.type} className={cn("relative h-full gap-4 overflow-hidden py-4 pt-0 shadow-none", className)}>
+    <Card data-slot="listing-card" data-type={item.type} className={cn("relative h-full gap-4 overflow-hidden py-4 pt-0", className)}>
       <figure className="bg-muted relative aspect-video overflow-hidden">
         {item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
@@ -145,6 +146,40 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
         </div>
         {action && <div className="relative z-10 flex flex-wrap items-center gap-2">{action}</div>}
       </CardFooter>
+    </Card>
+  );
+}
+
+/**
+ * Something the viewer already has (Your access, Harvest Mobile M8; Eden 26): the product-cards8 card reduced to a wide cover, a square logo tile over
+ * its lower edge, the name and one line. The whole card is the link that opens it; `children` adds a line under it (a course's progress).
+ */
+export function ListingOwnedCard({ item, href, line, coverUrl, logoUrl, children, className }: { item: Pick<ListingCardItem, "type" | "name" | "category">; href: string; line: string;
+  coverUrl?: string | null; logoUrl?: string | null; children?: React.ReactNode; className?: string }) {
+  return (
+    <Card data-slot="listing-owned-card" data-type={item.type} className={cn("relative gap-3 overflow-hidden py-4 pt-0", className)}>
+      <figure className="bg-muted relative aspect-[21/9] overflow-hidden">
+        {coverUrl
+          // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
+          ? <img src={coverUrl} alt="" className="size-full object-cover" loading="lazy" data-listing-cover />
+          : <ListingCoverFallback item={item} />}
+      </figure>
+      <CardContent className="-mt-10 flex flex-col gap-1 px-4">
+        <Avatar aria-hidden="true" className="bg-card mb-2 size-14 rounded-xl border shadow-sm">
+          {logoUrl && <AvatarImage src={logoUrl} alt="" className="object-cover" />}
+          <AvatarFallback className="rounded-xl text-sm font-semibold">{initials(item.name)}</AvatarFallback>
+        </Avatar>
+        <CardTitle className="leading-tight">
+          <h3 className="line-clamp-2 break-words">
+            <Link href={href} prefetch={false}
+              className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">
+              {item.name}
+            </Link>
+          </h3>
+        </CardTitle>
+        <p className="text-muted-foreground truncate text-sm">{line}</p>
+        {children}
+      </CardContent>
     </Card>
   );
 }

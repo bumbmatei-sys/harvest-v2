@@ -140,7 +140,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
 
   const base = `/workspaces/${tenantId}/social/ads`;
   const title = draft.name.trim() || t(draft.mode === "boost" ? "titleBoost" : "title");
-  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={base}>{l("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
+  const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={base}>{l("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
   const status = <StatusBadge tone={phase === "launched" ? "success" : "pending"} dot label={phase === "launched" ? t("state.launched") : save === "saving" ? t("state.saving") : save === "saved" ? t("state.saved") : save === "local" ? t("state.local") : save === "error" ? t("state.error") : t("state.draft")} />;
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: phase === "launched" ? "live" as const : "draft" as const, label: phase === "launched" ? t("state.launched") : t("state.draft") }, back: { href: base, label: l("title") }, dirty };
   const preview = <AdPreview draft={draft} name={account?.name ?? ""} caption={post?.caption ?? null} previews={previews} />;

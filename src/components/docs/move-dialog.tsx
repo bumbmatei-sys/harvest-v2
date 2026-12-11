@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import type { FolderLike } from "@/lib/docs-list";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 
 type Props = {
   open: boolean; onOpenChange: (open: boolean) => void; title: string; folders: readonly FolderLike[]; current: string | null; disabledIds?: readonly string[];
@@ -43,11 +45,11 @@ function MoveBody({ onOpenChange, folders, current, disabledIds = [], onMove, bu
       </DialogFooter>
   </>;
 }
-/** Pick the destination of a doc or folder: the top level or any folder (folders inside the moved folder are not offered). The list is mounted only while open, so it starts at the current place. */
+/** Pick the destination of a doc or folder (full screen on a phone, dashboard-modal3 via phone-form): the top level or any folder (folders inside the moved folder are not offered). The list is mounted only while open, so it starts at the current place. */
 export function MoveDialog({ open, onOpenChange, title, ...body }: Props) {
   const [busy, setBusy] = useState(false);
   return <Dialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
+    <DialogContent className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-md", phoneFormDialog)} data-phone-form="" aria-describedby={undefined}>
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
       <MoveBody onOpenChange={onOpenChange} busy={busy} setBusy={setBusy} {...body} />
     </DialogContent>

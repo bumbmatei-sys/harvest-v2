@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -52,7 +52,10 @@ export function CreateStep({ draft, set, bad, lookups, changeMode }: StepProps &
   const posts = lookups.posts, postLabel = (post: { platform: string; publishedAt: string | null }) => `${post.platform}${post.publishedAt ? ` \u00b7 ${format.dateTime(new Date(post.publishedAt), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}`;
   return <FormSection title={<span className="sr-only">{t("steps.create")}</span>}>
     <Field><FieldLabel id="ads-mode-label">{t("mode.label")}</FieldLabel>
-      <ToggleGroup type="single" variant="outline" value={draft.mode} aria-labelledby="ads-mode-label" onValueChange={(value) => { if (value) changeMode(value as Mode); }} className="w-full flex-wrap sm:w-auto">
+      {/* Phones: the three choices do not fit one segmented row, so they are a select there (the desktop row is unchanged). */}
+      <NativeSelect aria-labelledby="ads-mode-label" className="min-h-11 w-full sm:hidden" value={draft.mode} onChange={(event) => changeMode(event.target.value as Mode)} data-ads-mode-select>
+        {(["campaign", "add_ad", "boost"] as const).map((mode) => <NativeSelectOption key={mode} value={mode}>{t(`mode.${mode}`)}</NativeSelectOption>)}</NativeSelect>
+      <ToggleGroup type="single" variant="outline" value={draft.mode} aria-labelledby="ads-mode-label" onValueChange={(value) => { if (value) changeMode(value as Mode); }} className="w-full flex-wrap max-sm:hidden sm:w-auto">
         <ToggleGroupItem value="campaign" className="min-h-11 flex-1 px-4 sm:flex-none">{t("mode.campaign")}</ToggleGroupItem>
         <ToggleGroupItem value="add_ad" className="min-h-11 flex-1 px-4 sm:flex-none">{t("mode.add_ad")}</ToggleGroupItem>
         <ToggleGroupItem value="boost" className="min-h-11 flex-1 px-4 sm:flex-none">{t("mode.boost")}</ToggleGroupItem>

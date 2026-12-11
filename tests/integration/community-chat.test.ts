@@ -8,7 +8,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { withUser, withTenant } from "../../src/server/tenancy";
-import { chatState, chatMessages, saveChatChannel, chatChannelSelection, chatChannelSettings, chatStaffPage, chatManageSettings } from "../../src/server/community-chat";
+import { chatState, chatMessages, saveChatChannel, chatChannelSelection, chatChannelSettings, chatStaffPage, chatManageSettings, chatResponse, saveChatSettings } from "../../src/server/community-chat";
 import { memberDirectory } from "../../src/server/community-forum";
 import { ownCommunityProfile } from "../../src/server/community-profile-details";
 vi.mock("server-only", () => ({}));
@@ -555,4 +555,31 @@ it("serves full channel settings only to roles that manage channels (GET /settin
   await f.admin.query("update communities set chat_enabled=false where id=$1", [club]);
   try { await expect(chatManageSettings(f.db, "owner", "chat-club")).rejects.toMatchObject({ status: 404 }); }
   finally { await f.admin.query("update communities set chat_enabled=true where id=$1", [club]); }
+});
+
+it("lets the owner switch chat off and back on (PUT /settings), keeps 403 for members and 404 for everyone else", async () => {
+  const put = async (user: string, chatEnabled: boolean, slug = "chat-club") =>
+    chatResponse(await saveChatSettings(f.db, user, slug, { chatEnabled, dmPolicy: "channels_only" })).status;
+  // A draft community stays a draft: no caller may learn its address from this route.
+  await createCommunity(f.db, "owner", tenant, { name: "Draft", slug: "chat-draft-settings" });
+  const state = async () => (await f.admin.query("select chat_enabled from communities where id=$1", [club])).rows[0].chat_enabled;
+  try {
+    expect(await put("owner", false)).toBe(200);
+    expect(await state()).toBe(false);
+    await expect(chatManageSettings(f.db, "owner", "chat-club")).rejects.toMatchObject({ status: 404 });
+    expect(await put("owner", true)).toBe(200);
+    expect(await state()).toBe(true);
+    expect((await chatManageSettings(f.db, "owner", "chat-club")).some(item => item.id === general)).toBe(true);
+    // Members below chat admin keep the documented refusal, and nothing changes.
+    for (const user of ["member", "mod", "contributor"]) expect(await put(user, false), user).toBe(403);
+    // Anyone outside the community, and any caller at a draft community's address: the neutral 404.
+    for (const user of ["outsider", "pending", "banned", "viewer", "other-owner", "other-member"]) {
+      await expect(put(user, false), user).rejects.toMatchObject({ status: 404 });
+    }
+    for (const user of ["member", "outsider", "other-owner"]) await expect(put(user, false, "chat-draft-settings"), user).rejects.toMatchObject({ status: 404 });
+    await expect(put("outsider", false, "no-such-community")).rejects.toMatchObject({ status: 404 });
+    expect(await state()).toBe(true);
+  } finally {
+    await f.admin.query("update communities set chat_enabled=true, dm_policy='channels_only' where id=$1", [club]);
+  }
 });
