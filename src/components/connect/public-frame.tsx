@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Wheat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Illustration } from "@/components/illustration/illustration";
 
 export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,mainClassName,headerClassName,after,wide=false }: {
   /** Fills the width (inside the member shell) instead of the centred 6xl column. */ wide?:boolean; children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
@@ -31,6 +32,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
 export async function PublicUnavailable() {
   const t = await getTranslations("Connect");
   return <PublicFrame><div className="space-y-5">
+    <Illustration name="notFound" />
     <h1 className="text-3xl font-semibold tracking-tight">{t("unavailableTitle")}</h1>
     <p className="max-w-prose text-base text-muted-foreground">{t("unavailableBody")}</p>
     <Button asChild className="min-h-11"><Link prefetch={false} href="/resources/start">{t("browseResources")}</Link></Button>

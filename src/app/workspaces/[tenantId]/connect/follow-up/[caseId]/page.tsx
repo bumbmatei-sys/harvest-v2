@@ -47,7 +47,7 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   if (!workspace || !canOpenFollowUp(workspace.role)) return <AccessState />;
   const found = await getFollowUpCase(db, session.user.id, tenantId, caseId).then((item) => ({ item }), (error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
   if ("status" in found) {
-    return <EmptyState solid icon={found.status === 404 ? SearchX : LockKeyhole} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
+    return <EmptyState solid icon={found.status === 404 ? SearchX : LockKeyhole} illustration={found.status === 404 ? "notFound" : "noAccess"} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
       action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToQueue")}</Link></Button>} />;
   }
   const { item } = found;

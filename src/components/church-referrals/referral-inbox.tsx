@@ -18,7 +18,7 @@ import { ReferralActions } from "./referral-actions";
  */
 export function ReferralInbox({ tenantId, items }: { tenantId: string; items: readonly ReferralListItem[] }) {
   const t = useTranslations("ChurchReferrals"), format = useFormatter();
-  if (items.length === 0) return <EmptyState icon={Inbox} title={t("inbox.empty")} />;
+  if (items.length === 0) return <EmptyState icon={Inbox} illustration="emptyMessages" title={t("inbox.empty")} />;
   const date = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short" });
   return <ItemGroup aria-label={t("inbox.label")} className="gap-0 rounded-xl border bg-card px-4 shadow-soft has-data-[size=sm]:gap-0" data-referral-inbox="">
     {items.map((item) => {

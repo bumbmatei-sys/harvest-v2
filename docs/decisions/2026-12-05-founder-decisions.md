@@ -38,3 +38,7 @@ These decisions are direction only. They activate nothing, approve no deployment
 6. Each sending church can send at most 20 referrals per day. The receiving church can report spam. Harvest staff can pause a church's sending through staff review. Notices are in-app only.
 7. On acceptance the liaison can add the person to the receiving ministry's CRM, with source “Referral from [Sending church]” and the consent purpose recorded. The referral payload is erased 90 days after sending in every state, including when a CRM copy was made.
 8. Data minimisation: after a liaison declines, the receiving church can no longer open the referral. Only pending (`sent`) and `accepted` referrals are readable by the receiving liaison. The sending church keeps its own view of the referral's status.
+
+## Illustration system drawn in code (founder exception 11 Dec 2026)
+
+- The founder said on 11 Dec 2026: "Just build them and it's fine." The illustration system (empty, success, error, no access, offline and 404 pictures, the Docs, Forms and Newsletter template covers and the Ads objective pictures) is drawn in code as a one-off exception to the 3 Dec rule against building visuals from scratch. Neither the kit's illustrations nor free packs fitted the app. The exception covers the illustration system only. Record: `docs/ui-sources.md`, "Illustration system drawn in code".
