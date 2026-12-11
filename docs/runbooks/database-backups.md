@@ -17,7 +17,7 @@ Founder approval for this drill: 11 Dec 2026. Production data was never changed.
 
 ## Who restores
 
-The founder, or an engineer the founder names. Use a Neon API key scoped to the project, never the account. Every restore goes into a **new branch** first and is never written over `prod` directly.
+The founder, or an engineer the founder names. Use a Neon API key scoped to the project, never the account. Every restore goes into a **new branch** first. `prod` is only ever overwritten through Neon's "Restore", which keeps `prod`'s previous state as a backup branch.
 
 ## How to restore (to a new branch)
 
@@ -30,7 +30,8 @@ The founder, or an engineer the founder names. Use a Neon API key scoped to the 
 3. Verify the branch (see "Checks").
 4. Then decide:
    - **Read what you need:** copy single rows back from the branch.
-   - **Full rollback:** make the restored branch the default (Neon "Set as default", or "Restore" on `prod` from the branch). Then point the app's database connection at it, and check sign-in and one ministry.
+   - **Full rollback, preferred: "Restore" on `prod` from the restored branch** (Neon console, or the restore endpoint on the `prod` branch with the restored branch as source, and `preserve_under_name` set). This overwrites `prod`'s data in place, but Neon first keeps `prod`'s previous state as a backup branch named `prod-before-restore-YYYYMMDD-HHMM`. `prod` keeps its own endpoint, so the app's connection does not change. Check sign-in and one ministry afterwards.
+   - **Full rollback, alternative: "Set as default"** on the restored branch. That branch has its own endpoint and connection string, so the app's database connection must be repointed to it. Then check sign-in and one ministry.
 5. Delete temporary branches when done.
 
 ## Checks after a restore
@@ -39,7 +40,7 @@ The founder, or an engineer the founder names. Use a Neon API key scoped to the 
 - If you have a database connection, run these:
   - `select count(*) from pg_tables where schemaname = 'public';` should equal the source.
   - `select count(*), max(created_at) from drizzle.__drizzle_migrations;` should list the same migrations.
-  - Row counts for `workspaces`, `users`, `crm_contacts` and `communities` should equal the source, or be lower by the changes made after the restore time.
+  - Row counts for `workspaces`, `users`, `contacts` and `communities` should equal the source, or be lower by the changes made after the restore time.
 - Sign in once on the restored copy before switching traffic to it.
 
 ## Drill log
