@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { FakeMailProvider } from "../mail/fake-provider";
 import { FakeStore } from "./fake-store";
 import {
-  available, calendarWriteGrant, grant, type EventDetail, type FileDetail, type Health, type OfficeAccount, type OfficeProvider,
+  available, calendarWriteGrant, grant, type EventDetail, type FileDetail, type FileExport, type Health, type OfficeAccount, type OfficeProvider,
   type OfficeResult, type ProviderRequest, type SendContent,
 } from "./port";
 import { OfficeProviderError, type Credential } from "./types";
+import { driveMime } from "../../lib/docs-drive-import";
 
 const testCredential = { secret: "fake-credential" };
 type Window = { start: string; end: string };
@@ -17,6 +18,8 @@ type FakeAccount = OfficeAccount & {
   calendars: FakeCalendar[];
   events: EventDetail[];
   files: FileDetail[];
+  /** Synthetic exports by file reference (Docs import); a file without one cannot be exported. */
+  exports: Map<string, Omit<FileExport, "name" | "mimeType">>;
   drafts: Map<string, Draft>;
 };
 type Attempt = { account: FakeAccount; expiresAt: Date; access?: "write" };
@@ -73,7 +76,7 @@ export class FakeOfficeProvider implements OfficeProvider {
     const known = request.existing ? this.connected.get(request.existing.ref) : undefined;
     const account: FakeAccount = known ? this.getAccount(credential, request.existing!) : {
       ref: randomUUID(), profileRef: randomUUID(), platform: request.platform, kind: request.kind,
-      health: { health: "healthy", grants: grant[request.kind] }, calendars: structuredClone(defaultCalendars), events: [], files: [], drafts: new Map(),
+      health: { health: "healthy", grants: grant[request.kind] }, calendars: structuredClone(defaultCalendars), events: [], files: [], exports: new Map(), drafts: new Map(),
       ...request.existing,
     };
     const expiresAt = new Date(now.getTime() + 30 * 60_000);
@@ -125,6 +128,13 @@ export class FakeOfficeProvider implements OfficeProvider {
     const result = this.getAccount(credential, account).files.find(file => file.ref === fileRef);
     if (!result) throw missing();
     return structuredClone(result);
+  }
+
+  async exportFile(credential: Credential, account: OfficeAccount, fileRef: string): Promise<FileExport> {
+    const file = await this.file(credential, account, fileRef);
+    const exported = this.getAccount(credential, account).exports.get(file.ref);
+    if (file.kind !== "file" || !file.mimeType || !exported) throw new OfficeProviderError("UNAVAILABLE");
+    return { name: file.name, mimeType: file.mimeType, ...structuredClone(exported) };
   }
 
   async perform(credential: Credential, account: OfficeAccount, request: ProviderRequest): Promise<OfficeResult> {
@@ -243,12 +253,14 @@ export class FakeOfficeProvider implements OfficeProvider {
     event.version = randomUUID();
   }
 
-  seed(credential: Credential, account: OfficeAccount, values: { messages?: Parameters<FakeMailProvider["seedMessage"]>[1][]; calendars?: FakeCalendar[]; events?: EventDetail[]; files?: FileDetail[] }) {
+  seed(credential: Credential, account: OfficeAccount, values: { messages?: Parameters<FakeMailProvider["seedMessage"]>[1][]; calendars?: FakeCalendar[]; events?: EventDetail[]; files?: FileDetail[];
+    exports?: Record<string, Omit<FileExport, "name" | "mimeType">> }) {
     const stored = this.getAccount(credential, account);
     if (values.calendars) stored.calendars = structuredClone(values.calendars);
     for (const message of values.messages ?? []) this.mailbox.get(account.ref)?.seedMessage(account.ref, message);
     if (values.events) stored.events = structuredClone(values.events).map(event => ({ version: "seed", ...event }));
     if (values.files) stored.files = structuredClone(values.files);
+    if (values.exports) stored.exports = new Map(Object.entries(structuredClone(values.exports)));
   }
 
   private seedDemo(credential: Credential, account: OfficeAccount) {
@@ -263,9 +275,18 @@ export class FakeOfficeProvider implements OfficeProvider {
         end: window.end.toISOString(), attendees: ["participant@example.test"], meetingLink: null,
       }] });
     }
-    if (account.kind === "files") this.seed(credential, account, { files: [{
-      ref: "sample-file", name: "Meeting agenda.txt", kind: "file", parentRef: null, mimeType: "text/plain", size: 27, webUrl: null,
-    }] });
+    // The document and the spreadsheet are what Docs can import (synthetic exports only; docs/acceptance/docs-drive-import.md).
+    const google = account.platform === "google";
+    if (account.kind === "files") this.seed(credential, account, { files: [
+      { ref: "sample-file", name: "Meeting agenda.txt", kind: "file", parentRef: null, mimeType: "text/plain", size: 27, webUrl: null },
+      { ref: "sample-doc", name: google ? "Service plan" : "Service plan.docx", kind: "file", parentRef: null, mimeType: google ? driveMime.googleDoc : driveMime.word,
+        size: null, webUrl: null, modifiedAt: "2026-12-01T10:00:00.000Z" },
+      { ref: "sample-sheet", name: google ? "Volunteer rota" : "Volunteer rota.xlsx", kind: "file", parentRef: null, mimeType: google ? driveMime.googleSheet : driveMime.excel,
+        size: null, webUrl: null, modifiedAt: "2026-12-02T10:00:00.000Z" },
+    ], exports: {
+      "sample-doc": { format: "html", text: "<html><head><style>.c1{font-weight:400}</style></head><body><h1 class=\"c1\">Service plan</h1><p>Welcome and <b>opening prayer</b>.</p><ul><li>Worship</li><li>Message</li></ul></body></html>" },
+      "sample-sheet": { format: "csv", text: "Name,Role,Sunday\nSample Person,Greeter,7 Dec\nExample Helper,Coffee,14 Dec\n" },
+    } });
   }
 
   setHealth(credential: Credential, account: OfficeAccount, value: Health) {

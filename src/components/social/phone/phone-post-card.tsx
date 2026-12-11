@@ -42,7 +42,7 @@ export function PhonePostCard({ when, badge, text, glyphs, href, onOpen, openLab
   </>;
   const area = "flex w-full flex-col gap-3 rounded-2xl py-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
   return (
-    <Card className="relative w-full gap-0 overflow-hidden rounded-2xl py-0 shadow-none" data-testid={testId} data-queue-kind={kind}>
+    <Card className="relative w-full gap-0 overflow-hidden rounded-2xl py-0" data-testid={testId} data-queue-kind={kind}>
       {href
         ? <Link href={href} prefetch={false} aria-label={openLabel} className={area} data-testid="post-card-open">{body}</Link>
         : <button type="button" onClick={onOpen} aria-label={openLabel} className={area} data-testid="post-card-open">{body}</button>}

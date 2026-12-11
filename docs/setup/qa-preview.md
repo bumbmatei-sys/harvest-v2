@@ -4,6 +4,7 @@ Fake data and a test-only sign-in for a preview or staging copy of the app. Synt
 `<uuid>@example.invalid` (a reserved, undeliverable domain), every name is invented, nothing is sent anywhere. Nothing
 here approves any HC-02 gate, a deployment or production use. The earlier Vercel-preview seed (`npm run qa:seed`,
 [acceptance](../acceptance/qa-preview-seed-and-sign-in.md)) is unchanged.
+For the phone walkthrough, use the [QA-5 pilot rehearsal checklist](qa-pilot-rehearsal.md).
 
 ## QA-1: seed fake data
 

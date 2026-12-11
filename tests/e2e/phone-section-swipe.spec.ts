@@ -142,12 +142,10 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await at(1);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  // A tab with one section (Store) after a tab with several: no highlight is left over from the previous tab; the one pill draws its own fill.
+  // Store after Social (Harvest Mobile M8: Selling, Your access and Analytics): the new tab's own sections, the first one current.
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Store", exact: true }).click();
-  await expect(pills.getByRole("link")).toHaveCount(1);
-  await expect(pills.locator("ul")).not.toHaveAttribute("data-indicator", /.*/);
-  const fill = await pills.getByRole("link").evaluate((link) => getComputedStyle(link).backgroundColor);
-  expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(pills.getByRole("link")).toHaveText(["Selling", "Your access", "Analytics"]);
+  await expect(pills.getByRole("link", { name: "Selling" })).toHaveAttribute("aria-current", "page");
 
   expect(errors).toEqual([]);
 });

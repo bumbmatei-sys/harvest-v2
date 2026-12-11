@@ -1,11 +1,12 @@
 /** Derived from Shadcn UI Kit item tables14 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 3). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { CARD_LAYOUT_MAX_WIDTH, cardParts, resolveLayout, selectionState, toggleAll, toggleRow, type CardRole, type SortDirection, type TableLayout } from "@/lib/data-table";
+import { CARD_LAYOUT_MAX_WIDTH, cardParts, groupRows, resolveLayout, selectionState, toggleAll, toggleRow, type CardRole, type SortDirection, type TableLayout } from "@/lib/data-table";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -36,7 +37,11 @@ export type DataTableRow = {
   /** Cell content by column id. Elements are fine from a server component; functions are not. */
   cells: Record<string, React.ReactNode>;
   className?: string;
+  /** With the table's `groups`: the id of the group this row sits under. */
+  group?: string;
 };
+/** A heading row over the rows of one group (tables23: shifts by day), with an optional count. */
+export type DataTableGroup = { id: string; label: React.ReactNode; count?: React.ReactNode };
 export type DataTableTabs = { label: string; value: string; onValueChange: (value: string) => void; items: readonly { value: string; label: string; count?: number | string }[] };
 export type DataTableSelection = { selected: readonly string[]; onChange: (selected: string[]) => void };
 
@@ -64,13 +69,15 @@ function SelectBox({ checked, label, onChange }: { checked: boolean | "indetermi
  * `layout="cards"`) rows become a stacked card list with the same data. It never fetches data and knows no domain:
  * sorting, filtering, paging and permissions stay with the caller.
  */
-export function DataTable({ label, note, columns, rows, totals, state = "ready", layout = "auto", fixed = false, bordered = true, toolbar, tabs, selection, bulk, empty, error, loadingLabel, pagination, className }: {
+export function DataTable({ label, note, columns, rows, groups, totals, state = "ready", layout = "auto", fixed = false, bordered = true, toolbar, tabs, selection, bulk, empty, error, loadingLabel, pagination, className }: {
   /** Accessible name of the table or list. */
   label: string;
   /** Visible note under the table (for example how many rows are shown). */
   note?: string;
   columns: readonly DataTableColumn[];
   rows: readonly DataTableRow[];
+  /** Optional group headings (Shadcn UI Kit tables23 layout): rows show under their group's heading, in the order given; rows of an unlisted group are not shown. */
+  groups?: readonly DataTableGroup[];
   /** An optional totals row under the rows (table layout) or a summary block under the cards; cells by column id, the first column carries the label. */
   totals?: { label: string; cells: Record<string, React.ReactNode> };
   state?: "ready" | "loading" | "error";
@@ -96,6 +103,8 @@ export function DataTable({ label, note, columns, rows, totals, state = "ready",
   const mode = resolveLayout(layout, narrow);
   const ids = rows.map((row) => row.id), picked = selection?.selected ?? [];
   const state_ = selectionState(ids, picked), selectedCount = ids.filter((id) => picked.includes(id)).length;
+  // Without groups, one section of every row; with groups, a heading per group over its rows (ids and selection count only the rows shown).
+  const sections: { group?: DataTableGroup; rows: readonly DataTableRow[] }[] = groups ? groupRows(rows, groups) : [{ rows }];
   const sortable = columns.filter((column): column is DataTableColumn & { sort: NonNullable<DataTableColumn["sort"]> } => column.sort !== undefined);
 
   const body = state === "loading"
@@ -108,10 +117,14 @@ export function DataTable({ label, note, columns, rows, totals, state = "ready",
         {columns.map((column) => <TableHead key={column.id} aria-sort={column.sort?.direction} className={cn(column.align && alignClass[column.align], column.showFrom && showFromClass[column.showFrom], column.className)}>
           {column.sort ? <SortControl column={{ ...column, sort: column.sort }} /> : column.srOnlyHeader ? <span className="sr-only">{column.header}</span> : column.header}</TableHead>)}
       </TableRow></TableHeader>
-      <TableBody>{rows.map((row) => <TableRow key={row.id} data-state={picked.includes(row.id) ? "selected" : undefined} className={row.className}>
+      <TableBody>{sections.map(({ group, rows: groupRowsOf }) => <Fragment key={group?.id ?? "rows"}>
+        {group && <TableRow data-slot="data-table-group" className="bg-muted/30 hover:bg-muted/30">
+          <TableHead colSpan={columns.length + (selection ? 1 : 0)} scope="colgroup" className="h-10 font-medium text-foreground"><span className="flex items-center gap-2">{group.label}{group.count !== undefined && <span className="font-normal text-muted-foreground tabular-nums">{group.count}</span>}</span></TableHead>
+        </TableRow>}
+        {groupRowsOf.map((row) => <TableRow key={row.id} data-state={picked.includes(row.id) ? "selected" : undefined} className={row.className}>
         {selection && <TableCell className="w-16"><SelectBox checked={picked.includes(row.id)} label={t("selectRow", { name: row.label })} onChange={() => selection.onChange(toggleRow(picked, row.id))} /></TableCell>}
         {columns.map((column) => <TableCell key={column.id} className={cn(column.align && alignClass[column.align], column.showFrom && showFromClass[column.showFrom], column.card === "actions" && actionCellClass, column.className)}>{row.cells[column.id]}</TableCell>)}
-      </TableRow>)}</TableBody>
+      </TableRow>)}</Fragment>)}</TableBody>
       {totals && <TableFooter><TableRow data-slot="data-table-totals">
         {selection && <TableCell className="w-16" />}
         {columns.map((column, index) => <TableCell key={column.id} className={cn("font-medium", column.align && alignClass[column.align], column.showFrom && showFromClass[column.showFrom], column.className)}>{index === 0 ? totals.label : totals.cells[column.id]}</TableCell>)}
@@ -120,7 +133,9 @@ export function DataTable({ label, note, columns, rows, totals, state = "ready",
     </Table>
     : <>
       {selection && <div className="flex items-center gap-1 border-b ps-1 pe-3 text-sm"><SelectBox checked={state_ === "all" ? true : state_ === "some" ? "indeterminate" : false} label={t("selectAll")} onChange={() => selection.onChange(toggleAll(ids, picked))} /><span className="text-muted-foreground">{t("selectAll")}</span></div>}
-      <ul aria-label={label} data-slot="data-table-cards" className="divide-y">{rows.map((row) => {
+      <ul aria-label={label} data-slot="data-table-cards" className="divide-y">{sections.flatMap(({ group, rows: groupRowsOf }) => [
+        ...(group ? [<li key={`group-${group.id}`} data-slot="data-table-group" className="flex items-center gap-2 bg-muted/30 px-4 py-2 text-sm font-medium">{group.label}{group.count !== undefined && <span className="font-normal text-muted-foreground tabular-nums">{group.count}</span>}</li>] : []),
+        ...groupRowsOf.map((row) => {
         const { title, meta, actions } = cardParts(columns);
         return <li key={row.id} data-slot="data-table-card" data-state={picked.includes(row.id) ? "selected" : undefined} className={cn("space-y-2 p-4 data-[state=selected]:bg-selected", row.className)}>
           <div className="flex items-start gap-2">
@@ -130,7 +145,7 @@ export function DataTable({ label, note, columns, rows, totals, state = "ready",
           {meta.length > 0 && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">{meta.map((column) => <div key={column.id} className="contents"><dt className="text-muted-foreground">{column.header}</dt><dd className="min-w-0 break-words">{row.cells[column.id]}</dd></div>)}</dl>}
           {actions && <div data-slot="data-table-card-actions" className="flex flex-wrap items-center gap-2 pt-1 [&_:is(button,[data-slot=button])]:min-h-11 [&_:is(button,[data-slot=button])]:min-w-11">{row.cells[actions.id]}</div>}
         </li>;
-      })}</ul>
+      })])}</ul>
       {totals && <div data-slot="data-table-totals" className="space-y-2 border-t bg-muted/40 p-4">
         <p className="font-medium">{totals.label}</p>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">{columns.filter((column) => column.card !== "title" && column.card !== "actions" && column.card !== "hidden" && totals.cells[column.id] !== undefined).map((column) => <div key={column.id} className="contents"><dt className="text-muted-foreground">{column.header}</dt><dd className="min-w-0 break-words">{totals.cells[column.id]}</dd></div>)}</dl>

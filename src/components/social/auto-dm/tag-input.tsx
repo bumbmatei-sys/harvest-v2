@@ -21,7 +21,7 @@ export function TagInput({ id, label, values, onChange, max = 15, maxLength = 80
       {values.map((value) => <li key={value} className="inline-flex min-h-9 items-center gap-1 rounded-md bg-secondary pl-2.5 text-sm text-secondary-foreground">
         <span className="max-w-[16rem] truncate">{value}</span>
         <button type="button" aria-label={t("remove", { value })} onClick={() => onChange(values.filter((item) => item !== value))}
-          className="inline-flex size-9 items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"><X className="size-3.5" aria-hidden="true" /></button></li>)}
+          className="inline-flex size-9 items-center max-lg:size-11 justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"><X className="size-3.5" aria-hidden="true" /></button></li>)}
     </ul>}
     <Input id={id} value={draft} maxLength={maxLength} aria-label={label} aria-invalid={invalid || undefined} disabled={values.length >= max} className="min-h-11 lg:min-h-9"
       placeholder={values.length >= max ? t("full", { max }) : t("placeholder")}

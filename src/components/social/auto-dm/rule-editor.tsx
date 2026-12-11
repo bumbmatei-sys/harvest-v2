@@ -7,6 +7,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/status-badge";
 import { Stepper } from "@/components/stepper";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { FlaskConical } from "lucide-react";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { DmPreview } from "@/components/social/auto-dm/dm-preview";
 import { StepCard } from "@/components/social/auto-dm/editor-parts";
@@ -40,7 +42,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
   const [initial, setInitial] = useState<{ rule: AutoDmRule; connectionId: string }>(() => ({ rule: existing ? ruleOf(existing) : blankRule(), connectionId: existing?.connectionId ?? accounts[0]?.id ?? "" }));
   const [rule, setRule] = useState(initial.rule), [connectionId, setConnectionId] = useState(initial.connectionId);
   const [attestedFor, setAttestedFor] = useState<string | null>(initial.rule.serviceOnly ? templateKey(initial.rule) : null);
-  const [current, setCurrent] = useState<StepId>("trigger"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [hoursOpen, setHoursOpen] = useState(false), [reviewing, setReviewing] = useState(false);
+  const [current, setCurrent] = useState<StepId>("trigger"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [hoursOpen, setHoursOpen] = useState(false), [reviewing, setReviewing] = useState(false), [testing, setTesting] = useState(false);
   const [mediaName, setMediaName] = useState<string | null>(null), [uploading, setUploading] = useState(false), [mediaError, setMediaError] = useState("");
   const account = accounts.find((item) => item.id === connectionId) ?? null;
   const posts = usePostChoices(tenantId, connectionId, rule.trigger === "comment");
@@ -124,8 +126,13 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
       </div>
       <aside className="min-w-0 space-y-4 xl:sticky xl:top-4" aria-label={t("preview.title")}>
         <DmPreview platform={platform} accountName={accountName} rule={effective} mediaName={effective.response.fileId ? mediaName ?? t("response.mediaAttached") : null} />
-        <TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} />
+        <div className="max-lg:hidden"><TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} /></div>
+        {/* Phones (drawer1 through PhoneDrawer): test mode opens in the bottom drawer under the preview. */}
+        <Button type="button" variant="outline" size="responsive" className="w-full lg:hidden" onClick={() => setTesting(true)} data-testid="open-test-mode"><FlaskConical aria-hidden="true" />{t("test.open")}</Button>
       </aside>
+      <PhoneDrawer open={testing} onOpenChange={setTesting} title={t("test.open")} bodyClassName="p-4" data-testid="test-mode-drawer">
+        <TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} />
+      </PhoneDrawer>
     </div>
     <StickySaveBar dirty={dirty} busy={busy} saveDisabled={!complete} onSave={() => void saveRef.current()} onDiscard={() => { setRule(initial.rule); setConnectionId(initial.connectionId); setAttestedFor(initial.rule.serviceOnly ? templateKey(initial.rule) : null); setError(""); }}
       saveLabel={existing ? t("editor.save") : t("editor.create")} savingLabel={t("editor.saving")} />

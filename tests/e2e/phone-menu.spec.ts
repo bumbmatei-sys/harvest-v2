@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is the default phone
 // layout (founder approval, 4 Dec 2026); HARVEST_PHONE_MENU=disabled is the emergency off switch. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
@@ -53,12 +54,24 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(sections.getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(sections.locator("svg")).toHaveCount(0);
   expect(await sections.locator("ul").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  // Section list pages leave out the title row (founder, 4 Dec 2026, a deviation from the prototype): the section pill names the page instead. The
-  // h1 stays for screen readers (visually hidden), the count line is hidden, and the privacy note sits in the More menu.
+  // No phone page shows its title (founder, 4 Dec 2026): the section pill and the page pill say where you are. The h1 stays for screen readers
+  // (visually hidden). A list page's header (founder rule, 5 Dec 2026) reads: the search with the round More and add buttons on its row, the
+  // chips, then the count line.
   const title = page.locator("main h1").first();
   await expect(title).toHaveText(/People/);
   expect(await title.evaluate((el) => ({ width: el.getBoundingClientRect().width, clip: getComputedStyle(el).clip }))).toEqual({ width: 1, clip: "rect(0px, 0px, 0px, 0px)" });
-  await expect(page.locator("main [data-phone-count]").first()).toBeHidden();
+  const count = page.locator("main [data-phone-count]");
+  await expect(count).toBeVisible();
+  expect(await phoneListOrderProblems(page)).toEqual([]);
+  const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  const listSearch = page.locator("main").getByRole("searchbox", { name: "Search people" });
+  for (const button of [page.getByRole("button", { name: "More actions" }), page.locator("main [data-list-actions] a:visible, main [data-list-actions] button:visible").last()]) {
+    expect(Math.abs(await middle(button) - await middle(listSearch)), "round action on the search row").toBeLessThan(12);
+  }
+  // Nothing visible sits above the search in the page content.
+  const firstTop = await page.locator("[data-shell-content]").evaluate((root) => Math.min(...[...root.querySelectorAll("a, button, input, p, nav")]
+    .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).clip !== "rect(0px, 0px, 0px, 0px)" && !el.closest("[data-phone-dock]")).map((el) => el.getBoundingClientRect().top)));
+  expect(Math.abs(firstTop - (await listSearch.boundingBox())!.y), "the search is at the top").toBeLessThan(8);
   // A line under the title is hidden on phones unless it is marked data-phone-keep (a consent or privacy line must stay visible).
   const underTitle = await title.evaluate((h1) => ["", "keep"].map((mark) => {
     const line = document.createElement("p"); line.textContent = "Synthetic line"; if (mark) line.dataset.phoneKeep = "";
@@ -77,7 +90,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) expect(await iconFill(closed)).toEqual({ kind: "outline", fill: "none", opacity: "1" });
   // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
   // through an invisible extension, so the check hits the element 21px above and below its centre.
-  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-search], [data-phone-account] button").all()) {
+  for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-notifications], [data-phone-search], [data-phone-account] button").all()) {
     const reach = await link.evaluate((el) => {
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
       const box = el.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
@@ -85,16 +98,18 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
     });
     expect(reach, await link.getAttribute("href") ?? "create").toBe(true);
   }
-  // The prototype's sizes: a 40px section bar with 32px segments 4px inside it, and a 44px page pill with 34px buttons.
+  // Instagram's floating bar sizes (founder, 10 Dec 2026): a 44px section bar with 30px segments 7px inside it, and a 44px page pill with 30px buttons.
   const bar = await page.locator("[data-phone-sections] ul").boundingBox(), segment = await page.locator("[data-phone-sections] a[aria-current=page]").boundingBox();
-  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([40, 32, 4]);
+  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([44, 30, 7]);
   expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
-  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
-  // The phone header is the prototype's top bar: avatar (profile menu), the section pills and search; no breadcrumb, sidebar trigger or bell.
+  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(30);
+  // The phone header is the prototype's top bar: avatar (profile menu), the section pills, the round bell (founder, 10 Dec 2026) and search; no
+  // breadcrumb or sidebar trigger.
   const header = page.locator("[data-shell-header]");
   await expect(header.locator("[data-phone-sections]")).toBeVisible();
   await expect(header.getByRole("navigation", { name: /breadcrumb/i })).toBeHidden();
-  await expect(header.getByRole("button", { name: /notifications/i })).toBeHidden();
+  await expect(header.getByRole("button", { name: /^notifications/i })).toHaveCount(1);
+  await expect(header.locator("[data-phone-notifications]")).toBeVisible();
   await expect(header.getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   await header.getByRole("button", { name: "Account menu" }).click();
   await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
@@ -123,21 +138,15 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await pages.getByRole("link", { name: "Organizations" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" })).toHaveAttribute("aria-current", "page");
-  // Away from the section's home page the open section segment names the page (screen readers also hear the section); the others keep theirs.
-  // The longest name fits at 360px without truncating, with text no smaller than 12px.
+  // The section pill always names the sections, on feature pages too (founder, 4 Dec 2026); the page pill names the open page. The longest names
+  // fit at 360px without truncating, with text no smaller than 12px.
   const segments = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
-  await expect(segments).toHaveText(["Organizations (CRM)", "Connect", "Giving"]);
-  await expect(segments.first()).toHaveAccessibleName("Organizations (CRM)");
+  await expect(segments).toHaveText(["CRM", "Connect", "Giving"]);
+  await expect(segments.first()).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 360, height: 800 });
   const fit = await segments.evaluateAll((links) => links.map((link) => { const text = link.querySelector("span.truncate")!; return { cut: text.scrollWidth > text.clientWidth, size: parseFloat(getComputedStyle(text).fontSize) }; }));
   expect(fit.every((item) => !item.cut && item.size >= 12), JSON.stringify(fit)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  // Tapping the open segment opens the section's home page, which shows the section name again.
-  await segments.first().click();
-  await expect(page).toHaveURL(new RegExp(`${root}/crm/people$`));
-  await expect(segments.first()).toHaveText("CRM");
-  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" }).click();
-  await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
   expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
   expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
@@ -187,6 +196,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-phone-sections]")).toBeHidden();
   await expect(page.locator("[data-phone-search]")).toBeHidden();
+  await expect(page.locator("[data-phone-notifications]")).toBeHidden();
   expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
   await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: /breadcrumb/i })).toBeVisible();
   expect(errors).toEqual([]);

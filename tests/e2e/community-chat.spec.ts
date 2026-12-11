@@ -330,8 +330,12 @@ test("a member sees no channel administration controls", async ({ page: owner, b
     // Mention picker: choosing a member inserts @name; the stored token never renders literally.
     await member.getByRole("button", { name: "Mention a member" }).click();
     await member.getByRole("option").first().click();
-    await member.getByRole("textbox", { name: "Write a message" }).press("End");
-    await member.getByRole("textbox", { name: "Write a message" }).pressSequentially("please read");
+    // Choosing a member hands focus back to the message field once the picker has closed; type only after that, so no key reaches the @ button.
+    const field = member.getByRole("textbox", { name: "Write a message" });
+    await expect(field).toBeFocused();
+    await field.press("End");
+    await field.pressSequentially("please read");
+    await expect(field).toHaveValue(/^@.* please read$/);
     await member.getByRole("button", { name: "Send message", exact: true }).click();
     const mentioned = member.locator("article").filter({ hasText: "please read" });
     await expect(mentioned).toBeVisible({ timeout: 15_000 });

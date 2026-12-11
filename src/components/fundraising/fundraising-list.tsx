@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { usePhoneList } from "@/hooks/use-phone-list";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,6 +52,10 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { FundraisingFormDialog } from "@/components/fundraising/giving-dialogs";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { FundraiserCard } from "@/components/fundraising/fundraiser-card";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { formatCents, fundraisingStatuses, progressPercent, type FundraisingRow, type FundraisingStatus } from "@/lib/fundraising";
 
 type Status = FundraisingStatus;
@@ -82,11 +87,12 @@ function StatusBadge({
 /**
  * The ministry's fundraising campaigns: status counts, search, a status filter and the table (Harvest's DataTable, which turns rows into cards on phones).
  * Goal for everyone; raised (gifts confirmed by the ministry) and progress for owners and admins only. Creating opens the shared form dialog; a new
- * campaign opens its page.
+ * campaign opens its page. On a phone (Harvest Mobile M4c, prototype fundraisingScreen) the shared PhoneListHead orders the search with the round add
+ * button, the status pills and the count, and each campaign is a list-block22 card (cover band with the status, name, story, bar, raised of goal).
  */
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
-  const [query, setQuery] = React.useState("");
+  const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
@@ -184,14 +190,37 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     value: initialRows.filter((row) => row.status === status).length,
   }));
 
-  const create = canManage ? <FundraisingFormDialog endpoint={endpoint} campaigns={campaigns} open={creating} onOpenChange={setCreating} onSaved={(row) => router.push(`${root}/${row.id}`)}
-    trigger={<Button className="max-lg:min-h-11">
+  const create = canManage ? <Button className="max-lg:min-h-11" onClick={() => setCreating(true)}>
       <Plus />
       {t("new")}
-    </Button>} /> : null;
+    </Button> : null;
+  const phoneChips = (["all", "published", "draft", "closed", "archived"] as const).map((value) => ({
+    id: value, label: value === "all" ? t("phoneAll") : label(value),
+    active: value === "all" ? statusFilter.length === 0 : statusFilter.length === 1 && statusFilter[0] === value,
+    onSelect: () => setStatusFilter(value === "all" ? [] : [value]),
+  }));
 
   return (
-    <Card className="w-full">
+    <PhoneListHead className="min-w-0" data-fundraising-list="">
+    {/* Phone: the search with the round add button, the status pills and the count (placed by PhoneListHead), then the cards. */}
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <div {...phoneListSlot("lead")}>
+        <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
+      </div>
+      {canManage && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>}
+      <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: rows.length })}</p>
+    </div>
+    <div className="hidden phone-list:block" data-fundraising-phone="">
+      {rows.length ? <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>
+        {rows.map((row) => <li key={row.id}><FundraiserCard row={row} href={`${root}/${row.id}`} label={label(row.status)} /></li>)}
+      </ul> : phoneList && <Empty className="border"><EmptyHeader><EmptyMedia variant="icon">{hasFilters ? <Search /> : <HandCoins />}</EmptyMedia>
+        <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle></EmptyHeader>
+        {hasFilters && <EmptyContent><Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button></EmptyContent>}</Empty>}
+    </div>
+    <Card className="w-full phone-list:hidden">
       <CardHeader className="max-sm:flex max-sm:flex-col">
         <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></CardTitle>
         <CardDescription>
@@ -276,7 +305,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
 
         <DataTable label={t("listLabel")} columns={columns} rows={tableRows} bordered={false}
           className="[&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4 [&_thead_tr]:bg-muted/50 [&_thead_tr]:hover:bg-muted/50 [&_th]:text-muted-foreground [&_thead_tr]:border-t"
-          empty={
+          empty={!phoneList && (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -304,9 +333,12 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
                   </Button>
                 </EmptyContent>
               )}
-            </Empty>
+            </Empty>)
           } />
       </CardContent>
     </Card>
+    {canManage && <FundraisingFormDialog endpoint={endpoint} campaigns={campaigns} open={creating} onOpenChange={setCreating} onSaved={(row) => router.push(`${root}/${row.id}`)} />}
+    </PhoneListHead>
   );
 }
+

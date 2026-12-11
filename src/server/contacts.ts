@@ -15,6 +15,7 @@ import { recordActivity } from "./activity";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
+import { starredAmong, topPersonTags, type PersonTag } from "./crm-stars";
 
 const kinds = ["email", "phone", "social"] as const;
 type Kind = typeof kinds[number];
@@ -33,6 +34,8 @@ export type ListRow = typeof contacts.$inferSelect & {
   companies: { contactId: string; companyId: string; name: string; isPrimary: boolean; title: string | null }[];
   custom: Record<string, import("../lib/crm-fields").FieldValue>;
   sourceKinds?: (typeof contactSourceEvents.$inferSelect.kind)[];
+  /** 0194: the caller has starred this person (per member). */
+  starred: boolean;
   /** Columns a lens (the newsletter Audience) added through `ListExtension.columns`. */
   extra?: Record<string, unknown>;
 };
@@ -57,7 +60,7 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     if (state.sources.length) {
       const locked = !sourceAccess ? "source_access" as const : await resolveSourceReferences(tx, tenantId, state.sources).then((names) => { sourceNames = names; return null; },
         (error: unknown) => { if (isSourceLock(error)) return "invalid_source" as const; throw error; });
-      if (locked) return { rows: [] as ListRow[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
+      if (locked) return { rows: [] as ListRow[], tags: [] as PersonTag[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
     const { where: baseWhere, order } = await peopleQuery(tx, tenantId, state, definitions, sourceAccess);
@@ -78,9 +81,11 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     // The form tag outlives the response, so an expired response still shows the form as the source.
     if (sourceAccess && ids.length) for (const tag of await tx.selectDistinct({ contactId: contactFormSources.contactId }).from(contactFormSources)
       .where(and(eq(contactFormSources.tenantId, tenantId), inArray(contactFormSources.contactId, ids)))) sourceKinds.push({ contactId: tag.contactId, kind: "form" });
+    const stars = await starredAmong(tx, tenantId, userId, ids);
+    const tags = await topPersonTags(tx, tenantId, active);
     const filterNames = await relatedFilterNames(tx, tenantId, "person", state.filters, definitions);
-    const listRows: ListRow[] = rows.map(({ ...row }) => ({ ...(extraKeys.length ? { extra: Object.fromEntries(extraKeys.map((key) => [key, (row as Record<string, unknown>)[key]])) } : {}), ...row, identifiers: identifiers.filter((item) => item.contactId === row.id), companies: links.filter((link) => link.contactId === row.id), custom: values.get(row.id) ?? {}, ...(sourceAccess ? { sourceKinds: sourceKinds.filter(event => event.contactId === row.id).map(event => event.kind) } : {}) }));
-    return { rows: listRows, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
+    const listRows: ListRow[] = rows.map(({ ...row }) => ({ ...(extraKeys.length ? { extra: Object.fromEntries(extraKeys.map((key) => [key, (row as Record<string, unknown>)[key]])) } : {}), ...row, identifiers: identifiers.filter((item) => item.contactId === row.id), companies: links.filter((link) => link.contactId === row.id), custom: values.get(row.id) ?? {}, starred: stars.has(row.id), ...(sourceAccess ? { sourceKinds: sourceKinds.filter(event => event.contactId === row.id).map(event => event.kind) } : {}) }));
+    return { rows: listRows, tags, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
   });
 }
 

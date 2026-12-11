@@ -11,6 +11,7 @@ import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { DropZone } from "@/components/forms/kit-drop-zone";
 
 async function checkedJson(response: Response) {
   const data = await response.json();
@@ -32,6 +33,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [retryId, setRetryId] = useState<string | null>(null);
+  const [chosen, setChosen] = useState("");
   const busy = phase !== "";
   const base = `/api/workspaces/${tenantId}/files`;
   async function confirm(id: string) {
@@ -56,7 +58,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
       setPhase(t("uploading"));
       await putGrant(file, result.upload, setProgress);
       setProgress(100); setPhase(t("verifyingFile")); setRetryId(result.file.id);
-      await confirm(result.file.id); form.reset();
+      await confirm(result.file.id); form.reset(); setChosen("");
     } catch (error) { setError(error instanceof Error ? error.message : t("couldNotUploadPleaseTryAgain")); }
     finally { setPhase(""); router.refresh(); }
   }
@@ -70,8 +72,11 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
   return <div className="space-y-4">
     {!canUpload && <Alert><AlertDescription>{t("yourViewerRoleCanDownloadFilesAskA")}</AlertDescription></Alert>}
     <form onSubmit={submit}><FieldGroup>
-      <Field><FieldLabel htmlFor="upload-file">{t("chooseFile")}</FieldLabel><Input id="upload-file" name="file" type="file" accept={FILE_MIME_TYPES.join(",")} required disabled={busy || !canUpload} aria-describedby="upload-help" />
-        <FieldDescription id="upload-help">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
+      <Field><FieldLabel htmlFor="upload-file">{t("chooseFile")}</FieldLabel><Input id="upload-file" name="file" type="file" accept={FILE_MIME_TYPES.join(",")} required disabled={busy || !canUpload} aria-describedby="upload-help" className="max-lg:sr-only"
+          onChange={(event) => setChosen(event.currentTarget.files?.[0]?.name ?? "")} />
+        {/* Phones: the kit drop area (form-layout15) is the file field's label, so a tap opens the picker; it names the chosen file. */}
+        <DropZone htmlFor="upload-file" className="lg:hidden" title={chosen || t("chooseFile")} hint={t("jPEGJpgJpegPNGPngWebPWebpPDF")} />
+        <FieldDescription id="upload-help" className="max-lg:sr-only">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
       </Field>
       <Field><FieldLabel htmlFor="upload-visibility">{t("visibility")}</FieldLabel>
         <NativeSelect id="upload-visibility" name="visibility" defaultValue="private" disabled={busy || !canUpload} aria-describedby="visibility-help">

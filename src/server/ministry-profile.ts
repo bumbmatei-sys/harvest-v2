@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -5,6 +6,7 @@ import { files, ministryLocations, ministryProfileFields, ministryProfiles } fro
 import { message } from "../i18n/messages";
 import { coverMimes } from "../lib/forum";
 import { ministryMapsLink, profileImageField, saveMinistryProfileInput } from "../lib/ministry-profile";
+import { audit, changedFields } from "./audit";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
@@ -12,7 +14,7 @@ import { appOriginIfConfigured } from "../lib/site-address";
 
 type Image = { key: string; name: string; mime: ImageMime };
 type ImageField = z.infer<typeof profileImageField>;
-type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId">;
+type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId" | "createdAt">;
 type Profile = { fields: Record<string, unknown>; locations: Location[] };
 type PublicLocation = Omit<Location, "visibility">;
 type PublicProjection = {
@@ -94,6 +96,28 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
   });
 }
 
+function profileLocations(tx: Transaction, id: string) {
+  return tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id));
+}
+
+function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, after: Awaited<ReturnType<typeof profileLocations>>) {
+  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility"]);
+  const changes: { id: string; action: "add" | "edit" | "remove"; fields?: string[] }[] = [];
+  const byId = new Map(before.map(row => [row.id, row]));
+  for (const row of after) {
+    const previous = byId.get(row.id);
+    if (!previous) {
+      changes.push({ id: row.id, action: "add" });
+      continue;
+    }
+    byId.delete(row.id);
+    const fields = changedFields(row, previous).filter(field => editable.has(field));
+    if (fields.length) changes.push({ id: row.id, action: "edit", fields });
+  }
+  for (const id of byId.keys()) changes.push({ id, action: "remove" });
+  return changes;
+}
+
 export function saveMinistryProfile(db: Database, user: string, tenant: string, raw: unknown) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     if (!staff(role)) throw missing();
@@ -101,24 +125,46 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
     const [created] = await tx.insert(ministryProfiles).values({ tenantId: id }).onConflictDoNothing().returning();
     const [current] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id)).for("update");
     if (input.version !== (created ? 0 : current.version)) throw conflict();
+    const fields: string[] = [];
+    const beforeLocations = input.locations ? await profileLocations(tx, id) : [];
     for (const [field, setting] of Object.entries(input.fields ?? {})) {
       const key = and(eq(ministryProfileFields.tenantId, id), eq(ministryProfileFields.field, field));
       if (setting === null) {
-        await tx.delete(ministryProfileFields).where(key);
+        const removed = await tx.delete(ministryProfileFields).where(key).returning({ field: ministryProfileFields.field });
+        if (removed.length) fields.push(field);
         continue;
       }
       if (setting === undefined) continue;
       if (profileImageField.safeParse(field).success && (typeof setting.value !== "string" || !await chosenImage(tx, id, setting.value))) throw missing();
       if (role !== "owner" && ["email", "phone"].includes(field) && setting.visibility === "public") throw missing();
+      const [previous] = await tx.select().from(ministryProfileFields).where(key);
+      if (changedFields(setting, previous).length) fields.push(field);
       await tx.insert(ministryProfileFields).values({ tenantId: id, field, ...setting })
         .onConflictDoUpdate({ target: [ministryProfileFields.tenantId, ministryProfileFields.field], set: setting });
     }
     if (input.locations) {
-      const existing = await tx.select({ id: ministryLocations.id }).from(ministryLocations).where(eq(ministryLocations.tenantId, id));
-      const ids = new Set(existing.map(location => location.id));
-      if (input.locations.some(location => location.id && !ids.has(location.id))) throw missing();
-      await tx.delete(ministryLocations).where(eq(ministryLocations.tenantId, id));
-      if (input.locations.length) await tx.insert(ministryLocations).values(input.locations.map(item => ({ ...item, tenantId: id })));
+      const scope = eq(ministryLocations.tenantId, id);
+      const existing = await tx.select().from(ministryLocations).where(scope);
+      const byId = new Map(existing.map(row => [row.id, row]));
+      const submittedIds = new Set(input.locations.flatMap(row => row.id ?? []));
+      if ([...submittedIds].some(locationId => !byId.has(locationId))) throw missing();
+
+      const removedIds = existing.filter(row => !submittedIds.has(row.id)).map(row => row.id);
+      if (removedIds.length) await tx.delete(ministryLocations).where(and(scope, inArray(ministryLocations.id, removedIds)));
+
+      // The unique primary index is immediate. Demote the old primary before any promotion or insert.
+      const ordered = [...input.locations].sort((a, b) => Number(a.primary) - Number(b.primary));
+      for (const { id: locationId, ...values } of ordered) {
+        if (!locationId) {
+          await tx.insert(ministryLocations).values({ ...values, tenantId: id });
+          continue;
+        }
+        const previous = byId.get(locationId)!;
+        const fields = Object.keys(values) as (keyof typeof values)[];
+        if (fields.some(field => !isDeepStrictEqual(values[field], previous[field]))) {
+          await tx.update(ministryLocations).set(values).where(and(scope, eq(ministryLocations.id, locationId)));
+        }
+      }
     }
     const published = input.published ?? current.published;
     if (published) {
@@ -129,6 +175,9 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
     }
     const version = current.version + 1;
     await tx.update(ministryProfiles).set({ published, version }).where(eq(ministryProfiles.tenantId, id));
+    if (published !== current.published) fields.push("published");
+    const locations = input.locations ? locationChanges(beforeLocations, await profileLocations(tx, id)) : [];
+    await audit(tx, id, user, "ministry.profile.save", id, { version, fields, locations });
     return { published, version };
   });
 }

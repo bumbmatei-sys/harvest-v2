@@ -55,17 +55,28 @@ export function catalogCardPrice(price: LandingPrice | null, freeLabel = "Free")
   return { price, paid: price !== null, priceLabel: price ? formatMoney(price.cents, price.currency) : freeLabel };
 }
 export type LandingReview = { name: string; rating: number; body: string; updatedAt: string };
+/**
+ * The item's author when they have a public author page in the item's ministry (/creators/{tenantId}/authors/{id}, the same rule as that page), else null.
+ * The ministry id is there only to build that link.
+ */
+export type LandingAuthor = { tenantId: string; id: string; name: string };
 /** What public.catalog_landing returns for a public item. */
 export type PublicLanding = {
-  slug: string; title: string; summary: string; kind: "course" | "download"; host: string;
+  slug: string; title: string; summary: string; kind: "course" | "download"; host: string; author: LandingAuthor | null;
   subtitle: string; body: DocContent | null; included: string[];
   about: { heading: string; body: string; photo: boolean };
   faq: { question: string; answer: string }[]; cta: { quote: string; label: string };
   price: LandingPrice | null;
   stats: { people: number | null; modules: number; lessons: number; files: number };
-  reviews: LandingReview[]; rating: { average: number | null; count: number };
+  reviews: LandingReview[]; rating: { average: number | null; count: number; breakdown: Record<1 | 2 | 3 | 4 | 5, number> };
   viewer: { signedIn: boolean; canReview: boolean; review: { rating: number; body: string; hidden: boolean } | null };
 };
+
+/** The star bars under the reviews heading: 5 down to 1 with each count and its width against the largest count (the kit's scale); every width is 0 with no reviews. */
+export function ratingBars(breakdown: PublicLanding["rating"]["breakdown"]) {
+  const stars = [5, 4, 3, 2, 1] as const, max = Math.max(0, ...stars.map((star) => breakdown[star] ?? 0));
+  return stars.map((star) => { const count = breakdown[star] ?? 0; return { stars: star, count, percent: max ? Math.round((count / max) * 100) : 0 }; });
+}
 
 /** A price in the viewer's locale ("$29", "€12.50", "49 lei"), whole amounts without decimals. */
 export function formatMoney(cents: number, currency: string, locale = "en") {

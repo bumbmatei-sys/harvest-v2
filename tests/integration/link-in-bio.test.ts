@@ -4,8 +4,9 @@ import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { checkBioHandle, getBioPage, getPublicBio, listBioMessages, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
+import { checkBioHandle, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
+import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -147,6 +148,28 @@ describe("saving and publishing", () => {
     expect(await getPublicBio(db(), "grace-church")).toBeNull();
     expect((await fixture.admin.query("select published from bio_pages where tenant_id=$1", [people.tenant])).rows[0].published).toBeNull();
     await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: result.version });
+  });
+});
+
+describe("page views", () => {
+  it("counts a published page by UTC day and withholds small counts from staff", async () => {
+    const nav = new Headers({ "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "x-forwarded-for": "203.0.113.81" });
+    const env = { BETTER_AUTH_SECRET: "synthetic-bio-visitor-key" };
+    const visitor = bioViewVisitor(nav, env)!;
+    expect(visitor).toMatch(/^[a-f0-9]{64}$/);
+    for (const [header, value] of [["sec-purpose", "prefetch"], ["user-agent", "Synthetic crawler"], ["sec-fetch-dest", "empty"]]) {
+      const excluded = new Headers(nav);
+      excluded.set(header, value);
+      expect(bioViewVisitor(excluded, env)).toBeNull();
+    }
+    await expect(recordBioView(db(), "missing-page", visitor)).resolves.toBe("not_found");
+    await expect(recordBioView(db(), "grace-church", visitor)).resolves.toBe("ok");
+    const day = new Date().toISOString().slice(0, 10);
+    expect((await getBioPage(db(), people.owner, people.tenant)).pageViews).toEqual([{ day, views: null }]);
+    for (let i = 0; i < 4; i++) await expect(recordBioView(db(), "grace-church", visitor)).resolves.toBe("ok");
+    expect((await getBioPage(db(), people.owner, people.tenant)).pageViews).toEqual([{ day, views: 5 }]);
+    const cols = await fixture.admin.query("select column_name from information_schema.columns where table_name='bio_page_views' order by 1");
+    expect(cols.rows.map((row) => row.column_name)).toEqual(["day", "page_id", "tenant_id", "views"]);
   });
 });
 

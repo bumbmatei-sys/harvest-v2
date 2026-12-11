@@ -35,7 +35,7 @@ export function CampaignChecklist({ tenantId, campaignId, initial }: { tenantId:
       <ul className="space-y-2">{rows.map((row) => {
         const name = t(`items.${row.item}`), id = `checklist-${row.item}`;
         return <li key={row.item}><Label htmlFor={id} className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 font-normal">
-          <Checkbox id={id} checked={row.done} disabled={row.automatic || saving === row.item} aria-label={row.done ? t("markNotDone", { item: name }) : t("markDone", { item: name })}
+          <Checkbox id={id} className="relative max-lg:after:absolute max-lg:after:-inset-[14px] max-lg:after:content-['']" checked={row.done} disabled={row.automatic || saving === row.item} aria-label={row.done ? t("markNotDone", { item: name }) : t("markDone", { item: name })}
             onCheckedChange={(next) => void toggle(row.item, next === true)} />
           <span className={row.done ? "min-w-0 flex-1 text-muted-foreground line-through" : "min-w-0 flex-1"}>{name}</span>
           {row.automatic && <span className="shrink-0 text-xs text-muted-foreground">{t("automatic")}</span>}

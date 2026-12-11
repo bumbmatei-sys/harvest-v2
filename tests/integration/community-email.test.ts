@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
-import { createWorkspace } from "../../src/server/workspaces";
+import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
+import { updateNotificationAreaPreferences } from "../../src/server/notification-area-preferences";
 import { saveEmailFrequency } from "../../src/server/community-notifications";
 import { runCommunityEmail, unsubscribeByToken, withWorkerLock } from "../../src/server/community-email";
 import { COMMUNITY_EMAIL_LIVE_DELIVERY, sendLiveCommunityEmail, testMailboxSender, type CommunityMail } from "../../src/server/community-email-sender";
@@ -63,6 +64,42 @@ it("sends instant and digest email to the test mailbox, once, with unsubscribe l
   expect(new Set(sent.map((m) => m.idempotencyKey)).size).toBe(3);
   expect(await run()).toEqual({ queued: 0, sent: 0, failed: 0 });
   expect(await mails()).toHaveLength(3);
+});
+
+it("silences instant and digest email for someone who switches off Communities in this ministry", async () => {
+  await putMember(f.db, "w-owner", a, "w-one@example.invalid", "member");
+  try {
+    await saveEmailFrequency(f.db, "w-one", "worker-club", { frequency: "daily" });
+    await saveEmailFrequency(f.db, "w-two", "worker-club", { frequency: "daily" });
+    await f.admin.query("update community_memberships set email_digest_cursor = now() - interval '2 days' where user_id in ('w-one', 'w-two')");
+    await notify("w-one", "reply", "comment", {}, 1);
+    await notify("w-one", "warning", "warning");
+    await notify("w-two", "reply", "comment", {}, 1);
+
+    // Leave one already claimed job to exercise the final gate, plus one queued job.
+    expect((await f.workerPool.query("select public.community_email_enqueue(200) as count")).rows[0].count).toBe(3);
+    await f.admin.query("update community_email_deliveries set created_at = now() - interval '1 minute' where recipient_id = 'w-one' and kind = 'instant'");
+    const { rows: [{ batch }] } = await f.workerPool.query("select public.community_email_claim(1) as batch");
+    const [claimed] = batch.jobs;
+    expect(claimed.recipientId).toBe("w-one");
+    await updateNotificationAreaPreferences(f.db, "w-one", a, { communities: false });
+    await notify("w-one", "warning", "warning");
+    await notify("w-one", "reply", "comment", {}, 1);
+
+    const { rows: [{ decision }] } = await f.workerPool.query(
+      "select public.community_email_check_suppression($1, $2, $3) as decision", [claimed.id, "a".repeat(64), "***@example.invalid"]);
+    expect(decision).toBe("inactive");
+    expect(await run()).toEqual({ queued: 0, sent: 1, failed: 0 });
+    expect((await mails()).map((mail) => mail.to)).toEqual(["w-two@example.invalid"]);
+
+    await updateNotificationAreaPreferences(f.db, "w-one", a, { communities: true });
+    expect(await run()).toEqual({ queued: 0, sent: 0, failed: 0 });
+    await notify("w-one", "warning", "warning");
+    expect(await run()).toEqual({ queued: 1, sent: 1, failed: 0 });
+  } finally {
+    await updateNotificationAreaPreferences(f.db, "w-one", a, { communities: true });
+    await f.admin.query("delete from notification_area_preferences where tenant_id = $1 and user_id = 'w-one'", [a]);
+  }
 });
 
 it("unsubscribes with the emailed link's token, and ignores a bad token the same way", async () => {

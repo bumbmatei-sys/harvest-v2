@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { publicCatalogDirectory } from "./catalog-assets";
+import { withCommunityPictures } from "./community-pictures-public";
+import { withCatalogCovers } from "./discover/catalog-covers";
 import type { DiscoverCard } from "./discover/public";
 import { freeCatalogEnabled } from "./free-catalog-mode";
 import { publicMinistryProfile } from "./ministry-profile";
@@ -68,7 +70,7 @@ export async function publicCreatorPage(db: Database, rawTenant: string, query: 
     select public.creator_listings(${parsedTenant.data}::uuid, ${type ?? null}, ${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid, ${limit}) as data`);
   const profile = await profileOrNull(db, parsedTenant.data);
   if (!data && !profile) throw missing();
-  const items = data?.items ?? [];
+  const items = data ? await withCatalogCovers(db, await withCommunityPictures(db, data.items)) : [];
   return {
     name: profileName(profile) ?? data?.hostName ?? null,
     profile,

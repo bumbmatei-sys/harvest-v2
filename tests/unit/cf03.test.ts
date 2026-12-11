@@ -64,7 +64,8 @@ it("reads distinct runtimes from their bindings and ignores equivalent process v
   vi.stubEnv("BETTER_AUTH_SECRET", secret());
   vi.stubEnv("RESEND_API_KEY", secret());
   expect(readWorkerSettings(env).authSecret === env.BETTER_AUTH_SECRET).toBe(true);
-  expect(readWorkerSettings(env).mailKey === env.RESEND_API_KEY).toBe(true);
+  const mail = readWorkerSettings(env).mail;
+  expect(mail.provider === "resend" && mail.apiKey === env.RESEND_API_KEY).toBe(true);
   const rotated = secret();
   expect(readWorkerSettings({ ...env, BETTER_AUTH_SECRET: rotated }).authSecret === rotated).toBe(true);
   expect(() => readWorkerSettings({ ...env, BETTER_AUTH_SECRET: undefined })).toThrow("WORKER_CONFIGURATION_INVALID");

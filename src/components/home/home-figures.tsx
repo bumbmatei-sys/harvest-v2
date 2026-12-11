@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card";
 import { StatSparkline, type SparkPoint } from "@/components/stat-sparkline";
 
 /** `trend`: the weekly line under the figure (the shared stat-card12 sparkline) in the figure's accent colour; absent, no line. */
-export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string } };
+export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string };
+  /** No data yet (founder rule, 4 Dec 2026): the card keeps its label and shows this short line instead of the figure, note and line. */ empty?: string };
 
 /**
  * The ministry's headline figures as the prototype's pair of cards (two columns, 10px apart): the kit's icon label, large value and the note under
@@ -15,17 +16,19 @@ export type HomeFigure = { id: string; label: string; value: string; note: strin
 export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
   return <div data-home-figures className="grid grid-cols-2 gap-2.5">
     {figures.map((metric) => (
-      <Card key={metric.id} data-home-figure={metric.id} className="gap-0 rounded-2xl py-0 shadow-none only:col-span-2">
+      <Card key={metric.id} data-home-figure={metric.id} className="gap-0 rounded-2xl py-0 only:col-span-2">
         <div className="flex flex-col gap-1 px-[13px] pt-[13px] pb-2.5">
           <div className="text-muted-foreground flex items-center gap-2 text-xs">
             <metric.icon aria-hidden="true" className="size-3.5" />
             {metric.label}
           </div>
-          <span className="text-[26px] leading-tight font-semibold tracking-tight tabular-nums">
-            {metric.value}
-          </span>
-          <span className="text-accent-sage text-xs">{metric.note}</span>
-          {metric.trend && <StatSparkline points={metric.trend.points} label={metric.label} color={metric.trend.color} className="pt-3" placeholder="" />}
+          {metric.empty ? <span data-home-figure-empty className="text-muted-foreground pt-1 pb-1 text-sm">{metric.empty}</span> : <>
+            <span className="text-[26px] leading-tight font-semibold tracking-tight tabular-nums">
+              {metric.value}
+            </span>
+            <span className="text-accent-sage text-xs">{metric.note}</span>
+            {metric.trend && <StatSparkline points={metric.trend.points} label={metric.label} color={metric.trend.color} className="pt-3" placeholder="" />}
+          </>}
         </div>
       </Card>
     ))}

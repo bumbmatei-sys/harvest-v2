@@ -26,7 +26,7 @@ The target is not a literal elimination of every external API. Neon, GitHub, Zer
 | Durable jobs | PostgreSQL jobs/outbox plus operator CLI | PostgreSQL remains authoritative; Cloudflare Cron + Queues consumers | Migrate execution |
 | Cron / retention | Operator CLIs and gated scripts | Cloudflare Cron Triggers / bounded scheduled jobs | Migrate execution, no automatic activation |
 | Workflow automation | Future feature | Cloudflare Workflows where durable multi-step execution is justified | Future; no new product scope |
-| Email delivery | Resend SDK / OTP | Cloudflare Email Service only after capability, delivery and security parity | Conditional migration; retain Resend fallback |
+| Email delivery | Resend SDK / OTP | Cloudflare Email Service (`send_email` binding), founder decision 11 Dec 2026 | Migrate behind `EMAIL_PROVIDER`; Resend stays the backup |
 | AI | Future assistant, provider-neutral plan | Vercel AI SDK on Workers, Cloudflare AI Gateway (optional Workers AI/Agents SDK) | Future; no Vercel hosting dependency |
 | Outbound CRM webhooks | Node HTTP/DNS pinned transport | Validated Workers-equivalent secure transport or isolated Cloudflare Container | High-risk adaptation |
 | DNS/CDN/security | Existing domain/edge config | Cloudflare DNS, TLS, WAF, managed rules and appropriate limits | Migrate/retain existing as applicable |
@@ -103,6 +103,8 @@ This is a release blocker if it cannot be demonstrated safe. Current transport e
 Use distinct explicit deployment environment configuration (local / preview / staging / production), verified against resource identity and DB allowlists. Production denies QA bypass regardless of omitted/misconfigured environment values, forbids test credentials and fails closed on invalid settings. Preserve OTP rate limits, database session behavior, cookie flags/domain, trusted request origin, login throttling and audit. Configure trusted proxy/IP headers for Cloudflare and test spoofed headers.
 
 ### Email
+**Founder decision, 11 Dec 2026 (replaces the 26 Nov CF-06 skip):** sign-in and other transactional email will be sent with Cloudflare Email Service through the Workers `send_email` binding, with Resend kept as the backup behind one setting, `EMAIL_PROVIDER` (default `resend` until the founder switches it). Domain theharvestos.com; DNS records are added later. One real test sign-in email on switch day. Runbook: `docs/runbooks/email-sending.md`. The original evaluation text follows.
+
 Cloudflare Email Service is evaluated only as a possible replacement for Resend for sign-in (OTP) and other transactional mail, and is not presumed feature-equivalent. Newsletter delivery is Amazon SES per the 20 Nov decision (decisions log) and is out of scope of this migration. Confirm account/region availability, domain authentication (SPF/DKIM/DMARC), sending limits, bounce/suppression handling, signed delivery webhooks, sender identity, API functionality and reliability for transactional mail. Validate OTP synchronous delivery/error handling under the current auth policy. Implement provider interface with Resend fallback; do not change sender DNS or send real emails without approval. Keep external newsletter/marketing product scope separate, and retain Resend (the transactional provider today) if Cloudflare lacks required functionality or deliverability.
 
 ### R2 and caching
@@ -120,7 +122,7 @@ Keep the planned assistant as Vercel AI SDK-compatible TypeScript on Workers. Cl
 | CF-03 | Auth/environment/secrets/R2 | OTP, cookies, preview isolation, fail-closed prod gates, file upload/download verification and cache safety |
 | CF-04 | Cron, Queues, worker role, job leases, retention and social test-mode execution | Dedupe, retries, crash recovery and scope tests; no enabled production schedules |
 | CF-05 | Secure outbound/inbound webhooks | SSRF, DNS rebinding, signatures, TLS, replay and failure-mode verification on actual target runtime; container fallback if necessary |
-| CF-06 | Optional email-provider parity and AI gateway readiness. **Skipped for launch (founder, 26 Nov): Resend stays.** | Cloudflare email capability/delivery comparison; explicit fallback, cost and privacy review; no new product scope |
+| CF-06 | Optional email-provider parity and AI gateway readiness. ~~Skipped for launch (founder, 26 Nov): Resend stays.~~ **Email reopened (founder, 11 Dec): Cloudflare Email Service sends, Resend is the backup behind `EMAIL_PROVIDER`; see `docs/runbooks/email-sending.md`.** | Cloudflare email capability/delivery comparison; explicit fallback, cost and privacy review; no new product scope |
 | CF-07 | CI/CD, staging and load testing, operational runbooks | Exact-head CI, staging browser tests, monitored load and rollback rehearsal; manual release approval |
 | CF-08 | Authorized production cutover | Signed release approval, credentials isolated, DB backup/restore readiness, DNS/provider callback checks, monitoring, explicit job activation decision |
 
@@ -171,7 +173,7 @@ Maintenance target: managed infrastructure, no independently maintained VM for t
 - vinext vs OpenNext compatibility and maintenance burden for actual Harvest code.
 - Whether safe Worker transport is possible for DNS-pinned CRM webhooks or a separate Cloudflare Container is required, including its cost and availability.
 - Hyperdrive real Neon behavior with existing RLS, transactions and roles; request-scoped direct Neon fallback.
-- Cloudflare Email Service eligibility, OTP deliverability, events/suppression, sending reputation and feature parity with Resend; no replacement until approved.
+- Cloudflare Email Service eligibility, OTP deliverability, events/suppression, sending reputation and feature parity with Resend. Replacement approved by the founder on 11 Dec 2026; the switch itself waits for the DNS records and the switch-day test email.
 - Cloudflare resources limits and actual workload billing from staging.
 - Production migration job/role readiness, approval boundaries and whether any future rollout order needs a separate product decision.
 - Privacy and sub-processors: Cloudflare becomes a data processor for church, pastoral and donor data. Before any production use: sub-processor/DPA review, data location of Workers, Hyperdrive, R2, Queues and logs, and a general rule that no personal data goes in queue payloads or Worker logs (IDs only; redacted structured logs). This migration approves or alters none of the five HC-02 gates (all stay UNAPPROVED); moving hosting enables no real-data intake and no real invitation delivery.

@@ -17,8 +17,8 @@ const videoHosts = /youtube-nocookie\.com|youtube\.com|ytimg\.com|vkvideo\.ru|vk
 const devFailureSince = (log: string, since: number) => log.split("\n").some((line) => Number(line.split(" ", 1)[0]) >= since);
 async function openStep(page: Page, name: string) {
   if (page.viewportSize()!.width < 1024) {
-    await page.getByRole("button", { name: /Show all steps/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
+    // Phones (M8): the course and download editor's numbered rail.
+    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   } else {
     const steps = page.getByRole("navigation", { name: "Steps", exact: true });
     await steps.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();

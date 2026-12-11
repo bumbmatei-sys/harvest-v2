@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Locator, type Page, type Route } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { settleForAxe } from "./helpers/settle";
 
 // Harvest Mobile M5a (4 Dec 2026): Office Mail and Calendar on phones, from the founder's harvest-mobile prototype (office.js mailbox(), thread(),
@@ -122,7 +123,8 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await stubOffice(page);
   await page.setViewportSize(phone);
 
-  // ---- Mail list: the dock stays (Mail is a page pill), folder name with chevron, search and new message round buttons, chat rows -----------------
+  // ---- Mail list: the dock stays (Mail is a page pill); the phone list header (search pill with the round More and new message buttons, then the
+  // count line naming the folder), chat rows ---------------------------------------------------------------------------------------------------------
   await page.goto(`${root}/mail`);
   const rows = page.getByTestId("row");
   await expect(rows).toHaveCount(5);
@@ -152,13 +154,13 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await page.getByRole("dialog", { name: "Folders" }).getByTestId("folder-inbox").click();
   await expect(rows).toHaveCount(5);
 
-  // Search opens under the header and goes to the mailbox.
-  await page.getByTestId("phone-search-toggle").click();
-  const search = page.getByRole("textbox", { name: "Search email" });
-  await expect(search).toBeFocused();
+  // The search is always at the top (founder rule, 5 Dec 2026) and goes to the mailbox; the count line follows the list.
+  expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
+  await expect(page.locator("main [data-phone-count]")).toHaveText("Inbox · 5 conversations");
+  const search = page.getByRole("searchbox", { name: "Search email" });
   await search.fill("partnership"); await search.press("Enter");
   await expect(rows).toHaveCount(1);
-  await page.getByTestId("phone-search-toggle").click();
+  await page.getByTestId("phone-search-clear").click();
   await expect(rows).toHaveCount(5);
 
   // ---- An open message is full screen: round back, Message, More (star, read), the messages and Reply pinned -----------------------------------------

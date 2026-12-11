@@ -29,7 +29,7 @@ export function chatDraftPayload(draft: ChatDraft) {
   return { body, mention_ids };
 }
 
-export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom }: {
+export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom, maxLength = 2000 }: {
   draft: ChatDraft;
   onChange: (draft: ChatDraft) => void;
   onSend: () => void;
@@ -42,10 +42,14 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
   mentionable?: boolean;
   /** Accessible name and placeholder; defaults to the channel wording. */
   label?: string;
+  /** Character limit; Community Live comments allow 300. */
+  maxLength?: number;
 }) {
   const t = useTranslations("CommunityChat"), id = useId();
   const [picker, setPicker] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  // Set when a member is chosen: closing the picker then returns focus to the message field, not the @ button, so typing carries on in the message.
+  const chosen = useRef(false);
   // Start at one line and grow with the text. field-sizing does this natively where supported; this covers the rest.
   useLayoutEffect(() => {
     const element = field.current;
@@ -54,20 +58,21 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     element.style.height = `${composerHeight(element.scrollHeight)}px`;
   }, [draft.text]);
   const label = custom ?? t(mode === "edit" ? "editMessage" : mode === "reply" ? "reply" : "message");
-  const valid = chatBody.safeParse(chatDraftPayload(draft).body).success;
+  const valid = chatBody.safeParse(chatDraftPayload(draft).body).success && [...draft.text.trim()].length <= maxLength;
   const disabled = blocked || busy || !valid;
   function mention(person: ChatPerson) {
     const mentions = draft.mentions.filter(item => item.id !== person.id && item.name !== person.name);
     const previous = draft.text.replace(/(^|\s)@[^@\s]*$/, "$1").trimEnd();
     const prefix = previous ? `${previous} ` : "";
     onChange({ text: `${prefix}@${person.name} `, mentions: [...mentions, person] });
+    chosen.current = true;
     setPicker(false);
   }
   return <form className="min-w-0 shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0 md:pb-3" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(); }}>
     <label className="sr-only" htmlFor={id}>{label}</label>
     <Card className="gap-0 rounded-2xl py-0">
       <CardContent className="flex items-end gap-1 p-1.5">
-        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={2000} disabled={blocked || busy}
+        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={maxLength} disabled={blocked || busy}
           rows={1} placeholder={label} onChange={event => {
             const text = event.target.value;
             onChange({ ...draft, text });
@@ -82,7 +87,15 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
         {mentionable && <Popover open={picker} onOpenChange={setPicker}>
           <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("mention")}
             disabled={blocked || busy || !members.length || draft.mentions.length >= 10}><AtSign aria-hidden="true" /></Button></PopoverTrigger>
-          <PopoverContent align="end" className="p-0">
+          <PopoverContent align="end" className="p-0" onCloseAutoFocus={event => {
+            if (!chosen.current) return;
+            chosen.current = false;
+            event.preventDefault();
+            const element = field.current;
+            if (!element) return;
+            element.focus();
+            element.setSelectionRange(element.value.length, element.value.length);
+          }}>
             <Command><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
               <CommandList><CommandEmpty>{t("noMembers")}</CommandEmpty>
                 {members.map(person => <CommandItem className="min-h-11" value={`${person.name} ${person.id}`}

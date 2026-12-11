@@ -1,33 +1,36 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { auditLogs, users, workspaceMembers } from "../../src/db/schema";
 import { and, eq } from "drizzle-orm";
 import { createWorkspace, getWorkspace, putMember } from "../../src/server/workspaces";
-import { directAddAllowed, acceptInvitation, changeMemberAccess, inviteMember, invitationTestSink, listInvitations, listMemberAccess, revokeInvitation } from "../../src/server/access";
+import { directAddAllowed, acceptInvitation, changeMemberAccess, inviteMember, listInvitations, listMemberAccess, revokeInvitation } from "../../src/server/access";
 import { withTenant } from "../../src/server/tenancy";
 import { AccessError } from "../../src/server/permissions";
 
 // Per-feature access (founder decision, 25 Nov). Runs under a restricted (non-superuser) migration owner, so the definer policies are exercised for real.
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
 const ids = ["fa-owner", "fa-admin", "fa-member", "fa-viewer", "fa-collab", "fa-guest", "fa-new", "fa-other"];
-const rejects = async (p: Promise<unknown>, status?: number) => { const e = await p.then(() => null, (x) => x); expect(e).not.toBeNull(); if (status) expect((e as AccessError).status).toBe(status); };
+const rejects = async (p: Promise<unknown>, status?: number, reason?: string) => { const e = await p.then(() => null, (x) => x); expect(e).not.toBeNull(); if (status) expect((e as AccessError).status).toBe(status); if (reason) expect((e as AccessError).details?.reason).toBe(reason); };
 const probe = (user: string, query: ReturnType<typeof sql>) => withTenant(f.db, user, tenant, "workspace:read", async (tx) => (await tx.execute(query)).rows as Record<string, unknown>[]);
 
+const linkToken = (link: string) => new URLSearchParams(new URL(link).hash.slice(1)).get("token");
+
 beforeAll(async () => {
+  vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values(ids.map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await f.db.insert(users).values(ids.map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, "fa-owner", "Grace Fellowship", "church")).tenantId;
   other = (await createWorkspace(f.db, "fa-other", "Elsewhere", "church")).tenantId;
-  await putMember(f.db, "fa-owner", tenant, "fa-admin@example.test", "admin");
-  await putMember(f.db, "fa-owner", tenant, "fa-member@example.test", "member");
-  await putMember(f.db, "fa-owner", tenant, "fa-viewer@example.test", "viewer");
-  await putMember(f.db, "fa-owner", tenant, "fa-collab@example.test", "viewer");
-  await putMember(f.db, "fa-owner", tenant, "fa-guest@example.test", "viewer");
+  await putMember(f.db, "fa-owner", tenant, "fa-admin@example.invalid", "admin");
+  await putMember(f.db, "fa-owner", tenant, "fa-member@example.invalid", "member");
+  await putMember(f.db, "fa-owner", tenant, "fa-viewer@example.invalid", "viewer");
+  await putMember(f.db, "fa-owner", tenant, "fa-collab@example.invalid", "viewer");
+  await putMember(f.db, "fa-owner", tenant, "fa-guest@example.invalid", "viewer");
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-collab", role: "collaborator", grants: { social: "manage", crm: "view" } });
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-guest", role: "guest" });
 }, 120000);
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
 it("a collaborator holds exactly the areas granted; the database agrees with the code", async () => {
   const ws = await getWorkspace(f.db, "fa-collab", tenant);
@@ -64,7 +67,7 @@ it("only an owner grants admin; an admin cannot touch an admin or owner; nobody 
   await rejects(changeMemberAccess(f.db, "fa-admin", tenant, { userId: "fa-owner", role: "member" }), 403);
   await rejects(changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-owner", role: "member" }), 403);
   await rejects(changeMemberAccess(f.db, "fa-collab", tenant, { userId: "fa-member", role: "viewer" }), 403);
-  await rejects(putMember(f.db, "fa-admin", tenant, "fa-member@example.test", "admin"), 403);
+  await rejects(putMember(f.db, "fa-admin", tenant, "fa-member@example.invalid", "admin"), 403);
   expect((await changeMemberAccess(f.db, "fa-admin", tenant, { userId: "fa-member", role: "collaborator", grants: { campaigns: "view" } })).areas).toBe("campaigns:view");
   expect((await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-member", role: "member" })).role).toBe("member");
   await rejects(changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-member", role: "member", grants: { crm: "view" } }), 400);
@@ -84,36 +87,36 @@ it("ownership transfer: promote, then the new owner may demote the old one", asy
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-admin", role: "admin" });
 });
 it("invitations are accepted by the invitee and carry role and areas", async () => {
-  const made = await inviteMember(f.db, "fa-admin", tenant, { email: "FA-New@example.test", role: "collaborator", grants: { social: "manage" } });
+  const made = await inviteMember(f.db, "fa-admin", tenant, { email: "FA-New@example.invalid", role: "collaborator", grants: { social: "manage" } });
   expect(made.delivered).toBe(false);
-  const token = invitationTestSink.at(-1)!.token;
+  const token = linkToken(made.acceptUrl);
   expect((await f.admin.query("select count(*)::int n from workspace_members where tenant_id=$1 and user_id='fa-new'", [tenant])).rows[0].n).toBe(0);
   await rejects(acceptInvitation(f.db, "fa-member", token), 404);
   await rejects(acceptInvitation(f.db, "fa-new", "x".repeat(40)), 404);
-  await rejects(inviteMember(f.db, "fa-member", tenant, { email: "x@example.test", role: "member" }), 403);
-  await rejects(inviteMember(f.db, "fa-admin", tenant, { email: "x@example.test", role: "admin" }), 403);
+  await rejects(inviteMember(f.db, "fa-member", tenant, { email: "x@example.invalid", role: "member" }), 403);
+  await rejects(inviteMember(f.db, "fa-admin", tenant, { email: "x@example.invalid", role: "admin" }), 403);
   const accepted = await acceptInvitation(f.db, "fa-new", token);
   expect(accepted).toEqual({ tenantId: tenant, role: "collaborator", joined: true });
   expect((await getWorkspace(f.db, "fa-new", tenant)).role).toBe("collaborator;social=manage");
-  expect((await acceptInvitation(f.db, "fa-new", token)).joined).toBe(false);
+  await rejects(acceptInvitation(f.db, "fa-new", token), 404);
   expect((await listInvitations(f.db, "fa-owner", tenant)).find((i) => i.id === made.id)?.status).toBe("accepted");
   expect((await listMemberAccess(f.db, "fa-owner", tenant)).find((m) => m.userId === "fa-new")?.grants).toEqual({ social: "manage" });
 });
 it("expired, withdrawn and lapsed invitations cannot be accepted; the owner alone invites an admin", async () => {
-  const a = await inviteMember(f.db, "fa-owner", tenant, { email: "fa-viewer@example.test", role: "admin" });
-  const tokenA = invitationTestSink.at(-1)!.token;
+  const a = await inviteMember(f.db, "fa-owner", tenant, { email: "fa-viewer@example.invalid", role: "admin" });
+  const tokenA = linkToken(a.acceptUrl);
   await revokeInvitation(f.db, "fa-owner", tenant, a.id);
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenA), 409);
-  await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.test", role: "member" });
-  const tokenB = invitationTestSink.at(-1)!.token;
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenA), 409, "closed");
+  const b = await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.invalid", role: "member" });
+  const tokenB = linkToken(b.acceptUrl);
   await f.admin.query("update workspace_invitations set expires_at = created_at + interval '14 days'"); // keep the check; age it via created_at below
   await f.admin.query("alter table workspace_invitations disable trigger all");
   await f.admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where status='pending'");
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenB), 409);
-  await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.test", role: "viewer" });
-  const tokenC = invitationTestSink.at(-1)!.token;
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenB), 409, "expired");
+  const c = await inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.invalid", role: "viewer" });
+  const tokenC = linkToken(c.acceptUrl);
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-admin", role: "member" }); // the inviter loses the right to grant
-  await rejects(acceptInvitation(f.db, "fa-viewer", tokenC), 409);
+  await rejects(acceptInvitation(f.db, "fa-viewer", tokenC), 409, "closed");
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-admin", role: "admin" });
 });
 it("an admin created with 'manages admins' acts like an owner for admins, never for the owner", async () => {
@@ -123,7 +126,7 @@ it("an admin created with 'manages admins' acts like an owner for admins, never 
   expect(await flag("fa-member")).toBe(true); expect(await flag("fa-admin")).toBe(false);
   // the plain admin still cannot change admins or give the permission
   await rejects(changeMemberAccess(f.db, "fa-admin", tenant, { userId: "fa-viewer", role: "admin", canManageAdmins: true }), 403);
-  await rejects(inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.test", role: "admin" }), 403);
+  await rejects(inviteMember(f.db, "fa-admin", tenant, { email: "fa-viewer@example.invalid", role: "admin" }), 403);
   // the flagged admin can grant, change and remove admins, and give the permission
   expect((await changeMemberAccess(f.db, "fa-member", tenant, { userId: "fa-viewer", role: "admin", canManageAdmins: true })).role).toBe("admin");
   expect(await flag("fa-viewer")).toBe(true);
@@ -136,8 +139,8 @@ it("an admin created with 'manages admins' acts like an owner for admins, never 
   await rejects(changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-viewer", role: "member", canManageAdmins: true }), 400);
   await rejects(withTenant(f.db, "fa-member", tenant, "workspace:read", (tx) => tx.update(workspaceMembers).set({ roleId: "owner" }).where(and(eq(workspaceMembers.tenantId, tenant), eq(workspaceMembers.userId, "fa-viewer")))));
   // a flagged admin invites an admin; the invitation lapses once the inviter loses the permission
-  await inviteMember(f.db, "fa-member", tenant, { email: "fa-viewer@example.test", role: "admin" });
-  const token = invitationTestSink.at(-1)!.token;
+  const made = await inviteMember(f.db, "fa-member", tenant, { email: "fa-viewer@example.invalid", role: "admin" });
+  const token = linkToken(made.acceptUrl);
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-member", role: "admin" });
   await rejects(acceptInvitation(f.db, "fa-viewer", token), 409);
   await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-member", role: "member" });

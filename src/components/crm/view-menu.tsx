@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useListState } from "./list-state";
 import { useCrmRequest } from "./request";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { peopleChips, type PeopleTag } from "@/lib/people-chips";
 
 export type ViewSummary = { id: string; name: string; kind: "system" | "workspace" | "personal"; state: ViewState; version: number };
 
@@ -32,6 +34,31 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
     id: view.id, active: view.id === current.id, onSelect: () => navigate(view.state, { view: view.id }),
     label: view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name,
   }))} />;
+}
+
+/**
+ * The phone People chips (founder decision, 4 Dec 2026, prototype contacts()): All, the ministry's most used tags and Starred, on the same
+ * ChipRow. Each chip replaces the list's conditions with its one filter; All clears them. The saved views move into the More menu
+ * (ListViewOptions) and the consent filters stay in the filter popover.
+ */
+export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; className?: string }) {
+  const t = useTranslations("Crm");
+  const { state, navigate } = useListState();
+  return <ChipRow label={t("phoneTags")} labelHidden className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
+    id: chip.id, label: chip.label, active: chip.active, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
+  }))} />;
+}
+
+/** The saved views as rows in the phone More menu, when the People chips take the chip row (one row per view; the open one is checked). */
+export function ListViewOptions({ views, current }: { views: ViewSummary[]; current: ViewSummary }) {
+  const t = useTranslations("Crm");
+  const { navigate } = useListState();
+  const first = views.find((view) => view.kind === "system");
+  return <div role="group" aria-label={t("phoneViews")} className="flex flex-col items-stretch gap-0.5 border-b pb-1">
+    <p className="px-2 pt-1 text-xs text-muted-foreground">{t("phoneViews")}</p>
+    {views.map((view) => <Button key={view.id} type="button" variant="ghost" size="responsive" aria-pressed={view.id === current.id} className="justify-start" onClick={() => navigate(view.state, { view: view.id })}>
+      <Check aria-hidden="true" className={view.id === current.id ? undefined : "invisible"} />{view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name}</Button>)}
+  </div>;
 }
 
 /**
@@ -73,7 +100,8 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
     setDeleteOpen(false); navigate({ q: "", sort: "name", filters: [], columns: null, density: "comfortable" }, { view: null });
   }
   const groups = [["system", t("builtInViews")], ["workspace", t("workspaceViews")], ["personal", t("myViews")]] as const;
-  return <div className="flex min-w-0 flex-wrap items-center gap-1 lg:gap-2 phone-list:contents">
+  // On the phone list the menu itself is hidden (views are chips or More menu rows); the row shows only while a view is edited or an error is shown.
+  return <div className={cn("flex min-w-0 flex-wrap items-center gap-1 lg:gap-2", !modified && !(error && !saveOpen && !deleteOpen) && "phone-list:hidden")}>
     <ButtonGroup className="phone-list:hidden">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>

@@ -4,7 +4,7 @@ import { useState,useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert,AlertDescription } from "@/components/ui/alert";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 // The URL fragment is an external browser source. Capture each new link in this page, remove it
 // before interaction, and retain it only in this client store (never storage or server HTML).
 function fragmentStore(){
@@ -35,7 +35,7 @@ export function ClaimForm({ready,email,automatic=false,organizer=""}:{ready:bool
   setBusy(true);setError("");const r=await post<{next:string}>("/api/connect/invitations/claim",{action});
   setBusy(false);if(!r.ok){if(r.status===401){window.location.replace("/sign-in?connect=1");return;}setError(r.data?.details?.reason==="mismatch"?t("mismatch"):r.status===409?t("unavailable"):t("failed"));return;}if(r.data)window.location.replace(r.data.next);
  }
- async function switchAccount(){await authClient.signOut();window.location.replace("/sign-in?connect=1");}
+ async function switchAccount(){if(await signOutDevice(undefined,{force:true})===null)return;window.location.replace("/sign-in?connect=1");}
  return <div className="space-y-5">
   {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
   {token===null?<p>{t("saving")}</p>:token?<><p>{t("claimBody")}</p><Button disabled={busy} className="min-h-11" onClick={()=>void prepare()}>{t(busy?"saving":"prepare")}</Button></>:ready?<>

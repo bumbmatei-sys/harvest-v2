@@ -8,7 +8,7 @@ import { useDocsCall } from "@/components/docs/docs-api";
 import { PanelShell } from "@/components/docs/panels/panel-shell";
 
 export type ExportScope = "page" | "doc";
-export const exportHref = (tenantId: string, docId: string, scope: ExportScope, pageId: string, format: "markdown" | "html") => `/api/workspaces/${tenantId}/docs/${docId}/export?scope=${scope}&format=${format}${scope === "page" ? `&pageId=${pageId}` : ""}`;
+export const exportHref = (tenantId: string, docId: string, scope: ExportScope, pageId: string, format: "markdown" | "html" | "docx") => `/api/workspaces/${tenantId}/docs/${docId}/export?scope=${scope}&format=${format}${scope === "page" ? `&pageId=${pageId}` : ""}`;
 export const printHref = (tenantId: string, docId: string, scope: ExportScope, pageId: string, pdf = false) => `/docs-print/${tenantId}/${docId}?scope=${scope}${scope === "page" ? `&page=${pageId}` : ""}${pdf ? "&pdf=1" : ""}`;
 const MAX_IMPORT = 1_000_000;
 

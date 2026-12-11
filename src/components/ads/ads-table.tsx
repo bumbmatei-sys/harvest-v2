@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on Shadcn UI Kit items tables14 (the shared DataTable already derived from it), switch-card1 and dashboard-dropdown7, approved by the founder 25 Nov 2026; code written for Harvest, no kit code copied. Notes: docs/ui-sources.md. */
 "use client";
+import { phoneRadioTap } from "@/lib/phone-form";
 import { useFormatter, useTranslations } from "next-intl";
 import { Columns3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -112,4 +113,43 @@ export function AdsTable(p: AdsTableProps) {
     tabs={{ label: l("tabs.label"), value: p.tab, onValueChange: (value) => p.tabs.onChange(value as Tab), items }}
     selection={{ selected: p.selected, onChange: p.onSelect }} bulk={{ label: t("bulk"), actions: p.bulk }}
     toolbar={{ actions: p.toolbar }} empty={p.empty} />;
+}
+
+/**
+ * Phones (prototype publish.js `ads()`; the tables14 rows as cards): one card per row of the open level, with the name (opens the edit panel full
+ * screen) and its delivery status, "network · goal", the budget, reach and clicks, and the on or off switch (turning one on still asks first).
+ */
+export function AdsPhoneCards({ rows, results, currency, today, network, onToggle, onOpen, busyId, writable, empty }: {
+  rows: readonly Entity[]; results: readonly ResultsRow[]; currency: string; today: string; network: string; onToggle: (row: Entity, on: boolean) => void; onOpen: (row: Entity) => void;
+  busyId: string | null; writable: boolean; empty: React.ReactNode;
+}) {
+  const t = useTranslations("Ads.table"), l = useTranslations("Ads"), p = useTranslations("Ads.phone"), format = useFormatter();
+  const sums = aggregate(results);
+  const money = (v: number) => format.number(v, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const count = (v: number | undefined) => v === undefined ? null : format.number(Math.round(v));
+  const unavailable = <span className="text-muted-foreground">{t("dash")}<span className="sr-only">{t("unavailable")}</span></span>;
+  const budget = (row: Entity) => row.level === "ad" || row.budgetAmount === null ? unavailable
+    : row.level === "campaign" && row.budgetOn === "adset" ? <span className="text-muted-foreground">{t("adSetBudget")}</span>
+    : t(row.budgetType === "lifetime" ? "lifetime" : "daily", { amount: money(row.budgetAmount) });
+  if (rows.length === 0) return <>{empty}</>;
+  return <ul className="flex flex-col gap-3" aria-label={l("tabs.label")} data-ads-phone-cards>
+    {rows.map((row) => {
+      const m = sums.get(row.id)?.metrics ?? {}, delivery = deliveryOf(row, today);
+      const figures: [string, React.ReactNode][] = [[p("budget"), budget(row)], [p("reach"), count(m.reach) ?? unavailable], [p("clicksShort"), count(m.clicks) ?? unavailable]];
+      return <li key={row.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-4" data-ads-card={row.id}>
+        <div className="flex items-start justify-between gap-3">
+          <button type="button" className="-m-1 min-h-11 min-w-0 flex-1 rounded-md p-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => onOpen(row)} aria-label={p("open", { name: row.name })} data-ads-open={row.id}>
+            <span className="block truncate font-semibold">{row.name}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">{[row.level === "campaign" ? network : row.parentName, row.goal ? l(`goals.${row.goal}`) : null].filter(Boolean).join(" · ")}</span>
+          </button>
+          <span className="flex shrink-0 items-center pt-1.5"><StatusBadge tone={tone[delivery]} dot label={l(`delivery.${delivery}`)} /></span>
+        </div>
+        <dl className="grid grid-cols-3 gap-2">{figures.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="truncate text-sm font-semibold tabular-nums">{value}</dd></div>)}</dl>
+        {statusSwitchable(row) && <div className="flex items-center justify-between gap-3 border-t pt-2">
+          <span className="text-xs text-muted-foreground">{row.status === "active" ? p("on") : p("off")}</span>
+          <label className="flex min-h-11 min-w-11 items-center justify-end"><Switch className={phoneRadioTap} checked={row.status === "active"} disabled={!writable || busyId === row.id} aria-label={t("switchLabel", { name: row.name })} onCheckedChange={(on) => onToggle(row, on)} /></label>
+        </div>}
+      </li>;
+    })}
+  </ul>;
 }

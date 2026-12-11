@@ -81,7 +81,7 @@ export function PhonePostLists({ top, bottom, timezone, onOpen }: { top: readonl
     <>
       {(best.viewed || best.liked) && <section className="flex flex-col gap-3" data-testid="best-posts">
         <h2 className="text-muted-foreground text-sm">{t("best")}</h2>
-        <Card className="w-full gap-2 rounded-2xl py-2 shadow-none">
+        <Card className="w-full gap-2 rounded-2xl py-2">
           <CardContent className="px-4">
             <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
               {best.viewed && <PostItem post={best.viewed} label={t("mostViewed")} timezone={timezone} onOpen={onOpen} />}
@@ -90,7 +90,7 @@ export function PhonePostLists({ top, bottom, timezone, onOpen }: { top: readonl
           </CardContent>
         </Card>
       </section>}
-      <Card className="w-full gap-2 rounded-2xl shadow-none" data-testid="posts-card">
+      <Card className="w-full gap-2 rounded-2xl" data-testid="posts-card">
         <CardHeader className="px-4">
           <CardTitle className="text-base">{which === "top" ? t("topPosts") : t("bottomPosts")}</CardTitle>
           <CardAction>

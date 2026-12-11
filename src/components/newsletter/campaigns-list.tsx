@@ -3,11 +3,19 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChartLine, Copy, MailPlus, MoreHorizontal, Plus, Search } from "lucide-react";
+import { ChartLine, Copy, Ellipsis, Mail, MailPlus, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -23,18 +31,26 @@ import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/te
 export type CampaignRow = { id: string; name: string; state: string; scheduledAt: string | null };
 const tones: Record<string, StatusTone> = { draft: "neutral", reviewed: "info", scheduled: "pending", sending: "pending", sent: "success", cancelled: "neutral", failed: "danger" };
 type Sort = "name" | "status";
+/** The prototype's campaign chips: All, Draft (draft and reviewed), Scheduled (scheduled and sending), Sent. */
+type Show = "all" | "draft" | "scheduled" | "sent";
+const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft", "reviewed"], scheduled: ["scheduled", "sending"], sent: ["sent"] };
 
-/** The Campaigns list: a template row to start from, then a searchable, sortable table. */
+/**
+ * The Campaigns list: a template row to start from, then a searchable, sortable table. Phones (prototype publish.js `newsletterMain` Campaigns, in
+ * the shared phone list header): the search with More (sort) and the round add button (opens the template picker full screen), the All, Draft,
+ * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
+ */
 export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
-  const t = useTranslations("NewsletterCampaigns"), router = useRouter(), request = useCrmRequest();
+  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile();
+  const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useState(""), [sort, setSort] = useState<Sort>("name"), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
   const base = `/workspaces/${tenantId}/newsletter/campaigns`;
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return campaigns.filter((c) => !needle || c.name.toLowerCase().includes(needle)).sort((a, b) => sort === "status" ? a.state.localeCompare(b.state) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
-  }, [campaigns, query, sort]);
+    return campaigns.filter((c) => (!needle || c.name.toLowerCase().includes(needle)) && (!phone || show === "all" || shows[show].includes(c.state))).sort((a, b) => sort === "status" ? a.state.localeCompare(b.state) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
+  }, [campaigns, query, sort, phone, show]);
 
   async function create(id: TemplateId | "blank") {
     setBusy(true); setError("");
@@ -66,7 +82,27 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(c)}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>,
   } }));
 
-  return <div className="min-w-0 space-y-8" data-campaigns-list>
+  const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : t("notScheduled");
+  const phoneItems: PhoneItem[] = rows.map((c) => ({ id: c.id, icon: <Mail aria-hidden="true" />, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
+    badge: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot />, meta: when(c), actions: tableRows.find((row) => row.id === c.id)?.cells.actions }));
+  return <PhoneListHead className="min-w-0 space-y-8 phone-list:space-y-4" data-campaigns-list>
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <h1 className="sr-only">{t("heading")}</h1>
+      <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}><DropdownMenuRadioItem value="name" className="min-h-11">{t("sortName")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="status" className="min-h-11">{t("sortStatus")}</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
+        <PhoneRoundButton label={t("newCampaign")} data-list-add="" onClick={() => setPicker(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      </div>
+      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={(["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{tp("count", { count: rows.length })}</p>
+    </div>
+    {phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("heading")} items={phoneItems} />
+      : <EmptyState icon={campaigns.length === 0 ? MailPlus : Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
+        action={campaigns.length === 0 ? <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button> : undefined} />}</div>}
+    <div className="min-w-0 space-y-8 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
@@ -81,11 +117,13 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         <NativeSelect aria-label={t("sort")} className="min-h-11 w-44" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           <NativeSelectOption value="name">{t("sortName")}</NativeSelectOption><NativeSelectOption value="status">{t("sortStatus")}</NativeSelectOption></NativeSelect>
       </div>
-      {campaigns.length === 0 ? <EmptyState icon={MailPlus} title={t("emptyTitle")} description={t("emptyBody")} />
+      {campaigns.length === 0 ? <EmptyState icon={MailPlus} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
-    <Dialog open={picker} onOpenChange={setPicker}><DialogContent className="max-h-[90dvh] w-full overflow-y-auto sm:max-w-5xl"><DialogHeader><DialogTitle>{t("pickTemplate")}</DialogTitle></DialogHeader>
+    </div>
+    {error && phone && <Alert variant="destructive" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
+    <Dialog open={picker} onOpenChange={setPicker}><DialogContent className={cn("max-h-[90dvh] w-full overflow-y-auto sm:max-w-5xl", phoneFormDialog, "max-lg:overflow-y-auto")} data-phone-form=""><DialogHeader><DialogTitle>{t("pickTemplate")}</DialogTitle></DialogHeader>
       <TemplatePicker brand={brand} ministryName={ministryName} busy={busy} onPick={(id) => void create(id)} /></DialogContent></Dialog>
-  </div>;
+  </PhoneListHead>;
 }

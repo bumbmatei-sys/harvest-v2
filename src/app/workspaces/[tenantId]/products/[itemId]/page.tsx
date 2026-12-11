@@ -7,9 +7,10 @@ import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogDraft, getCatalogProgress } from "@/server/free-catalog";
-import { listCommunities } from "@/server/communities";
+import { activeMemberCounts, listCommunities } from "@/server/communities";
 import { listFiles } from "@/server/files/service";
 import { AccessError, can } from "@/server/permissions";
+import { catalogLink } from "@/lib/site-address";
 import { uuidInput } from "@/lib/contact-input";
 import type { CatalogFile, CatalogItem } from "@/lib/catalog";
 import { AccessState } from "@/components/access-state";
@@ -35,12 +36,14 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   noteRecentOpen(session.user.id, tenantId, "product", itemId);
   const writable = can(workspace.role, "catalog:manage");
   const [communities, files] = writable ? await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
-    item.kind === "download" ? listFiles(db, session.user.id, tenantId).catch(denied) : Promise.resolve([])]) : [[], []];
+    listFiles(db, session.user.id, tenantId, { catalog: true }).catch(denied)]) : [[], []];
+  // Members per community for the access screen (a count of 1 to 4 is withheld by the server). A failed read shows no figures, never an error.
+  const memberCounts = writable && communities?.length ? await activeMemberCounts(db, session.user.id, tenantId, communities.map(({ id }) => id)).catch(() => ({})) : {};
   const progress = writable && item.kind === "course" ? await getCatalogProgress(db, session.user.id, tenantId, itemId).catch(denied) : null;
   // The Sales page step: the landing as saved, its reviews (hidden ones too) and the ready images the photo can use. Owners and admins only.
   const [landing, images] = writable ? await Promise.all([getLanding(db, session.user.id, tenantId, itemId).catch(denied), listLandingImages(db, session.user.id, tenantId).catch(denied)]) : [null, null];
   const sales = landing ? JSON.parse(JSON.stringify({ landing: landing.landing, reviews: landing.reviews, images: images ?? [] })) as SalesData : null;
-  return <CatalogEditor progress={progress} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
+  return <CatalogEditor progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
     initial={JSON.parse(JSON.stringify(item)) as CatalogItem} communities={(communities ?? []).map(({ id, name }) => ({ id, name }))}
     files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} sales={sales} />;
 }

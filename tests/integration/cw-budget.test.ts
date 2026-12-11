@@ -54,11 +54,17 @@ describe("database shape", () => {
       "campaign_budget_lines.planned_cents", "campaign_budget_lines.updated_at", "campaign_budget_lines.version",
       ...["amount_cents", "category", "description", "payee", "reference", "spent_on", "updated_at", "version"].map((column) => `campaign_expenses.${column}`),
     ]);
-    // One definer: the totals entry point, with search_path pinned, executable by the application role only, owned by the restricted migration owner.
+    // Two definers read budget data, each with search_path pinned, executable by the application role only and owned by the restricted migration owner:
+    // the totals entry point, and campaign_list_progress (0231), which only checks whether a campaign has any budget line (the define_budget checklist
+    // item) and returns a count per campaign, never an amount.
     const definers = await f.admin.query(`select p.proname, p.proconfig, pg_get_userbyid(p.proowner) as owner, r.rolsuper, r.rolbypassrls,
       has_function_privilege('public', p.oid, 'EXECUTE') as public_exec, has_function_privilege('harvest_app', p.oid, 'EXECUTE') as app_exec
-      from pg_proc p join pg_roles r on r.oid = p.proowner where p.prosecdef and (p.prosrc ilike '%campaign_expenses%' or p.prosrc ilike '%campaign_budget_lines%' or p.prosrc ilike '%campaign_budget_totals_scoped%')`);
-    expect(definers.rows).toEqual([expect.objectContaining({ proname: "campaign_budget_totals", proconfig: ["search_path=pg_catalog, pg_temp"], rolsuper: false, rolbypassrls: false, public_exec: false, app_exec: true })]);
+      from pg_proc p join pg_roles r on r.oid = p.proowner where p.prosecdef and (p.prosrc ilike '%campaign_expenses%' or p.prosrc ilike '%campaign_budget_lines%' or p.prosrc ilike '%campaign_budget_totals_scoped%') order by p.proname`);
+    const pinned = { proconfig: ["search_path=pg_catalog, pg_temp"], rolsuper: false, rolbypassrls: false, public_exec: false, app_exec: true };
+    expect(definers.rows).toEqual([expect.objectContaining({ proname: "campaign_budget_totals", ...pinned }), expect.objectContaining({ proname: "campaign_list_progress", ...pinned })]);
+    const listProgress = await f.admin.query("select prosrc from pg_proc where proname = 'campaign_list_progress'");
+    // It may only test for the existence of a budget line; it never reads expenses or amounts.
+    expect(listProgress.rows[0].prosrc).not.toMatch(/campaign_expenses|planned_cents|amount_cents/);
     const inner = await f.admin.query("select has_function_privilege('harvest_app', 'public.campaign_budget_totals_scoped(uuid, uuid)', 'EXECUTE') as app, has_function_privilege('public', 'public.campaign_budget_totals_scoped(uuid, uuid)', 'EXECUTE') as pub");
     expect(inner.rows).toEqual([{ app: false, pub: false }]);
     const policies = await f.admin.query("select policyname, roles::text[] as roles, coalesce(qual, '') || coalesce(with_check, '') as body from pg_policies where tablename in ('campaign_budget_lines','campaign_expenses')");

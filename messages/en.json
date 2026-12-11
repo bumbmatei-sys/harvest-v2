@@ -226,6 +226,7 @@
     "forms": "Forms",
     "mail": "Email",
     "calendar": "Calendar",
+    "browser": "Browser",
     "documents": "Docs",
     "spreadsheets": "Spreadsheets",
     "giving": "Giving",
@@ -261,12 +262,15 @@
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
     "waysToGive": "Ways to give",
+    "ledger": "Income and expenses",
     "phoneHome": "Home",
     "phonePublish": "Publish",
     "phoneScheduled": "Scheduled",
     "phoneStore": "Store",
     "phoneSocial": "Social",
     "phoneSelling": "Selling",
+    "phoneYourAccess": "Your access",
+    "phoneAnalytics": "Analytics",
     "phoneDashboard": "Dashboard",
     "createTask": "Task",
     "createDocument": "Document",
@@ -278,6 +282,7 @@
     "createPipeline": "Pipeline",
     "createForm": "Form",
     "createFundraiser": "Fundraiser",
+    "createExpense": "Expense",
     "createSocialPost": "Social post",
     "createNewsletter": "Newsletter",
     "createAutomation": "Automation",
@@ -293,13 +298,19 @@
     "createNoMatch": "Nothing matches",
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
-    "phoneSegmentSection": "({section})",
     "phonePages": "Pages",
     "phoneCreate": "Create",
     "phoneTabSections": "{tab} sections",
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
+    "phoneNotificationsBack": "Back",
+    "notificationSettings": "Notification settings",
+    "notificationReminders": "Remind me",
+    "notificationFilter": "Show",
+    "notificationAll": "All",
+    "notificationUnreadCount": "{count, plural, =0 {No unread notifications} one {# unread} other {# unread}}",
+    "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
     "phoneActivity": "Activity",
     "phoneAll": "All",
@@ -317,7 +328,12 @@
     "phonePlans": "Plans",
     "phoneBookmarks": "Bookmarks",
     "phoneUpcoming": "Upcoming",
-    "phonePast": "Past"
+    "phonePast": "Past",
+    "gifts": "Gifts",
+    "recurringGifts": "Recurring gifts",
+    "givingImport": "Import statement",
+    "receiptSettings": "Receipts",
+    "referrals": "Referrals"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -459,6 +475,16 @@
     "progressStatus": "{phase} {progress}"
   },
   "FilesScreen": {
+    "detail": {
+      "title": "File",
+      "type": "Type",
+      "access": "Ministry access",
+      "public": "Public link",
+      "private": "Private to ministry",
+      "view": "View",
+      "list": "List view",
+      "grid": "Grid view"
+    },
     "title": "Storage",
     "pageTitle": "Storage",
     "folders": "Folders",
@@ -550,7 +576,9 @@
       "subtitle": "Files are added to this ministry's Harvest files."
     },
     "noValue": "–",
-    "location": "File location"
+    "location": "File location",
+    "views": "Show",
+    "phoneCount": "{count, plural, one {# file} other {# files}}"
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -800,6 +828,8 @@
     "folderTooDeep": "Folders can be nested up to 8 levels.",
     "folderNotEmpty": "This folder is not empty. Move its docs and folders first, or move them up one level when you delete it.",
     "docsLimitReached": "The limit for docs or folders in this ministry is reached.",
+    "driveImportTooLarge": "This file is too large to import (up to 5 MB).",
+    "driveImportUnreadable": "This file could not be read. Try another file.",
     "pageLimitReached": "A doc can have up to 200 pages.",
     "pageTooDeep": "Pages can be nested up to 6 levels.",
     "pageCycle": "A page cannot be moved into itself or one of its own subpages.",
@@ -869,6 +899,7 @@
     "previewTheImportFirst": "Preview the import before running it.",
     "thisImportCannotBeRolledBack": "Only a finished import can be rolled back, and only once.",
     "aPersonCannotBeMergedIntoThemselves": "Choose a different person to merge.",
+    "exportFilterLimit": "This export has more than {max, number} records. Narrow it with filters, then export.",
     "thisExportIsTooLarge": "This view has more than 50,000 records. Narrow it with filters, then export.",
     "checkTheActivityDetails": "Check the activity details: choose a source, kind and purpose, and a person.",
     "theseDetailsBelongToDifferentPeople": "These details belong to different people, so the activity was not linked.",
@@ -994,7 +1025,9 @@
     "form_follow_up": "Form follow-up",
     "newsletter": "Newsletter",
     "connect-immutable": "Immutable response notice",
-    "subject-withdrawal": "Response evidence erased; withdrawal retained"
+    "subject-withdrawal": "Response evidence erased; withdrawal retained",
+    "church_referral_follow_up": "Church referral follow-up",
+    "church-referral-v1": "Church referral notice version 1"
   },
   "Calendar": {
     "previousMonth": "Go to previous month",
@@ -1086,6 +1119,10 @@
     "phoneSearchPlaceholder": "{type, select, organization {Search organizations} other {Search people}}",
     "phoneViews": "Views",
     "phoneCount": "{type, select, organization {{count, plural, one {# organization} other {# organizations}}} other {{count, plural, one {# person} other {# people}}}}",
+    "starred": "Starred",
+    "starPerson": "Star {name}",
+    "unstarPerson": "Remove star from {name}",
+    "phoneTags": "Show",
     "companiesPrivacyNote": "Organizations are private to this ministry. A matching name is only a suggestion; Harvest never merges records automatically.",
     "viewPeopleAtCompany": "{count, plural, one {View # person} other {View # people}} at {company}",
     "allPeople": "All people",
@@ -1783,6 +1820,11 @@
     "loadingTasks": "Loading tasks"
   },
   "CrmReports": {
+    "phone": {
+      "periodButton": "Reporting period: {period}",
+      "more": "More actions",
+      "exports": "Download as CSV"
+    },
     "pageTitle": "Reports · Harvest",
     "title": "Reports",
     "crm": "CRM",
@@ -1988,6 +2030,11 @@
     "none": "Not finished"
   },
   "Imports": {
+    "phone": {
+      "more": "More actions",
+      "count": "{count, plural, one {# import} other {# imports}}",
+      "chooseCsv": "Choose a CSV file"
+    },
     "report": {
       "row": "Row",
       "problem": "Problem"
@@ -2388,7 +2435,17 @@
     "invitationExpired": "This invitation has expired. Ask for a new one.",
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
-    "registrationFormTitle": "{name} registration"
+    "registrationFormTitle": "{name} registration",
+    "search": "Search campaigns",
+    "statusTabs": "Show campaigns",
+    "all": "All",
+    "progress": "Progress",
+    "percentComplete": "{percent}% complete",
+    "progressOf": "{name} progress",
+    "until": "Until {date}",
+    "noMatch": "No campaigns match your search",
+    "noneInView": "No campaigns here",
+    "moreActions": "More"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -3137,6 +3194,7 @@
     "name": "Name",
     "status": "Status",
     "visibility": "Visibility",
+    "points": "Points",
     "statuses": {
       "draft": "Draft",
       "published": "Published",
@@ -3146,7 +3204,23 @@
       "listed": "Listed",
       "unlisted": "Unlisted",
       "hidden": "Hidden"
-    }
+    },
+    "joinedEmpty": "No joined communities yet",
+    "role": "Role",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "moderator": "Moderator",
+      "contributor": "Contributor",
+      "member": "Member"
+    },
+    "open": "Open",
+    "explore": "Explore Discover",
+    "joinedTitle": "Joined communities",
+    "search": "Search communities",
+    "newCommunity": "New community",
+    "phoneCount": "{count, plural, one {# community} other {# communities}}",
+    "noMatches": "No communities match"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -3172,6 +3246,7 @@
       "messages": "Messages",
       "people": "People",
       "products": "Classroom and products",
+      "live": "Live",
       "page": "Page",
       "publish": "Publish"
     },
@@ -3326,7 +3401,10 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
       }
-    }
+    },
+    "moreActions": "More actions",
+    "moderation": "Moderation",
+    "points": "Points"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -3574,7 +3652,6 @@
     "edited": "Edited",
     "likeCount": "{count, plural, one {# like} other {# likes}}",
     "mindPrompt": "What's on your mind?",
-    "addPhoto": "Add a photo",
     "shortcuts": "Add to your post",
     "shortcutPhoto": "Photo",
     "shortcutAttach": "Attach",
@@ -3677,14 +3754,194 @@
       "members": "Members",
       "messages": "Messages",
       "about": "About",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "points": "Points",
+      "live": "Live"
     },
     "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon",
     "skip": "Skip to content",
     "navigation": "Community",
     "myCommunities": "My communities",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
+  },
+  "CommunityPoints": {
+    "title": "Points",
+    "sections": "Points sections",
+    "tabs": {
+      "leaderboard": "Leaderboard",
+      "challenges": "Challenges"
+    },
+    "periods": {
+      "label": "Period",
+      "7": "7 days",
+      "30": "30 days",
+      "all": "All time",
+      "short": {
+        "7": "7D",
+        "30": "30D",
+        "all": "All"
+      }
+    },
+    "level": "Level {level}",
+    "points": "{count, plural, one {# point} other {# points}}",
+    "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
+    "topLevel": "Top level reached",
+    "yourLevel": "Your level",
+    "off": "Points are off",
+    "offMember": "Points are not turned on in this community",
+    "turnOn": "Turn on points",
+    "earn": {
+      "post": "Post",
+      "reply": "Reply",
+      "lesson": "Lesson",
+      "event": "Event",
+      "each": "{count} each"
+    },
+    "leaderboard": {
+      "label": "Leaderboard",
+      "rank": "Rank",
+      "member": "Member",
+      "level": "Level",
+      "points": "Points",
+      "you": "You",
+      "empty": "No points earned in this period yet",
+      "viewProfileOf": "View profile of {name}",
+      "unnamed": "Member",
+      "share": "{name}: {points} points"
+    },
+    "challenges": {
+      "title": "Challenges",
+      "search": "Search challenges",
+      "filters": "Filter challenges",
+      "filter": {
+        "all": "All",
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "joined": "Joined",
+        "ended": "Ended"
+      },
+      "count": "{count, plural, one {# challenge} other {# challenges}}",
+      "empty": "No challenges yet",
+      "emptyHost": "No challenges yet. Create the first one.",
+      "noMatch": "No challenges match",
+      "goal": {
+        "post": "{count, plural, one {Write # post} other {Write # posts}}",
+        "reply": "{count, plural, one {Write # reply} other {Write # replies}}",
+        "lesson": "{count, plural, one {Complete # lesson} other {Complete # lessons}}",
+        "event": "{count, plural, one {Attend # event} other {Attend # events}}"
+      },
+      "phase": {
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "ended": "Ended"
+      },
+      "standing": {
+        "joined": "Joined",
+        "completed": "Completed"
+      },
+      "progress": "{progress} of {target}",
+      "dates": "{start} to {end}",
+      "open": "Open {name}",
+      "summary": "{goal} · {dates}"
+    },
+    "detail": {
+      "title": "Challenge",
+      "back": "All challenges",
+      "goal": "Goal",
+      "window": "When",
+      "yourProgress": "Your progress",
+      "progressLabel": "Your progress: {done}",
+      "join": "Join challenge",
+      "joining": "Joining",
+      "joinedOn": "Joined {date}",
+      "completedOn": "Completed {date}",
+      "notJoined": "Join to start counting",
+      "endedUnfinished": "Ended before you finished",
+      "upcomingNote": "Starts {date}",
+      "countsFrom": "Counts from when you join",
+      "notFound": "Challenge not found",
+      "starts": "Starts",
+      "ends": "Ends",
+      "target": "Target"
+    },
+    "host": {
+      "more": "More",
+      "new": "New challenge",
+      "settings": "Points settings",
+      "challenge": {
+        "title": "New challenge",
+        "name": "Title",
+        "goal": "Goal",
+        "target": "How many",
+        "starts": "Starts",
+        "ends": "Ends",
+        "create": "Create",
+        "creating": "Creating"
+      },
+      "settingsForm": {
+        "title": "Points settings",
+        "enabled": "Points on",
+        "post": "Points per post",
+        "reply": "Points per reply",
+        "lesson": "Points per lesson",
+        "event": "Points per event",
+        "thresholds": "Points needed for each level",
+        "thresholdsPlaceholder": "25, 100, 250",
+        "invalidThresholds": "Enter whole numbers that increase, for example 25, 100, 250.",
+        "save": "Save",
+        "saving": "Saving"
+      }
+    },
+    "heatmap": {
+      "memberTitle": "Activity",
+      "communityTitle": "Community activity",
+      "summary": "{count, plural, one {# activity} other {# activities}} in {year}",
+      "year": "Year",
+      "calendar": "Activity calendar for {year}. Use the arrow keys to move between days.",
+      "hint": "Select a day to see its activity.",
+      "day": "{count, plural, =0 {No activity} one {# activity} other {# activities}} on {date}",
+      "less": "Less",
+      "more": "More",
+      "activeDays": "Active days",
+      "activeDaysValue": "{active} of {total}",
+      "busiestDay": "Busiest day",
+      "busiestDayValue": "{count} on {date}",
+      "longestStreak": "Longest streak",
+      "currentStreak": "Current streak",
+      "streakValue": "{count, plural, one {# day} other {# days}}",
+      "yearClosed": "Year closed",
+      "none": "None",
+      "emptyMember": "No activity yet",
+      "emptyCommunity": "No activity yet"
+    },
+    "stats": {
+      "points": "Points",
+      "level": "Level",
+      "toNext": "To next level",
+      "top": "Top level"
+    },
+    "earnTitle": "Points per action",
+    "earnPending": "—",
+    "levelsTitle": "Levels",
+    "levelFrom": "{count, plural, one {From # point} other {From # points}}",
+    "levelProgress": "{points} of {target}",
+    "levelState": "{level}, {state}",
+    "reached": "Reached",
+    "locked": "Locked",
+    "howItWorks": "How points work",
+    "visibility": {
+      "label": "Show me on the leaderboard",
+      "hostHidden": "Hidden by a host"
+    }
+  },
+  "FreeShell": {
+    "home": "Harvest home",
+    "navigation": "Harvest",
+    "account": "Account",
+    "comingSoon": "Coming soon",
+    "soon": "{name}: coming soon"
   },
   "CommunityShelf": {
     "classroomTitle": "Classroom",
@@ -3789,7 +4046,9 @@
     "accountDetails": "Name and language",
     "notifications": "Notification settings",
     "acceptMessages": "Accept messages from members",
-    "viewProfileOf": "View profile of {name}"
+    "viewProfileOf": "View profile of {name}",
+    "pointsLabel": "Points",
+    "levelLabel": "Level"
   },
   "CommunityChat": {
     "channels": "Channels",
@@ -4213,6 +4472,41 @@
     "unsubscribe": "To stop emails from {community}, open {url}",
     "oneTime": "This is a one-time message about your own request."
   },
+  "Creator": {
+    "back": "Back",
+    "more": "More",
+    "share": "Share",
+    "shareTitle": "Share this page",
+    "website": "Website",
+    "email": "Email",
+    "aboutLabel": "About this creator",
+    "listingsLabel": "Communities, courses and products",
+    "tabsLabel": "Type",
+    "tabs": {
+      "all": "All",
+      "community": "Communities",
+      "course": "Courses",
+      "product": "Products"
+    },
+    "stats": {
+      "community": "Communities",
+      "course": "Courses",
+      "product": "Products"
+    },
+    "about": {
+      "title": "About",
+      "times": "Service times",
+      "maps": "Open in maps"
+    },
+    "emptyTitle": "Nothing here yet"
+  },
+  "ShareLink": {
+    "label": "Link",
+    "note": "Anyone with this link can open the page.",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "failed": "Could not copy"
+  },
   "ComponentsCopyButton": {
     "copied": "Copied",
     "failed": "Could not copy"
@@ -4512,7 +4806,23 @@
     "allDay": "All day",
     "moreAtTime": "{count, plural, one {# more event at this time} other {# more events at this time}}",
     "sameTime": "At the same time",
-    "emptyWeek": "No events this week."
+    "emptyWeek": "No events this week.",
+    "search": "Search events",
+    "filtersLabel": "Show events",
+    "filters": {
+      "upcoming": "Upcoming",
+      "drafts": "Drafts",
+      "past": "Past"
+    },
+    "phoneCount": "{count, plural, one {# event} other {# events}}",
+    "emptyComing": "No events coming up",
+    "emptyDrafts": "No drafts",
+    "emptyPast": "No past events",
+    "noMatch": "No events match your search",
+    "pastEvents": "Past events",
+    "moreActions": "More",
+    "eventActions": "Event actions",
+    "attendees": "Attendees"
   },
   "SocialPublish": {
     "nav": {
@@ -5109,7 +5419,8 @@
       "edit": "Edit",
       "activity": "Activity",
       "enabledToast": "{name} is on",
-      "disabledToast": "{name} is off"
+      "disabledToast": "{name} is off",
+      "then": "then"
     },
     "triggers": {
       "comment": {
@@ -5346,7 +5657,8 @@
         "stop": "Stopped by a stop word",
         "unavailable": "Needs text to decide"
       },
-      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest."
+      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest.",
+      "open": "Try it"
     },
     "activity": {
       "loadFailed": "The activity could not be loaded.",
@@ -5452,7 +5764,10 @@
       "AUTO_DM_RULE_LIMIT": "The limit of 250 rules is reached.",
       "AUTO_DM_ALREADY_ENABLED": "The rule is already on.",
       "AUTO_DM_REVIEW_REQUIRED": "The review expired. Start it again."
-    }
+    },
+    "searchRules": "Search rules",
+    "phoneCount": "{count, plural, one {# rule} other {# rules}}",
+    "noMatches": "No rules match"
   },
   "SocialInbox": {
     "title": "Inbox",
@@ -5746,6 +6061,9 @@
       "account": "Account",
       "appearance": "Appearance",
       "ministry": "Ministry details",
+      "members": "Members",
+      "churchNetwork": "Church network",
+      "referrals": "Referrals",
       "connections": "Connections",
       "crm": "CRM"
     },
@@ -5817,6 +6135,175 @@
     "ministry": {
       "name": "Ministry",
       "role": "Your role"
+    },
+    "home": {
+      "back": "Back to settings",
+      "email": "Email",
+      "signOut": "Sign out",
+      "deleteAccount": "Delete account",
+      "groups": {
+        "notifications": "Notifications",
+        "account": "Account"
+      },
+      "reminders": {
+        "due": "Task due reminders",
+        "overdue": "Overdue task reminders"
+      },
+      "close": "Close"
+    }
+  },
+  "MembersSettings": {
+    "listLabel": "Members",
+    "search": "Search by name or email",
+    "roleFilter": "Role",
+    "allRoles": "All",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "noMatch": "No members match these filters",
+    "resetFilters": "Reset filters",
+    "loadFailed": "Members could not be loaded.",
+    "retry": "Try again",
+    "columns": {
+      "person": "Member",
+      "role": "Role",
+      "features": "Access",
+      "actions": "Actions"
+    },
+    "features": {
+      "all": "Role access",
+      "count": "{count, plural, =0 {No areas} one {# area} other {# areas}}"
+    },
+    "rowActions": "Actions for {name}",
+    "editAccess": "Edit access",
+    "viewAccess": "View access",
+    "back": "Back",
+    "cancel": "Cancel",
+    "manageAdmins": "Can change admins",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer",
+      "collaborator": "Collaborator",
+      "guest": "Guest"
+    },
+    "areas": {
+      "crm": "People and CRM",
+      "giving": "Giving",
+      "campaigns": "Campaigns",
+      "communities": "Communities",
+      "catalog": "Courses and products",
+      "social": "Social",
+      "newsletter": "Newsletter",
+      "website": "Website",
+      "office": "Office",
+      "tasks": "Tasks",
+      "connect": "Connect",
+      "settings": "Settings",
+      "volunteers": "Volunteers"
+    },
+    "grants": {
+      "none": "None",
+      "view": "View",
+      "manage": "Manage",
+      "summary": "{on} of {count} areas"
+    },
+    "invite": {
+      "open": "Invite",
+      "title": "Invite to the ministry",
+      "email": "Email address",
+      "emailInvalid": "Enter a valid email address.",
+      "role": "Role",
+      "submit": "Invite",
+      "created": "Invitation created for {email}",
+      "notSent": "Invitation email is not sent yet.",
+      "copyLink": "Copy link",
+      "copied": "Link copied"
+    },
+    "member": {
+      "role": "Role",
+      "save": "Save",
+      "saved": "Access saved for {name}",
+      "ownerLocked": "Owners have full access. Ownership changes through ownership transfer."
+    },
+    "invitations": {
+      "title": "Invitations",
+      "pending": "Pending",
+      "expired": "Expired",
+      "expiresOn": "Expires {date}",
+      "expiredOn": "Expired {date}",
+      "revoke": "Revoke the invitation for {email}",
+      "revokeTitle": "Revoke this invitation?",
+      "revokeBody": "{email} will no longer be able to join with it.",
+      "revokeConfirm": "Revoke",
+      "revoked": "Invitation revoked"
+    },
+    "roleWithAreas": "{role} · {areas}"
+  },
+  "ChurchNetworkSettings": {
+    "linkChurch": "Link a church",
+    "empty": "No linked churches",
+    "unnamed": "Ministry without a public name",
+    "loadFailed": "Church links could not be loaded.",
+    "retry": "Try again",
+    "pending": "Pending",
+    "acceptShort": "Accept",
+    "accept": "Accept the request from {name}",
+    "decline": "Decline the request from {name}",
+    "cancel": "Cancel the request to {name}",
+    "unlink": "Unlink {name}",
+    "requested": "Request sent to {name}",
+    "groups": {
+      "incoming": "Requests to link",
+      "outreach": "Outreach in linked churches",
+      "linked": "Linked churches",
+      "outgoing": "Sent requests"
+    },
+    "roles": {
+      "incoming": "Wants to see your active outreach campaign count",
+      "outgoing": "Waiting for their owner",
+      "parent": "Shares its outreach campaign count with you",
+      "child": "Sees your outreach campaign count"
+    },
+    "outreach": {
+      "description": "Active outreach campaigns",
+      "active": "{count, plural, one {campaign} other {campaigns}}",
+      "failed": "Not available right now"
+    },
+    "confirm": {
+      "keep": "Keep",
+      "acceptTitle": "Link with {name}?",
+      "acceptBody": "{name} will see how many active outreach campaigns your ministry has. No contacts or other details are shared.",
+      "declineTitle": "Decline this request?",
+      "declineBody": "{name} won't be linked. They can ask again later.",
+      "decline": "Decline",
+      "cancelTitle": "Cancel this request?",
+      "cancelBody": "Your request to {name} will be withdrawn.",
+      "cancel": "Cancel request",
+      "unlinkTitle": "Unlink {name}?",
+      "unlinkBody": "The outreach campaign count stops being shared straight away.",
+      "unlink": "Unlink"
+    },
+    "done": {
+      "accept": "Linked with {name}",
+      "decline": "Request from {name} declined",
+      "cancel": "Request to {name} cancelled",
+      "unlink": "Unlinked {name}"
+    },
+    "link": {
+      "title": "Link a church",
+      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach campaign count.",
+      "search": "Search churches",
+      "noMatch": "No church matches.",
+      "unavailable": "The church directory isn't open yet.",
+      "failed": "The church directory could not be loaded.",
+      "pick": "Choose one church.",
+      "send": "Send request",
+      "needsName": "Publish your ministry profile with a public name first.",
+      "openMinistryPage": "Open the ministry page",
+      "states": {
+        "linked": "Already linked",
+        "pending": "Request pending"
+      }
     }
   },
   "SocialAnalytics": {
@@ -5879,7 +6366,8 @@
       "day": "Day",
       "unavailable": "Unavailable for these accounts in this range.",
       "unavailableValue": "Unavailable",
-      "subtitle": "{metric} · {zone}"
+      "subtitle": "{metric} · {zone}",
+      "noData": "No data"
     },
     "platforms": {
       "title": "By platform",
@@ -5960,6 +6448,17 @@
     }
   },
   "CrmForms": {
+    "phone": {
+      "more": "More actions",
+      "show": "Show",
+      "chips": {
+        "all": "All",
+        "published": "Published",
+        "draft": "Draft"
+      },
+      "count": "{count, plural, one {# form} other {# forms}}",
+      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}"
+    },
     "pageTitle": "Forms",
     "newPageTitle": "New form",
     "forms": "Forms",
@@ -6159,6 +6658,9 @@
       "lists": "Choose lists that exist in this ministry."
     },
     "bar": {
+      "kind": "Form",
+      "signupKind": "Sign-up form",
+      "more": "More actions",
       "saving": "Saving",
       "saved": "Saved",
       "conflictShort": "Out of date",
@@ -6517,7 +7019,9 @@
       "starred": "Starred",
       "linked": "Linked to a person",
       "draftNoRecipient": "(no recipient)",
-      "filters": "Folders"
+      "filters": "Folders",
+      "phoneCount": "· {more, select, more {{count}+ conversations} other {{count, plural, one {# conversation} other {# conversations}}}}",
+      "phoneCountDrafts": "· {more, select, more {{count}+ drafts} other {{count, plural, one {# draft} other {# drafts}}}}"
     },
     "search": {
       "label": "Search email",
@@ -6762,7 +7266,76 @@
       "calendarsPicker": "Calendars: {name}"
     }
   },
+  "OfficeBrowser": {
+    "title": "Browser",
+    "pageTitle": "Browser",
+    "tabs": "Open tabs",
+    "newTab": "New tab",
+    "newTabTitle": "New tab",
+    "closeTab": "Close {title}",
+    "closeCurrentTab": "Close tab",
+    "tabLimit": "Up to {max} tabs",
+    "tabCount": "{count, plural, one {# tab} other {# tabs}}, show tabs",
+    "tabSwitcher": "Tabs",
+    "address": "Web address",
+    "addressPlaceholder": "example.org",
+    "addressError": "Enter a web address",
+    "httpsPrefix": "https://",
+    "go": "Go",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "more": "More",
+    "openInNewTab": "Open in a new tab",
+    "addBookmark": "Bookmark this address",
+    "removeBookmarkStar": "Remove bookmark",
+    "bookmarks": "Bookmarks",
+    "bookmarkCount": "{count}",
+    "noBookmarks": "No bookmarks yet",
+    "noBookmarksHint": "Use the star in the address bar to save one.",
+    "openBookmark": "Open {title}",
+    "bookmarkActions": "Actions for {title}",
+    "rename": "Rename",
+    "renameLabel": "Bookmark name",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "bookmarkAdded": "Bookmark added",
+    "bookmarkRemoved": "Bookmark removed",
+    "bookmarkRenamed": "Bookmark renamed",
+    "bookmarkLimit": "You have reached the limit of 200 bookmarks.",
+    "bookmarkFailed": "Could not save the bookmark. Try again.",
+    "startTitle": "Open a website",
+    "startHint": "Enter a web address above.",
+    "blockedTitle": "This site can't be shown here",
+    "blockedBody": "Some sites refuse to open inside Harvest. You can still open it in a new tab.",
+    "notice": "Some sites refuse to open inside Harvest and open in a new tab instead.",
+    "dismissNotice": "Dismiss"
+  },
   "Docs": {
+    "driveImport": {
+      "button": "Import from drive",
+      "title": "Import from your drive",
+      "description": "A one-time editable copy. Changes are not synced back.",
+      "search": "Search documents and spreadsheets",
+      "noMatch": "No documents or spreadsheets match.",
+      "failed": "Your drive could not be searched. Try again.",
+      "partial": "One drive could not be searched.",
+      "pick": "Choose one file.",
+      "import": "Import",
+      "imported": "Imported {name}",
+      "open": "Open",
+      "modified": "Modified {date}",
+      "document": "Document",
+      "spreadsheet": "Spreadsheet",
+      "rowSource": "{kind} in {source},",
+      "unavailable": "This file can't be imported right now.",
+      "reconnect_needed": "Reconnect this drive in Files, then try again.",
+      "temporarily_unavailable": "Your drive is not responding. Try again.",
+      "disabled": "Importing from a drive is not available yet."
+    },
+    "emptyDescription": "Create a doc or import one from your drive.",
+    "emptyImport": "Import",
     "pageTitle": "Docs",
     "title": "Docs",
     "untitled": "Untitled",
@@ -6950,6 +7523,7 @@
       "layout4": "Layout: 4 columns",
       "button": "Button",
       "websiteLink": "Website link",
+      "linkRelated": "Link a task, person or doc",
       "markdown": "Markdown",
       "template": "Template",
       "mention": "Mention",
@@ -7087,7 +7661,11 @@
       "deleteColumn": "Delete column",
       "deleteTable": "Delete table",
       "columns": "Columns",
-      "clearFormatting": "Clear formatting"
+      "clearFormatting": "Clear formatting",
+      "insert": "Insert",
+      "indent": "Indent",
+      "outdent": "Outdent",
+      "closeKeyboard": "Close keyboard"
     },
     "pageTitleField": "Page title",
     "addAsNewPages": "Add as new pages",
@@ -7294,7 +7872,59 @@
     "newMenu": "New",
     "favoritesRow": "Favorites",
     "favoritesSidebar": "Favorite docs",
-    "address": "Address"
+    "address": "Address",
+    "shareExport": "Share / Export",
+    "shareWithAdmins": "Share with other admins",
+    "shareOnWeb": "Share on the web",
+    "shareToLivestream": "Share to Livestream",
+    "scheduleAsBlog": "Schedule as blog",
+    "exportWord": "Export as Word (.docx)",
+    "comingSoon": "Coming soon",
+    "permissions": "Permissions",
+    "public": "Public",
+    "done": "Done",
+    "searchPeople": "Search people",
+    "invite": "Invite",
+    "owner": "Owner",
+    "accessLevel": "Who can open this doc",
+    "accessPrivate": "Only people invited",
+    "accessMinistry": {
+      "view": "Everyone in the ministry can view",
+      "comment": "Everyone in the ministry can comment",
+      "edit": "Everyone in the ministry can edit"
+    },
+    "publishOnWeb": "Publish on the web",
+    "publish": "Publish",
+    "publicLink": "Public link",
+    "publishedOnWeb": "Published on the web",
+    "preview": "Preview",
+    "unpublish": "Unpublish",
+    "addComment": "Add a comment",
+    "replyingTo": "Replying to {name}",
+    "backToDocs": "Back to docs",
+    "pagesCount": "{count, plural, one {# page} other {# pages}}",
+    "searchPages": "Search pages",
+    "newPage": "New page",
+    "noPagesMatch": "No pages match",
+    "insertMenu": {
+      "title": "Insert",
+      "search": "Search blocks",
+      "groups": {
+        "attachments": "Attachments",
+        "text": "Text",
+        "lists": "Lists",
+        "rich": "Rich blocks",
+        "media": "Media"
+      },
+      "media": {
+        "file": "File",
+        "camera": "Camera",
+        "picture": "Picture",
+        "video": "Video"
+      }
+    },
+    "moreActions": "More actions",
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -7788,6 +8418,17 @@
       "ready": "Ready",
       "notReady": "Not ready",
       "statusPercent": "{percent}%"
+    },
+    "phone": {
+      "more": "More actions",
+      "show": "Show campaigns",
+      "chips": {
+        "all": "All",
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "sent": "Sent"
+      },
+      "count": "{count, plural, one {# campaign} other {# campaigns}}"
     }
   },
   "NewsletterAudience": {
@@ -8931,6 +9572,18 @@
       "max": "Up to {max} tabs.",
       "untitled": "Tab {position}",
       "noTab": "Choose a tab"
+    },
+    "phone": {
+      "done": "Done",
+      "more": "More actions",
+      "summary": "Your page",
+      "edit": "Edit",
+      "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
+      "address": "/l/{handle}",
+      "views": "Page views",
+      "clicks": "Link clicks",
+      "last30": "Last 30 days",
+      "period": "the previous period"
     }
   },
   "NewsletterAutomations": {
@@ -9069,6 +9722,12 @@
       "step": "Step {number}",
       "stepNamed": "Step {number}: {subject}",
       "footer": "Last 90 days, UTC. Click records are kept for 90 days. {clicks} Groups under 5 are not shown."
+    },
+    "phone": {
+      "count": "{count, plural, one {# automation} other {# automations}}",
+      "steps": "{count, plural, one {# step} other {# steps}}",
+      "caption": "Newsletter · {status} · {people} in progress",
+      "switch": "Run {name}"
     }
   },
   "Catalog": {
@@ -9155,7 +9814,8 @@
         "address": "Use 3 to 60 lowercase letters, numbers or hyphens for the address.",
         "lessonTitle": "Give every lesson a title.",
         "videoLink": "Use a video link from a supported site.",
-        "label": "Keep each name to 24 characters."
+        "label": "Keep each name to 24 characters.",
+        "outline": "Keep each outline to 30 points of 200 characters."
       },
       "saved": "Saved.",
       "done": {
@@ -9170,18 +9830,39 @@
       "fields": {
         "title": "Title",
         "address": "Address",
-        "summary": "Summary"
+        "summary": "Summary",
+        "summaryOptional": "Summary (optional)"
       },
-      "visibility": "Visibility",
-      "visibilityOptions": {
-        "hidden": "Hidden: only on community shelves you choose",
-        "unlisted": "Unlisted: anyone with the link",
-        "listed": "Listed: shown in the catalogue"
+      "access": {
+        "title": "Who can open this",
+        "choiceLabel": "Who can open it",
+        "choices": {
+          "public": "Public: shown in the catalogue",
+          "unlisted": "Link only: anyone with the link",
+          "community": "Community members: the communities you choose",
+          "draft": "Back to draft: nobody"
+        },
+        "communityRule": "Members of the chosen communities can open it. Everyone else cannot.",
+        "communitiesTitle": "Communities",
+        "find": "Find a community",
+        "noMatch": "No community matched.",
+        "none": "Create a community to give its members access.",
+        "publishFirst": "Publish this item to choose communities.",
+        "members": "{count, plural, one {# member} other {# members}}",
+        "shown": "Members can open it",
+        "notShown": "Not chosen",
+        "change": "Change",
+        "view": "View",
+        "done": "Done",
+        "copyLink": "Copy link",
+        "linkTitle": "Share this page",
+        "statCommunities": "Communities chosen",
+        "statMembers": "Memberships with access",
+        "of": "of {limit}",
+        "share": "{percent}% of memberships",
+        "withheld": "Fewer than 5",
+        "withheldNote": "Small counts are not shown"
       },
-      "shelfTitle": "Community shelf",
-      "shelfNone": "Create a community to show this item on its shelf.",
-      "shelfPublishFirst": "Publish this item to add it to a community shelf.",
-      "shelfNote": "A shelf shows the item. People still sign in and enrol to open it.",
       "checklist": "Before you publish",
       "checks": {
         "title": "A title",
@@ -9266,7 +9947,11 @@
         "hidden": "Hidden",
         "visible": "Visible",
         "learner": "Learner"
-      }
+      },
+      "imagesTitle": "Images",
+      "statusTitle": "Status",
+      "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}",
+      "moreActions": "More actions"
     },
     "lessons": {
       "published": "Published",
@@ -9275,7 +9960,12 @@
       "editBody": "Edit lesson",
       "video": "Video link",
       "videoInvalid": "Use a supported video link.",
-      "videoPlaceholder": "https://"
+      "videoPlaceholder": "https://",
+      "scripture": "Scripture",
+      "scripturePlaceholder": "Psalm 23:1 The Lord is my shepherd",
+      "outline": "Outline",
+      "outlinePlaceholder": "One point per line",
+      "outlineInvalid": "Up to 30 points of 200 characters each."
     },
     "structure": {
       "namesTitle": "Names",
@@ -9338,7 +10028,41 @@
         "uploading": "Uploading",
         "verifying": "Checking the file"
       }
-    }
+    },
+    "cover": {
+      "label": "Cover image",
+      "drop": "Drop an image or browse",
+      "hint": "JPEG, PNG or WebP up to {size} MB",
+      "saveFirst": "Create the draft to add a cover",
+      "current": "Cover image",
+      "previewAlt": "Cover image preview",
+      "replace": "Replace cover image",
+      "remove": "Remove cover image",
+      "problems": {
+        "type": "Choose a JPEG, PNG or WebP image up to {size} MB.",
+        "rejected": "The image was rejected and cannot be used.",
+        "scanning": "The image is still being checked. Try again in a moment.",
+        "failed": "The upload failed. Choose the image and try again.",
+        "interrupted": "The connection was lost. Try again."
+      },
+      "phase": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "verifying": "Checking the image"
+      }
+    },
+    "attachments": {
+      "title": "Files",
+      "manage": "Files",
+      "manageNamed": "Files for {label} {number}",
+      "listLabel": "Files of {label} {number}",
+      "dialogTitle": "Files for {label} {number}",
+      "chosen": "Attached files",
+      "remove": "Remove {name}",
+      "done": "Done"
+    },
+    "purchasedEmpty": "Nothing purchased yet",
+    "explore": "Explore Discover"
   },
   "Ads": {
     "title": "Ads",
@@ -10182,6 +10906,19 @@
       "flagged": "Flagged",
       "failed": "Failed",
       "unavailable": "Unavailable"
+    },
+    "phone": {
+      "more": "More actions",
+      "spend": "Spend",
+      "clicks": "Link clicks",
+      "perClick": "{amount} per click",
+      "budget": "Budget",
+      "reach": "Reach",
+      "clicksShort": "Clicks",
+      "count": "{level, select, campaigns {{count, plural, one {# campaign} other {# campaigns}}} adsets {{count, plural, one {# ad set} other {# ad sets}}} other {{count, plural, one {# ad} other {# ads}}}}",
+      "open": "Open {name}",
+      "on": "On",
+      "off": "Off"
     }
   },
   "DiscoverScreens": {
@@ -10214,6 +10951,12 @@
     "resetFilters": "Reset filters",
     "sortLabel": "Sort by",
     "recommended": "Recommended",
+    "catalog": {
+      "pillsLabel": "Price",
+      "viewLabel": "Layout",
+      "listView": "List view",
+      "gridView": "Grid view"
+    },
     "sorts": {
       "relevance": "Relevance",
       "newest": "Newest",
@@ -10563,7 +11306,29 @@
     "noteSaved": "Note saved.",
     "noteDeleted": "Note removed.",
     "continue": "Continue where you left off",
-    "myNotes": "My notes"
+    "myNotes": "My notes",
+    "resources": "Resources",
+    "viewLabel": "Lessons, resources or about",
+    "about": "About",
+    "lessonViews": "Lesson",
+    "overview": "Overview",
+    "outline": "Outline",
+    "notes": "Notes",
+    "scripture": "Scripture",
+    "lessonFiles": "Files",
+    "noResources": "No files yet",
+    "loadingResources": "Loading files",
+    "resourceLine": "{lesson} · {size}",
+    "retry": "Try again",
+    "shareCourse": "Share course",
+    "aboutCourse": "About this course",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "courseCompletion": "Course lessons",
+    "videoLesson": "Video · lesson {number}",
+    "textLesson": "Reading · lesson {number}",
+    "hostRole": "Ministry",
+    "completedOf": "{done}/{total}"
   },
   "CampaignInvitation": {
     "pageTitle": "Campaign invitation",
@@ -10582,6 +11347,22 @@
     "signedInAs": "Signed in as {email}",
     "placed": "You are the {role} of {department}.",
     "open": "Open the campaign draft"
+  },
+  "MinistryInvitation": {
+    "metaTitle": "Ministry invitation",
+    "title": "Join this ministry?",
+    "body": "Accept to join the ministry's team.",
+    "accept": "Accept invitation",
+    "signedInAs": "Signed in as {email}",
+    "acceptedTitle": "Invitation accepted",
+    "acceptedBody": "You are now part of this ministry.",
+    "open": "Open ministry",
+    "notFoundTitle": "Invitation not found",
+    "notFoundBody": "This invitation is not for this account or was already used.",
+    "expiredTitle": "Invitation expired",
+    "expiredBody": "Ask the ministry for a new invitation.",
+    "closedTitle": "Invitation closed",
+    "closedBody": "This invitation is no longer open."
   },
   "CampaignBoards": {
     "dashboard": {
@@ -11006,7 +11787,17 @@
     "moveUpItem": "Move up",
     "moveDownItem": "Move down",
     "removeItem": "Remove",
-    "dialogDescription": "Shown on your public pages."
+    "dialogDescription": "Shown on your public pages.",
+    "search": "Search ways to give",
+    "showFilter": "Show",
+    "chips": {
+      "all": "All",
+      "shown": "Shown",
+      "hidden": "Hidden"
+    },
+    "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
+    "noMatches": "No ways to give match",
+    "resetFilters": "Reset filters"
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -11199,7 +11990,452 @@
     "nextPage": "Next page",
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
-    "characterCount": "{count}/{max}"
+    "characterCount": "{count}/{max}",
+    "phoneKind": "Fundraiser",
+    "moreActions": "More actions",
+    "phoneAll": "All",
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
+  },
+  "Volunteers": {
+    "title": "Volunteers",
+    "tabsLabel": "Volunteer views",
+    "tabs": {
+      "rota": "Rota",
+      "teams": "Teams",
+      "requests": "Requests",
+      "availability": "Away"
+    },
+    "newShift": "New shift",
+    "newRole": "New team",
+    "moreActions": "More actions",
+    "back": "Back",
+    "loadFailed": "Could not load the rota.",
+    "retry": "Try again",
+    "week": {
+      "label": "Week",
+      "previous": "Previous week",
+      "next": "Next week",
+      "current": "This week",
+      "grid": "Shifts this week",
+      "scroll": "Week of shifts",
+      "zone": "Ministry time",
+      "moreText": "{count} more",
+      "moreLabel": "{count, plural, one {# more shift} other {# more shifts}} at this time",
+      "overlapTitle": "Shifts at this time",
+      "range": "{from} – {to}"
+    },
+    "viewLabel": "Rota view",
+    "views": {
+      "list": "List",
+      "week": "Week"
+    },
+    "search": "Search shifts",
+    "phoneCount": "{count, plural, =0 {No shifts} one {# shift} other {# shifts}}",
+    "listLabel": "Shifts",
+    "dayHeading": "{day}",
+    "columns": {
+      "shift": "Shift",
+      "time": "Time",
+      "role": "Team",
+      "people": "People",
+      "actions": "Actions"
+    },
+    "timeRange": "{start} to {end}",
+    "filled": "{filled} of {needed}",
+    "open": "Open sign-up",
+    "noRole": "No team",
+    "warnings": {
+      "unavailable": "Marked unavailable that day",
+      "double_booked": "Already serving at that time"
+    },
+    "emptyRota": "No shifts this week",
+    "noMatches": "No shifts match",
+    "clearSearch": "Clear search",
+    "volunteer": "Volunteer",
+    "you": "You",
+    "peopleLabel": "{count, plural, =0 {Nobody assigned} one {# person} other {# people}}",
+    "mine": {
+      "title": "My shifts",
+      "askedYou": "{name} asked you to take this shift"
+    },
+    "shift": {
+      "actions": "Actions for {name}",
+      "view": "View",
+      "edit": "Edit",
+      "assign": "Assign people",
+      "signup": "Sign up",
+      "decline": "Can't serve",
+      "swap": "Ask for a swap",
+      "withdraw": "Withdraw request",
+      "accept": "Accept swap",
+      "refuse": "Decline swap",
+      "pendingSwap": "Swap requested",
+      "pendingDecline": "Can't serve requested",
+      "assigned": "You're on this shift",
+      "remove": "Remove {name}",
+      "people": "People",
+      "nobody": "Nobody assigned yet",
+      "signedUp": "You're signed up",
+      "full": "Full",
+      "when": "When",
+      "team": "Team"
+    },
+    "form": {
+      "newTitle": "New shift",
+      "editTitle": "Edit shift",
+      "title": "Title",
+      "role": "Team",
+      "start": "Starts",
+      "end": "Ends",
+      "needed": "People needed",
+      "open": "Open sign-up",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noRoles": "Add a team first",
+      "issues": {
+        "title": "Enter a title",
+        "role": "Choose a team",
+        "start": "Enter a start",
+        "end": "Enter an end",
+        "order": "End after the start",
+        "needed": "Enter 1 to 500"
+      }
+    },
+    "assign": {
+      "title": "Assign people",
+      "search": "Find by name",
+      "members": "Members",
+      "crm": "Team volunteers",
+      "add": "Assign {name}",
+      "empty": "Nobody matches that.",
+      "done": "Done",
+      "on": "Assigned",
+      "button": "Assign"
+    },
+    "swapDialog": {
+      "title": "Ask for a swap",
+      "replacement": "Who takes your place",
+      "choose": "Choose a member",
+      "send": "Ask",
+      "cancel": "Cancel",
+      "none": "No other members to ask"
+    },
+    "teams": {
+      "next": "Next serving",
+      "nextAt": "{day}, {time}",
+      "noneThisWeek": "Nothing this week",
+      "listLabel": "Teams",
+      "empty": "No teams yet",
+      "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
+      "archived": "Archived",
+      "volunteers": "Volunteers",
+      "addPerson": "Add person",
+      "addMember": "Add a member",
+      "addContact": "Add from People",
+      "searchPeople": "Search people",
+      "noPeople": "No people found",
+      "stop": "Stop serving",
+      "edit": "Edit team",
+      "archive": "Archive team",
+      "restore": "Restore team",
+      "noVolunteers": "No volunteers in this team yet",
+      "actions": "Actions for {name}",
+      "since": "Since {date}",
+      "stopName": "Stop serving: {name}"
+    },
+    "roleForm": {
+      "newTitle": "New team",
+      "editTitle": "Edit team",
+      "name": "Name",
+      "department": "Department",
+      "noDepartment": "None",
+      "description": "Description",
+      "nameIssue": "Enter a name"
+    },
+    "requests": {
+      "listLabel": "Requests",
+      "empty": "No requests",
+      "emptyPending": "No pending requests",
+      "columns": {
+        "person": "Person",
+        "shift": "Shift",
+        "kind": "Request",
+        "replacement": "Replacement",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "swap": "Swap",
+        "decline": "Can't serve"
+      },
+      "states": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Withdrawn",
+        "declined": "Declined"
+      },
+      "awaiting": "Waiting for {name}",
+      "accepted": "{name} accepted",
+      "approve": "Approve",
+      "reject": "Reject",
+      "tabs": {
+        "pending": "Pending",
+        "all": "All"
+      },
+      "tabsLabel": "Request status",
+      "when": "{day}, {time}"
+    },
+    "availability": {
+      "label": "Availability",
+      "away": "Unavailable",
+      "awayCount": "{count} away",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "dayCell": "{day}, {count, plural, =0 {available} one {unavailable} other {# away}}",
+      "moreEvents": "+{count} more",
+      "mark": "Mark unavailable",
+      "unmark": "Mark available",
+      "selected": "{day}"
+    },
+    "errors": {
+      "full": "This shift is full.",
+      "awaiting_replacement": "The replacement has not accepted yet.",
+      "conflict": "This changed. Reload and try again."
+    },
+    "saved": "Saved",
+    "warned": "Saved with a warning: {warning}",
+    "morePeople": "+{count}",
+    "youTag": "(you)"
+  },
+  "MinistryPage": {
+    "title": "Ministry page",
+    "more": "More actions",
+    "discard": "Discard changes",
+    "saved": "Ministry page saved",
+    "conflict": "This page changed elsewhere. Reload to see the latest version.",
+    "urlPlaceholder": "https://",
+    "reload": "Reload",
+    "published": {
+      "label": "Published"
+    },
+    "preview": {
+      "open": "Preview",
+      "title": "Public preview",
+      "close": "Close preview",
+      "unnamed": "Your ministry"
+    },
+    "sections": {
+      "identity": "Identity",
+      "contact": "Contact",
+      "links": "Links",
+      "serviceTimes": "Service times",
+      "locations": "Locations"
+    },
+    "fields": {
+      "name": "Name",
+      "tradition": "Tradition",
+      "description": "Description",
+      "website": "Website",
+      "email": "Email",
+      "phone": "Phone",
+      "logo": "Logo",
+      "cover": "Cover"
+    },
+    "images": {
+      "add": {
+        "logo": "Add logo",
+        "cover": "Add cover"
+      },
+      "change": {
+        "logo": "Change logo",
+        "cover": "Change cover"
+      },
+      "remove": {
+        "logo": "Remove logo",
+        "cover": "Remove cover"
+      },
+      "pick": {
+        "logo": "Choose a logo",
+        "cover": "Choose a cover"
+      },
+      "logoAlt": "Ministry logo",
+      "coverAlt": "Ministry cover",
+      "options": {
+        "logo": "Logo options",
+        "cover": "Cover options"
+      },
+      "visibleTo": "Visible to"
+    },
+    "issues": {
+      "required": "Required",
+      "invalid": "Check this value",
+      "publicName": "Publishing needs a name set to Public",
+      "link": "Each link needs a label and an https address"
+    },
+    "visibility": {
+      "public": "Public",
+      "members": "Members",
+      "staff": "Staff",
+      "label": "{field}: visible to {value}"
+    },
+    "socialLinks": {
+      "label": "Label",
+      "labelFor": "Link {number} label",
+      "urlFor": "Link {number} address",
+      "remove": "Remove link {number}",
+      "add": "Add link",
+      "empty": "No links yet."
+    },
+    "serviceTimes": {
+      "item": "Service time {number}",
+      "placeholder": "Sunday 10:00",
+      "remove": "Remove service time {number}",
+      "add": "Add service time",
+      "empty": "No service times yet."
+    },
+    "locations": {
+      "add": "Add location",
+      "empty": "No locations yet.",
+      "primary": "Primary",
+      "serviceTimeCount": "{count, plural, =0 {No service times} one {# service time} other {# service times}}",
+      "actionsFor": "Actions for {name}",
+      "edit": "Edit",
+      "makePrimary": "Make primary",
+      "openInMaps": "Open in maps",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "done": "Done",
+      "removeTitle": "Remove this location?",
+      "removeDescription": "It leaves the page when you save.",
+      "addTitle": "Add location",
+      "editTitle": "Edit location",
+      "fields": {
+        "name": "Name",
+        "address1": "Address",
+        "address2": "Address line 2",
+        "city": "City",
+        "region": "Region",
+        "postalCode": "Postcode",
+        "country": "Country"
+      },
+      "serviceTimes": "Service times",
+      "serviceTime": "Service time {number}",
+      "serviceTimePlaceholder": "Sunday 10:00",
+      "removeServiceTime": "Remove service time {number}",
+      "addServiceTime": "Add service time",
+      "visibilityField": "Location",
+      "issues": {
+        "required": "Required",
+        "invalid": "Check this value"
+      }
+    }
+  },
+  "Ledger": {
+    "title": "Income and expenses",
+    "moneyIn": "+{amount}",
+    "search": "Search entries",
+    "phoneSearch": "Search entries",
+    "phoneCount": "{count, plural, one {# entry} other {# entries}}",
+    "listLabel": "Income and expenses",
+    "typeTabs": "Entry type",
+    "tabs": {
+      "all": "All",
+      "income": "Income",
+      "expense": "Expenses"
+    },
+    "types": {
+      "income": "Income",
+      "expense": "Expense"
+    },
+    "kinds": {
+      "gift": "Gift",
+      "reversal": "Gift correction",
+      "expense": "Expense"
+    },
+    "columns": {
+      "entry": "Entry",
+      "type": "Type",
+      "date": "Date",
+      "amount": "Amount",
+      "actions": "Actions"
+    },
+    "campaign": "Campaign",
+    "none": "None",
+    "voided": "Voided",
+    "details": "Details",
+    "back": "Back",
+    "entryActions": "Entry actions",
+    "actionsFor": "Actions for {name}",
+    "view": "View",
+    "edit": "Edit",
+    "void": "Void",
+    "voiding": "Voiding…",
+    "voidTitle": "Void this expense?",
+    "voidDescription": "It stays in the list, struck through, and no longer counts in the totals.",
+    "voidFailed": "The expense could not be voided. Try again.",
+    "cancel": "Cancel",
+    "export": "Export CSV",
+    "moreActions": "More actions",
+    "addExpense": "Add expense",
+    "editExpense": "Edit expense",
+    "add": "Add expense",
+    "save": "Save",
+    "categoryRequired": "Enter a category.",
+    "sections": {
+      "expense": "Expense",
+      "details": "Details"
+    },
+    "fields": {
+      "date": "Date",
+      "category": "Category",
+      "categoryPlaceholder": "Rent, supplies, travel…",
+      "note": "Note",
+      "type": "Type",
+      "currency": "Currency"
+    },
+    "totals": {
+      "label": "Totals in {currency}",
+      "income": "Income",
+      "expenses": "Expenses",
+      "net": "Net"
+    },
+    "filters": "Filters",
+    "filtersActive": "Filters, {count} set",
+    "clear": "Clear",
+    "showResults": "Show results",
+    "period": "Period",
+    "periodRange": "{from} to {to}",
+    "allCategories": "All categories",
+    "allCampaigns": "All campaigns",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter {name}",
+    "empty": "No entries yet",
+    "noMatches": "No matching entries",
+    "resetFilters": "Reset filters",
+    "loadFailed": "The entries could not be loaded.",
+    "retry": "Try again",
+    "loading": "Loading entries",
+    "loadMore": "Load more",
+    "charts": {
+      "overview": "Monthly overview",
+      "lastYear": "Last 12 months",
+      "selectedPeriod": "Selected period",
+      "periodIn": "{period} · {currency}",
+      "inCurrency": "In {currency}",
+      "currency": "Currency",
+      "month": "Month",
+      "monthsCaption": "Income and expenses by month in {currency}",
+      "byCategory": "Expenses by category",
+      "categoriesCaption": "Expenses by category in {currency}",
+      "category": "Category",
+      "other": "Other",
+      "noExpenses": "No expenses",
+      "thisMonth": "This month",
+      "thisMonthNote": "{amount} this month",
+      "outsidePeriod": "Not in period"
+    }
   },
   "CampaignEvents": {
     "title": "Events",
@@ -11514,7 +12750,9 @@
         "featured_image_preserved": "The blog keeps its current cover"
       },
       "planner": "{platform} copy"
-    }
+    },
+    "phoneMore": "More actions",
+    "phoneCount": "{count, plural, one {# article} other {# articles}}"
   },
   "MyNotes": {
     "title": "My notes",
@@ -11523,6 +12761,35 @@
     "unavailable": "Course no longer available",
     "open": "Open lesson",
     "updated": "Updated {date, date, medium}"
+  },
+  "MyLearning": {
+    "title": "Your learning",
+    "empty": "No courses yet",
+    "explore": "Explore courses",
+    "continueTitle": "Continue learning",
+    "allDone": "Every lesson is done.",
+    "statsTitle": "Progress",
+    "average": "Average completion",
+    "inProgress": "In progress",
+    "completed": "Completed",
+    "courses": "{count, plural, one {# course} other {# courses}}",
+    "percent": "{percent}%",
+    "shareOf": "{label}: {percent}% of your courses",
+    "coursesTitle": "Your courses",
+    "lessonsDone": "{done} of {total} lessons completed",
+    "lessonsShort": "{done} of {total}",
+    "notStarted": "Not started",
+    "start": "Start",
+    "continue": "Continue",
+    "review": "Review",
+    "columns": {
+      "course": "Course",
+      "lessons": "Lessons",
+      "progress": "Progress",
+      "action": "Open"
+    },
+    "open": "Open",
+    "purchasedLabel": "Purchased"
   },
   "CommunityTakedown": {
     "report": {
@@ -11689,6 +12956,7 @@
   "CatalogLanding": {
     "signIn": "Sign in",
     "byHost": "By {host}",
+    "byAuthor": "By <link>{name}</link>",
     "creatorLabel": "Creator",
     "meta": {
       "modules": "{count, plural, one {# module} other {# modules}}",
@@ -11731,6 +12999,10 @@
       "title": "Reviews",
       "badge": "From people who have it",
       "empty": "No reviews yet.",
+      "total": "Total reviews",
+      "average": "Average rating",
+      "breakdown": "Reviews by stars",
+      "bar": "{stars, plural, one {# star} other {# stars}}: {count, plural, one {# review} other {# reviews}}",
       "verified": "Has this",
       "edited": "{date}",
       "write": "Write a review",
@@ -11744,7 +13016,10 @@
       "failed": "Could not save your review. Try again.",
       "notEligible": "Only people who have it can review it.",
       "signIn": "Sign in to review",
-      "learner": "Learner"
+      "learner": "Learner",
+      "ratingOf": "{value} out of {max}",
+      "noRating": "No rating selected",
+      "loadMore": "Load more"
     },
     "about": {
       "eyebrow": "About the creator",
@@ -11763,6 +13038,13 @@
     "footer": {
       "creator": "{host}",
       "soldBy": "Sold by {host}"
+    },
+    "gallery": {
+      "label": "Images",
+      "slide": "Image {index} of {count}",
+      "show": "Show image {index} of {count}",
+      "cover": "Cover",
+      "photo": "Photo of the creator"
     }
   },
   "Carousel": {
@@ -11813,6 +13095,17 @@
     },
     "inbox": {
       "title": "Social inbox"
+    },
+    "dashboard": {
+      "title": "Social dashboard",
+      "figures": "Figures for the last 28 days",
+      "reached": "People reached",
+      "perDay": "{metric} per day",
+      "conversations": "Conversations",
+      "seeAll": "See all",
+      "noConversationsTitle": "You are all caught up",
+      "noConversations": "New messages and comments show up here.",
+      "openInbox": "Open the inbox"
     }
   },
   "SocialCalendarFeed": {
@@ -11844,6 +13137,11 @@
     "focusEvent": "{when} · Event",
     "focusOverdue": "Overdue · {when}",
     "empty": "Nothing here yet",
+    "noCommunities": "No communities yet",
+    "noContacts": "No contacts yet",
+    "noGifts": "No gifts yet",
+    "noNotifications": "No notifications",
+    "nothingToday": "Nothing due today",
     "recentlyOpened": "Recently opened",
     "untitled": "Untitled",
     "recentKind": {
@@ -11969,5 +13267,914 @@
     "communities": "Your communities",
     "signOut": "Sign out",
     "signOutFailed": "Could not sign out. Try again."
+  },
+  "ComponentsPhoneDrawer": {
+    "back": "Back",
+    "shrink": "Shrink",
+    "expand": "Expand to full height",
+    "close": "Close"
+  },
+  "ViewPills": {
+    "discoverLabel": "Discover views",
+    "catalogLabel": "Show",
+    "communitiesLabel": "Show",
+    "browse": "Browse",
+    "listings": "Your listings",
+    "created": "Created",
+    "purchased": "Purchased",
+    "joined": "Joined"
+  },
+  "CheckIn": {
+    "tabsLabel": "Roster view",
+    "tabResponses": "Responses",
+    "tabCheckIn": "Check-in",
+    "title": "Check-in",
+    "counts": "{checkedIn} of {going} checked in",
+    "search": "Search people",
+    "checkIn": "Check in",
+    "checkedIn": "Checked in",
+    "checkInName": "Check in {name}",
+    "undoName": "Undo check-in for {name}",
+    "scan": "Scan pass",
+    "scanWaiting": "Scan pass, {count, plural, one {# waiting to send} other {# waiting to send}}",
+    "scanTitle": "Scan a pass",
+    "cameraUnavailable": "The camera is not available here. Enter the pass code.",
+    "code": "Pass code",
+    "codeSubmit": "Check in",
+    "scannedPass": "Scanned pass",
+    "offline": "Offline",
+    "waitingCount": "{count, plural, one {# waiting to send} other {# waiting to send}}",
+    "sendNow": "Send now",
+    "showWaiting": "Show",
+    "hideWaiting": "Hide",
+    "waitingTitle": "Waiting to send",
+    "retry": "Retry",
+    "retryName": "Retry {name}",
+    "discard": "Discard",
+    "discardName": "Discard {name}",
+    "badge": {
+      "waiting": "Waiting",
+      "sent": "Sent",
+      "conflict": "Needs a choice",
+      "rejected": "Not sent"
+    },
+    "action": {
+      "check_in": "Check in",
+      "undo": "Undo check-in"
+    },
+    "sentToast": "{count, plural, one {# check-in sent} other {# check-ins sent}}",
+    "conflictTitle": "Which version to keep?",
+    "conflictBody": "{name} was changed on another device.",
+    "keepMine": "Keep mine",
+    "keepCurrent": "Keep the current one",
+    "stateCheckedIn": "Checked in",
+    "stateNotCheckedIn": "Not checked in",
+    "stateAt": "{state} · {time}",
+    "later": "Later",
+    "keep": "Keep",
+    "offlineTitle": "You are offline",
+    "tryAgain": "Try again",
+    "loadMore": "Load more",
+    "empty": "No one is going yet.",
+    "noMatch": "No one matches.",
+    "errors": {
+      "pass_invalid": "This pass is not valid.",
+      "pass_expired": "This pass has expired.",
+      "not_signed_up": "This person is not signed up.",
+      "event_not_open": "Check-in is not open for this event.",
+      "action_id_reused": "This check-in could not be sent.",
+      "refused": "This check-in could not be sent.",
+      "load": "Could not load check-ins."
+    },
+    "alreadyCheckedIn": "Already checked in.",
+    "passCheckedIn": "{name} checked in.",
+    "passCheckedInUnnamed": "Pass checked in.",
+    "unnamed": "Unnamed",
+    "myPass": "My pass",
+    "passTitle": "Your pass",
+    "passValid": "Valid until {time}",
+    "passUnavailable": "Your pass is not available.",
+    "passOffline": "Connect to the internet to show your pass.",
+    "passQr": "Pass code for {title}",
+    "choose": "Choose",
+    "chooseName": "Choose a version for {name}",
+    "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
+    "actionAt": "{action} · {time}"
+  },
+  "SignOutConfirm": {
+    "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
+    "confirm": "Sign out",
+    "cancel": "Cancel"
+  },
+  "ManualGiving": {
+    "title": "Gifts",
+    "listLabel": "Gifts",
+    "search": "Search gifts",
+    "phoneCount": "{count, plural, one {# gift} other {# gifts}}",
+    "recordGift": "Record gift",
+    "recordGiftTitle": "Record a gift",
+    "empty": "No gifts yet",
+    "noMatches": "No matching gifts",
+    "resetSearch": "Clear search",
+    "loadFailed": "The gifts could not be loaded.",
+    "retry": "Try again",
+    "loading": "Loading gifts",
+    "loadMore": "Load more",
+    "moreActions": "More actions",
+    "columns": {
+      "gift": "Gift",
+      "destination": "Campaign or fund",
+      "date": "Date",
+      "amount": "Amount",
+      "status": "Status",
+      "actions": "Actions",
+      "donor": "Donor",
+      "method": "Method"
+    },
+    "general": "General",
+    "fundraisingGift": "Fundraising campaign",
+    "actionsFor": "Actions for {name}",
+    "view": "View",
+    "receipt": {
+      "title": "Gift receipt",
+      "number": "Receipt #{number}",
+      "statementTitle": "Giving statement {year}",
+      "statementNumber": "Statement #{number} · {currency}",
+      "print": "Print",
+      "downloadPdf": "Download PDF",
+      "issuedBy": "From",
+      "donor": "Donor",
+      "notNamed": "Not named",
+      "date": "Date",
+      "method": "Method",
+      "reference": "Reference",
+      "destination": "Campaign or fund",
+      "status": "Status",
+      "item": "Gift",
+      "amount": "Amount",
+      "total": "Total",
+      "totalIn": "Total in {currency}",
+      "summary": "Summary",
+      "gifts": "Gifts",
+      "giftCount": "({count, plural, one {# gift} other {# gifts}})",
+      "editFooter": "Edit footer",
+      "backToGifts": "Gifts",
+      "backToPerson": "Person",
+      "refund": "Refund",
+      "reversal": "Reversal",
+      "noFooter": "No footer yet",
+      "copy": "Copy {value}",
+      "copied": "Copied {value}"
+    },
+    "correct": "Correct",
+    "refund": "Refund",
+    "states": {
+      "recorded": "Recorded",
+      "refunded": "Refunded",
+      "corrected": "Corrected",
+      "reversed": "Reversed"
+    },
+    "refundTitle": "Refund this gift?",
+    "refundDescription": "The gift is reversed as refunded and stays in the history.",
+    "refunding": "Refunding…",
+    "refundFailed": "The refund could not be recorded. Try again.",
+    "cancel": "Cancel",
+    "fundraisingOnly": "Correct gifts of a fundraising campaign on its page.",
+    "openFundraising": "Open fundraising campaign",
+    "sections": {
+      "destination": "Campaign or fund",
+      "donor": "Donor",
+      "schedule": "Schedule"
+    },
+    "fields": {
+      "currency": "Currency",
+      "fund": "Fund",
+      "fundPlaceholder": "General fund, building, missions…",
+      "campaign": "Campaign",
+      "noCampaign": "None",
+      "person": "Person",
+      "supporterName": "Name",
+      "frequency": "Frequency",
+      "startsOn": "Starts",
+      "endsOn": "Ends"
+    },
+    "choosePerson": "Choose person",
+    "changePerson": "Change person",
+    "clearPerson": "Clear person",
+    "noPerson": "No person chosen",
+    "searchPeople": "Search people",
+    "noPeople": "No people found",
+    "change": "Change",
+    "choose": "Choose",
+    "campaignOrFund": "Choose a campaign or a fund, not both.",
+    "personOrName": "Choose a person or enter a name.",
+    "recurring": {
+      "title": "Recurring gifts",
+      "listLabel": "Recurring gifts",
+      "add": "Add recurring gift",
+      "addTitle": "Add a recurring gift",
+      "search": "Search donors",
+      "empty": "No recurring gifts yet",
+      "columns": {
+        "donor": "Donor",
+        "amount": "Amount",
+        "schedule": "Schedule",
+        "next": "Next due",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "frequencies": {
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "yearly": "Yearly"
+      },
+      "statuses": {
+        "expected": "Not recorded yet",
+        "due": "Due",
+        "settled": "Settled",
+        "ended": "Ended",
+        "upcoming": "Upcoming"
+      },
+      "summary": {
+        "active": "Active",
+        "expected": "Not recorded yet",
+        "settled": "Settled"
+      },
+      "expectedCount": "{count, plural, one {# not recorded yet} other {# not recorded yet}}",
+      "settledCount": "{count, plural, one {# settled} other {# settled}}",
+      "since": "Since {date}",
+      "until": "Until {date}",
+      "endChange": "Change end date",
+      "endChangeTitle": "Change the end date",
+      "end": "End today",
+      "endTitle": "End this recurring gift?",
+      "endDescription": "No new due dates after today. Recorded gifts stay.",
+      "ending": "Ending…",
+      "endFailed": "The schedule could not be ended. Try again.",
+      "noEnd": "No end date",
+      "expectedTitle": "Not recorded yet",
+      "expectedEmpty": "Every due gift is recorded.",
+      "dueOn": "Due {date}",
+      "recordFor": "Record gift for {name} due {date}",
+      "save": "Save",
+      "notNamed": "Not named",
+      "filter": "Status",
+      "filterAll": "All",
+      "scheduleLine": "{frequency} · {since}",
+      "dueLine": "Due {date} · {amount}",
+      "noNext": "None",
+      "all": "All",
+      "phoneCount": "{count, plural, one {# recurring giver} other {# recurring givers}}"
+    },
+    "import": {
+      "title": "Import bank statement",
+      "steps": {
+        "label": "Import steps",
+        "upload": "Upload",
+        "map": "Map columns",
+        "review": "Review"
+      },
+      "file": "Statement file (CSV)",
+      "upload": "Upload",
+      "uploading": "Uploading…",
+      "chooseFile": "Choose a CSV file.",
+      "mapTitle": "Map columns",
+      "column": "Column",
+      "samples": "Samples",
+      "field": "Field",
+      "fieldFor": "Field for {column}",
+      "dontImport": "Don't import",
+      "fields": {
+        "date": "Date",
+        "amount": "Amount",
+        "currency": "Currency",
+        "reference": "Reference",
+        "counterpartyName": "Payer name"
+      },
+      "dateFormat": "Date format",
+      "dateFormats": {
+        "iso": "2026-12-31",
+        "dmy": "31/12/2026",
+        "mdy": "12/31/2026"
+      },
+      "decimalSeparator": "Decimal separator",
+      "decimals": {
+        "auto": "Detect",
+        "dot": "1,234.50",
+        "comma": "1.234,50"
+      },
+      "mapProblem": "Map each of Date, Amount, Currency, Reference and Payer name to one column.",
+      "importRows": "Import rows",
+      "importing": "Importing…",
+      "back": "Back",
+      "result": "{staged, plural, one {# payment to review} other {# payments to review}} · {duplicates, plural, one {# already recorded} other {# already recorded}} · {dropped, plural, one {# outgoing left out} other {# outgoing left out}}",
+      "reviewTitle": "Review payments",
+      "reviewLabel": "Payments to review",
+      "columns": {
+        "date": "Date",
+        "payer": "Payer",
+        "amount": "Amount",
+        "match": "Match",
+        "actions": "Actions"
+      },
+      "matches": {
+        "recurring": "Recurring gift · {name}",
+        "person": "Person · {name}",
+        "new_gift": "New gift"
+      },
+      "confidence": {
+        "high": "Strong match",
+        "medium": "Likely match",
+        "low": "No match"
+      },
+      "confirm": "Confirm",
+      "discard": "Discard",
+      "confirmSelected": "Confirm selected",
+      "discardSelected": "Discard selected",
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "confirmedCount": "{count, plural, one {# gift recorded} other {# gifts recorded}}",
+      "discardedCount": "{count, plural, one {# payment discarded} other {# payments discarded}}",
+      "nothing": "Nothing to review",
+      "newUpload": "Upload another statement",
+      "unnamed": "No name",
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
+    },
+    "settings": {
+      "title": "Receipts",
+      "footer": "Receipt footer",
+      "footerPlaceholder": "Registered charity number, thank-you note, contact…",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "characterCount": "{count}/{max}",
+      "sectionDescription": "Shown on every gift receipt and yearly statement."
+    },
+    "donor": {
+      "tab": "Giving",
+      "title": "Giving",
+      "filter": "Filter by status",
+      "all": "All",
+      "totals": "Total in {currency}",
+      "noTotal": "No total",
+      "first": "First gift",
+      "last": "Last gift",
+      "count": "Gifts",
+      "statement": "Statement",
+      "statementFor": "Statement {year}",
+      "statements": "Yearly statements",
+      "receiptFor": "Receipt for the gift of {date}",
+      "empty": "No gifts recorded",
+      "recordGift": "Record gift",
+      "withDate": " · {date}"
+    },
+    "receiptAction": "Receipt"
+  },
+  "CommunityLive": {
+    "back": "Back",
+    "empty": "No live streams right now",
+    "cancelled": "This stream was cancelled",
+    "controlRoom": "Control room",
+    "otherStreams": "Other streams",
+    "panels": "Stream panels",
+    "states": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "live": "Live",
+      "ended": "Ended",
+      "replay": "Replay",
+      "cancelled": "Cancelled"
+    },
+    "comments": {
+      "title": "Live comments",
+      "member": "Member",
+      "held": "Waiting for approval",
+      "pinned": "Pinned comment",
+      "loading": "Loading comments…",
+      "empty": "No comments yet",
+      "add": "Add a comment",
+      "slowDown": "You're commenting quickly. Try again in a moment.",
+      "off": "Comments are off for this stream.",
+      "notYet": "Comments open when the stream starts.",
+      "closed": "Comments are closed.",
+      "unavailable": "Comments are not available.",
+      "by": "{name}:"
+    },
+    "notes": {
+      "title": "Sermon notes",
+      "none": "No notes for this stream",
+      "untitled": "Untitled",
+      "pages": "Note pages"
+    },
+    "prayer": {
+      "open": "Prayer request",
+      "title": "Send a prayer request",
+      "request": "Your request",
+      "count": "{count} of 1000",
+      "identity": "How should it appear?",
+      "notice": "Anonymous hides your name from other members. The community's owners, admins and moderators can always see who sent a request, for safety. Requests are deleted 90 days after you send them.",
+      "named": "Show my name",
+      "anonymous": "Post anonymously",
+      "sharing": "Sharing",
+      "consent": "Owners, admins and moderators may read my request privately",
+      "wall": "Also share it on the prayer wall",
+      "send": "Send request",
+      "sending": "Sending…",
+      "sent": "Thank you. Your request was sent to the prayer team.",
+      "close": "Close",
+      "slowDown": "You've sent several requests. Try again in a minute."
+    },
+    "wall": {
+      "title": "Prayer wall",
+      "refresh": "Refresh the prayer wall",
+      "loading": "Loading the prayer wall…",
+      "failed": "The prayer wall could not be loaded.",
+      "empty": "Nothing on the prayer wall yet",
+      "more": "Load more"
+    },
+    "prayerQueue": {
+      "title": "Prayer requests",
+      "refresh": "Refresh",
+      "loading": "Loading prayer requests…",
+      "failed": "Prayer requests could not be loaded.",
+      "empty": "No prayer requests waiting",
+      "more": "Load more",
+      "rowLabel": "Prayer request",
+      "noName": "No name on the account",
+      "columns": {
+        "request": "Request",
+        "sender": "From",
+        "identity": "Shown as",
+        "state": "Status",
+        "wall": "Prayer wall",
+        "received": "Received",
+        "actions": "Actions"
+      },
+      "identity": {
+        "named": "Named",
+        "anonymous": "Anonymous to members"
+      },
+      "states": {
+        "new": "New",
+        "in_prayer": "Praying"
+      },
+      "wall": {
+        "on": "On the wall",
+        "asked": "Asked for the wall",
+        "no": "Private"
+      },
+      "actions": {
+        "pray": "Praying",
+        "publish": "Publish to wall",
+        "unpublish": "Remove from wall",
+        "archive": "Archive"
+      }
+    },
+    "control": {
+      "title": "Control room",
+      "back": "Back to stream",
+      "noEvents": "No streams to run",
+      "pickStream": "Stream",
+      "sections": "Control room sections",
+      "member": "Member",
+      "tabs": {
+        "stream": "Stream",
+        "comments": "Comments ({count})",
+        "prayer": "Prayer"
+      },
+      "stats": {
+        "viewers": "Watching now",
+        "viewersUnit": "{count, plural, one {member} other {members}}",
+        "held": "Held comments",
+        "reports": "Reported comments",
+        "commentsUnit": "{count, plural, one {comment} other {comments}}",
+        "prayer": "New prayer requests",
+        "prayerUnit": "{count, plural, one {request} other {requests}}"
+      },
+      "scheduled": "Scheduled",
+      "started": "Started",
+      "commentsMode": "Comments",
+      "modes": {
+        "open": "Open",
+        "held": "Held for approval",
+        "off": "Off"
+      },
+      "lifecycle": {
+        "start": "Go live",
+        "end": "End stream",
+        "replay": "Show replay"
+      },
+      "confirm": {
+        "start": {
+          "title": "Go live now?",
+          "body": "Members are told the stream has started."
+        },
+        "end": {
+          "title": "End this stream?",
+          "body": "An ended stream can't go live again. Schedule a new stream instead."
+        },
+        "replay": {
+          "title": "Show the replay?",
+          "body": "Members can watch the recording on this page."
+        }
+      },
+      "cancel": "Cancel",
+      "autoCloseTitle": "Running over 12 hours",
+      "autoCloseBody": "This stream is due to close automatically. End it when you're done.",
+      "heldTitle": "Held comments",
+      "heldEmpty": "No held comments",
+      "reportsTitle": "Reported comments",
+      "reportsEmpty": "No reported comments",
+      "columns": {
+        "comment": "Comment",
+        "author": "From",
+        "time": "Time",
+        "actions": "Actions",
+        "reports": "Reports",
+        "state": "Status"
+      },
+      "heldRow": "Held comment",
+      "reportRow": "Reported comment",
+      "loadingComment": "Loading comment…",
+      "reportCount": "{count, plural, one {# report} other {# reports}}",
+      "commentStates": {
+        "visible": "Visible",
+        "held": "Held",
+        "hidden": "Hidden"
+      },
+      "decisions": {
+        "approve": "Approve",
+        "hide": "Hide",
+        "delete": "Delete",
+        "dismiss": "Dismiss reports"
+      },
+      "by": "{name}:"
+    },
+    "editor": {
+      "streams": "Live streams",
+      "add": "Add a stream",
+      "empty": "No live streams yet",
+      "newTitle": "New stream",
+      "editTitle": "Edit stream",
+      "unlistedNotice": "Anyone with the video's own link can watch it outside Harvest, so use an unlisted video.",
+      "title": "Title",
+      "video": "Video link",
+      "videoInvalid": "Use a supported video or live stream link.",
+      "start": "Starts",
+      "startFixed": "The start time is fixed once the stream has started.",
+      "comments": "Comments",
+      "modes": {
+        "held": "Held for approval",
+        "open": "Open",
+        "off": "Off"
+      },
+      "give": "Give link (optional)",
+      "giveInvalid": "Use a link that starts with https://.",
+      "schedule": "Schedule",
+      "saveDraft": "Save draft",
+      "save": "Save",
+      "cancelStream": "Cancel stream",
+      "cancelTitle": "Cancel this stream?",
+      "cancelBody": "Members won't see it. This can't be undone.",
+      "keep": "Keep stream",
+      "fixFields": "Check the highlighted fields.",
+      "savedNotice": "Saved",
+      "scheduledNotice": "Scheduled. Members see it from 24 hours before it starts.",
+      "cancelledNotice": "Stream cancelled",
+      "notes": {
+        "title": "Sermon notes",
+        "loading": "Loading…",
+        "none": "No document chosen",
+        "untitled": "Untitled document",
+        "notPublished": "Not published",
+        "publishedAt": "Published {when}",
+        "choose": "Choose document",
+        "change": "Change document",
+        "remove": "Remove",
+        "publish": "Publish",
+        "publishAgain": "Publish again",
+        "unpublish": "Unpublish",
+        "chosen": "Document chosen. Publish to show members a read-only copy.",
+        "removed": "Document removed",
+        "publishedNotice": "Published. Members see a read-only copy.",
+        "unpublishedNotice": "Unpublished. Members no longer see the notes."
+      },
+      "notesPicker": {
+        "title": "Choose sermon notes",
+        "description": "Members see a read-only copy only after you publish it.",
+        "search": "Find a document",
+        "noMatch": "No documents match.",
+        "failed": "Documents could not be loaded.",
+        "untitled": "Untitled document",
+        "pick": "Pick one document.",
+        "use": "Use as notes"
+      }
+    }
+  },
+  "ConnectMinistry": {
+    "linksPageTitle": "QR codes and links",
+    "linksTitle": "QR codes and links",
+    "linksLabel": "QR codes and links",
+    "searchLinks": "Search links",
+    "statusLabel": "Link status",
+    "chips": {
+      "all": "All",
+      "published": "Active",
+      "disabled": "Paused",
+      "draft": "Drafts"
+    },
+    "linkCount": "{count, plural, one {# link} other {# links}}",
+    "newLink": "New link",
+    "emptyLinks": "No links yet",
+    "noLinkMatches": "No links match",
+    "loadMore": "Load more",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "campaign": "Campaign",
+      "address": "Address",
+      "created": "Created",
+      "form": "Form",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "untitled": "Untitled link",
+    "linkCaption": "{address} · {campaign}",
+    "campaign": "Campaign",
+    "chooseCampaign": "Choose a campaign",
+    "noCampaigns": "Create a campaign first",
+    "detailTitle": "Connection link",
+    "details": "Details",
+    "linkSettings": "Link settings",
+    "status": "Status",
+    "form": "Form",
+    "formVersion": "Form version",
+    "expires": "Expires",
+    "never": "Never",
+    "landingPage": "Landing page",
+    "openCampaign": "Open campaign",
+    "responsesPageTitle": "Responses",
+    "responsesTitle": "Responses",
+    "responsesLabel": "Responses",
+    "searchResponses": "Search responses",
+    "responseStatusLabel": "Response status",
+    "responseChips": {
+      "all": "All",
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseStatuses": {
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseCount": "{count, plural, one {# response} other {# responses}}",
+    "responseCountMore": "{count}+ responses",
+    "emptyResponses": "No responses yet",
+    "noResponseMatches": "No responses match",
+    "responseForm": "Response form",
+    "responseCaption": "{form} · {date}",
+    "responseTitle": "Response",
+    "openResponse": "Open response {date}",
+    "close": "Close",
+    "link": "Link",
+    "purposes": "Agreed to",
+    "noPurposes": "Nothing in force",
+    "purposeNames": {
+      "newsletter": "Newsletter",
+      "outreach_follow_up": "Follow-up",
+      "account_communications": "Account messages"
+    },
+    "keepsUntil": "Kept until",
+    "privateNote": "Names, contact details and answers stay private.",
+    "followUpCount": "{count, plural, one {# case} other {# cases}}",
+    "followUpCountMore": "{count}+ cases"
+  },
+  "ChurchReferrals": {
+    "title": "Referrals",
+    "area": "Connect",
+    "detailTitle": "Referral",
+    "reference": "Referral {reference}",
+    "states": {
+      "sent": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "expired": "Expired"
+    },
+    "sentOn": "Sent {date}",
+    "readableUntil": "Readable until {date}",
+    "nextPage": "Next page",
+    "unavailable": "This referral is not available",
+    "backToReferrals": "Back to referrals",
+    "person": "Person",
+    "firstName": "First name",
+    "email": "Email",
+    "phone": "Phone",
+    "note": "Note",
+    "from": "From",
+    "unnamedChurch": "Unnamed church",
+    "actionsTitle": "Decision",
+    "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
+    "responsibleSenderLine": "{name} stays responsible until you accept.",
+    "inbox": {
+      "title": "Received",
+      "label": "Received referrals",
+      "empty": "No referrals received",
+      "open": "Open {reference}",
+      "pages": "Received referral pages"
+    },
+    "sent": {
+      "title": "Sent",
+      "label": "Sent referrals",
+      "empty": "No referrals sent",
+      "pages": "Sent referral pages"
+    },
+    "columns": {
+      "church": "To",
+      "referral": "Referral",
+      "state": "Status",
+      "sent": "Sent",
+      "responsible": "Responsible",
+      "until": "Readable until",
+      "actions": "Actions"
+    },
+    "responsibleUs": "Your ministry",
+    "responsibleThem": "Receiving church",
+    "withdraw": {
+      "open": "Withdraw",
+      "label": "Withdraw {reference}",
+      "title": "Withdraw this referral?",
+      "body": "The receiving church can no longer open it and its details are erased.",
+      "confirm": "Withdraw",
+      "done": "Referral withdrawn"
+    },
+    "actions": {
+      "accept": "Accept",
+      "decline": "Decline",
+      "spam": "Report spam",
+      "more": "More actions",
+      "keep": "Keep",
+      "declineTitle": "Decline this referral?",
+      "declineBody": "Your ministry can no longer open it. The sending church stays responsible.",
+      "declineConfirm": "Decline",
+      "spamTitle": "Report this referral as spam?",
+      "spamBody": "Harvest staff review the report. Nothing is sent to the sending church.",
+      "spamConfirm": "Report",
+      "accepted": "Referral accepted",
+      "acceptedAdded": "Referral accepted and added to your CRM",
+      "declined": "Referral declined",
+      "reported": "Reported as spam"
+    },
+    "accept": {
+      "title": "Add to my CRM?",
+      "body": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral from {name}.",
+      "bodyUnnamed": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral.",
+      "addToCrm": "Accept and add to CRM",
+      "acceptOnly": "Accept only"
+    },
+    "history": {
+      "title": "History",
+      "label": "Referral history",
+      "sent": "Referral sent",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "until": "Readable until, then erased"
+    },
+    "refer": {
+      "open": "Refer to another church",
+      "title": "Refer to another church",
+      "description": "Linked churches with a referral contact.",
+      "search": "Search churches",
+      "noMatch": "No churches match.",
+      "none": "No linked church can receive referrals yet.",
+      "unavailable": "Referrals are not available.",
+      "failed": "Churches could not be loaded.",
+      "pick": "Pick a church.",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "back": "Back",
+      "send": "Send referral",
+      "close": "Done",
+      "detailsTitle": "What they want to share",
+      "consentTitle": "Their consent",
+      "doneTitle": "Referral sent",
+      "summary": "From {from} to {to}",
+      "from": "From",
+      "to": "To",
+      "firstName": "First name",
+      "contactKind": "Contact by",
+      "email": "Email",
+      "phone": "Phone",
+      "note": "Note (optional)",
+      "wordingEmail": "email address",
+      "wordingPhone": "phone number",
+      "shareFirstName": "First name: {value}",
+      "shareEmail": "Email: {value}",
+      "sharePhone": "Phone: {value}",
+      "shareNote": "Their note",
+      "agreedInPerson": "They agreed in person to this wording",
+      "age16": "They confirmed they are 16 or older",
+      "consentDate": "Date of consent",
+      "doneBody": "{name} can review it for 90 days.",
+      "accessCode": "Their access code",
+      "copyAccessCode": "Copy access code",
+      "sent": "Referral sent"
+    },
+    "liaisons": {
+      "title": "Referral contacts",
+      "find": "Find people",
+      "noMatch": "No people match.",
+      "chosen": "Chosen",
+      "notChosen": "Not chosen",
+      "summary": "{count, plural, one {# contact} other {# contacts}}: {names}",
+      "none": "No contacts: your ministry cannot receive referrals.",
+      "save": "Save",
+      "saved": "Referral contacts saved",
+      "loadFailed": "Referral contacts could not be loaded.",
+      "retry": "Try again"
+    }
+  },
+  "IllustrationsPreview": {
+    "title": "Illustrations",
+    "groups": {
+      "empty": "Empty screens",
+      "status": "Status pages",
+      "docs": "Docs template covers",
+      "forms": "Forms template covers",
+      "newsletter": "Newsletter template covers",
+      "ads": "Ads objectives"
+    }
+  },
+  "NewsletterPhone": {
+    "dashboard": {
+      "title": "Newsletter dashboard",
+      "figures": "Figures for the last 30 days",
+      "period": "the previous period",
+      "subscribers": "Subscribers",
+      "clicks": "Link clicks",
+      "net": "{signed} this period",
+      "noChange": "No change yet",
+      "lastDays": "Last {days} days",
+      "growth": "Audience growth",
+      "recent": "Recent campaigns",
+      "seeAll": "See all",
+      "noneTitle": "Nothing sent yet",
+      "none": "Sent campaigns show up here.",
+      "write": "Write a campaign",
+      "recentMeta": "{sent} sent · {clicks} clicks",
+      "hidden": "Fewer than 5",
+      "noGrowth": "No audience figures for this range yet."
+    }
+  },
+  "StoreAccess": {
+    "title": "Your access",
+    "chipsLabel": "Show",
+    "chips": {
+      "all": "All",
+      "communities": "Communities",
+      "courses": "Courses",
+      "downloads": "Downloads"
+    },
+    "count": "{count, plural, one {# item} other {# items}}",
+    "communities": "Communities",
+    "learning": "Continue learning",
+    "resources": "Resources",
+    "communityLine": "Community",
+    "courseLine": "Course",
+    "productLine": "Download",
+    "progress": "{done} of {total} lessons",
+    "percent": "{percent}% complete",
+    "empty": "Nothing here yet",
+    "emptyKind": "Nothing in {kind} yet",
+    "explore": "Explore",
+    "more": "Show more",
+    "filesOf": "Files of {name}"
+  },
+  "StoreAnalytics": {
+    "title": "Store analytics",
+    "range": "Last 30 days",
+    "enrolments": "Enrolments",
+    "joins": "Community joins",
+    "withheld": "Hidden: includes a count under 5",
+    "perDay": "Joins and enrolments",
+    "noDays": "Hidden: too few on some days to show.",
+    "top": "Top products",
+    "topRange": "Joins and enrolments in the last 30 days",
+    "kinds": {
+      "course": "Course",
+      "product": "Download",
+      "community": "Community"
+    },
+    "empty": "No joins or enrolments yet",
+    "hidden": "Fewer than 5",
+    "rangeDates": "{range} · {dates}"
   }
 }

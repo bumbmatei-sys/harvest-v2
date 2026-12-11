@@ -34,10 +34,13 @@ it("runs and records all the existing retention lanes through the restricted wor
   await expect(f.pool.query("select public.retention_run_rule('audit_logs')")).rejects.toMatchObject({ code: "42501" });
   await expect(f.workerPool.query("select * from public.retention_rule_runs")).rejects.toMatchObject({ code: "42501" });
   const outcomes = await runRetentionRules(f.workerPool);
-  expect(outcomes).toHaveLength(13);
+  const { rows: registered } = await f.admin.query<{ rule: string }>("select rule from public.retention_rule_status order by rule");
+  const ruleNames = registered.map(row => row.rule);
+  expect(outcomes.map(outcome => outcome.rule).sort()).toEqual(ruleNames);
   expect(outcomes.filter(r => r.errorCode)).toEqual([]);
   const { rows } = await f.admin.query("select rule, duration_ms, deleted, anonymised, error_code from public.retention_rule_runs");
-  expect(rows).toHaveLength(13);
+  expect(rows.map(row => row.rule).sort()).toEqual(ruleNames);
+  expect(rows).toContainEqual({ rule: "event_checkin_actions", duration_ms: expect.any(Number), deleted: 0, anonymised: 0, error_code: null });
   expect(rows).toContainEqual({ rule: "connect_tombstones", duration_ms: expect.any(Number), deleted: 0, anonymised: 0, error_code: null });
   expect((await checkRetentionRules(f.workerPool)).healthy).toBe(true);
   const { rows: suppressed } = await f.pool.query("select public.connect_suppress_small(n) as shown from generate_series(1,5) as n");

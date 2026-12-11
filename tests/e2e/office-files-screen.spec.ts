@@ -433,7 +433,9 @@ async function audit(page: Page, name: string, ready: () => Promise<void>, resto
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [768, 900], [360, 800]] as const) {
     if (width === 1280) {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height }); await page.reload();
+      // Reset the device override from the previous 360 pass first, or the reload renders the phone layout and restore() finds the desktop controls hidden.
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height });
+      await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false }); await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await restore();
     }
     await page.setViewportSize({ width, height });
@@ -466,10 +468,11 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   const stub = stubState(connection(GOOGLE, "google"), connection(ONEDRIVE, "microsoft"));
   await stubOffice(page, stub);
   await page.reload();
-  await audit(page, "home-three-sources", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(5); await expect(page.getByRole("img", { name: "File budget.pdf, OneDrive" })).toBeVisible(); });
+  await audit(page, "home-three-sources", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(5); // Below 1024px a file is a phone row that opens its full-screen detail (phone batch 2), so it is a button there.
+    const budget = { name: "File budget.pdf, OneDrive" }; await expect(page.getByRole("img", budget).or(page.getByRole("button", budget))).toBeVisible(); });
   await audit(page, "home-one-source", async () => { await expect(page.getByTestId("folder-card")).toHaveCount(2); },
     async () => { await chip(page, "Google Drive").click(); await expect(marks(page)).toHaveCount(0); });
-  const open = async () => { await page.getByRole("button", { name: "Folder Photos, Google Drive" }).click(); await expect(page.getByTestId("files-explorer").getByRole("img", { name: "File team.png, Google Drive" })).toBeVisible(); };
+  const open = async () => { await page.getByRole("button", { name: "Folder Photos, Google Drive" }).click(); const team = { name: "File team.png, Google Drive" }; await expect(page.getByTestId("files-explorer").getByRole("img", team).or(page.getByTestId("files-explorer").getByRole("button", team))).toBeVisible(); };
   await audit(page, "list-folder", async () => { await expect(page.getByTestId("files-explorer")).toBeVisible(); }, open);
   await audit(page, "search", async () => { await expect(page.getByTestId("files-explorer").getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible(); },
     async () => { await page.getByTestId("files-search").fill("photos"); await expect(page.getByTestId("files-explorer").getByRole("button", { name: "Folder Photos, OneDrive" })).toBeVisible(); });

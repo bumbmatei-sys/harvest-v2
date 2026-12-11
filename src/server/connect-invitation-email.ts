@@ -1,6 +1,5 @@
 import { appOrigin, connectClaimLink } from "../lib/site-address";
-import { Resend } from "resend";
-import { requiredEnv } from "../lib/env";
+import { emailSender, mailConfigFromEnvironment } from "./email";
 import { message } from "../i18n/messages";
 import type { InvitationSender } from "./connect-invitations";
 // Intentionally not an environment toggle. A separate activation change/review is required.
@@ -9,7 +8,8 @@ export const sendRealInvitation:InvitationSender=async mail=>{
  if(!CONNECT_INVITATION_LIVE_DELIVERY)throw new Error("CONNECT_DELIVERY_DISABLED");
  if(!appOrigin().startsWith("https:"))throw new Error("INVALID_DELIVERY_ORIGIN");
  const url=connectClaimLink(mail.token);
- const {error}=await new Resend(requiredEnv("RESEND_API_KEY")).emails.send({from:requiredEnv("EMAIL_FROM"),to:mail.to,
-  subject:message("Invitations.emailSubject"),text:message("Invitations.emailBody",{url})},{idempotencyKey:mail.idempotencyKey,signal:mail.signal});
- if(error)throw new Error("CONNECT_DELIVERY_FAILED");
+ // Same provider-neutral sender and EMAIL_PROVIDER setting as sign-in mail; idempotency and abort pass through.
+ try{await emailSender(mailConfigFromEnvironment()).send({to:mail.to,subject:message("Invitations.emailSubject"),
+  text:message("Invitations.emailBody",{url}),idempotencyKey:mail.idempotencyKey,signal:mail.signal});}
+ catch{throw new Error("CONNECT_DELIVERY_FAILED");}
 };

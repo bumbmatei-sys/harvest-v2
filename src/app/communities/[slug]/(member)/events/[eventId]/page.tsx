@@ -10,6 +10,7 @@ import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { pageSession } from "@/server/page-session";
 import { EventBadges } from "@/components/events/event-card";
 import { EventActions } from "@/components/events/event-actions";
+import { eventCheckInEnabled } from "@/lib/event-checkin/flag";
 import { formatLongDay, formatTimeRange, type EventItem } from "@/lib/event-view";
 
 // C14: one event. Anything the viewer may not see (a draft, a missing id, another ministry's event) is the same 404.
@@ -32,7 +33,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </dl>
         {event.description && <div className="space-y-1"><h3 className="text-base font-semibold">{t("about")}</h3><p className="whitespace-pre-line break-words">{event.description}</p></div>}
       </div>
-      <div className="min-w-0"><EventActions tenantId={ctx.tenantId} initial={event} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} /></div>
+      <div className="min-w-0"><EventActions tenantId={ctx.tenantId} initial={event} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} /></div>
     </div>
   </article>;
 }

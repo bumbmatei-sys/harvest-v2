@@ -121,12 +121,19 @@ export function appLink(path: string, query?: Record<string, string>) {
 const segment = encodeURIComponent;
 export const signInLink = (returnTo?: string) => appLink("/sign-in", returnTo ? { next: returnTo } : undefined);
 export const campaignInvitationLink = (token: string) => appLink(`/campaign-invitations/${segment(token)}`);
+/** The ministry invitation page. The token stays in the fragment: browsers never send it to the server, a log or a Referer. */
+export const workspaceInvitationLink = (token: string) => `${appLink("/invitations/accept")}#${new URLSearchParams({ token })}`;
 export const connectClaimLink = (token: string) => `${appLink("/connect/claim")}#${new URLSearchParams({ token })}`;
 export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publicLinkUrls(appOrigin(), link);
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
 export const blogRssLink = (handle: string) => appLink(`${blogPath(handle)}/rss.xml`);
 export const blogImageLink = (handle: string, id: string) => appLink(`${blogPath(handle)}/images/${segment(id)}`);
 export const bioLink = (handle: string) => appLink(`/l/${segment(handle)}`);
+/** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
+const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
+export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);
+export const authorLink = (tenant: string, author: string) => shareable(`/creators/${segment(tenant)}/authors/${segment(author)}`);
+export const catalogLink = (kind: "course" | "download", slug: string) => shareable(`/${kind === "course" ? "courses" : "products"}/${segment(slug)}`);
 export const giveLink = (slug: string) => appLink(`/give/${segment(slug)}`);
 export const giveCoverLink = (slug: string) => appLink(`/give/${segment(slug)}/cover`);
 export const communityLink = (slug: string) => appLink(`/communities/${segment(slug)}`);

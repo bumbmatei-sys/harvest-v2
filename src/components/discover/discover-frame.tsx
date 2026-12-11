@@ -1,0 +1,27 @@
+import { Wheat } from "lucide-react";
+import { PublicFrame } from "@/components/connect/public-frame";
+import { FreeMemberShell } from "@/components/shell/free-member-shell";
+import type { FreeRailId } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+
+/**
+ * The free app's frame, shared by the personal pages (Discover, /products, /courses, creator pages, course landing and lesson pages, and the account pages
+ * in the free app's tabs). Signed in, desktop shows the member shell (the community shell's icon rail with the free app's tabs) and the page fills the width
+ * with no top bar; signed out, a clean logo header with no sidebar. Phones keep the top pill and the bottom dock the caller passes (`phoneHeader`, `after`).
+ * A page with its own top bar (a course landing's ministry bar) passes it as `pageHeader`: it stays on desktop beside the rail, and phones show the top pill.
+ */
+export function DiscoverFrame({ signedIn, tab, brand, phoneHeader, pageHeader, headerClassName, mainClassName, after, footer, notice = false, titleAligned = false, children }: {
+  signedIn: boolean; /** The page title sits level with the rail logo (signed-in desktop). */ titleAligned?: boolean; tab: FreeRailId; brand: string; phoneHeader?: React.ReactNode;
+  /** The page's own top bar, kept on desktop (signed in or not); hidden on phones when there is a phone header. */ pageHeader?: React.ReactNode;
+  headerClassName?: string; mainClassName?: string; after?: React.ReactNode; /** PublicFrame's footer row and notice, passed through. */ footer?: React.ReactNode; notice?: boolean;
+  children: React.ReactNode }) {
+  const header = pageHeader
+    ? <>{phoneHeader ? <div className="contents max-lg:hidden">{pageHeader}</div> : pageHeader}{phoneHeader}</>
+    : <>
+      {!signedIn && <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>}
+      {phoneHeader}
+    </>;
+  const frame = <PublicFrame personal notice={notice} footer={footer} wide={signedIn} header={header} headerClassName={cn(headerClassName, signedIn && !pageHeader && "lg:hidden")}
+    mainClassName={signedIn && titleAligned ? mainClassName?.replace("lg:py-16", "lg:pt-[1.875rem] lg:pb-16") : mainClassName} after={after}>{children}</PublicFrame>;
+  return signedIn ? <FreeMemberShell tab={tab}>{frame}</FreeMemberShell> : frame;
+}

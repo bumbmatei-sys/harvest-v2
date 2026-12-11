@@ -3,7 +3,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { MoreHorizontal, Plus, Search, Workflow } from "lucide-react";
+import { ArrowRight, ChevronRight, Mail, MoreHorizontal, Plus, Search, Workflow, Zap } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { phoneFormDialog, phoneRadioTap } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +22,7 @@ import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { useCrmRequest } from "@/components/crm/request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { StatusTone } from "@/lib/status-tone";
 import type { AutomationTrigger } from "@/lib/newsletter-automations";
 
@@ -23,9 +30,13 @@ export type AutomationRow = { id: string; name: string; state: string; trigger: 
 type Options = { lists: { id: string; name: string }[]; forms: { id: string; name: string }[] };
 const tones: Record<string, StatusTone> = { draft: "neutral", active: "success", paused: "pending" };
 
-/** The Automations list: a searchable table with enable and pause, and a small dialog to start a new one. */
+/**
+ * The Automations list: a searchable table with enable and pause, and a small dialog to start a new one. Phones (prototype publish.js
+ * `workflows(false)`; switch-card1 cards with list-block30's numbered flow line): the search with the round add button, then one card per
+ * automation (tile, name and trigger opening it, "trigger → steps", "Newsletter · status" and the on or off switch).
+ */
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
-  const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest();
+  const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile();
   const [rows, setRows] = useState(automations), [query, setQuery] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("automation", () => setOpen(true));
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");
@@ -64,7 +75,32 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
           : a.stepCount > 0 ? <DropdownMenuItem className="min-h-11" onSelect={() => void setState(a, "active")}>{t("activate")}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu>,
   } }));
 
-  return <div className="min-w-0 space-y-6" data-automations-list>
+  const phoneCards = <ul className="flex flex-col gap-3" aria-label={t("heading")} data-automation-cards>{shown.map((a) => <li key={a.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-4" data-automation-card={a.id}>
+    <Link href={`${base}/${a.id}`} className="-m-1 flex min-h-11 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"><Workflow aria-hidden="true" className="size-5" /></span>
+      <span className="flex min-w-0 flex-1 flex-col"><span className="truncate font-medium">{a.name}</span><span className="truncate text-[13px] text-muted-foreground">{triggerLabel(a)}</span></span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link>
+    <p className="flex min-w-0 items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-[13px] text-muted-foreground"><Zap aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">{a.trigger.type === "form" ? c("form") : c("list")}</span><ArrowRight aria-hidden="true" className="size-3.5 shrink-0" /><Mail aria-hidden="true" className="size-3.5 shrink-0" />
+      <span className="shrink-0">{t("phone.steps", { count: a.stepCount })}</span></p>
+    <div className="flex items-center justify-between gap-3">
+      <span className="truncate text-xs text-muted-foreground">{t("phone.caption", { status: t(`status.${a.state}` as "status.draft"), people: a.running })}</span>
+      <label className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end"><Switch className={phoneRadioTap} checked={a.state === "active"} disabled={a.state !== "active" && a.stepCount === 0}
+        aria-label={t("phone.switch", { name: a.name })} onCheckedChange={(on) => void setState(a, on ? "active" : "paused")} /></label>
+    </div>
+  </li>)}</ul>;
+  return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4" data-automations-list>
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <h1 className="sr-only">{t("heading")}</h1>
+      <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneRoundButton label={t("newAutomation")} data-list-add="" onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { count: shown.length })}</p>
+    </div>
+    {phone && <div className="hidden phone-list:block">{error && <Alert variant="destructive" className="mb-3"><AlertDescription>{error}</AlertDescription></Alert>}
+      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} /> : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
+    <div className="min-w-0 space-y-6 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>
@@ -73,24 +109,25 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
     <section className="space-y-3">
       <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-      {rows.length === 0 ? <EmptyState icon={Workflow} title={t("emptyTitle")} description={t("emptyBody")} />
+      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="sm:max-w-md" aria-describedby={undefined}><DialogHeader><DialogTitle>{c("title")}</DialogTitle></DialogHeader>
+    </div>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className={cn("sm:max-w-md", phoneFormDialog)} data-phone-form="" aria-describedby={undefined}><DialogHeader><DialogTitle>{c("title")}</DialogTitle></DialogHeader>
       <div className="space-y-4">
         <div className="space-y-2"><Label htmlFor="auto-name">{c("name")}</Label><Input id="auto-name" className="min-h-11" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor="auto-kind">{c("startsWhen")}</Label>
-          <NativeSelect id="auto-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
+          <NativeSelect id="auto-kind" className="h-11 w-full lg:h-9" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
             <NativeSelectOption value="form">{c("form")}</NativeSelectOption><NativeSelectOption value="list">{c("list")}</NativeSelectOption></NativeSelect></div>
         {kind === "form" ? <div className="space-y-2"><Label htmlFor="auto-form">{c("pickForm")}</Label>
-          {options.forms.length ? <NativeSelect id="auto-form" className="w-full" value={formId} onChange={(e) => setFormId(e.target.value)}>{options.forms.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}</NativeSelect>
+          {options.forms.length ? <NativeSelect id="auto-form" className="h-11 w-full lg:h-9" value={formId} onChange={(e) => setFormId(e.target.value)}>{options.forms.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}</NativeSelect>
             : <p className="text-sm text-muted-foreground">{c("noForms")}</p>}</div>
           : <div className="space-y-2"><Label htmlFor="auto-list">{c("pickList")}</Label>
-          {options.lists.length ? <NativeSelect id="auto-list" className="w-full" value={listId} onChange={(e) => setListId(e.target.value)}>{options.lists.map((l) => <NativeSelectOption key={l.id} value={l.id}>{l.name}</NativeSelectOption>)}</NativeSelect>
+          {options.lists.length ? <NativeSelect id="auto-list" className="h-11 w-full lg:h-9" value={listId} onChange={(e) => setListId(e.target.value)}>{options.lists.map((l) => <NativeSelectOption key={l.id} value={l.id}>{l.name}</NativeSelectOption>)}</NativeSelect>
             : <p className="text-sm text-muted-foreground">{c("noLists")}</p>}</div>}
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(false)}>{c("cancel")}</Button>
           <Button type="button" className="min-h-11" disabled={!ready || busy} onClick={() => void create()}>{c("submit")}</Button></div>
       </div></DialogContent></Dialog>
-  </div>;
+  </PhoneListHead>;
 }

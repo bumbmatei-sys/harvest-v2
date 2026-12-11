@@ -14,7 +14,7 @@ export function officeRouteDeps(): OfficeDeps | null {
   if (!officeGateOpen()) return null;
   const now = () => new Date();
   const credential = { secret: "harvest-office-test-credential" };
-  synthetic ??= { credential, provider: new FakeOfficeProvider(credential.secret, now, true), now, review: new OfficeMailReview(now), calendarWrites: true };
+  synthetic ??= { credential, provider: new FakeOfficeProvider(credential.secret, now, true), now, review: new OfficeMailReview(now), calendarWrites: true, fileExports: true };
   return synthetic;
 }
 

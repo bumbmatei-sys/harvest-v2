@@ -13,7 +13,7 @@ import { formatMinor } from "@/lib/money";
 import { AccessState } from "@/components/access-state";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeFigures, type HomeFigure } from "@/components/home/home-figures";
-import { HomeFocus, type FocusRow } from "@/components/home/home-focus";
+import { HomeEmptyCard, HomeFocus, type FocusRow } from "@/components/home/home-focus";
 import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
@@ -45,8 +45,8 @@ function BlockHeading({ id, title, href, seeAll }: { id: string; title: string; 
  * Ministry Home > Overview (Harvest Mobile M3), the Home tab's first section on phones. Layout and order from the founder's prototype
  * (`src/harvest/core.js` `home()` in bumbmatei-sys/harvest-mobile): your communities, the ministry's figures with their weekly trend lines,
  * notifications, today's focus and recently opened.
- * Every block reads through `ministryHomeOverview`, which checks each module's own read permission; a block the member may not see, or one with
- * nothing in it, is left out. From 1024px the page is the desktop Home dashboard (`HomeDashboard`): the KPI row, people and giving charts, the
+ * Every block reads through `ministryHomeOverview`, which checks each module's own read permission; a block the member may not see is left out,
+ * and one with nothing in it shows its heading over a short empty line (founder rule, 4 Dec 2026: never hide a section for being empty). From 1024px the page is the desktop Home dashboard (`HomeDashboard`): the KPI row, people and giving charts, the
  * member's open tasks, the next events and community activity, each also behind its module's own permission (`workspaceHome`).
  */
 export default async function MinistryHomePage({ params }: { params: Promise<{ tenantId: string }> }) {
@@ -62,17 +62,20 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const root = `/workspaces/${tenantId}`;
   const figures: HomeFigure[] = [];
   const line = (trend: OverviewTrend | undefined, color: string) => trend && { color, points: trend.map((point) => ({ key: point.week, value: point.value })) };
+  // Founder rule (4 Dec 2026): a section the member may read always shows, empty or not; with no data its card says so ("No gifts yet").
   if (home.contacts !== undefined) figures.push({ id: "contacts", label: t("contacts"), value: format.number(home.contacts, "integer"), note: t("contactsNote"), icon: UsersRound,
-    trend: line(home.contactsTrend, "var(--accent-sage)") });
+    trend: line(home.contactsTrend, "var(--accent-sage)"), empty: home.contacts === 0 ? t("noContacts") : undefined });
   if (home.giving) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }), trend: line(home.giving.trend, "var(--accent-blue)"),
     value: formatMinor(Number(home.giving.totalCents), home.giving.currency, await getLocale(), { maximumFractionDigits: 0 }) });
+  else if (home.giving === null) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, value: "", note: "", empty: t("noGifts") });
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
   const communities = home.communities?.length ? home.communities : null;
-  const empty = !communities && figures.length === 0 && !notices && focus.length === 0 && recent.length === 0;
+  // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
+  const empty = home.communities === undefined && figures.length === 0 && !home.notifications && home.focus === undefined && recent.length === 0;
 
   // Desktop dashboard (Studio Admin audit, kit items dashboards-block9, kpi-card1, chart9, chart26): the same figures as the phone, plus the member's
   // open tasks, the next events and community activity from `workspaceHome`, which checks each module's own permission and switch.
@@ -114,21 +117,22 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const desktop = kpis.length > 0 || dash?.tasks !== undefined || dash?.upcomingEvents !== undefined || dash?.community !== undefined;
 
   const blocks: HomeBlock[] = [];
-  if (communities) blocks.push({ id: "communities", on: "both", labelledBy: "home-communities", node: <>
+  // An empty section shows on phones only; the desktop dashboard keeps its own blocks and empty states.
+  if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", labelledBy: "home-communities", node: <>
     <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
-    <CommunityShortcuts tenantId={tenantId} communities={communities} />
+    {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
   if (figures.length > 0) blocks.push({ id: "figures", on: "phone", labelledBy: "home-figures", node: <>
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
-  if (notices) blocks.push({ id: "notifications", on: "both", span: 1, labelledBy: "home-notifications", node: <>
+  if (home.notifications) blocks.push({ id: "notifications", on: notices ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
     <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} />
-    <HomeNotifications tenantId={tenantId} initial={notices} />
+    {notices ? <HomeNotifications tenantId={tenantId} initial={notices} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
-  if (focus.length > 0) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
+  if (home.focus !== undefined) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
     <BlockHeading id="home-focus" title={t("todaysFocus")} href={`${root}/crm/tasks?assignee=me`} seeAll={t("seeAll")} />
-    <HomeFocus rows={focus} />
+    {focus.length > 0 ? <HomeFocus rows={focus} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
