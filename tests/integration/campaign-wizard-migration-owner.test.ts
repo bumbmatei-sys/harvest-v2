@@ -36,7 +36,7 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
       await cp("drizzle", folder, { recursive: true });
       await writeFile(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries: journal.entries.filter(({ idx }) => idx <= 88) }));
       await migrate(db, { migrationsFolder: folder });
-      await admin.query("insert into users (id,name,email) values ('owner-1','o','o@example.test')");
+      await admin.query("insert into users (id,name,email) values ('owner-1','o','o@example.invalid')");
       await admin.query("insert into workspaces (tenant_id,name,created_by) values ($1,'Synthetic upgrade','owner-1')", [tenant]);
       await admin.query("insert into workspace_members (tenant_id,user_id,role_id) values ($1,'owner-1','owner')", [tenant]);
       await admin.query(`insert into campaigns (tenant_id,id,owner_user_id,type,name,idempotency_key,fingerprint) values ($1,$2,'owner-1','conference','Existing','e',$3)`, [tenant, campaign, "b".repeat(64)]);
@@ -49,7 +49,9 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
       { relname: "campaign_draft_assignments", relrowsecurity: true, relforcerowsecurity: true, owner: "cw_migration_owner" },
       { relname: "campaign_drafts", relrowsecurity: true, relforcerowsecurity: true, owner: "cw_migration_owner" },
     ]);
-    expect((await admin.query("select count(*)::int as n from pg_proc where prosecdef and pronamespace='public'::regnamespace and prosrc ilike '%campaign_draft%' and proname <> 'campaign_invitation_accept'")).rows[0].n).toBe(0); // the one definer accepts an invitation (0110)
+    expect((await admin.query(`select proname from pg_proc
+      where prosecdef and pronamespace='public'::regnamespace and prosrc ilike '%campaign_draft%' order by proname`)).rows)
+      .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_list_progress" }]);
     for (const table of ["campaign_drafts", "campaign_draft_assignments"]) {
       const { rows } = await admin.query("select privilege_type from information_schema.role_table_grants where grantee='harvest_app' and table_name=$1 order by privilege_type", [table]);
       expect(rows.map(({ privilege_type }) => privilege_type)).toEqual(table === "campaign_drafts" ? ["INSERT", "SELECT"] : ["DELETE", "INSERT", "SELECT"]);
@@ -61,6 +63,11 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
       try {
         await admin.query("begin");
         await admin.query("select set_config('app.tenant_id',$1,true), set_config('app.user_id','owner-1',true)", [tenant]);
+        await admin.query("select set_config('app.campaign_list_progress', $1, true)", [randomUUID()]);
+        const before = (await admin.query("select current_setting('app.campaign_list_progress') as scope")).rows[0];
+        expect((await admin.query("select * from public.campaign_list_progress($1, array[$2::uuid], false)", [tenant, campaign])).rows)
+          .toEqual([{ id: campaign, done: 0 }]);
+        expect((await admin.query("select current_setting('app.campaign_list_progress') as scope")).rows[0]).toEqual(before);
         const created = await admin.query(`insert into campaign_drafts (tenant_id,created_by,client_key,budget,outreach) values ($1,'owner-1','k','{}','{}') returning id`, [tenant]);
         expect(created.rows).toHaveLength(1);
         expect((await admin.query("update campaigns set status='active', updated_at=now() where id=$1 returning status", [campaign])).rows).toEqual([{ status: "active" }]);

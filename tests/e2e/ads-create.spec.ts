@@ -129,6 +129,8 @@ test("boost a post, add an ad to an existing ad set, and a lead-goal ad with a l
   await next(page);
   await expect(page.locator("[data-ads-objectives]").getByRole("radio", { name: "Messages" })).toHaveCount(0);
   await page.getByRole("radio", { name: "Engagement" }).check();
+  // The objective detail shows the objective's picture from the shared illustration system.
+  await expect(page.locator('[data-ads-objective-detail] svg[data-illustration="adEngagement"]')).toBeVisible();
   await next(page);
   await page.getByLabel("Budget", { exact: true }).fill("10");
   await skip(page, 4); // budget, audience, placements, schedule

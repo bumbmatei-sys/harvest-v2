@@ -35,7 +35,7 @@ export default async function MyLearning() {
     <div className="space-y-4 lg:space-y-6" data-slot="my-learning">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       {courses.length === 0
-        ? <EmptyState icon={GraduationCap} title={t("empty")} headingLevel={2}
+        ? <EmptyState icon={GraduationCap} illustration="emptyCourses" title={t("empty")} headingLevel={2}
           action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
         : <>
           <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">

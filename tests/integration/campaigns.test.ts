@@ -1,14 +1,23 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { GET as getCampaignsRoute } from "../../src/app/api/workspaces/[tenantId]/campaigns/route";
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { campaigns, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
+import { setChecklistItem } from "../../src/server/campaign-checklist";
 import { withTenant } from "../../src/server/tenancy";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/db/client", () => ({ getDb: () => fixture.db }));
+vi.mock("@/server/http", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../src/server/http")>(),
+  verifiedUser: async () => "viewer-a",
+}));
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, campaignA: string, campaignB: string;
@@ -32,10 +41,10 @@ function serviceQueries() {
 }
 beforeAll(async () => {
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "admin-a", "viewer-a", "outsider"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
+  await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "admin-a", "viewer-a", "outsider"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Campaign A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Campaign B")).tenantId;
-  for (const [user, role] of [["member-a", "member"], ["admin-a", "admin"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${user}@example.test`, role);
+  for (const [user, role] of [["member-a", "member"], ["admin-a", "admin"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${user}@example.invalid`, role);
   campaignA = (await createCampaign(fixture.db, "member-a", tenantA, input, "same-key")).id;
   campaignB = (await createCampaign(fixture.db, "owner-b", tenantB, input, "same-key")).id;
 });
@@ -50,7 +59,7 @@ describe("CW-01 campaign tenancy and creation", () => {
     const grants = await fixture.admin.query("select has_table_privilege('harvest_app','campaigns','UPDATE') as update, has_table_privilege('harvest_app','campaigns','DELETE') as delete");
     expect(grants.rows).toEqual([{ update: false, delete: false }]);
     // The audited network aggregate has a migration-owner SELECT policy for counting linked campaigns.
-    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','church_network_count')")).rows)
+    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','church_network_count','campaign_list_progress_read')")).rows)
       .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
     // HC-05 needs an exact-campaign owner UPDATE policy for PostgreSQL shared row locks. Since the campaign wizard (0092) harvest_app also
     // holds UPDATE on status and updated_at only, through campaigns_set_status for owners and admins. That is a different role and policy,
@@ -75,6 +84,22 @@ describe("CW-01 campaign tenancy and creation", () => {
     const queries = serviceQueries();
     expect((await listCampaigns(queries.db, "owner-a", tenantA)).campaigns.map((row) => row.id)).toEqual([campaignA]);
     queries.expectTenantReads(2);
+  });
+  it("returns setup progress to viewers without giving them checklist write access", async () => {
+    await setChecklistItem(fixture.db, "owner-a", tenantA, campaignA, { item: "confirm_venues", done: true });
+    try {
+      const response = await getCampaignsRoute(new Request(`https://example.test/api/workspaces/${tenantA}/campaigns`), {
+        params: Promise.resolve({ tenantId: tenantA }),
+      });
+      expect(response.status).toBe(200);
+      const { campaigns: [card] } = await response.json();
+      expect(card.progress).toEqual({ done: 1, total: 9 });
+      expect(card).not.toHaveProperty("checklist");
+      expect((await listCampaigns(fixture.db, "owner-b", tenantB)).campaigns[0].progress).toEqual({ done: 0, total: 9 });
+      await expect(setChecklistItem(fixture.db, "viewer-a", tenantA, campaignA, { item: "confirm_venues", done: false })).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await setChecklistItem(fixture.db, "owner-a", tenantA, campaignA, { item: "confirm_venues", done: false });
+    }
   });
   it("binds the tenant filter on the campaign get service query", async () => {
     const queries = serviceQueries();
@@ -192,7 +217,7 @@ describe("CW-01 campaign tenancy and creation", () => {
 it("upgrades the 0020 baseline without changing existing workspaces or contacts", async () => {
   const tenant = randomUUID(), contact = randomUUID();
   const upgraded = await testDatabase({ beforeCampaignMigration: async (admin) => {
-    await admin.query("insert into users (id,name,email) values ('upgrade-owner','Synthetic owner','upgrade@example.test')");
+    await admin.query("insert into users (id,name,email) values ('upgrade-owner','Synthetic owner','upgrade@example.invalid')");
     await admin.query("insert into workspaces (tenant_id,name,created_by) values ($1,'Existing workspace','upgrade-owner')", [tenant]);
     await admin.query("insert into workspace_members (tenant_id,user_id,role_id) values ($1,'upgrade-owner','owner')", [tenant]);
     await admin.query("insert into contacts (tenant_id,id,name) values ($1,$2,'Existing person')", [tenant, contact]);

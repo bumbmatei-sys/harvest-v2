@@ -13186,11 +13186,6 @@
     "passUnavailable": "Your pass is not available.",
     "passOffline": "Connect to the internet to show your pass.",
     "passQr": "Pass code for {title}",
-    "cards": {
-      "pass": "QR",
-      "tap": "Tap",
-      "send": "Sync"
-    },
     "choose": "Choose",
     "chooseName": "Choose a version for {name}",
     "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
@@ -13935,6 +13930,17 @@
       "saved": "Referral contacts saved",
       "loadFailed": "Referral contacts could not be loaded.",
       "retry": "Try again"
+    }
+  },
+  "IllustrationsPreview": {
+    "title": "Illustrations",
+    "groups": {
+      "empty": "Empty screens",
+      "status": "Status pages",
+      "docs": "Docs template covers",
+      "forms": "Forms template covers",
+      "newsletter": "Newsletter template covers",
+      "ads": "Ads objectives"
     }
   }
 }

@@ -1,11 +1,13 @@
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, users } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { CAMPAIGN_PAGE_SIZE, campaignIdempotencyKey, campaignInput, campaignPage } from "../lib/campaigns";
+import { checklistItemKeys } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { eventsEnabled } from "./events-mode";
 import { workFingerprint } from "./jobs/primitives";
 
 // Idempotency material stays internal, like the outbox's key/fingerprint pair.
@@ -48,7 +50,18 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
     const rows = await tx.select(columns).from(campaigns).where(where)
       .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(CAMPAIGN_PAGE_SIZE).offset((page - 1) * CAMPAIGN_PAGE_SIZE);
-    return { campaigns: rows, total, page, pageSize: CAMPAIGN_PAGE_SIZE };
+    const progressRows = rows.length ? await tx.execute<{ id: string; done: number }>(sql`
+      select * from public.campaign_list_progress(${tenantId}::uuid, ${sql.param(rows.map((row) => row.id))}::uuid[], ${eventsEnabled()})
+    `) : { rows: [] };
+    const byCampaign = new Map(progressRows.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
+    return {
+      campaigns: rows.flatMap((row) => {
+        const progress = byCampaign.get(row.id);
+        // An archive committed between the list and progress reads removes the card.
+        return progress ? [{ ...row, progress }] : [];
+      }),
+      total, page, pageSize: CAMPAIGN_PAGE_SIZE,
+    };
   });
 }
 

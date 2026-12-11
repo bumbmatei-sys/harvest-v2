@@ -2,13 +2,18 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Illustration } from "@/components/illustration/illustration";
+import type { IllustrationName } from "@/components/illustration/illustrations";
 
 /**
  * Empty, no-match and nothing-here-yet states. Composes the Empty primitive: an icon, a title, an optional
- * description and at most one primary action (plus an optional secondary one). All text comes from the caller.
+ * description and at most one primary action (plus an optional secondary one). All text comes from the caller. With `illustration`, a picture from the
+ * shared illustration system takes the icon's place (small in a compact state).
  */
-export function EmptyState({ icon: Icon, title, description, action, secondary, size = "standard", headingLevel, solid = false, className }: {
+export function EmptyState({ icon: Icon, illustration, title, description, action, secondary, size = "standard", headingLevel, solid = false, className }: {
   icon?: LucideIcon; title: string; description?: string;
+  /** A picture from the shared illustration system, shown instead of the icon. */
+  illustration?: IllustrationName;
   /** The one primary action (a button or link). Omit it when the viewer cannot act. */
   action?: React.ReactNode; secondary?: React.ReactNode;
   /** `compact` fits inside a card or tab; `standard` fills a page section. */
@@ -22,7 +27,8 @@ export function EmptyState({ icon: Icon, title, description, action, secondary, 
   const compact = size === "compact";
   return <Empty data-size={size} className={cn("border", solid ? "border-solid bg-card" : "border-dashed", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", className)}>
     <EmptyHeader>
-      {Icon && <EmptyMedia variant="icon"><Icon aria-hidden="true" /></EmptyMedia>}
+      {illustration ? <EmptyMedia><Illustration name={illustration} size={compact ? "sm" : "md"} /></EmptyMedia>
+        : Icon && <EmptyMedia variant="icon"><Icon aria-hidden="true" /></EmptyMedia>}
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>

@@ -113,7 +113,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     </div>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0
-      ? <EmptyState icon={Newspaper} title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
+      ? <EmptyState icon={Newspaper} illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
       : <DataTable label={t("listLabel")} columns={columns} rows={tableRows}
         toolbar={{ search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div> }}
