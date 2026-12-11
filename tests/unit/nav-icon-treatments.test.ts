@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Activity, Bell, BookOpen, Compass, Info, LibraryBig, ListChecks, Palette, PenLine, Settings, UsersRound, type LucideIcon } from "lucide-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Compass, LibraryBig, ListChecks, PenLine, UsersRound, type LucideIcon } from "lucide-react";
 import { freeRail, freeTabs, navEntries, phoneTabs } from "@/lib/navigation";
-import { BOLD, SOLID_ALLOWLIST, activeIconTreatment } from "@/components/phone-nav/nav-icon";
+import { NavIcon } from "@/components/phone-nav/nav-icon";
 
 // Every icon the phone tabs, section menus and page pills can show: the navigation registry, the free app's tabs and pages, and the view pills.
 const registry = new Set<LucideIcon>([
@@ -9,30 +11,36 @@ const registry = new Set<LucideIcon>([
   ...freeTabs.flatMap((tab) => [tab.icon, ...tab.sections.flatMap((section) => section.pages.map((page) => page.icon))]),
   Compass, ListChecks, PenLine, LibraryBig, UsersRound,
 ]);
-const solid = new Set(SOLID_ALLOWLIST);
 const name = (icon: LucideIcon) => icon.displayName ?? "?";
+const render = (icon: LucideIcon, active: boolean, strokeWidth?: number) => renderToStaticMarkup(createElement(NavIcon, { icon, active, strokeWidth }));
+const svgAttr = (markup: string, attr: string) => markup.match(new RegExp(`^<svg[^>]*\\s${attr}="([^"]*)"`))?.[1];
 
-describe("open-state nav icon treatments", () => {
+describe("open-state nav icons (founder, 11 Dec 2026: outline, never filled)", () => {
   it("covers the whole registry", () => expect(registry.size).toBeGreaterThan(60));
 
-  it("gives every registry icon an explicit treatment or the soft default, and solid only to allowlisted icons", () => {
+  it("draws every registry icon, open or closed, as the same outline icon with no fill", () => {
     for (const icon of registry) {
-      const treatment = activeIconTreatment(icon);
-      if (typeof treatment === "object") { if (treatment.as === "solid") expect(solid.has(treatment.swap), `${name(icon)} swaps to an unlisted solid icon`).toBe(true); continue; }
-      expect(["solid", "soft", "bold"], name(icon)).toContain(treatment);
-      if (treatment === "solid") expect(solid.has(icon), `${name(icon)} is solid but not allowlisted`).toBe(true);
+      const open = render(icon, true), closed = render(icon, false);
+      for (const markup of [open, closed]) {
+        expect(svgAttr(markup, "fill"), name(icon)).toBe("none");
+        expect(markup, `${name(icon)} has a fill opacity`).not.toMatch(/fill-opacity|fillOpacity/);
+      }
+      // No swaps or added fills: both draw exactly the plain lucide outline icon's shapes (a few, such as Palette's paint dots, are lucide's own).
+      const shapes = (markup: string) => markup.replace(/^<svg[^>]*>/, "");
+      const plain = shapes(renderToStaticMarkup(createElement(icon)));
+      expect(shapes(open), name(icon)).toBe(plain);
+      expect(shapes(closed), name(icon)).toBe(plain);
+      expect(svgAttr(open, "data-nav-icon")).toBe("open");
+      expect(svgAttr(closed, "data-nav-icon")).toBe("closed");
     }
   });
 
-  it("defaults an unknown icon to soft, never solid", () => {
-    expect(activeIconTreatment(Bell)).toBe("solid");
-    for (const icon of [Info, Settings, Palette, BookOpen]) expect(activeIconTreatment(icon), name(icon)).toBe("soft");
-    expect(activeIconTreatment(Activity)).toBe("bold");
-  });
-
-  it("keeps the solid and bold lists apart and free of duplicates", () => {
-    expect(new Set(SOLID_ALLOWLIST).size).toBe(SOLID_ALLOWLIST.length);
-    expect(new Set(BOLD).size).toBe(BOLD.length);
-    for (const icon of BOLD) expect(solid.has(icon), name(icon)).toBe(false);
+  it("gives the open icon one slightly heavier stroke, the same for every icon", () => {
+    for (const icon of registry) {
+      expect(svgAttr(render(icon, false), "stroke-width"), name(icon)).toBe("2");
+      expect(svgAttr(render(icon, true), "stroke-width"), name(icon)).toBe("2.25");
+    }
+    expect(svgAttr(render(PenLine, true, 1.7), "stroke-width")).toBe("1.95");
+    expect(svgAttr(render(PenLine, false, 1.7), "stroke-width")).toBe("1.7");
   });
 });

@@ -1,4 +1,4 @@
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -51,6 +51,14 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await expect(tabs.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/sign-in?next=%2Faccount%2Fwelcome");
   await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  // The open tab and pill draw the plain outline icon, no fill (founder, 11 Dec 2026), on their soft selection pill; closed ones have no pill.
+  const look = (link: Locator) => link.evaluate((el) => {
+    const svg = el.querySelector("svg")!, style = getComputedStyle(svg);
+    const pill = [el, ...el.querySelectorAll("span")].some((node) => { const bg = getComputedStyle(node).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; });
+    return { kind: svg.getAttribute("data-nav-icon"), fill: style.fill, opacity: style.fillOpacity, pill };
+  });
+  for (const open of [tabs.getByRole("link", { name: "Discover" }), pills.getByRole("link", { name: "All" })]) expect(await look(open)).toEqual({ kind: "open", fill: "none", opacity: "1", pill: true });
+  for (const closed of [tabs.getByRole("link", { name: "Library" }), pills.getByRole("link", { name: "Courses" })]) expect(await look(closed)).toEqual({ kind: "closed", fill: "none", opacity: "1", pill: false });
   // The desktop type pills are not shown on a phone.
   await expect(page.getByRole("navigation", { name: "Type" })).toBeHidden();
   await expectMenuTargets(page);
