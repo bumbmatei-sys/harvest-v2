@@ -83,7 +83,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | Use the scoped staff permission when creating a cover upload. |
 | `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | Use the scoped staff permission and enforce the existing uploader check. |
 | `DELETE /api/workspaces/[tenantId]/newsletter/audience/lists/[listId]/people` | Answer 404, not 500, when the caller cannot reach the person's CRM contact, matching how adding people treats an unreachable contact. |
-| `PUT /api/communities/[slug]/chat/settings` | Read the chat settings first, so a non-member receives the neutral 404 instead of 403 and a draft community's address is no longer distinguishable; members below chat admin keep the documented 403. |
+| `PUT /api/communities/[slug]/chat/settings` | Answer a refused save with the neutral 404 unless the caller is an active member of the published community, so outsiders and a draft community's address no longer receive 403; members below chat admin keep the documented 403, and an owner can still switch chat back on. |
 | `GET /api/workspaces/[tenantId]/files` | Refuse file metadata to a collaborator or guest without Files access with the neutral 404 (founder decision, 11 Dec). |
 
 ## Sign-in and request integrity
