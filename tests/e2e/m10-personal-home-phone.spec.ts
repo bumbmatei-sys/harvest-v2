@@ -45,7 +45,12 @@ async function audit(page: Page, name: string) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
       expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
       expect(await smallText(page), `${name} ${width} ${value} small text`).toEqual([]);
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}.png`, fullPage: true });
+      // Viewport screenshots (what the phone shows), at the top and scrolled to the very end of the page and of any scrolling panel.
+      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-top.png` });
+      await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) if (element.scrollHeight > element.clientHeight + 1) element.scrollTop = element.scrollHeight; });
+      await settleForAxe(page);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-bottom.png` });
+      await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) element.scrollTop = 0; });
     }
   }
   await scheme(page, "light");
@@ -160,6 +165,19 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   const box = await menu.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(389);
   await audit(member, "account-menu");
+  // The menu is a full-screen sheet over the page: nothing of the page or the dock shows through, and its last group scrolls fully into view.
+  expect(await menu.evaluate((node) => { const box = node.getBoundingClientRect(); return [box.top, box.bottom - innerHeight]; })).toEqual([0, 0]);
+  for (const width of [390, 360]) {
+    await member.setViewportSize({ width, height: 844 });
+    const remove = menu.getByRole("link", { name: "Delete account" });
+    await remove.scrollIntoViewIfNeeded();
+    const end = await remove.evaluate((node) => ({ bottom: node.getBoundingClientRect().bottom, height: innerHeight, top: document.elementFromPoint(innerWidth / 2, node.getBoundingClientRect().top + 10)?.closest("a")?.textContent }));
+    expect(end.bottom, `Delete account reachable at ${width}`).toBeLessThanOrEqual(end.height);
+    expect(end.top, `Delete account not covered at ${width}`).toContain("Delete account");
+    await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport();
+  }
+  await member.setViewportSize({ width: 390, height: 844 });
+  await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await menu.getByRole("button", { name: "Close your account" }).click();
   await expect(menu).toBeHidden();
 
@@ -167,6 +185,31 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await member.goto("/account/purchases");
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await audit(member, "purchases");
+  await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
+
+  // Every other page of the free app's phone shell: no guest footer, the dock pinned to the bottom, and the end of the page clear of it.
+  for (const path of ["/account/learning", "/account/notes", "/account/communities", "/account/profile", "/discover", "/coming-soon/bible"]) {
+    await member.goto(path);
+    await expect(member.getByText("Resources are free. No signup required."), path).toHaveCount(0);
+    const name = path.slice(1).replaceAll("/", "-");
+    for (const value of ["light", "dark"] as const) {
+      await scheme(member, value);
+      await member.evaluate(() => window.scrollTo(0, 0));
+      await settleForAxe(member);
+      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-top.png` });
+      await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleForAxe(member);
+      const layout = await member.evaluate(() => {
+        const dock = document.querySelector("[data-phone-dock]")?.getBoundingClientRect(), main = document.querySelector("main")!;
+        const last = [...main.querySelectorAll("*")].filter((node) => node.getBoundingClientRect().height > 0).reduce((max, node) => Math.max(max, node.getBoundingClientRect().bottom), 0);
+        return { dockTop: dock?.top ?? innerHeight, dockBottom: dock?.bottom ?? innerHeight, last, height: innerHeight };
+      });
+      expect(Math.abs(layout.dockBottom - layout.height), `${path} dock pinned ${value}`).toBeLessThan(24);
+      expect(layout.last, `${path} content clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop + 1);
+      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-bottom.png` });
+    }
+    await scheme(member, "light");
+  }
 
   // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
   await member.setViewportSize({ width: 1440, height: 1000 });
