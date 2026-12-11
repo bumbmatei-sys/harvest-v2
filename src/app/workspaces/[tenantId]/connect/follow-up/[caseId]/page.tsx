@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { CalendarDays, Link2, ListChecks, LockKeyhole, SearchX, ShieldCheck, UserRound } from "lucide-react";
+import { CalendarDays, Link2, ListChecks, ShieldCheck, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -47,7 +47,7 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   if (!workspace || !canOpenFollowUp(workspace.role)) return <AccessState />;
   const found = await getFollowUpCase(db, session.user.id, tenantId, caseId).then((item) => ({ item }), (error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
   if ("status" in found) {
-    return <EmptyState solid icon={found.status === 404 ? SearchX : LockKeyhole} illustration={found.status === 404 ? "notFound" : "noAccess"} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
+    return <EmptyState solid illustration={found.status === 404 ? "notFound" : "noAccess"} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
       action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToQueue")}</Link></Button>} />;
   }
   const { item } = found;

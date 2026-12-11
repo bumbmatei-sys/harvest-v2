@@ -3,17 +3,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import {
-  ArrowDown,
-  ArrowUp,
-  HandCoins,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  ShieldAlert,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Search, ShieldAlert, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -142,7 +132,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
       <CardContent>
         {methods.length > 0 && shown.length === 0 ? <div className="py-4"><EmptyState icon={Search} title={t("noMatches")} size="compact" headingLevel={2}
           action={<Button variant="outline" className="min-h-11 lg:min-h-9" onClick={() => { setQuery(""); setShow("all"); }}>{t("resetFilters")}</Button>} /></div>
-        : methods.length === 0 ? <EmptyState icon={HandCoins} illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
+        : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0" aria-label={t("title")} data-giving-list>
           {shown.map((method) => {
             const index = methods.indexOf(method);

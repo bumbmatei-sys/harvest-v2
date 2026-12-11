@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import { RangePicker } from "@/components/social/analytics/range-picker";
 import { AdsEditPanel, type EditActions } from "@/components/ads/ads-edit-panel";
 import { useAdsError } from "@/components/ads/ads-error";
@@ -38,6 +39,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   const [timezone] = useState(() => browserTimeZone()), [today] = useState(() => todayIn(timezone));
   const [range, setRange] = useState(() => presetRange(28, today));
   const data = useAdsManager(tenantId, range);
+  const phoneList = usePhoneList();
   const [tab, setTab] = useState<Tab>("campaigns"), [picked, setPicked] = useState<Record<Tab, string[]>>({ campaigns: [], adsets: [], ads: [] });
   const [group, setGroup] = useState<ColumnGroup>("performance"), [custom, setCustom] = useState<ColumnId[]>([]);
   const [opened, setOpened] = useState<string | null>(null), [pending, setPending] = useState<Pending>(null), [busyId, setBusyId] = useState<string | null>(null), [refreshing, setRefreshing] = useState(false), [finding, setFinding] = useState(false);
@@ -112,6 +114,8 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     </div>
   </header>;
 
+  // One no-rows state, in whichever block shows (the phone cards or the desktop table), as the Communities list does.
+  const noRows = <EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />;
   let body: React.ReactNode;
   if (data.status === "loading") body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="ads-loading">
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 lg:gap-6">{[0, 1, 2, 3].map((item) => <Card key={item}><CardHeader><Skeleton className="h-5 w-28" /></CardHeader><CardContent><Skeleton className="h-9 w-24" /></CardContent></Card>)}</div>
@@ -129,7 +133,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     <div className="hidden phone-list:block"><AdsPhoneSummary results={data.results} ids={campaignIds} range={range} currency={currency} /></div>
     {flat.campaigns.length > 0 && <div className="hidden phone-list:block"><AdsPhoneCards rows={rows} results={data.results} currency={currency} today={today}
       network={t.has(`networks.${data.account.network}`) ? t(`networks.${data.account.network}`) : t("networks.other")} onToggle={(row, on) => request([row], on)} onOpen={(row) => setOpened(row.id)} busyId={busyId} writable
-      empty={<EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />} /></div>}
+      empty={phoneList && noRows} /></div>}
     {flat.campaigns.length === 0
       ? <EmptyState icon={Target} title={t("empty.noCampaignsTitle")} description={t("empty.noCampaigns")} solid
         action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/ads/new?account=${data.account.id}`}>{t("create")}</Link></Button>}
@@ -139,7 +143,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
         toolbar={<ColumnsMenu group={group} custom={custom} onGroup={setGroup} onCustom={setCustom} />}
         bulk={<><Button type="button" size="responsive" variant="outline" onClick={() => request(rows.filter((row) => picked[tab].includes(row.id)), true)}>{t("table.bulkOn")}</Button>
           <Button type="button" size="responsive" variant="outline" onClick={() => request(rows.filter((row) => picked[tab].includes(row.id)), false)}>{t("table.bulkOff")}</Button></>}
-        empty={<EmptyState icon={Target} size="compact" title={t("empty.noRowsTitle")} description={t("empty.noRows")} />} /></div>}
+        empty={!phoneList && noRows} /></div>}
   </div>;
 
   return <PhoneListHead className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined}>

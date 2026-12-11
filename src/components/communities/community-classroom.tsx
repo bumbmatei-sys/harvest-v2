@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUpDown, BookOpen } from "lucide-react";
+import { ArrowUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -90,7 +90,7 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {items.length === 0 ? <EmptyState icon={BookOpen} illustration="emptyCourses" title={t("emptyClassroom")} /> : <>
+          {items.length === 0 ? <EmptyState illustration="emptyCourses" title={t("emptyClassroom")} /> : <>
             {items.length > 1 && <ToggleGroup
               type="single"
               variant="outline"

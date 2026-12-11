@@ -102,11 +102,11 @@ function summarize(view: ListView) {
 export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
   if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("empty.connect")}</Link></Button>} />;
-  if (filtered) return <EmptyState icon={Search} illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
+  if (filtered) return <EmptyState illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
     action={<Button type="button" variant="outline" size="responsive" onClick={onClear}>{t("empty.clear")}</Button>} />;
   if (problems > 0) return <EmptyState icon={TriangleAlert} title={t("empty.problemTitle")} description={t("empty.problem")} solid
     action={<Button asChild variant="outline" size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("manageAccounts")}</Link></Button>} />;
-  return <EmptyState icon={InboxIcon} illustration="emptyMessages" title={pending ? t("empty.pendingTitle") : t("empty.title")} description={pending ? undefined : t("empty.body")} solid />;
+  return <EmptyState illustration="emptyMessages" title={pending ? t("empty.pendingTitle") : t("empty.title")} description={pending ? undefined : t("empty.body")} solid />;
 }
 
 function Row({ item, selected, me, local, onSelect }: { item: InboxItem; selected: boolean; me: string; local: boolean; onSelect: () => void }) {
