@@ -85,6 +85,10 @@ Flat surfaces are not the target look. Cards and search boxes carry the same sof
 - Dark mode: the same token; it reads faint on dark surfaces by design and must never look muddy.
 - Status: app-wide through the shared `Card` and search inputs (#441, un-parked 11 Dec 2026). Do not add `shadow-soft` to a Card by hand; the shared `Card` is flat by itself inside another card, a dialog, a sheet or a popover, any other nested card takes `shadow-none` with the comment "nested card stays flat", and a drag overlay keeps its own stronger drag shadow.
 
+### Open tabs and pages: outline icon on a soft pill (founder decision, 11 December 2026)
+
+Open (selected) phone tabs, section and page pills, every `PillRow` and the free app rail draw the same lucide outline icon as when closed, never filled, solid or soft-filled (the filled treatments of 3 December are withdrawn). The shared `NavIcon` (`src/components/phone-nav/nav-icon.tsx`) only adds 0.25 to the stroke when open, the same for every icon, with no per-icon lists or swaps. The open state is carried by the soft selection pill (`bg-control-selected` with its inset ring, the rail's round button), as in the Eden reference. Details and tests: `docs/ui-sources.md` ("Open-state icons").
+
 ### Accent and artwork tokens (25 November 2026)
 
 Harvest's palettes are mostly neutral, so a small colour layer lives in the **same registry** (`src/lib/theme-registry.ts`), defined by every palette in light and dark. Components reference only these semantic names, never a fixed colour:

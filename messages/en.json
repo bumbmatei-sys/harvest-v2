@@ -3482,7 +3482,27 @@
     "rejoin": "Rejoin",
     "editAnswers": "Edit answers",
     "resubmit": "Send",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "phone": {
+      "search": "Search communities",
+      "chipsLabel": "Show",
+      "chips": {
+        "all": "All",
+        "joined": "Joined",
+        "invited": "Invited",
+        "pending": "Applications",
+        "hosted": "Hosted",
+        "removed": "Removed"
+      },
+      "count": "{count, plural, one {# community} other {# communities}}",
+      "empty": "No communities here yet",
+      "noMatch": "No community found",
+      "explore": "Explore communities",
+      "chat": "Chat",
+      "messages": "Messages",
+      "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
+      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}"
+    }
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4237,7 +4257,11 @@
     "sendFailed": "Couldn’t send. Send again to retry.",
     "notAvailable": "This isn’t available right now.",
     "slowDown": "Try again in {seconds, plural, one {# second} other {# seconds}}.",
-    "slowDownShort": "You’re sending too fast. Try again soon."
+    "slowDownShort": "You’re sending too fast. Try again soon.",
+    "peopleYouCanMessage": "People you can message",
+    "sayHi": "Say hi",
+    "sayHiTo": "Say hi to {name}",
+    "seeEveryone": "See everyone"
   },
   "Report": {
     "action": "Report",
@@ -13288,7 +13312,41 @@
     "profile": "Your profile",
     "communities": "Your communities",
     "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Try again."
+    "signOutFailed": "Could not sign out. Try again.",
+    "menuBack": "Close your account",
+    "personalAccount": "Personal account",
+    "groupYours": "Yours",
+    "groupHelp": "Help",
+    "groupAccount": "Account",
+    "purchases": "Purchases",
+    "saved": "Saved items",
+    "learning": "Your learning",
+    "notes": "Your notes",
+    "resources": "Free resources",
+    "responseRights": "Response preferences",
+    "ministry": "Switch to ministry",
+    "deleteAccount": "Delete account"
+  },
+  "PersonalHome": {
+    "greeting": "Good to see you, {name}.",
+    "greetingNoName": "Good to see you.",
+    "seeAll": "See all",
+    "yourCommunities": "Your communities",
+    "noCommunities": "No communities yet",
+    "yourSpace": "Your space",
+    "quick": {
+      "notes": "Notes",
+      "saved": "Saved",
+      "learning": "Learning",
+      "discover": "Discover"
+    },
+    "continueLearning": "Continue learning",
+    "noCourses": "No courses yet",
+    "notifications": "Notifications",
+    "noNotifications": "You are all caught up",
+    "purchases": "Purchases",
+    "noPurchases": "Nothing purchased yet",
+    "purchasesTitle": "Purchases"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",

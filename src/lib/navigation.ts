@@ -418,6 +418,14 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: L
  * section home pages.
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean };
+/**
+ * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
+ * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.
+ */
+export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab">): { pills: PhoneSection | null; create: boolean } {
+  const create = nav.create.length > 0 && nav.landing && nav.tab?.id === "home";
+  return { pills: nav.section && nav.section.items.length > 1 ? nav.section : null, create };
+}
 /** The open section's current page when it is not the section's home page, else null. */
 export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;
 const groupDefs = new Map(Object.values(groupsByMode).flat().map((group) => [group.id, group]));
@@ -463,7 +471,7 @@ export type FreeSectionDef = { id: string; label: NavLabelKey; pages: readonly F
 export type FreeDiscoverPage = "all" | "community" | "course" | "product";
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
   { id: "home", label: "phoneHome", icon: House, sections: [
-    { id: "overview", label: "overview", pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }, { id: "activity", label: "phoneActivity", icon: Activity, href: null }] },
+    { id: "overview", label: "overview", pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }] },
     { id: "communities", label: "communities", pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
   // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
