@@ -53,6 +53,21 @@ describe("natural posting times", () => {
     const justAfter = new Date("2027-01-04T09:00:30Z");
     expect(nextPostingSlot(slots, "UTC", justAfter, new Set(), { seed })!.getTime()).toBeGreaterThan(justAfter.getTime() + 6 * 86_400_000);
   });
+  it("caps the room by the real time to the next slot on a spring-forward day", () => {
+    // 14 Mar 2027 in New York: 02:00 jumps to 03:00, so 01:55 (06:55Z) and 03:05 (07:05Z) are only 10 minutes apart.
+    const slots = [{ day: 0, time: "01:55" }, { day: 0, time: "03:05" }];
+    const after = new Date("2027-03-14T00:00:00Z"), first = Date.parse("2027-03-14T06:55:00Z"), second = Date.parse("2027-03-14T07:05:00Z");
+    expect(naturalRoom(slots, slots[0])).toBe(naturalWindowMinutes);
+    for (let index = 0; index < 50; index++) {
+      const at = nextPostingSlot(slots, "America/New_York", after, new Set(), { seed: `seed-${index}` })!.getTime();
+      expect(at).toBeGreaterThan(first); expect(at).toBeLessThanOrEqual(first + 9 * 60_000); expect(at).toBeLessThan(second);
+      // The 01:55 slot's natural time takes only that slot: the next free one is 03:05 the same morning.
+      const next = nextPostingSlot(slots, "America/New_York", after, new Set([at]), { seed: `seed-${index}` })!.getTime();
+      expect(next).toBeGreaterThan(second); expect(next).toBeLessThanOrEqual(second + naturalWindowMinutes * 60_000);
+    }
+    // A post exactly at 03:05 does not take the 01:55 slot.
+    expect(nextPostingSlot(slots, "America/New_York", after, new Set([second]))?.getTime()).toBe(first);
+  });
   it("keeps the exact slot time when natural times are off", () => {
     expect(nextPostingSlot([{ day: 1, time: "09:00" }], "UTC", new Date("2027-01-01T00:00:00Z"), new Set())?.toISOString()).toBe("2027-01-04T09:00:00.000Z");
   });

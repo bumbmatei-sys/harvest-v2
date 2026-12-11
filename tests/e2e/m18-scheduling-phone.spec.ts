@@ -95,6 +95,10 @@ test("natural posting times: the schedule switch on phones, queue posts a few mi
   await page.goto(url);
   await page.getByTestId("queue-posting-times").click();
   const sheet = page.getByTestId("phone-schedule-sheet");
+  // A new schedule starts with natural times off, as the stored default.
+  await sheet.getByRole("button", { name: "New schedule" }).click();
+  await expect(sheet.getByRole("switch", { name: "Natural posting times" })).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Back" }).click();
   await sheet.getByRole("button", { name: /Ministry schedule/ }).click();
   await sheet.getByText("Natural posting times").click();
   await expect(sheet.getByRole("switch", { name: "Natural posting times" })).toHaveAttribute("aria-checked", "true");

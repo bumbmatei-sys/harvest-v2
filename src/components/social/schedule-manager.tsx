@@ -32,13 +32,13 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
   const firstPlatform = () => taken.has("") ? postable.find((item) => !taken.has(item)) ?? "" : "";
   const [editing, setEditing] = useState<Schedule | "new" | null>(startNew ? "new" : null), [name, setName] = useState(""), [platform, setPlatform] = useState<SocialPlatform | "">(() => startNew ? firstPlatform() : "");
   const [zone, setZone] = useState(browserTimeZone()), [slots, setSlots] = useState<Slot[]>([{ day: 1, time: "09:00" }]), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  // Natural posting times (M18): on for a new schedule, as in the prototype; an existing schedule keeps its own setting.
-  const [natural, setNatural] = useState(true);
+  // Natural posting times (M18): off for a new schedule, as the stored default; an existing schedule keeps its own setting.
+  const [natural, setNatural] = useState(false);
   // Phones edit the same slots as rows of a time and its days (Eden 02); a row without days is kept while editing and dropped on save.
   const [rows, setRows] = useState<SlotRow[]>(() => slotRows([{ day: 1, time: "09:00" }]));
   function begin(next: Schedule | "new") {
     setError(""); setEditing(next);
-    if (next === "new") { setName(""); setPlatform(firstPlatform()); setZone(browserTimeZone()); setSlots([{ day: 1, time: "09:00" }]); setRows(slotRows([{ day: 1, time: "09:00" }])); setNatural(true); }
+    if (next === "new") { setName(""); setPlatform(firstPlatform()); setZone(browserTimeZone()); setSlots([{ day: 1, time: "09:00" }]); setRows(slotRows([{ day: 1, time: "09:00" }])); setNatural(false); }
     else { setName(next.name); setPlatform(next.platform ?? ""); setZone(next.timezone); setSlots(next.slots.map((slot) => ({ ...slot }))); setRows(slotRows(next.slots)); setNatural(next.natural ?? false); }
   }
   const explain = (cause: unknown) => cause instanceof SocialApiError ? t.has(`errors.${cause.code}`) ? t(`errors.${cause.code}`) : t("failed") : t("failed");
@@ -71,7 +71,7 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
           {postable.filter((item) => !taken.has(item)).map((item) => <NativeSelectOption key={item} value={item}>{platformLabels[item]}</NativeSelectOption>)}</NativeSelect></label>}
         <label className="block space-y-1 text-sm font-medium">{t("timeZone")}<NativeSelect value={zone} onChange={(event) => setZone(event.target.value)} className="min-h-11">
           {timeZones(zone).map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}</NativeSelect></label>
-        <SettingCard id="schedule-natural" icon={Clock3} title={t("natural")} description="" checked={natural} onCheckedChange={setNatural} />
+        <SettingCard id="schedule-natural" icon={Clock3} title={t("natural")} checked={natural} onCheckedChange={setNatural} />
         {phone ? <PhoneSlots rows={rows} onChange={setRows} /> : <fieldset className="space-y-2"><legend className="text-sm font-medium">{t("slots")}</legend>
           {slots.map((slot, index) => <div key={index} className="flex items-center gap-2">
             <NativeSelect aria-label={t("day")} value={slot.day} onChange={(event) => setSlots(slots.map((entry, i) => i === index ? { ...entry, day: Number(event.target.value) } : entry))} className="min-h-11 flex-1">

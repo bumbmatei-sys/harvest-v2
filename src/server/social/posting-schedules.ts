@@ -102,13 +102,17 @@ export function nextPostingSlot(slots: WeeklySlot[], timezone: string, after: Da
       const stamp = day + delta * dayMs;
       return asLocalTimestamp(format, stamp) - stamp;
     }))];
-    for (const slot of sorted.filter(slot => slot.day === weekday)) {
+    const today = sorted.filter(slot => slot.day === weekday).map(slot => {
       const [hour, minute] = slot.time.split(":").map(Number);
       const wall = day + hour * 3_600_000 + minute * 60_000;
       const candidates = offsets.map(offset => wall - offset).filter(timestamp => asLocalTimestamp(format, timestamp) === wall);
-      const instant = Math.min(...candidates);
-      if (!Number.isFinite(instant)) continue;
-      const room = naturalRoom(slots, slot);
+      return { slot, instant: Math.min(...candidates) };
+    }).filter(entry => Number.isFinite(entry.instant));
+    for (const [index, { slot, instant }] of today.entries()) {
+      // The room is wall-clock minutes, capped by the real time to the next slot that day: on a spring-forward day a later slot can be closer
+      // than its wall-clock time says, and neither the natural time nor the taken window may reach it.
+      const next = today.slice(index + 1).find(entry => entry.instant > instant)?.instant;
+      const room = next === undefined ? naturalRoom(slots, slot) : Math.max(0, Math.min(naturalRoom(slots, slot), Math.floor((next - instant - 1) / 60_000)));
       const at = natural ? instant + naturalOffsetMinutes(natural.seed, instant, room) * 60_000 : instant;
       if (instant > after.getTime() && at <= after.getTime() + horizonDays * dayMs && !taken(instant, instant + room * 60_000)) return new Date(at);
     }
