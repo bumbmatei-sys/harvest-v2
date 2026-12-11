@@ -1541,6 +1541,13 @@
       "when": 1796933218588,
       "tag": "0226_church_network_since",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1796933278588,
+      "tag": "0227_store_analytics",
+      "breakpoints": true
     }
   ]
 }
