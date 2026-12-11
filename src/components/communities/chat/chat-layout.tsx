@@ -233,7 +233,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   };
 
   if (stopped) return <Alert className="m-3 w-auto"><AlertDescription>{t(stopped === 401 ? "signIn" : "unavailable")}</AlertDescription></Alert>;
-  const list = <ChannelList channels={ordered} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} current={channelId} onSelect={select} manage={manage} />;
+  const list = <ChannelList channels={ordered} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} current={desktop || (showMobileThread && channel) ? channelId : undefined} onSelect={select} manage={manage} />;
   const mutedChannel = <DropdownMenu>
     <DropdownMenuTrigger asChild>
       <Button variant="ghost" size="icon" className="size-11" aria-label={t("muteChannel")}><Volume2 aria-hidden="true" /></Button>
@@ -252,7 +252,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   const thread = showMobileThread && !!channel;
   return <div data-community-chrome={thread ? undefined : ""} className={cn("flex min-h-64 min-w-0 overflow-hidden bg-background lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]",
     thread ? "h-[calc(100dvh-env(safe-area-inset-top))]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]")}>
-    <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", thread ? "hidden" : "flex")}>
+    <section className={cn("min-h-0 w-full min-w-0 flex-col lg:flex lg:w-96 lg:shrink-0 lg:border-r", thread ? "hidden" : "flex")}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 px-4 max-lg:sr-only">
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("channels")}</h2>
         <div className="max-lg:hidden">{newButton}</div>

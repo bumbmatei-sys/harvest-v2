@@ -48,7 +48,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
       <WarningAlerts slug={context.slug} warnings={warnings} />
       {/* Phones (Eden 25, founder 11 Dec 2026): the feed starts with the filter row; notification choices live in the bell, so no welcome card. */}
       {!context.welcome.dismissed && <div className="max-lg:hidden"><WelcomeCard slug={context.slug} message={context.welcome.message} introCategoryId={context.welcome.introCategoryId} prefs={context.prefs} hasRules={context.rulesList.length > 0} /></div>}
-      <ForumPhoneFilters sortLabel={t("sort")} categoriesLabel={t("categories")}
+      <ForumPhoneFilters sortLabel={t("sort")} sortCurrent={t("sortCurrent", { sort: t(`sorts.${sort}`) })} categoriesLabel={t("categories")}
         sorts={(["new", "best"] as const).map((s) => ({ id: s, label: t(`sorts.${s}`), href: href({ sort: s }), active: sort === s }))}
         chips={chips.map((c) => ({ id: c.id ?? "all", label: c.emoji ? `${c.emoji} ${c.id ? c.name : t("all")}` : (c.id ? c.name : t("all")), href: href({ category: c.id }), active: category === c.id }))} />
       <div className="flex gap-2 items-start max-lg:hidden">

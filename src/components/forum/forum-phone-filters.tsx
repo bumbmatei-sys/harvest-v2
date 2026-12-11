@@ -13,12 +13,12 @@ export type ForumSort = { id: string; label: string; href: string; active: boole
  * The forum's one filter row on phones (Eden 25): a small sort button ("New") with its menu, a thin divider, then the categories as chips that scroll
  * sideways. Every chip and the sort stay 44px tap targets; only their visible pill is 32px (the compact density). Desktop keeps its own row.
  */
-export function ForumPhoneFilters({ sortLabel, categoriesLabel, sorts, chips }: { sortLabel: string; categoriesLabel: string; sorts: ForumSort[]; chips: Chip[] }) {
+export function ForumPhoneFilters({ sortLabel, sortCurrent, categoriesLabel, sorts, chips }: { sortLabel: string; /** The sort button's name with the current sort. */ sortCurrent: string; categoriesLabel: string; sorts: ForumSort[]; chips: Chip[] }) {
   const current = sorts.find((sort) => sort.active) ?? sorts[0];
   return <div data-density="compact" data-forum-phone-filters="" className="-mx-4 flex min-w-0 items-center lg:hidden">
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="responsive" className="ms-4 shrink-0 rounded-full" aria-label={`${sortLabel}: ${current.label}`} data-forum-sort="">
+        <Button variant="outline" size="responsive" className="ms-4 shrink-0 rounded-full" aria-label={sortCurrent} data-forum-sort="">
           {current.label}<ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>

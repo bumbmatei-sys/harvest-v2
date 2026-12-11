@@ -371,9 +371,17 @@ test("screens: feed, composer, pickers and a detailed post at 1280 and 360, ligh
     await expect(m.getByRole("article").first().getByRole("list", { name: "Linked items" }).getByRole("listitem")).toHaveCount(5);
 
     type Scene = [string, Page, string, ((p: Page) => Promise<Locator | undefined>)?];
+    // Desktop: the feed card's shortcut; phones (no card, Eden 25): the pencil button, then the same button in the window's icon row.
     const open = async (p: Page, start: string) => {
-      await p.getByRole("group", { name: "Add to your post" }).getByRole("button", { name: start, exact: true }).click();
-      return p.getByRole("dialog", { name: "New post" });
+      const dialog = p.getByRole("dialog", { name: "New post" });
+      if ((p.viewportSize()?.width ?? 0) >= 1024) await p.getByRole("group", { name: "Add to your post" }).getByRole("button", { name: start, exact: true }).click();
+      else {
+        // Phones: Attach is in the window's icon row; Event is one of the attach list's kinds.
+        await p.getByRole("button", { name: "New post", exact: true }).click();
+        await dialog.getByRole("group", { name: "Add to your post" }).getByRole("button", { name: "Attach", exact: true }).click();
+        if (start !== "Attach") await dialog.getByRole("region", { name: "Attach" }).getByRole("button", { name: start, exact: true }).click();
+      }
+      return dialog;
     };
     const scenes: Scene[] = [
       ["feed-member", m, `/communities/${slug}/forum`],

@@ -114,7 +114,7 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
-      <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
         <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined}
           phone={<>
             <PhoneRoundButton asChild label={t("myCommunities")} className="-ms-1.5"><Link href="/account/communities" prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>

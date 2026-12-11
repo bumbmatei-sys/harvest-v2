@@ -44,7 +44,7 @@ export function CommunityMenu({ slug, base, link, name, here, canLeave = false }
   return <>
     <DropdownMenu modal={false}>
       <div className="flex min-w-0 items-center gap-2.5">
-        <UserAvatar name={name} className="size-9 rounded-lg [&_[data-slot=avatar-fallback]]:rounded-lg" />
+        <UserAvatar name={name} className="size-9 rounded-lg [&_[data-slot=avatar-fallback]]:rounded-lg [&_[data-slot=avatar-fallback]]:border [&_[data-slot=avatar-fallback]]:bg-card [&_[data-slot=avatar-fallback]]:text-xs [&_[data-slot=avatar-fallback]]:font-semibold" />
         <div className="grid min-w-0">
           <h1 className="min-w-0">
             <DropdownMenuTrigger asChild>

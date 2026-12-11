@@ -39,7 +39,7 @@ export function EventsFilterMenu({ base, month, current }: { base: string; month
   const label = items.find((item) => item.id === current)?.label ?? items[0].label;
   return <div data-density="compact" className="lg:hidden">
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="rounded-full" aria-label={`${t("viewLabel")}: ${label}`} data-events-filter="">{label}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="rounded-full" aria-label={t("viewCurrent", { view: label })} data-events-filter="">{label}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={4} collisionPadding={8} className="w-max min-w-44 rounded-2xl p-1.5">
         {items.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11 gap-3 rounded-xl px-3 text-sm">
           <Link href={item.href} prefetch={false} aria-current={item.id === current ? "page" : undefined}><Check aria-hidden="true" className={item.id === current ? "" : "invisible"} />{item.label}</Link>
