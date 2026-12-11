@@ -301,6 +301,13 @@
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
+    "phoneNotificationsBack": "Back",
+    "notificationSettings": "Notification settings",
+    "notificationReminders": "Remind me",
+    "notificationFilter": "Show",
+    "notificationAll": "All",
+    "notificationUnreadCount": "{count, plural, =0 {No unread notifications} one {# unread} other {# unread}}",
+    "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
     "phoneActivity": "Activity",
     "phoneAll": "All",
@@ -322,7 +329,8 @@
     "gifts": "Gifts",
     "recurringGifts": "Recurring gifts",
     "givingImport": "Import statement",
-    "receiptSettings": "Receipts"
+    "receiptSettings": "Receipts",
+    "referrals": "Referrals"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -555,7 +563,9 @@
       "subtitle": "Files are added to this ministry's Harvest files."
     },
     "noValue": "–",
-    "location": "File location"
+    "location": "File location",
+    "views": "Show",
+    "phoneCount": "{count, plural, one {# file} other {# files}}"
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -2400,7 +2410,17 @@
     "invitationExpired": "This invitation has expired. Ask for a new one.",
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
-    "registrationFormTitle": "{name} registration"
+    "registrationFormTitle": "{name} registration",
+    "search": "Search campaigns",
+    "statusTabs": "Show campaigns",
+    "all": "All",
+    "progress": "Progress",
+    "percentComplete": "{percent}% complete",
+    "progressOf": "{name} progress",
+    "until": "Until {date}",
+    "noMatch": "No campaigns match your search",
+    "noneInView": "No campaigns here",
+    "moreActions": "More"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -3171,7 +3191,11 @@
     },
     "open": "Open",
     "explore": "Explore Discover",
-    "joinedTitle": "Joined communities"
+    "joinedTitle": "Joined communities",
+    "search": "Search communities",
+    "newCommunity": "New community",
+    "phoneCount": "{count, plural, one {# community} other {# communities}}",
+    "noMatches": "No communities match"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -4754,7 +4778,23 @@
     "allDay": "All day",
     "moreAtTime": "{count, plural, one {# more event at this time} other {# more events at this time}}",
     "sameTime": "At the same time",
-    "emptyWeek": "No events this week."
+    "emptyWeek": "No events this week.",
+    "search": "Search events",
+    "filtersLabel": "Show events",
+    "filters": {
+      "upcoming": "Upcoming",
+      "drafts": "Drafts",
+      "past": "Past"
+    },
+    "phoneCount": "{count, plural, one {# event} other {# events}}",
+    "emptyComing": "No events coming up",
+    "emptyDrafts": "No drafts",
+    "emptyPast": "No past events",
+    "noMatch": "No events match your search",
+    "pastEvents": "Past events",
+    "moreActions": "More",
+    "eventActions": "Event actions",
+    "attendees": "Attendees"
   },
   "SocialPublish": {
     "nav": {
@@ -5694,7 +5734,10 @@
       "AUTO_DM_RULE_LIMIT": "The limit of 250 rules is reached.",
       "AUTO_DM_ALREADY_ENABLED": "The rule is already on.",
       "AUTO_DM_REVIEW_REQUIRED": "The review expired. Start it again."
-    }
+    },
+    "searchRules": "Search rules",
+    "phoneCount": "{count, plural, one {# rule} other {# rules}}",
+    "noMatches": "No rules match"
   },
   "SocialInbox": {
     "title": "Inbox",
@@ -5990,6 +6033,7 @@
       "ministry": "Ministry details",
       "members": "Members",
       "churchNetwork": "Church network",
+      "referrals": "Referrals",
       "connections": "Connections",
       "crm": "CRM"
     },
@@ -6930,7 +6974,9 @@
       "starred": "Starred",
       "linked": "Linked to a person",
       "draftNoRecipient": "(no recipient)",
-      "filters": "Folders"
+      "filters": "Folders",
+      "phoneCount": "· {more, select, more {{count}+ conversations} other {{count, plural, one {# conversation} other {# conversations}}}}",
+      "phoneCountDrafts": "· {more, select, more {{count}+ drafts} other {{count, plural, one {# draft} other {# drafts}}}}"
     },
     "search": {
       "label": "Search email",
@@ -7762,7 +7808,9 @@
         "picture": "Picture",
         "video": "Video"
       }
-    }
+    },
+    "moreActions": "More actions",
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -11582,7 +11630,17 @@
     "moveUpItem": "Move up",
     "moveDownItem": "Move down",
     "removeItem": "Remove",
-    "dialogDescription": "Shown on your public pages."
+    "dialogDescription": "Shown on your public pages.",
+    "search": "Search ways to give",
+    "showFilter": "Show",
+    "chips": {
+      "all": "All",
+      "shown": "Shown",
+      "hidden": "Hidden"
+    },
+    "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
+    "noMatches": "No ways to give match",
+    "resetFilters": "Reset filters"
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -11775,7 +11833,11 @@
     "nextPage": "Next page",
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
-    "characterCount": "{count}/{max}"
+    "characterCount": "{count}/{max}",
+    "phoneKind": "Fundraiser",
+    "moreActions": "More actions",
+    "phoneAll": "All",
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -11903,6 +11965,9 @@
       "none": "No other members to ask"
     },
     "teams": {
+      "next": "Next serving",
+      "nextAt": "{day}, {time}",
+      "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
       "empty": "No teams yet",
       "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
@@ -13293,7 +13358,9 @@
       "filterAll": "All",
       "scheduleLine": "{frequency} · {since}",
       "dueLine": "Due {date} · {amount}",
-      "noNext": "None"
+      "noNext": "None",
+      "all": "All",
+      "phoneCount": "{count, plural, one {# recurring giver} other {# recurring givers}}"
     },
     "import": {
       "title": "Import bank statement",
@@ -13366,7 +13433,15 @@
       "nothing": "Nothing to review",
       "newUpload": "Upload another statement",
       "unnamed": "No name",
-      "expires": "Kept until {date}"
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
     },
     "settings": {
       "title": "Receipts",
@@ -13637,6 +13712,229 @@
         "pick": "Pick one document.",
         "use": "Use as notes"
       }
+    }
+  },
+  "ConnectMinistry": {
+    "linksPageTitle": "QR codes and links",
+    "linksTitle": "QR codes and links",
+    "linksLabel": "QR codes and links",
+    "searchLinks": "Search links",
+    "statusLabel": "Link status",
+    "chips": {
+      "all": "All",
+      "published": "Active",
+      "disabled": "Paused",
+      "draft": "Drafts"
+    },
+    "linkCount": "{count, plural, one {# link} other {# links}}",
+    "newLink": "New link",
+    "emptyLinks": "No links yet",
+    "noLinkMatches": "No links match",
+    "loadMore": "Load more",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "campaign": "Campaign",
+      "address": "Address",
+      "created": "Created",
+      "form": "Form",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "untitled": "Untitled link",
+    "linkCaption": "{address} · {campaign}",
+    "campaign": "Campaign",
+    "chooseCampaign": "Choose a campaign",
+    "noCampaigns": "Create a campaign first",
+    "detailTitle": "Connection link",
+    "details": "Details",
+    "linkSettings": "Link settings",
+    "status": "Status",
+    "form": "Form",
+    "formVersion": "Form version",
+    "expires": "Expires",
+    "never": "Never",
+    "landingPage": "Landing page",
+    "openCampaign": "Open campaign",
+    "responsesPageTitle": "Responses",
+    "responsesTitle": "Responses",
+    "responsesLabel": "Responses",
+    "searchResponses": "Search responses",
+    "responseStatusLabel": "Response status",
+    "responseChips": {
+      "all": "All",
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseStatuses": {
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseCount": "{count, plural, one {# response} other {# responses}}",
+    "responseCountMore": "{count}+ responses",
+    "emptyResponses": "No responses yet",
+    "noResponseMatches": "No responses match",
+    "responseForm": "Response form",
+    "responseCaption": "{form} · {date}",
+    "responseTitle": "Response",
+    "openResponse": "Open response {date}",
+    "close": "Close",
+    "link": "Link",
+    "purposes": "Agreed to",
+    "noPurposes": "Nothing in force",
+    "purposeNames": {
+      "newsletter": "Newsletter",
+      "outreach_follow_up": "Follow-up",
+      "account_communications": "Account messages"
+    },
+    "keepsUntil": "Kept until",
+    "privateNote": "Names, contact details and answers stay private.",
+    "followUpCount": "{count, plural, one {# case} other {# cases}}",
+    "followUpCountMore": "{count}+ cases"
+  },
+  "ChurchReferrals": {
+    "title": "Referrals",
+    "area": "Connect",
+    "detailTitle": "Referral",
+    "reference": "Referral {reference}",
+    "states": {
+      "sent": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "expired": "Expired"
+    },
+    "sentOn": "Sent {date}",
+    "readableUntil": "Readable until {date}",
+    "nextPage": "Next page",
+    "unavailable": "This referral is not available",
+    "backToReferrals": "Back to referrals",
+    "person": "Person",
+    "firstName": "First name",
+    "email": "Email",
+    "phone": "Phone",
+    "note": "Note",
+    "from": "From",
+    "unnamedChurch": "Unnamed church",
+    "actionsTitle": "Decision",
+    "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
+    "responsibleSenderLine": "{name} stays responsible until you accept.",
+    "inbox": {
+      "title": "Received",
+      "label": "Received referrals",
+      "empty": "No referrals received",
+      "open": "Open {reference}",
+      "pages": "Received referral pages"
+    },
+    "sent": {
+      "title": "Sent",
+      "label": "Sent referrals",
+      "empty": "No referrals sent",
+      "pages": "Sent referral pages"
+    },
+    "columns": {
+      "church": "To",
+      "referral": "Referral",
+      "state": "Status",
+      "sent": "Sent",
+      "responsible": "Responsible",
+      "until": "Readable until",
+      "actions": "Actions"
+    },
+    "responsibleUs": "Your ministry",
+    "responsibleThem": "Receiving church",
+    "withdraw": {
+      "open": "Withdraw",
+      "label": "Withdraw {reference}",
+      "title": "Withdraw this referral?",
+      "body": "The receiving church can no longer open it and its details are erased.",
+      "confirm": "Withdraw",
+      "done": "Referral withdrawn"
+    },
+    "actions": {
+      "accept": "Accept",
+      "decline": "Decline",
+      "spam": "Report spam",
+      "more": "More actions",
+      "keep": "Keep",
+      "declineTitle": "Decline this referral?",
+      "declineBody": "Your ministry can no longer open it. The sending church stays responsible.",
+      "declineConfirm": "Decline",
+      "spamTitle": "Report this referral as spam?",
+      "spamBody": "Harvest staff review the report. Nothing is sent to the sending church.",
+      "spamConfirm": "Report",
+      "accepted": "Referral accepted",
+      "acceptedAdded": "Referral accepted and added to your CRM",
+      "declined": "Referral declined",
+      "reported": "Reported as spam"
+    },
+    "accept": {
+      "title": "Add to my CRM?",
+      "body": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral from {name}.",
+      "bodyUnnamed": "Accepting makes your ministry responsible. The CRM contact is recorded as a referral.",
+      "addToCrm": "Accept and add to CRM",
+      "acceptOnly": "Accept only"
+    },
+    "history": {
+      "title": "History",
+      "label": "Referral history",
+      "sent": "Referral sent",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "until": "Readable until, then erased"
+    },
+    "refer": {
+      "open": "Refer to another church",
+      "title": "Refer to another church",
+      "description": "Linked churches with a referral contact.",
+      "search": "Search churches",
+      "noMatch": "No churches match.",
+      "none": "No linked church can receive referrals yet.",
+      "unavailable": "Referrals are not available.",
+      "failed": "Churches could not be loaded.",
+      "pick": "Pick a church.",
+      "continue": "Continue",
+      "cancel": "Cancel",
+      "back": "Back",
+      "send": "Send referral",
+      "close": "Done",
+      "detailsTitle": "What they want to share",
+      "consentTitle": "Their consent",
+      "doneTitle": "Referral sent",
+      "summary": "From {from} to {to}",
+      "from": "From",
+      "to": "To",
+      "firstName": "First name",
+      "contactKind": "Contact by",
+      "email": "Email",
+      "phone": "Phone",
+      "note": "Note (optional)",
+      "wordingEmail": "email address",
+      "wordingPhone": "phone number",
+      "shareFirstName": "First name: {value}",
+      "shareEmail": "Email: {value}",
+      "sharePhone": "Phone: {value}",
+      "shareNote": "Their note",
+      "agreedInPerson": "They agreed in person to this wording",
+      "age16": "They confirmed they are 16 or older",
+      "consentDate": "Date of consent",
+      "doneBody": "{name} can review it for 90 days.",
+      "accessCode": "Their access code",
+      "copyAccessCode": "Copy access code",
+      "sent": "Referral sent"
+    },
+    "liaisons": {
+      "title": "Referral contacts",
+      "find": "Find people",
+      "noMatch": "No people match.",
+      "chosen": "Chosen",
+      "notChosen": "Not chosen",
+      "summary": "{count, plural, one {# contact} other {# contacts}}: {names}",
+      "none": "No contacts: your ministry cannot receive referrals.",
+      "save": "Save",
+      "saved": "Referral contacts saved",
+      "loadFailed": "Referral contacts could not be loaded.",
+      "retry": "Try again"
     }
   }
 }

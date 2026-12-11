@@ -41,7 +41,7 @@ export function CardsEmptyState({ cards, title, description, action, className, 
                 />
                 <Badge
                   className={cn(
-                    "absolute -bottom-1 -left-2 h-4 rounded-sm px-1 text-[10px] font-semibold",
+                    "absolute -bottom-1 -left-2 h-5 rounded-sm px-1 text-xs font-semibold",
                     card.badge,
                   )}
                 >

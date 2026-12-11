@@ -1,0 +1,34 @@
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { testDatabase } from "../database";
+import { readStoreAnalytics } from "../../src/server/store-analytics";
+
+it("returns suppressed UTC enrolments and joins to ministry owners and admins", async () => {
+  const fixture = await testDatabase({ migrationOwner: true });
+  const tenant = randomUUID(), course = randomUUID(), community = randomUUID();
+  try {
+    await fixture.admin.query(`insert into users (id, name, email)
+      select 'synthetic-' || n, 'Synthetic fixture', 'synthetic-' || n || '@example.invalid' from generate_series(1, 7) n`);
+    await fixture.admin.query("insert into workspaces (tenant_id, name, created_by) values ($1, 'Synthetic store', 'synthetic-1')", [tenant]);
+    await fixture.admin.query(`insert into workspace_members (tenant_id,user_id,role_id)
+      values ($1,'synthetic-1','owner'), ($1,'synthetic-2','admin'), ($1,'synthetic-3','member')`, [tenant]);
+    await fixture.admin.query(`insert into catalog_items (tenant_id,id,slug,title,kind)
+      values ($1,$2,'synthetic-course','Course','course')`, [tenant, course]);
+    await fixture.admin.query(`insert into catalog_enrolments (tenant_id,item_id,user_id)
+      select $1,$2,'synthetic-' || n from generate_series(1,5) n`, [tenant, course]);
+    await fixture.admin.query(`insert into communities (tenant_id,id,slug,name)
+      values ($1,$2,'synthetic-community','Community')`, [tenant, community]);
+    await fixture.admin.query(`insert into community_memberships (tenant_id,community_id,user_id,joined_at)
+      values ($1,$2,'synthetic-6',now() - interval '1 day')`, [tenant, community]);
+    const report = await readStoreAnalytics(fixture.db, "synthetic-1", tenant);
+    expect(report.days).toHaveLength(30);
+    expect(report.days.slice(-3).map((day) => day.count)).toEqual([0, null, 5]);
+    expect(report.items).toEqual([
+      { id: community, title: "Community", kind: "community", count: null },
+      { id: course, title: "Course", kind: "course", count: 5 },
+    ]);
+    await expect(readStoreAnalytics(fixture.db, "synthetic-2", tenant)).resolves.toEqual(report);
+    await expect(readStoreAnalytics(fixture.db, "synthetic-3", tenant)).rejects.toMatchObject({ status: 403 });
+    await expect(readStoreAnalytics(fixture.db, "synthetic-7", tenant)).rejects.toMatchObject({ status: 403 });
+  } finally { await fixture.close(); }
+});
