@@ -68,7 +68,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(caseLinks(page)).toHaveCount(1);
       await expect(page.getByRole("link", { name: `Case ${reference(c2.id)}`, exact: true })).toBeVisible();
       await page.getByRole("tab", { name: "No response" }).click();
-      await expect(page.getByText("No cases in this state")).toBeVisible();
+      await expect(page.getByText("No cases in this state").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "Show all cases" }).click();
       await expect(caseLinks(page)).toHaveCount(5);
       // Opening cases is idempotent: nothing new to open, nothing sent.
@@ -97,7 +97,8 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(caseLinks(m)).toHaveCount(2); // c0 and the case the owner just assigned (c2)
       await expect(m.getByRole("link", { name: `Case ${reference(c1.id)}` })).toHaveCount(0);
       await expect(m.getByRole("button", { name: "Open cases" })).toHaveCount(0);
-      await expect(m.getByRole("tab")).toHaveText(["All", "Assigned", "Attempted", "No response", "Connected"]);
+      // Phone list (M4b): the state tabs are the PhoneListHead filter chips (links) below 1024px.
+      await expect(m.getByRole("navigation", { name: "Filter by state" }).getByRole("link")).toHaveText(["All", "Assigned", "Attempted", "No response", "Connected"]);
       await m.goto(`${queue}/${c0.id}`);
       await expect(m.getByRole("heading", { level: 1, name: `Case ${reference(c0.id)}` })).toBeVisible();
       await expect(m.getByRole("button", { name: "Mark attempted" })).toBeVisible();
@@ -181,7 +182,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(caseLinks(page)).toHaveCount(5);
       if (width < 768) { await expect(page.locator('[data-slot="data-table-card"]')).toHaveCount(5); await tall(caseLinks(page)); await tall(page.getByRole("link", { name: "Open contact" })); }
       else if (width >= 1280) await expect(page.getByRole("table", { name: "Follow-up cases" })).toBeVisible();
-      if (width < 1024) { await tall(page.getByRole("button", { name: "Open cases" })); await tall(page.getByRole("tab")); }
+      if (width < 1024) { await tall(page.getByRole("button", { name: "Open cases" })); await tall(page.getByRole("navigation", { name: "Filter by state" }).getByRole("link")); }
       await audit(page, `queue ${label}`); await shot(page, "queue");
       await page.goto(`${queue}/${c2.id}`);
       await expect(page.getByRole("heading", { level: 1, name: `Case ${reference(c2.id)}` })).toBeVisible();

@@ -9,7 +9,12 @@ export type ReferralState = "sent" | "accepted" | "declined" | "withdrawn" | "ex
 export type ReferralStatus = {
   id: string; state: ReferralState; version: number; sentAt: string; expiresAt: string; decidedAt: string | null; acceptedAt: string | null; responsibleTenant: string;
 };
-export type ReferralPage = { items: ReferralStatus[]; next: { before: string; id: string } | null };
+/**
+ * A listed referral: lifecycle metadata and the other church's current published public name (the sending church in the inbox, the receiving church in
+ * the sent list), or null when that church has no published public name. Never any detail of the person.
+ */
+export type ReferralListItem = ReferralStatus & { counterpartName: string | null };
+export type ReferralPage = { items: ReferralListItem[]; next: { before: string; id: string } | null };
 export type ReferralDestination = { tenantId: string; name: string };
 export type ReferralNotice = { version: string; locale: string; wording: string; details: string };
 export type ReferralInvite = {
@@ -18,11 +23,14 @@ export type ReferralInvite = {
 export type ContactKind = "email" | "phone";
 export type ReferralPayload = { firstName: string; contact: { kind: ContactKind; value: string }; note?: string };
 /** The liaison's projection of one referral: lifecycle metadata, the sending church's shown name and the consented details. */
-export type ReferralDetail = ReferralStatus & { sendingName: string; payload: ReferralPayload };
+export type ReferralDetail = ReferralListItem & { sendingName: string; payload: ReferralPayload };
 
 export const referralTone = defineStatusTones({ sent: "warning", accepted: "success", declined: "neutral", withdrawn: "danger", expired: "pending" });
 /** Short, stable reference for a referral. The id is random, so it reveals nothing. */
 export const referralReference = (id: string) => id.replace(/-/g, "").slice(0, 8).toUpperCase();
+
+/** The church name to show: its published public name, or the neutral label when it has none published. */
+export const churchLabel = (name: string | null | undefined, neutral: string) => name?.trim() || neutral;
 
 /** The receiving church opens only pending and accepted referrals (founder data-minimisation decision, 10 Dec 2026). */
 export const recipientCanOpen = (state: ReferralState) => state === "sent" || state === "accepted";
@@ -56,5 +64,12 @@ export function referralPayload(form: { firstName: string; kind: ContactKind; co
  * area). Viewers, guests and collaborators without that access are left out rather than refused on Save.
  */
 export function liaisonCandidates(members: readonly MemberAccess[]): MemberAccess[] {
-  return members.filter((member) => member.role === "owner" || member.role === "admin" || member.role === "member" || (member.role === "collaborator" && member.grants.connect === "manage"));
+  return members.filter((member) => liaisonEligibleRoles.has(connectRole(member)));
+}
+const liaisonEligibleRoles = new Set(["owner", "admin", "member"]);
+/** The member's role for the Connect area as the server's access_role reads it: a collaborator's Connect grant (manage = admin, view = viewer, none = guest). */
+function connectRole(member: Pick<MemberAccess, "role" | "grants">): string {
+  if (member.role !== "collaborator") return member.role;
+  const level = member.grants.connect;
+  return level === "manage" ? "admin" : level ? "viewer" : "guest";
 }

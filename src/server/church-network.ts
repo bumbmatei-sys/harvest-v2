@@ -7,7 +7,12 @@ import { withUser } from "./tenancy";
 
 type ChurchLink = { id: string; parentId: string; childId: string; status: "pending" | "linked" | "unlinked" };
 /** counterpartName is the other ministry's public profile name, or null when it has none published. */
-type ListedLink = Omit<ChurchLink, "status"> & { status: "pending" | "linked"; counterpartName: string | null };
+type ListedLink = Omit<ChurchLink, "status"> & {
+  status: "pending" | "linked";
+  counterpartName: string | null;
+  requestedAt: string;
+  linkedAt: string | null;
+};
 type Refusal = { refused: "public_name_required" | "requester_name_missing" };
 type ChurchSummary = ChurchLink & { activeOutreachCampaigns: number };
 type Action = "request" | "accept" | "unlink" | "count";

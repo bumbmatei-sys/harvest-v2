@@ -13366,7 +13366,15 @@
       "nothing": "Nothing to review",
       "newUpload": "Upload another statement",
       "unnamed": "No name",
-      "expires": "Kept until {date}"
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
     },
     "settings": {
       "title": "Receipts",
@@ -13398,6 +13406,84 @@
     },
     "receiptAction": "Receipt"
   },
+  "ConnectMinistry": {
+    "linksPageTitle": "QR codes and links",
+    "linksTitle": "QR codes and links",
+    "linksLabel": "QR codes and links",
+    "searchLinks": "Search links",
+    "statusLabel": "Link status",
+    "chips": {
+      "all": "All",
+      "published": "Active",
+      "disabled": "Paused",
+      "draft": "Drafts"
+    },
+    "linkCount": "{count, plural, one {# link} other {# links}}",
+    "newLink": "New link",
+    "emptyLinks": "No links yet",
+    "noLinkMatches": "No links match",
+    "loadMore": "Load more",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "campaign": "Campaign",
+      "address": "Address",
+      "created": "Created",
+      "form": "Form",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "untitled": "Untitled link",
+    "linkCaption": "{address} · {campaign}",
+    "campaign": "Campaign",
+    "chooseCampaign": "Choose a campaign",
+    "noCampaigns": "Create a campaign first",
+    "detailTitle": "Connection link",
+    "details": "Details",
+    "linkSettings": "Link settings",
+    "status": "Status",
+    "form": "Form",
+    "formVersion": "Form version",
+    "expires": "Expires",
+    "never": "Never",
+    "landingPage": "Landing page",
+    "openCampaign": "Open campaign",
+    "responsesPageTitle": "Responses",
+    "responsesTitle": "Responses",
+    "responsesLabel": "Responses",
+    "searchResponses": "Search responses",
+    "responseStatusLabel": "Response status",
+    "responseChips": {
+      "all": "All",
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseStatuses": {
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseCount": "{count, plural, one {# response} other {# responses}}",
+    "responseCountMore": "{count}+ responses",
+    "emptyResponses": "No responses yet",
+    "noResponseMatches": "No responses match",
+    "responseForm": "Response form",
+    "responseCaption": "{form} · {date}",
+    "responseTitle": "Response",
+    "openResponse": "Open response {date}",
+    "close": "Close",
+    "link": "Link",
+    "purposes": "Agreed to",
+    "noPurposes": "Nothing in force",
+    "purposeNames": {
+      "newsletter": "Newsletter",
+      "outreach_follow_up": "Follow-up",
+      "account_communications": "Account messages"
+    },
+    "keepsUntil": "Kept until",
+    "privateNote": "Names, contact details and answers stay private.",
+    "followUpCount": "{count, plural, one {# case} other {# cases}}",
+    "followUpCountMore": "{count}+ cases"
+  },
   "ChurchReferrals": {
     "title": "Referrals",
     "area": "Connect",
@@ -13421,6 +13507,7 @@
     "phone": "Phone",
     "note": "Note",
     "from": "From",
+    "unnamedChurch": "Unnamed church",
     "actionsTitle": "Decision",
     "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
     "responsibleSenderLine": "{name} stays responsible until you accept.",
@@ -13438,6 +13525,7 @@
       "pages": "Sent referral pages"
     },
     "columns": {
+      "church": "To",
       "referral": "Referral",
       "state": "Status",
       "sent": "Sent",

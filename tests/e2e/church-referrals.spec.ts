@@ -9,7 +9,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 
 // HC-18 church referral screens (10 Dec 2026): two linked synthetic ministries. B's owner chooses the referral contacts in Settings; A sends a referral
 // with in-person consent from Connect > Referrals; B's liaison opens it, accepts and adds the person to B's CRM; a declined referral can no longer be
-// opened by B; A withdraws a pending referral; B reports spam; a viewer gets a not-found page and 404 routes. 1440 and 390, light and dark, with axe,
+// opened by B; A withdraws a pending referral; B reports spam; both lists and the detail name the other church (its published public name, or
+// "Unnamed church" when it has none); a viewer gets a not-found page and 404 routes. 1440 and 390, light and dark, with axe,
 // sideways-scroll and 44px checks. Synthetic data only (@example.invalid and 555-01xx); nothing is sent. Screenshots go to CHURCH_REFERRAL_SHOTS.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
@@ -144,6 +145,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await expect(refer).toHaveCount(0);
     const sent = page.locator("[data-referrals-sent]");
     await expect(sent.getByText("Waiting")).toBeVisible();
+    await expect(sent.locator("[data-sent-church]").first()).toHaveText(hope); // the receiving church's public name, after sending
     await audit(page, "referrals-1440-sent", false);
 
     // Three more through the routes: one to decline, one to withdraw, one to report.
@@ -155,9 +157,10 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await bPage.goto(`${baseB}/connect/referrals`);
     const inbox = bPage.locator("[data-referral-inbox]");
     await expect(inbox.locator("[data-referral-row]")).toHaveCount(3);
-    await expect(inbox).not.toContainText("Ana"); // the list carries no names
+    await expect(inbox).not.toContainText("Ana"); // the list carries none of the person's details
+    await expect(inbox.locator("[data-referral-church]")).toHaveText([grace, grace, grace]); // the sending church's public name on every row
     await audit(bPage, "inbox-1440", false);
-    await inbox.getByRole("link", { name: reference(acceptId), exact: true }).click();
+    await inbox.getByRole("link", { name: `${grace} ${reference(acceptId)}`, exact: true }).click();
     const detail = bPage.locator(`[data-referral-detail="${acceptId}"]`);
     await expect(detail.locator('[data-referral-field="firstName"]')).toContainText("Ana");
     await expect(detail.locator('[data-referral-field="contact"]')).toContainText("ana.referral@example.invalid");
@@ -205,6 +208,7 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     // ---- A (1440): the sent list shows each state; withdraw the pending one ------------------------------------------------------------------------
     await page.goto(`${baseA}/connect/referrals`);
     await expect(sent.locator(`[data-sent-referral="${acceptId}"]`)).toBeVisible();
+    await expect(sent.locator(`[data-sent-church="${acceptId}"]`)).toHaveText(hope);
     await sent.getByRole("button", { name: `Withdraw ${reference(withdrawId)}` }).click();
     await expect(page.getByRole("alertdialog")).toContainText("The receiving church can no longer open it");
     await audit(page, "sent-1440-withdraw-confirm", false, "[role=alertdialog]");
@@ -243,6 +247,20 @@ test("church referrals: liaisons, in-person consent, accept and add to CRM, decl
     await bPage.goto(`${baseB}/crm/people?settings=referrals`);
     await expect(bPage.locator("[data-referral-liaisons-panel]")).toBeVisible();
     await audit(bPage, "liaisons-390", true, "[data-settings-dialog]");
+
+    // ---- A church with no published public name shows the neutral label in the inbox, the detail and the sent list --------------------------------
+    await admin.q("update ministry_profile_fields set visibility = 'staff' where tenant_id = $1 and field = 'name'", [a]);
+    await bPage.goto(`${baseB}/connect/referrals`);
+    await expect(inbox.locator("[data-referral-church]").first()).toHaveText("Unnamed church");
+    await expect(inbox).not.toContainText(grace);
+    await audit(bPage, "inbox-390-unnamed", true);
+    await bPage.goto(`${baseB}/connect/referrals/${acceptId}`);
+    await expect(bPage.locator('[data-referral-field="from"]')).toHaveText(/Unnamed church/);
+    await admin.q("update ministry_profile_fields set visibility = 'public' where tenant_id = $1 and field = 'name'", [a]);
+    await admin.q("update ministry_profile_fields set visibility = 'staff' where tenant_id = $1 and field = 'name'", [b]);
+    await page.goto(`${baseA}/connect/referrals`);
+    await expect(sent.locator(`[data-sent-church="${acceptId}"]`)).toHaveText("Unnamed church");
+    await admin.q("update ministry_profile_fields set visibility = 'public' where tenant_id = $1 and field = 'name'", [b]);
 
     // ---- A viewer: no Referrals entry, a not-found page and 404 routes; a B member who is not a liaison cannot read a referral -----------------------
     const viewer = await context(browser), viewerMail = email("viewer");
