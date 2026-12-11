@@ -32,7 +32,7 @@ const addressOf = (tab: Tab) => tab.index >= 0 ? tab.history[tab.index] : null;
  * stores it. A browser cannot reliably tell whether a site refuses to be framed, so a frame that fails or does not load in time shows the blocked card,
  * and "Open in a new tab" is always in the More menu. Bookmarks and the notice dismissal are the person's own, saved on the server.
  */
-export function OfficeBrowser({ tenantId, initialBookmarks, noticeDismissed }: { tenantId: string; initialBookmarks: Bookmark[]; noticeDismissed: boolean }) {
+export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDismissed }: { tenantId: string; appOrigin: string; initialBookmarks: Bookmark[]; noticeDismissed: boolean }) {
   const t = useTranslations("OfficeBrowser");
   const api = React.useMemo(() => browserApi(tenantId), [tenantId]);
   const next = React.useRef(1);
@@ -174,7 +174,7 @@ export function OfficeBrowser({ tenantId, initialBookmarks, noticeDismissed }: {
           const at = addressOf(tab);
           return (
             <TabsContent key={tab.id} value={tab.id} forceMount className="data-[state=inactive]:hidden" data-testid="browser-content">
-              {at ? <BrowserFrame key={`${tab.index}:${tab.reload}:${at}`} address={at} />
+              {at ? <BrowserFrame key={`${tab.index}:${tab.reload}:${at}`} address={at} appOrigin={appOrigin} />
                 : <EmptyState icon={GlobeIcon} title={t("startTitle")} description={t("startHint")} solid headingLevel={2} className="shadow-soft h-[calc(100dvh-16rem)] min-h-80" />}
             </TabsContent>
           );
@@ -205,16 +205,16 @@ export function OfficeBrowser({ tenantId, initialBookmarks, noticeDismissed }: {
  * One site in a sandboxed frame (scripts, forms, pop-ups and its own origin, only for the address the person entered; no referrer). The blocked card
  * replaces it when the frame reports an error or no load event arrives within `browserLoadTimeout`.
  */
-function BrowserFrame({ address }: { address: string }) {
+function BrowserFrame({ address, appOrigin }: { address: string; appOrigin: string }) {
   const t = useTranslations("OfficeBrowser");
   const [state, setState] = React.useState<"loading" | "loaded" | "blocked">("loading");
   React.useEffect(() => {
-    if (!framable(address, window.location.origin)) return;
+    if (!framable(address, appOrigin)) return;
     const timer = window.setTimeout(() => setState((now) => now === "loading" ? "blocked" : now), browserLoadTimeout);
     return () => window.clearTimeout(timer);
-  }, [address]);
-  // Harvest's own origin is never framed (it could lift the sandbox): the card offers it in a new tab straight away.
-  const own = typeof window !== "undefined" && !framable(address, window.location.origin);
+  }, [address, appOrigin]);
+  // Harvest's own origin (the configured app origin, from the server) is never framed (it could lift the sandbox): the card offers it in a new tab.
+  const own = !framable(address, appOrigin);
   if (state === "blocked" || own) return <div className="shadow-soft bg-card rounded-xl border" data-reason={own ? "same-origin" : "not-loaded"}><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
   return (
     <div className="shadow-soft bg-card overflow-hidden rounded-xl border">

@@ -7,6 +7,7 @@ import { requireOfficeScreens } from "@/server/office-gate";
 import { browserState } from "@/server/office-browser";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { appOrigin } from "@/lib/site-address";
 import { AccessState } from "@/components/access-state";
 import { OfficeBrowser } from "@/components/office/browser/browser";
 
@@ -25,5 +26,5 @@ export default async function BrowserPage({ params }: { params: Promise<{ tenant
   if (!workspace || !can(workspace.role, "office:browser")) return <AccessState />;
   const state = await browserState(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!state) return <AccessState />;
-  return <OfficeBrowser tenantId={tenantId} initialBookmarks={state.bookmarks} noticeDismissed={state.noticeDismissed} />;
+  return <OfficeBrowser tenantId={tenantId} appOrigin={appOrigin()} initialBookmarks={state.bookmarks} noticeDismissed={state.noticeDismissed} />;
 }
