@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Building2, Mail, NotebookText, Phone, SearchX, UserRound } from "lucide-react";
+import { Building2, Mail, NotebookText, Phone, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { readReferral } from "@/server/church-referrals";
@@ -38,7 +38,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
   const back = `/workspaces/${tenantId}/connect/referrals`;
   const found = uuidInput.safeParse(referralId).success ? await readReferral(getDb(), session.user.id, tenantId, referralId)
     .then((item) => item as ReferralDetail, (error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; }) : null;
-  if (!found) return <EmptyState solid icon={SearchX} illustration="notFound" title={t("unavailable")} headingLevel={2}
+  if (!found) return <EmptyState solid illustration="notFound" title={t("unavailable")} headingLevel={2}
     action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToReferrals")}</Link></Button>} />;
   // The sending church as the directory and church network show it now: its published public name, or the neutral label when it has none.
   const item = found, contact = item.payload.contact, from = churchLabel(item.counterpartName, t("unnamedChurch"));

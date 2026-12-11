@@ -1,7 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (Harvest Mobile M8, approved 10 Dec 2026): stat-card12 (PhoneStatPair), chart69 (PhoneViewsChart) and list-block5 (StoreTopItems). No kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChartNoAxesColumn } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
 import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
@@ -31,6 +30,6 @@ export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; rep
       ? <StoreTopItems title={t("top")} description={t("topRange")} items={summary.top.map((item) => ({ id: item.id, title: item.title, kind: item.kind, kindLabel: t(`kinds.${item.kind}`),
         value: item.count === null ? t("hidden") : format.number(item.count),
         href: `/workspaces/${tenantId}/${item.kind === "community" ? `communities/${item.id}/edit` : `products/${item.id}`}` }))} />
-      : <EmptyState icon={ChartNoAxesColumn} illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" />}
+      : <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" />}
   </div>;
 }

@@ -16,7 +16,7 @@ import { HardOffNotice } from "@/components/social/auto-dm/hard-off-notice";
 import { RuleActivity } from "@/components/social/auto-dm/rule-activity";
 import { RuleEditor } from "@/components/social/auto-dm/rule-editor";
 import { useAutoDmData } from "@/components/social/auto-dm/use-auto-dm";
-import { SearchX, UserCog } from "lucide-react";
+import { UserCog } from "lucide-react";
 
 /** One rule: its settings in the editor and its activity, or the new-rule editor when `ruleId` is null. A rule that is not visible to this person reads as not found. */
 export function RuleScreen({ tenantId, ruleId, you }: { tenantId: string; ruleId: string | null; you: { id: string; name: string } }) {
@@ -29,7 +29,7 @@ export function RuleScreen({ tenantId, ruleId, you }: { tenantId: string; ruleId
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} solid title={t("unavailableTitle")} description={t("unavailable")} />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);
   const existing = ruleId ? data.rules.find((rule) => rule.id === ruleId) ?? null : null;
-  if (ruleId && !existing) return frame(<EmptyState icon={SearchX} illustration="notFound" solid title={t("notFoundTitle")} description={t("notFound")} />);
+  if (ruleId && !existing) return frame(<EmptyState illustration="notFound" solid title={t("notFoundTitle")} description={t("notFound")} />);
   if (!existing && data.accounts.length === 0) return frame(<EmptyState icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
     action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("goToAccounts")}</Link></Button>} />);
   return <div className="min-w-0 space-y-4" data-testid="auto-dm-rule">

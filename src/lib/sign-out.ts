@@ -12,14 +12,16 @@ export function registerSignOutQuestion(ask: SignOutQuestion | null) { question 
  * "N check-ins haven't been sent yet. Sign out anyway?"); Cancel returns null and nothing changes. Then it ends the session, and only when
  * that succeeded deletes what this device holds for the person (the sealed check-in queue and its key): a failed sign-out (offline, server
  * error) leaves them signed in with their unsent check-ins. `force` deletes even then, for screens that send the person to sign in again
- * whatever the answer. Returns the auth client's answer unchanged; a thrown error is passed on.
+ * whatever the answer. `end` may be another session ending (Sign out everywhere revokes every session). Returns the auth client's answer
+ * unchanged; a thrown error is passed on.
  */
-export async function signOut(end: () => ReturnType<typeof authClient.signOut> = () => authClient.signOut(),
-  options: { count?: () => Promise<number>; ask?: SignOutQuestion | null; force?: boolean } = {}) {
+export async function signOut<R extends { error: unknown } = Awaited<ReturnType<typeof authClient.signOut>>>(
+  end: () => Promise<R> = () => authClient.signOut() as Promise<unknown> as Promise<R>,
+  options: { count?: () => Promise<number>; ask?: SignOutQuestion | null; force?: boolean } = {}): Promise<R | null> {
   const waiting = await (options.count ?? waitingCheckInCount)();
   const ask = options.ask === undefined ? question : options.ask;
   if (waiting > 0 && ask && !(await ask(waiting))) return null;
-  let result: Awaited<ReturnType<typeof authClient.signOut>>;
+  let result: R;
   try { result = await end(); } catch (error) { if (options.force) await deleteCheckInDevice(); throw error; }
   if (!result.error || options.force) await deleteCheckInDevice();
   return result;

@@ -5,6 +5,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { BRAND_THEMES, COLOR_MODES } from "../../src/lib/theme-registry";
 
 test("offline navigation uses a public fallback without caching workspace or API responses", async ({ page, context }) => {
+  // 13 brand themes x 3 modes, each reloaded and axe-checked: main already took 29.8s of the 30s default locally.
+  test.setTimeout(120_000);
   await page.goto("/sign-in");
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js");

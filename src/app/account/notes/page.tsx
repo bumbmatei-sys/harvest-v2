@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { NotebookPen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyNotes } from "@/server/free-catalog";
@@ -29,7 +28,7 @@ export default async function MyNotes() {
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      {notes.length === 0 ? <EmptyState icon={NotebookPen} illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />
+      {notes.length === 0 ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} />
         : <ul aria-label={t("title")} className="grid gap-4 lg:grid-cols-2">{notes.map((note) => <li key={`${note.lessonId}`} data-my-note>
           <Card className="h-full gap-4"><CardHeader className="space-y-1">
             <CardTitle><h2 className="text-base font-semibold break-words">{note.lesson ?? note.course?.title ?? t("unavailable")}</h2></CardTitle>

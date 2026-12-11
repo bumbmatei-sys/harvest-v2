@@ -20,7 +20,6 @@ import { DownloadList } from "@/components/catalog/download-list";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Compass } from "lucide-react";
 
 const shows = ["all", "communities", "courses", "downloads"] as const;
 type Show = typeof shows[number];
@@ -58,7 +57,7 @@ export default async function StoreAccessPage({ params, searchParams }: { params
     <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden className="mx-0 px-0" chips={shows.map((value) => ({ id: value, label: t(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count })}</p>
     {count === 0
-      ? <EmptyState icon={Compass} illustration={show === "communities" ? "emptyCommunity" : "emptyCourses"} title={show === "all" ? t("empty") : t("emptyKind", { kind: t(`chips.${show}`).toLowerCase() })} headingLevel={2}
+      ? <EmptyState illustration={show === "communities" ? "emptyCommunity" : "emptyCourses"} title={show === "all" ? t("empty") : t("emptyKind", { kind: t(`chips.${show}`).toLowerCase() })} headingLevel={2}
         action={<Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/discover`} prefetch={false}>{t("explore")}</Link></Button>} />
       : <>
         {wanted.communities && communities.length > 0 && <section className="space-y-3" aria-labelledby="access-communities" data-access-section="communities">

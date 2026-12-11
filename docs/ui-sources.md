@@ -1028,6 +1028,15 @@ Below 768px the Settings pop-up is one full-screen list instead of the horizonta
 
 Rows: You and Ministry come from `resolveSettingsSections` (same visibility as desktop). Appearance shows the colour mode, Ministry details the ministry name. Notifications (a ministry is open and the role can read tasks): Task due and Overdue task reminders on `PUT /api/workspaces/{t}/crm/notifications/preferences`, through `useTaskNotifications`, now shared with the CRM bell (optimistic, reverted with the route's message on refusal). Account: the email, Sign out (the shell's existing sign out) and Delete account (the existing `/account/delete` page).
 
+### Sign out everywhere (11 Dec 2026)
+
+Founder approval 11 Dec 2026, **no new kit item and no kit code copied** (reuse only, so no `kitProvenance` row changes and nothing to measure with `scripts/ui-identical.sh`). Settings → Account gets a "Sign out everywhere" row under Sign out (phone Settings list) and the same row on the desktop Account section. Confirming calls the existing `POST /api/auth/revoke-sessions` (#517), which ends every session of the person including this one, then goes to the sign-in page; a failure keeps the dialog open with an error.
+
+| Piece | Approved item | Reused Harvest file | Notes |
+| --- | --- | --- | --- |
+| Destructive row (icon tile, red label, 56px) | list-block2 (premium, approved 5 Dec, reused) | `src/components/settings/settings-list.tsx` via `src/components/settings/sign-out-everywhere.tsx` | Same `SettingsList` row as Sign out; on the desktop Account section an unlabelled one-row card under the profile form. |
+| Confirmation | alert-dialog1 (free, approved 16 Nov, reused) | `src/components/confirm-dialog.tsx` | "Sign out on every device?", Cancel and Sign out; busy and failure states from `ConfirmDialog`. |
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
@@ -1416,6 +1425,20 @@ The free personal app's communities part on phones (below 1024px), following the
 | Conversation and channel full screen with a back arrow | chat app | `dm-layout.tsx`, `chat-layout.tsx` | Unchanged (already full screen on phones); the message author's name gets a 44px tap area on phones (`chat-message.tsx`). |
 
 Not built in this PR (server work needed): events across your communities, personal reminders and reflections; the Support tab (Eden 23). The community's own four-tab bar and header menu (Eden 21, 30) are left to the community extras work (M20), which edits `community-shell.tsx`.
+
+### Harvest Mobile M22: Store start checklist and Tools grid (founder approval, 11 Dec 2026)
+
+The phone Store tab's Selling section gains a Dashboard, first in its page pills (`storeDashboard`, `/store`, phone only, owners and admins), following Eden 27 and 33 (the prototype has no seller checklist). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 10 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M22"). It reads only what exists: the ministry page (published with a name) and the ministry's published courses and downloads. Desktop screens are unchanged (no sidebar entry; a desktop visit to `/store` shows the same page).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `onboarding-screen8` | premium (new row, approved 3 Dec 2026) | `src/components/store/store-checklist.tsx` | 15 of 46 (32%) | The task rows: round marker (check when done), title over one muted line, the outline row classes. Eden layout: one card with dividers; done steps struck through with the success tick, the next step numbered and linked, Payments greyed with a clock and not a link. No progress header, inline forms or Save/Cancel. |
+| `sheet6` | free (existing row, new file) | `src/components/store/store-tools.tsx` | 5 of 30 (16%) | The grid of outline tile buttons. Three square tiles a row (six from 1024px), name on top and a tinted icon below, `shadow-soft`; no Sheet around it. |
+
+Reuse (no kit code in the file):
+- Start selling card: the shared `EmptyState` (empty-state15, solid, with the shop icon) holding the `ChipRow` (product-list5) as links to the kinds that exist and are switched on (Courses, Downloads, Communities, Newsletters). Shown until the first product is published. Coaching, Membership and Workshop are left out: those kinds are not in the database.
+- Steps: 1. Your ministry page (done when published with a name; the line shows its public address; opens Ministry page for owners and admins). 2. Payments (greyed: "After paid selling launches"). 3. Publish your first product (done with the count of published courses and downloads; opens Products).
+- Tools: Products, Courses, Communities, Newsletter, Link in bio, each shown only when the viewer's menu shows that page (`visibleTo`, now exported from the navigation registry); View store page (`/creators/{tenantId}`, new tab) once something on it is public. Customers and Calls are added when they exist.
 
 ### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
 
