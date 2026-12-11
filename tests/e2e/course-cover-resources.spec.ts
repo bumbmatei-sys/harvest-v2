@@ -32,8 +32,8 @@ function png(width = 320, height = 180) {
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("input,textarea,select,button"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
 async function openStep(page: Page, name: string) {
   if (page.viewportSize()!.width < 1024) {
-    await page.getByRole("button", { name: /Show all steps/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
+    // Phones (M8): the course and download editor's numbered rail.
+    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   } else await page.getByRole("button", { name: new RegExp(`^(Step \\d+ )?${name}`) }).first().click();
 }
 /** The learner's progress: the side column on wide screens, the bottom drawer from the title row on phones. */
@@ -186,7 +186,7 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
 
   const screens: [string, Page, string, () => Promise<void>][] = [
     ["editor-cover", owner, editor, async () => { await hydrated(owner); await expect(owner.locator("[data-cover-preview]")).toBeVisible(); }],
-    ["editor-lesson-files", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Lessons"); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible(); }],
+    ["editor-lesson-files", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Lessons"); if (owner.viewportSize()!.width < 1024) await owner.locator("[data-lesson-row]").first().click(); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible(); }],
     ["editor-publish-discover", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Publish"); await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible(); }],
     ["landing-cover", learner, `/courses/${slug}`, async () => { await expect(learner.locator("img[data-catalog-cover-image]").first()).toBeVisible(); }],
     ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],

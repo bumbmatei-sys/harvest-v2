@@ -16,9 +16,13 @@ export async function PUT(request: Request, context: { params: Promise<{ tenantI
     const userId = await verifiedUser(request);
     const tenantId = z.uuid().parse((await context.params).tenantId);
     const input = accessChangeSchema.omit({ userId: true }).extend({ email: z.email().toLowerCase() }).strict().parse(await request.json());
-    const [target] = await getDb().select({ id: users.id }).from(users).where(eq(users.email, input.email));
-    if (!target) throw new AccessError(404, message("Errors.askThisPersonToSignInBeforeAdding"));
-    const existing = await withTenant(getDb(), userId, tenantId, "members:write", async (tx) => (await tx.select().from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id))))[0]);
+    const { target, existing } = await withTenant(getDb(), userId, tenantId, "members:write", async (tx) => {
+      const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.email, input.email));
+      if (!target) throw new AccessError(404, message("Errors.askThisPersonToSignInBeforeAdding"));
+      const [existing] = await tx.select({ userId: workspaceMembers.userId }).from(workspaceMembers)
+        .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id)));
+      return { target, existing };
+    });
     if (existing) return Response.json(await changeMemberAccess(getDb(), userId, tenantId, { userId: target.id, role: input.role, grants: input.grants, canManageAdmins: input.canManageAdmins }));
     // New people join by invitation only; the direct add exists for browser fixtures outside production.
     if (!directAddAllowed() || input.role === "collaborator" || input.role === "guest" || input.role === "owner") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"));

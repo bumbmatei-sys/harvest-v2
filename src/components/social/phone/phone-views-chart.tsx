@@ -18,7 +18,7 @@ import { hasAnyValue, type SeriesPoint } from "@/lib/social/analytics-view";
 const chartConfig = { value: { label: "", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 /** "Views per day" (Eden 03): the exposure series as one continuous area with the first and last dates under it. A day without a reading is bridged by the line (never drawn as 0) and reads Unavailable in the table. */
-export function PhoneViewsChart({ title, points, timezone }: { title: string; points: readonly SeriesPoint[]; timezone: string }) {
+export function PhoneViewsChart({ title, points, timezone, unavailableLabel }: { title: string; points: readonly SeriesPoint[]; timezone: string; /** Replaces the social "unavailable for these accounts" line (Store analytics). */ unavailableLabel?: string }) {
   const t = useTranslations("SocialAnalytics.series"), format = useFormatter();
   const day = (value: string, style: "short" | "long") => format.dateTime(new Date(`${value}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", ...(style === "long" ? { year: "numeric" } : {}) });
   // The axis always spans the whole range from its first day (founder, 11 Dec 2026). Days between two readings are bridged by the line; days before the
@@ -52,7 +52,7 @@ export function PhoneViewsChart({ title, points, timezone }: { title: string; po
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{t("unavailable")}</div>
+          <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{unavailableLabel ?? t("unavailable")}</div>
         )}
         {first && last && <div className="text-muted-foreground mt-3 flex items-center justify-between text-xs" aria-hidden="true"><span>{day(first, "short")}</span><span>{day(last, "short")}</span></div>}
         {gaps && hasAnyValue(points) && <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs" data-testid="series-no-data"><span aria-hidden="true" className="inline-block w-5 border-t-[1.5px] border-dashed border-muted-foreground" />{t("noData")}</p>}

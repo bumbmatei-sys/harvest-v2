@@ -105,7 +105,7 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
     ["owner-progress", owner, `/workspaces/${tenant}/products/${created.id}`, async () => {
       await expect(owner.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(async () => {
-        if (owner.viewportSize()!.width < 1024) { await owner.getByRole("button", { name: /Show all steps/ }).click(); await owner.getByRole("dialog").getByRole("button", { name: /Publish/ }).first().click(); }
+        if (owner.viewportSize()!.width < 1024) { await owner.locator("[data-layout=rail]").getByRole("button", { name: /^Publish\b/ }).click(); }
         else await owner.getByRole("button", { name: /^(Step \d+ )?Publish/ }).first().click();
         await expect(owner.locator("[data-progress-summary]")).toBeVisible({ timeout: 3_000 });
       }).toPass({ timeout: 45_000 });

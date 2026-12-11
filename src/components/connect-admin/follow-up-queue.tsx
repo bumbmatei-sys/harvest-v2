@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables15 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 6). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -47,6 +48,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
     updated: <time dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time>,
   } }));
   const filtered = state !== "all" || campaign !== undefined;
+  const phoneList = usePhoneList();
   const empty = <EmptyState icon={HeartHandshake} title={filtered ? t("emptyFiltered") : manage ? t("emptyManage") : t("emptyMember")}
     description={filtered ? undefined : manage ? t("emptyManageHelp") : undefined}
     action={filtered ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />;
@@ -68,10 +70,10 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
           <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" /><time id={`case-${row.id}-date`} dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time></span></span>
         <span id={`case-${row.id}-state`} className="contents"><StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot /></span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      </Link></li>)}</ul> : empty}
+      </Link></li>)}</ul> : phoneList && empty}
     {pagination}
   </div>;
-  const table = <DataTable label={t("queueLabel")} columns={columns} rows={tableRows} empty={empty} pagination={pagination}
+  const table = <DataTable label={t("queueLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={pagination}
     tabs={{ label: t("filterByState"), value: state, onValueChange: (value) => router.push(queueHref(base, { state: value as QueueTab, campaign })), items: tabs.map((value) => ({ value, label: t(value === "all" ? "tabs.all" : `states.${value}`) })) }} />;
   return <div {...phoneListFlat} className="space-y-3">
     {campaign && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">{t("campaignFilter")}</span>

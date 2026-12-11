@@ -1,4 +1,4 @@
-/** Derived from Shadcn UI Kit item stepper1 (free), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 4). Visual reference only; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item stepper1 (free), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 4). Visual reference only; local changes: docs/ui-sources.md. The `rail` layout follows form-layout21's compact phone rail (premium, registry retrieved 2026-12-11, approved 2026-12-03 and 2026-12-10, Harvest Mobile M8). */
 "use client";
 import { Fragment } from "react";
 import { Check } from "lucide-react";
@@ -24,11 +24,12 @@ function Indicator({ index, state, done, className }: { index: number; state: St
 /**
  * Step indicator, two layouts. `wizard` (default) is a numbered list for a guided flow: horizontal with connectors from 768px, and below that a
  * compact "Step n of m" line with a progress bar (`compact="never"` keeps the whole list, wrapped). `nav` is a list of buttons for an editor whose
- * steps can be visited in any order: a vertical list from 1024px, a scrollable bar below. The current step carries aria-current="step"; completion
+ * steps can be visited in any order: a vertical list from 1024px, a scrollable bar below. `rail` (form-layout21's phone rail) is a row of numbered
+ * circles joined by lines (the step's own heading names it), each circle a 44px button, for an editor on a phone. The current step carries aria-current="step"; completion
  * and the current step are also announced as text. No JavaScript motion; the bar's width change stops under reduced motion.
  */
 export function Stepper({ steps, current, label, layout = "wizard", linear, onSelect, compact = "phone", className }: {
-  steps: readonly StepperStep[]; current: string; label: string; layout?: "wizard" | "nav"; linear?: boolean;
+  steps: readonly StepperStep[]; current: string; label: string; layout?: "wizard" | "nav" | "rail"; linear?: boolean;
   onSelect?: (id: string) => void; compact?: "phone" | "never"; className?: string;
 }) {
   const t = useTranslations("ComponentsStepper");
@@ -36,6 +37,20 @@ export function Stepper({ steps, current, label, layout = "wizard", linear, onSe
   const at = stepIndex(steps, current);
   const status = (state: StepState, done: boolean) => <span className="sr-only">{state === "active" ? t("currentStep") : done ? t("completed") : t("upcoming")}</span>;
 
+  if (layout === "rail") return <nav aria-label={label} data-slot="stepper" data-layout="rail" className={cn("min-w-0", className)}>
+    <ol className="flex items-center">
+      {steps.map((step, index) => {
+        const { state, done } = states[index];
+        return <li key={step.id} className="flex items-center not-last:flex-1">
+          <button type="button" onClick={() => { if (!step.disabled) onSelect?.(step.id); }} aria-current={state === "active" ? "step" : undefined} aria-disabled={step.disabled || undefined}
+            className={cn("-m-2 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", step.disabled && "cursor-not-allowed opacity-60")}>
+            <Indicator index={index} state={state} done={done} /><span className="sr-only">{step.label}</span>{status(state, done)}
+          </button>
+          {index < steps.length - 1 && <span aria-hidden="true" className={cn("mx-2 h-px flex-1", done ? "bg-step-done" : "bg-border")} />}
+        </li>;
+      })}
+    </ol>
+  </nav>;
   if (layout === "nav") return <nav aria-label={label} data-slot="stepper" data-layout="nav" className={cn("min-w-0", className)}>
     <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
       {steps.map((step, index) => {

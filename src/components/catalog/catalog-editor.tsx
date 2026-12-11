@@ -3,12 +3,16 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Circle, CircleCheck, Users } from "lucide-react";
+import { Archive, Circle, CircleCheck, Ellipsis, ExternalLink, Undo2, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { Stepper } from "@/components/stepper";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { StatusBadge } from "@/components/status-badge";
@@ -149,19 +153,34 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const sidebar = { typeLabel: shared(`kinds.${kind}`), status: { kind: state === "published" ? "live" as const : "draft" as const, label: shared(`states.${state}`) }, back: { href: listHref, label: listLabel },
     openPage: state === "published" && item ? { href: publicPath(kind, form.slug), label: t("openPage") } : undefined, dirty };
   const status = <StatusBadge tone={stateTone(state)} label={shared(`states.${state}`)} dot />;
-  const actions = editable && item && <>
+  // Desktop keeps its header buttons; a phone gets More in the top bar (Open page, Unpublish, Archive) and Publish at the end of the last step (Harvest Mobile M8).
+  const actions = editable && item && <div className="contents max-lg:hidden">
     {state === "published"
       ? <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("draft")}>{t("unpublish")}</Button>
       : <Button className="min-h-11" disabled={busy || !checklist.every((check) => check.done)} onClick={() => void run("published")}>{t("publish")}</Button>}
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       trigger={<Button variant="outline" className="min-h-11" disabled={busy}>{t("archive")}</Button>} onConfirm={async () => { await run("archived"); setArchiving(false); }} />
-  </>;
+  </div>;
+  const openPage = state === "published" && item ? publicPath(kind, form.slug) : null;
+  const phoneMenu = (openPage || (editable && item)) && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-catalog-phone-actions="">
+    <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {openPage && <DropdownMenuItem asChild className="min-h-11"><a href={openPage} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
+        {editable && item && state === "published" && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => void run("draft")}><Undo2 aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
+        {editable && item && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setArchiving(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
+      </DropdownMenuContent></DropdownMenu>
+  </div></ShellHeaderPortal>;
+  // Phone steps (form-layout21's phone rail): numbered circles above the step; WizardLayout keeps Back and Next, and the last step ends with Publish.
+  const phoneSteps = <Stepper layout="rail" steps={steps} current={step} onSelect={(id) => setStep(id as EditorStepId)} label={t("stepsLabel")} />;
+  const phonePublish = step === "publish" && editable && item && state !== "published"
+    && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy || !checklist.every((check) => check.done)} onClick={() => void run("published")} data-catalog-phone-publish="">{t("publish")}</Button>;
   const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{listLabel}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator />
     <BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
-    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
+    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
       coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />}>
+    {phoneMenu}
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
@@ -204,6 +223,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       </ul>}
       {step === "publish" && item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
     </WizardLayout>
+    {phonePublish}
     {editable && <StickySaveBar guard={false} dirty={dirty || !item} busy={busy} onSave={() => void run("save")} onDiscard={discard} saveLabel={t(item ? "saveDraft" : "createDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;

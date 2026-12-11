@@ -1,5 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): rows in the list-block29 layout (the `Item` parts as in ways-to-give-manager.tsx), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow, button-group15 round button) and the shared DataTable on desktop. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -59,6 +60,7 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
       className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9 lg:w-64"} /></div>;
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
+  const phoneList = usePhoneList();
   const empty = rows.length === 0 && chip === "all"
     ? <EmptyState icon={QrCode} title={t("emptyLinks")} action={create} size="compact" />
     : <EmptyState icon={Search} title={t("noLinkMatches")} size="compact" />;
@@ -98,11 +100,11 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
             ? <Item asChild variant="outline" className="min-h-16 rounded-2xl bg-card shadow-soft"><Link href={href(row)}>{body}</Link></Item>
             : <Item variant="outline" className="min-h-16 rounded-2xl bg-card shadow-soft">{body}</Item>}</div>;
         })}
-      </ItemGroup> : empty}
+      </ItemGroup> : phoneList && empty}
       {more}
     </div>
     <div className="phone-list:hidden">
-      <DataTable label={t("linksLabel")} columns={columns} rows={tableRows} empty={empty} pagination={more}
+      <DataTable label={t("linksLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={more}
         toolbar={{ search: searchBox(false), filters: <ChipRow label={t("statusLabel")} labelHidden className="mx-0 px-0" chips={chips} />, actions: create }} />
     </div>
   </div>;

@@ -1,4 +1,4 @@
-import { AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -10,7 +10,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage" | "referrals"
   | "modeOperations" | "modePublic" | "modeAssistant"
-  | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity"
+  | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
   | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
@@ -25,9 +25,10 @@ export type NavStatus = "live" | "planned";
 export type LegacyNavGroupId = "crm" | "workspace" | "settings";
 /**
  * `settings` is not a sidebar group any more: its entries stay in the registry (routes, breadcrumbs, mode) and are reached from the Settings pop-up.
- * `home` is phone-only: the Home tab's Overview section (Harvest Mobile M3); no desktop sidebar shows it.
+ * `home` is phone-only: the Home tab's Overview section (Harvest Mobile M3); no desktop sidebar shows it. `yourAccess` and `storeAnalytics` are
+ * phone-only too: the Store tab's Your access and Analytics sections (Harvest Mobile M8).
  */
-export type NavGroupId = LegacyNavGroupId | "top" | "home" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
+export type NavGroupId = LegacyNavGroupId | "top" | "home" | "yourAccess" | "storeAnalytics" | "office" | "connect" | "giving" | "discover" | "publishing" | "newsletter" | "website" | "community" | "commerce" | "chat";
 export type NavEntry = {
   id: string;
   /** Group inside the entry's mode (per-mode sidebar). */
@@ -208,6 +209,11 @@ export const navEntries: readonly NavEntry[] = [
   { id: "homeOverview", group: "home", mode: "operations", label: "phoneDashboard", sidebarLabel: "phoneHome", icon: LayoutDashboard, path: "/home", match: (p) => /^\/workspaces\/[^/]+\/home\/?$/.test(p) },
   // Home > Overview > Activity (M3b): the ministry activity feed, phone only like the Dashboard; each kind in it checks its own module's permission.
   { id: "homeActivity", group: "home", mode: "operations", label: "phoneActivity", icon: Activity, path: "/home/activity", match: under("/home/activity") },
+  // Phone Store > Your access and Analytics (Harvest Mobile M8, founder approval of 10 Dec 2026; prototype store.js): phone only, like the Home overview.
+  // Your access is the signed-in person's own communities, courses and downloads in this ministry (every member); the read checks the grants itself.
+  { id: "storeAccess", group: "yourAccess", mode: "public", label: "phoneYourAccess", icon: KeyRound, path: "/store/access", match: under("/store/access"), feature: "catalog", phoneOnly: true },
+  // Analytics: aggregate joins and enrolments for owners and admins (the read refuses everyone else); revenue, sales and customers wait for the provider.
+  { id: "storeAnalytics", group: "storeAnalytics", mode: "public", label: "phoneAnalytics", icon: ChartNoAxesColumn, path: "/store/analytics", match: under("/store/analytics"), permission: "catalog:manage", feature: "catalog", phoneOnly: true },
 ];
 
 const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
@@ -316,7 +322,8 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
   { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
   { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
   { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },
-  { id: "store", label: "phoneStore", icon: ShoppingBag, sections: [{ id: "selling", label: "phoneSelling", groups: ["commerce", "community"] }] },
+  { id: "store", label: "phoneStore", icon: ShoppingBag, sections: [{ id: "selling", label: "phoneSelling", groups: ["commerce", "community"] },
+    { id: "access", label: "phoneYourAccess", groups: ["yourAccess"] }, { id: "analytics", label: "phoneAnalytics", groups: ["storeAnalytics"] }] },
 ];
 /**
  * The phone menu's + sheet (founder's prototype, 3 Dec 2026): everything this viewer can create, from any tab, grouped like the prototype. A kind
