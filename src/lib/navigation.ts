@@ -215,10 +215,14 @@ export const navEntries: readonly NavEntry[] = [
   // Your access is the signed-in person's own communities, courses and downloads in this ministry (every member); the read checks the grants itself.
   { id: "storeAccess", group: "yourAccess", mode: "public", label: "phoneYourAccess", icon: KeyRound, path: "/store/access", match: under("/store/access"), feature: "catalog", phoneOnly: true },
   // Analytics: aggregate joins and enrolments for owners and admins (the read refuses everyone else); revenue, sales and customers wait for the provider.
+  // Store > Selling > Dashboard (Harvest Mobile M22, founder approval of 11 Dec 2026; Eden 27 and 33): the seller's start steps and Tools grid, read from the
+  // ministry page and the published products. Phone only; first in Selling like every section Dashboard. Owners and admins (catalog:manage).
+  { id: "storeDashboard", group: "commerce", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/store", match: (p) => /^\/workspaces\/[^/]+\/store\/?$/.test(p), permission: "catalog:manage", feature: "catalog", phoneOnly: true },
   { id: "storeAnalytics", group: "storeAnalytics", mode: "public", label: "phoneAnalytics", icon: ChartNoAxesColumn, path: "/store/analytics", match: under("/store/analytics"), permission: "catalog:manage", feature: "catalog", phoneOnly: true },
 ];
 
-const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
+/** Whether a registry entry shows for this viewer (live, feature on, permitted, area and audience match): the menus' own rule, for pages that link to other entries. */
+export const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
   entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
 /** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */

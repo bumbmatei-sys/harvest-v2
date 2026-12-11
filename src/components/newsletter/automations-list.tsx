@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useCrmRequest } from "@/components/crm/request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import type { StatusTone } from "@/lib/status-tone";
 import type { AutomationTrigger } from "@/lib/newsletter-automations";
 
@@ -36,7 +37,7 @@ const tones: Record<string, StatusTone> = { draft: "neutral", active: "success",
  * automation (tile, name and trigger opening it, "trigger → steps", "Newsletter · status" and the on or off switch).
  */
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
-  const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile();
+  const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
   const [rows, setRows] = useState(automations), [query, setQuery] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("automation", () => setOpen(true));
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");
@@ -99,7 +100,7 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { count: shown.length })}</p>
     </div>
     {phone && <div className="hidden phone-list:block">{error && <Alert variant="destructive" className="mb-3"><AlertDescription>{error}</AlertDescription></Alert>}
-      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} /> : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
+      {rows.length === 0 ? phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} /> : shown.length === 0 ? phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
     <div className="min-w-0 space-y-6 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
@@ -109,8 +110,8 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
     <section className="space-y-3">
       <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
-        : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
+      {rows.length === 0 ? !phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
+        : shown.length === 0 ? !phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
     </div>

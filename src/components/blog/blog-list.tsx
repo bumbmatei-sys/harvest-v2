@@ -143,7 +143,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     </div>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0
-      ? <EmptyState icon={Newspaper} illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
+      ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
       : <>{phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("listLabel")} items={phoneItems} /> : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
       <div className="phone-list:hidden"><DataTable label={t("listLabel")} columns={columns} rows={tableRows}
         toolbar={{ search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

@@ -137,9 +137,9 @@ export function MonthCalendar({ currentDate, events, onDaySelect, selectedDay, m
                           onDragStart={onDropOnDay ? (e) => { e.dataTransfer.setData("application/x-harvest-post", event.id); e.dataTransfer.effectAllowed = "move"; } : undefined}
                           data-past-event={event.ended || undefined}
                           data-cancelled={event.status === "cancelled" || undefined}
-                          className="bg-primary/10 text-foreground flex h-6 items-center truncate rounded px-2 text-xs font-medium data-cancelled:line-through data-past-event:opacity-70">
+                          className="bg-primary/10 text-foreground flex h-6 items-center truncate rounded px-2 text-xs font-medium data-cancelled:line-through data-past-event:bg-muted">
                           {renderChip ? renderChip(event) : <span className="truncate">
-                            <span className="font-normal opacity-70">{format(event.start, "h:mma").toLowerCase()} </span>
+                            <span className={cn("font-normal", event.ended ? "text-muted-foreground" : "opacity-70")}>{format(event.start, "h:mma").toLowerCase()} </span>
                             {event.title}
                           </span>}
                         </span>
