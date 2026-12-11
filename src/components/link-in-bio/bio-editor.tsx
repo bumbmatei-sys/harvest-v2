@@ -5,7 +5,13 @@ import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Check, Circle, ExternalLink, Inbox, Plus } from "lucide-react";
+import { Check, Circle, Ellipsis, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
+import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -108,6 +114,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
+  // Phones (prototype publish.js `bioList`): the page opens on its summary card; Edit opens the four-step editor (Done returns to the summary).
+  const phone = useIsMobile(), [editing, setEditing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
@@ -205,8 +213,14 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const status = <StatusBadge tone={published ? "success" : "pending"} label={t(`status.${phase}`)} dot />;
   const title = t("title");
   const actions = <>
-    <Button asChild variant="outline" className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></Button>
-    {published && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmUnpublish(true)}>{t("unpublish")}</Button>}
+    {phone && <Button type="button" variant="outline" className="min-h-11 lg:hidden" onClick={() => setEditing(false)} data-bio-done>{t("phone.done")}</Button>}
+    {phone && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} className="lg:hidden" data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
+        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}>{t("unpublish")}</DropdownMenuItem>}
+      </DropdownMenuContent></DropdownMenu>}
+    <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></Button>
+    {published && <Button type="button" variant="outline" className="min-h-11 max-lg:hidden" disabled={busy} onClick={() => setConfirmUnpublish(true)}>{t("unpublish")}</Button>}
     <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")}>{published ? t("publishChanges") : t("publish")}</Button>
   </>;
   const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><span>{t("title")}</span></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{ministryName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
@@ -226,6 +240,51 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   </div>;
 
   const invalid = (id: string) => (touched && issues[id]) || undefined;
+
+  // The phone summary (prototype `bioList`): the profile-block2 header of the page itself as its card, the address, status, Edit and Preview
+  // (the page preview in the phone drawer, drawer1 with dashboard-modal2's frame), then the content and messages rows (list-block13).
+  if (phone && !editing) {
+    const shown = definition.blocks.filter((block) => !block.hidden).length;
+    // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
+    const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
+    const days = Array.from({ length: 30 }, (_, back) => new Date(opened - (29 - back) * 86_400_000).toISOString().slice(0, 10));
+    const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
+    const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
+    const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
+    return <div className="flex min-w-0 flex-col gap-4" data-bio-summary>
+      <h1 className="sr-only">{title}</h1>
+      <section className="@container overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")}>
+        <BioCover cover={view.showCover && banner.url && data.coverFileId ? banner.url : null} />
+        <div className="px-4 pb-4"><BioHeader view={view} photo={photo.url && data.photoFileId ? photo.url : null} preview Title="h2" /></div>
+        <div className="flex flex-col gap-3 border-t px-4 py-3">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{t("phone.address", { handle: fields.handle })}</span>{status}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
+          </div>
+        </div>
+      </section>
+      <PhoneStatPair format={(value) => value.toLocaleString()} periodLabel={t("phone.period")} stats={[
+        { key: "views", label: t("phone.views"), reading: { value: views, availability: withheld ? "partial" : "available" }, delta: null, points: viewPoints, color: "var(--chart-1)", note: t("phone.last30") },
+        { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
+      ]} />
+      <PhoneItemList label={t("phone.more")} items={[
+        { id: "content", icon: <LayoutList aria-hidden="true" />, title: t("steps.content"), onOpen: () => { setStep("content"); setEditing(true); }, meta: t("phone.blocks", { count: shown }) },
+        { id: "messages", icon: <Inbox aria-hidden="true" />, title: t("messages"), href: messagesHref, meta: data.newMessages ? t("messagesNew", { count: data.newMessages }) : undefined },
+        ...(published ? [{ id: "open", icon: <ExternalLink aria-hidden="true" />, title: t("openPage"), href: path }] : []),
+      ]} />
+      {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
+      <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
+        <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
+          <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+          </div>
+        </div>
+      </PhoneDrawer>
+    </div>;
+  }
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>

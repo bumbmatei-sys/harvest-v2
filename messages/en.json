@@ -8418,6 +8418,17 @@
       "ready": "Ready",
       "notReady": "Not ready",
       "statusPercent": "{percent}%"
+    },
+    "phone": {
+      "more": "More actions",
+      "show": "Show campaigns",
+      "chips": {
+        "all": "All",
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "sent": "Sent"
+      },
+      "count": "{count, plural, one {# campaign} other {# campaigns}}"
     }
   },
   "NewsletterAudience": {
@@ -9561,6 +9572,18 @@
       "max": "Up to {max} tabs.",
       "untitled": "Tab {position}",
       "noTab": "Choose a tab"
+    },
+    "phone": {
+      "done": "Done",
+      "more": "More actions",
+      "summary": "Your page",
+      "edit": "Edit",
+      "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
+      "address": "/l/{handle}",
+      "views": "Page views",
+      "clicks": "Link clicks",
+      "last30": "Last 30 days",
+      "period": "the previous period"
     }
   },
   "NewsletterAutomations": {
@@ -9699,6 +9722,12 @@
       "step": "Step {number}",
       "stepNamed": "Step {number}: {subject}",
       "footer": "Last 90 days, UTC. Click records are kept for 90 days. {clicks} Groups under 5 are not shown."
+    },
+    "phone": {
+      "count": "{count, plural, one {# automation} other {# automations}}",
+      "steps": "{count, plural, one {# step} other {# steps}}",
+      "caption": "Newsletter · {status} · {people} in progress",
+      "switch": "Run {name}"
     }
   },
   "Catalog": {
@@ -12721,7 +12750,9 @@
         "featured_image_preserved": "The blog keeps its current cover"
       },
       "planner": "{platform} copy"
-    }
+    },
+    "phoneMore": "More actions",
+    "phoneCount": "{count, plural, one {# article} other {# articles}}"
   },
   "MyNotes": {
     "title": "My notes",
@@ -14080,6 +14111,27 @@
       "forms": "Forms template covers",
       "newsletter": "Newsletter template covers",
       "ads": "Ads objectives"
+    }
+  },
+  "NewsletterPhone": {
+    "dashboard": {
+      "title": "Newsletter dashboard",
+      "figures": "Figures for the last 30 days",
+      "period": "the previous period",
+      "subscribers": "Subscribers",
+      "clicks": "Link clicks",
+      "net": "{signed} this period",
+      "noChange": "No change yet",
+      "lastDays": "Last {days} days",
+      "growth": "Audience growth",
+      "recent": "Recent campaigns",
+      "seeAll": "See all",
+      "noneTitle": "Nothing sent yet",
+      "none": "Sent campaigns show up here.",
+      "write": "Write a campaign",
+      "recentMeta": "{sent} sent · {clicks} clicks",
+      "hidden": "Fewer than 5",
+      "noGrowth": "No audience figures for this range yet."
     }
   },
   "StoreAccess": {

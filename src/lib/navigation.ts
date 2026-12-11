@@ -179,6 +179,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "socialDashboard", group: "publishing", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/social/dashboard", match: under("/social/dashboard"), permission: "social:analytics", feature: "social", phoneOnly: true },
   // Public > Newsletter, Website.
   { id: "newsletterAnalytics", group: "newsletter", mode: "public", label: "newsletterAnalytics", icon: ChartLine, path: "/newsletter/analytics", match: under("/newsletter/analytics"), permission: "newsletter:analytics", feature: "newsletter" },
+  // Harvest Mobile M7b: the Newsletter Dashboard pill (phone only; desktop keeps Analytics in the sidebar), first like every section Dashboard (resolvePhoneNavigation).
+  { id: "newsletterDashboard", group: "newsletter", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/newsletter/dashboard", match: under("/newsletter/dashboard"), permission: "newsletter:analytics", feature: "newsletter", phoneOnly: true },
   { id: "newsletterCampaigns", group: "newsletter", mode: "public", label: "newsletterCampaigns", icon: MailPlus, path: "/newsletter/campaigns", match: under("/newsletter/campaigns"), permission: "newsletter:campaigns", feature: "newsletter" },
   { id: "newsletterAutomations", group: "newsletter", mode: "public", label: "newsletterAutomations", icon: Zap, path: "/newsletter/automations", match: under("/newsletter/automations"), permission: "newsletter:campaigns", feature: "newsletterAutomations" },
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
