@@ -9,7 +9,7 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 export default async function DeleteAccount() {
   const session = await pageSession("personal");
   const blockers = await soleOwnerMinistries(getDb(), session.user.id);
-  return <PublicFrame personal><div className="max-w-xl">
+  return <PublicFrame personal notice={false}><div className="max-w-xl">
     <DeleteAccountForm fresh={signInIsFresh(session.session.createdAt)} blockers={blockers.map((ministry) => ({ id: ministry.id, name: ministry.name }))} />
   </div></PublicFrame>;
 }

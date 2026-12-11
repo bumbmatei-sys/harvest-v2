@@ -1,36 +1,71 @@
+/** Harvest-owned composition, no kit code of its own: the round button is button-group15's PhoneRoundButton (approved 2026-12-01); the photo and name on top follow profile-block2 (approved 2026-11-27, visual reference); the grouped rows are list-block2 through SettingsList (approved 2026-12-05); the frame is the shared right Sheet with PhoneDetailHeader. Re-approved for M10 on 2026-12-11. Notes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { LogOut, MessagesSquare, UserRound } from "lucide-react";
+import { BookOpen, Bookmark, Church, GraduationCap, LogOut, MessagesSquare, NotebookPen, Receipt, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
 import { signOut as signOutDevice } from "@/lib/sign-out";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
+import { PhoneDetailHeader } from "./detail-header";
 import { PhoneRoundButton } from "./create-button";
 
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase();
+
 /**
- * The free app's top-left round profile button (prototype `circle('user-round')`; button-group15 through PhoneRoundButton, approved 2026-12-01). Signed
- * in, it opens the account menu (the shared DropdownMenu, as the ministry shell's account menu): profile, communities and sign out. Signed out, it is
- * a link to sign-in that comes back to this screen.
+ * The free app's top-left round profile button (prototype `circle('user-round')`). Signed in, it opens the account menu full screen (Harvest Mobile
+ * M10; prototype `profileMenu`, Eden 38's one long list): the photo and name on top, then grouped rows to the person's profile, purchases, saved items,
+ * learning, notes and communities, the free resources and response preferences, the switch to a ministry, and Sign out and Delete account last.
+ * Every row opens a page that exists today (Preferences and a Help message form wait for their own server work). Signed out, it is a link to
+ * sign-in that comes back to this screen.
  */
 export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolean; name?: string; returnTo: string }) {
-  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false);
+  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false);
   const icon = <UserRound aria-hidden="true" className="size-[18px]" />;
   if (!signedIn) return <PhoneRoundButton asChild label={t("signIn")} data-free-account="">
     <Link href={`/sign-in?next=${encodeURIComponent(returnTo)}`} prefetch={false}>{icon}</Link>
   </PhoneRoundButton>;
   async function signOut() {
-    setBusy(true);
+    setBusy(true); setError(false);
     try { const result = await signOutDevice(); if (result && !result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in; the menu stays usable */ }
-    setBusy(false);
+    setBusy(false); setError(true);
   }
-  return <DropdownMenu modal={false}>
-    <DropdownMenuTrigger asChild><PhoneRoundButton label={t("account")} data-free-account="" disabled={busy}>{icon}</PhoneRoundButton></DropdownMenuTrigger>
-    <DropdownMenuContent side="bottom" align="start" collisionPadding={8} className="w-64 max-w-[calc(100vw-1rem)] rounded-[12px]">
-      {name && <><DropdownMenuLabel className="truncate text-sm font-medium">{name}</DropdownMenuLabel><DropdownMenuSeparator /></>}
-      <DropdownMenuItem asChild className="min-h-11"><Link href="/account/profile" prefetch={false}><UserRound aria-hidden="true" />{t("profile")}</Link></DropdownMenuItem>
-      <DropdownMenuItem asChild className="min-h-11"><Link href="/account/communities" prefetch={false}><MessagesSquare aria-hidden="true" />{t("communities")}</Link></DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => void signOut()}><LogOut aria-hidden="true" />{t("signOut")}</DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>;
+  const groups: SettingsListGroup[] = [
+    { id: "yours", label: t("groupYours"), rows: [
+      { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
+      { id: "purchases", kind: "link", label: t("purchases"), icon: Receipt, href: "/account/purchases" },
+      { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/discover?saved=1" },
+      { id: "learning", kind: "link", label: t("learning"), icon: GraduationCap, href: "/account/learning" },
+      { id: "notes", kind: "link", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
+      { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
+    ] },
+    { id: "help", label: t("groupHelp"), rows: [
+      { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
+      { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
+    ] },
+    { id: "ministry", rows: [{ id: "ministry", kind: "link", label: t("ministry"), icon: Church, href: "/workspaces" }] },
+    { id: "account", label: t("groupAccount"), rows: [
+      { id: "signOut", kind: "open", label: t("signOut"), icon: LogOut, onSelect: () => void signOut(), disabled: busy },
+      { id: "delete", kind: "link", label: t("deleteAccount"), icon: Trash2, href: "/account/delete", destructive: true },
+    ] },
+  ];
+  return <Sheet open={open} onOpenChange={setOpen}>
+    <PhoneRoundButton label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-3 pt-0 sm:max-w-none" data-free-account-menu="">
+      <SheetTitle className="sr-only">{t("account")}</SheetTitle>
+      <PhoneDetailHeader title={t("account")} backLabel={t("menuBack")} onBack={() => setOpen(false)} />
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div className="flex flex-col items-center gap-2 pt-1 text-center" data-free-account-profile="">
+          <Avatar aria-hidden="true" className="size-16"><AvatarFallback className="bg-accent-sage-soft text-accent-sage text-lg font-semibold">{name ? initials(name) : <UserRound className="size-6" />}</AvatarFallback></Avatar>
+          <div className="min-w-0 max-w-full">
+            {name && <p className="truncate text-base font-semibold">{name}</p>}
+            <p className="text-muted-foreground text-xs">{t("personalAccount")}</p>
+          </div>
+        </div>
+        {error && <p role="alert" className="text-destructive text-center text-xs">{t("signOutFailed")}</p>}
+        <SettingsList groups={groups} />
+      </div>
+    </SheetContent>
+  </Sheet>;
 }
