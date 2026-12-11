@@ -14050,9 +14050,9 @@
     "range": "Last 30 days",
     "enrolments": "Enrolments",
     "joins": "Community joins",
-    "withheld": "Fewer than 5",
+    "withheld": "Hidden: includes a count under 5",
     "perDay": "Joins and enrolments",
-    "noDays": "Too few this period to show.",
+    "noDays": "Hidden: too few on some days to show.",
     "top": "Top products",
     "topRange": "Joins and enrolments in the last 30 days",
     "kinds": {
@@ -14061,6 +14061,7 @@
       "community": "Community"
     },
     "empty": "No joins or enrolments yet",
-    "hidden": "Fewer than 5"
+    "hidden": "Fewer than 5",
+    "rangeDates": "{range} · {dates}"
   }
 }

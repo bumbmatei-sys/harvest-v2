@@ -10,22 +10,27 @@ import { storeAnalyticsSummary, type StoreAnalyticsReport } from "@/lib/store-an
 
 /**
  * Store analytics (free parts only): the last 30 days of community joins and course and download enrolments, from the aggregate read (#504). A count
- * the database withholds (fewer than 5) is shown as withheld, never as 0. Revenue, Sales and Customers come with the commerce provider.
+ * the database withholds (fewer than 5) is shown as withheld, never as 0, and a total that includes one is withheld too (storeAnalyticsSummary), so
+ * the shown item counts can never be subtracted from a shown total to recover a hidden one. Revenue, Sales and Customers come with the provider.
  */
-export function StoreAnalyticsView({ report }: { report: StoreAnalyticsReport }) {
+export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; report: StoreAnalyticsReport }) {
   const t = useTranslations("StoreAnalytics"), format = useFormatter();
   const summary = storeAnalyticsSummary(report);
-  const points = report.days.map((day) => ({ day: day.day, value: day.count, availability: day.count === null ? "unavailable" as const : "available" as const }));
+  // The database withholds a whole day when any cell in it is under 5. A series with no positive day left (every known day 0, the rest withheld)
+  // would draw a flat line that hides the activity, so the chart then shows its unavailable state instead.
+  const plotted = report.days.some((day) => (day.count ?? 0) > 0);
+  const points = report.days.map((day) => ({ day: day.day, value: plotted ? day.count : null, availability: plotted && day.count !== null ? "available" as const : "unavailable" as const }));
   const stat = (key: "enrolments" | "joins", value: number | null, color: string): PhoneStat => ({ key, label: t(key), color, delta: null, points: [],
     reading: { value, availability: value === null ? "unavailable" : "available" }, note: value === null ? t("withheld") : t("range") });
   const range = `${format.dateTime(new Date(`${report.from}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" })} – ${format.dateTime(new Date(`${report.through}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })}`;
   return <div className="space-y-4" data-store-analytics="">
-    <p className="text-xs text-muted-foreground" data-store-range="">{t("range")} · {range}</p>
+    <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}</p>
     <PhoneStatPair stats={[stat("enrolments", summary.enrolments, "var(--chart-1)"), stat("joins", summary.joins, "var(--chart-2)")]} format={(value) => format.number(value)} periodLabel={t("range")} />
     <PhoneViewsChart title={t("perDay")} points={points} timezone="UTC" unavailableLabel={t("noDays")} />
     {summary.top.length
       ? <StoreTopItems title={t("top")} description={t("topRange")} items={summary.top.map((item) => ({ id: item.id, title: item.title, kind: item.kind, kindLabel: t(`kinds.${item.kind}`),
-        value: item.count === null ? t("hidden") : format.number(item.count) }))} />
+        value: item.count === null ? t("hidden") : format.number(item.count),
+        href: `/workspaces/${tenantId}/${item.kind === "community" ? `communities/${item.id}/edit` : `products/${item.id}`}` }))} />
       : <EmptyState icon={ChartNoAxesColumn} illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" />}
   </div>;
 }

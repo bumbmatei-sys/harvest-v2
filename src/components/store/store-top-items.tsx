@@ -1,6 +1,8 @@
 /** Derived from Shadcn UI Kit item list-block5 (premium), registry retrieved 2026-12-11, approved 2026-12-03, again 2026-12-10 (Harvest Mobile M8). Kit code; local changes: docs/ui-sources.md. */
+import Link from "next/link";
 import {
   BookOpen,
+  ChevronRight,
   FileText,
   MessagesSquare,
 } from "lucide-react";
@@ -23,9 +25,9 @@ import {
 } from "@/components/ui/item";
 
 const icons = { course: BookOpen, product: FileText, community: MessagesSquare } as const;
-export type StoreTopItem = { id: string; title: string; kind: keyof typeof icons; kindLabel: string; value: string };
+export type StoreTopItem = { id: string; title: string; kind: keyof typeof icons; kindLabel: string; value: string; href: string };
 
-/** "Top products" on Store analytics: each course, download or community with its joins and enrolments in the period, most first. */
+/** "Top products" on Store analytics: each course, download or community with its joins and enrolments in the period, most first; a row opens its editor. */
 export function StoreTopItems({ title, description, items }: { title: string; description: string; items: readonly StoreTopItem[] }) {
   return (
     <Card className="w-full gap-2" data-testid="store-top-items">
@@ -40,13 +42,13 @@ export function StoreTopItems({ title, description, items }: { title: string; de
           {items.map((item) => {
             const Icon = icons[item.kind];
             return (
+              <div key={item.id} role="listitem" className="border-b last:border-b-0">
               <Item
-                key={item.id}
-                role="listitem"
+                asChild
                 size="sm"
-                variant="outline"
-                className="min-h-11 rounded-none border-x-0 border-t-0 px-0 last:border-b-0"
+                className="min-h-11 rounded-none px-0"
               >
+                <Link href={item.href} prefetch={false}>
                 <ItemMedia className="bg-muted text-muted-foreground size-8 rounded-md border">
                   <Icon className="size-4" aria-hidden="true" />
                 </ItemMedia>
@@ -58,8 +60,11 @@ export function StoreTopItems({ title, description, items }: { title: string; de
                   <span className="text-xl font-semibold tracking-tight tabular-nums">
                     {item.value}
                   </span>
+                  <ChevronRight className="text-muted-foreground size-4 self-center" aria-hidden="true" />
                 </ItemActions>
+                </Link>
               </Item>
+              </div>
             );
           })}
         </ItemGroup>

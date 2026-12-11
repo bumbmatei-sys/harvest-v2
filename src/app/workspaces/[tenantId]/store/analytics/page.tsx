@@ -21,6 +21,6 @@ export default async function StoreAnalyticsPage({ params }: { params: Promise<{
   if (!report) return <AccessState />;
   return <div className="min-w-0 space-y-6">
     <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-    <StoreAnalyticsView report={report} />
+    <StoreAnalyticsView tenantId={tenantId} report={report} />
   </div>;
 }

@@ -96,17 +96,37 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Communities" }).click();
     await expect(phone.locator("[data-slot=listing-owned-card]")).toHaveCount(1);
     await audit(phone, "access-390-communities");
+    // The page pills and tabs float over the content (the founder-approved phone dock, 4 Dec 2026); the shell keeps the page's end clear of them.
+    await phone.goto(`${root}/store/access`);
+    const last = phone.locator("[data-access-download]").last();
+    await last.scrollIntoViewIfNeeded();
+    await phone.locator("#main-content").evaluate((main) => main.scrollTo(0, main.scrollHeight));
+    const dockTop = await phone.locator("[data-phone-dock]").evaluate((dock) => dock.getBoundingClientRect().top);
+    expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual(dockTop);
 
-    // Analytics: the pair (enrolments and joins), joins and enrolments per day, top products; withheld counts never read as 0.
+    // Analytics, small counts first: the download has one enrolment, so the server withholds its row and every day with activity; the enrolments
+    // total includes it and is withheld too (so no shown row can be subtracted from it), and the chart shows its hidden state, never a flat line.
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto(`${root}/store/analytics`);
+    const enrolments = phone.locator('[data-testid=stat-card][data-metric="Enrolments"]'), joins = phone.locator('[data-testid=stat-card][data-metric="Community joins"]');
+    await expect(enrolments).toContainText("Hidden: includes a count under 5");
+    await expect(enrolments.locator("[data-testid=stat-value]")).toHaveCount(0);
+    await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
+    await expect(phone.getByTestId("series-unavailable")).toHaveText("Hidden: too few on some days to show.");
+    await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Fewer than 5/]);
+    await audit(phone, "analytics-390-withheld");
+    // Four more downloads: every count is 5 or more, so the pair, the daily series and every row are shown.
+    for (let i = 1; i < 5; i++) {
+      const id = `m8-learner-${stamp}-${i}`;
+      await admin.query("insert into catalog_enrolments (tenant_id,item_id,user_id) values ($1,$2,$3)", [tenant, product, id]);
+    }
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/store/analytics`);
-      // The download has one enrolment (withheld), so the enrolments total is withheld too; never shown as a number.
-      await expect(phone.locator('[data-testid=stat-card][data-metric="Enrolments"]')).toContainText("Fewer than 5");
-      await expect(phone.locator('[data-testid=stat-card][data-metric="Enrolments"] [data-testid=stat-value]')).toHaveCount(0);
-      await expect(phone.locator('[data-testid=stat-card][data-metric="Community joins"] [data-testid=stat-value]')).toHaveText("6");
+      await expect(enrolments.locator("[data-testid=stat-value]")).toHaveText("11");
+      await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
       await expect(phone.locator("[data-testid=series-chart]")).toBeVisible();
-      await expect(phone.getByTestId("store-top-items")).toContainText("Bible basics");
+      await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*5/]);
       await audit(phone, `analytics-${width}`);
     }
 
