@@ -2410,7 +2410,17 @@
     "invitationExpired": "This invitation has expired. Ask for a new one.",
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
-    "registrationFormTitle": "{name} registration"
+    "registrationFormTitle": "{name} registration",
+    "search": "Search campaigns",
+    "statusTabs": "Show campaigns",
+    "all": "All",
+    "progress": "Progress",
+    "percentComplete": "{percent}% complete",
+    "progressOf": "{name} progress",
+    "until": "Until {date}",
+    "noMatch": "No campaigns match your search",
+    "noneInView": "No campaigns here",
+    "moreActions": "More"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -4768,7 +4778,23 @@
     "allDay": "All day",
     "moreAtTime": "{count, plural, one {# more event at this time} other {# more events at this time}}",
     "sameTime": "At the same time",
-    "emptyWeek": "No events this week."
+    "emptyWeek": "No events this week.",
+    "search": "Search events",
+    "filtersLabel": "Show events",
+    "filters": {
+      "upcoming": "Upcoming",
+      "drafts": "Drafts",
+      "past": "Past"
+    },
+    "phoneCount": "{count, plural, one {# event} other {# events}}",
+    "emptyComing": "No events coming up",
+    "emptyDrafts": "No drafts",
+    "emptyPast": "No past events",
+    "noMatch": "No events match your search",
+    "pastEvents": "Past events",
+    "moreActions": "More",
+    "eventActions": "Event actions",
+    "attendees": "Attendees"
   },
   "SocialPublish": {
     "nav": {
@@ -11939,6 +11965,9 @@
       "none": "No other members to ask"
     },
     "teams": {
+      "next": "Next serving",
+      "nextAt": "{day}, {time}",
+      "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
       "empty": "No teams yet",
       "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",

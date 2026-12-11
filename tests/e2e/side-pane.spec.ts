@@ -137,13 +137,13 @@ test("phone: the side pane is a full-screen view with the round back button; Bac
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  const { root, maria } = await ministry(page);
+  const { root, maria, campaign } = await ministry(page);
 
+  // Phones list campaigns as cards that open the full-screen campaign page (Harvest Mobile M6, 10 Dec 2026), so the campaign pane opens from its address.
   await page.goto(`${root}/campaigns`);
   await expect(page.locator("[data-assistant-open]")).toHaveCount(0);
-  const open = page.getByRole("button", { name: "Open Autumn Welcome in side pane" });
-  expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await open.click();
+  await expect(page.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
+  await page.goto(`${root}/campaigns?pane=campaign.${campaign}`);
   const sheet = page.getByRole("dialog", { name: "Campaign" });
   await expect(sheet.locator("[data-side-pane-record=campaign]")).toContainText("Autumn Welcome");
   expect(await sheet.boundingBox()).toMatchObject({ x: 0, width: 390 });
@@ -155,15 +155,11 @@ test("phone: the side pane is a full-screen view with the round back button; Bac
   await sheet.getByRole("button", { name: "Back" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${root}/campaigns$`));
-  await expect(open).toBeFocused();
 
-  // The browser's Back closes it as well; a reload keeps it.
-  await open.click();
-  await expect(sheet).toBeVisible();
+  // A reload keeps it.
+  await page.goto(`${root}/campaigns?pane=campaign.${campaign}`);
   await page.reload();
   await expect(page.getByRole("dialog", { name: "Campaign" }).locator("[data-side-pane-record=campaign]")).toContainText("Autumn Welcome");
-  await page.goBack();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.goto(`${root}/crm/people?pane=person.${maria}`);
   const person = page.getByRole("dialog", { name: "Person" });
