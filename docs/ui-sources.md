@@ -1400,3 +1400,24 @@ Reuse (no new item, no kit code in the file):
 - Your access (`/store/access`): `ChipRow` (product-list5) chips All, Communities, Courses, Downloads; `ListingOwnedCard` cards; `DownloadList` (list-block13 rows) per download; the illustration system's empty state.
 - Analytics (`/store/analytics`, `store-analytics-view.tsx`): `PhoneStatPair` (stat-card12) with Enrolments and Community joins, `PhoneViewsChart` (chart69, with a Store wording for an empty series) and Top products. The 7, 30 and 90 day menu (dashboard-dropdown7) is not built: the aggregate read is fixed at 30 days.
 - One empty state per list (review fix, 11 Dec 2026): lists that keep a phone block beside the desktop table (Communities, Courses and products, QR & links, Responses, Follow-up, Gifts, Income and expenses, Fundraising, Events) render their empty or no-match state only in the block that shows, through `usePhoneList()` (`src/hooks/use-phone-list.ts`, the `phone-list` variant's own condition), so a hidden copy never reaches tests or screen readers. No visual change.
+
+### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
+
+Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish on phones, the rest"; no new kit item). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item, so no `kitProvenance` row changes and nothing was measured with `scripts/ui-identical.sh`. Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Social')`, `workflows(true)`, `ads()`); Eden has no reference for these screens beyond the Publish home (M7a). Desktop (1024px and up) is unchanged.
+
+| Piece | Approved item | Reused Harvest file | Change |
+| --- | --- | --- | --- |
+| Dashboard pair (Reach or Views, Engagement) | `stat-card12` | `phone-stat-pair.tsx` | A figure may carry its own number format (the Ads pair mixes money and a count). |
+| People reached chart | `chart69` | `phone-views-chart.tsx` | None. |
+| Latest conversations | `chat-ui1` | the chat row of `phone-inbox-list.tsx` (`chat-list-row.tsx`) | Used by the new Harvest-owned `phone-social-dashboard.tsx`; a row opens the conversation full screen in the inbox. |
+| Auto-DM rule cards with a switch | `switch-card1` | `rule-row.tsx` | Phone card: platform tile, name and trigger (opens the rule), "keyword → reply" line, "Account · On/Off" with the switch. Counts move to the rule's Activity. |
+| Sending is off | `banner1` | `ui/banner.tsx` through `hard-off-notice.tsx` | Phones show the warning bar with the title only; desktop keeps the card. |
+| Rule editor steps | `stepper1` (`stepper3` not installed) | `stepper.tsx`, `rule-editor.tsx` | Settings and Activity as chips on phones; the in-page back link is the shell's back arrow. |
+| Test mode | `drawer1` | `phone-drawer.tsx` | On phones test mode opens in the bottom drawer from "Try it" under the preview. |
+| Turn on (review) | `dashboard-modal24` (desktop), `dashboard-modal19` pattern | `enable-review.tsx`, `phone-form.ts` | Full screen on phones. |
+| Ads pair (Spend, Link clicks) | `stat-card12` | `phone-stat-pair.tsx` via `AdsPhoneSummary` | Cost per click under Link clicks. |
+| Campaign cards | `tables14` | `ads-table.tsx` (`AdsPhoneCards`) | Name and delivery status, "network · goal", budget, reach, clicks, switch; the card opens the edit panel (full width). |
+| Ads list header | phone list header, `button-group15` | `phone-list-head.tsx`, `create-button.tsx` | Account picker, round Create and More (Refresh, Overview, Rules, Leads, Boost a post), level chips, range button, count. |
+| New ad | `form-layout20` + `stepper1` | `ad-wizard.tsx`, `ad-steps.tsx` | The mode choice is a select on phones (three segments do not fit). |
+
+Not built in this PR: the newsletter, link in bio and articles phone screens (second PR); the dashboard's "Next posts and drafts" row (the prototype dashboard has none; Publish and Scheduled show them).

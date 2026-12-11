@@ -74,7 +74,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
     <HardOffNotice />
     <div className="phone-list:hidden"><TabNav label={t("tabs.label")} value={tab} onChange={setTab} items={tabs.map((name) => ({ value: name, label: t(`tabs.${name}`), count: name === "rules" ? data.rules.length : undefined }))} /></div>
     {tab === "rules" && <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" data-testid="board-tiles" data-ready={loadedStats || undefined}>{tiles.map(([key, value]) => <div key={key} className="rounded-xl border bg-card p-3" data-testid={`tile-${key}`}>
+      <dl className="grid grid-cols-2 gap-2 phone-list:hidden sm:grid-cols-3 xl:grid-cols-5" data-testid="board-tiles" data-ready={loadedStats || undefined}>{tiles.map(([key, value]) => <div key={key} className="rounded-xl border bg-card p-3" data-testid={`tile-${key}`}>
         <dt className="text-xs text-muted-foreground">{t(`tiles.${key}`)}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{key === "active" || loadedStats ? value : sym.pending}</dd></div>)}</dl>
       {data.rules.length > 0 && rules.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatches")} />
         : data.rules.length === 0 ? <EmptyState icon={MessageCircleReply} solid title={t("emptyTitle")} description={t("empty")} action={<Button asChild size="responsive"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newRule")}</Link></Button>} />
