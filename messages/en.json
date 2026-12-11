@@ -6150,6 +6150,14 @@
         "overdue": "Overdue task reminders"
       },
       "close": "Close"
+    },
+    "signOutEverywhere": {
+      "row": "Sign out everywhere",
+      "title": "Sign out on every device?",
+      "confirm": "Sign out",
+      "cancel": "Cancel",
+      "busy": "Signing out…",
+      "failed": "Couldn’t sign out everywhere. Try again."
     }
   },
   "MembersSettings": {

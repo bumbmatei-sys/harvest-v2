@@ -1028,6 +1028,15 @@ Below 768px the Settings pop-up is one full-screen list instead of the horizonta
 
 Rows: You and Ministry come from `resolveSettingsSections` (same visibility as desktop). Appearance shows the colour mode, Ministry details the ministry name. Notifications (a ministry is open and the role can read tasks): Task due and Overdue task reminders on `PUT /api/workspaces/{t}/crm/notifications/preferences`, through `useTaskNotifications`, now shared with the CRM bell (optimistic, reverted with the route's message on refusal). Account: the email, Sign out (the shell's existing sign out) and Delete account (the existing `/account/delete` page).
 
+### Sign out everywhere (11 Dec 2026)
+
+Founder approval 11 Dec 2026, **no new kit item and no kit code copied** (reuse only, so no `kitProvenance` row changes and nothing to measure with `scripts/ui-identical.sh`). Settings → Account gets a "Sign out everywhere" row under Sign out (phone Settings list) and the same row on the desktop Account section. Confirming calls the existing `POST /api/auth/revoke-sessions` (#517), which ends every session of the person including this one, then goes to the sign-in page; a failure keeps the dialog open with an error.
+
+| Piece | Approved item | Reused Harvest file | Notes |
+| --- | --- | --- | --- |
+| Destructive row (icon tile, red label, 56px) | list-block2 (premium, approved 5 Dec, reused) | `src/components/settings/settings-list.tsx` via `src/components/settings/sign-out-everywhere.tsx` | Same `SettingsList` row as Sign out; on the desktop Account section an unlabelled one-row card under the profile form. |
+| Confirmation | alert-dialog1 (free, approved 16 Nov, reused) | `src/components/confirm-dialog.tsx` | "Sign out on every device?", Cancel and Sign out; busy and failure states from `ConfirmDialog`. |
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.

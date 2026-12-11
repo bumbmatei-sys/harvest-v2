@@ -11,6 +11,8 @@ import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsList } from "@/components/settings/settings-list";
+import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
 import type { Audience } from "@/lib/audience";
 import { navEntries } from "@/lib/navigation";
 
@@ -23,7 +25,7 @@ const entryFor = (id: string) => navEntries.find((entry) => entry.id === id);
 
 /** The account: name, language and city on the existing account profile route, with the email the person signs in with. */
 export function AccountPanel() {
-  const t = useTranslations("SettingsDialog.account");
+  const t = useTranslations("SettingsDialog.account"), everywhere = useSignOutEverywhere();
   const [profile, setProfile] = useState<{ email: string; name: string; locale: string | null; cityRegion: string | null } | "error" | null>(null), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +43,8 @@ export function AccountPanel() {
   return <div className="max-w-xl space-y-5">
     <div className="flex items-center gap-3"><UserAvatar name={profile.name} className="size-12" /><div className="min-w-0"><p className="truncate text-sm font-medium">{profile.name}</p><p className="truncate text-xs text-muted-foreground">{profile.email}</p></div></div>
     <AccountProfileForm initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} mode="profile" />
+    <SettingsList groups={[{ id: "sessions", rows: [everywhere.row] }]} />
+    {everywhere.dialog}
   </div>;
 }
 
