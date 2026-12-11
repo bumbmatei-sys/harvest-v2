@@ -90,7 +90,7 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {items.length === 0 ? <EmptyState icon={BookOpen} title={t("emptyClassroom")} /> : <>
+          {items.length === 0 ? <EmptyState icon={BookOpen} illustration="emptyCourses" title={t("emptyClassroom")} /> : <>
             {items.length > 1 && <ToggleGroup
               type="single"
               variant="outline"

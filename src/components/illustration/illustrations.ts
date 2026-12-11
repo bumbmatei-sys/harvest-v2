@@ -1,0 +1,90 @@
+import type { ComponentType } from "react";
+import { EmptyList } from "./art/empty-list";
+import { EmptyPeople } from "./art/empty-people";
+import { EmptyFiles } from "./art/empty-files";
+import { EmptyEvents } from "./art/empty-events";
+import { EmptyMessages } from "./art/empty-messages";
+import { EmptyGiving } from "./art/empty-giving";
+import { EmptyCourses } from "./art/empty-courses";
+import { EmptyCommunity } from "./art/empty-community";
+import { EmptySearch } from "./art/empty-search";
+import { Success } from "./art/success";
+import { ErrorArt } from "./art/error";
+import { NoAccess } from "./art/no-access";
+import { Offline } from "./art/offline";
+import { NotFound } from "./art/not-found";
+import { CoverBlank } from "./art/cover-blank";
+import { CoverMeetingNotes } from "./art/cover-meeting-notes";
+import { CoverSermonNotes } from "./art/cover-sermon-notes";
+import { CoverPlan } from "./art/cover-plan";
+import { CoverSignUp } from "./art/cover-sign-up";
+import { CoverPrayerRequest } from "./art/cover-prayer-request";
+import { CoverVolunteer } from "./art/cover-volunteer";
+import { CoverAnnouncement } from "./art/cover-announcement";
+import { CoverWeeklyUpdate } from "./art/cover-weekly-update";
+import { CoverEventInvite } from "./art/cover-event-invite";
+import { AdAwareness } from "./art/ad-awareness";
+import { AdTraffic } from "./art/ad-traffic";
+import { AdEngagement } from "./art/ad-engagement";
+import { AdVideoViews } from "./art/ad-video-views";
+import { AdLeadGeneration } from "./art/ad-lead-generation";
+import { AdMessages } from "./art/ad-messages";
+import { AdConversions } from "./art/ad-conversions";
+import { AdAppPromotion } from "./art/ad-app-promotion";
+import { AdObjective } from "./art/ad-objective";
+
+/**
+ * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
+ * drawn on a 120 by 120 grid inside the shared backdrop disc. `<Illustration name="…" />` renders them; the preview page lists them by group.
+ */
+export const illustrations = {
+  emptyList: EmptyList,
+  emptyPeople: EmptyPeople,
+  emptyFiles: EmptyFiles,
+  emptyEvents: EmptyEvents,
+  emptyMessages: EmptyMessages,
+  emptyGiving: EmptyGiving,
+  emptyCourses: EmptyCourses,
+  emptyCommunity: EmptyCommunity,
+  emptySearch: EmptySearch,
+  success: Success,
+  error: ErrorArt,
+  noAccess: NoAccess,
+  offline: Offline,
+  notFound: NotFound,
+  coverBlank: CoverBlank,
+  coverMeetingNotes: CoverMeetingNotes,
+  coverSermonNotes: CoverSermonNotes,
+  coverPlan: CoverPlan,
+  coverSignUp: CoverSignUp,
+  coverPrayerRequest: CoverPrayerRequest,
+  coverVolunteer: CoverVolunteer,
+  coverAnnouncement: CoverAnnouncement,
+  coverWeeklyUpdate: CoverWeeklyUpdate,
+  coverEventInvite: CoverEventInvite,
+  adAwareness: AdAwareness,
+  adTraffic: AdTraffic,
+  adEngagement: AdEngagement,
+  adVideoViews: AdVideoViews,
+  adLeadGeneration: AdLeadGeneration,
+  adMessages: AdMessages,
+  adConversions: AdConversions,
+  adAppPromotion: AdAppPromotion,
+  adObjective: AdObjective,
+} as const satisfies Record<string, ComponentType>;
+
+export type IllustrationName = keyof typeof illustrations;
+export const illustrationNames = Object.keys(illustrations) as IllustrationName[];
+export const isIllustrationName = (value: unknown): value is IllustrationName => typeof value === "string" && Object.hasOwn(illustrations, value);
+
+/** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
+export const illustrationGroups = {
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch"],
+  status: ["success", "error", "noAccess", "offline", "notFound"],
+  docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
+  forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
+  newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],
+  ads: ["adAwareness", "adTraffic", "adEngagement", "adVideoViews", "adLeadGeneration", "adMessages", "adConversions", "adAppPromotion", "adObjective"],
+} as const satisfies Record<string, readonly IllustrationName[]>;
+export type IllustrationGroup = keyof typeof illustrationGroups;
+export const illustrationGroupEntries = Object.entries(illustrationGroups) as [IllustrationGroup, readonly IllustrationName[]][];
