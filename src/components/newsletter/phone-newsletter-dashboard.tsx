@@ -38,7 +38,7 @@ export function PhoneNewsletterDashboard({ tenantId, overview, recent }: { tenan
           note: net === null ? t("noChange") : t("net", { count: net, signed: net > 0 ? `+${count(net)}` : count(net) }) },
         { key: "clicks", label: t("clicks"), reading: point("", overview.clicks.total), delta: null, points: clicks, color: "var(--chart-2)", note: t("lastDays", { days: overview.period }) },
       ]} />
-      <PhoneViewsChart title={t("growth")} points={growth} timezone="UTC" emptyLabel={t("noGrowth")} />
+      <PhoneViewsChart title={t("growth")} points={growth} timezone="UTC" unavailableLabel={t("noGrowth")} />
     </section>
     <section className="flex flex-col gap-1" aria-label={t("recent")} data-testid="newsletter-recent">
       <PhoneSectionHead title={t("recent")} action={{ label: t("seeAll"), href: `${base}/campaigns`, testId: "newsletter-see-campaigns" }} />

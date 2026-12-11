@@ -1,6 +1,6 @@
 import {
   AppWindow, BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ClipboardCheck,
-  ClipboardList, ClipboardPen, Compass, ContactRound, FileText, FileUp, Handshake, HeartHandshake, Kanban, Link2, ListChecks, ListTodo, Mail, MailPlus,
+  ClipboardList, ClipboardPen, Compass, ContactRound, FileText, FileUp, Handshake, HeartHandshake, Kanban, LayoutDashboard, Link2, ListChecks, ListTodo, Mail, MailPlus,
   MessageCircleReply, MessageSquareText, Newspaper, Package, ScanQrCode, Sheet, ShieldCheck, ShoppingBag, SquareKanban, Target, TextCursorInput, TicketPercent,
   Wallet, type LucideIcon, type LucideProps,
 } from "lucide-react";
@@ -13,7 +13,7 @@ import {
  */
 type Treatment = "solid" | "soft" | "bold" | { swap: LucideIcon; as: "solid" | "soft" };
 const SOFT: LucideIcon[] = [AppWindow, BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Compass,
-  ContactRound, FileText, FileUp, Handshake, HeartHandshake, Mail, MailPlus, MessageCircleReply, MessageSquareText, Newspaper, Package, ScanQrCode, Sheet,
+  ContactRound, FileText, FileUp, Handshake, HeartHandshake, LayoutDashboard, Mail, MailPlus, MessageCircleReply, MessageSquareText, Newspaper, Package, ScanQrCode, Sheet,
   ShieldCheck, ShoppingBag, Target, TicketPercent, Wallet];
 const BOLD: LucideIcon[] = [ChartColumn, ChartLine, ChartNoAxesCombined, ClipboardPen, Link2, TextCursorInput];
 const treatments = new Map<LucideIcon, Treatment>([

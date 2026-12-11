@@ -27,8 +27,8 @@ const step = (page: Page, name: string) => page.getByRole("button", { name: new 
 async function openStep(page: Page, name: string) {
   const width = page.viewportSize()!.width;
   if (width < 1024) {
-    await page.getByRole("button", { name: /Show all steps/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
+    // Phones (M8): the course and download editor's numbered rail.
+    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   } else await step(page, name).click();
 }
 
@@ -218,7 +218,7 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);
-        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator("[data-lesson]")).toHaveCount(3); }
+        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator(width < 1024 ? "[data-lesson-row]" : "[data-lesson]")).toHaveCount(3); } // phones: lesson rows (M8)
         if (name === "download-new") { await page.getByLabel("Title", { exact: true }).fill("Welcome guide files"); }
         await page.mouse.move(0, 0);
         await settleForAxe(page);

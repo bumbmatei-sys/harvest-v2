@@ -287,7 +287,7 @@ test("five widths in light and dark: axe, no overflow, preview column from 1280p
   for (const w of [1280, 1440, 1600]) { await page.setViewportSize({ width: w, height: 900 }); await expect.poll(() => width(page.locator("#community-name"))).toBeGreaterThan(448); }
 });
 
-test("phone: Preview in the step bar opens a full-screen sheet with a 44px close, no device switch, 360/390/768 light and dark", async ({ page }) => {
+test("phone: Preview beside the step pills opens a full-screen sheet with a 44px close, no device switch, 360/390/768 light and dark", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
@@ -297,10 +297,10 @@ test("phone: Preview in the step bar opens a full-screen sheet with a 44px close
     await setColorMode(page, scheme, url);
     for (const [w, h] of [[360, 780], [390, 844], [768, 1024]] as const) {
       await page.setViewportSize({ width: w, height: h });
-      const bar = page.locator("[data-slot='editor-step-bar']");
+      const bar = page.locator("[data-editor-phone-steps]");
       const trigger = bar.getByRole("button", { name: "Preview", exact: true });
       await expect(trigger).toBeVisible();
-      expect(await short(bar.getByRole("button"))).toEqual([]);
+      expect(await short(trigger)).toEqual([]);
       await expect(page.getByRole("button", { name: "Preview", exact: true })).toHaveCount(1);
       await trigger.click();
       const sheet = page.getByRole("dialog", { name: "Preview (draft)" });
@@ -354,7 +354,7 @@ test("phone: Edit this closes the sheet, switches step and focuses the field; Es
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const requests = observePreviewRequests(page);
-  const trigger = page.locator("[data-slot='editor-step-bar']").getByRole("button", { name: "Preview", exact: true });
+  const trigger = page.locator("[data-editor-phone-steps]").getByRole("button", { name: "Preview", exact: true });
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
