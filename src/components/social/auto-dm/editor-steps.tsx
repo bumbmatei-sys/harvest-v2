@@ -1,4 +1,5 @@
 "use client";
+import { phoneRadioTap } from "@/lib/phone-form";
 import { useId, useRef } from "react";
 import { AtSign, Hand, Menu, MessageCircle, Radio, Reply, Send, Snowflake, Plus, Trash2, Paperclip, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -132,7 +133,7 @@ export function ResponseStep({ rule, update, issues, attested, onAttest, mediaNa
         onChange={(event) => setResponse({ followup: { text: rule.response.followup?.text ?? "", delayMinutes: Number(event.target.value) || 5 } })} /></label></SwitchRow>}
     {service && <div className="space-y-2 rounded-lg border p-3" data-testid="service-attestation" data-flagged={flags.length > 0 || undefined}>
       {flags.length > 0 && <Alert role="alert" data-testid="promo-flag"><AlertDescription>{t("flagged", { words: flags.join(", ") })}</AlertDescription></Alert>}
-      <label className="flex min-h-11 items-start gap-2.5"><Checkbox checked={attested} onCheckedChange={(value) => onAttest(value === true)} className="mt-0.5" aria-invalid={issues.includes("serviceOnly") || undefined} /><span className="text-sm">{t("attest")}</span></label>
+      <label className="flex min-h-11 items-start gap-2.5"><Checkbox checked={attested} onCheckedChange={(value) => onAttest(value === true)} className={`mt-0.5 ${phoneRadioTap}`} aria-invalid={issues.includes("serviceOnly") || undefined} /><span className="text-sm">{t("attest")}</span></label>
       <p className="text-xs text-muted-foreground">{t("attestNote")}</p>
     </div>}
   </>;

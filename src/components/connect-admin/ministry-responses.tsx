@@ -1,5 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): response rows in the list-block16 layout (avatar, title, caption, status), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow), the shared DataTable on desktop, and the response detail as a full-screen phone sheet (dashboard-modal19 through phoneFormDialog) with a profile-block2 header and list-block4 rows. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -59,6 +60,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
       className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9 lg:w-64"} /></div>;
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
+  const phoneList = usePhoneList();
   const empty = rows.length === 0 && chip === "all" ? <EmptyState icon={ClipboardList} title={t("emptyResponses")} size="compact" /> : <EmptyState icon={Search} title={t("noResponseMatches")} size="compact" />;
   const avatar = (size: string) => <Avatar className={size}><AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback></Avatar>;
 
@@ -96,11 +98,11 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
             <span className="block truncate text-xs text-muted-foreground">{t("responseCaption", { form: row.campaignName ?? "", date: date(row.submittedAt) })}</span></span>
           {status(row)}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        </button></li>)}</ul> : empty}
+        </button></li>)}</ul> : phoneList && empty}
       {more}
     </div>
     <div className="phone-list:hidden">
-      <DataTable label={t("responsesLabel")} columns={columns} rows={tableRows} empty={empty} pagination={more}
+      <DataTable label={t("responsesLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={more}
         toolbar={{ search: searchBox(false), filters: <ChipRow label={t("responseStatusLabel")} labelHidden className="mx-0 px-0" chips={chips} /> }} />
     </div>
     <Dialog open={open !== null} onOpenChange={(value) => { if (!value) setOpen(null); }}>

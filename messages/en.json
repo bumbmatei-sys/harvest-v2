@@ -269,6 +269,8 @@
     "phoneStore": "Store",
     "phoneSocial": "Social",
     "phoneSelling": "Selling",
+    "phoneYourAccess": "Your access",
+    "phoneAnalytics": "Analytics",
     "phoneDashboard": "Dashboard",
     "createTask": "Task",
     "createDocument": "Document",
@@ -3399,7 +3401,10 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
       }
-    }
+    },
+    "moreActions": "More actions",
+    "moderation": "Moderation",
+    "points": "Points"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -5414,7 +5419,8 @@
       "edit": "Edit",
       "activity": "Activity",
       "enabledToast": "{name} is on",
-      "disabledToast": "{name} is off"
+      "disabledToast": "{name} is off",
+      "then": "then"
     },
     "triggers": {
       "comment": {
@@ -5651,7 +5657,8 @@
         "stop": "Stopped by a stop word",
         "unavailable": "Needs text to decide"
       },
-      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest."
+      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest.",
+      "open": "Try it"
     },
     "activity": {
       "loadFailed": "The activity could not be loaded.",
@@ -6359,7 +6366,8 @@
       "day": "Day",
       "unavailable": "Unavailable for these accounts in this range.",
       "unavailableValue": "Unavailable",
-      "subtitle": "{metric} · {zone}"
+      "subtitle": "{metric} · {zone}",
+      "noData": "No data"
     },
     "platforms": {
       "title": "By platform",
@@ -9913,7 +9921,8 @@
       },
       "imagesTitle": "Images",
       "statusTitle": "Status",
-      "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}"
+      "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}",
+      "moreActions": "More actions"
     },
     "lessons": {
       "published": "Published",
@@ -10868,6 +10877,19 @@
       "flagged": "Flagged",
       "failed": "Failed",
       "unavailable": "Unavailable"
+    },
+    "phone": {
+      "more": "More actions",
+      "spend": "Spend",
+      "clicks": "Link clicks",
+      "perClick": "{amount} per click",
+      "budget": "Budget",
+      "reach": "Reach",
+      "clicksShort": "Clicks",
+      "count": "{level, select, campaigns {{count, plural, one {# campaign} other {# campaigns}}} adsets {{count, plural, one {# ad set} other {# ad sets}}} other {{count, plural, one {# ad} other {# ads}}}}",
+      "open": "Open {name}",
+      "on": "On",
+      "off": "Off"
     }
   },
   "DiscoverScreens": {
@@ -13042,6 +13064,17 @@
     },
     "inbox": {
       "title": "Social inbox"
+    },
+    "dashboard": {
+      "title": "Social dashboard",
+      "figures": "Figures for the last 28 days",
+      "reached": "People reached",
+      "perDay": "{metric} per day",
+      "conversations": "Conversations",
+      "seeAll": "See all",
+      "noConversationsTitle": "You are all caught up",
+      "noConversations": "New messages and comments show up here.",
+      "openInbox": "Open the inbox"
     }
   },
   "SocialCalendarFeed": {
@@ -14048,5 +14081,48 @@
       "newsletter": "Newsletter template covers",
       "ads": "Ads objectives"
     }
+  },
+  "StoreAccess": {
+    "title": "Your access",
+    "chipsLabel": "Show",
+    "chips": {
+      "all": "All",
+      "communities": "Communities",
+      "courses": "Courses",
+      "downloads": "Downloads"
+    },
+    "count": "{count, plural, one {# item} other {# items}}",
+    "communities": "Communities",
+    "learning": "Continue learning",
+    "resources": "Resources",
+    "communityLine": "Community",
+    "courseLine": "Course",
+    "productLine": "Download",
+    "progress": "{done} of {total} lessons",
+    "percent": "{percent}% complete",
+    "empty": "Nothing here yet",
+    "emptyKind": "Nothing in {kind} yet",
+    "explore": "Explore",
+    "more": "Show more",
+    "filesOf": "Files of {name}"
+  },
+  "StoreAnalytics": {
+    "title": "Store analytics",
+    "range": "Last 30 days",
+    "enrolments": "Enrolments",
+    "joins": "Community joins",
+    "withheld": "Hidden: includes a count under 5",
+    "perDay": "Joins and enrolments",
+    "noDays": "Hidden: too few on some days to show.",
+    "top": "Top products",
+    "topRange": "Joins and enrolments in the last 30 days",
+    "kinds": {
+      "course": "Course",
+      "product": "Download",
+      "community": "Community"
+    },
+    "empty": "No joins or enrolments yet",
+    "hidden": "Fewer than 5",
+    "rangeDates": "{range} · {dates}"
   }
 }

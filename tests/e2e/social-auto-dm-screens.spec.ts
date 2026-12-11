@@ -72,7 +72,9 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await admin.connect();
   const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
   void owner;
-  const boardReady = async () => { await expect(page.getByTestId("hard-off-notice")).toBeVisible(); };
+  // Desktop shows the notice card; phones (M7b) show the same state as the banner1 bar.
+  const sendingOff = () => page.locator('[data-testid="hard-off-notice"]:visible, [data-testid="hard-off-banner"]:visible').first();
+  const boardReady = async () => { await expect(sendingOff()).toBeVisible(); };
 
   // ---- Empty: no Instagram or Facebook account ---------------------------------------------------------------------
   await page.goto(base);
@@ -139,7 +141,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   const mainRule = rules[0].id;
 
   // Editor shots (a saved rule, test result showing) in both schemes and sizes.
-  const editorReady = async () => { await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(page.getByTestId("step-review")).toBeVisible(); await expect(page.getByTestId("hard-off-notice")).toBeVisible(); };
+  const editorReady = async () => { await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(page.getByTestId("step-review")).toBeVisible(); await expect(sendingOff()).toBeVisible(); };
   await audit(page, "editor", { ready: editorReady });
 
   // Unavailable triggers on a Facebook rule.

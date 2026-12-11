@@ -19,8 +19,8 @@ export function AdsHealthBanner({ account, alerts, onDismiss }: { account: AdAcc
       <ul className="mt-1 space-y-1">
         {account.syncState === "failing" && <li>{t("syncFailing")}</li>}
         {checks.map((name) => { const check = account.health[name]; return <li key={name}>{t(`check.${name}.${check.state === "failing" ? "failing" : "warning"}`)}
-          {check.fixUrl && <> <a className="font-medium underline underline-offset-4" href={check.fixUrl} target="_blank" rel="noreferrer noopener">{t("fix")}</a></>}</li>; })}
-        {account.lastRefusal && <li>{t("lastRefusal")}{account.lastRefusal.fixUrl && <> <a className="font-medium underline underline-offset-4" href={account.lastRefusal.fixUrl} target="_blank" rel="noreferrer noopener">{t("fix")}</a></>}</li>}
+          {check.fixUrl && <> <a className="relative font-medium underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-inset-y-1.5 max-lg:after:content-['']" href={check.fixUrl} target="_blank" rel="noreferrer noopener">{t("fix")}</a></>}</li>; })}
+        {account.lastRefusal && <li>{t("lastRefusal")}{account.lastRefusal.fixUrl && <> <a className="relative font-medium underline underline-offset-4 max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-inset-y-1.5 max-lg:after:content-['']" href={account.lastRefusal.fixUrl} target="_blank" rel="noreferrer noopener">{t("fix")}</a></>}</li>}
         {alerts.map((alert) => <li key={alert.id} className="flex items-center gap-2"><span className="min-w-0 flex-1">{t(`alert.${alert.kind}`)}</span>
           <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-label={t("dismiss", { alert: t(`alert.${alert.kind}`) })} onClick={() => onDismiss(alert.id)}><X aria-hidden="true" /></Button></li>)}
       </ul>
