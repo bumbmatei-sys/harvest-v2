@@ -98,9 +98,10 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await shots(page, "blog-editor");
 
   // Link in bio: switches and checkboxes have a 44px tap area below 1024px.
-  await page.goto(`${base}/link-in-bio`);
-  await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
+  // On a phone the page opens on its summary card (M7b); Edit opens the steps, where the tap areas are measured.
   await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`${base}/link-in-bio`);
+  await page.locator("[data-bio-edit]").click();
   const control = page.locator("#bio-cover-on");
   await expect(control).toBeVisible();
   {

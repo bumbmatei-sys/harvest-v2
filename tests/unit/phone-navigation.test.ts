@@ -19,7 +19,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode, keepTop: true }).groups.flatMap((group) => group.items.map((item) => item.id)));
     // M8: Your access is every member's own; Analytics follows catalog:manage (the read itself admits owners and admins only).
-    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish", "socialDashboard"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics"] : [])];
+    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish", "socialDashboard", "newsletterDashboard"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics"] : [])];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });
   it("marks a section's home page (founder, 4 Dec 2026): the pill names any other page, and the + belongs to the home pages", () => {
