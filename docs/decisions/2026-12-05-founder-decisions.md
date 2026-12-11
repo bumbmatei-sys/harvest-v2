@@ -68,3 +68,11 @@ In chat on 11 Dec 2026 the founder asked to "launch the app so I can start testi
 Sign-in and app email go through Cloudflare Email with Resend as backup (same day). Real payments, real social posting and messages to other people stay off.
 
 Scope: this records direction only. Each step still needs its own explicit go-ahead at the time it is done: the production migration batch, the deployment and hosting switch, and any switch that turns a feature on. HC-02 gates stay off until their own activation approvals. CLAUDE.md's "no merge, deployment or production activation is authorized" still holds until those approvals are given.
+
+## Transactional email on Cloudflare Email Service (founder decision 11 Dec 2026)
+
+- Sign-in codes and other transactional email will be sent with Cloudflare Email Service (public beta) through the Workers `send_email` binding. This replaces the 26 Nov choice in CF-06 that sign-in mail stays on Resend.
+- Resend stays as the backup, switched by one setting, `EMAIL_PROVIDER` (`cloudflare` or `resend`). It defaults to `resend` until the founder switches it, so a deploy changes nothing on its own.
+- The sending domain is theharvestos.com, with the planned sender `noreply@theharvestos.com`. Its sending records (bounce MX, SPF, DKIM) and DMARC were set up in Cloudflare on 11 Dec 2026; this PR itself changes no DNS.
+- On switch day, one real test sign-in email is sent to confirm delivery. Nothing else is sent for the check.
+- Newsletter and community email stay on Amazon SES. Runbook: `docs/runbooks/email-sending.md`.
