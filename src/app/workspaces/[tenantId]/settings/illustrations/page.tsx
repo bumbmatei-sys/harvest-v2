@@ -26,7 +26,8 @@ export default async function IllustrationsPreviewPage({ params }: { params: Pro
         <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {names.map((name) => <li key={name}><Card className="h-full gap-3 p-4 shadow-soft" data-preview={name}>
             <div className="flex flex-wrap items-end gap-4">{sizes.map((size) => <Illustration key={size} name={name} size={size} />)}</div>
-            <p className="font-mono text-xs text-muted-foreground">{name}</p>
+            {/* Each name is a link to its own card, so a picture can be pointed at in review (and the scrolling page has focusable content). */}
+            <a id={name} href={`#${name}`} className="inline-flex min-h-11 w-fit items-center font-mono text-xs text-muted-foreground underline-offset-4 hover:underline">{name}</a>
           </Card></li>)}
         </ul>
       </section>)}
