@@ -6149,6 +6149,14 @@
         "due": "Task due reminders",
         "overdue": "Overdue task reminders"
       },
+      "areas": {
+        "communities": "Communities",
+        "office": "Office",
+        "social": "Social",
+        "taskAssignments": "Task assignments",
+        "volunteers": "Volunteers",
+        "ministryAdministration": "Ministry admin"
+      },
       "close": "Close"
     },
     "signOutEverywhere": {

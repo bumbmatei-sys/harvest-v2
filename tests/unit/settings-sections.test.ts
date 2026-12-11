@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openSection, resolveSettingsSections, settingsHome, showsTaskReminders, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
+import { openSection, resolveSettingsSections, settingsHome, showsTaskReminders, notificationAreasFor, settingsGroups, settingsSectionIds, settingsViewer, type SettingsViewer } from "../../src/lib/settings-sections";
 
 const viewer = (role: string | undefined, over: { hasMinistry?: boolean; features?: SettingsViewer["features"]; communities?: boolean } = {}) =>
   settingsViewer({ role, hasMinistry: over.hasMinistry ?? true, features: over.features ?? ["social"], settings: { communities: over.communities === false ? undefined : [] } });
@@ -70,5 +70,21 @@ describe("phone Settings list", () => {
     expect(showsTaskReminders({ hasMinistry: false, role: "owner" })).toBe(false);
     expect(showsTaskReminders({ hasMinistry: true })).toBe(false);
     expect(showsTaskReminders({ hasMinistry: true, role: "nobody" })).toBe(false);
+  });
+});
+
+describe("notification areas on the phone Settings list (M21)", () => {
+  const all = ["communities", "social", "office"] as const;
+  it("lists every area for an owner with every feature on, in a fixed order", () => {
+    expect(notificationAreasFor({ role: "owner", features: all })).toEqual(["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"]);
+  });
+  it("leaves out an area whose feature is off", () => {
+    expect(notificationAreasFor({ role: "owner", features: [] })).toEqual(["taskAssignments", "volunteers", "ministryAdministration"]);
+  });
+  it("gives a member no Ministry admin switch and no area their role cannot reach", () => {
+    const member = notificationAreasFor({ role: "member", features: all });
+    expect(member).not.toContain("ministryAdministration");
+    expect(member).toContain("communities");
+    expect(notificationAreasFor({ role: undefined, features: all })).toEqual([]);
   });
 });
