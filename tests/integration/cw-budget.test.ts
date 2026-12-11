@@ -55,7 +55,7 @@ describe("database shape", () => {
       ...["amount_cents", "category", "description", "payee", "reference", "spent_on", "updated_at", "version"].map((column) => `campaign_expenses.${column}`),
     ]);
     // Two definers read budget data, each with search_path pinned, executable by the application role only and owned by the restricted migration owner:
-    // the totals entry point, and campaign_list_progress (0228), which only checks whether a campaign has any budget line (the define_budget checklist
+    // the totals entry point, and campaign_list_progress (0231), which only checks whether a campaign has any budget line (the define_budget checklist
     // item) and returns a count per campaign, never an amount.
     const definers = await f.admin.query(`select p.proname, p.proconfig, pg_get_userbyid(p.proowner) as owner, r.rolsuper, r.rolbypassrls,
       has_function_privilege('public', p.oid, 'EXECUTE') as public_exec, has_function_privilege('harvest_app', p.oid, 'EXECUTE') as app_exec
