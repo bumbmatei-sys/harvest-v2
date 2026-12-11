@@ -191,7 +191,7 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 
 | Area / screen | Prototype source | Eden ref | harvest-v2 equivalent | Status | M | System |
 | --- | --- | --- | --- | --- | --- | --- |
-| Workspace settings (Profile, General, Appearance, Notifications, Team, Connections, Privacy) | `core.js` | 38, 34 | `/settings` (sections), `/social/accounts` | BUILT-desktop-only; Notifications per area is PARTIAL (communities only) | M21 | All |
+| Workspace settings (Profile, General, Appearance, Notifications, Team, Connections, Privacy) | `core.js` | 38, 34 | `/settings` (sections), `/social/accounts` | BUILT-desktop-only; Notifications per area BUILT-phone (Settings list switches, M21; app icon not built, assistant language with M9) | M21 | All |
 | Appearance (Day/Night/System minis; 12 themes + Original; search) | `appearance.js`, `appearance-palettes.js`, `appearance.css` | 38 | `/appearance`, `appearance-form.tsx`, `theme-registry.ts` (Harvest, Studio) | PARTIAL: see section 6 | M15 | All |
 
 ### Counts

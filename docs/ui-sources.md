@@ -1481,3 +1481,12 @@ Reuse (no new item, no kit code in the file):
 - Left out (need server work): the activity feed, a Help message form, Preferences, and the next event.
 - Review fix (11 Dec 2026): the guest footer line ("Resources are free…") no longer shows on signed-in personal pages (Home, profile, onboarding, delete account, and response preferences when signed in); public pages keep it. The free Home's Activity pill is removed until its feed exists (it led to a missing page). The dock stays fixed to the bottom of the screen; the spec checks it after scrolling to the end.
 - Shared dock rule (founder, 11 Dec 2026): a section with one page for the person draws no page-pill row, in the ministry and personal apps (`phoneDockRow` in `src/lib/navigation.ts`, used by `PhoneDock`); the content's bottom space drops to the tab bar's (`--phone-dock-space` in `globals.css`, read by `phoneDockPadding`).
+
+### Harvest Mobile M21: notification switches per area (founder approval, 11 Dec 2026)
+
+The phone Settings list (below 768px) gains the per-area notification switches, following Eden 38 (a Notifications group of switch rows). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 9 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M21"). Desktop is unchanged (the Settings pop-up keeps its side list; the Notifications group is part of the phone list only).
+
+Reuse (no kit code in a new file):
+- `settings-home.tsx`: the Notifications group is one `SettingsList` card (list-block2 card, list-block3 switch rows, each row its switch's 44px+ tap area): the two task reminders first (where the viewer reads tasks, as before), then one switch per area: Communities, Office, Social, Task assignments, Volunteers, Ministry admin. An area is listed only where its feature is on and the viewer's role reaches it (`notificationAreasFor` in `settings-sections.ts`). Turning an area off also stops that area's email (server behaviour since #473).
+- `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
+- Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).

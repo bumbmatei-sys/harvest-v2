@@ -51,3 +51,20 @@ export const settingsHome = "home";
 export const phoneSettingsQuery = "(max-width: 767.98px)";
 /** Whether the viewer gets the task reminder switches on the phone Settings list: a ministry is open and they can read tasks (the notifications route's check). */
 export const showsTaskReminders = ({ hasMinistry, role }: { hasMinistry: boolean; role?: string }) => hasMinistry && can(role ?? "", "tasks:read");
+/**
+ * The notification areas the phone Settings list offers (Harvest Mobile M21, founder approval of 11 Dec 2026; Eden 38): each area only where the viewer
+ * can reach that area's screens (its feature is on and their role reads it), so nobody sees a switch for notices they never get. The route accepts
+ * every area for every member; this only trims the list.
+ */
+export function notificationAreasFor({ role, features }: { role?: string; features: readonly NavFeature[] }) {
+  const has = (permission: Parameters<typeof can>[1]) => can(role ?? "", permission);
+  const shown = {
+    communities: features.includes("communities") && has("communities:read"),
+    office: features.includes("office") && has("office:mail"),
+    social: features.includes("social") && has("social:inbox"),
+    taskAssignments: has("tasks:read"),
+    volunteers: has("volunteers:read"),
+    ministryAdministration: has("settings:write"),
+  } as const;
+  return (["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const).filter((area) => shown[area]);
+}
