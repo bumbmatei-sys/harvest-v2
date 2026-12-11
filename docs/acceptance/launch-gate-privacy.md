@@ -65,6 +65,8 @@ Activation stays off. This checklist reconciles the [HC-02 policy pack](../decis
 
 ## Your decision
 
+Answered by the founder on 11 Dec 2026 ("Go with your suggestions"); recorded in `docs/decisions/2026-12-05-founder-decisions.md`, "Launch gate decisions". Still open: the giving/commerce provider (with the LLC), the lead supervisory authority (with company registration), the US reviews, and sign-off of the hosted retention and alert rollout before activation. Item 4 (Live erasure) is decided but not built yet. The original questions:
+
 - Choose giving and commerce providers and approve the donor/buyer records and rights scope, including the statutory retention that applies to each launch jurisdiction.
 - Approve social inbox expiry and transfer terms, and how the ministry fulfils access or erasure for data held by the social provider.
 - Approve the default and ministry notice ownership, including the adult-only intake wording. Reconcile the referral-specific 16+ rule and its final notice with jurisdiction and safeguarding review.
