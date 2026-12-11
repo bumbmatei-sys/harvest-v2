@@ -52,6 +52,9 @@ beforeAll(async () => {
       big: { format: "html", text: "<p>" + "a".repeat(5 * 1024 * 1024 + 1) + "</p>" },
     },
   });
+  // An admin may use Office files but has no drive connected yet: the same 404, and no Import from drive.
+  expect(await status(searchDriveFiles(f.db, people.admin, people.tenant, {}, deps))).toBe(404);
+  expect(await driveImportAvailable(f.db, people.admin, people.tenant, deps)).toBe(false);
   adminConnection = (await connect(people.admin)).id;
 }, 120_000);
 afterAll(async () => { try { expect(spy).not.toHaveBeenCalled(); } finally { spy?.mockRestore(); await f?.close(); } });
