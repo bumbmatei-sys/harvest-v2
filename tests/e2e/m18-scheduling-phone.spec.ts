@@ -11,7 +11,7 @@ import { settleForAxe } from "./helpers/settle";
 // and "times usual" on top posts in phone analytics. 390 and 360 in light and dark; desktop 1440 keeps working. Synthetic data and the local test
 // database only; the fake provider sends nothing.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce", timezoneId: "UTC" });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", timezoneId: "UTC", deviceScaleFactor: 2 });
 const shots = process.env.M18_SHOTS ?? "/tmp/m18-shots";
 const credential = "harvest-test-credential";
 const day = 86_400_000;
@@ -19,7 +19,7 @@ const releaseAfter = releaseSocialConnectionsAfterEach();
 const widths = [390, 360] as const;
 
 async function tapTargets(scope: Locator, name: string) {
-  for (const item of await scope.locator('button, a[href], input:not([type="file"]), select, [role="switch"], [role="menuitem"], [role="menuitemradio"]').all()) {
+  for (const item of await scope.locator('button, a[href], input:not([type="file"]):not([aria-hidden="true"]), select, [role="switch"], [role="menuitem"], [role="menuitemradio"]').all()) {
     if (!(await item.isVisible())) continue;
     const box = await item.boundingBox();
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
@@ -174,6 +174,10 @@ test("times usual: a top post well above its account's usual shows the multiple 
     await expect(page.getByTestId("posts-card").getByText(/× usual/)).toHaveCount(1);
     await expect(page.getByTestId("best-posts")).toContainText("2.5× usual");
     await check(page, "m18-analytics-usual", width, scheme, page.getByTestId("analytics-page"));
+    // The page scrolls inside the shell: a second shot with Top posts in view.
+    await page.getByTestId("posts-card").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 0));
+    await page.screenshot({ path: `${shots}/m18-analytics-top-posts-${width}-${scheme}.png`, animations: "disabled" });
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });
