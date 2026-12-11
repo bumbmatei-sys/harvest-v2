@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -44,7 +45,7 @@ export type CommunityListItem = { id: string; name: string; status: "draft" | "p
 /** The ministry's communities, as a table (cards on phones). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
-  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query));
+  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList();
   const columns: DataTableColumn[] = [
     { id: "name", header: t("name"), card: "title" }, { id: "status", header: t("status") }, { id: "visibility", header: t("visibility") }, { id: "points", header: t("points"), align: "end" },
   ];
@@ -76,8 +77,8 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
           <ItemActions><Settings aria-hidden="true" className="size-4 text-muted-foreground" /></ItemActions>
         </Link></Item>
       </div>)}
-    </ItemGroup> : empty}</div>
-    <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={empty} /></div>
+    </ItemGroup> : phoneList && empty}</div>
+    <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }
 
