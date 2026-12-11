@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Eye, FileText, Gift, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -148,8 +148,8 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
   const phoneList = usePhoneList();
   const empty = query.trim()
-    ? <EmptyState icon={Search} illustration="emptySearch" title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => setQuery("")}>{t("resetSearch")}</Button>} />
-    : <EmptyState icon={Gift} illustration="emptyGiving" title={t("empty")} size="compact" action={addButton} />;
+    ? <EmptyState illustration="emptySearch" title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => setQuery("")}>{t("resetSearch")}</Button>} />
+    : <EmptyState illustration="emptyGiving" title={t("empty")} size="compact" action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
   const loadMore = page.entries.length < page.count && !query.trim()

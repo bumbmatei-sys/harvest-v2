@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Inbox, Mail, Trash2, User } from "lucide-react";
+import { Mail, Trash2, User } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function BioMessages({ tenantId, initial, available }: { tenantId: string
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-sm text-muted-foreground">{t("retention")}</p></header>
     {!available && <Alert role="status"><AlertDescription>{t("off")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {rows.length === 0 ? <EmptyState icon={Inbox} illustration="emptyMessages" title={t("empty")} description={t("emptyBody")} />
+    {rows.length === 0 ? <EmptyState illustration="emptyMessages" title={t("empty")} description={t("emptyBody")} />
       : <ul className="space-y-3">{rows.map((row) => <li key={row.id} data-bio-message={row.id}><Card><CardContent className="space-y-3 pt-6">
         <div className="flex flex-wrap items-center gap-2"><span className="font-medium break-words">{t("from", { name: row.name })}</span>
           <Badge variant={row.status === "new" ? "default" : "secondary"}>{t(row.status)}</Badge><Badge variant="outline">{t(row.createdContact ? "newPerson" : "knownPerson")}</Badge></div>

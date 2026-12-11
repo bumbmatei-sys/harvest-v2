@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChartLine, Copy, Ellipsis, Mail, MailPlus, MoreHorizontal, Plus, Search } from "lucide-react";
+import { ChartLine, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft"
  * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
  */
 export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
-  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile();
+  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useState(""), [sort, setSort] = useState<Sort>("name"), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
@@ -100,7 +101,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{tp("count", { count: rows.length })}</p>
     </div>
     {phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("heading")} items={phoneItems} />
-      : <EmptyState icon={campaigns.length === 0 ? MailPlus : Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
+      : phoneList && <EmptyState icon={Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
         action={campaigns.length === 0 ? <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button> : undefined} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -117,8 +118,8 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         <NativeSelect aria-label={t("sort")} className="min-h-11 w-44" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           <NativeSelectOption value="name">{t("sortName")}</NativeSelectOption><NativeSelectOption value="status">{t("sortStatus")}</NativeSelectOption></NativeSelect>
       </div>
-      {campaigns.length === 0 ? <EmptyState icon={MailPlus} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
-        : rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
+      {campaigns.length === 0 ? !phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
+        : rows.length === 0 ? !phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
     </div>
