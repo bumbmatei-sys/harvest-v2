@@ -1,7 +1,7 @@
-/** Harvest-owned: no kit code of its own. It composes approved kit-derived parts (the chat-app ChatListRow, the button-group15 PhoneRoundButton and the tables12 search InputGroup). Layout: the founder's harvest-mobile prototype (office.js mailbox()); notes in docs/ui-sources.md. */
+/** Harvest-owned: no kit code of its own. It composes approved kit-derived parts (the chat-app ChatListRow, the button-group15 PhoneRoundButton and the tables12 search InputGroup) in the shared PhoneListHead. Layout: the founder's harvest-mobile prototype (office.js mailbox()) under the phone list header rule of 5 Dec 2026; notes in docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileText, Inbox as InboxIcon, Link2, RotateCw, Search, ShieldAlert, SquarePen, Star, TriangleAlert, X } from "lucide-react";
+import { Ellipsis, FileText, Inbox as InboxIcon, Link2, Plus, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChatListRow } from "@/components/chat/chat-list-row";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { memberInitials } from "@/lib/community-members";
 import { threadTime, type Draft, type ThreadSummary } from "@/lib/office/mail";
@@ -24,15 +25,15 @@ type Props = {
 };
 
 /**
- * The message list on phones (Harvest Mobile M5), laid out as the founder's prototype: the open folder's name with a chevron that opens the folder sheet,
- * the search and new message round buttons, then one chat row per thread (initials, subject and time, a two-line preview, and the Harvest-only person
+ * The message list on phones (Harvest Mobile M5). The shared PhoneListHead (founder rule, 5 Dec 2026) orders the search pill with the round More (the
+ * folder sheet: folders, refresh, the mailbox) and new message buttons on its row, then the count line naming the open folder; then one chat row per thread (initials, subject and time, a two-line preview, and the Harvest-only person
  * link, star and unread markers). The search works exactly as on desktop (sent to the mailbox's own search after a pause, never filtered locally).
  */
 export function PhoneMailList({ mode, threads, drafts, search, folderName, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane }: Props) {
   const t = useTranslations("OfficeMail"), format = useFormatter();
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
-  const [draft, setDraft] = useState(search), [open, setOpen] = useState(searching);
-  const settled = useDebouncedValue(draft.trim(), 400), sent = useRef(search), field = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(search);
+  const settled = useDebouncedValue(draft.trim(), 400), sent = useRef(search);
   useEffect(() => { if (mode === "threads" && settled !== sent.current) { sent.current = settled; onSearch(settled); } }, [settled, mode, onSearch]);
   useEffect(() => { sent.current = search; }, [search]);
   const submit = (value: string) => { sent.current = value; onSearch(value); };
@@ -44,24 +45,23 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
   };
   const avatar = (text: string) => <Avatar className="mt-0.5 size-10" aria-hidden="true"><AvatarFallback className="text-xs">{memberInitials(text)}</AvatarFallback></Avatar>;
 
-  return <section className="flex w-full min-w-0 flex-col gap-2" aria-label={t("list.label")} data-testid="list-pane">
-    <div className="flex items-center gap-1">
-      <button type="button" onClick={onFolderPane} aria-haspopup="dialog" aria-label={t("folderPicker", { name: folderName })} className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-folder-picker">
-        <span className="truncate text-[17px] font-semibold tracking-tight" data-testid="list-title">{folderName}</span>
-        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      </button>
-      {mode === "threads" && <PhoneRoundButton label={open ? t("search.clear") : t("search.label")} aria-expanded={open} aria-controls="phone-mail-search" data-testid="phone-search-toggle"
-        onClick={() => { if (open) { if (draft || searching) clear(); setOpen(false); } else { setOpen(true); requestAnimationFrame(() => field.current?.focus()); } }}>
-        {open ? <X aria-hidden="true" className="size-[18px]" /> : <Search aria-hidden="true" className="size-[18px]" />}</PhoneRoundButton>}
-      <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new"><SquarePen aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-    </div>
-    {mode === "threads" && open && <form id="phone-mail-search" role="search" onSubmit={(event) => { event.preventDefault(); submit(draft.trim()); }}>
+  const loaded = view.items.length;
+  return <PhoneListHead className="flex w-full min-w-0 flex-col gap-2" aria-label={t("list.label")} role="region" data-testid="list-pane">
+    {mode === "threads" && <form id="phone-mail-search" role="search" {...phoneListSlot("lead")} onSubmit={(event) => { event.preventDefault(); submit(draft.trim()); }}>
       <InputGroup className="h-11 rounded-full">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput ref={field} value={draft} onChange={(event) => setDraft(event.target.value)} aria-label={t("search.label")} placeholder={t("search.placeholder")} maxLength={300} className="h-11" />
-        {(draft || searching) && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" className="size-11" aria-label={t("search.clear")} onClick={clear}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+        <InputGroupInput type="search" value={draft} onChange={(event) => setDraft(event.target.value)} aria-label={t("search.label")} placeholder={t("search.placeholder")} maxLength={300} className="h-11" />
+        {(draft || searching) && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" className="size-11" aria-label={t("search.clear")} onClick={clear} data-testid="phone-search-clear"><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
     </form>}
+    <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      <PhoneRoundButton label={t("folderPicker", { name: folderName })} aria-haspopup="dialog" onClick={onFolderPane} data-testid="phone-folder-picker"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new" data-list-add=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+    </div>
+    <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">
+      <span data-testid="list-title" className="font-medium text-foreground">{folderName}</span>
+      {view.status === "ready" && <> {t(mode === "drafts" ? "list.phoneCountDrafts" : "list.phoneCount", { count: loaded, more: view.nextCursor ? "more" : "all" })}</>}
+    </p>
 
     {view.status === "loading" && <ul className="divide-y" aria-busy="true" aria-label={t("list.loading")} role="status">{[0, 1, 2, 3, 4].map((row) => <li key={row} className="flex gap-3 py-3"><Skeleton className="size-10 shrink-0 rounded-full" /><div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-4/5" /></div></li>)}</ul>}
     {view.status === "unavailable" && <EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />}
@@ -95,5 +95,5 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
       {view.more === "error" && <Alert variant="destructive" role="alert"><AlertDescription>{t("list.moreFailed")}</AlertDescription></Alert>}
       {view.nextCursor && <div className="text-center"><Button type="button" variant="outline" size="responsive" disabled={view.more === "loading"} onClick={onLoadMore} data-testid="load-more">{view.more === "loading" ? t("list.loadingMore") : t("list.loadMore")}</Button></div>}
     </>}
-  </section>;
+  </PhoneListHead>;
 }
