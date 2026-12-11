@@ -115,7 +115,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
   // Phones (prototype publish.js `bioList`): the page opens on its summary card; Edit opens the four-step editor (Done returns to the summary).
-  const phone = useIsMobile(), [editing, setEditing] = useState(false), [previewOpen, setPreviewOpen] = useState(false);
+  const phone = useIsMobile(), [editing, setEditing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
@@ -247,7 +247,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     const shown = definition.blocks.filter((block) => !block.hidden).length;
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
-    const days = Array.from({ length: 30 }, (_, back) => new Date(Date.now() - (29 - back) * 86_400_000).toISOString().slice(0, 10));
+    const days = Array.from({ length: 30 }, (_, back) => new Date(opened - (29 - back) * 86_400_000).toISOString().slice(0, 10));
     const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
     const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
     const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
@@ -276,9 +276,9 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         ...(published ? [{ id: "open", icon: <ExternalLink aria-hidden="true" />, title: t("openPage"), href: path }] : []),
       ]} />
       {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
-      <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="p-0" data-bio-preview-drawer="">
-        <div data-theme={forced} className={cn("min-h-full", forced === "dark" ? "dark" : undefined)}>
-          <div className="theme-preview @container min-h-full bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
+      <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
+        <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
+          <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
             <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
           </div>
         </div>

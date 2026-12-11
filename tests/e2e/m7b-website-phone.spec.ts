@@ -150,9 +150,17 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   const bioReady = async () => { await expect(summary).toBeVisible(); };
   await bioReady();
   await expect(summary).toContainText("Grace Community Church");
+  // Page views and link clicks from the owner view (aggregate, last 30 days).
+  await expect(summary.getByTestId("stat-card")).toHaveCount(2);
+  await expect(summary.getByTestId("stat-card").first()).toHaveAttribute("data-metric", "Page views");
   await checkPhone(page, "bio-summary", bioReady);
   await page.locator("[data-bio-preview-open]").click();
-  await expect(page.locator("[data-bio-preview-drawer]")).toBeVisible();
+  const previewDrawer = page.locator("[data-bio-preview-drawer]");
+  await expect(previewDrawer).toBeVisible();
+  // Truly full screen: the public page edge to edge, no phone frame, under a 44px back arrow.
+  await expect(previewDrawer.locator("[data-bio-preview]")).toHaveCount(0);
+  expect((await previewDrawer.locator("[data-bio-preview-page]").boundingBox())!.width).toBeGreaterThanOrEqual(389);
+  expect((await previewDrawer.getByRole("button", { name: "Back" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await shot(page, "bio-preview-390-light");
   await page.keyboard.press("Escape");
   await page.locator("[data-bio-edit]").click();
