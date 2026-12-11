@@ -2,7 +2,7 @@
 
 Founder decision, 11 December 2026: sign-in codes and other transactional email are sent with **Cloudflare Email Service** (public beta) through the Workers `send_email` binding. **Resend stays as the backup**, chosen by one setting. This replaces the 26 November choice (CF-06) that sign-in mail stays on Resend. See [founder decisions](../decisions/2026-12-05-founder-decisions.md) and the [Cloudflare migration PRD](../prd/cloudflare-infrastructure-migration.md) §8.
 
-Nothing in this runbook has been done yet. The domain `theharvestos.com` has no sending DNS records, no real email has been sent, and production still sends with Resend. Newsletter and community email use Amazon SES and are not covered here.
+State on 11 December 2026: the founder onboarded `theharvestos.com` in Cloudflare Email Service, so its sending records and DMARC are in place (see the DNS section). No real email has been sent, and production still sends with Resend. Newsletter and community email use Amazon SES and are not covered here.
 
 ## The setting
 
@@ -31,18 +31,21 @@ Code: `src/server/email.ts` (the provider-neutral `EmailSender` and both adapter
 - **Resend.** Resend keeps its own account-level suppression list for hard bounces and complaints. Harvest has no Resend webhook today; the signed feedback callback in the code (`src/server/community-email-feedback.ts`) is the Amazon SES one for community email, which this change does not touch.
 - **Cloudflare.** Delivery results come back synchronously from the binding: an accepted message returns a message ID, and a refused one (unverified sender, suppressed or invalid recipient, limit reached) throws, which Harvest treats as a failed send as above. Cloudflare keeps its own suppression for the sending domain. No Cloudflare delivery-event callback is wired; adding one is separate work with its own signature check and review.
 
-## DNS for theharvestos.com (later, not part of this change)
+## DNS for theharvestos.com (added 11 December 2026)
 
-Do not change DNS until the founder says so. When the domain is onboarded in Cloudflare Email Service (dashboard, Email Service, onboard the domain), Cloudflare lists the exact records to add. Add them as shown, because the values are generated per domain. Expect:
+The founder onboarded the domain in Cloudflare Email Service on 11 December 2026. Cloudflare generated these records; the values below were read through the Cloudflare API the same day. No PR changes DNS.
 
-| Purpose | Type | Name | Notes |
+| Purpose | Type | Name | Value |
 |---|---|---|---|
-| SPF | TXT | the sending domain or the bounce subdomain Cloudflare names | One SPF record per name. If Resend's SPF include is on the same name, merge both mechanisms into that one record and keep it while Resend is the backup |
-| DKIM | TXT or CNAME | the selector Cloudflare names, under `_domainkey.theharvestos.com` | Keep Resend's DKIM record too, so a rollback still signs |
-| DMARC | TXT | `_dmarc.theharvestos.com` | Start with `v=DMARC1; p=none; rua=mailto:<report mailbox>`, then tighten to `quarantine` once reports show both providers aligned |
-| Return path, if requested | MX and TXT | the subdomain Cloudflare names | Only if Cloudflare asks for it |
+| Return path (bounces) | MX ×3 | `cf-bounce.theharvestos.com` | `route1/2/3.mx.cloudflare.net` |
+| SPF | TXT | `cf-bounce.theharvestos.com` | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+| DKIM | TXT | `cf-bounce._domainkey.theharvestos.com` | `v=DKIM1; h=sha256; k=rsa; p=…` (generated key) |
+| DMARC | TXT | `_dmarc.theharvestos.com` | `v=DMARC1; p=reject;` (as set on 11 December; the baseline for any later change) |
 
-After the records are live, check SPF, DKIM and DMARC alignment for the sender in `EMAIL_FROM` before switching. The Cloudflare documentation at developers.cloudflare.com/email-service is the source for the exact record values; it could not be read from the build session, so recheck it on the day.
+Notes:
+- DMARC is already strict (`p=reject`). If the switch-day test email fails alignment it is rejected, not sent to spam. If that happens, set DMARC to `p=none` temporarily, fix alignment and tighten again.
+- Resend as the backup has no records on `theharvestos.com` yet. Before Resend can send from this domain, add the SPF and DKIM records Resend shows for it (merge SPF mechanisms on a shared name). Until then a rollback to Resend sends from the sender Resend is already verified for.
+- Check SPF, DKIM and DMARC alignment for the sender in `EMAIL_FROM` before switching. The Cloudflare documentation at developers.cloudflare.com/email-service is the source for the record values; recheck it on the day.
 
 ## Switch to Cloudflare (switch day)
 
