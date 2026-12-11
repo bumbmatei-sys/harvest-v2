@@ -1,8 +1,9 @@
-/** Harvest-owned: no kit code of its own. The round More button is button-group15's PhoneRoundButton (approved 2026-12-01) opening the shared DropdownMenu, as the other phone lists' More menus (Ledger, Volunteers). Notes: docs/ui-sources.md. */
+/** Harvest-owned: no kit code of its own. EventsFilterMenu (below) is the shared Button opening the shared DropdownMenu. The round More button is button-group15's PhoneRoundButton (approved 2026-12-01) opening the shared DropdownMenu, as the other phone lists' More menus (Ledger, Volunteers). Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarDays, CalendarRange, Ellipsis, List, Rows3 } from "lucide-react";
+import { CalendarDays, CalendarRange, Check, ChevronDown, Ellipsis, List, Rows3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 
@@ -22,4 +23,28 @@ export function EventsPhoneMenu({ base, month, date }: { base: string; month: st
       {views.map((view) => <DropdownMenuItem key={view.id} asChild className="min-h-11"><Link href={view.href} prefetch={false}><view.icon aria-hidden="true" />{view.label}</Link></DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
+}
+
+/**
+ * Phones, community Events tab (Eden 21/24): the small "Upcoming" button with its menu (Upcoming, Past, then the month calendar), at the compact density.
+ * The shared Button opening the shared DropdownMenu (dropdown-menu3, approved 2026-12-03); desktop keeps its view switcher.
+ */
+export function EventsFilterMenu({ base, month, current }: { base: string; month: string; current: "upcoming" | "past" | "calendar" }) {
+  const t = useTranslations("Events");
+  const items = [
+    { id: "upcoming", href: base, label: t("filters.upcoming") },
+    { id: "past", href: `${base}?filter=past`, label: t("filters.past") },
+    { id: "calendar", href: `${base}?view=calendar&month=${month}`, label: t("month") },
+  ] as const;
+  const label = items.find((item) => item.id === current)?.label ?? items[0].label;
+  return <div data-density="compact" className="lg:hidden">
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="rounded-full" aria-label={`${t("viewLabel")}: ${label}`} data-events-filter="">{label}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={4} collisionPadding={8} className="w-max min-w-44 rounded-2xl p-1.5">
+        {items.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11 gap-3 rounded-xl px-3 text-sm">
+          <Link href={item.href} prefetch={false} aria-current={item.id === current ? "page" : undefined}><Check aria-hidden="true" className={item.id === current ? "" : "invisible"} />{item.label}</Link>
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>;
 }

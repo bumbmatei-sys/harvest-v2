@@ -130,7 +130,7 @@ test("member: shortcuts, icon row and attach kinds; posting with a photo, locati
     await m.goto(`/communities/${slug}/forum`);
     const shortcuts = m.getByRole("group", { name: "Add to your post" });
     await expect(shortcuts.getByRole("button")).toHaveText(["Photo", "Attach"]);
-    await m.getByRole("button", { name: "What's on your mind?", exact: true }).click();
+    await m.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
     const composer = m.getByRole("dialog", { name: "New post" });
     const icons = composer.getByRole("group", { name: "Add to your post" });
     for (const name of ["Photo", "Location", "Feeling", "Tag people", "Attach"]) await expect(icons.getByRole("button", { name, exact: true })).toBeVisible();
@@ -243,12 +243,11 @@ test("phone: collapsed card and the full-screen composer; Event opens the picker
   try {
     const m = member.page;
     await join(m, slug); await join(friend.page, slug);
-    // Phone: the collapsed card (avatar, pill, Photo | Attach for members; no separate photo icon, founder 10 Dec 2026), then the full-screen composer.
+    // Phone (Eden 25, founder 11 Dec 2026): no composer card in the feed; the round pencil button above the dock opens the full-screen composer.
     await m.setViewportSize({ width: 360, height: 800 });
     await m.goto(`/communities/${slug}/forum`);
-    await expect(m.getByRole("group", { name: "Add to your post" }).getByRole("button")).toHaveText(["Photo", "Attach"]);
-    await expect(m.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
-    await m.getByRole("button", { name: "What's on your mind?", exact: true }).click();
+    await expect(m.getByRole("button", { name: "What's on your mind?", exact: true })).toBeHidden();
+    await m.getByRole("button", { name: "New post", exact: true }).click();
     const phone = m.getByRole("dialog", { name: "New post" });
     await expect.poll(async () => await phone.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 800 });
     const close = (await phone.getByRole("button", { name: "Close", exact: true }).boundingBox())!, post = (await phone.getByRole("button", { name: "Post", exact: true }).boundingBox())!;
@@ -258,12 +257,11 @@ test("phone: collapsed card and the full-screen composer; Event opens the picker
     expect(row.y + row.height).toBeGreaterThan(780);
     await phone.getByRole("button", { name: "Close", exact: true }).click();
     await expect(phone).toHaveCount(0);
-    // Host on a phone: Event opens straight to the event picker.
+    // Host on a phone: the same pencil button opens the same window.
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(`/communities/${slug}/forum`);
-    await expect(page.getByRole("group", { name: "Add to your post" }).getByRole("button")).toHaveText(["Photo", "Attach", "Event"]);
-    await page.getByRole("group", { name: "Add to your post" }).getByRole("button", { name: "Event", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "New post" }).getByRole("region", { name: "Choose event" })).toBeVisible();
+    await page.getByRole("button", { name: "New post", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "New post" })).toBeVisible();
   } finally { await member.context.close(); await friend.context.close(); }
   expect(errors).toEqual([]);
 });
@@ -307,7 +305,7 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
     // Members: no composer card, posting is refused, replies still work.
     await retrying(() => m.goto(`/communities/${slug}/forum`));
     await expect(m.getByRole("article").first()).toBeVisible();
-    await expect(m.getByRole("button", { name: "What's on your mind?", exact: true })).toHaveCount(0);
+    await expect(m.getByRole("button", { name: /^(What's on your mind\?|New post)$/ })).toHaveCount(0);
     expect((await m.request.post(`/api/communities/${slug}/posts`, { headers: { origin }, data: { categoryId: general, title: "x", body: doc("x"), videoUrl: null, coverFileId: null,
       attachmentIds: [], commentsOff: false, likesOff: false } })).status()).toBe(403);
     // One retry if the dev server restarts (memory limit) while the reply route compiles.
@@ -320,7 +318,7 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
     await expect(m.getByText("Count me in.", { exact: true })).toBeVisible();
     // Hosts keep the composer.
     await retrying(() => page.goto(`/communities/${slug}/forum`));
-    await expect(page.getByRole("button", { name: "What's on your mind?", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(What's on your mind\?|New post)$/ })).toBeVisible();
     await retrying(() => m.goto(`/communities/${slug}/forum`));
     await shoot(m, "feed-member-hosts-only-desktop-light");
   } finally { await member.context.close(); }
@@ -345,7 +343,7 @@ test("screens: feed, composer, pickers and a detailed post at 1280 and 360, ligh
     const composer = m.getByRole("dialog", { name: "New post" });
     const upload = async () => {
       await retrying(() => m.goto(`/communities/${slug}/forum`));
-      await m.getByRole("button", { name: "What's on your mind?", exact: true }).click();
+      await m.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
       await attachPhoto(m, slug, composer.getByRole("group", { name: "Add to your post" }).getByRole("button", { name: "Photo", exact: true }));
     };
     // One retry if the dev server restarts (memory limit) while the upload routes compile.
@@ -380,11 +378,11 @@ test("screens: feed, composer, pickers and a detailed post at 1280 and 360, ligh
     const scenes: Scene[] = [
       ["feed-member", m, `/communities/${slug}/forum`],
       ["feed-host", page, `/communities/${slug}/forum`],
-      ["composer-member", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: "What's on your mind?", exact: true }).click(); return p.getByRole("dialog", { name: "New post" }); }],
+      ["composer-member", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); return p.getByRole("dialog", { name: "New post" }); }],
       ["composer-attach-host", page, `/communities/${slug}/forum`, (p) => open(p, "Attach")],
-      ["composer-feeling", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: "What's on your mind?", exact: true }).click(); const d = p.getByRole("dialog", { name: "New post" });
+      ["composer-feeling", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); const d = p.getByRole("dialog", { name: "New post" });
         await d.getByRole("button", { name: "Feeling", exact: true }).click(); return d; }],
-      ["composer-people", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: "What's on your mind?", exact: true }).click(); const d = p.getByRole("dialog", { name: "New post" });
+      ["composer-people", m, `/communities/${slug}/forum`, async (p) => { await p.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); const d = p.getByRole("dialog", { name: "New post" });
         await d.getByRole("button", { name: "Tag people", exact: true }).click(); await d.getByRole("button", { name: "Location", exact: true }).click(); await d.getByRole("textbox", { name: "Location", exact: true }).fill("12 Main Street");
         await d.getByRole("button", { name: "Tag people", exact: true }).click(); return d; }],
       ...(["event", "article", "course", "product", "form"] as const).map((kind): Scene => [`picker-${kind}`, page, `/communities/${slug}/forum`, async (p) => {

@@ -45,7 +45,7 @@ export function ChannelList({ channels, current, onSelect, manage, unreadOnly, o
   const shown = channels.filter(channel => channel.name.toLowerCase().includes(query.trim().toLowerCase()))
     .filter(channel => !unreadOnly || (channel.mute === "none" && channel.unread > 0 || channel.mute === "mentions_only" && channel.mentions > 0));
   return <nav aria-label={t("channels")} className="flex min-h-0 flex-1 flex-col">
-    <div className="relative flex shrink-0 items-center px-4 pb-3">
+    <div className="relative flex shrink-0 items-center px-4 pb-3 max-lg:hidden">
       <Search className="pointer-events-none absolute start-7 size-4 text-muted-foreground" aria-hidden="true" />
       <Input type="search" className="min-h-11 ps-9" aria-label={t("searchChannels")} placeholder={t("searchChannels")} value={query} onChange={event => setQuery(event.target.value)} />
       <Button variant={unreadOnly ? "secondary" : "ghost"} aria-pressed={unreadOnly} className="ms-1 min-h-11 shrink-0" onClick={() => onUnreadOnly(!unreadOnly)}>{t("unread")}</Button>

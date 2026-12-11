@@ -2,15 +2,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MoreVertical, PanelLeft, Plus, Volume2 } from "lucide-react";
-import Link from "next/link";
+import { MoreVertical, Plus, Volume2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useChatUnreadBadge } from "@/components/communities/community-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePolling } from "@/hooks/use-polling";
 import { channelInput, channelMutes } from "@/lib/chat";
@@ -56,7 +55,6 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [selected, setSelected] = useState(initialChannel);
   const [showMobileThread, setShowMobileThread] = useState(initial.some(channel => channel.id === initialChannel && !channel.archived));
-  const [listOpen, setListOpen] = useState(false);
   const [stopped, setStopped] = useState<number | null>(null);
   const [muteError, setMuteError] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
@@ -102,7 +100,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   const listHeading = useRef<HTMLHeadingElement>(null);
   const paneHeading = useRef<HTMLHeadingElement>(null);
   const nameButton = useRef<HTMLButtonElement>(null);
-  const tablet = useMediaQuery("(min-width: 768px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
   const online = useOnline();
 
   const refreshRail = usePolling({
@@ -131,10 +129,9 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   function select(id: string) {
     setSelected(id);
     setShowMobileThread(true);
-    setListOpen(false);
     setInfoOpen(false);
     setMuteError("");
-    if (!tablet) requestAnimationFrame(() => paneHeading.current?.focus());
+    if (!desktop) requestAnimationFrame(() => paneHeading.current?.focus());
   }
 
   function backToChannels() {
@@ -250,30 +247,27 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
 
   const channelName = confirm && channels.find(item => item.id === confirm.id)?.name;
   const newButton = manage && <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-full" disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} aria-label={t("newChannel")}><Plus aria-hidden="true" /></Button>;
-  // On phones the community header and bottom bar are hidden (CommunityShell chatView), so the chat fills the screen.
-  return <div className="flex h-[calc(100dvh-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
-    <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", showMobileThread && channel ? "hidden" : "flex md:hidden")}>
-      <div className="flex min-h-16 shrink-0 items-center gap-2 px-4">
-        <Button asChild variant="ghost" size="icon" className="-ms-2 size-11 md:hidden"><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>
+  // Phones (Eden 30): the channel list sits under the community header with the dock (`data-community-chrome`); an open channel is full screen, with its
+  // own back button. The list beside the conversation starts at lg.
+  const thread = showMobileThread && !!channel;
+  return <div data-community-chrome={thread ? undefined : ""} className={cn("flex min-h-64 min-w-0 overflow-hidden bg-background lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]",
+    thread ? "h-[calc(100dvh-env(safe-area-inset-top))]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]")}>
+    <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", thread ? "hidden" : "flex")}>
+      <div className="flex min-h-16 shrink-0 items-center gap-2 px-4 max-lg:sr-only">
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("channels")}</h2>
-        {newButton}
+        <div className="max-lg:hidden">{newButton}</div>
       </div>
-      <ChatViewTabs slug={slug} current="channels" unreadMessages={dmUnread} />
+      <div className="hidden lg:block"><ChatViewTabs slug={slug} current="channels" unreadMessages={dmUnread} /></div>
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
-      {ordered.length || manage ? list : <p className="px-4 text-sm text-muted-foreground">{t("noChannels")}</p>}
+      {ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}
+      {manage && <PhoneRoundButton dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
+        className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </section>
-    <section className={cn("min-h-0 min-w-0 flex-1 flex-col md:flex", showMobileThread && channel ? "flex" : "hidden")}>
-      {channel && <ChatHeader channel={channel} onBack={backToChannels} onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
+    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-phone-fullscreen={thread ? "" : undefined}>
+      {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
         subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined}
-        listToggle={<Sheet open={listOpen} onOpenChange={setListOpen}>
-          <SheetTrigger asChild><Button variant="ghost" size="icon" className="hidden size-11 md:inline-flex lg:hidden" aria-label={t("channels")}><PanelLeft aria-hidden="true" /></Button></SheetTrigger>
-          <SheetContent side="left" className="flex min-h-0 w-[min(24rem,90vw)] flex-col gap-0">
-            <SheetHeader className="flex-row items-center justify-between pe-12"><SheetTitle>{t("channels")}</SheetTitle>{newButton}</SheetHeader>
-            <ChatViewTabs slug={slug} current="channels" unreadMessages={dmUnread} />
-            {list}
-          </SheetContent>
-        </Sheet>}>
-        {mutedChannel}
+        listToggle={null}>
+      {mutedChannel}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11" aria-label={t("channelMenu")}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -288,7 +282,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       </ChatHeader>}
       {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
       {muteError && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{muteError}</AlertDescription></Alert>}
-      {channel && (tablet || showMobileThread) ? <MessagePane key={channel.id} channel={channel} slug={slug} me={me} online={online} focused={focused} access={access}
+      {channel && (desktop || showMobileThread) ? <MessagePane key={channel.id} channel={channel} slug={slug} me={me} online={online} focused={focused} access={access}
         members={members} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
         setDraft={draft => saveDraft(channel.id, draft)} onRead={refreshRail}
         info={{ open: infoOpen, onOpenChange: setInfoOpen, returnFocus: nameButton, setting: settings?.find(item => item.id === channel.id), onMute: value => void mute(value, channel.id),
