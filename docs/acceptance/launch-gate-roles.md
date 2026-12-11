@@ -1,8 +1,16 @@
 # Launch gate — roles
 
-Gate stays off. The matrix exercises real Next route handlers, Better Auth session cookies, ministry memberships and PostgreSQL RLS with a restricted migration owner. Mail is mocked, and the fixture refuses outbound network requests.
+The gate remains off. The matrix calls Next route handlers with Better Auth session cookies and exercises PostgreSQL RLS under a restricted migration owner. The fixtures use synthetic records and block outbound network calls.
 
-Every exercised method runs with owner, admin, member, viewer, a collaborator with no grant, a collaborator at each individual feature's view and manage levels, a signed-in non-member, a signed-out caller and an owner of a different ministry. Unless a matching grant is listed, collaborators receive the denied result. Signed-out requests to these enabled routes receive 401. The route inventory below includes explicit Next handlers. Next's implicit HEAD and OPTIONS follow framework dispatch, and the auth catch-all has its own endpoint allowlist.
+| Inventory status | Methods |
+| --- | ---: |
+| Explicit API methods | 752 |
+| Role matrix | 266 |
+| Not covered by ministry roles | 80 |
+| Pending route fixtures and assertions | 406 |
+| Route methods fixed | 18 |
+
+The matrix runs owner, admin, member, viewer, collaborators with and without applicable grants, a signed-in non-member, a signed-out caller and an owner of a different ministry. The original cases exercise every feature grant. Area matrices exercise both grant levels for the relevant feature and include an unrelated manage grant. Signed-out requests to these enabled routes receive 401. The route inventory below includes explicit Next handlers. Next's implicit HEAD and OPTIONS follow framework dispatch, and the auth catch-all has its own endpoint allowlist.
 
 | Tested method | Owner | Admin | Member | Viewer | Matching collaborator grants | Other collaborators, non-member, other ministry |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -24,7 +32,45 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 - Membership management checks ministry permission before resolving an email address. The regression test compares existing and unknown emails for denied callers.
 - Contact detail returns the same 404 for a contact from another ministry and a missing contact ID when the caller can read the requested ministry. Collection reads check for synthetic data from each ministry.
 - The inventory test fails when a route or explicit method is added or removed without updating this record. The Origin test uses the inventory to check every browser mutation at Next ingress. Auth POSTs validate Origin in the auth route. Signed webhooks, signed-token unsubscribe and the QA shortcut authenticate in their handlers.
-- **Gate evidence is incomplete.** Pending entries have route-inventory and applicable Origin checks only. They still need method-specific operation fixtures and role assertions. Public capabilities, account ownership, community membership, platform staff, billing and signed callbacks also need actors with their own credentials or relationships. A ministry role alone cannot establish their allowed result.
+- **Gate evidence is incomplete.** A method with no role evidence or exclusion still needs a route fixture and authorization assertions. Community and account operations can require a second relationship, such as a channel membership or ownership of the target record.
+
+## Area matrices
+
+- Account profiles, onboarding, exports, deletion blockers, and workspace discovery and creation. [Account cases](../../tests/helpers/role-matrix/account.ts)
+- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that member, viewer and view-granted collaborators receive totals without expense details. [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
+- Catalog item drafts, publication settings, learner access, and progress. [Catalog cases](../../tests/helpers/role-matrix/catalog.ts)
+- Events staff and community attendees, including calendar, RSVP, and private meeting preview. [Event cases](../../tests/helpers/role-matrix/events.ts)
+- Community settings, categories, applications, and invitations. [Community cases](../../tests/helpers/role-matrix/communities.ts)
+- Blog editor, planner, and destination reads. [Blog cases](../../tests/helpers/role-matrix/blog.ts)
+- Giving ledger, pledges, receipts, expense records, and fundraising administration. [Giving cases](../../tests/helpers/role-matrix/giving.ts)
+- Workspace settings, access management, invitations, profile, notifications, and ownership transfers. [Workspace cases](../../tests/helpers/role-matrix/workspace.ts)
+- CRM people, companies, activity, consent, custom fields, and sensitive privacy actions. [CRM cases](../../tests/helpers/role-matrix/crm.ts)
+- Docs, including ministry-visible documents, editor-only writes and version history. [Docs cases](../../tests/helpers/role-matrix/docs.ts)
+- Newsletter audience, campaigns, templates, reporting, and sender settings. Subscriber records also depend on CRM contact access. [Newsletter cases](../../tests/helpers/role-matrix/newsletter.ts)
+- Social drafts, planner, publishing status, schedules, and personal calendar links. [Social cases](../../tests/helpers/role-matrix/social.ts)
+
+## Fixed methods
+
+| Method | Fix |
+| --- | --- |
+| `POST /api/workspaces/[tenantId]/campaigns/drafts/[draftId]/discard` | Resolve Campaigns manage in the PostgreSQL draft-update trigger, matching the route permission and row policy. |
+| `PUT /api/workspaces/[tenantId]/catalog/[itemId]` | Let Catalog managers refresh their own course and product Discover control rows after a draft edit. |
+| `PUT /api/workspaces/[tenantId]/catalog/[itemId]/state` | Apply the same Discover refresh permission to state changes. |
+| `PUT /api/workspaces/[tenantId]/catalog/[itemId]/publication` | Apply the same Discover refresh permission to publication settings. |
+| `PUT /api/workspaces/[tenantId]/catalog/[itemId]/landing` | Apply the same Discover refresh permission to landing page edits. |
+| `GET /api/workspaces/[tenantId]/events` | Resolve Communities manage before listing staff-visible events. |
+| `GET /api/workspaces/[tenantId]/events/[eventId]` | Resolve Communities manage before reading staff-visible event details. |
+| `PUT /api/workspaces/[tenantId]/events/[eventId]` | Resolve Communities manage before saving an event. |
+| `PATCH /api/workspaces/[tenantId]/events/[eventId]` | Resolve Communities manage before transitioning an event. |
+| `GET /api/workspaces/[tenantId]/events/[eventId]/calendar` | Use the scoped event permission when generating a calendar file. |
+| `GET /api/workspaces/[tenantId]/events/[eventId]/roster` | Use the scoped staff permission on the roster. |
+| `POST /api/workspaces/[tenantId]/events/[eventId]/join` | Use the scoped staff permission for a meeting-link preview. Attendee joins still require admission. |
+| `PUT /api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | Resolve the grant before adding a same-ministry placement. |
+| `DELETE /api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | Resolve the grant before removing a same-ministry placement. |
+| `GET /api/workspaces/[tenantId]/events/[eventId]/cover` | Use the scoped staff permission for cover reads. |
+| `PUT /api/workspaces/[tenantId]/events/[eventId]/cover` | Use the scoped staff permission for cover changes. |
+| `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | Use the scoped staff permission when creating a cover upload. |
+| `POST /api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | Use the scoped staff permission and enforce the existing uploader check. |
 
 ## Sign-in and request integrity
 
@@ -39,30 +85,30 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 
 ## API route inventory
 
-| Route | Exported methods | Methods covered by the role matrix |
+| Route | Exported methods | Role matrix methods |
 | --- | --- | --- |
 | `/api/account/community-appeals` | POST | Pending |
 | `/api/account/community-applications/[applicationId]` | PATCH | Pending |
-| `/api/account/data` | POST | Pending |
-| `/api/account/delete` | GET, POST | Pending |
+| `/api/account/data` | POST | POST |
+| `/api/account/delete` | GET, POST | GET |
 | `/api/account/donation-receipts` | GET | Pending |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | Pending |
-| `/api/account/onboarding` | POST | Pending |
-| `/api/account/profile` | GET, PUT | Pending |
-| `/api/auth/[...all]` | GET, POST | Pending |
-| `/api/campaign-invitations/accept` | POST | Pending |
-| `/api/catalog/[slug]` | GET | Pending |
-| `/api/catalog/[slug]/content` | GET | Pending |
-| `/api/catalog/[slug]/cover` | GET | Pending |
-| `/api/catalog/[slug]/enrolment` | POST | Pending |
-| `/api/catalog/[slug]/files/[fileId]` | GET | Pending |
-| `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | Pending |
-| `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | Pending |
-| `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | Pending |
-| `/api/catalog/[slug]/more` | GET | Pending |
-| `/api/catalog/[slug]/photo` | GET | Pending |
-| `/api/catalog/[slug]/resources` | GET | Pending |
-| `/api/catalog/[slug]/review` | PUT | Pending |
+| `/api/account/onboarding` | POST | POST |
+| `/api/account/profile` | GET, PUT | GET, PUT |
+| `/api/auth/[...all]` | GET, POST | — |
+| `/api/campaign-invitations/accept` | POST | — |
+| `/api/catalog/[slug]` | GET | — |
+| `/api/catalog/[slug]/content` | GET | — |
+| `/api/catalog/[slug]/cover` | GET | — |
+| `/api/catalog/[slug]/enrolment` | POST | — |
+| `/api/catalog/[slug]/files/[fileId]` | GET | — |
+| `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | — |
+| `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | — |
+| `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | — |
+| `/api/catalog/[slug]/more` | GET | — |
+| `/api/catalog/[slug]/photo` | GET | — |
+| `/api/catalog/[slug]/resources` | GET | — |
+| `/api/catalog/[slug]/review` | PUT | — |
 | `/api/church-referrals` | POST | Pending |
 | `/api/communities/[slug]/chat/channels` | GET, POST | Pending |
 | `/api/communities/[slug]/chat/channels/[channelId]` | PUT, DELETE | Pending |
@@ -150,63 +196,63 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/communities/[slug]/reports` | POST | Pending |
 | `/api/communities/[slug]/warnings/[warningId]` | POST | Pending |
 | `/api/communities/[slug]/welcome` | GET | Pending |
-| `/api/communities/email-feedback` | POST | Pending |
-| `/api/communities/unsubscribe` | POST | Pending |
-| `/api/connect/invitations/claim` | POST | Pending |
-| `/api/connect/invitations/continuation` | GET | Pending |
-| `/api/connect/invitations/prepare` | POST | Pending |
-| `/api/connect/rights` | POST | Pending |
-| `/api/discover` | GET | Pending |
-| `/api/discover/listings` | GET | Pending |
+| `/api/communities/email-feedback` | POST | — |
+| `/api/communities/unsubscribe` | POST | — |
+| `/api/connect/invitations/claim` | POST | — |
+| `/api/connect/invitations/continuation` | GET | — |
+| `/api/connect/invitations/prepare` | POST | — |
+| `/api/connect/rights` | POST | — |
+| `/api/discover` | GET | — |
+| `/api/discover/listings` | GET | — |
 | `/api/discover/reports` | POST | Pending |
 | `/api/discover/saves` | POST, DELETE | Pending |
-| `/api/feeds/social/[file]` | GET | Pending |
-| `/api/files/public/[tenantId]/[fileId]` | GET | Pending |
-| `/api/integrations/ads/webhook/[provider]` | POST | Pending |
-| `/api/integrations/blog/image/[id]` | GET, HEAD | Pending |
-| `/api/integrations/social/posting-media/[token]` | GET, HEAD | Pending |
-| `/api/integrations/social/webhook/[provider]` | POST | Pending |
-| `/api/integrations/webhook/[provider]` | POST | Pending |
-| `/api/newsletter/callback` | POST | Pending |
-| `/api/newsletter/confirm` | POST | Pending |
-| `/api/newsletter/confirmation-sink` | GET | Pending |
-| `/api/newsletter/link` | GET, HEAD | Pending |
-| `/api/newsletter/signup` | GET, POST | Pending |
-| `/api/newsletter/unsubscribe` | GET, POST | Pending |
-| `/api/payments/stripe/connect-webhook` | POST | Pending |
-| `/api/platform/church-referrals` | GET, PATCH | Pending |
-| `/api/platform/churches/[tenantId]/verification` | PUT | Pending |
-| `/api/platform/churches/queue` | GET | Pending |
-| `/api/platform/communities/appeals/[id]/decline` | POST | Pending |
-| `/api/platform/communities/reports` | GET | Pending |
-| `/api/platform/communities/reports/[id]/resolve` | POST | Pending |
-| `/api/platform/communities/takedowns` | POST | Pending |
-| `/api/platform/discover/ministries/[tenantId]/standing` | POST | Pending |
-| `/api/platform/discover/queue` | GET | Pending |
-| `/api/platform/discover/reports` | GET | Pending |
-| `/api/platform/discover/reports/[id]/resolve` | POST | Pending |
-| `/api/platform/discover/reviews/[id]/decision` | POST | Pending |
-| `/api/platform/giving/ministries/[tenantId]/standing` | POST | Pending |
-| `/api/platform/giving/reports` | GET | Pending |
-| `/api/platform/giving/reports/[id]/resolve` | POST | Pending |
+| `/api/feeds/social/[file]` | GET | — |
+| `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/integrations/ads/webhook/[provider]` | POST | — |
+| `/api/integrations/blog/image/[id]` | GET, HEAD | — |
+| `/api/integrations/social/posting-media/[token]` | GET, HEAD | — |
+| `/api/integrations/social/webhook/[provider]` | POST | — |
+| `/api/integrations/webhook/[provider]` | POST | — |
+| `/api/newsletter/callback` | POST | — |
+| `/api/newsletter/confirm` | POST | — |
+| `/api/newsletter/confirmation-sink` | GET | — |
+| `/api/newsletter/link` | GET, HEAD | — |
+| `/api/newsletter/signup` | GET, POST | — |
+| `/api/newsletter/unsubscribe` | GET, POST | — |
+| `/api/payments/stripe/connect-webhook` | POST | — |
+| `/api/platform/church-referrals` | GET, PATCH | — |
+| `/api/platform/churches/[tenantId]/verification` | PUT | — |
+| `/api/platform/churches/queue` | GET | — |
+| `/api/platform/communities/appeals/[id]/decline` | POST | — |
+| `/api/platform/communities/reports` | GET | — |
+| `/api/platform/communities/reports/[id]/resolve` | POST | — |
+| `/api/platform/communities/takedowns` | POST | — |
+| `/api/platform/discover/ministries/[tenantId]/standing` | POST | — |
+| `/api/platform/discover/queue` | GET | — |
+| `/api/platform/discover/reports` | GET | — |
+| `/api/platform/discover/reports/[id]/resolve` | POST | — |
+| `/api/platform/discover/reviews/[id]/decision` | POST | — |
+| `/api/platform/giving/ministries/[tenantId]/standing` | POST | — |
+| `/api/platform/giving/reports` | GET | — |
+| `/api/platform/giving/reports/[id]/resolve` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
-| `/api/public/churches` | GET | Pending |
-| `/api/public/connect/[kind]/[code]/course` | POST | Pending |
-| `/api/public/connect/[kind]/[code]/responses` | POST | Pending |
-| `/api/public/connect/invitations` | POST | Pending |
-| `/api/public/connect/rights` | POST | Pending |
-| `/api/public/ministries/[tenantId]/authors/[authorId]` | GET | Pending |
-| `/api/public/ministries/[tenantId]/catalog` | GET | Pending |
-| `/api/public/ministries/[tenantId]/page` | GET | Pending |
-| `/api/public/ministries/[tenantId]/payments/checkout` | POST | Pending |
-| `/api/public/ministries/[tenantId]/profile` | GET | Pending |
-| `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | Pending |
-| `/api/qa/otp` | GET | Pending |
-| `/api/qa/sign-in` | GET, POST | Pending |
-| `/api/workspace-invitations/accept` | POST | Pending |
-| `/api/workspaces` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/access` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/appearance` | PATCH | Pending |
+| `/api/public/churches` | GET | — |
+| `/api/public/connect/[kind]/[code]/course` | POST | — |
+| `/api/public/connect/[kind]/[code]/responses` | POST | — |
+| `/api/public/connect/invitations` | POST | — |
+| `/api/public/connect/rights` | POST | — |
+| `/api/public/ministries/[tenantId]/authors/[authorId]` | GET | — |
+| `/api/public/ministries/[tenantId]/catalog` | GET | — |
+| `/api/public/ministries/[tenantId]/page` | GET | — |
+| `/api/public/ministries/[tenantId]/payments/checkout` | POST | — |
+| `/api/public/ministries/[tenantId]/profile` | GET | — |
+| `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | — |
+| `/api/qa/otp` | GET | — |
+| `/api/qa/sign-in` | GET, POST | — |
+| `/api/workspace-invitations/accept` | POST | — |
+| `/api/workspaces` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/access` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/appearance` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/assistant/conversations` | GET, POST, OPTIONS | Pending |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]` | GET, PATCH, DELETE, OPTIONS | Pending |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/messages` | POST, OPTIONS | Pending |
@@ -214,30 +260,30 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | GET, OPTIONS | Pending |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | POST, OPTIONS | Pending |
 | `/api/workspaces/[tenantId]/assistant/usage` | GET, OPTIONS | Pending |
-| `/api/workspaces/[tenantId]/audience` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/blog` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/blog/destinations` | GET, POST | Pending |
+| `/api/workspaces/[tenantId]/audience` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/blog` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/blog/destinations` | GET, POST | GET |
 | `/api/workspaces/[tenantId]/blog/destinations/[connectionId]` | POST | Pending |
-| `/api/workspaces/[tenantId]/blog/planner` | GET | Pending |
-| `/api/workspaces/[tenantId]/blog/posts` | POST | Pending |
-| `/api/workspaces/[tenantId]/blog/posts/[postId]` | GET, PUT, DELETE | Pending |
-| `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | Pending |
-| `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | Pending |
+| `/api/workspaces/[tenantId]/blog/planner` | GET | GET |
+| `/api/workspaces/[tenantId]/blog/posts` | POST | POST |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]` | GET, PUT, DELETE | GET, PUT, DELETE |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET | GET |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards` | GET | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones/[milestoneId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/tasks` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/tasks/[taskId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget` | GET | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses/[expenseId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines/[lineId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/checklist` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect-metrics` | GET | Pending |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones/[milestoneId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/tasks` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/tasks/[taskId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses/[expenseId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines/[lineId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/checklist` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect-metrics` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/forms` | POST | Pending |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/links` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/links/[linkId]/actions` | POST | Pending |
@@ -248,29 +294,29 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/responses/assisted/[kind]/[code]` | POST | Pending |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/cover` | GET | Pending |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/events` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/follow-up` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]` | GET, PATCH | Pending |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/follow-up` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/drafts` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/cover` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/cover/uploads` | POST | Pending |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/cover/uploads/[fileId]/confirm` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/discard` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/finish` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations` | POST | Pending |
-| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations/[invitationId]/revoke` | POST | Pending |
+| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/discard` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/finish` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations` | POST | POST |
+| `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/invitations/[invitationId]/revoke` | POST | POST |
 | `/api/workspaces/[tenantId]/catalog` | GET, POST | GET, POST |
-| `/api/workspaces/[tenantId]/catalog/[itemId]` | GET, PUT | Pending |
+| `/api/workspaces/[tenantId]/catalog/[itemId]` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | Pending |
-| `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | Pending |
-| `/api/workspaces/[tenantId]/catalog/[itemId]/progress` | GET | Pending |
-| `/api/workspaces/[tenantId]/catalog/[itemId]/publication` | PUT | Pending |
-| `/api/workspaces/[tenantId]/catalog/[itemId]/state` | PUT | Pending |
-| `/api/workspaces/[tenantId]/catalog/analytics` | GET | Pending |
-| `/api/workspaces/[tenantId]/catalog/your-access` | GET | Pending |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/progress` | GET | GET |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/publication` | PUT | PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/state` | PUT | PUT |
+| `/api/workspaces/[tenantId]/catalog/analytics` | GET | GET |
+| `/api/workspaces/[tenantId]/catalog/your-access` | GET | GET |
 | `/api/workspaces/[tenantId]/church-directory` | PUT | Pending |
 | `/api/workspaces/[tenantId]/church-network` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/church-network/[linkId]` | GET, PATCH, DELETE | Pending |
@@ -279,45 +325,45 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/church-referrals/liaisons` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/church-referrals/notices` | GET, PATCH | Pending |
 | `/api/workspaces/[tenantId]/communities` | GET, POST | GET, POST |
-| `/api/workspaces/[tenantId]/communities/[communityId]` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/applications` | GET | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/applications/[applicationId]` | PATCH | Pending |
+| `/api/workspaces/[tenantId]/communities/[communityId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/communities/[communityId]/applications` | GET | GET |
+| `/api/workspaces/[tenantId]/communities/[communityId]/applications/[applicationId]` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog` | PUT | Pending |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog/[itemId]` | PUT, DELETE | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/categories` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/categories/[categoryId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/invites` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/invites/[inviteId]` | DELETE | Pending |
+| `/api/workspaces/[tenantId]/communities/[communityId]/categories` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/communities/[communityId]/categories/[categoryId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/communities/[communityId]/invites` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/communities/[communityId]/invites/[inviteId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/communities/[communityId]/picture` | GET | Pending |
 | `/api/workspaces/[tenantId]/communities/[communityId]/picture/cover` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/communities/[communityId]/picture/cover/uploads` | POST | Pending |
 | `/api/workspaces/[tenantId]/communities/[communityId]/picture/cover/uploads/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/communities/[communityId]/points` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/publish` | POST | Pending |
+| `/api/workspaces/[tenantId]/communities/[communityId]/publish` | POST | POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/review-request` | POST | Pending |
-| `/api/workspaces/[tenantId]/communities/[communityId]/stats` | GET | Pending |
+| `/api/workspaces/[tenantId]/communities/[communityId]/stats` | GET | GET |
 | `/api/workspaces/[tenantId]/communities/email-suppressions` | GET, DELETE | Pending |
-| `/api/workspaces/[tenantId]/companies` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/companies/[companyId]` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/companies/[companyId]/activity` | GET | Pending |
-| `/api/workspaces/[tenantId]/companies/[companyId]/fields` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/companies/[companyId]/timeline` | GET | Pending |
+| `/api/workspaces/[tenantId]/companies` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/companies/[companyId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/companies/[companyId]/activity` | GET | GET |
+| `/api/workspaces/[tenantId]/companies/[companyId]/fields` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/companies/[companyId]/timeline` | GET | GET |
 | `/api/workspaces/[tenantId]/connect/contact-decrypt-audit` | GET | Pending |
 | `/api/workspaces/[tenantId]/connect/links` | GET | Pending |
 | `/api/workspaces/[tenantId]/connect/responses` | GET | Pending |
 | `/api/workspaces/[tenantId]/connect/settings` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/contacts` | GET, POST | GET, POST |
-| `/api/workspaces/[tenantId]/contacts/[contactId]` | GET, PATCH | GET |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/activity` | GET | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/companies` | POST | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/companies/[companyId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/consents` | POST | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/erase` | POST | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/fields` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/merge` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/restriction` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/star` | PUT | Pending |
-| `/api/workspaces/[tenantId]/contacts/[contactId]/timeline` | GET | Pending |
+| `/api/workspaces/[tenantId]/contacts/[contactId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/activity` | GET | GET |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/companies` | POST | POST |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/companies/[companyId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/consents` | POST | POST |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/erase` | POST | POST |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/fields` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/merge` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/restriction` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/star` | PUT | PUT |
+| `/api/workspaces/[tenantId]/contacts/[contactId]/timeline` | GET | GET |
 | `/api/workspaces/[tenantId]/crm/associations` | POST | Pending |
 | `/api/workspaces/[tenantId]/crm/deals` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/crm/deals/[dealId]` | GET, PATCH | Pending |
@@ -326,8 +372,8 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/crm/diagnostics` | GET | Pending |
 | `/api/workspaces/[tenantId]/crm/export` | GET | Pending |
 | `/api/workspaces/[tenantId]/crm/export/count` | GET | Pending |
-| `/api/workspaces/[tenantId]/crm/fields` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/crm/fields/[fieldId]` | PATCH | Pending |
+| `/api/workspaces/[tenantId]/crm/fields` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/crm/fields/[fieldId]` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/crm/forms` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/crm/forms/[formId]` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/crm/forms/[formId]/duplicate` | POST | Pending |
@@ -367,91 +413,91 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/crm/webhooks/[endpointId]/deliveries` | GET | Pending |
 | `/api/workspaces/[tenantId]/discover/listings` | GET | Pending |
 | `/api/workspaces/[tenantId]/discover/listings/[type]/[id]` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/docs` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]` | GET, PATCH | Pending |
+| `/api/workspaces/[tenantId]/docs` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/docs/[docId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/docs/[docId]/apply-template` | POST | Pending |
 | `/api/workspaces/[tenantId]/docs/[docId]/attachments` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/docs/[docId]/attachments/[fileId]` | DELETE | Pending |
 | `/api/workspaces/[tenantId]/docs/[docId]/blog-copy` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/comments` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/comments/[commentId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/duplicate` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/export` | GET | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/favorite` | PUT, DELETE | Pending |
+| `/api/workspaces/[tenantId]/docs/[docId]/comments` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/comments/[commentId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/docs/[docId]/duplicate` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/export` | GET | GET |
+| `/api/workspaces/[tenantId]/docs/[docId]/favorite` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/docs/[docId]/import` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/links` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/links/[linkId]` | DELETE | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/links/search` | GET | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]` | GET, PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/archive` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/duplicate` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/move` | POST | Pending |
+| `/api/workspaces/[tenantId]/docs/[docId]/links` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/links/[linkId]` | DELETE | DELETE |
+| `/api/workspaces/[tenantId]/docs/[docId]/links/search` | GET | GET |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]` | GET, PATCH, DELETE | GET, PATCH, DELETE |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/archive` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/duplicate` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/move` | POST | POST |
 | `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/shares` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/shares/[userId]` | DELETE | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions` | GET | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions/[versionId]` | GET | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions/[versionId]/restore` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/protection` | PUT | Pending |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions` | GET | GET |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions/[versionId]` | GET | GET |
+| `/api/workspaces/[tenantId]/docs/[docId]/pages/[pageId]/versions/[versionId]/restore` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/protection` | PUT | PUT |
 | `/api/workspaces/[tenantId]/docs/[docId]/public-link` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/shares` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/shares/[userId]` | DELETE | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/sharing` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/docs/[docId]/typography` | POST | Pending |
+| `/api/workspaces/[tenantId]/docs/[docId]/shares` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/[docId]/shares/[userId]` | DELETE | DELETE |
+| `/api/workspaces/[tenantId]/docs/[docId]/sharing` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/docs/[docId]/typography` | POST | POST |
 | `/api/workspaces/[tenantId]/docs/drive-import` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/folders` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/folders/[folderId]` | PATCH, DELETE | Pending |
+| `/api/workspaces/[tenantId]/docs/folders` | POST | POST |
+| `/api/workspaces/[tenantId]/docs/folders/[folderId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/workspaces/[tenantId]/docs/import` | POST | Pending |
-| `/api/workspaces/[tenantId]/docs/notifications` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/templates` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/docs/templates/[templateId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/events` | GET | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]` | GET, PUT, PATCH | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/calendar` | GET | Pending |
+| `/api/workspaces/[tenantId]/docs/notifications` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/docs/templates` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/docs/templates/[templateId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/events` | GET | GET |
+| `/api/workspaces/[tenantId]/events/[eventId]` | GET, PUT, PATCH | GET, PUT, PATCH |
+| `/api/workspaces/[tenantId]/events/[eventId]/calendar` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/check-ins` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | PUT, DELETE | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/cover` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | POST | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | POST | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/join` | POST | Pending |
+| `/api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | PUT, DELETE | PUT, DELETE |
+| `/api/workspaces/[tenantId]/events/[eventId]/cover` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | POST | POST |
+| `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | POST | POST |
+| `/api/workspaces/[tenantId]/events/[eventId]/join` | POST | POST |
 | `/api/workspaces/[tenantId]/events/[eventId]/pass` | GET | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | Pending |
-| `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | Pending |
+| `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | GET |
+| `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | PUT |
 | `/api/workspaces/[tenantId]/files` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | Pending |
 | `/api/workspaces/[tenantId]/followup-cases` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/followup-cases/[caseId]` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/fundraising` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/gifts` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/gifts/[entryId]` | POST | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page` | GET, PUT | Pending |
+| `/api/workspaces/[tenantId]/fundraising` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/gifts` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/gifts/[entryId]` | POST | POST |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page/cover` | GET, PUT | Pending |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page/cover/uploads` | POST | Pending |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page/cover/uploads/[fileId]/confirm` | POST | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges/[pledgeId]` | PATCH | Pending |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges/[pledgeId]` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/giving/donors/[contactId]/history` | GET | GET |
-| `/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]` | GET | Pending |
-| `/api/workspaces/[tenantId]/giving/gifts` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/giving/gifts/[entryId]/corrections` | POST | Pending |
-| `/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt` | GET | Pending |
+| `/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]` | GET | GET |
+| `/api/workspaces/[tenantId]/giving/gifts` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/giving/gifts/[entryId]/corrections` | POST | POST |
+| `/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/ledger` | GET | GET |
-| `/api/workspaces/[tenantId]/giving/ledger/expenses` | POST | Pending |
-| `/api/workspaces/[tenantId]/giving/ledger/expenses/[expenseId]` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/giving/ledger/export` | GET | Pending |
-| `/api/workspaces/[tenantId]/giving/methods` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/giving/methods/[methodId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/giving/methods/order` | PUT | Pending |
-| `/api/workspaces/[tenantId]/giving/receipt-settings` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/giving/recurrences` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/giving/recurrences/[recurrenceId]` | PATCH | Pending |
+| `/api/workspaces/[tenantId]/giving/ledger/expenses` | POST | POST |
+| `/api/workspaces/[tenantId]/giving/ledger/expenses/[expenseId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/giving/ledger/export` | GET | GET |
+| `/api/workspaces/[tenantId]/giving/methods` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/giving/methods/[methodId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/giving/methods/order` | PUT | PUT |
+| `/api/workspaces/[tenantId]/giving/receipt-settings` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/giving/recurrences` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/giving/recurrences/[recurrenceId]` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/giving/statements` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/giving/statements/review` | POST | Pending |
-| `/api/workspaces/[tenantId]/home` | GET | Pending |
-| `/api/workspaces/[tenantId]/home/activity` | GET | Pending |
-| `/api/workspaces/[tenantId]/invitations` | GET, POST | Pending |
+| `/api/workspaces/[tenantId]/home` | GET | GET |
+| `/api/workspaces/[tenantId]/home/activity` | GET | GET |
+| `/api/workspaces/[tenantId]/invitations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/invitations/[invitationId]` | POST, DELETE | Pending |
 | `/api/workspaces/[tenantId]/jobs` | GET | Pending |
 | `/api/workspaces/[tenantId]/jobs/[jobId]/replay` | POST | Pending |
@@ -471,26 +517,26 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | Pending |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
-| `/api/workspaces/[tenantId]/newsletter/analytics` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/analytics/[campaignId]` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/analytics/stats` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/audience/groups` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/audience/groups/[groupId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/newsletter/audience/lists` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/audience/lists/[listId]` | PATCH, DELETE | Pending |
+| `/api/workspaces/[tenantId]/newsletter/analytics` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/analytics/[campaignId]` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/analytics/stats` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/audience/groups` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/audience/groups/[groupId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/newsletter/audience/lists` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/audience/lists/[listId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/workspaces/[tenantId]/newsletter/audience/lists/[listId]/people` | POST, DELETE | Pending |
-| `/api/workspaces/[tenantId]/newsletter/audiences` | GET, POST | Pending |
+| `/api/workspaces/[tenantId]/newsletter/audiences` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/newsletter/automations` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/automations/[automationId]` | GET, PATCH | Pending |
 | `/api/workspaces/[tenantId]/newsletter/automations/[automationId]/clicks` | GET | Pending |
 | `/api/workspaces/[tenantId]/newsletter/automations/[automationId]/runs` | GET | Pending |
 | `/api/workspaces/[tenantId]/newsletter/automations/[automationId]/runs/[runId]` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/brand-kit` | GET, PUT | Pending |
-| `/api/workspaces/[tenantId]/newsletter/campaigns` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]` | GET, PATCH | Pending |
+| `/api/workspaces/[tenantId]/newsletter/brand-kit` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/newsletter/campaigns` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/cancel` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/delivery-status` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/duplicate` | POST | Pending |
+| `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/duplicate` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/reschedule` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/review` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/campaigns/[campaignId]/schedule` | POST | Pending |
@@ -504,38 +550,38 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/newsletter/images` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/images/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/images/suggest` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/lists` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/lists/[listId]/subscribers` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/lists/[listId]/subscribers/[subscriberId]` | PUT | Pending |
+| `/api/workspaces/[tenantId]/newsletter/lists` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/newsletter/lists/[listId]/subscribers` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/lists/[listId]/subscribers/[subscriberId]` | PUT | PUT |
 | `/api/workspaces/[tenantId]/newsletter/mailing-address` | PUT | Pending |
-| `/api/workspaces/[tenantId]/newsletter/recipient-estimate` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/segments` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/sender-domains` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]` | DELETE | Pending |
+| `/api/workspaces/[tenantId]/newsletter/recipient-estimate` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/segments` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/newsletter/sender-domains` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/reissue` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/verify` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities/[identityId]` | PATCH, DELETE | Pending |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities/[identityId]/test-code` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/sender-setup` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/settings` | GET, PUT | Pending |
+| `/api/workspaces/[tenantId]/newsletter/sender-setup` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/settings` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/newsletter/signup-forms` | POST | Pending |
 | `/api/workspaces/[tenantId]/newsletter/signup-forms/[formId]` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/newsletter/subscribers` | POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/subscribers/[subscriberId]` | PATCH | Pending |
-| `/api/workspaces/[tenantId]/newsletter/summary` | GET | Pending |
-| `/api/workspaces/[tenantId]/newsletter/templates` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/newsletter/templates/[templateId]` | GET, PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/notifications/preferences` | GET, PUT | Pending |
+| `/api/workspaces/[tenantId]/newsletter/subscribers` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/subscribers/[subscriberId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/newsletter/summary` | GET | GET |
+| `/api/workspaces/[tenantId]/newsletter/templates` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/newsletter/templates/[templateId]` | GET, PATCH, DELETE | GET, PATCH, DELETE |
+| `/api/workspaces/[tenantId]/notifications/preferences` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/office` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/office/bookmarks` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/office/bookmarks/[bookmarkId]` | PATCH, DELETE | Pending |
 | `/api/workspaces/[tenantId]/office/browser-notice` | POST | Pending |
-| `/api/workspaces/[tenantId]/ownership-transfer` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/ownership-transfer/notifications` | GET, POST | Pending |
+| `/api/workspaces/[tenantId]/ownership-transfer` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/ownership-transfer/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/payments/ledger` | GET | Pending |
-| `/api/workspaces/[tenantId]/profile` | GET, PUT | Pending |
+| `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile/images/[field]` | GET | Pending |
 | `/api/workspaces/[tenantId]/rights-requests` | GET, POST, PATCH | GET, POST |
 | `/api/workspaces/[tenantId]/rights-requests/[requestId]/export` | POST | Pending |
@@ -550,12 +596,12 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/social/auto-dm` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/social/auto-dm/[ruleId]` | GET, PATCH | Pending |
 | `/api/workspaces/[tenantId]/social/auto-dm/preview` | POST | Pending |
-| `/api/workspaces/[tenantId]/social/calendar-feed` | GET, POST, DELETE | Pending |
+| `/api/workspaces/[tenantId]/social/calendar-feed` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/workspaces/[tenantId]/social/connections` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/social/connections/[connectionId]` | PATCH | Pending |
 | `/api/workspaces/[tenantId]/social/drafts` | GET, POST | GET, POST |
-| `/api/workspaces/[tenantId]/social/drafts/[draftId]` | GET, PATCH | Pending |
-| `/api/workspaces/[tenantId]/social/drafts/preview` | POST | Pending |
+| `/api/workspaces/[tenantId]/social/drafts/[draftId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/social/drafts/preview` | POST | POST |
 | `/api/workspaces/[tenantId]/social/inbox` | POST | Pending |
 | `/api/workspaces/[tenantId]/social/inbox/accounts/[connectionId]/hours` | GET, PATCH | Pending |
 | `/api/workspaces/[tenantId]/social/inbox/bulk` | POST | Pending |
@@ -573,15 +619,94 @@ Every exercised method runs with owner, admin, member, viewer, a collaborator wi
 | `/api/workspaces/[tenantId]/social/media` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/social/media/[fileId]/confirm` | POST | Pending |
 | `/api/workspaces/[tenantId]/social/media/[fileId]/parts` | POST | Pending |
-| `/api/workspaces/[tenantId]/social/planner` | GET | Pending |
+| `/api/workspaces/[tenantId]/social/planner` | GET | GET |
 | `/api/workspaces/[tenantId]/social/posts` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/social/posts/[postId]` | GET, PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/social/publishing-status` | GET | Pending |
-| `/api/workspaces/[tenantId]/social/schedules` | GET, POST | Pending |
-| `/api/workspaces/[tenantId]/social/schedules/[scheduleId]` | PATCH, DELETE | Pending |
-| `/api/workspaces/[tenantId]/social/schedules/[scheduleId]/queue` | GET | Pending |
+| `/api/workspaces/[tenantId]/social/publishing-status` | GET | GET |
+| `/api/workspaces/[tenantId]/social/schedules` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/social/schedules/[scheduleId]` | PATCH, DELETE | PATCH |
+| `/api/workspaces/[tenantId]/social/schedules/[scheduleId]/queue` | GET | GET |
 | `/api/workspaces/[tenantId]/social/summary` | GET | Pending |
-| `/api/workspaces/[tenantId]/time-zone` | PATCH | Pending |
+| `/api/workspaces/[tenantId]/time-zone` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/volunteers` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/volunteers/notifications` | GET, POST | Pending |
 | `/api/workspaces/[tenantId]/webhook-events` | GET | Pending |
+
+## Not covered
+
+These methods follow the authorization contract listed in the table. The inventory and applicable Origin requirements still apply.
+
+| Route | Methods | Reason |
+| --- | --- | --- |
+| `/api/auth/[...all]` | GET, POST | Better Auth endpoint, session and origin policy |
+| `/api/campaign-invitations/accept` | POST | Recipient-bound invitation token |
+| `/api/catalog/[slug]` | GET | Public listing visibility and the signed-in learner's access |
+| `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
+| `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
+| `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |
+| `/api/catalog/[slug]/files/[fileId]` | GET | Learner enrolment and attachment to the requested item |
+| `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | Learner enrolment and attachment to the requested lesson |
+| `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | Learner enrolment and ownership of the note |
+| `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | Learner enrolment and ownership of the progress record |
+| `/api/catalog/[slug]/more` | GET | Public creator listings |
+| `/api/catalog/[slug]/photo` | GET | Public landing photo visibility |
+| `/api/catalog/[slug]/resources` | GET | Learner enrolment and item availability |
+| `/api/catalog/[slug]/review` | PUT | Learner eligibility and ownership of the review |
+| `/api/communities/email-feedback` | POST | Signed provider callback |
+| `/api/communities/unsubscribe` | POST | Signed unsubscribe token |
+| `/api/connect/invitations/claim` | POST | Recipient-bound invitation token and account continuation |
+| `/api/connect/invitations/continuation` | GET | Recipient-bound invitation token and account continuation |
+| `/api/connect/invitations/prepare` | POST | Recipient-bound invitation token and account continuation |
+| `/api/connect/rights` | POST | Signed subject capability |
+| `/api/discover` | GET | Public discovery |
+| `/api/discover/listings` | GET | Public discovery |
+| `/api/feeds/social/[file]` | GET | Public feed file |
+| `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
+| `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
+| `/api/integrations/social/posting-media/[token]` | GET, HEAD | Signed provider media URL |
+| `/api/integrations/social/webhook/[provider]` | POST | Signed provider callback |
+| `/api/integrations/webhook/[provider]` | POST | Signed provider callback |
+| `/api/newsletter/callback` | POST | Signed provider callback |
+| `/api/newsletter/confirm` | POST | Signed confirmation token |
+| `/api/newsletter/confirmation-sink` | GET | Synthetic confirmation mailbox |
+| `/api/newsletter/link` | GET, HEAD | Signed click-tracking token |
+| `/api/newsletter/signup` | GET, POST | Public newsletter intake |
+| `/api/newsletter/unsubscribe` | GET, POST | Signed unsubscribe token |
+| `/api/payments/stripe/connect-webhook` | POST | Signed provider callback |
+| `/api/platform/church-referrals` | GET, PATCH | Platform staff and platform-scoped authorization |
+| `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
+| `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/communities/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/communities/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/communities/takedowns` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/discover/ministries/[tenantId]/standing` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/discover/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/discover/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/discover/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/discover/reviews/[id]/decision` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/giving/ministries/[tenantId]/standing` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/giving/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
+| `/api/public/churches` | GET | Public publication or intake contract |
+| `/api/public/connect/[kind]/[code]/course` | POST | Public publication or intake contract |
+| `/api/public/connect/[kind]/[code]/responses` | POST | Public publication or intake contract |
+| `/api/public/connect/invitations` | POST | Public publication or intake contract |
+| `/api/public/connect/rights` | POST | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/authors/[authorId]` | GET | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/catalog` | GET | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/page` | GET | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/payments/checkout` | POST | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/profile` | GET | Public publication or intake contract |
+| `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | Public publication or intake contract |
+| `/api/qa/otp` | GET | Synthetic preview or test-secret authorization |
+| `/api/qa/sign-in` | GET, POST | Synthetic preview or test-secret authorization |
+| `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
+| `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/messages` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/cancel` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
