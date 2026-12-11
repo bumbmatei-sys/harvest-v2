@@ -60,7 +60,7 @@ for(const scheme of ["light","dark"] as const){
    await expect(visitor.getByRole("link",{name:"Return to the outreach page",exact:true})).toHaveAttribute("href",`/c/${link.publicCode}`);
    expect((await visitor.request.get("/api/workspaces")).ok()).toBe(true);const workspaces=await (await visitor.request.get("/api/workspaces")).json();expect(workspaces).toEqual([]);
    metrics.push(await capture(visitor,`welcome-mobile-${scheme}`));await visitor.setViewportSize({width:768,height:1024});metrics.push(await capture(visitor,`welcome-tablet-${scheme}`));
-   await visitor.getByRole("link",{name:"Manage my profile",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your personal profile",exact:true})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
+   await visitor.locator("[data-free-phone-header]").getByRole("button",{name:"Your account",exact:true}).click();await visitor.getByRole("dialog",{name:"Your account"}).getByRole("link",{name:"Your profile",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your personal profile",exact:true})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
    await visitor.goto(url);await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();await expect(visitor.getByText("This invitation is unavailable, expired or already used. Free resources are still available.",{exact:true})).toBeVisible();metrics.push(await capture(visitor,`replay-tablet-${scheme}`));
    await writeFile(join(evidence,`metrics-${scheme}.json`),JSON.stringify(metrics,null,2)+"\n");
   }finally{await context.close();}

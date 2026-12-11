@@ -1439,3 +1439,20 @@ Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code c
 | Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
 
 Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.
+
+### Harvest Mobile M10 (partial): personal Home and the account menu on phones (founder approval, 11 Dec 2026, "Approve all mobile kits", area 1)
+
+The free (personal) app's Home tab on phones (below 1024px), from the Harvest Mobile prototype (`personal-account.js` `home()` and `profileMenu()`) and Eden 31 and 38 (Eden wins: community tiles, then the row of four square action tiles, then cards; the account menu as one long grouped list). No new kit item. Desktop keeps the welcome page unchanged.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `sheet6` | free (existing row, approved 1 Dec) | `src/components/home/personal-quick-actions.tsx` | no kit code of its own | The + menu's outline tiles (`create-menu.tsx`, button-group15) squared into four 1:1 tiles (Eden 31), icon in the section accent cycle over a short label. Fixed default set (Notes, Saved, Learning, Discover); choosing and ordering is M19. |
+
+Reuse (no new item, no kit code in the file):
+- Your communities: `CommunityShortcuts` (avatar5) now takes an optional link per community; the personal Home opens each joined community's forum (initials; member reads carry no picture). Its name label is now 12px (was the prototype's 11px), the Phase 0 text minimum, on both Homes.
+- Continue learning: `LearningPathCard` (academy pages) as on My learning.
+- Notifications: `NoticeRow` (dashboard-dropdown2), extracted from `NotificationRows` in `home-notifications.tsx` so the ministry and personal rows are written once; `personal-notifications.tsx` lists the newest community notices (each joined community's existing list, at most eight communities), worded as the community bell.
+- Purchases: `HomeRecent` (list-block16) rows for downloads, and a new `/account/purchases` page using `PurchasesGrid` (product-cards8) as the ministry Products page's Purchased view. Paid receipts wait for paid selling.
+- Block headings: `BlockHeading` moved out of the ministry Home page into `src/components/home/block-heading.tsx` and shared; the page frame is `HomeDashboard` (dashboards-block9) with phone-only blocks; empty sections use `HomeEmptyCard`.
+- Account menu (`free-account-menu.tsx`): the dropdown becomes a full-screen right Sheet with `PhoneDetailHeader` (button-group15), the photo and name on top (profile-block2, visual reference) and `SettingsList` (list-block2) groups: Yours (profile, purchases, saved items, learning, notes, communities), Help (free resources, response preferences; no message form and no support address exist yet), Switch to ministry, and Account (Sign out, Delete account in red).
+- Left out (need server work): the activity feed, a Help message form, Preferences, and the next event.

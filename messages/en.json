@@ -13266,7 +13266,41 @@
     "profile": "Your profile",
     "communities": "Your communities",
     "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Try again."
+    "signOutFailed": "Could not sign out. Try again.",
+    "menuBack": "Close your account",
+    "personalAccount": "Personal account",
+    "groupYours": "Yours",
+    "groupHelp": "Help",
+    "groupAccount": "Account",
+    "purchases": "Purchases",
+    "saved": "Saved items",
+    "learning": "Your learning",
+    "notes": "Your notes",
+    "resources": "Free resources",
+    "responseRights": "Response preferences",
+    "ministry": "Switch to ministry",
+    "deleteAccount": "Delete account"
+  },
+  "PersonalHome": {
+    "greeting": "Good to see you, {name}.",
+    "greetingNoName": "Good to see you.",
+    "seeAll": "See all",
+    "yourCommunities": "Your communities",
+    "noCommunities": "No communities yet",
+    "yourSpace": "Your space",
+    "quick": {
+      "notes": "Notes",
+      "saved": "Saved",
+      "learning": "Learning",
+      "discover": "Discover"
+    },
+    "continueLearning": "Continue learning",
+    "noCourses": "No courses yet",
+    "notifications": "Notifications",
+    "noNotifications": "You are all caught up",
+    "purchases": "Purchases",
+    "noPurchases": "Nothing purchased yet",
+    "purchasesTitle": "Purchases"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",
