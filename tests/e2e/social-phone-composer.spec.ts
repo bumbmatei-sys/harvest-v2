@@ -83,7 +83,16 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toHaveCount(0);
     expect(await page.locator("[data-shell-header]").evaluate((node) => (node as HTMLElement).inert)).toBe(true);
     await expect(composer.getByRole("heading", { name: "New post" })).toBeVisible();
-    await expect(composer.getByRole("button", { name: "Schedule", exact: true })).toBeVisible();
+    // Schedule is a 44px icon at the end of the toolbar (founder, 11 Dec); the header keeps close at the left and More at the far right.
+    const toolbar = page.getByTestId("phone-toolbar"), scheduleIcon = toolbar.getByRole("button", { name: "Schedule", exact: true });
+    await expect(scheduleIcon).toBeVisible();
+    await expect(composer.locator("header").getByRole("button", { name: "Schedule" })).toHaveCount(0);
+    const [scheduleBox, counterBox, closeBox, moreBox] = [await scheduleIcon.boundingBox(), await page.getByTestId("phone-counter").boundingBox(),
+      await composer.getByRole("link", { name: "Close" }).boundingBox(), await composer.getByRole("button", { name: "More" }).boundingBox()];
+    expect(Math.round(scheduleBox!.width)).toBe(44);
+    expect(scheduleBox!.x).toBeGreaterThan(counterBox!.x);
+    expect(closeBox!.x).toBeLessThan(40);
+    expect(moreBox!.x + moreBox!.width).toBeGreaterThan(390 - 24);
     await expect(chip("shared")).toHaveAttribute("data-state", "on");
     await expect(page.getByTestId("phone-author")).toContainText("Choose accounts");
 
@@ -182,7 +191,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await sheet.locator('[data-testid="phone-account-row"][data-platform="youtube"]').click();
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
-    await composer.getByRole("button", { name: "Schedule", exact: true }).click();
+    await page.getByTestId("phone-toolbar").getByRole("button", { name: "Schedule", exact: true }).click();
     const schedule = page.getByTestId("phone-schedule-sheet");
     await expect(schedule.getByRole("heading", { name: "Schedule post" })).toBeVisible();
     await expect(schedule.getByRole("radio", { name: /Next available slot/ })).toHaveAttribute("aria-checked", "true");
