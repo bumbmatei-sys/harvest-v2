@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Bookmark, BookmarkCheck, BookOpen, Compass, Gift, LayoutGrid, MessagesSquare, Package, Search, SearchX, Tag, TriangleAlert } from "lucide-react";
+import { Bookmark, BookmarkCheck, BookOpen, Compass, Gift, LayoutGrid, MessagesSquare, Package, Search, Tag, TriangleAlert } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
 import { discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
 import { clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, saveKey, type DiscoverFilters } from "@/lib/discover-ui";
@@ -144,7 +144,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
       ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><Link href={here} prefetch={false}>{t("retry")}</Link></Button>} />
       : items.length === 0
         ? hasAnyFilter(filters)
-          ? <EmptyState icon={SearchX} illustration="emptySearch" title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
+          ? <EmptyState illustration="emptySearch" title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
           : <EmptyState icon={Compass} title={t("emptyTitle")} description={t("emptyBody")} />
         : <>
           {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}

@@ -3,7 +3,6 @@ import { communityPostLink } from "@/lib/site-address";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { MessageSquare } from "lucide-react";
 import { getDb } from "@/db/client";
 import { listPosts, memberDirectory } from "@/server/community-forum";
 import { myWarnings } from "@/server/community-moderation";
@@ -64,7 +63,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {canPost && <PostComposer key={composeIn ?? "new"} slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
       {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
-      {posts.length === 0 ? <EmptyState icon={MessageSquare} illustration="emptyCommunity" title={t("empty")} />
+      {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
         : <ul className="space-y-4">{posts.map((post, index) => <li key={post.id}>
           {post.pinned && index === 0 && <p className="mb-2 text-sm text-muted-foreground lg:hidden" data-forum-pinned="">{t("pinned")}</p>}<PostCard slug={context.slug} post={post} category={categoryName(post.categoryId)}
           menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} />} /></li>)}</ul>}

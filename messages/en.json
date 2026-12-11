@@ -6151,7 +6151,23 @@
         "due": "Task due reminders",
         "overdue": "Overdue task reminders"
       },
+      "areas": {
+        "communities": "Communities",
+        "office": "Office",
+        "social": "Social",
+        "taskAssignments": "Task assignments",
+        "volunteers": "Volunteers",
+        "ministryAdministration": "Ministry admin"
+      },
       "close": "Close"
+    },
+    "signOutEverywhere": {
+      "row": "Sign out everywhere",
+      "title": "Sign out on every device?",
+      "confirm": "Sign out",
+      "cancel": "Cancel",
+      "busy": "Signing out…",
+      "failed": "Couldn’t sign out everywhere. Try again."
     }
   },
   "MembersSettings": {
@@ -14212,5 +14228,36 @@
     "leaveTitle": "Leave {name}?",
     "leaveBody": "You lose access to its posts, chat and events.",
     "leaveFailed": "Could not leave the community. Try again."
+  },
+  "StoreDashboard": {
+    "title": "Store",
+    "startTitle": "Start selling",
+    "startLine": "Courses, downloads and communities in one place.",
+    "kindsLabel": "What you can offer",
+    "kinds": {
+      "courses": "Courses",
+      "downloads": "Downloads",
+      "communities": "Communities",
+      "newsletters": "Newsletters"
+    },
+    "stepsLabel": "Store set-up",
+    "steps": {
+      "page": "Your ministry page",
+      "pageTodo": "Add a name and publish it",
+      "payments": "Payments",
+      "paymentsLine": "After paid selling launches",
+      "product": "Publish your first product",
+      "productTodo": "A course or a download",
+      "productDone": "{count, plural, one {# published} other {# published}}"
+    },
+    "tools": "Tools",
+    "tool": {
+      "products": "Products",
+      "courses": "Courses",
+      "communities": "Communities",
+      "newsletter": "Newsletter",
+      "linkInBio": "Link in bio",
+      "viewStore": "View store page"
+    }
   }
 }

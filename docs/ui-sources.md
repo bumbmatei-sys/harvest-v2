@@ -1028,6 +1028,15 @@ Below 768px the Settings pop-up is one full-screen list instead of the horizonta
 
 Rows: You and Ministry come from `resolveSettingsSections` (same visibility as desktop). Appearance shows the colour mode, Ministry details the ministry name. Notifications (a ministry is open and the role can read tasks): Task due and Overdue task reminders on `PUT /api/workspaces/{t}/crm/notifications/preferences`, through `useTaskNotifications`, now shared with the CRM bell (optimistic, reverted with the route's message on refusal). Account: the email, Sign out (the shell's existing sign out) and Delete account (the existing `/account/delete` page).
 
+### Sign out everywhere (11 Dec 2026)
+
+Founder approval 11 Dec 2026, **no new kit item and no kit code copied** (reuse only, so no `kitProvenance` row changes and nothing to measure with `scripts/ui-identical.sh`). Settings → Account gets a "Sign out everywhere" row under Sign out (phone Settings list) and the same row on the desktop Account section. Confirming calls the existing `POST /api/auth/revoke-sessions` (#517), which ends every session of the person including this one, then goes to the sign-in page; a failure keeps the dialog open with an error.
+
+| Piece | Approved item | Reused Harvest file | Notes |
+| --- | --- | --- | --- |
+| Destructive row (icon tile, red label, 56px) | list-block2 (premium, approved 5 Dec, reused) | `src/components/settings/settings-list.tsx` via `src/components/settings/sign-out-everywhere.tsx` | Same `SettingsList` row as Sign out; on the desktop Account section an unlabelled one-row card under the profile form. |
+| Confirmation | alert-dialog1 (free, approved 16 Nov, reused) | `src/components/confirm-dialog.tsx` | "Sign out on every device?", Cancel and Sign out; busy and failure states from `ConfirmDialog`. |
+
 ### Ministry administration screens: Ministry page (5 Dec 2026)
 
 One page at `/workspaces/[tenantId]/church-profile` for the ministry profile and its locations (the profile API keeps one version for both). Every kit item below was already approved (27 Nov, Giving and Link in bio screens) and is listed again for this screen in the 5 Dec ministry list; no new item.
@@ -1429,6 +1438,20 @@ Reuse (no new item, no kit code in the file):
 - Analytics (`/store/analytics`, `store-analytics-view.tsx`): `PhoneStatPair` (stat-card12) with Enrolments and Community joins, `PhoneViewsChart` (chart69, with a Store wording for an empty series) and Top products. The 7, 30 and 90 day menu (dashboard-dropdown7) is not built: the aggregate read is fixed at 30 days.
 - One empty state per list (review fix, 11 Dec 2026): lists that keep a phone block beside the desktop table (Communities, Courses and products, QR & links, Responses, Follow-up, Gifts, Income and expenses, Fundraising, Events) render their empty or no-match state only in the block that shows, through `usePhoneList()` (`src/hooks/use-phone-list.ts`, the `phone-list` variant's own condition), so a hidden copy never reaches tests or screen readers. No visual change.
 
+### Harvest Mobile M22: Store start checklist and Tools grid (founder approval, 11 Dec 2026)
+
+The phone Store tab's Selling section gains a Dashboard, first in its page pills (`storeDashboard`, `/store`, phone only, owners and admins), following Eden 27 and 33 (the prototype has no seller checklist). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 10 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M22"). It reads only what exists: the ministry page (published with a name) and the ministry's published courses and downloads. Desktop screens are unchanged (no sidebar entry; a desktop visit to `/store` shows the same page).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `onboarding-screen8` | premium (new row, approved 3 Dec 2026) | `src/components/store/store-checklist.tsx` | 15 of 46 (32%) | The task rows: round marker (check when done), title over one muted line, the outline row classes. Eden layout: one card with dividers; done steps struck through with the success tick, the next step numbered and linked, Payments greyed with a clock and not a link. No progress header, inline forms or Save/Cancel. |
+| `sheet6` | free (existing row, new file) | `src/components/store/store-tools.tsx` | 5 of 30 (16%) | The grid of outline tile buttons. Three square tiles a row (six from 1024px), name on top and a tinted icon below, `shadow-soft`; no Sheet around it. |
+
+Reuse (no kit code in the file):
+- Start selling card: the shared `EmptyState` (empty-state15, solid, with the shop icon) holding the `ChipRow` (product-list5) as links to the kinds that exist and are switched on (Courses, Downloads, Communities, Newsletters). Shown until the first product is published. Coaching, Membership and Workshop are left out: those kinds are not in the database.
+- Steps: 1. Your ministry page (done when published with a name; the line shows its public address; opens Ministry page for owners and admins). 2. Payments (greyed: "After paid selling launches"). 3. Publish your first product (done with the count of published courses and downloads; opens Products).
+- Tools: Products, Courses, Communities, Newsletter, Link in bio, each shown only when the viewer's menu shows that page (`visibleTo`, now exported from the navigation registry); View store page (`/creators/{tenantId}`, new tab) once something on it is public. Customers and Calls are added when they exist.
+
 ### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
 
 Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish on phones, the rest"; no new kit item). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item, so no `kitProvenance` row changes and nothing was measured with `scripts/ui-identical.sh`. Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Social')`, `workflows(true)`, `ads()`); Eden has no reference for these screens beyond the Publish home (M7a). Desktop (1024px and up) is unchanged.
@@ -1467,3 +1490,12 @@ Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code c
 | Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
 
 Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.
+
+### Harvest Mobile M21: notification switches per area (founder approval, 11 Dec 2026)
+
+The phone Settings list (below 768px) gains the per-area notification switches, following Eden 38 (a Notifications group of switch rows). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 9 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M21"). Desktop is unchanged (the Settings pop-up keeps its side list; the Notifications group is part of the phone list only).
+
+Reuse (no kit code in a new file):
+- `settings-home.tsx`: the Notifications group is one `SettingsList` card (list-block2 card, list-block3 switch rows, each row its switch's 44px+ tap area): the two task reminders first (where the viewer reads tasks, as before), then one switch per area: Communities, Office, Social, Task assignments, Volunteers, Ministry admin. An area is listed only where its feature is on and the viewer's role reaches it (`notificationAreasFor` in `settings-sections.ts`). Turning an area off also stops that area's email (server behaviour since #473).
+- `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
+- Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
