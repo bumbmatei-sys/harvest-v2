@@ -81,6 +81,19 @@ it("enforces two-ministry isolation, neutral 404s and FORCE RLS through the app 
   } finally { client.release(); }
 });
 
+it("marks a top post with its multiple of the account's usual exposure (M18), and nothing when there is no usual", async () => {
+  fake.analyticsPosts.set("acc-ig-1",[metric("ig-big",{reach:90,likes:3}),metric("ig-a",{reach:30}),metric("ig-b",{reach:20}),metric("ig-c",{reach:40})]);
+  fake.analyticsPosts.set("acc-yt-3",[metric("yt-only",{views:500})]);
+  await run();
+  const result=await report({rankBy:"reach"});
+  const byRef=new Map(result.topPosts.map(post=>[post.ref,post]));
+  // ig median reach is 35: 90 / 35 = 2.6; 40 / 35 is not clearly above usual.
+  expect(byRef.get("ig-big")?.usual).toEqual({metric:"reach",multiple:2.6});
+  expect(byRef.get("ig-c")?.usual).toBeNull();
+  const youtube=await report({rankBy:"views"});
+  expect(youtube.topPosts.find(post=>post.ref==="yt-only")?.usual).toBeNull();
+});
+
 it("distinguishes measured zero from unavailable and excludes analytics text from storage", async () => {
   fake.analyticsPosts.set("acc-ig-1",[{...metric(planner.ref,{likes:0,reach:0}),metrics:{likes:0,reach:0,body:"post-body-canary"} as unknown as {likes:number}}]);
   fake.analyticsPosts.set("acc-yt-3",[metric("yt-post",{likes:0})]);

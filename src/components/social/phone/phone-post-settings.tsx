@@ -21,8 +21,8 @@ import { titleLimit, titleRequired } from "@/lib/social/phone-composer";
 import type { SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
 
-/** One card of the kit's switch list: icon, label and a line on the left, the switch on the right, details below when on. */
-function SettingCard({ id, icon: Icon, title, description, checked, onCheckedChange, disabled, children }: {
+/** One card of the kit's switch list: icon, label and a line on the left, the switch on the right, details below when on. Also used by the schedule form (M18). */
+export function SettingCard({ id, icon: Icon, title, description, checked, onCheckedChange, disabled, children }: {
   id: string; icon: typeof Sparkles; title: string; description: string; checked?: boolean; onCheckedChange?: (value: boolean) => void; disabled?: boolean; children?: React.ReactNode;
 }) {
   return (
