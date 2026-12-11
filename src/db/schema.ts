@@ -5596,3 +5596,30 @@ export const churchReferralRetentionStatus = pgTable("church_referral_retention_
   singleton: boolean("singleton").primaryKey().default(true),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull(),
 }, t => [check("church_referral_retention_singleton", sql`${t.singleton}`)]);
+
+// Office browser (0232): bookmarks and the notice dismissal, private per person and ministry. Rows go with the membership. Open tabs are never stored.
+// The address is the http(s) address the person bookmarked; Harvest never fetches, proxies or stores the site itself.
+export const officeBookmarks = pgTable("office_bookmarks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  position: integer("position").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("office_bookmarks_owner_idx").on(t.tenantId, t.userId, t.position),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("office_bookmark_title", sql`length(btrim(${t.title})) between 1 and 120 and length(${t.title}) <= 120`),
+  check("office_bookmark_url", sql`length(${t.url}) <= 2048 and ${t.url} ~* '^https?://[^/?#[:space:]]+'`),
+  check("office_bookmark_position", sql`${t.position} >= 0`),
+]);
+/** One row per person and ministry once they dismiss the Browser notice. */
+export const officeBrowserSettings = pgTable("office_browser_settings", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  noticeDismissedAt: timestamp("notice_dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId] }),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+]);

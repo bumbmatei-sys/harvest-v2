@@ -41,7 +41,7 @@ export const permissionArea = {
   "giving:manage": "giving",
   // Office › Tasks sub-grant: `view` reads tasks and projects, `manage` also writes them.
   "tasks:read": "tasks", "tasks:write": "tasks",
-  "office:connect": "office", "office:mail": "office", "office:calendar": "office", "office:files": "office", "docs:read": "office", "docs:write": "office", "docs:manage": "office",
+  "office:connect": "office", "office:mail": "office", "office:calendar": "office", "office:files": "office", "office:browser": "office", "docs:read": "office", "docs:write": "office", "docs:manage": "office",
   "connect:publish": "connect", "followup:manage": "connect", "followup:work": "connect",
   "settings:write": "settings",
   "volunteers:read": "volunteers", "volunteers:participate": "volunteers", "volunteers:manage": "volunteers",

@@ -1,5 +1,5 @@
 import {
-  BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ClipboardCheck,
+  AppWindow, BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, ClipboardPen, Compass, ContactRound, FileText, FileUp, Handshake, HeartHandshake, Kanban, Link2, ListChecks, ListTodo, Mail, MailPlus,
   MessageCircleReply, MessageSquareText, Newspaper, Package, ScanQrCode, Sheet, ShieldCheck, ShoppingBag, SquareKanban, Target, TextCursorInput, TicketPercent,
   Wallet, type LucideIcon, type LucideProps,
@@ -12,7 +12,7 @@ import {
  * Checked visually at 40px in both treatments (docs/ui-sources.md lists the outcome).
  */
 type Treatment = "solid" | "soft" | "bold" | { swap: LucideIcon; as: "solid" | "soft" };
-const SOFT: LucideIcon[] = [BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Compass,
+const SOFT: LucideIcon[] = [AppWindow, BadgeDollarSign, Banknote, Bot, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Compass,
   ContactRound, FileText, FileUp, Handshake, HeartHandshake, Mail, MailPlus, MessageCircleReply, MessageSquareText, Newspaper, Package, ScanQrCode, Sheet,
   ShieldCheck, ShoppingBag, Target, TicketPercent, Wallet];
 const BOLD: LucideIcon[] = [ChartColumn, ChartLine, ChartNoAxesCombined, ClipboardPen, Link2, TextCursorInput];
