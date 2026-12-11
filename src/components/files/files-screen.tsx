@@ -16,6 +16,8 @@ import { SourceLogo } from "@/components/office/provider-logo";
 import { FolderCards, type FolderCard } from "@/components/files/folder-cards";
 import { FilesTable } from "@/components/files/files-table";
 import { SourceFilter } from "@/components/files/source-filter";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { SourcesDialog } from "@/components/files/sources-dialog";
 import { StorageOverview } from "@/components/files/storage-overview";
 import { UploadDialog } from "@/components/files/upload-dialog";
@@ -167,21 +169,27 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
     return items;
   })();
 
-  return <div className="space-y-4 lg:space-y-6" data-testid="files-screen" data-marked={marked ? "true" : "false"}>
-    <div className="flex flex-wrap items-center justify-between gap-3">
+  // Phone list header (founder rule, 5 Dec 2026): PhoneListHead puts the search with the sources and round upload buttons on its row, then the Recent
+  // and All files pills (with the source chips when a drive is connected), then the count.
+  return <PhoneListHead className="space-y-4 lg:space-y-6" data-testid="files-screen" data-marked={marked ? "true" : "false"}>
+    <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-2 phone-list:flex-nowrap phone-list:gap-1">
         {officeEnabled && overview && <SourcesDialog api={api} connections={connections} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} onChanged={() => void refreshOverview()} />}
         <UploadDialog tenantId={tenantId} canUpload={canUpload} />
       </div>
     </div>
 
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="relative min-w-0 flex-1 sm:max-w-sm">
+    <div {...phoneListFlat} className="flex flex-wrap items-center gap-3">
+      <div {...phoneListSlot("lead")} className="relative min-w-0 flex-1 sm:max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="h-11 ps-9 lg:h-9" data-testid="files-search" />
       </div>
-      {drives.length > 0 && <SourceFilter sources={sources} selection={selection} onToggle={toggle} onAll={() => { setSelection(none); home(); }} />}
+      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={[
+        { id: "home", label: t("recent"), active: !explorer, onSelect: home },
+        { id: "all", label: t("allFiles"), active: explorer && !nav && !search, onSelect: () => { setNav(null); setQuery(""); setBrowseAll(true); } }]} /></div>
+      {drives.length > 0 && <div {...phoneListSlot("filters")}><SourceFilter sources={sources} selection={selection} onToggle={toggle} onAll={() => { setSelection(none); home(); }} /></div>}
+      <p data-phone-count {...phoneListSlot("count")} className="hidden text-muted-foreground phone-list:block">{t("phoneCount", { count: explorer ? explorerEntries.length : harvestFiles.length })}</p>
     </div>
 
     {unhealthy.length > 0 && <Alert variant="attention" role="status" data-testid="source-attention"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("sourceAttention")}</AlertDescription></Alert>}
@@ -212,5 +220,5 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
         </Card>
         {harvestShown && <StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} />}
       </>}
-  </div>;
+  </PhoneListHead>;
 }

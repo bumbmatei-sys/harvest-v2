@@ -41,6 +41,9 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -63,7 +66,9 @@ const statusDot: Record<Status | "due" | "upcoming", string> = {
 /**
  * Giving > Recurring gifts (the kit's receivables table): what each recurring giver is expected to give, which due dates are settled by a recorded
  * gift (the server matches the donor, currency and amount within seven days) and which are not recorded yet, with Add, Change end date and End.
- * Recording the gift for a due date (prefilled) settles it. The bell lists the same "not recorded yet" dates.
+ * Recording the gift for a due date (prefilled) settles it. The bell lists the same "not recorded yet" dates. On a phone the shared PhoneListHead
+ * orders the search with the round add button, the status pills (All, Not recorded yet, Settled, Ended) and the count; the card frame, totals and the
+ * desktop toolbar are dropped and the rows are the DataTable's phone cards.
  */
 export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
@@ -189,18 +194,34 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
 
   const add = <Button className="max-lg:min-h-11" onClick={() => setCreating(true)}><Plus />{t("recurring.add")}</Button>;
 
+  const phoneChips = (["all", ...statusOptions] as const).map((value) => ({
+    id: value, label: value === "all" ? t("recurring.all") : t(`recurring.statuses.${value}`),
+    active: value === "all" ? statusFilter.length === 0 : statusFilter.length === 1 && statusFilter[0] === value,
+    onSelect: () => setStatusFilter(value === "all" ? [] : [value]),
+  }));
+
   return (
-    <div className="space-y-4">
-      <Card className="w-full">
-        <CardHeader className="max-sm:flex max-sm:flex-col">
+    <PhoneListHead className="space-y-4" data-recurring-list="">
+      <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+        <div {...phoneListSlot("lead")}>
+          <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
+            <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("recurring.search")} aria-label={t("recurring.search")} /></InputGroup>
+        </div>
+        <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+          <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
+        <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
+        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("recurring.phoneCount", { count: rows.length })}</p>
+      </div>
+      <Card className="w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none">
+        <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0">
           <div className="mb-0.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
           <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("recurring.title")}</h1></CardTitle>
-          <CardAction className="flex items-center gap-2">
+          <CardAction className="flex items-center gap-2 phone-list:hidden">
             {add}
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-0">
-          <dl className="grid grid-cols-3 gap-4 px-4" data-recurring-summary="">
+          <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden" data-recurring-summary="">
             {(["active", "expected", "settled"] as const).map((key) => (
               <div key={key} className="flex min-w-0 flex-col gap-1">
                 <dt className="text-muted-foreground truncate text-xs">
@@ -219,7 +240,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             ))}
           </dl>
 
-          <div className="flex flex-wrap items-center gap-2 px-4">
+          <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden">
             <InputGroup className="w-full max-lg:min-h-11 sm:w-64">
               <InputGroupAddon>
                 <Search />
@@ -316,6 +337,6 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
           if (!result.ok) return result.error;
           setEnding(null); refresh();
         }} />
-    </div>
+    </PhoneListHead>
   );
 }
