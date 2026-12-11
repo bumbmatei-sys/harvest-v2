@@ -121,6 +121,31 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(member.getByRole("link", { name: "Manage my profile" })).toBeHidden();
   await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveClass(/sr-only/);
   await audit(member, "home");
+  // The app shell, not a guest page: no public footer line, and only built page pills (Activity waits for its feed).
+  await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
+  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
+  await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveCount(0);
+  // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
+  for (const value of ["light", "dark"] as const) {
+    await scheme(member, value);
+    await member.evaluate(() => window.scrollTo(0, 0));
+    await settleForAxe(member);
+    await member.screenshot({ path: `${shots}/home-390-${value}-viewport.png` });
+    await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await settleForAxe(member);
+    const layout = await member.evaluate(() => {
+      const dock = document.querySelector("[data-phone-dock]")!.getBoundingClientRect();
+      const blocks = [...document.querySelectorAll("[data-personal-home] [data-home-block]")];
+      return { dockBottom: dock.bottom, dockTop: dock.top, lastBottom: blocks.at(-1)!.getBoundingClientRect().bottom, height: innerHeight,
+        scrolled: scrollY > 0, position: getComputedStyle(document.querySelector("[data-phone-dock]")!).position };
+    });
+    expect(layout.position, `dock ${value}`).toBe("fixed");
+    expect(Math.abs(layout.dockBottom - layout.height), `dock pinned ${value}`).toBeLessThan(24);
+    expect(layout.lastBottom, `last block clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop);
+    await member.screenshot({ path: `${shots}/home-390-${value}-bottom.png` });
+  }
+  await scheme(member, "light");
+  await member.evaluate(() => window.scrollTo(0, 0));
 
   // The account menu: full screen, grouped rows (Eden 38), Sign out and Delete account last.
   await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
