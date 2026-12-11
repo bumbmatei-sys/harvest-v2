@@ -1382,6 +1382,21 @@ Founder decision, 11 Dec 2026: "Just build them and it's fine." A one-off except
 - Pictures and where they are used: empty states (list, people, files, events, messages, giving, courses, community, search) through `EmptyState` and `CardsEmptyState`'s new `illustration` prop; error (`src/app/workspaces/error.tsx`, `src/app/workspaces/[tenantId]/error.tsx`); no access and not found (`AccessState`, `PublicUnavailable`, follow-up case and referral detail); offline (the PWA fallback from `scripts/generate-offline.ts`, check-in offline); success (registered for the success screens, no consumer yet); template covers (Docs templates panel by category, Forms new-form picker and the forms list's template row, Newsletter template picker beside the real email thumbnails); Ads objectives (`ObjectiveArt` in the objective step, one per `adGoals` entry plus the generic target).
 - Review page: `/workspaces/[tenantId]/settings/illustrations` (owners and admins, not in the navigation).
 
+### Harvest Mobile M20: community extras on phones (founder approval, 11 Dec 2026)
+
+Community screens on phones gain what the server already offers, following Eden 21 and 22 and the prototype's community header. Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 8 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M20"). Desktop is unchanged: the here-now line and the More menu show below 1024px only; the replay section shows on a past event at every width (new content, no desktop layout change).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `dropdown-menu3` | free (existing row, new file) | `src/components/communities/community-menu.tsx` | 19 of 49 (38%) | Ghost icon trigger and icon items. More (ellipsis) in the community header on phones; Members, Copy link, Community rules, Your answers; 44px rows. |
+| `list-block4` | premium (existing row, new file) | `src/components/communities/own-answers.tsx` | 15 of 46 (32%) | Card and divided description list. The member's own join answers, read only; no header, badge or copy buttons; full screen on phones with the round back button. |
+
+Reuse (no kit code in the file):
+- Here now (`community-presence.tsx`): indicator1's success dot beside "N here now" (exact from 5) or "A few here now" (1 to 4), in place of the section name under the community name on phones; nothing when nobody is counted. The page sends a heartbeat when it opens and every minute while visible (server window 90 seconds).
+- Copy link: the community page address (`/communities/{slug}`) with the shared `copyText` and toast (tables21 CopyButton pattern). A personal invite link is not built (server work).
+- Replay and recap (`event-replay.tsx`, on `/communities/{slug}/events/{eventId}` once the event ended): a link from a video site Harvest can frame plays in `LessonVideoPlayer` (click to load); any other link opens in a new tab. Hosts (owners, admins, moderators) add, edit or remove the link and a recap of up to 1,000 characters in a full-screen phone form (`phone-form.ts`, dashboard-modal19); Remove asks first (`ConfirmDialog`, alert-dialog1).
+- Not built (need server work): the Messages Support tab, the calendar-wide sync feed (adding one event to a calendar already exists) and personal invite links. Leave community stays out of the menu (not in this PR's scope).
+
 ### Phone screens batch 2, area 2: M8 Store on phones (founder approval of reuse only, 10 Dec 2026)
 
 The Store tab on phones (below 1024px): the course and download editor, Communities, and two new phone-only sections, Your access and Analytics, following the Harvest Mobile prototype (`store.js`) and Eden 26 and 29 (Eden wins for Your access). Founder approval of 10 Dec 2026 of the batch 2 list, area 2: no new kit item (`kitApprovals`, "Phone screens, batch 2"). Desktop screens are unchanged.

@@ -11,6 +11,8 @@ import { CalendarDays, GraduationCap, Info, LayoutList, MessageCircle, MessagesS
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { NotificationBell } from "@/components/communities/notification-bell";
+import { CommunityMenu } from "@/components/communities/community-menu";
+import { HereNow, useCommunityPresence } from "@/components/communities/community-presence";
 import { CommunityEmbedScope } from "@/components/communities/community-embed";
 import { PillRow } from "@/components/phone-nav/page-pills";
 import type { NotificationPrefs } from "@/lib/notifications";
@@ -31,11 +33,13 @@ export type CommunityEmbed = { base: string };
  * A page that marks an element `data-phone-fullscreen` (a detail screen with its own back bar) also gets no header and no bottom bar on phones.
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control).
  */
-export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, children }: { slug: string; name: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, children }: { slug: string; name: string; /** M20: the community page address the More menu copies. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
   /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
   const [badge, setBadge] = useState(initialChatUnread);
+  // M20: who is here now, under the community name on phones (exact from 5, "a few" below); the ministry app's desktop view does not ask.
+  const presence = useCommunityPresence(slug, !embed);
   const etag = useRef<{ slug: string; tag: string | null }>(null);
   usePolling({
     resource: chat && !chatView && !embed ? `/api${own}/chat/state` : null,
@@ -106,8 +110,9 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset data-community-inset="" className={cn("min-w-0 overflow-hidden lg:pb-0", !chatView && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
-        <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined} className={cn(chatView && "hidden md:flex")}>
+        <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined} here={<HereNow presence={presence} className="text-muted-foreground truncate text-sm" />} className={cn(chatView && "hidden md:flex")}>
           {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
+          {link && <div className="lg:hidden"><CommunityMenu slug={slug} base={base} link={link} /></div>}
         </SiteHeader>
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
@@ -125,15 +130,16 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
   );
 }
 
-function SiteHeader({ title, subtitle, className, children, ...props }: { title: string; subtitle?: string; className?: string; children?: React.ReactNode } & { [key: `data-${string}`]: string }) {
+function SiteHeader({ title, subtitle, here, className, children, ...props }: { title: string; subtitle?: string; /** Phones: who is here now, shown in place of the section name (the bottom bar names the section). */ here?: React.ReactNode; className?: string; children?: React.ReactNode } & { [key: `data-${string}`]: string }) {
   return (
     <header {...props} className={cn("bg-muted text-foreground flex h-(--header-height) shrink-0 items-center", className)}>
       <div className="flex w-full min-w-0 items-center gap-2 px-4 lg:gap-4 lg:px-6">
         <div className="grid min-w-0 gap-0.5">
           <h1 className="truncate text-xl font-semibold">{title}</h1>
-          {subtitle && <p className="text-muted-foreground truncate text-sm">
+          {subtitle && <p className={cn("text-muted-foreground truncate text-sm", here && "max-lg:[&:has(+*_[data-community-here])]:hidden")}>
             {subtitle}
           </p>}
+          {here && <div className="contents lg:hidden">{here}</div>}
         </div>
         <div className="ml-auto flex items-center gap-2">
           {children}
