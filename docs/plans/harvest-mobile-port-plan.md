@@ -166,7 +166,7 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 | Forum (categories, pinned, post, comments, likes, save) | `personal-connect.js` | 25 | `/communities/[slug]/forum`, `/posts/[postId]` | BUILT-desktop-only | M13 | Communities |
 | Events (upcoming/past, detail, RSVP) | `personal-connect.js` | 22, 24 | `/communities/[slug]/events`, `/events/[eventId]` | BUILT-desktop-only | M13 | Communities |
 | Messages and people (DMs, member profile) | `personal-connect.js` | 23 | `/communities/[slug]/messages`, `/members`, `/members/[userId]` | BUILT-desktop-only | M13/M20 | Communities |
-| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-desktop-only | M20 | Communities |
+| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-phone: More menu with Members, Copy link (page address), Rules, Your answers (M20); personal invite link and Leave not in the menu | M20 | Communities |
 | Preview, rules and join | `personal-connect.js` | – | `/communities/[slug]`, `join-card.tsx`, `join-dialog.tsx` | BUILT-desktop-only | M13 | Communities |
 
 ### 1.10 Personal app
