@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables16 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the transaction table's layout (entry with a muted reference line, category badge, date, signed amount on the right, an edit action) on Harvest's DataTable, without TanStack Table. Local changes: docs/ui-sources.md. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
@@ -129,6 +130,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div className="hidden phone-list:block"><LedgerPhoneStats aggregates={page} total={chartTotal} /></div>
   </div>;
 
+  const phoneList = usePhoneList();
   const empty = filtered
     ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => { setQuery(""); apply({}); }}>{t("resetFilters")}</Button>} />
     : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
@@ -174,7 +176,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
 
     <div className="hidden phone-list:block" data-ledger-phone="">
       {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
-        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : empty}
+        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
     </div>
 
     <div className="phone-list:hidden">
@@ -185,7 +187,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
           filters: <div className="flex flex-wrap items-center gap-2">{filterButton}{chips}</div>,
         }}
         tabs={{ label: t("typeTabs"), value: tab, onValueChange: (value) => apply({ ...filters, type: value === "all" ? undefined : value as LedgerType }), items: tabs.map((value) => ({ value, label: t(`tabs.${value}`) })) }}
-        empty={empty} pagination={loadMore ?? undefined} />
+        empty={!phoneList && empty} pagination={loadMore ?? undefined} />
     </div>
 
     <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}

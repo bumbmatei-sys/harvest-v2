@@ -5,7 +5,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import { testDatabase } from "../database";
 import { makeAuth } from "../../src/server/auth";
+import { GET as getAuthRoute, POST as postAuthRoute } from "../../src/app/api/auth/[...all]/route";
 const mocks = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/server/auth-instance", () => ({ getAuth: () => auth }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: mocks.send }; } }));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let auth: ReturnType<typeof makeAuth>;
@@ -19,12 +22,25 @@ async function sendCode(target = email) {
   if (!code) throw new Error("Expected a six-digit test code in mocked email");
   return code;
 }
-function request(path: string, body?: unknown, headers?: Record<string, string>) {
-  return auth.handler(new Request(`${baseURL}/api/auth${path}`, {
+function authRequest(path: string, body?: unknown, headers?: Record<string, string>, origin = baseURL) {
+  return new Request(`${origin}/api/auth${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "content-type": "application/json", origin: baseURL, "x-forwarded-for": "127.0.0.1", ...headers },
+    headers: { "content-type": "application/json", origin, "x-forwarded-for": "127.0.0.1", ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }));
+  });
+}
+function request(path: string, body?: unknown, headers?: Record<string, string>) {
+  return auth.handler(authRequest(path, body, headers));
+}
+function sessionCookie(response: Response) {
+  const cookie = response.headers.getSetCookie().find((value) => /^(?:__Secure-)?better-auth\.session_token=/.test(value));
+  if (!cookie) throw new Error("Missing session cookie");
+  return cookie;
+}
+async function signInThroughRoute(target: string, origin: string) {
+  const response = await postAuthRoute(authRequest("/sign-in/email-otp", { email: target, otp: await sendCode(target) }, undefined, origin));
+  expect(response.status).toBe(200);
+  return response;
 }
 beforeAll(async () => {
   process.env.RESEND_API_KEY = "re_test_mock_only";
@@ -36,7 +52,7 @@ beforeEach(async () => {
   await fixture.admin.query("delete from verifications; delete from otp_cooldowns; delete from rate_limits");
   mocks.send.mockReset(); mocks.send.mockResolvedValue({ data: { id: "mock" }, error: null });
 });
-afterAll(async () => { delete process.env.RESEND_API_KEY; delete process.env.EMAIL_FROM; await fixture?.close(); });
+afterAll(async () => { vi.unstubAllEnvs(); delete process.env.RESEND_API_KEY; delete process.env.EMAIL_FROM; await fixture?.close(); });
 describe("Better Auth email code against PostgreSQL; Resend is always mocked", () => {
   it("stores only a keyed hash with ten-minute expiry and never a password", async () => {
     const code = await sendCode();
@@ -241,5 +257,96 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
     const secondAuth = makeAuth(fixture.db, { secret: randomBytes(48).toString("base64url"), baseURL });
     const response = await secondAuth.handler(new Request(`${baseURL}/api/auth/email-otp/send-verification-otp`, { method: "POST", headers: { "content-type": "application/json", origin: baseURL, "x-forwarded-for": "127.0.0.1" }, body: JSON.stringify({ email: "rate-new@example.test", type: "sign-in" }) }));
     expect(response.status).toBe(429);
+  });
+
+  it("uses a private HTTPS cookie, refreshes active sessions and expires idle sessions", async () => {
+    const origin = "https://signin.example.test";
+    const target = "cookie-test@example.test";
+    const localAuth = auth;
+    vi.stubEnv("BETTER_AUTH_URL", origin);
+    auth = makeAuth(fixture.db, { secret, baseURL: origin });
+    try {
+      const signed = await signInThroughRoute(target, origin);
+      const header = sessionCookie(signed), cookie = header.split(";")[0];
+      expect(header).toMatch(/^__Secure-better-auth\.session_token=/);
+      for (const attribute of ["HttpOnly", "Secure", "SameSite=Lax", "Max-Age=604800", "Path=/"]) {
+        expect(header.split("; ").slice(1)).toContain(attribute);
+      }
+      expect(signed.headers.get("cache-control")).toBe("private, no-store");
+      const { user, ...payload } = await signed.json();
+      expect(payload).not.toHaveProperty("token");
+      const session = () => getAuthRoute(authRequest("/get-session", undefined, { cookie }, origin));
+      const before = await session();
+      expect((await before.json()).session).not.toHaveProperty("token");
+      expect(before.headers.get("cache-control")).toBe("private, no-store");
+      const expiry = async () => (await fixture.admin.query("select expires_at from sessions where user_id=$1", [user.id])).rows[0].expires_at.getTime();
+      expect(await expiry()).toBeGreaterThan(Date.now() + 603_000_000);
+      await fixture.admin.query("update sessions set expires_at=now()+interval '5 days', updated_at=now()-interval '2 days' where user_id=$1", [user.id]);
+      expect((await (await session()).json()).user.id).toBe(user.id);
+      expect(await expiry()).toBeGreaterThan(Date.now() + 603_000_000);
+      await fixture.admin.query("update sessions set expires_at=now()-interval '1 second', updated_at=now()-interval '7 days' where user_id=$1", [user.id]);
+      expect(await (await session()).json()).toBeNull();
+    } finally { auth = localAuth; vi.unstubAllEnvs(); }
+  });
+
+  it("revokes all of the caller's sessions and leaves another account signed in", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", baseURL);
+    const target = "all-devices@example.test";
+    try {
+      const first = sessionCookie(await signInThroughRoute(target, baseURL)).split(";")[0];
+      await fixture.admin.query("update otp_cooldowns set sent_at=now()-interval '61 seconds' where email=$1", [target]);
+      const second = sessionCookie(await signInThroughRoute(target, baseURL)).split(";")[0];
+      const peer = sessionCookie(await signInThroughRoute("peer-device@example.test", baseURL)).split(";")[0];
+      expect(first).not.toBe(second);
+      for (const cookie of [first, second, peer]) {
+        const response = await getAuthRoute(authRequest("/get-session", undefined, { cookie }));
+        expect(await response.json()).toHaveProperty("user");
+      }
+      expect((await postAuthRoute(authRequest("/revoke-sessions", {}))).status).toBe(401);
+      const revoked = await postAuthRoute(authRequest("/revoke-sessions", {}, { cookie: first }));
+      expect(revoked.status).toBe(200);
+      expect(sessionCookie(revoked).split("; ")).toContain("Max-Age=0");
+      for (const cookie of [first, second]) {
+        expect(await (await getAuthRoute(authRequest("/get-session", undefined, { cookie }))).json()).toBeNull();
+      }
+      expect(await (await getAuthRoute(authRequest("/get-session", undefined, { cookie: peer }))).json()).toHaveProperty("user");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("requires the configured origin on every exposed auth mutation", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", baseURL);
+    try {
+      for (const path of ["/email-otp/send-verification-otp", "/sign-in/email-otp", "/sign-out", "/revoke-sessions"]) {
+        const missing = authRequest(path, {});
+        missing.headers.delete("origin");
+        expect((await postAuthRoute(missing)).status).toBe(403);
+        expect((await postAuthRoute(authRequest(path, {}, { origin: "https://foreign.example.test" }))).status).toBe(403);
+      }
+      expect(mocks.send).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("rate-limits verification by client IP without logging codes", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const standard = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const code = await sendCode();
+      const wrong = code === "000000" ? "111111" : "000000";
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const response = await request("/sign-in/email-otp", { email, otp: wrong });
+        expect(response.status).toBeLessThan(429);
+        expect(response.ok).toBe(false);
+      }
+      expect((await request("/sign-in/email-otp", { email, otp: wrong })).status).toBe(429);
+      expect((await request("/sign-in/email-otp", { email, otp: wrong }, { "x-forwarded-for": "198.51.100.91" })).status).toBeLessThan(429);
+      mocks.send.mockResolvedValue({ error: { message: `Synthetic provider detail containing ${code}` } });
+      await expect(sendCode("log-failure@example.test")).rejects.toThrow("Email delivery failed");
+      const output = JSON.stringify([log.mock.calls, warn.mock.calls, info.mock.calls, standard.mock.calls]);
+      expect(output).not.toContain(code);
+      expect(output).not.toContain(wrong);
+      expect(output).not.toContain("Synthetic provider detail");
+    } finally { vi.restoreAllMocks(); }
   });
 });
