@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarX2, ExternalLink, Link2, MoreHorizontal, Newspaper, Pencil, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
+import { CalendarX2, Ellipsis, ExternalLink, Link2, MoreHorizontal, Newspaper, Pencil, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -17,6 +22,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { BlogSettingsDialog } from "@/components/blog/blog-settings-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { blogPath, type BlogStatus } from "@/lib/blog";
 import { formatScheduled } from "@/lib/newsletter-schedule";
 import type { StatusTone } from "@/lib/status-tone";
@@ -27,9 +33,14 @@ type Tab = "all" | BlogStatus;
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 type Pending = { kind: "delete" | "unpublish"; row: BlogListRow } | null;
 
-/** The ministry's articles: status tabs with counts, a search over titles and addresses, and Edit plus a menu (View, Copy link, Unschedule, Unpublish, Delete). */
+/**
+ * The ministry's articles: status tabs with counts, a search over titles and addresses, and Edit plus a menu (View, Copy link, Unschedule, Unpublish, Delete).
+ * Phones (prototype publish.js `articles()` in the shared phone list header): the search with More (Blog settings, View blog) and the round add
+ * button, the All, Published, Draft and Scheduled chips, the count, then one card of article rows (list-block13 rows: icon, title, status and date,
+ * the same menu). The whole row opens the phone article editor.
+ */
 export function BlogList({ origin, tenantId, initial }: { origin: string; tenantId: string; initial: { settings: BlogOwnerSettings; posts: BlogListRow[] } }) {
-  const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter();
+  const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter(), phone = useIsMobile();
   const [settings, setSettings] = useState(initial.settings), [rows, setRows] = useState(initial.posts);
   const [tab, setTab] = useState<Tab>("all"), [query, setQuery] = useState(""), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const [pending, setPending] = useState<Pending>(null), [settingsOpen, setSettingsOpen] = useState(false);
@@ -87,7 +98,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
       date: <span className="text-sm">{when(row)}</span>,
       author: <span className="text-sm text-muted-foreground">{row.author ?? ""}</span>,
       actions: <div className="flex items-center justify-end gap-1">
-        <Button asChild variant="outline" size="sm"><Link href={`${root}/${row.id}`}><Pencil aria-hidden="true" />{t("edit")}<span className="sr-only"> {title}</span></Link></Button>
+        <Button asChild variant="outline" size="sm" className="phone-list:hidden"><Link href={`${root}/${row.id}`}><Pencil aria-hidden="true" />{t("edit")}<span className="sr-only"> {title}</span></Link></Button>
         <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-label={t("more", { title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {row.status === "published" && <DropdownMenuItem asChild className="min-h-11 lg:min-h-8"><Link href={blogPath(settings.handle, row.slug)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("view")}</Link></DropdownMenuItem>}
@@ -101,9 +112,28 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     } };
   });
 
+  const menuFor = (row: BlogListRow) => tableRows.find((item) => item.id === row.id)?.cells.actions;
+  const phoneItems: PhoneItem[] = shown.map((row) => ({ id: row.id, icon: <Newspaper aria-hidden="true" />, title: row.title || t("untitled"), href: `${root}/${row.id}`, data: { "data-article-row": row.id },
+    badge: <StatusBadge tone={tone[row.status]} label={t(`status.${row.status}`)} dot />, meta: when(row), actions: menuFor(row) }));
+  const phoneHead = <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+    <h1 className="sr-only">{t("title")}</h1>
+    <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+      <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+    <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phoneMore")} data-blog-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem className="min-h-11" onSelect={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</DropdownMenuItem>
+          {counts.published > 0 && <DropdownMenuItem asChild className="min-h-11"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></DropdownMenuItem>}
+        </DropdownMenuContent></DropdownMenu>
+      {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+    </div>
+    {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={(["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
+    {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: shown.length })}</p>}
+  </div>;
   const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
-  return <div className="min-w-0 space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+  return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4">
+    {phoneHead}
+    <div className="flex flex-wrap items-center justify-between gap-3 phone-list:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</Button>
@@ -114,15 +144,16 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0
       ? <EmptyState icon={Newspaper} illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
-      : <DataTable label={t("listLabel")} columns={columns} rows={tableRows}
+      : <>{phone && <div className="hidden phone-list:block">{phoneItems.length ? <PhoneItemList label={t("listLabel")} items={phoneItems} /> : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
+      <div className="phone-list:hidden"><DataTable label={t("listLabel")} columns={columns} rows={tableRows}
         toolbar={{ search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div> }}
         tabs={{ label: t("tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", "draft", "scheduled", "published"] as const).map((value) => ({ value, label: t(`tabs.${value}`), count: counts[value] })) }}
-        empty={<EmptyState icon={Search} title={t("noMatches")} size="compact" />} />}
+        empty={<EmptyState icon={Search} title={t("noMatches")} size="compact" />} /></div></>}
     <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone={pending?.kind === "delete" ? "destructive" : "neutral"}
       title={t(pending?.kind === "unpublish" ? "unpublishTitle" : "deleteTitle")} description={t(pending?.kind === "unpublish" ? "unpublishBody" : "deleteBody")}
       confirmLabel={t(pending?.kind === "unpublish" ? "unpublishConfirm" : "deleteConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")}
       onConfirm={async () => { if (!pending) return; const ok = pending.kind === "delete" ? await remove(pending.row) : await change(pending.row, "unpublish"); if (!ok) return t("deleteFailed"); setPending(null); }} />
     <BlogSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tenantId={tenantId} settings={settings} onSaved={setSettings} />
-  </div>;
+  </PhoneListHead>;
 }

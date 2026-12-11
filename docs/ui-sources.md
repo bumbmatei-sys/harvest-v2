@@ -1402,3 +1402,21 @@ Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish 
 | New ad | `form-layout20` + `stepper1` | `ad-wizard.tsx`, `ad-steps.tsx` | The mode choice is a select on phones (three segments do not fit). |
 
 Not built in this PR: the newsletter, link in bio and articles phone screens (second PR); the dashboard's "Next posts and drafts" row (the prototype dashboard has none; Publish and Scheduled show them).
+
+### Harvest Mobile M7b, part 2: Newsletter, Link in bio and Articles on phones (founder approval, 10 Dec 2026)
+
+Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code copied**, so no `kitProvenance` row changes and nothing to measure with `scripts/ui-identical.sh`). Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Newsletter')`, `newsletterMain`, `workflows(false)`, `bioList`, `articles()`). Desktop (1024px and up) is unchanged.
+
+| Piece | Approved item | Reused Harvest file | Change |
+| --- | --- | --- | --- |
+| Newsletter dashboard pair (Subscribers, Link clicks) | `stat-card12` | `phone-stat-pair.tsx` | Harvest records no opens, so link clicks stand in for the prototype's open rate. |
+| Audience growth | `chart69` | `phone-views-chart.tsx` | Optional empty label (the social one names accounts). |
+| Recent campaigns, campaign rows, article rows, bio rows | `list-block13` | `phone-item-list.tsx` | Articles use the approved alternative `list-block13` instead of `blog-card1` (rows have no cover or reading time). |
+| Campaign chips All / Draft / Scheduled / Sent | phone list header | `phone-list-head.tsx`, `ChipRow` | Draft covers draft and reviewed; Scheduled covers scheduled and sending. |
+| Template picker, new automation, blog settings | `dashboard-modal19` pattern | `phone-form.ts` | Full screen on phones. |
+| Automation cards with a switch | `switch-card1` + `list-block30` | `automations-list.tsx` | Tile, name and trigger, "trigger → steps", "Newsletter · status · in progress", switch (off until there are steps). |
+| Link in bio summary card | `profile-block2` | `bio-header.tsx` (`BioCover`, `BioHeader`) | The page's own header as the card, with the address, status, Edit and Preview. |
+| Link in bio preview | `drawer1` + `dashboard-modal2` | `phone-drawer.tsx` | Full-screen drawer with the editor's page preview. |
+| Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
+
+Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.

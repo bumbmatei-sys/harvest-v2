@@ -18,7 +18,7 @@ import { hasAnyValue, type SeriesPoint } from "@/lib/social/analytics-view";
 const chartConfig = { value: { label: "", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 /** "Views per day" (Eden 03): the exposure series as one continuous area with the first and last dates under it. A day without a reading is bridged by the line (never drawn as 0) and reads Unavailable in the table. */
-export function PhoneViewsChart({ title, points, timezone }: { title: string; points: readonly SeriesPoint[]; timezone: string }) {
+export function PhoneViewsChart({ title, points, timezone, emptyLabel }: { title: string; points: readonly SeriesPoint[]; timezone: string; /** Replaces the social "Unavailable for these accounts" line (another module's series). */ emptyLabel?: string }) {
   const t = useTranslations("SocialAnalytics.series"), format = useFormatter();
   const day = (value: string, style: "short" | "long") => format.dateTime(new Date(`${value}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", ...(style === "long" ? { year: "numeric" } : {}) });
   const data = React.useMemo(() => points.map((point) => ({ day: point.day, value: point.value })), [points]);
@@ -45,7 +45,7 @@ export function PhoneViewsChart({ title, points, timezone }: { title: string; po
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{t("unavailable")}</div>
+          <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{emptyLabel ?? t("unavailable")}</div>
         )}
         {first && last && <div className="text-muted-foreground mt-3 flex items-center justify-between text-xs" aria-hidden="true"><span>{day(first, "short")}</span><span>{day(last, "short")}</span></div>}
         <table className="sr-only">

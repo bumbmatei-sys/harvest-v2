@@ -10,11 +10,13 @@ import { useRequest } from "@/hooks/use-request";
 import { blogHandleProblem, blogLimits, blogPath } from "@/lib/blog";
 import { notify } from "@/lib/toast";
 import type { BlogOwnerSettings } from "@/server/blog";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
 
 /** The blog's name, intro and address (/blog/<address>). The address is fixed once an article is published. */
 export function BlogSettingsDialog({ open, onOpenChange, tenantId, settings, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; tenantId: string; settings: BlogOwnerSettings; onSaved: (settings: BlogOwnerSettings) => void }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
+    <DialogContent className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-lg", phoneFormDialog)} data-phone-form="" aria-describedby={undefined}>
       {open && <SettingsForm key={settings.version} tenantId={tenantId} settings={settings} onDone={(next) => { onSaved(next); onOpenChange(false); }} />}
     </DialogContent>
   </Dialog>;

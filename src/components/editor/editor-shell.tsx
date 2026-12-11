@@ -68,7 +68,8 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
     ? <><ShellHeaderPortal><ShellHeaderTrail title={title} status={status} actions={<>{extra}{actions}</>} /></ShellHeaderPortal>
       <h1 tabIndex={-1} data-editor-heading className="sr-only">{title}</h1></>
     : <header className="space-y-3">
-      {breadcrumb}
+      {/* Phones: no breadcrumbs (native full-screen editor with the shell back arrow and title pill). */}
+      {breadcrumb && <div className="max-lg:hidden">{breadcrumb}</div>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3"><h1 tabIndex={-1} data-editor-heading className="truncate text-page-title font-semibold tracking-tight outline-none">{title}</h1>{status}</div>
         <div className="flex flex-wrap items-center gap-2">{extra}{actions}</div>
