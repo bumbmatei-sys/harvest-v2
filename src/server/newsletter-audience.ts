@@ -218,6 +218,11 @@ export function removePersonFromList(db: Database, user: string, workspace: stri
     const where = and(eq(newsletterSubscriptions.tenantId, tenantId), eq(newsletterSubscriptions.listId, target.id), eq(newsletterSubscriptions.subscriberId, input.subscriberId));
     const [current] = await tx.select().from(newsletterSubscriptions).where(where).for("update");
     if (!current) throw unavailable();
+    // The person must be visible to the caller, as when adding them: Newsletter access without CRM access reaches no contact.
+    const [person] = await tx.select({ id: contacts.id }).from(newsletterSubscribers)
+      .innerJoin(contacts, and(eq(contacts.tenantId, newsletterSubscribers.tenantId), eq(contacts.id, newsletterSubscribers.contactId), isNull(contacts.erasedAt)))
+      .where(and(eq(newsletterSubscribers.tenantId, tenantId), eq(newsletterSubscribers.id, input.subscriberId)));
+    if (!person) throw unavailable();
     if (current.version !== input.version) throw conflict("STALE");
     if (current.state === "suppressed" || current.state === "bounced") return { state: current.state };
     const [row] = await tx.update(newsletterSubscriptions).set({ state: "unsubscribed", consentId: null, version: current.version + 1, updatedAt: new Date() }).where(where).returning();
