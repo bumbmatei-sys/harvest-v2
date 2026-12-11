@@ -20,6 +20,8 @@ import { useReason } from "@/components/social/use-reason";
 import { PhoneAccountSheet } from "@/components/social/phone/phone-account-sheet";
 import { PhoneAttachMenu } from "@/components/social/phone/phone-attach-menu";
 import { PhoneChips } from "@/components/social/phone/phone-chips";
+import { PhoneDictation, PhoneDictationStatus } from "@/components/social/phone/phone-dictation";
+import { useDictation } from "@/hooks/use-dictation";
 import { PhoneMediaStrip } from "@/components/social/phone/phone-media-strip";
 import { PhonePostSettings } from "@/components/social/phone/phone-post-settings";
 import { PhoneScheduleSheet } from "@/components/social/phone/phone-schedule-sheet";
@@ -72,6 +74,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
+  // Dictation (M17): the browser's own speech recognition types into the shared text.
+  const dictation = useDictation({ value: state.content, onText: (content) => setState((value) => ({ ...value, content })) });
 
   if (view === "settings") return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer">
     <PhonePostSettings tenantId={tenantId} state={state} connections={selected} mode={props.mode} autoDm={props.autoDm} onAutoDm={props.onAutoDm}
@@ -110,8 +114,12 @@ export function PhoneComposer(props: PhoneComposerProps) {
           <span className="min-w-0"><span className="block truncate font-semibold">{author}</span>
             <span className="flex items-center gap-1 text-sm text-muted-foreground"><span className="truncate">{accountText}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" /></span></span>
         </button>
-        <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
-          className="min-h-[40dvh] flex-1 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+        {/* Dictation (M17, Eden 14) at the right of the first line; hidden where the browser has no speech recognition. */}
+        <div className="flex min-h-[40dvh] flex-1 items-start gap-2">
+          <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
+            className="min-h-[40dvh] flex-1 self-stretch resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+          <PhoneDictation className="shrink-0 pt-1" dictation={dictation} />
+        </div>
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
           <span className="min-w-0 truncate text-muted-foreground">{own ? t("ownText", { platform: platformLabels[current.platform] }) : t("synced")}</span>
@@ -138,6 +146,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       </>}
     </div>
     {!current && <div className="shrink-0 px-4"><PhoneMediaStrip attachments={state.attachments} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} /></div>}
+    {!current && <PhoneDictationStatus dictation={dictation} />}
     {props.blockedText && <p role="status" className="shrink-0 truncate px-4 py-1 text-sm text-muted-foreground" data-testid="blocked-reason">{props.blockedText}</p>}
     <div className="shrink-0 px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-1 border-t pt-2" data-testid="phone-toolbar">

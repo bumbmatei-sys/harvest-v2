@@ -1439,3 +1439,13 @@ Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code c
 | Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
 
 Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.
+
+### Harvest Mobile M17 (partial): dictation in the phone composer (founder approval, 11 Dec 2026, "Approve all mobile kits", area 5)
+
+The phone composer's dictation button (Eden 14; prototype plan: "a dictation button at the right of the first line"). Threads wait for their server work; the platform chips with the own-text dot are unchanged (`phone-chips.tsx`).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `prompt-input2` | premium (approved 3 Dec, M7 row 4, only the mic control) | `src/components/social/phone/phone-dictation.tsx` | `PromptInputButton` only, from the already installed `src/components/ui/prompt-input.tsx` (identical to the item's file for that component) | A 44px rounded square (Eden draws 40px) with a waveform in the violet accent fill, a stop square while listening (`aria-pressed`); the one-line note the first time on a device that the browser may use its own speech service, or a short error line, sits full width above the toolbar so the text keeps its width. Not shown where the browser has no speech recognition. No package added: the item's `ai`, `motion` and `nanoid` dependencies are for parts not used. |
+
+Reuse: `use-dictation.ts` (Web Speech API, the text area's value is what was there plus everything heard) and `src/lib/social/dictation.ts` (pure rules with unit tests). The composer state, counters and checks are unchanged; dictated text is ordinary shared text.

@@ -5364,7 +5364,13 @@
       "authorLabel": "{action}: {accounts}",
       "cardCounter": "{count} · {state}",
       "titleCount": "{used}/{limit}",
-      "labelFor": "{label} · {platform}"
+      "labelFor": "{label} · {platform}",
+      "dictation": "Dictate",
+      "dictationStop": "Stop dictating",
+      "dictationListening": "Listening",
+      "dictationNote": "Your browser may use its own speech service to turn your voice into text.",
+      "dictationBlocked": "Allow the microphone to dictate.",
+      "dictationFailed": "Dictation stopped. Try again."
     }
   },
   "SocialAutoDm": {
