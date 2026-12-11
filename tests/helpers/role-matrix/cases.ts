@@ -1,5 +1,6 @@
 import type { PgTable } from "drizzle-orm/pg-core";
-import type { AccessArea, AccessLevel } from "@/lib/access-areas";
+import { accessLevels, permissionArea, roleToken, type AccessArea, type AccessLevel } from "@/lib/access-areas";
+import { can, type Permission } from "@/lib/permissions";
 import type { Actor, setupRoleMatrix } from "./fixture";
 
 export type MatrixFixture = Awaited<ReturnType<typeof setupRoleMatrix>>;
@@ -45,3 +46,17 @@ export function areaCases<Records>(prefix: string, rows: MatrixCase<Records>[]) 
 }
 
 export const matrixKey = ({ method, path }: { method: string; path: string }) => `${method} ${path}`;
+
+const staffRoles: Staff[] = ["owner", "admin", "member", "viewer"];
+/**
+ * The documented contract for a route guarded by one capability: the staff roles and collaborator grant levels that hold it
+ * (the parity-tested rules in src/lib/permissions.ts), and the status the route returns to everyone else.
+ */
+export function permit(permission: Permission, denied: 403 | 404) {
+  const staff = staffRoles.filter((role) => can(role, permission));
+  const area = permissionArea[permission];
+  if (area === "workspace") return { staff, allMembers: true, denied } as const;
+  if (area === "owner_admin") return { staff, denied } as const;
+  const levels = accessLevels.filter((level) => can(roleToken("collaborator", { [area]: level }), permission));
+  return { staff, grants: [area, ...levels] as readonly [AccessArea, ...AccessLevel[]], denied } as const;
+}
