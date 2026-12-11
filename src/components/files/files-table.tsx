@@ -32,8 +32,8 @@ function usePhoneView() {
  * hard-off on the server and have no control here. While `marked` is true each row names its source in the accessible name of the entry. On a phone (below
  * 1024px) the rows are the list-block13 phone rows or a two-column grid (the product-list3 switch above them), and a file opens full screen (FileDetail).
  */
-export function FilesTable({ entries, marked, label, note, busyId, onOpenFolder, onHarvestAction, onPreview, state = "ready", empty, error, pagination, bordered = false }: {
-  entries: readonly FileEntry[]; marked: boolean; label: string; note?: string; busyId: string | null;
+export function FilesTable({ entries, marked, label, note, phoneNote = true, busyId, onOpenFolder, onHarvestAction, onPreview, state = "ready", empty, error, pagination, bordered = false }: {
+  entries: readonly FileEntry[]; marked: boolean; label: string; note?: string; /** Phones show the note only when it is a constraint (not a helper line); otherwise screen readers keep it. */ phoneNote?: boolean; busyId: string | null;
   onOpenFolder: (entry: FileEntry) => void; onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void; onPreview: (entry: FileEntry) => void;
   state?: "ready" | "loading" | "error"; empty: React.ReactNode; error?: React.ReactNode; pagination?: React.ReactNode; bordered?: boolean;
 }) {
@@ -80,7 +80,7 @@ export function FilesTable({ entries, marked, label, note, busyId, onOpenFolder,
   const nameOf = (entry: FileEntry) => marked ? t("entryIn", { kind: entry.kind, name: entry.name, source: entry.source.name }) : undefined;
   return <div className="space-y-3 p-3" data-files-phone={view}>
     <div className="flex items-center justify-between gap-2">
-      {note ? <p className="text-xs text-muted-foreground">{note}</p> : <span />}
+      {note && phoneNote ? <p className="text-xs text-muted-foreground">{note}</p> : <span>{note && <span className="sr-only">{note}</span>}</span>}
       <ViewToggle view={view} onView={setView} label={t("detail.view")} listLabel={t("detail.list")} gridLabel={t("detail.grid")} buttonClassName="size-11" />
     </div>
     {view === "list"
