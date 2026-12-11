@@ -433,7 +433,9 @@ async function audit(page: Page, name: string, ready: () => Promise<void>, resto
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [768, 900], [360, 800]] as const) {
     if (width === 1280) {
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height }); await page.reload();
+      // Reset the device override from the previous 360 pass first, or the reload renders the phone layout and restore() finds the desktop controls hidden.
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height });
+      await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false }); await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await restore();
     }
     await page.setViewportSize({ width, height });

@@ -301,6 +301,13 @@
     "phoneSearch": "Search Harvest",
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchNoMatch": "No pages match",
+    "phoneNotificationsBack": "Back",
+    "notificationSettings": "Notification settings",
+    "notificationReminders": "Remind me",
+    "notificationFilter": "Show",
+    "notificationAll": "All",
+    "notificationUnreadCount": "{count, plural, =0 {No unread notifications} one {# unread} other {# unread}}",
+    "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
     "phoneActivity": "Activity",
     "phoneAll": "All",
@@ -566,7 +573,9 @@
       "subtitle": "Files are added to this ministry's Harvest files."
     },
     "noValue": "–",
-    "location": "File location"
+    "location": "File location",
+    "views": "Show",
+    "phoneCount": "{count, plural, one {# file} other {# files}}"
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -2421,7 +2430,17 @@
     "invitationExpired": "This invitation has expired. Ask for a new one.",
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
-    "registrationFormTitle": "{name} registration"
+    "registrationFormTitle": "{name} registration",
+    "search": "Search campaigns",
+    "statusTabs": "Show campaigns",
+    "all": "All",
+    "progress": "Progress",
+    "percentComplete": "{percent}% complete",
+    "progressOf": "{name} progress",
+    "until": "Until {date}",
+    "noMatch": "No campaigns match your search",
+    "noneInView": "No campaigns here",
+    "moreActions": "More"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -3192,7 +3211,11 @@
     },
     "open": "Open",
     "explore": "Explore Discover",
-    "joinedTitle": "Joined communities"
+    "joinedTitle": "Joined communities",
+    "search": "Search communities",
+    "newCommunity": "New community",
+    "phoneCount": "{count, plural, one {# community} other {# communities}}",
+    "noMatches": "No communities match"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -3218,6 +3241,7 @@
       "messages": "Messages",
       "people": "People",
       "products": "Classroom and products",
+      "live": "Live",
       "page": "Page",
       "publish": "Publish"
     },
@@ -3723,7 +3747,8 @@
       "messages": "Messages",
       "about": "About",
       "moderation": "Moderation",
-      "points": "Points"
+      "points": "Points",
+      "live": "Live"
     },
     "comingSoon": "Coming soon",
     "soon": "{name}: coming soon",
@@ -4773,7 +4798,23 @@
     "allDay": "All day",
     "moreAtTime": "{count, plural, one {# more event at this time} other {# more events at this time}}",
     "sameTime": "At the same time",
-    "emptyWeek": "No events this week."
+    "emptyWeek": "No events this week.",
+    "search": "Search events",
+    "filtersLabel": "Show events",
+    "filters": {
+      "upcoming": "Upcoming",
+      "drafts": "Drafts",
+      "past": "Past"
+    },
+    "phoneCount": "{count, plural, one {# event} other {# events}}",
+    "emptyComing": "No events coming up",
+    "emptyDrafts": "No drafts",
+    "emptyPast": "No past events",
+    "noMatch": "No events match your search",
+    "pastEvents": "Past events",
+    "moreActions": "More",
+    "eventActions": "Event actions",
+    "attendees": "Attendees"
   },
   "SocialPublish": {
     "nav": {
@@ -5713,7 +5754,10 @@
       "AUTO_DM_RULE_LIMIT": "The limit of 250 rules is reached.",
       "AUTO_DM_ALREADY_ENABLED": "The rule is already on.",
       "AUTO_DM_REVIEW_REQUIRED": "The review expired. Start it again."
-    }
+    },
+    "searchRules": "Search rules",
+    "phoneCount": "{count, plural, one {# rule} other {# rules}}",
+    "noMatches": "No rules match"
   },
   "SocialInbox": {
     "title": "Inbox",
@@ -6964,7 +7008,9 @@
       "starred": "Starred",
       "linked": "Linked to a person",
       "draftNoRecipient": "(no recipient)",
-      "filters": "Folders"
+      "filters": "Folders",
+      "phoneCount": "· {more, select, more {{count}+ conversations} other {{count, plural, one {# conversation} other {# conversations}}}}",
+      "phoneCountDrafts": "· {more, select, more {{count}+ drafts} other {{count, plural, one {# draft} other {# drafts}}}}"
     },
     "search": {
       "label": "Search email",
@@ -7796,7 +7842,9 @@
         "picture": "Picture",
         "video": "Video"
       }
-    }
+    },
+    "moreActions": "More actions",
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -11616,7 +11664,17 @@
     "moveUpItem": "Move up",
     "moveDownItem": "Move down",
     "removeItem": "Remove",
-    "dialogDescription": "Shown on your public pages."
+    "dialogDescription": "Shown on your public pages.",
+    "search": "Search ways to give",
+    "showFilter": "Show",
+    "chips": {
+      "all": "All",
+      "shown": "Shown",
+      "hidden": "Hidden"
+    },
+    "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
+    "noMatches": "No ways to give match",
+    "resetFilters": "Reset filters"
   },
   "Fundraising": {
     "title": "Fundraising campaigns",
@@ -11809,7 +11867,11 @@
     "nextPage": "Next page",
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
-    "characterCount": "{count}/{max}"
+    "characterCount": "{count}/{max}",
+    "phoneKind": "Fundraiser",
+    "moreActions": "More actions",
+    "phoneAll": "All",
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -11937,6 +11999,9 @@
       "none": "No other members to ask"
     },
     "teams": {
+      "next": "Next serving",
+      "nextAt": "{day}, {time}",
+      "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
       "empty": "No teams yet",
       "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
@@ -13327,7 +13392,9 @@
       "filterAll": "All",
       "scheduleLine": "{frequency} · {since}",
       "dueLine": "Due {date} · {amount}",
-      "noNext": "None"
+      "noNext": "None",
+      "all": "All",
+      "phoneCount": "{count, plural, one {# recurring giver} other {# recurring givers}}"
     },
     "import": {
       "title": "Import bank statement",
@@ -13400,7 +13467,15 @@
       "nothing": "Nothing to review",
       "newUpload": "Upload another statement",
       "unnamed": "No name",
-      "expires": "Kept until {date}"
+      "expires": "Kept until {date}",
+      "change": "Change match",
+      "changeTitle": "Change match",
+      "changePayment": "{payer} · {amount} · {date}",
+      "confirming": "Confirming",
+      "choosePersonFirst": "Choose a person.",
+      "schedule": "Recurring gift",
+      "noSchedule": "No recurring gift",
+      "scheduleLine": "{amount} · {frequency} · since {since}"
     },
     "settings": {
       "title": "Receipts",
@@ -13432,6 +13507,325 @@
     },
     "receiptAction": "Receipt"
   },
+  "CommunityLive": {
+    "back": "Back",
+    "empty": "No live streams right now",
+    "cancelled": "This stream was cancelled",
+    "controlRoom": "Control room",
+    "otherStreams": "Other streams",
+    "panels": "Stream panels",
+    "states": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "live": "Live",
+      "ended": "Ended",
+      "replay": "Replay",
+      "cancelled": "Cancelled"
+    },
+    "comments": {
+      "title": "Live comments",
+      "member": "Member",
+      "held": "Waiting for approval",
+      "pinned": "Pinned comment",
+      "loading": "Loading comments…",
+      "empty": "No comments yet",
+      "add": "Add a comment",
+      "slowDown": "You're commenting quickly. Try again in a moment.",
+      "off": "Comments are off for this stream.",
+      "notYet": "Comments open when the stream starts.",
+      "closed": "Comments are closed.",
+      "unavailable": "Comments are not available.",
+      "by": "{name}:"
+    },
+    "notes": {
+      "title": "Sermon notes",
+      "none": "No notes for this stream",
+      "untitled": "Untitled",
+      "pages": "Note pages"
+    },
+    "prayer": {
+      "open": "Prayer request",
+      "title": "Send a prayer request",
+      "request": "Your request",
+      "count": "{count} of 1000",
+      "identity": "How should it appear?",
+      "notice": "Anonymous hides your name from other members. The community's owners, admins and moderators can always see who sent a request, for safety. Requests are deleted 90 days after you send them.",
+      "named": "Show my name",
+      "anonymous": "Post anonymously",
+      "sharing": "Sharing",
+      "consent": "Owners, admins and moderators may read my request privately",
+      "wall": "Also share it on the prayer wall",
+      "send": "Send request",
+      "sending": "Sending…",
+      "sent": "Thank you. Your request was sent to the prayer team.",
+      "close": "Close",
+      "slowDown": "You've sent several requests. Try again in a minute."
+    },
+    "wall": {
+      "title": "Prayer wall",
+      "refresh": "Refresh the prayer wall",
+      "loading": "Loading the prayer wall…",
+      "failed": "The prayer wall could not be loaded.",
+      "empty": "Nothing on the prayer wall yet",
+      "more": "Load more"
+    },
+    "prayerQueue": {
+      "title": "Prayer requests",
+      "refresh": "Refresh",
+      "loading": "Loading prayer requests…",
+      "failed": "Prayer requests could not be loaded.",
+      "empty": "No prayer requests waiting",
+      "more": "Load more",
+      "rowLabel": "Prayer request",
+      "noName": "No name on the account",
+      "columns": {
+        "request": "Request",
+        "sender": "From",
+        "identity": "Shown as",
+        "state": "Status",
+        "wall": "Prayer wall",
+        "received": "Received",
+        "actions": "Actions"
+      },
+      "identity": {
+        "named": "Named",
+        "anonymous": "Anonymous to members"
+      },
+      "states": {
+        "new": "New",
+        "in_prayer": "Praying"
+      },
+      "wall": {
+        "on": "On the wall",
+        "asked": "Asked for the wall",
+        "no": "Private"
+      },
+      "actions": {
+        "pray": "Praying",
+        "publish": "Publish to wall",
+        "unpublish": "Remove from wall",
+        "archive": "Archive"
+      }
+    },
+    "control": {
+      "title": "Control room",
+      "back": "Back to stream",
+      "noEvents": "No streams to run",
+      "pickStream": "Stream",
+      "sections": "Control room sections",
+      "member": "Member",
+      "tabs": {
+        "stream": "Stream",
+        "comments": "Comments ({count})",
+        "prayer": "Prayer"
+      },
+      "stats": {
+        "viewers": "Watching now",
+        "viewersUnit": "{count, plural, one {member} other {members}}",
+        "held": "Held comments",
+        "reports": "Reported comments",
+        "commentsUnit": "{count, plural, one {comment} other {comments}}",
+        "prayer": "New prayer requests",
+        "prayerUnit": "{count, plural, one {request} other {requests}}"
+      },
+      "scheduled": "Scheduled",
+      "started": "Started",
+      "commentsMode": "Comments",
+      "modes": {
+        "open": "Open",
+        "held": "Held for approval",
+        "off": "Off"
+      },
+      "lifecycle": {
+        "start": "Go live",
+        "end": "End stream",
+        "replay": "Show replay"
+      },
+      "confirm": {
+        "start": {
+          "title": "Go live now?",
+          "body": "Members are told the stream has started."
+        },
+        "end": {
+          "title": "End this stream?",
+          "body": "An ended stream can't go live again. Schedule a new stream instead."
+        },
+        "replay": {
+          "title": "Show the replay?",
+          "body": "Members can watch the recording on this page."
+        }
+      },
+      "cancel": "Cancel",
+      "autoCloseTitle": "Running over 12 hours",
+      "autoCloseBody": "This stream is due to close automatically. End it when you're done.",
+      "heldTitle": "Held comments",
+      "heldEmpty": "No held comments",
+      "reportsTitle": "Reported comments",
+      "reportsEmpty": "No reported comments",
+      "columns": {
+        "comment": "Comment",
+        "author": "From",
+        "time": "Time",
+        "actions": "Actions",
+        "reports": "Reports",
+        "state": "Status"
+      },
+      "heldRow": "Held comment",
+      "reportRow": "Reported comment",
+      "loadingComment": "Loading comment…",
+      "reportCount": "{count, plural, one {# report} other {# reports}}",
+      "commentStates": {
+        "visible": "Visible",
+        "held": "Held",
+        "hidden": "Hidden"
+      },
+      "decisions": {
+        "approve": "Approve",
+        "hide": "Hide",
+        "delete": "Delete",
+        "dismiss": "Dismiss reports"
+      },
+      "by": "{name}:"
+    },
+    "editor": {
+      "streams": "Live streams",
+      "add": "Add a stream",
+      "empty": "No live streams yet",
+      "newTitle": "New stream",
+      "editTitle": "Edit stream",
+      "unlistedNotice": "Anyone with the video's own link can watch it outside Harvest, so use an unlisted video.",
+      "title": "Title",
+      "video": "Video link",
+      "videoInvalid": "Use a supported video or live stream link.",
+      "start": "Starts",
+      "startFixed": "The start time is fixed once the stream has started.",
+      "comments": "Comments",
+      "modes": {
+        "held": "Held for approval",
+        "open": "Open",
+        "off": "Off"
+      },
+      "give": "Give link (optional)",
+      "giveInvalid": "Use a link that starts with https://.",
+      "schedule": "Schedule",
+      "saveDraft": "Save draft",
+      "save": "Save",
+      "cancelStream": "Cancel stream",
+      "cancelTitle": "Cancel this stream?",
+      "cancelBody": "Members won't see it. This can't be undone.",
+      "keep": "Keep stream",
+      "fixFields": "Check the highlighted fields.",
+      "savedNotice": "Saved",
+      "scheduledNotice": "Scheduled. Members see it from 24 hours before it starts.",
+      "cancelledNotice": "Stream cancelled",
+      "notes": {
+        "title": "Sermon notes",
+        "loading": "Loading…",
+        "none": "No document chosen",
+        "untitled": "Untitled document",
+        "notPublished": "Not published",
+        "publishedAt": "Published {when}",
+        "choose": "Choose document",
+        "change": "Change document",
+        "remove": "Remove",
+        "publish": "Publish",
+        "publishAgain": "Publish again",
+        "unpublish": "Unpublish",
+        "chosen": "Document chosen. Publish to show members a read-only copy.",
+        "removed": "Document removed",
+        "publishedNotice": "Published. Members see a read-only copy.",
+        "unpublishedNotice": "Unpublished. Members no longer see the notes."
+      },
+      "notesPicker": {
+        "title": "Choose sermon notes",
+        "description": "Members see a read-only copy only after you publish it.",
+        "search": "Find a document",
+        "noMatch": "No documents match.",
+        "failed": "Documents could not be loaded.",
+        "untitled": "Untitled document",
+        "pick": "Pick one document.",
+        "use": "Use as notes"
+      }
+    }
+  },
+  "ConnectMinistry": {
+    "linksPageTitle": "QR codes and links",
+    "linksTitle": "QR codes and links",
+    "linksLabel": "QR codes and links",
+    "searchLinks": "Search links",
+    "statusLabel": "Link status",
+    "chips": {
+      "all": "All",
+      "published": "Active",
+      "disabled": "Paused",
+      "draft": "Drafts"
+    },
+    "linkCount": "{count, plural, one {# link} other {# links}}",
+    "newLink": "New link",
+    "emptyLinks": "No links yet",
+    "noLinkMatches": "No links match",
+    "loadMore": "Load more",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "campaign": "Campaign",
+      "address": "Address",
+      "created": "Created",
+      "form": "Form",
+      "submitted": "Submitted",
+      "actions": "Actions"
+    },
+    "untitled": "Untitled link",
+    "linkCaption": "{address} · {campaign}",
+    "campaign": "Campaign",
+    "chooseCampaign": "Choose a campaign",
+    "noCampaigns": "Create a campaign first",
+    "detailTitle": "Connection link",
+    "details": "Details",
+    "linkSettings": "Link settings",
+    "status": "Status",
+    "form": "Form",
+    "formVersion": "Form version",
+    "expires": "Expires",
+    "never": "Never",
+    "landingPage": "Landing page",
+    "openCampaign": "Open campaign",
+    "responsesPageTitle": "Responses",
+    "responsesTitle": "Responses",
+    "responsesLabel": "Responses",
+    "searchResponses": "Search responses",
+    "responseStatusLabel": "Response status",
+    "responseChips": {
+      "all": "All",
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseStatuses": {
+      "pending": "New",
+      "associated": "Saved"
+    },
+    "responseCount": "{count, plural, one {# response} other {# responses}}",
+    "responseCountMore": "{count}+ responses",
+    "emptyResponses": "No responses yet",
+    "noResponseMatches": "No responses match",
+    "responseForm": "Response form",
+    "responseCaption": "{form} · {date}",
+    "responseTitle": "Response",
+    "openResponse": "Open response {date}",
+    "close": "Close",
+    "link": "Link",
+    "purposes": "Agreed to",
+    "noPurposes": "Nothing in force",
+    "purposeNames": {
+      "newsletter": "Newsletter",
+      "outreach_follow_up": "Follow-up",
+      "account_communications": "Account messages"
+    },
+    "keepsUntil": "Kept until",
+    "privateNote": "Names, contact details and answers stay private.",
+    "followUpCount": "{count, plural, one {# case} other {# cases}}",
+    "followUpCountMore": "{count}+ cases"
+  },
   "ChurchReferrals": {
     "title": "Referrals",
     "area": "Connect",
@@ -13455,6 +13849,7 @@
     "phone": "Phone",
     "note": "Note",
     "from": "From",
+    "unnamedChurch": "Unnamed church",
     "actionsTitle": "Decision",
     "responsibleUsLine": "Your ministry is now responsible for this person's follow-up.",
     "responsibleSenderLine": "{name} stays responsible until you accept.",
@@ -13472,6 +13867,7 @@
       "pages": "Sent referral pages"
     },
     "columns": {
+      "church": "To",
       "referral": "Referral",
       "state": "Status",
       "sent": "Sent",

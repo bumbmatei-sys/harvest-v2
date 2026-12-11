@@ -1520,6 +1520,62 @@
       "when": 1796926559098,
       "tag": "0223_landing_author",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1796928949451,
+      "tag": "0224_connect_ministry_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1796933158588,
+      "tag": "0225_church_referral_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1796933218588,
+      "tag": "0226_church_network_since",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1796933278588,
+      "tag": "0227_store_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1796933338588,
+      "tag": "0228_store_your_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1796933398588,
+      "tag": "0229_live_prayer_sender",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1796933458588,
+      "tag": "0230_bio_page_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1796933518588,
+      "tag": "0231_campaign_list_progress",
+      "breakpoints": true
     }
   ]
 }

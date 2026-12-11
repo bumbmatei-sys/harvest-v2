@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, Contact, Ellipsis, Pencil, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Contact, Ellipsis, Pencil, UserMinus, UserPlus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { activeVolunteers, dayDate, initials, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
 import { RecordPicker } from "@/components/crm/record-picker";
@@ -32,6 +32,8 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
   const roles = [...roster.roles].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
   const role = roles.find((item) => item.id === open) ?? null;
   const serving = (roleId: string) => activeVolunteers(directory, roleId, today);
+  // The team's next shift in the week the page shows (list-block4's labelled row in the team detail).
+  const nextShift = (roleId: string) => roster.slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= today).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
 
   const add = (roleId: string, person: { userId: string } | { contactId: string }) => act({ action: "volunteer", roleId, ...person, startDate: today, endDate: null, note: null });
   const stop = (volunteer: RosterVolunteer) => act({ action: "volunteer", id: volunteer.id, roleId: volunteer.roleId, ...(volunteer.userId ? { userId: volunteer.userId } : { contactId: volunteer.contactId }),
@@ -89,6 +91,16 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
             </div>
             {role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
           </SheetHeader>
+          {(() => {
+            const next = nextShift(role.id);
+            return <dl className="mx-4 mb-2 flex min-h-11 items-center gap-3 border-y py-2 text-sm" data-team-next="">
+              <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <dt className="text-muted-foreground">{t("teams.next")}</dt>
+              <dd className="ms-auto min-w-0 truncate text-end font-medium tabular-nums">{next
+                ? t("teams.nextAt", { day: format.dateTime(dayDate(next.serviceDate), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(next.startsAt), { hour: "numeric", minute: "2-digit", timeZone: context.timeZone }) })
+                : t("teams.noneThisWeek")}</dd>
+            </dl>;
+          })()}
           <section aria-label={t("teams.volunteers")} className="space-y-1 px-4 pb-6">
             <div className="flex min-h-11 items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{t("teams.volunteers")}</h3>

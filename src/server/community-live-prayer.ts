@@ -133,7 +133,7 @@ export async function submitLivePrayer(db: Database, actor: string, slug: string
     ${input.wallOptIn},${JSON.stringify(envelope)}::jsonb) as result`);
 }
 
-type ReviewRow = { id: string; envelope: ContactEnvelope; authorId: string; identity: "named" | "anonymous";
+type ReviewRow = { id: string; envelope: ContactEnvelope; authorId: string; authorName: string | null; identity: "named" | "anonymous";
   state: "new" | "in_prayer"; wallOptIn: boolean; onWall: boolean; createdAt: string };
 type WallRow = { id: string; envelope: ContactEnvelope; displayName: string | null };
 export async function listLivePrayers(db: Database, actor: string, slug: string, eventId: string, after: string | null, staff: boolean) {

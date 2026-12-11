@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowLeftRight, Check, X } from "lucide-react";
 import { dayDate, type RosterRequest } from "@/lib/volunteer-roster-ui";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +22,8 @@ export function RequestsView({ context }: { context: RosterContext }) {
   const t = useTranslations("Volunteers"), format = useFormatter();
   const { roster, names, timeZone, act } = context;
   const [filter, setFilter] = useState<"pending" | "all">("pending");
+  // Phones: the review cards (tables7 rows as cards, Approve and Reject in each card's footer) and the filter as chips.
+  const phone = useMediaQuery("(max-width: 1023.98px)");
   const person = (userId: string | null) => userId ? names.users[userId] ?? null : null;
   const list = [...roster.requests].filter((request) => filter === "all" || request.state === "pending").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const waiting = (request: RosterRequest) => request.kind === "swap" && !request.replacementAcceptedAt;
@@ -29,7 +33,7 @@ export function RequestsView({ context }: { context: RosterContext }) {
     { id: "shift", header: t("requests.columns.shift"), className: "w-full max-w-0" },
     { id: "kind", header: t("requests.columns.kind") },
     { id: "state", header: t("requests.columns.state") },
-    { id: "actions", header: t("requests.columns.actions"), srOnlyHeader: true, align: "end" },
+    { id: "actions", header: t("requests.columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
   ];
   const rows: DataTableRow[] = list.map((request) => {
     const slot = roster.slots.find((item) => item.id === request.slotId), replacement = person(request.replacementUserId) ?? t("volunteer");
@@ -53,11 +57,12 @@ export function RequestsView({ context }: { context: RosterContext }) {
   });
 
   return <div className="space-y-3" data-requests="">
-    <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(value) => value && setFilter(value as "pending" | "all")} aria-label={t("requests.tabsLabel")}>
+    {phone ? <ChipRow label={t("requests.tabsLabel")} labelHidden className="mx-0 px-0" chips={(["pending", "all"] as const).map((value) => ({ id: value, label: t(`requests.tabs.${value}`), active: filter === value, onSelect: () => setFilter(value) }))} />
+    : <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(value) => value && setFilter(value as "pending" | "all")} aria-label={t("requests.tabsLabel")}>
       <ToggleGroupItem value="pending" className="max-lg:min-h-11">{t("requests.tabs.pending")}</ToggleGroupItem>
       <ToggleGroupItem value="all" className="max-lg:min-h-11">{t("requests.tabs.all")}</ToggleGroupItem>
-    </ToggleGroup>
-    <DataTable label={t("requests.listLabel")} columns={columns} rows={rows}
+    </ToggleGroup>}
+    <DataTable label={t("requests.listLabel")} columns={columns} rows={rows} layout={phone ? "cards" : "auto"}
       empty={<EmptyState icon={ArrowLeftRight} title={filter === "pending" ? t("requests.emptyPending") : t("requests.empty")} size="compact" />} />
   </div>;
 }

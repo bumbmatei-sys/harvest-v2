@@ -105,3 +105,51 @@ it("blocks wall sharing without opt-in and erases expired and account-owned requ
   expect(erasure.result).toMatchObject({ outcome: "deleted" });
   expect((await f.admin.query("select id from community_live_prayers where id in ($1,$2)", [expired, owned])).rows).toEqual([]);
 });
+
+it("names the sender to owners, admins and moderators only, under the audited read, and resets the definer settings", async () => {
+  // The earlier test erased its author's account, so this one brings its own sender.
+  const sender = "live-prayer-sender";
+  await db.insert(schema.users).values({ id: sender, name: sender, email: email(sender) });
+  await join(sender, slug);
+  const event = await live();
+  const { id: hidden } = await submitLivePrayer(db, sender, slug, event.id, input);
+  const { id: named } = await submitLivePrayer(db, reader, slug, event.id, { ...input, identity: "named" });
+  for (const staff of [owner, admin, mod]) {
+    const { requests } = await listLivePrayers(db, staff, slug, event.id, null, true);
+    expect(requests.find((request) => request.id === hidden)).toMatchObject({ authorId: sender, authorName: sender, identity: "anonymous" });
+    expect(requests.find((request) => request.id === named)).toMatchObject({ authorId: reader, authorName: reader, identity: "named" });
+    const { rows } = await f.admin.query("select target_id, metadata from audit_logs where action='community.live.prayer.review_read' and actor_id=$1 and target_id in ($2,$3)",
+      [staff, hidden, named]);
+    expect(rows.map((row) => row.target_id).sort()).toEqual([hidden, named].sort());
+    expect(rows.every((row) => row.metadata?.sender === true)).toBe(true);
+  }
+  // A member, another community's member and another ministry's owner never get the review read.
+  await expect(listLivePrayers(db, reader, slug, event.id, null, true)).rejects.toMatchObject({ status: 404 });
+  await expect(listLivePrayers(db, sender, slug, event.id, null, true)).rejects.toMatchObject({ status: 404 });
+  await expect(listLivePrayers(db, outside, slug, event.id, null, true)).rejects.toMatchObject({ status: 404 });
+  await expect(listLivePrayers(db, outside, foreignSlug, event.id, null, true)).rejects.toMatchObject({ status: 404 });
+  expect((await f.admin.query("select count(*)::int as n from audit_logs where action='community.live.prayer.review_read' and actor_id in ($1,$2,$3) and target_id in ($4,$5)",
+    [reader, sender, outside, hidden, named])).rows[0].n).toBe(0);
+
+  // The member wall never carries the sender of an anonymous request, nor any author id.
+  await updateLivePrayer(db, mod, slug, event.id, hidden, { action: "publish" });
+  const wall = (await listLivePrayers(db, reader, slug, event.id, null, false)).requests;
+  expect(wall).toEqual([{ id: hidden, displayName: null, body: input.body }]);
+  expect(JSON.stringify(wall)).not.toContain(sender);
+
+  // An account without a name is named as nothing, not as its id.
+  await f.admin.query("update users set name='' where id=$1", [reader]);
+  expect((await listLivePrayers(db, mod, slug, event.id, null, true)).requests.find((request) => request.id === named))
+    .toMatchObject({ authorId: reader, authorName: null });
+  await f.admin.query("update users set name=$1 where id=$1", [reader]);
+
+  // The definer resets its transaction-local scope on the success path and on a refused read.
+  for (const [actor, staff] of [[mod, true], [reader, true]] as const) {
+    const settings = await withUser(db, actor, async (tx) => {
+      await tx.execute(sql`select public.community_live_prayer_read(${slug}, ${event.id}::uuid, null::uuid, ${staff})`);
+      return (await tx.execute<{ tenant: string | null; community: string | null }>(sql`select
+        nullif(current_setting('app.community_definer_tenant', true), '') as tenant, nullif(current_setting('app.live_community', true), '') as community`)).rows[0];
+    });
+    expect(settings).toEqual({ tenant: null, community: null });
+  }
+});

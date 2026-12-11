@@ -51,7 +51,8 @@ test("CW-01: mobile phone menu Tab reaches every navigation link and campaign ta
     await expect(page).toHaveURL(`${origin}${root}?page=1`);
     await expectFullWidthShell(page);
     await page.goto(`${root}/${campaignId}`);
-    measurements.push(await expectTouchTarget(page.getByRole("link", { name: "Back to campaigns", exact: true })));
+    // Phones: the shell top bar's back button replaces the in-page back link (Harvest Mobile M6).
+    measurements.push(await expectTouchTarget(page.locator("[data-phone-back]")));
     await expectFullWidthShell(page);
     console.log(`CW-01 ${width}px touch targets: ${JSON.stringify(measurements)}`);
   }
@@ -108,7 +109,9 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   await page.reload();
   await expect(page.getByRole("heading", { name: data.name })).toBeVisible();
   await capture(page, "dashboard-mobile");
-  await page.getByRole("link", { name: "Back to campaigns" }).click();
+  // Phones go back with the shell top bar's back button (Harvest Mobile M6); the in-page link is desktop only.
+  await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeHidden();
+  await page.locator("[data-phone-back]").click();
   await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
   await capture(page, "list-mobile");
 

@@ -4196,6 +4196,17 @@ export const bioClicks = pgTable("bio_clicks", {
   tenantId: uuid("tenant_id").notNull(), pageId: uuid("page_id").notNull(), blockId: text("block_id").notNull(), day: date("day").notNull(), clicks: integer("clicks").notNull(),
 }, (t) => [primaryKey({ columns: [t.pageId, t.blockId, t.day] }), foreignKey({ columns: [t.tenantId, t.pageId], foreignColumns: [bioPages.tenantId, bioPages.id] }).onDelete("cascade"),
   check("bio_clicks_block", sql`${t.blockId} ~ '^[a-z0-9]{8}$'`), check("bio_clicks_count", sql`${t.clicks} > 0`)]);
+// UTC page-view totals. Visitor keys are used only by the existing short-lived click quota.
+export const bioPageViews = pgTable("bio_page_views", {
+  tenantId: uuid("tenant_id").notNull(),
+  pageId: uuid("page_id").notNull(),
+  day: date("day").notNull(),
+  views: integer("views").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.pageId, t.day] }),
+  foreignKey({ columns: [t.tenantId, t.pageId], foreignColumns: [bioPages.tenantId, bioPages.id] }).onDelete("cascade"),
+  check("bio_page_views_count", sql`${t.views} > 0`),
+]);
 // "Message me" submissions: stored like hosted form responses (90 days), tied to the CRM person they created or matched. Erasing or merging that person removes or moves them.
 export const bioMessages = pgTable("bio_messages", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull(), pageId: uuid("page_id").notNull(), contactId: uuid("contact_id").notNull(),

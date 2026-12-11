@@ -5,6 +5,7 @@ import { Cable, RotateCw, Unplug } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -38,7 +39,8 @@ export function SourcesDialog({ api, connections, notice, noticeVersion, onChang
     setChecking(false); onChanged();
   }
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button type="button" variant="outline" size="responsive" data-testid="sources-open"><Cable aria-hidden="true" />{t("open")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" variant="outline" size="responsive" className="phone-list:hidden" data-testid="sources-open"><Cable aria-hidden="true" />{t("open")}</Button></DialogTrigger>
+    <PhoneRoundButton label={t("open")} className="hidden phone-list:inline-flex" data-testid="sources-open-phone" onClick={() => setOpen(true)}><Cable aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
     <DialogContent className={`max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg ${phoneFormDialog}`} data-phone-form="">
       <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("subtitle")}</DialogDescription></DialogHeader>
       <p className="text-sm text-muted-foreground" data-testid="connect-notice">{notice}</p>

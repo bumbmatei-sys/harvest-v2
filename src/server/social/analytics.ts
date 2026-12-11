@@ -223,6 +223,9 @@ function buildReport(rows: { posts:PostPoint[]; account:AccountPoint[]; publicat
   });
   return { summary:summary(accounts), platforms:breakdown, accounts:byAccount, series:{metric:range.metric,points:series(accounts)},
     topPosts:availablePosts.slice(0,10).map(postView), bottomPosts:availablePosts.slice(-10).reverse().map(postView),
+    recentPosts: posts.filter(post => post.publicationDay >= range.from && post.publicationDay <= range.to)
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.connectionId.localeCompare(b.connectionId) || a.ref.localeCompare(b.ref))
+      .slice(0, 5).map(postView),
     bestTimes:{ timezone:range.timezone,heatmap:heatmap(postHeatmap),provider:{timezone:"UTC",heatmap:heatmap(recommendation)} },
     detailPosts:includeDetail ? posts.map(post=>({ ...postView(post), series:days.map(day=>({ day, ...reading(
       post.points.get(day)?.[range.metric],clipped || accountById.get(post.connectionId)?.status!=="ready") })) })) : [] };

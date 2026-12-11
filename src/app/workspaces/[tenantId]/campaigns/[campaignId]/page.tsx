@@ -68,8 +68,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     [t("structure"), campaign.structure ? t(`structures.${campaign.structure}`) : t("notSet")],
     [t("owner"), campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")],
   ];
+  // Phones: the shell top bar has the back button, so the in-page back link and the tool cards' helper lines are desktop only.
   return <div className="space-y-4">
-    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
+    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     <div><h1 className="break-words text-2xl font-semibold tracking-tight">{campaign.name}</h1>
       <div className="mt-2 flex flex-wrap items-center gap-2"><Badge variant="outline">{t(`types.${campaign.type}`)}</Badge><Badge variant="secondary">{t(`statuses.${campaign.status}`)}</Badge></div>
@@ -88,17 +89,17 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     </CardContent></Card>
     <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><Kanban className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0"><h2 className="text-base font-semibold">{boards("pageTitle")}</h2><p className="text-sm text-muted-foreground">{boards("openDescription")}</p></div></div>
+        <div className="min-w-0"><h2 className="text-base font-semibold">{boards("pageTitle")}</h2><p className="text-sm text-muted-foreground max-lg:hidden">{boards("openDescription")}</p></div></div>
       <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/boards`}>{boards("open")}</Link></Button>
     </CardContent></Card>
     <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><PiggyBank className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0"><h2 className="text-base font-semibold">{budget("pageTitle")}</h2><p className="text-sm text-muted-foreground">{budget("openDescription")}</p></div></div>
+        <div className="min-w-0"><h2 className="text-base font-semibold">{budget("pageTitle")}</h2><p className="text-sm text-muted-foreground max-lg:hidden">{budget("openDescription")}</p></div></div>
       <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/budget`}>{budget("open")}</Link></Button>
     </CardContent></Card>
     <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><QrCode className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0"><h2 className="text-base font-semibold">{links("openLinks")}</h2><p className="text-sm text-muted-foreground">{links("openLinksDescription")}</p></div></div>
+        <div className="min-w-0"><h2 className="text-base font-semibold">{links("openLinks")}</h2><p className="text-sm text-muted-foreground max-lg:hidden">{links("openLinksDescription")}</p></div></div>
       <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}>{links("openLinks")}</Link></Button>
     </CardContent></Card>
     {!overview && <Empty className="border border-solid bg-card py-16"><EmptyHeader><EmptyMedia variant="icon"><Flag aria-hidden="true" /></EmptyMedia>

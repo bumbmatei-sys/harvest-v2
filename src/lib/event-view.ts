@@ -112,6 +112,18 @@ export const eventsViews = ["list", "calendar", "week", "day"] as const;
 /** `calendar` is the month grid (its URL value predates the week and day views). */
 export type EventsView = typeof eventsViews[number];
 export const parseEventsView = (value: string | undefined): EventsView => (eventsViews as readonly string[]).includes(value ?? "") ? value as EventsView : "list";
+/** The phone list chips (Harvest Mobile M6): upcoming (the default list), drafts among the upcoming events, and past events. */
+export const eventsFilters = ["upcoming", "drafts", "past"] as const;
+export type EventsFilter = typeof eventsFilters[number];
+export const parseEventsFilter = (value: string | undefined): EventsFilter => (eventsFilters as readonly string[]).includes(value ?? "") ? value as EventsFilter : "upcoming";
+/** The 99 days before now (the list API takes at most 100 days), for the Past chip and the past events under an empty upcoming list. */
+export const pastRange = (now: number) => ({ from: new Date(now - 99 * 86_400_000).toISOString(), to: new Date(now).toISOString() });
+/** The events a phone chip shows: drafts only, or the events that have ended, newest first; upcoming keeps the list as it is. */
+export function filterEvents<T extends Pick<EventItem, "status" | "startsAt" | "endsAt">>(events: readonly T[], filter: EventsFilter, now: number): T[] {
+  if (filter === "drafts") return events.filter((event) => event.status === "draft");
+  if (filter === "past") return events.filter((event) => new Date(event.endsAt).getTime() <= now).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+  return [...events];
+}
 /** The list API range for a grid view; null for the upcoming list, whose range the page sets. */
 export function viewRange(view: EventsView, month: Date, date: Date) {
   if (view === "calendar") return monthRange(month);
