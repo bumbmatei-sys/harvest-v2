@@ -25,6 +25,8 @@ const exported = {
     community_messages: "author_id",
     community_point_attendance: "user_id",
     discover_saves: "user_id",
+    office_bookmarks: "user_id",
+    office_browser_settings: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     church_referral_secrets: "subject_user_id",

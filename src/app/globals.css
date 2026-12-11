@@ -143,7 +143,7 @@
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-record-tab="overview"] [data-record-region="history"],
   [data-phone-shell="page"] [data-record-tab]:not([data-record-tab="overview"]) :is([data-record-region="profile"], [data-record-region="context"], [data-record-overview]) { display: none; }
-  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; padding-block: 0; gap: .25rem; --card-pad: 0px; }
+  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-block: 0; gap: .25rem; --card-pad: 0px; }
   /* Every link, field and button of a record at the 44px tap height (prototype .pm-kv rows are 45px); inline links become 44px rows. */
   [data-phone-shell="page"] [data-record-tab] :is(a[href], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"], [data-button]:not(.sr-only)) { min-height: 2.75rem; }
   [data-phone-shell="page"] [data-record-tab] a[href]:not(.block, .flex, .grid, .inline-flex, .inline-block, [data-button]) { display: inline-flex; align-items: center; }

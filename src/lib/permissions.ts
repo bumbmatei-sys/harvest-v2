@@ -28,6 +28,8 @@ export type Permission = "workspace:read" | "members:write" | "roles:write" | "c
   | "social:approvals" | "social:approvals_settings"
   | "social:connect" | "social:schedule" | "social:analytics" | "social:auto_dm" | "social:inbox" | "social:reply" | "social:assign" | "social:saved_replies"
   | "office:connect" | "office:mail" | "office:calendar" | "office:files"
+  // Office browser: the person's own bookmarks and notice; owners and admins (a collaborator with Office access), like the other Office screens.
+  | "office:browser"
   // Live staff capabilities; community membership is resolved separately.
   | "community:live:view" | "community:live:manage" | "community:live:moderate"
   | "catalog:manage" | "catalog:read"

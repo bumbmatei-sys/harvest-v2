@@ -1576,6 +1576,13 @@
       "when": 1796933518588,
       "tag": "0231_campaign_list_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1796933578588,
+      "tag": "0232_office_browser",
+      "breakpoints": true
     }
   ]
 }

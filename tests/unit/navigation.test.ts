@@ -108,7 +108,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "livestream"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "tasks", "documents", "churchProfile", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -133,8 +133,8 @@ describe("three-mode registry (slice 1)", () => {
     const ids = (mode: NavMode, extra: Partial<Parameters<typeof resolveModeNavigation>[0]> = {}) => resolveModeNavigation({ tenantId, role: "owner", pathname: root, mode, ...extra }).groups.flatMap((group) => group.items.map((item) => item.id));
     expect(ids("operations")).toEqual(["tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "followUp", "churchProfile", "volunteers", "campaigns"]);
     // Email and Calendar need the Office feature and the owner or admin role; they lead the Office group.
-    expect(ids("operations", { features: ["office"] })).toEqual(["mail", "calendar", "tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "followUp", "churchProfile", "volunteers", "campaigns"]);
-    for (const role of ["member", "viewer"]) for (const id of ["mail", "calendar"]) expect(ids("operations", { features: ["office"], role })).not.toContain(id);
+    expect(ids("operations", { features: ["office"] })).toEqual(["mail", "calendar", "browser", "tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "followUp", "churchProfile", "volunteers", "campaigns"]);
+    for (const role of ["member", "viewer"]) for (const id of ["mail", "calendar", "browser"]) expect(ids("operations", { features: ["office"], role })).not.toContain(id);
     expect(ids("operations", { features: ["office"], role: "admin" })).toEqual(expect.arrayContaining(["mail", "calendar"]));
     expect(ids("operations")).not.toContain("calendar");
     expect(ids("operations", { role: "viewer" })).not.toContain("imports");
@@ -233,7 +233,7 @@ describe("approved sidebar structure (20 Nov)", () => {
   });
   it("lists the planned rows of every group in the approved order", () => {
     const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly).map((entry) => entry.id);
-    expect(rows("office")).toEqual(["mail", "calendar", "tasks", "documents", "spreadsheets", "files"]);
+    expect(rows("office")).toEqual(["mail", "calendar", "browser", "tasks", "documents", "spreadsheets", "files"]);
     expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
     expect(rows("publishing")).toEqual(["planner", "inbox", "autoDm", "ads", "socialAnalytics"]);
     expect(rows("newsletter")).toEqual(["newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender"]);
