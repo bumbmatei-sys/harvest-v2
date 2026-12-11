@@ -22,11 +22,11 @@ export function PurchasesGrid({ courses, products, productHref }: { courses: MyC
   return <ul className="grid gap-4 md:grid-cols-2" aria-label={t("purchasedLabel")} data-slot="my-purchases">
     {courses.map((course) => {
       const state = courseState(course);
-      return <li key={`course:${course.slug}`} className="min-w-0"><ListingCard item={card(course, "course")} headingLevel={2} className="shadow-soft!"
+      return <li key={`course:${course.slug}`} className="min-w-0"><ListingCard item={card(course, "course")} headingLevel={2}
         status={<span className="text-muted-foreground">{t("lessonsDone", { done: course.completed, total: course.lessons })}</span>}
         action={action(continueHref(course), t(state === "notStarted" ? "start" : state === "completed" ? "review" : "continue"), course.title)} /></li>;
     })}
-    {products.map((product) => <li key={`product:${product.slug}`} className="min-w-0"><ListingCard item={card(product, "product")} headingLevel={2} className="shadow-soft!"
+    {products.map((product) => <li key={`product:${product.slug}`} className="min-w-0"><ListingCard item={card(product, "product")} headingLevel={2}
       action={action(productHref(product.slug), t("open"), product.title)} /></li>)}
   </ul>;
 }

@@ -15,7 +15,7 @@ export type DiscoverCardItem = { id: string; slug: string; name: string; tagline
  */
 export function DiscoverCard({ item }: { item: DiscoverCardItem }) {
   const t = useTranslations("Discover");
-  return <Card className="h-full gap-0 overflow-hidden py-0 shadow-none">
+  return <Card className="h-full gap-0 overflow-hidden py-0">
     <div aria-hidden="true" className="flex aspect-[16/7] items-center justify-center overflow-hidden bg-muted text-3xl font-semibold tracking-tight text-muted-foreground">
       {item.coverUrl
         // eslint-disable-next-line @next/next/no-img-element -- a same-origin picture route (signed redirect): no remote image and no optimizer

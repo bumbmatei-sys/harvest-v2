@@ -153,7 +153,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {!onClose && (
-        <Card className="gap-0 py-0 shadow-sm">
+        <Card className="gap-0 py-0">
           <div className="flex items-center gap-3 p-4 pb-3">
             <Avatar className="size-10">
               <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>

@@ -50,7 +50,7 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
         {shell && <h1 data-phone-untitled className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1>}
         <Button asChild variant="outline" className="min-h-11"><Link href={list} prefetch={false}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
       </div>
-      <Card className="shadow-soft! lg:max-w-2xl">
+      <Card className="lg:max-w-2xl">
         <CardHeader>
           <CardTitle className={shell ? "flex flex-wrap items-center gap-2 lg:hidden" : "flex flex-wrap items-center gap-2"}>
             <h2 className="text-lg font-semibold break-words">{challenge.title}</h2>

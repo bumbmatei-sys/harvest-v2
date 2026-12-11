@@ -73,7 +73,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
 
   if (lessonId && (!loaded || items.length === 0) && !error) return null;
   return (
-    <Card className="shadow-soft" data-course-resources={lessonId ? "lesson" : "course"}>
+    <Card data-course-resources={lessonId ? "lesson" : "course"}>
       <CardHeader>
         <CardTitle><h2 className="text-base font-semibold">{title}</h2></CardTitle>
       </CardHeader>

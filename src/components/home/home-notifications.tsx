@@ -35,7 +35,7 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
   }
 
   return (
-    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 shadow-none">
+    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0">
       <NotificationRows tenantId={tenantId} items={items} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}
       <div className={cn("flex justify-end px-1.5", items.length > 0 && "border-t")}>
