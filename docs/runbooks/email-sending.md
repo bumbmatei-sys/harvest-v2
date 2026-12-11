@@ -50,16 +50,17 @@ Notes:
 ## Switch to Cloudflare (switch day)
 
 1. Confirm the DNS records are verified in the Email Service dashboard and the sender in `EMAIL_FROM` is on that domain.
-2. Set `CF08_PRODUCTION_EMAIL_FROM` to the planned sender, for example `Harvest <noreply@theharvestos.com>`.
-3. Set `CF08_PRODUCTION_EMAIL_PROVIDER` to `cloudflare` in `cloudflare/production.json`, in its own reviewed PR. The generated config then carries `EMAIL_PROVIDER=cloudflare` and the `SEND_EMAIL` binding restricted to that sender.
-4. Deploy through the production workflow after the founder's approval.
-5. **Send one real test sign-in email** (founder decision): request a sign-in code for the founder's own mailbox on the production sign-in page, confirm it arrives, is not in spam, shows the right From and Reply-To, and passes SPF, DKIM and DMARC in the message headers. Sign in with it. No other real email is sent for the check.
-6. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"` for the first day.
+2. Prerequisite for the backup: add `theharvestos.com` as a sending domain in Resend, add the SPF and DKIM records Resend shows (merge SPF mechanisms if they share a name with Cloudflare's), and wait until Resend reports the domain verified. Without this, a rollback to Resend would send as `noreply@theharvestos.com` from an unverified domain and be refused, or rejected under `p=reject`.
+3. Set `CF08_PRODUCTION_EMAIL_FROM` to the planned sender, for example `Harvest <noreply@theharvestos.com>`.
+4. Set `CF08_PRODUCTION_EMAIL_PROVIDER` to `cloudflare` in `cloudflare/production.json`, in its own reviewed PR. The generated config then carries `EMAIL_PROVIDER=cloudflare` and the `SEND_EMAIL` binding restricted to that sender.
+5. Deploy through the production workflow after the founder's approval.
+6. **Send one real test sign-in email** (founder decision): request a sign-in code for the founder's own mailbox on the production sign-in page, confirm it arrives, is not in spam, shows the right From and Reply-To, and passes SPF, DKIM and DMARC in the message headers. Sign in with it. No other real email is sent for the check.
+7. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"` for the first day.
 
 Staging can be switched first the same way with `CF07_STAGING_EMAIL_PROVIDER` and `CF07_STAGING_EMAIL_FROM`; staging preparation refuses `cloudflare` while the sender is still the test fixture.
 
 ## Roll back to Resend
 
-1. Set `CF08_PRODUCTION_EMAIL_PROVIDER` back to `resend` (or remove it) and redeploy, or use `wrangler rollback` to the previous version. `RESEND_API_KEY` is always present, so nothing else changes.
-2. Keep Resend's DKIM and SPF entries in DNS for as long as Resend is the backup.
+1. Set `CF08_PRODUCTION_EMAIL_PROVIDER` back to `resend` (or remove it) and redeploy, or use `wrangler rollback` to the previous version. `RESEND_API_KEY` is always present. This is one setting only because switch-day step 2 verified `theharvestos.com` in Resend; if that step was skipped, also set `CF08_PRODUCTION_EMAIL_FROM` back to the sender Resend is already verified for, in the same deploy.
+2. Keep Resend's SPF and DKIM records for `theharvestos.com` (added in switch-day step 2) in DNS for as long as Resend is the backup.
 3. Send one test sign-in code to the founder's mailbox to confirm the backup path.
