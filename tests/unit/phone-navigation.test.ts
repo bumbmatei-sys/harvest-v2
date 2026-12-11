@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canCreate, filterPhoneCreate, filterPhoneSearch, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, phoneSectionPage, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 import { phoneMenuEnabled } from "../../src/server/phone-menu";
+import { can } from "../../src/lib/permissions";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
@@ -17,7 +18,8 @@ describe("phone menu (Harvest Mobile M1)", () => {
   });
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode, keepTop: true }).groups.flatMap((group) => group.items.map((item) => item.id)));
-    const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
+    // M8: Your access is every member's own; Analytics follows catalog:manage (the read itself admits owners and admins only).
+    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics"] : [])];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });
   it("marks a section's home page (founder, 4 Dec 2026): the pill names any other page, and the + belongs to the home pages", () => {
@@ -52,11 +54,14 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it("labels and groups each tab's top pills like the prototype, with Discover a page under Social", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
     const pills = Object.fromEntries(phone("owner").tabs.map((tab) => [tab.id, tab.sections.map((section) => shellLabels[section.label])]));
-    expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
+    expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling", "Your access", "Analytics"] });
     const social = phone("owner", `${root}/discover/manage`);
     expect([social.tab?.id, social.section?.id]).toEqual(["publish", "social"]);
     expect(social.section?.items.map((item) => item.id).at(-1)).toBe("discover");
     expect(phone("owner", `${root}/communities`).section?.id).toBe("selling");
+    // Harvest Mobile M8: Your access and Analytics are the Store tab's own sections, each one page with the dock; a viewer has no Analytics.
+    expect(["access", "analytics"].map((id) => phone("owner", `${root}/store/${id}`)).map((nav) => [nav.tab?.id, nav.section?.id, nav.dock])).toEqual([["store", "access", true], ["store", "analytics", true]]);
+    expect(phone("viewer").tabs.find((tab) => tab.id === "store")?.sections.map((section) => section.id)).toEqual(["selling", "access"]);
   });
   it("marks the tab, section and page of the current route", () => {
     const nav = phone("owner", `${root}/crm/companies`);

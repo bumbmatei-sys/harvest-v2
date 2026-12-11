@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/pages/products/product-list.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -26,7 +27,7 @@ const pageSize = 50;
  * Members and viewers see the same rows and no create or edit control.
  */
 export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean }) {
-  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter();
+  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useState<KindFilter>(kind), [query, setQuery] = useState("");
   const root = `/workspaces/${tenantId}/products`;
@@ -90,7 +91,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
               <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
               <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link></li>)}</ul> : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
+          </Link></li>)}</ul> : phoneList && <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
       </div>
       <div className="phone-list:hidden"><DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
         toolbar={{
@@ -100,7 +101,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
         }}
         tabs={kind === "all" ? { label: t("kindTabs"), value: tab, onValueChange: (value) => setTab(value as KindFilter),
           items: [{ value: "all", label: t("tabs.all") }, { value: "course", label: t("tabs.course") }, { value: "download", label: t("tabs.download") }] } : undefined}
-        empty={<EmptyState icon={Search} title={t("noMatches")} size="compact" />}
+        empty={!phoneList && <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
         pagination={more ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined} /></div></>}
   </div>;
 }

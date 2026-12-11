@@ -93,8 +93,9 @@ describe("three-mode registry (slice 1)", () => {
     expect(new Set(navEntries.map((entry) => entry.id)).size).toBe(navEntries.length);
     for (const entry of navEntries) {
       expect(navModes).toContain(entry.mode);
-      // Settings entries belong to no sidebar group on purpose: the Settings pop-up links to them. The Home overview is phone-only (M3).
-      if (entry.group !== "settings" && entry.group !== "home") expect(groupsByMode[entry.mode].map((group) => group.id)).toContain(entry.group);
+      // Settings entries belong to no sidebar group on purpose: the Settings pop-up links to them. The Home overview (M3) and the Store's Your access
+      // and Analytics sections (M8) are phone-only.
+      if (!["settings", "home", "yourAccess", "storeAnalytics"].includes(entry.group)) expect(groupsByMode[entry.mode].map((group) => group.id)).toContain(entry.group);
     }
   });
   it("assigns the founder's modes", () => {
