@@ -1,4 +1,5 @@
 import { apiDenialRoute, apiDenialRouteHeader } from "@/lib/api-denial-route";
+import { apiMutationOriginError } from "@/lib/api-mutation-origin";
 import { legacyRedirect } from "@/lib/site-address";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -10,6 +11,11 @@ export function proxy(request: NextRequest) {
   headers.delete("x-harvest-workspace");
   headers.delete(apiDenialRouteHeader);
   const denialRoute = apiDenialRoute(request.nextUrl.pathname);
+  const originError = apiMutationOriginError(request, request.nextUrl.pathname);
+  if (originError) {
+    console.warn({ route: denialRoute ?? "/api/:route", reason: "origin_denied" });
+    return originError;
+  }
   if (denialRoute) headers.set(apiDenialRouteHeader, denialRoute);
   const candidate = request.nextUrl.pathname.match(/^\/workspaces\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if (candidate) headers.set("x-harvest-workspace", candidate);
