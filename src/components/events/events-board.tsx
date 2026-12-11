@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/calendar/components/agenda-view.tsx; code written for Harvest, no kit code copied. */
 "use client";
+import { usePhoneList } from "@/hooks/use-phone-list";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,6 +61,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   // Eden 24: no events coming up shows the calendar cards, then the latest past events.
   // The next three months' short names on the cards (distinct labels: the shared state keys its cards by label).
   const monthLabel = (ahead: number) => { const at = new Date(now); return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + ahead, 1))).toUpperCase(); };
+  const phoneList = usePhoneList();
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
     <CardsEmptyState title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : "emptyComing")} action={filter === "upcoming" && !needle ? emptyAction : undefined}
       cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />
@@ -96,8 +98,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     {phoneHead}
     {switcher}
     {view === "list" ? (events.length === 0
-      ? phone ? <><div className="phone-list:hidden"><EmptyState icon={CalendarDays} illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>
-        <div className="hidden phone-list:block">{phoneEmpty}</div></>
+      ? phone ? (phoneList ? <div className="hidden phone-list:block">{phoneEmpty}</div>
+        : <div className="phone-list:hidden"><EmptyState icon={CalendarDays} illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>)
         : <EmptyState icon={CalendarDays} illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
       : <div className="space-y-6">{days.map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
