@@ -146,7 +146,14 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
     const to = dark ? blend(seed, "#000000", 0.6) : blend(seed, "#000000", 0.3);
     Object.assign(art, { [`--art-${slot}-from`]: from, [`--art-${slot}-to`]: to, [`--art-${slot}-glow`]: dark ? seed : blend(card, seed, 0.2), [`--art-${slot}-ink`]: readable(dark ? text : "#ffffff", [to], 3) });
   });
+  // Illustration system (founder exception, 11 Dec 2026): thin lines in the theme's olive (its sage accent warmed slightly toward its sand), one gold accent
+  // (its chart-4, the sand series), on a soft disc tinted toward the sage. Lines and accent keep 3:1 on the disc, the card and the page.
+  const illustrationBackdrop = blend(card, accent.sage, dark ? 0.16 : 0.15);
+  const illustrationSurfaces = [illustrationBackdrop, card, page, raised];
+  const illustrationLine = readable(blend(accent.sage, accent.sand, 0.3), illustrationSurfaces, 4.5);
+  const illustrationAccent = readable(p["chart-4"] || accent.sand, illustrationSurfaces, 3);
   return {
+    "--illustration-line": illustrationLine, "--illustration-accent": illustrationAccent, "--illustration-backdrop": illustrationBackdrop,
     "--shell-canvas": page, "--shell-panel": page, "--shell-shadow": constants["--shell-shadow"],
     "--brand-color": brand, "--earth": constants["--earth"],
     "--surface": page, "--surface-raised": raised, "--surface-card": card, "--surface-sunken": sunken, "--surface-tint": sunken, "--surface-chip": sunken,

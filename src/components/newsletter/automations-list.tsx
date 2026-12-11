@@ -73,7 +73,7 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
     <section className="space-y-3">
       <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-      {rows.length === 0 ? <EmptyState icon={Workflow} title={t("emptyTitle")} description={t("emptyBody")} />
+      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>

@@ -81,7 +81,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         <NativeSelect aria-label={t("sort")} className="min-h-11 w-44" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
           <NativeSelectOption value="name">{t("sortName")}</NativeSelectOption><NativeSelectOption value="status">{t("sortStatus")}</NativeSelectOption></NativeSelect>
       </div>
-      {campaigns.length === 0 ? <EmptyState icon={MailPlus} title={t("emptyTitle")} description={t("emptyBody")} />
+      {campaigns.length === 0 ? <EmptyState icon={MailPlus} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
