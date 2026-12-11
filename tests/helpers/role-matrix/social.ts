@@ -78,4 +78,4 @@ export const socialCases = areaCases<Records>("/social", [
     } },
   { path: "/calendar-feed", method: "DELETE", ...ministry, tables: [socialCalendarFeeds],
     verify: (text) => expect(JSON.parse(text)).toEqual({ active: false, createdAt: null }) },
-];
+]);
