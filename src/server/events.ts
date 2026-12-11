@@ -161,7 +161,8 @@ async function operateCheckin<T>(db: Database, user: string, tenantId: string, i
   if (!eventCheckinsEnabled() || !tenant.success || !event.success) {
     throw new AccessError(404, message("Errors.communityNotFound"));
   }
-  return withUser(db, user, async (tx) => (await tx.execute<{ result: T }>(
+  // Check-in shares events_is_manager with the roster (0219), so it resolves feature grants the same way.
+  return withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: T }>(
     sql`select public.event_checkin_operate(${tenant.data}::uuid, ${event.data}::uuid, ${action}, ${JSON.stringify(input)}::jsonb) as result`,
   )).rows[0].result);
 }
