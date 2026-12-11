@@ -46,8 +46,8 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) }],
-    // Cloudflare Email Service, restricted to the one staging sender address.
-    send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(emailFrom).email] }],
+    // Cloudflare Email Service, restricted to the one staging sender address; declared only when switched to it.
+    ...(emailProvider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(emailFrom).email] }] } : {}),
     services: [{ binding: "MAILBOX", service: setting("CF07_STAGING_MAILBOX_SERVICE", /^[a-z0-9][a-z0-9-]+$/), entrypoint: "Mailbox" }],
     observability: { enabled: true },
     // The OpenNext bundle's source maps are about 62 MiB, above the 60 MiB upload limit (error 10021).

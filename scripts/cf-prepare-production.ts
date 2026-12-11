@@ -73,8 +73,9 @@ export function productionConfig(production: Settings, staging: Settings) {
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: bucket }],
-    // Cloudflare Email Service, restricted to the one sender address from EMAIL_FROM.
-    send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(from).email] }],
+    // Cloudflare Email Service, restricted to the one sender address from EMAIL_FROM. Declared only once the provider is
+    // switched, so a deploy on Resend never depends on an onboarded sending domain.
+    ...(provider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(from).email] }] } : {}),
     observability: { enabled: true },
     upload_source_maps: false,
     minify: true,

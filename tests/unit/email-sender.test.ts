@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -6,7 +10,7 @@ import {
   type SendEmailBinding,
 } from "../../src/server/email";
 import { readWorkerSettings, type WorkerBindings } from "../../src/server/worker-settings";
-import { productionConfig } from "../../scripts/cf-prepare-production";
+import { bundledConfig, productionConfig } from "../../scripts/cf-prepare-production";
 
 // No real email: the Resend module is replaced and the Cloudflare binding is a fake.
 const resend = vi.hoisted(() => ({ send: vi.fn(), keys: [] as string[] }));
@@ -141,14 +145,45 @@ describe("production Wrangler config", () => {
   const filled = { ...committedProduction, CF08_PRODUCTION_ORIGIN: origin, CF08_PRODUCTION_HYPERDRIVE_ID: hyperdrive,
     CF08_PRODUCTION_EMAIL_FROM: "Harvest <noreply@harvest-fixture.org>" };
   const staging = { ...committedStaging, CF07_PRODUCTION_ORIGIN: origin, CF07_PRODUCTION_HYPERDRIVE_ID: hyperdrive };
-  it("declares the binding for the one sender but leaves sending on Resend", () => {
+  it("stays on Resend with no email binding, and declares the binding for the one sender only once switched", () => {
     expect(committedProduction.CF08_PRODUCTION_EMAIL_PROVIDER).toBe("resend");
     const config = productionConfig(filled, staging);
     expect(config.vars.EMAIL_PROVIDER).toBe("resend");
-    expect(config.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
+    expect(config).not.toHaveProperty("send_email");
+    const switched = productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_PROVIDER: "cloudflare" }, staging);
+    expect(switched.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
+    expect(bundledConfig(switched).send_email).toEqual(switched.send_email);
     const unset = { ...filled }; delete unset.CF08_PRODUCTION_EMAIL_PROVIDER;
     expect(productionConfig(unset, staging).vars.EMAIL_PROVIDER).toBe("resend");
     expect(productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_PROVIDER: "cloudflare" }, staging).vars.EMAIL_PROVIDER).toBe("cloudflare");
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_PROVIDER: "ses" }, staging)).toThrow(/EMAIL_PROVIDER/);
   });
+});
+
+describe("staging Wrangler config", () => {
+  // Runs the real preparation script in a scratch directory with synthetic IDs; it only writes a local JSON file.
+  function prepare(extra: Record<string, string>) {
+    const directory = mkdtempSync(join(tmpdir(), "harvest-staging-config-"));
+    try {
+      mkdirSync(join(directory, "cloudflare"));
+      const env: NodeJS.ProcessEnv = { ...process.env, CF07_PREPARE_STAGING: "1", CF07_DEPLOY_JOB: "1",
+        CF07_STAGING_WORKER: "harvest-staging-fixture", CF07_STAGING_ORIGIN: "https://staging.harvest-fixture.org",
+        CF07_PRODUCTION_ORIGIN: "https://app.harvest-fixture.org", CF07_STAGING_HYPERDRIVE_ID: "a".repeat(32),
+        CF07_PRODUCTION_HYPERDRIVE_ID: "b".repeat(32), CF07_STAGING_DATABASE: "harvest", CF07_STAGING_BUCKET: "harvest-staging-fixture",
+        CF07_STAGING_MAILBOX_SERVICE: "harvest-staging-mailbox-fixture", ...extra };
+      for (const key of ["CF07_STAGING_MARKETING_ORIGIN", "CF07_STAGING_LEGACY_ORIGINS", "CF07_STAGING_AUTH_COOKIE_DOMAIN"]) delete env[key];
+      const run = spawnSync(process.execPath, ["--import", pathToFileURL(resolve("node_modules/tsx/dist/loader.mjs")).href, resolve("tests/cf07/prepare-staging.ts")], { cwd: directory, env, encoding: "utf8" });
+      if (run.status !== 0) return { error: run.stderr };
+      return { config: JSON.parse(readFileSync(join(directory, "cloudflare/wrangler.staging.json"), "utf8")) };
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  }
+  it("has no email binding on Resend and declares it for the one sender once switched", () => {
+    const resendConfig = prepare({ CF07_STAGING_EMAIL_PROVIDER: "resend", CF07_STAGING_EMAIL_FROM: "" }).config;
+    expect(resendConfig.vars).toMatchObject({ EMAIL_PROVIDER: "resend", EMAIL_FROM: "fixture@example.invalid" });
+    expect(resendConfig).not.toHaveProperty("send_email");
+    const switched = prepare({ CF07_STAGING_EMAIL_PROVIDER: "cloudflare", CF07_STAGING_EMAIL_FROM: "Harvest <noreply@harvest-fixture.org>" }).config;
+    expect(switched.vars.EMAIL_PROVIDER).toBe("cloudflare");
+    expect(switched.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
+    expect(prepare({ CF07_STAGING_EMAIL_PROVIDER: "cloudflare", CF07_STAGING_EMAIL_FROM: "" }).error).toMatch(/CF07_STAGING_EMAIL_FROM/);
+  }, 30_000);
 });
