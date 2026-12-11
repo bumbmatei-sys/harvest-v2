@@ -1410,6 +1410,20 @@ Reuse (no new item, no kit code in the file):
 - Analytics (`/store/analytics`, `store-analytics-view.tsx`): `PhoneStatPair` (stat-card12) with Enrolments and Community joins, `PhoneViewsChart` (chart69, with a Store wording for an empty series) and Top products. The 7, 30 and 90 day menu (dashboard-dropdown7) is not built: the aggregate read is fixed at 30 days.
 - One empty state per list (review fix, 11 Dec 2026): lists that keep a phone block beside the desktop table (Communities, Courses and products, QR & links, Responses, Follow-up, Gifts, Income and expenses, Fundraising, Events) render their empty or no-match state only in the block that shows, through `usePhoneList()` (`src/hooks/use-phone-list.ts`, the `phone-list` variant's own condition), so a hidden copy never reaches tests or screen readers. No visual change.
 
+### Harvest Mobile M22: Store start checklist and Tools grid (founder approval, 11 Dec 2026)
+
+The phone Store tab's Selling section gains a Dashboard, first in its page pills (`storeDashboard`, `/store`, phone only, owners and admins), following Eden 27 and 33 (the prototype has no seller checklist). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 10 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M22"). It reads only what exists: the ministry page (published with a name) and the ministry's published courses and downloads. Desktop screens are unchanged (no sidebar entry; a desktop visit to `/store` shows the same page).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `onboarding-screen8` | premium (new row, approved 3 Dec 2026) | `src/components/store/store-checklist.tsx` | 15 of 46 (32%) | The task rows: round marker (check when done), title over one muted line, the outline row classes. Eden layout: one card with dividers; done steps struck through with the success tick, the next step numbered and linked, Payments greyed with a clock and not a link. No progress header, inline forms or Save/Cancel. |
+| `sheet6` | free (existing row, new file) | `src/components/store/store-tools.tsx` | 5 of 30 (16%) | The grid of outline tile buttons. Three square tiles a row (six from 1024px), name on top and a tinted icon below, `shadow-soft`; no Sheet around it. |
+
+Reuse (no kit code in the file):
+- Start selling card: the shared `EmptyState` (empty-state15, solid, with the shop icon) holding the `ChipRow` (product-list5) as links to the kinds that exist and are switched on (Courses, Downloads, Communities, Newsletters). Shown until the first product is published. Coaching, Membership and Workshop are left out: those kinds are not in the database.
+- Steps: 1. Your ministry page (done when published with a name; the line shows its public address; opens Ministry page for owners and admins). 2. Payments (greyed: "After paid selling launches"). 3. Publish your first product (done with the count of published courses and downloads; opens Products).
+- Tools: Products, Courses, Communities, Newsletter, Link in bio, each shown only when the viewer's menu shows that page (`visibleTo`, now exported from the navigation registry); View store page (`/creators/{tenantId}`, new tab) once something on it is public. Customers and Calls are added when they exist.
+
 ### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
 
 Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish on phones, the rest"; no new kit item). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item, so no `kitProvenance` row changes and nothing was measured with `scripts/ui-identical.sh`. Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Social')`, `workflows(true)`, `ads()`); Eden has no reference for these screens beyond the Publish home (M7a). Desktop (1024px and up) is unchanged.
