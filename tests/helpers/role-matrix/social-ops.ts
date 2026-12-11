@@ -12,6 +12,8 @@ import { listInbox } from "@/server/social/inbox-read";
 import { linkConnection } from "@/server/social/service";
 import { useTestKeys as installTestKeys } from "../../integration/social-layer-fixture";
 import { areaCases, permit, type MatrixCase, type MatrixFixture } from "./cases";
+import type { Actor } from "./fixture";
+import { createSocialUpload } from "@/server/files/social-upload";
 
 const rule = { name: "Synthetic matrix rule", trigger: "dm", match: { mode: "word", keywords: ["matrix"] },
   response: { text: "Synthetic reply, {{firstName}}" }, serviceOnly: true, hours: "ignore" };
@@ -60,6 +62,31 @@ const off = { staff: [], grants: ["social"], denied: 404 } as const;
 
 const ads: MatrixCase<Records>[] = (["GET", "POST", "PATCH", "DELETE"] as const).map((method) => (
     { path: "/ads/[...path]", method, ...off, signedOut: 404, tables: [socialConnections], prepare: (fixture: MatrixFixture, records: Records) => ({ ...ids(fixture, records), body: method === "GET" ? undefined : {} }) }) as MatrixCase<Records>);
+
+/** Whether the caller holds the row's capability (a staff role or a matching collaborator grant). */
+function granted(access: ReturnType<typeof permit>, actor: Actor) {
+  return Boolean(actor.cookie) && ((access.staff as readonly string[]).includes(actor.label)
+    || (access.grants?.[0] === actor.area && Boolean(actor.level) && (access.grants?.slice(1) as readonly string[]).includes(actor.level!)));
+}
+let approval: string | undefined;
+/** One pending approval the notices refer to. */
+async function approvalFor({ db, people }: MatrixFixture, records: Records) {
+  if (approval) return approval;
+  const deps = socialRouteDeps();
+  const { draft } = await saveDraft(db, people.owner, people.tenant, { type: "post", content: "Synthetic notice", connectionIds: [records.text] }, deps);
+  const { draft: planned } = await changeDraft(db, people.owner, people.tenant, draft.id, { action: "schedule", version: draft.version, target: later() }, deps);
+  approval = (await requestApproval(db, people.owner, people.tenant, { draftId: planned.id }, deps)).approval.id as string;
+  return approval;
+}
+/** A pending upload made by the caller when they may upload, otherwise by the owner: only the uploader signs and confirms parts. */
+async function socialUpload(fixture: MatrixFixture, records: Records, actor: Actor) {
+  const user = granted(media, actor) ? actor.user! : fixture.people.owner;
+  // Stay inside the ministry's limit on unfinished uploads.
+  await fixture.admin.query("DELETE FROM files WHERE tenant_id = $1 AND social_upload AND status = 'pending'", [fixture.people.tenant]);
+  const { file } = await createSocialUpload(fixture.db, user, fixture.people.tenant,
+    { name: "synthetic.png", size: 1024, checksum: "a".repeat(64), mime: "image/png" }, socialRouteDeps()) as unknown as { file: { id: string } };
+  return { ...ids(fixture, records), params: { ...ids(fixture, records).params, fileId: file.id } };
+}
 
 export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCases<Records>("/social", [
   { path: "/posts", method: "GET", ...off, prepare: ids },
@@ -142,6 +169,27 @@ export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCase
       const { rows } = await fixture.admin.query("SELECT coalesce(max(version), 0) AS version FROM social_approval_settings WHERE tenant_id = $1", [fixture.people.tenant]);
       return { ...ids(fixture, records), body: { mode: "off", selfApproval: "owner_only", version: Number(rows[0].version) } };
     } },
+  // A notice is addressed to one person: the recipient marks it read, everyone else receives the neutral 404.
+  { path: "/approvals/notices/[noticeId]", method: "PATCH", ...approvals, tables: [socialApprovalNotices],
+    prepare: async (fixture, records, actor) => {
+      const recipient = granted(approvals, actor) ? actor.user! : fixture.people.owner;
+      const { rows: [notice] } = await fixture.admin.query(
+        "INSERT INTO social_approval_notices (tenant_id, recipient_user_id, approval_id, kind) VALUES ($1, $2, $3, 'requested') RETURNING id",
+        [fixture.people.tenant, recipient, await approvalFor(fixture, records)]);
+      return { ...ids(fixture, records), params: { ...ids(fixture, records).params, noticeId: String(notice.id) } };
+    } },
+  // A reply receipt is the sender's own: another reply manager receives the neutral 404.
+  { path: "/inbox/items/[itemId]/replies/[replyId]", method: "GET", ...reply,
+    prepare: async (fixture, records, actor) => {
+      const sender = granted(reply, actor) ? actor.user! : fixture.people.owner, replyId = randomUUID();
+      await fixture.admin.query(`INSERT INTO social_inbox_replies (tenant_id, id, item_id, actor_id, connection_version, mode, fingerprint)
+        SELECT $1, $2, $3, $4, c.version, 'message', $5 FROM social_inbox_items i
+        JOIN social_connections c ON c.tenant_id = i.tenant_id AND c.id = i.connection_id WHERE i.id = $3`, [fixture.people.tenant, replyId, records.item, sender, `synthetic:${"a".repeat(64)}`]);
+      return { ...ids(fixture, records), params: { ...ids(fixture, records).params, replyId } };
+    } },
+  { path: "/media/[fileId]/parts", method: "POST", ...media, tables: [files], prepare: async (fixture, records, actor) => ({ ...await socialUpload(fixture, records, actor), body: {} }) },
+  // Without a media inspector outside the upload worker, the uploader's confirmation stops at 409; everyone else receives the neutral 404.
+  { path: "/media/[fileId]/confirm", method: "POST", ...media, status: 409, tables: [files], prepare: async (fixture, records, actor) => ({ ...await socialUpload(fixture, records, actor), body: { parts: [] } }) },
   // Media uploads.
   { path: "/media", method: "GET", ...media, prepare: ids },
   { path: "/media", method: "POST", ...media, status: 201, tables: [files],

@@ -123,8 +123,11 @@ export function chatResponse(result: Record<string, unknown>) {
   return Response.json(result, { status, headers });
 }
 
-export function saveChatSettings(db: Database, user: string, slug: string, raw: unknown) {
+export async function saveChatSettings(db: Database, user: string, slug: string, raw: unknown) {
   enabled(); const input = z.object({ chatEnabled: z.boolean(), dmPolicy: z.enum(["channels_only", "members"]) }).strict().parse(raw);
+  // The same answers as reading the settings: the neutral 404 for anyone outside the community (including a draft community's address),
+  // and 403 only for a member below the chat admin rank.
+  await chatManageSettings(db, user, slug);
   return call(db, user, sql`select public.community_chat_settings_save(${communitySlug.parse(slug)},${input.chatEnabled},${input.dmPolicy}) result`);
 }
 

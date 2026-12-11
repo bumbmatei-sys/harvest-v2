@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  newsletterAutomations, newsletterBrandKits, newsletterCampaigns, newsletterConnections, newsletterIdentities, newsletterSettings, newsletterSignupForms,
+  files, newsletterAutomations, newsletterBrandKits, newsletterCampaigns, newsletterConnections, newsletterIdentities, newsletterSettings, newsletterSignupForms,
   newsletterSubscribers, newsletterSubscriptions,
 } from "@/db/schema";
 import { defaultBrand, newBlock, newId } from "@/lib/email/blocks";
@@ -12,6 +12,7 @@ import { createIdentity } from "@/server/newsletter-campaigns/identities";
 import { createNewsletterSignupFormDraft } from "@/server/newsletter-forms";
 import { createNewsletterSignupForm } from "@/server/newsletter-public";
 import { seedNewsletter } from "./newsletter";
+import { eventStorage } from "./event-storage";
 import { areaCases, permit, type MatrixFixture } from "./cases";
 
 const steps = () => [
@@ -141,6 +142,26 @@ export const newsletterOpsCases = areaCases<Records>("/newsletter", [
     } },
   // Campaign images (storage is replaced by the synthetic adapter in the test file).
   { path: "/images", method: "GET", ...campaigns, prepare: ids },
+  // One run of the ministry's automation, for its step log.
+  { path: "/automations/[automationId]/runs/[runId]", method: "GET", ...campaigns,
+    prepare: async (fixture, records) => {
+      await fixture.admin.query("DELETE FROM newsletter_automation_runs WHERE automation_id = $1", [records.ownOps.automation]);
+      const { rows: [run] } = await fixture.admin.query(`INSERT INTO newsletter_automation_runs (tenant_id, automation_id, contact_id, list_id)
+        SELECT $1, $2, contact_id, $3 FROM newsletter_subscribers WHERE id = $4 RETURNING id`,
+        [fixture.people.tenant, records.ownOps.automation, records.own.list, records.own.subscriber]);
+      return { ...ids(fixture, records), params: { ...ids(fixture, records).params, runId: String(run.id) } };
+    },
+    verify: (text) => expect(JSON.parse(text)).toEqual({ items: [] }) },
+  // A pending image by the caller when they may upload, otherwise by the owner: only the uploader confirms it.
+  { path: "/images/[fileId]/confirm", method: "POST", ...campaigns, tables: [files],
+    prepare: async (fixture, records, actor) => {
+      const permitted = (campaigns.staff as readonly string[]).includes(actor.label)
+        || (actor.area === campaigns.grants?.[0] && (campaigns.grants?.slice(1) as readonly string[]).includes(actor.level ?? ""));
+      const { createNewsletterImageUpload } = await import("@/server/newsletter-campaigns/images");
+      const { file } = await createNewsletterImageUpload(fixture.db, eventStorage(), permitted && actor.user ? actor.user : fixture.people.owner, fixture.people.tenant,
+        { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }) as { file: { id: string } };
+      return { ...ids(fixture, records), params: { ...ids(fixture, records).params, fileId: file.id } };
+    } },
 ]);
 
 export const newsletterOpsCollaborators = [{

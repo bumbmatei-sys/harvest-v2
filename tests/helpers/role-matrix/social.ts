@@ -66,6 +66,14 @@ export const socialCases = areaCases<Records>("/social", [
       expect(schedule).toMatchObject({ id: records.own.schedule, version: records.scheduleVersion + 1 });
       records.scheduleVersion = schedule.version;
     } },
+  { path: schedule, method: "DELETE", ...publish, tables: [socialSchedules],
+    prepare: async (fixture, records) => {
+      // One schedule per platform: replace the platform's schedule each time.
+      const platform = socialPlatforms[0];
+      await fixture.admin.query("DELETE FROM social_schedules WHERE tenant_id = $1 AND platform = $2", [fixture.people.tenant, platform]);
+      const { schedule: created } = await createPostingSchedule(fixture.db, fixture.people.owner, fixture.people.tenant, { ...scheduleFields, platform }, socialRouteDeps());
+      return { ...record(fixture, records), params: { ...record(fixture, records).params, scheduleId: created.id }, body: { version: created.version } };
+    } },
   { path: schedule + "/queue", method: "GET", ...publish, prepare: record, foreign: foreignSchedule,
     verify: (text) => expect(JSON.parse(text)).toEqual({ queue: [], nextCursor: null }) },
   { path: "/calendar-feed", method: "POST", ...publish, tables: [socialCalendarFeeds],
