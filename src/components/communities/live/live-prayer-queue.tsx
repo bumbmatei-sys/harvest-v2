@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useCrmRequest } from "@/components/crm/request";
 
-type Review = { id: string; body: string; identity: "named" | "anonymous"; state: "new" | "in_prayer"; wallOptIn: boolean; onWall: boolean; createdAt: string };
+type Review = { id: string; body: string; authorName: string | null; identity: "named" | "anonymous"; state: "new" | "in_prayer"; wallOptIn: boolean; onWall: boolean; createdAt: string };
 type Action = "pray" | "publish" | "unpublish" | "archive";
 
 /**
- * The host team's prayer request queue (L4), on the shared DataTable (tables15 queue pattern of the follow-up queue): the request, the author's own choice
- * of named or anonymous, its state, the wall opt-in and when it arrived, with Praying, Publish to the wall (only with the author's opt-in), Remove from
+ * The host team's prayer request queue (L4), on the shared DataTable (tables15 queue pattern of the follow-up queue): the request, who sent it (owners,
+ * admins and moderators always see the sender, even for a request anonymous to the wall), the author's own choice of named or anonymous, its state, the wall opt-in and when it arrived, with Praying, Publish to the wall (only with the author's opt-in), Remove from
  * the wall and Archive. Every read is audited by the server before the text is opened, so the queue is read when the tab opens or on Refresh, never
  * on a timer. Closed requests leave the queue.
  */
@@ -51,6 +51,7 @@ export function LivePrayerQueue({ slug, eventId, onCount }: { slug: string; even
 
   const columns: DataTableColumn[] = [
     { id: "request", header: t("columns.request"), card: "title" },
+    { id: "sender", header: t("columns.sender") },
     { id: "identity", header: t("columns.identity") },
     { id: "state", header: t("columns.state") },
     { id: "wall", header: t("columns.wall"), showFrom: "@lg" },
@@ -59,6 +60,7 @@ export function LivePrayerQueue({ slug, eventId, onCount }: { slug: string; even
   ];
   const tableRows: DataTableRow[] = (rows ?? []).map((row) => ({ id: row.id, label: t("rowLabel"), cells: {
     request: <p className="max-w-prose whitespace-pre-wrap break-words" data-prayer-body="">{row.body}</p>,
+    sender: <span className="break-words" data-prayer-sender="">{row.authorName ?? t("noName")}</span>,
     identity: <StatusBadge tone={row.identity === "anonymous" ? "pending" : "neutral"} label={t(`identity.${row.identity}`)} />,
     state: <StatusBadge tone={row.state === "new" ? "warning" : "info"} label={t(`states.${row.state}`)} dot />,
     wall: t(row.onWall ? "wall.on" : row.wallOptIn ? "wall.asked" : "wall.no"),

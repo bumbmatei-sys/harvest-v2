@@ -6,8 +6,9 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Community Live screens: the editor Live step, the member stream page (watch, comment, give link, prayer request), the host control room (go live,
-// viewer count, held comments, reports, prayer queue, end with no restart) and the non-member answer. Synthetic @example.invalid people only; the video
+// Community Live screens: the editor Live step (with sermon notes chosen in the notes picker and published), the member stream page (watch, comment,
+// give link, sermon notes, prayer request, prayer wall), the host control room (go live, viewer count, held comments, reports, prayer queue with the
+// sender's name, end with no restart) and the non-member answer. Synthetic @example.invalid people only; the video
 // host is never contacted (click-to-load is not clicked).
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 // The dev server compiles each Live route on its first request.
@@ -83,13 +84,37 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByText("Scheduled. Members see it from 24 hours before it starts.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Live streams" }).getByText("Scheduled")).toBeVisible();
-  await shoot(page, "editor-live-step", { prepare: async () => {
+  const openStream = async () => {
     if (await page.getByLabel("Title", { exact: true }).count()) return;
     // A reload opens Basics again; phones list the steps behind the step menu button.
     if (!(await steps.isVisible())) await page.locator("button[aria-expanded]").filter({ hasText: /Step \d+ of 10/ }).click();
     await steps.getByRole("button", { name: /^Live/ }).click();
     await page.getByRole("list", { name: "Live streams" }).getByRole("button").first().click();
+  };
+
+  // Sermon notes: a ministry document chosen in the notes picker, then an explicit Publish of the read-only copy.
+  expect((await page.request.post(`/api/workspaces/${tenant}/docs`, { headers: { origin }, data: { title: "Sermon outline" } })).ok()).toBe(true);
+  const notesField = page.locator("[data-live-notes-field]");
+  await expect(notesField.getByText("No document chosen")).toBeVisible();
+  await notesField.getByRole("button", { name: "Choose document", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Choose sermon notes" });
+  await expect(picker.getByRole("button", { name: "Use as notes" })).toBeDisabled();
+  await picker.getByRole("option", { name: /Sermon outline/ }).click();
+  await shoot(page, "editor-notes-picker", { touch: "[data-live-notes-picker]", prepare: async () => {
+    await openStream();
+    const dialog = page.getByRole("dialog", { name: "Choose sermon notes" });
+    if (!(await dialog.count())) await notesField.getByRole("button", { name: /^(Choose|Change) document$/ }).click();
+    await expect(dialog.getByRole("option", { name: /Sermon outline/ })).toBeVisible();
   } });
+  if (await picker.getByRole("button", { name: "Use as notes" }).isDisabled()) await picker.getByRole("option", { name: /Sermon outline/ }).click();
+  await picker.getByRole("button", { name: "Use as notes" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(notesField.locator("[data-live-notes-doc]")).toHaveText("Sermon outline");
+  await expect(notesField.getByText("Not published")).toBeVisible();
+  await notesField.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(notesField.getByRole("button", { name: "Publish again", exact: true })).toBeVisible();
+  await expect(notesField.getByRole("button", { name: "Unpublish", exact: true })).toBeVisible();
+  await shoot(page, "editor-live-step", { prepare: openStream });
   const [event] = (await (await page.request.get(`/api/communities/${slug}/live`)).json()) as { id: string; state: string }[];
   expect(event.state).toBe("scheduled");
 
@@ -112,6 +137,10 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
     await expect(m.getByRole("heading", { name: "Sunday worship", level: 1 })).toBeVisible();
     await expect(m.locator("[data-live-stream]")).toHaveAttribute("data-live-stream", "scheduled");
     await expect(m.getByText("Comments open when the stream starts.")).toBeVisible();
+    // The published sermon notes: the read-only copy of the chosen document.
+    await m.getByRole("tab", { name: "Sermon notes", exact: true }).click();
+    await expect(m.locator("[data-live-notes]").getByRole("heading", { name: "Sermon outline" })).toBeVisible();
+    await m.getByRole("tab", { name: "Live comments", exact: true }).click();
     await expect(m.getByRole("link", { name: "Live", exact: true }).first()).toBeVisible();
     expect(hosts).toEqual([]);
 
@@ -196,6 +225,8 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
     const queue = page.locator("[data-live-prayer-queue]");
     await expect(queue.getByText("Please pray for my mother's recovery")).toBeVisible();
     await expect(queue.getByText("Anonymous to members")).toBeVisible();
+    // Owners, admins and moderators always see who sent it, even when it is anonymous to members.
+    await expect(queue.locator("[data-prayer-sender]")).toHaveText("Martha");
     await expect(queue.getByText("Asked for the wall")).toBeVisible();
     await shoot(page, "control-room-prayer", { prepare: async () => { await page.getByRole("tab", { name: "Prayer", exact: true }).click(); await expect(queue.getByText("Please pray for my mother's recovery")).toBeVisible(); } });
     await page.getByRole("tab", { name: "Prayer", exact: true }).click();
@@ -208,6 +239,18 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
     expect(wall.requests).toHaveLength(1);
     expect(wall.requests[0].displayName).toBeNull();
     expect(wall.requests[0].authorId).toBeUndefined();
+    // The member's prayer wall tab: the published request, no author.
+    const memberWall = m.locator("[data-live-prayer-wall]");
+    const openWall = async () => {
+      await m.getByRole("tab", { name: "Prayer wall", exact: true }).click();
+      await expect(memberWall.getByText("Please pray for my mother's recovery")).toBeVisible();
+    };
+    // The request sheet is still open on its thank-you note; close it first.
+    await m.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await openWall();
+    await expect(memberWall.getByText("Martha")).toHaveCount(0);
+    await shoot(m, "member-prayer-wall", { touch: "[data-live-stream]", prepare: openWall });
 
     // End the stream: no way to go live again (founder, 10 Dec 2026).
     await page.getByRole("tab", { name: "Stream", exact: true }).click();

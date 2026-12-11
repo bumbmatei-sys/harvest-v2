@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { LiveComments } from "@/components/communities/live/live-comments";
 import { LivePrayerSheet } from "@/components/communities/live/live-prayer-sheet";
+import { LivePrayerWall } from "@/components/communities/live/live-prayer-wall";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -43,8 +44,8 @@ function NotesView({ notes, pageHref }: { notes: LiveNotes | null; pageHref: str
 /**
  * The member's Live page, the kit's course detail: the title row (on phones and tablets the notes open from an icon button into the side sheet), the
  * click-to-load player in the two-thirds column with the stream's actions under it (give while live, prayer request, control room for hosts), and the
- * side column with the live comments and the sermon notes. On phones the page is full screen with its own back bar and the comments sit under the
- * player. While the stream is live the page tells the server the member is watching (heartbeat), at most every 30 seconds while visible.
+ * side column with the live comments, the sermon notes and, while the stream is live where prayer collection is on, the members' prayer wall. On phones
+ * the page is full screen with its own back bar and the comments (with the prayer wall as a second tab) sit under the player. While the stream is live the page tells the server the member is watching (heartbeat), at most every 30 seconds while visible.
  */
 export function LiveStream({ slug, event, others, notes, pageHref, comments, prayer, controlRoom, backHref }: {
   slug: string; event: LiveStreamEvent; others: { id: string; title: string; state: LiveState }[]; notes: LiveNotes | null; /** The notes page address without its page number (`?event=<id>&page=`). */ pageHref: string;
@@ -54,7 +55,7 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
 }) {
   const t = useTranslations("CommunityLive"), give = useTranslations("WaysToGive.public"), format = useFormatter(), router = useRouter();
   const [state, setState] = useState<LiveState>(event.state);
-  const [tab, setTab] = useState<"comments" | "notes">("comments");
+  const [tab, setTab] = useState<"comments" | "notes" | "wall">("comments");
 
   useEffect(() => {
     if (state !== "live") return;
@@ -67,6 +68,8 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
 
   const when = format.dateTime(new Date(event.startedAt ?? event.scheduledStart), { dateStyle: "medium", timeStyle: "short" });
   const notesView = <NotesView notes={notes} pageHref={pageHref} />;
+  // The member wall read is only open while the stream is live.
+  const wall = prayer && state === "live";
   const commentsView = comments ? <LiveComments slug={slug} eventId={event.id} state={event.state} commentsMode={event.commentsMode} onState={setState} />
     : <p className="text-sm text-muted-foreground">{t("comments.unavailable")}</p>;
 
@@ -116,13 +119,16 @@ export function LiveStream({ slug, event, others, notes, pageHref, comments, pra
         </div>
 
         <div className="min-w-0 space-y-4 lg:col-span-1 lg:space-y-6">
-          <Tabs value={tab} onValueChange={(value) => setTab(value as "comments" | "notes")} className="min-w-0 gap-4">
-            <TabsList aria-label={t("panels")} className="max-lg:hidden">
+          <Tabs value={wall || tab !== "wall" ? tab : "comments"} onValueChange={(value) => setTab(value as "comments" | "notes" | "wall")} className="min-w-0 gap-4">
+            <TabsList aria-label={t("panels")} className={wall ? "max-lg:h-auto! max-lg:w-full max-lg:[&_[role=tab]]:min-h-11" : "max-lg:hidden"}>
               <TabsTrigger value="comments">{t("comments.title")}</TabsTrigger>
-              <TabsTrigger value="notes">{t("notes.title")}</TabsTrigger>
+              <TabsTrigger value="notes" className="max-lg:hidden">{t("notes.title")}</TabsTrigger>
+              {wall && <TabsTrigger value="wall">{t("wall.title")}</TabsTrigger>}
             </TabsList>
-            <TabsContent value="comments" forceMount className="min-w-0 data-[state=inactive]:lg:hidden">{commentsView}</TabsContent>
+            {/* On phones the comments stay under the player unless the wall tab is chosen; the notes open from the sheet. */}
+            <TabsContent value="comments" forceMount className={tab === "wall" && wall ? "min-w-0 data-[state=inactive]:hidden" : "min-w-0 data-[state=inactive]:lg:hidden"}>{commentsView}</TabsContent>
             <TabsContent value="notes" className="min-w-0 max-lg:hidden">{notesView}</TabsContent>
+            {wall && <TabsContent value="wall" className="min-w-0"><LivePrayerWall slug={slug} eventId={event.id} /></TabsContent>}
           </Tabs>
         </div>
       </div>

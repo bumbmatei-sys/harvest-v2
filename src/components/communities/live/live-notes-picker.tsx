@@ -1,0 +1,96 @@
+/** Derived from Shadcn UI Kit item dashboard-modal3 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (public catalog screens; reuse approved 10 Dec 2026 for the Live screens). Local changes: docs/ui-sources.md. */
+"use client";
+
+import * as React from "react";
+import { useTranslations } from "next-intl";
+import { Check, FileText } from "lucide-react";
+
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useRequest } from "@/hooks/use-request";
+import { phoneFormDialog } from "@/lib/phone-form";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
+
+export type NotesDoc = { id: string; title: string };
+type ListedDoc = NotesDoc & { kind: string; ownerName: string };
+
+/**
+ * Choose the document used as a stream's sermon notes: the ministry's documents from the docs list route (its own search, so the command list does not
+ * filter; without a search the top-level documents), one choice, then Use as notes. The caller saves the choice through the Live event route; members
+ * see nothing until the read-only copy is published.
+ */
+export function LiveNotesPicker({ tenantId, open, chosen, onOpenChange, onChoose }: {
+  tenantId: string; open: boolean; chosen: string | null; onOpenChange: (open: boolean) => void; onChoose: (doc: NotesDoc) => Promise<string | void>;
+}) {
+  const t = useTranslations("CommunityLive.editor.notesPicker"), request = useRequest();
+  const [query, setQuery] = React.useState(""), q = useDebouncedValue(query.trim(), 250);
+  const [docs, setDocs] = React.useState<NotesDoc[] | "error" | null>(null);
+  const [selected, setSelected] = React.useState<NotesDoc | null>(null);
+  const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
+
+  React.useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void request<{ docs: ListedDoc[] }>(`/api/workspaces/${tenantId}/docs?${new URLSearchParams(q ? { q } : {})}`, { method: "GET" }).then((result) => {
+      if (!active) return;
+      setDocs(result.ok ? result.data.docs.filter((doc) => doc.kind === "document").map(({ id, title }) => ({ id, title })) : "error");
+    });
+    return () => { active = false; };
+  }, [open, q, request, tenantId]);
+
+  function change(next: boolean) {
+    if (busy) return;
+    if (!next) { setQuery(""); setSelected(null); setError(""); setDocs(null); }
+    onOpenChange(next);
+  }
+  async function use() {
+    if (!selected) return;
+    setBusy(true); setError("");
+    const failed = await onChoose(selected);
+    setBusy(false);
+    if (failed) { setError(failed); return; }
+    setQuery(""); setSelected(null); setDocs(null); onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={change}>
+      <DialogContent className={cn("sm:max-w-md", phoneFormDialog)} data-phone-form="" data-live-notes-picker="">
+        <DialogHeader>
+          <DialogTitle>{t("title")}</DialogTitle>
+          <DialogDescription>{t("description")}</DialogDescription>
+        </DialogHeader>
+        <Command shouldFilter={false} className="-mx-2 w-auto">
+          <CommandInput placeholder={t("search")} aria-label={t("search")} value={query} onValueChange={setQuery} className="max-lg:min-h-11" />
+          <CommandList className="max-lg:max-h-none">
+            {docs === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
+              : docs === "error" ? <p className="py-6 text-center text-sm text-muted-foreground" role="status">{t("failed")}</p>
+                : <>
+                  <CommandEmpty>{t("noMatch")}</CommandEmpty>
+                  <CommandGroup>
+                    {docs.map((doc) => {
+                      const on = selected ? selected.id === doc.id : chosen === doc.id;
+                      return <CommandItem key={doc.id} value={doc.id} data-checked={on} aria-checked={on} disabled={busy}
+                        className="min-h-11 lg:min-h-9" data-notes-doc={doc.title} onSelect={() => setSelected(doc)}>
+                        <Avatar aria-hidden="true"><AvatarFallback><FileText className="size-4" /></AvatarFallback></Avatar>
+                        <span className="min-w-0 flex-1 font-medium break-words">{doc.title || t("untitled")}</span>
+                        <Check aria-hidden="true" className={cn("size-4 text-foreground", !on && "invisible")} />
+                      </CommandItem>;
+                    })}
+                  </CommandGroup>
+                </>}
+          </CommandList>
+        </Command>
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <DialogFooter className="sm:items-center sm:justify-between">
+          <p className="text-muted-foreground text-xs">{selected ? selected.title || t("untitled") : t("pick")}</p>
+          <Button type="button" disabled={!selected || busy || selected.id === chosen} onClick={() => void use()}>{busy && <Spinner />}{t("use")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

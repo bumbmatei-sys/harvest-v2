@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Plus, RadioTower } from "lucide-react";
+import { FileText, Plus, RadioTower } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
+import { LiveNotesPicker, type NotesDoc } from "@/components/communities/live/live-notes-picker";
 import { liveTone } from "@/components/communities/live/live-stream";
 import { useCrmRequest } from "@/components/crm/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,9 +31,12 @@ const fromEvent = (event: LiveStepEvent, giveUrl = ""): Draft => ({ title: event
 /**
  * The community editor's Live step (L2), on the EditorShell step pattern and the shared form fields: the community's streams with their state, and a
  * form for one stream (title, video link, start time, comments mode and a give link shown while live). It saves through the Live event routes with the
- * event's version; going live and ending happen in the control room. The start time is fixed once a stream has started.
+ * event's version; going live and ending happen in the control room. The start time is fixed once a stream has started. Where documents are on, a saved
+ * stream also has its sermon notes: a ministry document chosen in the notes picker (saved through the event route) and an explicit Publish that makes
+ * the read-only copy members see (the notes manage route); edits to the document reach members only when published again.
  */
-export function CommunityLiveStep({ slug, initial, writable }: { slug: string; initial: LiveStepEvent[]; writable: boolean }) {
+export function CommunityLiveStep({ slug, initial, writable, notesTenant = null }: { slug: string; initial: LiveStepEvent[]; writable: boolean;
+  /** The ministry whose documents can be chosen as sermon notes, when documents are on. */ notesTenant?: string | null }) {
   const t = useTranslations("CommunityLive.editor"), states = useTranslations("CommunityLive.states"), format = useFormatter(), request = useCrmRequest(), id = useId();
   const [events, setEvents] = useState(initial), [editing, setEditing] = useState<string | "new" | null>(initial.length ? null : "new");
   const [draft, setDraft] = useState<Draft>(blank), [savedGive, setSavedGive] = useState("");
@@ -94,6 +98,16 @@ export function CommunityLiveStep({ slug, initial, writable }: { slug: string; i
     </li>)}
   </ul>;
 
+  /** Save the stored stream (not unsaved edits in the form) with a new notes choice; the event route checks the version. */
+  async function chooseNotes(docId: string | null) {
+    if (!current) return t("fixFields");
+    const body = { title: current.title, videoUrl: `https://youtu.be/${current.provider_video_id}`, scheduledStart: current.scheduled_start,
+      scheduledEnd: current.scheduled_end, state: current.state, commentsMode: current.comments_mode, version: current.version, notesDocId: docId };
+    const result = await request<LiveStepEvent>(`${base}/${current.id}`, { method: "PUT", body });
+    if (!result.ok) return result.error;
+    setEvents((previous) => previous.map((event) => event.id === result.data.id ? result.data : event));
+  }
+
   const form = editing && <Card><CardContent className="space-y-6">
     <FormSection title={current ? t("editTitle") : t("newTitle")} description={t("unlistedNotice")}>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -127,6 +141,7 @@ export function CommunityLiveStep({ slug, initial, writable }: { slug: string; i
         {!giveValid && <FieldError id={`${id}-give-error`}>{t("giveInvalid")}</FieldError>}
       </Field>
     </FormSection>
+    {current && notesTenant && <LiveNotesField key={current.id} base={`${base}/${current.id}/notes/manage`} tenantId={notesTenant} writable={editable} onChoose={chooseNotes} />}
     {editable && <div className="flex flex-wrap gap-2">
       {(current === null || current.state === "draft") && <>
         <Button className="min-h-11" disabled={busy} onClick={() => void save("scheduled")}>{t("schedule")}</Button>
@@ -147,4 +162,66 @@ export function CommunityLiveStep({ slug, initial, writable }: { slug: string; i
     {events.length ? list : !editing && <EmptyState icon={RadioTower} title={t("empty")} />}
     {form}
   </div>;
+}
+
+type NotesConfig = { docId: string | null; publishedAt: string | null };
+
+/**
+ * Sermon notes for one saved stream: the chosen document (or none), Choose or Change opens the notes picker, Remove clears the choice, and Publish copies
+ * the document's current pages into the read-only copy members see (Publish again after editing it; Unpublish hides it).
+ */
+function LiveNotesField({ base, tenantId, writable, onChoose }: { base: string; tenantId: string; writable: boolean; onChoose: (docId: string | null) => Promise<string | void> }) {
+  const t = useTranslations("CommunityLive.editor.notes"), format = useFormatter(), request = useCrmRequest();
+  const [config, setConfig] = useState<NotesConfig | null>(null), [doc, setDoc] = useState<NotesDoc | null>(null);
+  const [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void request<NotesConfig>(base, { method: "GET" }).then(async (result) => {
+      if (!active) return;
+      if (!result.ok) { setError(result.error); return; }
+      setConfig(result.data);
+      if (!result.data.docId) return;
+      const read = await request<{ doc: NotesDoc }>(`/api/workspaces/${tenantId}/docs/${result.data.docId}`, { method: "GET" });
+      if (active) setDoc(read.ok ? { id: read.data.doc.id, title: read.data.doc.title } : { id: result.data.docId, title: "" });
+    });
+    return () => { active = false; };
+  }, [base, request, tenantId]);
+
+  async function choose(next: NotesDoc | null) {
+    setError(""); setNotice("");
+    const failed = await onChoose(next ? next.id : null);
+    if (failed) return failed;
+    setDoc(next); setConfig((previous) => ({ docId: next?.id ?? null, publishedAt: previous?.publishedAt ?? null }));
+    setNotice(t(next ? "chosen" : "removed"));
+  }
+  async function publish(action: "publish" | "unpublish") {
+    setBusy(true); setError(""); setNotice("");
+    const result = await request<{ publishedAt: string | null }>(base, { method: "POST", body: { action } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setConfig((previous) => ({ docId: previous?.docId ?? null, publishedAt: result.data.publishedAt }));
+    setNotice(t(action === "publish" ? "publishedNotice" : "unpublishedNotice"));
+  }
+
+  return <FormSection title={t("title")}>
+    <div className="space-y-3" data-live-notes-field="">
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+      {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+      <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2">
+        <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0 flex-1 break-words font-medium" data-live-notes-doc="">{config === null ? t("loading") : doc ? doc.title || t("untitled") : t("none")}</span>
+        {config?.publishedAt
+          ? <StatusBadge tone="success" label={t("publishedAt", { when: format.dateTime(new Date(config.publishedAt), { dateStyle: "medium", timeStyle: "short" }) })} dot />
+          : config && doc && <StatusBadge tone="pending" label={t("notPublished")} dot />}
+      </div>
+      {writable && config && <div className="flex flex-wrap gap-2">
+        <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => setPicking(true)}>{t(doc ? "change" : "choose")}</Button>
+        {doc && <Button className="min-h-11" disabled={busy} onClick={() => void publish("publish")}>{t(config.publishedAt ? "publishAgain" : "publish")}</Button>}
+        {config.publishedAt && <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void publish("unpublish")}>{t("unpublish")}</Button>}
+        {doc && !config.publishedAt && <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void choose(null).then((failed) => { if (failed) setError(failed); })}>{t("remove")}</Button>}
+      </div>}
+      <LiveNotesPicker tenantId={tenantId} open={picking} chosen={doc?.id ?? null} onOpenChange={setPicking} onChoose={choose} />
+    </div>
+  </FormSection>;
 }
