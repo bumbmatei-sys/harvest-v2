@@ -1,4 +1,4 @@
-/** Harvest-owned composition, no kit code of its own: the public header is BioCover and BioHeader (profile-block2, free, approved 2026-11-27) and each place is BioLocation (contact10, premium, approved 2026-11-27). Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own: on a phone it opens in the shared phone drawer (drawer1, free, approved 2026-12-04; for this preview 2026-12-10); the public header is BioCover and BioHeader (profile-block2, free, approved 2026-11-27) and each place is BioLocation (contact10, premium, approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import { Clock, ExternalLink, Globe, Mail, Phone } from "lucide-react";
@@ -6,7 +6,7 @@ import type { BioView } from "@/lib/link-in-bio";
 import { addressLine, type MinistryPageDraft } from "@/lib/ministry-page";
 import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
 import { BioLocation } from "@/components/link-in-bio/blocks/bio-location";
-import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { PhoneDrawer } from "@/components/phone-drawer";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
@@ -25,11 +25,7 @@ export function MinistryPagePreview({ open, onOpenChange, draft, logo, cover }: 
   const times = draft.serviceTimes.visibility === "public" ? draft.serviceTimes.items.map((time) => time.value.trim()).filter(Boolean) : [];
   const places = draft.locations.filter((location) => location.visibility === "public");
   const description = shown("description");
-  return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md" aria-describedby={undefined} data-ministry-preview="">
-      {phone && <PhoneDetailHeader title="" backLabel={t("preview.close")} onBack={() => onOpenChange(false)} />}
-      <SheetHeader className="sr-only"><SheetTitle>{t("preview.title")}</SheetTitle></SheetHeader>
-      <div className="@container flex flex-col gap-5 pb-8">
+  const body = <div className="@container flex flex-col gap-5 pb-8">
         {showCover ? <BioCover cover={cover} /> : <div className="h-6" />}
         <div className="flex flex-col gap-5 px-5">
           <BioHeader view={view} photo={draft.images.logo.visibility === "public" ? logo : null} preview Title="h2" />
@@ -43,7 +39,13 @@ export function MinistryPagePreview({ open, onOpenChange, draft, logo, cover }: 
             <ul className="space-y-1 text-muted-foreground">{times.map((time, index) => <li key={index}>{time}</li>)}</ul></section>}
           {places.map((location) => <BioLocation key={location.key} label={location.name} address={addressLine(location)} inert={{ tabIndex: -1 }} onOpen={(event) => event.preventDefault()} />)}
         </div>
-      </div>
+      </div>;
+  // Phones: the full-screen phone drawer with its back arrow (a native detail view); desktop keeps the side sheet.
+  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} size="full" title={t("preview.title")} data-ministry-preview="">{body}</PhoneDrawer>;
+  return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md" aria-describedby={undefined} data-ministry-preview="">
+      <SheetHeader className="sr-only"><SheetTitle>{t("preview.title")}</SheetTitle></SheetHeader>
+      {body}
     </SheetContent>
   </Sheet>;
 }

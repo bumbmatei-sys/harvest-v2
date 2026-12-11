@@ -31,7 +31,7 @@ export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: Secti
       {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-0 flex-auto">
         <Link href={section.href} aria-current={section.active ? "page" : undefined} data-phone-section-segment="" data-section-pill={index}
           onClick={select ? (event) => select(index, event) : undefined}
-          className={cn("relative flex h-[30px] w-full items-center justify-center overflow-visible whitespace-nowrap rounded-[25px] px-2.5 py-[5px] text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-[7px]",
+          className={cn("relative flex h-[30px] w-full items-center justify-center overflow-visible whitespace-nowrap rounded-[25px] px-2.5 py-[5px] text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[399.98px]:px-[7px]",
             section.active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-control-muted hover:text-control-foreground")}>
           <span className="truncate">{t(section.label)}</span>
         </Link>

@@ -1,5 +1,5 @@
 {
-  "id": "19babda6-f591-404d-920b-76e1c3923e58",
+  "id": "37f15979-0768-4b9b-9bd7-61f20996935f",
   "prevId": "50e4e1e4-aa41-40e0-84d2-ca94dbd694d1",
   "version": "7",
   "dialect": "postgresql",
@@ -5321,73 +5321,6 @@
         "bio_messages_expiry": {
           "name": "bio_messages_expiry",
           "value": "\"bio_messages\".\"expires_at\" > \"bio_messages\".\"created_at\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.bio_page_views": {
-      "name": "bio_page_views",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page_id": {
-          "name": "page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk": {
-          "name": "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk",
-          "tableFrom": "bio_page_views",
-          "tableTo": "bio_pages",
-          "columnsFrom": [
-            "tenant_id",
-            "page_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "bio_page_views_tenant_id_page_id_day_pk": {
-          "name": "bio_page_views_tenant_id_page_id_day_pk",
-          "columns": [
-            "tenant_id",
-            "page_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bio_page_views_count": {
-          "name": "bio_page_views_count",
-          "value": "\"bio_page_views\".\"views\" > 0"
         }
       },
       "isRLSEnabled": false

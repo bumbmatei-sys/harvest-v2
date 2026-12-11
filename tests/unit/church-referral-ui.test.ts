@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consentFields, fillWording, isPending, liaisonCandidates, recipientCanOpen, recipientCanReport, referralPayload, referralReference, referralTone, utcToday } from "../../src/lib/church-referral-ui";
+import { churchLabel, consentFields, fillWording, isPending, liaisonCandidates, recipientCanOpen, recipientCanReport, referralPayload, referralReference, referralTone, utcToday } from "../../src/lib/church-referral-ui";
 import type { MemberAccess } from "../../src/lib/member-access-ui";
 
 const member = (userId: string, role: string, grants: MemberAccess["grants"] = {}): MemberAccess => ({ userId, role, grants, canManageAdmins: false, name: userId, email: `${userId}@example.invalid` });
@@ -29,8 +29,13 @@ describe("church referral screens", () => {
     expect(referralReference("0a1b2c3d-0000-4000-8000-000000000000")).toBe("0A1B2C3D");
   });
   it("offers as liaisons only the people the server accepts", () => {
-    const members = [member("o", "owner"), member("a", "admin"), member("m", "member"), member("v", "viewer"), member("cm", "collaborator", { connect: "manage" }), member("cv", "collaborator", { connect: "view" }), member("g", "guest")];
+    const members = [member("o", "owner"), member("a", "admin"), member("m", "member"), member("v", "viewer"), member("cm", "collaborator", { connect: "manage" }), member("cv", "collaborator", { connect: "view" }), member("cn", "collaborator", { crm: "manage" }), member("g", "guest")];
     expect(liaisonCandidates(members).map((item) => item.userId)).toEqual(["o", "a", "m", "cm"]);
+  });
+  it("shows a church's published public name, or the neutral label when it has none", () => {
+    expect(churchLabel("Grace Chapel", "Unnamed church")).toBe("Grace Chapel");
+    expect(churchLabel(null, "Unnamed church")).toBe("Unnamed church");
+    expect(churchLabel("  ", "Unnamed church")).toBe("Unnamed church");
   });
   it("uses the UTC date, as the server compares the consent date", () => {
     expect(utcToday(new Date("2026-12-10T23:30:00-05:00"))).toBe("2026-12-11");
