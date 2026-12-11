@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mappingSchema, targetsFor, type ImportEntity } from "@/lib/crm-import";
 import { useCrmRequest } from "../request";
+import { phoneRadioTap } from "@/lib/phone-form";
 
 type Summary = { id: string; version: number; status: string; rowCount: number; stats: Record<string, number | undefined> };
 
@@ -73,10 +74,10 @@ export function MappingStep({ tenantId, importId, entity, headers, samples, mapp
     </div>
     {problems.length > 0 && <Alert><AlertDescription><ul className="list-disc pl-4">{problems.map((code) => <li key={code}>{t(`mappingProblems.${code as "name_required"}`)}</li>)}</ul></AlertDescription></Alert>}
     <FieldSet><FieldLegend variant="label">{t("onMatch")}</FieldLegend>
-      <FieldDescription className="text-xs">{t("onMatchHelp")}</FieldDescription>
+      <FieldDescription className="text-xs max-lg:sr-only">{t("onMatchHelp")}</FieldDescription>
       <RadioGroup value={onMatch} onValueChange={(value) => { setOnMatch(value as "skip" | "fill"); void save({ onMatch: value as "skip" | "fill" }); }} className="gap-3">
         {(["skip", "fill"] as const).map((value) => <Label key={value} htmlFor={`on-match-${value}`} className="flex min-h-11 items-start gap-2">
-          <RadioGroupItem id={`on-match-${value}`} value={value} aria-describedby={`on-match-${value}-help`} className="mt-0.5" />
+          <RadioGroupItem id={`on-match-${value}`} value={value} aria-describedby={`on-match-${value}-help`} className={`mt-0.5 ${phoneRadioTap}`} />
           <div><span>{value === "skip" ? t("skipMatches") : t("fillEmpty")}</span>
             <p id={`on-match-${value}-help`} className="text-xs text-muted-foreground">{value === "skip" ? t("skipMatchesHelp") : t("fillEmptyHelp")}</p></div>
         </Label>)}

@@ -34,14 +34,14 @@ export function FormNew({ tenantId, destinations, template: initial }: { tenantI
   }
   const icon = (value: string) => value === "people" ? UsersRound : value === "organizations" ? Building2 : Kanban;
 
-  return <div className="relative mx-auto w-full max-w-5xl space-y-8 py-6" data-form-new>
-    <Button asChild variant="ghost" size="icon" className="absolute end-0 top-0 size-11"><Link href={back} aria-label={t("close")}><X aria-hidden="true" /></Link></Button>
+  return <div className="relative mx-auto w-full max-w-5xl space-y-8 py-6 phone-page:space-y-5 phone-page:py-0" data-form-new>
+    <Button asChild variant="ghost" size="icon" className="absolute end-0 top-0 size-11 phone-page:hidden"><Link href={back} aria-label={t("close")}><X aria-hidden="true" /></Link></Button>
     {template === null ? <section className="space-y-6" aria-labelledby="new-template-title">
       <h1 id="new-template-title" className="text-center text-2xl font-semibold tracking-tight">{t("chooseTemplate")}</h1>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 phone-page:gap-3">
         {[...templateIds, "scratch" as const].map((id) => <li key={id}>
           <Card className="h-full p-0 transition-colors hover:bg-accent/40 focus-within:ring-[3px] focus-within:ring-ring/50">
-            <button type="button" onClick={() => choose(id)} data-template={id} className="flex min-h-32 w-full flex-col items-start gap-3 rounded-xl p-5 text-left outline-none">
+            <button type="button" onClick={() => choose(id)} data-template={id} className="flex min-h-32 w-full flex-col items-start gap-3 rounded-xl p-5 text-left outline-none phone-page:min-h-16 phone-page:flex-row phone-page:items-center phone-page:p-4">
               <Illustration name={templateCover[id]} size="sm" />
               <span className="space-y-1"><span className="block font-semibold">{id === "scratch" ? t("scratch") : tt(`${id}.name`)}</span>{id !== "scratch" && <span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span>}</span></button></Card></li>)}
       </ul></section>

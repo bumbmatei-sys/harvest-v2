@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useDocsCall } from "@/components/docs/docs-api";
 import { PanelShell } from "@/components/docs/panels/panel-shell";
 import type { VersionRow } from "@/server/docs-history";
+import { phoneFormDialog } from "@/lib/phone-form";
 
 /** Earlier versions of the open page: list, view and restore. A restore keeps the text it replaces as a version. */
 export function HistoryPanel({ tenantId, docId, pageId, canEdit, pageVersion, onRestored, onClose }: { tenantId: string; docId: string; pageId: string; canEdit: boolean; pageVersion: () => number; onRestored: () => void; onClose: () => void }) {
@@ -23,7 +24,7 @@ export function HistoryPanel({ tenantId, docId, pageId, canEdit, pageVersion, on
       : <ul className="space-y-2 p-4" data-history>{rows?.map((v) => <li key={v.id} className="rounded-lg border p-3"><p className="text-sm font-medium">{when(v.createdAt)}</p>
         <p className="text-xs text-muted-foreground">{t("versionMeta", { reason: t(`versionReason.${v.reason}`), author: v.authorName, words: t("wordCount", { count: v.words }) })}</p>
         <div className="mt-2 flex gap-1"><Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" onClick={() => void open(v)}>{t("viewVersion")}</Button>{canEdit && <Button type="button" variant="ghost" size="sm" className="min-h-11 lg:min-h-8" onClick={() => setRestore(v)}>{t("restoreVersion")}</Button>}</div></li>)}</ul>}
-    <Dialog open={view !== null} onOpenChange={(o) => !o && setView(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" aria-describedby={undefined}>
+    <Dialog open={view !== null} onOpenChange={(o) => !o && setView(null)}><DialogContent className={`max-h-[90dvh] overflow-y-auto sm:max-w-2xl ${phoneFormDialog}`} data-phone-form="" aria-describedby={undefined}>
       <DialogHeader><DialogTitle>{view ? t("versionFrom", { when: when(view.row.createdAt) }) : ""}</DialogTitle></DialogHeader>
       {view && <div className="docs-prose rounded-md border p-4" data-version-view dangerouslySetInnerHTML={{ __html: view.html }} />}
       <DialogFooter><Button type="button" variant="outline" className="min-h-11" onClick={() => setView(null)}>{t("close")}</Button>{canEdit && view && <Button type="button" className="min-h-11" onClick={() => { setRestore(view.row); setView(null); }}>{t("restoreVersion")}</Button>}</DialogFooter></DialogContent></Dialog>

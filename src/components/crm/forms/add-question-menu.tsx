@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import { AlignLeft, Calendar, ChevronLeft, ChevronRight, CircleDot, Contact, Hash, Layers, PenLine, Paperclip, Plus, Search, Tag, Type, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { menuGroups, type CrmField, type MenuItem } from "@/lib/crm-forms";
 
@@ -12,12 +14,13 @@ const groupIcon: Record<string, LucideIcon> = { crm: UserRound, short: Type, lon
 /**
  * The add-question menu: a searchable list of question types grouped like the reference builder, with a submenu per group that offers a new
  * question or one saved to a CRM field. From 768px the submenu sits beside the list; on a phone it replaces it (Back returns). Arrow keys move,
- * Right opens a submenu, Left goes back, Escape closes.
+ * Right opens a submenu, Left goes back, Escape closes. Below 1024px the same menu opens in the shared bottom drawer (sheet6 / drawer1), every type grouped as on
+ * the desktop.
  */
 export function AddQuestionMenu({ usedFields, disabled, onAdd, full = false }: { usedFields: readonly CrmField[]; disabled?: boolean; onAdd: (item: MenuItem) => void; full?: boolean }) {
   const t = useTranslations("CrmForms.menu");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [group, setGroup] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), phone = useIsMobile();
   const items = (g: (typeof menuGroups)[number]) => g.items;
   const flat = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -55,14 +58,10 @@ export function AddQuestionMenu({ usedFields, disabled, onAdd, full = false }: {
       {(() => { const Icon = groupIcon[item.mapTo ? "crm" : menuGroups.find((g) => g.items.includes(item))?.id ?? "short"]; return <Icon className="size-4 text-muted-foreground" aria-hidden="true" />; })()}
       <span className="min-w-0 flex-1 truncate">{t(`items.${item.id}`)}</span></button>)}
   </div>;
-  return <Popover open={open} onOpenChange={reset}>
-    <PopoverTrigger asChild>
-      <Button type="button" variant="secondary" disabled={disabled} className={cn("min-h-12 w-full rounded-xl text-base", !full && "max-w-3xl")} data-add-question><Plus aria-hidden="true" />{t("add")}</Button>
-    </PopoverTrigger>
-    <PopoverContent align="center" className="w-[min(94vw,38rem)] p-0" onKeyDown={keys} data-add-question-menu>
-      <div ref={root} className="flex max-h-[min(70vh,28rem)] flex-col">
+  const trigger = <Button type="button" variant="secondary" disabled={disabled} className={cn("min-h-12 w-full rounded-xl text-base", !full && "max-w-3xl")} data-add-question onClick={phone ? () => reset(true) : undefined}><Plus aria-hidden="true" />{t("add")}</Button>;
+  const body = <div ref={root} className={cn("flex flex-col", !phone && "max-h-[min(70vh,28rem)]")} onKeyDown={phone ? keys : undefined}>
         <div className="flex items-center gap-2 border-b px-3"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
-          <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" /></div>
+          <input autoFocus={!phone} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" /></div>
         <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-2 md:divide-x">
           {query.trim() ? <div className="space-y-0.5 p-2 md:col-span-2" role="group" aria-label={t("results")}>
             {flat.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">{t("noResults")}</p>}
@@ -73,20 +72,24 @@ export function AddQuestionMenu({ usedFields, disabled, onAdd, full = false }: {
             <div className={cn("space-y-0.5 p-2", current && "max-md:hidden")}>
               <p className="px-3 pt-1 text-xs font-medium text-muted-foreground">{t("types")}</p>
               {menuGroups.filter((g) => g.id !== "layout").map((g) => { const Icon = groupIcon[g.id]; return <button key={g.id} type="button" data-menu-item data-group={g.id} aria-expanded={group === g.id}
-                className={cn(row, group === g.id && "bg-accent")} onClick={() => setGroup(g.id)} onMouseEnter={() => setGroup(g.id)}>
+                className={cn(row, group === g.id && "bg-accent")} onClick={() => setGroup(g.id)} onMouseEnter={phone ? undefined : () => setGroup(g.id)}>
                 <Icon className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t(`groups.${g.id}`)}</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></button>; })}
               <p className="px-3 pt-3 text-xs font-medium text-muted-foreground">{t("layout")}</p>
               {menuGroups.find((g) => g.id === "layout")!.items.map((item) => <button key={item.id} type="button" data-menu-item className={row} onClick={() => pick(item)}>
                 <Layers className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t(`items.${item.id}`)}</span></button>)}
             </div>
             {current && current.id !== "layout" ? <div className="space-y-1 p-2" data-submenu={current.id}>
-              <Button type="button" variant="ghost" className="min-h-11 md:hidden" onClick={() => setGroup(null)}><ChevronLeft aria-hidden="true" />{t("back")}</Button>
+              <Button type="button" variant="ghost" className={cn("min-h-11 md:hidden", phone && "hidden")} onClick={() => setGroup(null)}><ChevronLeft aria-hidden="true" />{t("back")}</Button>
               {sub(t("newQuestion"), current.items.filter((item) => !item.mapTo))}
               {sub(t("saveToCrm"), current.items.filter((item) => item.mapTo))}
             </div> : <div className="hidden p-2 md:block" aria-hidden="true" />}
           </>}
         </div>
-      </div>
-    </PopoverContent>
+      </div>;
+  if (phone) return <>{trigger}
+    <PhoneDrawer open={open} onOpenChange={reset} title={t("add")} onBack={current ? () => setGroup(null) : undefined} data-add-question-menu="">{body}</PhoneDrawer></>;
+  return <Popover open={open} onOpenChange={reset}>
+    <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <PopoverContent align="center" className="w-[min(94vw,38rem)] p-0" onKeyDown={keys} data-add-question-menu>{body}</PopoverContent>
   </Popover>;
 }
