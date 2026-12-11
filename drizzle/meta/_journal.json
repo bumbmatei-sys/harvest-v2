@@ -1590,6 +1590,13 @@
       "when": 1796985117208,
       "tag": "0233_account_export_notification_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1796985177208,
+      "tag": "0234_feature_role_contracts",
+      "breakpoints": true
     }
   ]
 }

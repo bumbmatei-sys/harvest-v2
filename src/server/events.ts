@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import { eventCalendarFile, type CalendarEvent } from "../lib/event-calendar";
 import { message } from "../i18n/messages";
 import { withUser } from "./tenancy";
@@ -45,8 +45,21 @@ async function operate<T>(db: Database, user: string, tenantId: string, id: stri
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   const tenant = uuid.safeParse(tenantId), eventId = id === null ? null : uuid.safeParse(id);
   if (!tenant.success || (eventId && !eventId.success)) throw new AccessError(404, message("Errors.communityNotFound"));
-  return withUser(db, user, async (tx) => (await tx.execute<{ result: EventResponse<T> }>(
+  return withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: EventResponse<T> }>(
     sql`select public.events_operate(${tenant.data}::uuid,${eventId?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result);
+}
+
+/** Events also serve community attendees without ministry membership. Resolve feature grants only in a verified ministry membership. */
+export function withEventActor<T>(db: Database, user: string, tenant: string, run: (tx: Transaction) => Promise<T>) {
+  return withUser(db, user, async (tx) => {
+    await tx.execute(sql`
+      select set_config('app.tenant_id', coalesce((
+        select tenant_id::text from public.workspace_members
+        where tenant_id = ${tenant}::uuid and user_id = ${user}
+      ), ''), true)
+    `);
+    return run(tx);
+  });
 }
 
 function resultData<T>(result: EventResponse<T>): T {
@@ -148,7 +161,8 @@ async function operateCheckin<T>(db: Database, user: string, tenantId: string, i
   if (!eventCheckinsEnabled() || !tenant.success || !event.success) {
     throw new AccessError(404, message("Errors.communityNotFound"));
   }
-  return withUser(db, user, async (tx) => (await tx.execute<{ result: T }>(
+  // Check-in shares events_is_manager with the roster (0219), so it resolves feature grants the same way.
+  return withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: T }>(
     sql`select public.event_checkin_operate(${tenant.data}::uuid, ${event.data}::uuid, ${action}, ${JSON.stringify(input)}::jsonb) as result`,
   )).rows[0].result);
 }

@@ -105,7 +105,11 @@ it("matches roster access for all workspace roles and isolates ministries", asyn
     } });
     expect(await eventRoster(fixture.db, actor, tenantId, id, null)).toHaveLength(2);
   }
-  for (const actor of [...deniedRoles.map(role => role === "member" ? member : role), visitor, outsider]) {
+  // A collaborator with Communities at manage is an event manager (events_is_manager, 0219): the roster and check-in share that rule.
+  expect(await eventRoster(fixture.db, "collaborator", tenantId, id, null)).toHaveLength(2);
+  expect(await call(list, id, "collaborator")).toMatchObject({ status: 200 });
+  expect(await call(apply, id, "collaborator", { body: tap(visitor) })).toMatchObject({ status: 200 });
+  for (const actor of [...deniedRoles.filter(role => role !== "collaborator").map(role => role === "member" ? member : role), visitor, outsider]) {
     await expect(eventRoster(fixture.db, actor, tenantId, id, null)).rejects.toMatchObject({ status: 404 });
     expect(await call(list, id, actor)).toMatchObject({ status: 404 });
     expect(await call(apply, id, actor, { body: tap(visitor) })).toMatchObject({ status: 404 });
