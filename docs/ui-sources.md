@@ -827,7 +827,7 @@ The founder approved the M7 kit list (rows 1 to 24 of `docs/plans/harvest-mobile
 | `date-picker-example1` (10) | `src/components/social/phone/phone-schedule-sheet.tsx` | 7 of 120 (5%) | 7 of 11 | An 11-line demo; the sheet around it is the prototype's Schedule post with the time, zone and schedule menu. |
 | `switch-card1` (8) | `src/components/social/phone/phone-post-settings.tsx` | 10 of 109 (9%) | 10 of 111 | The row card without react-hook-form or zod 3; icons, details when on, required titles and TikTok above. |
 
-Harvest-owned, no kit row: the phone frame itself (`src/components/social/phone/phone-composer.tsx`: the close button, "New post", the Schedule pill, the author line, the full-height text area, the per-platform card with its sync line, the toolbar and the status line). It composes the items above and existing Harvest components (Button, Textarea, Popover emoji picker, DestinationCard as "More for X", ComposerPreview in a bottom sheet, the desktop's ReviewDialog, ScheduleManager and drafts list); no row of the approved list covers a phone page frame or toolbar. Not used in this PR: `dashboard-dropdown7` (its listed alternative `dropdown-menu3` is used for the schedule menu), `prompt-input2` (dictation, M17) and `repeater5` (threads, M17); the other rows belong to later M7 PRs.
+Harvest-owned, no kit row: the phone frame itself (`src/components/social/phone/phone-composer.tsx`: the close button, "New post", the More menu at the right, the author line, the full-height text area, the per-platform card with its sync line, the toolbar with the Schedule icon at its end (founder, 11 Dec: moved from a top pill; shared `Button`, lucide `CalendarClock`) and the status line). It composes the items above and existing Harvest components (Button, Textarea, Popover emoji picker, DestinationCard as "More for X", ComposerPreview in a bottom sheet, the desktop's ReviewDialog, ScheduleManager and drafts list); no row of the approved list covers a phone page frame or toolbar. Not used in this PR: `dashboard-dropdown7` (its listed alternative `dropdown-menu3` is used for the schedule menu), `prompt-input2` (dictation, M17) and `repeater5` (threads, M17); the other rows belong to later M7 PRs.
 
 ### Harvest Mobile M3: phone Home overview (approved 3 Dec 2026)
 
@@ -1480,6 +1480,16 @@ Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code c
 | Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
 
 Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.
+
+### Harvest Mobile M17 (partial): dictation in the phone composer (founder approval, 11 Dec 2026, "Approve all mobile kits", area 5)
+
+The phone composer's dictation button (Eden 14; prototype plan: "a dictation button at the right of the first line"). Threads wait for their server work; the platform chips with the own-text dot are unchanged (`phone-chips.tsx`).
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `prompt-input2` | premium (approved 3 Dec, M7 row 4, only the mic control) | `src/components/social/phone/phone-dictation.tsx` | `PromptInputButton` only, from the already installed `src/components/ui/prompt-input.tsx` (identical to the item's file for that component) | A 44px rounded square (Eden draws 40px) with a waveform in the violet accent fill, a stop square while listening (`aria-pressed`); the one-line note the first time on a device that the browser may use its own speech service, or a short error line, sits full width above the toolbar so the text keeps its width. Not shown where the browser has no speech recognition. No package added: the item's `ai`, `motion` and `nanoid` dependencies are for parts not used. |
+
+Reuse: `use-dictation.ts` (Web Speech API, the text area's value is what was there plus everything heard) and `src/lib/social/dictation.ts` (pure rules with unit tests). The composer state, counters and checks are unchanged; dictated text is ordinary shared text.
 
 ### Harvest Mobile M10 (partial): personal Home and the account menu on phones (founder approval, 11 Dec 2026, "Approve all mobile kits", area 1)
 
