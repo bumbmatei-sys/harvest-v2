@@ -7,6 +7,10 @@ import { useMediaQuery } from "@/hooks/use-media-query"
 
 /** Sonner switches to its full-width phone layout at this width; the position follows the same breakpoint. */
 const phoneQuery = "(max-width: 600px)"
+/** Below Tailwind's lg breakpoint the phone dock (page pills row and tab bar) stays at the bottom of the screen, tablets included. */
+const dockQuery = "(max-width: 1023.98px)"
+/** The dock's full height (8px top padding, 44px page pills row, 8px gap, 44px tab bar, 12px bottom padding) plus a 16px gap. */
+const dockClearance = 132
 /** Distance from the screen edge plus the device safe area (notch, home indicator), so a toast never sits under either. */
 const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc(${gap}px + env(safe-area-inset-${side}, 0px))`
 
@@ -15,15 +19,17 @@ const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc($
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
  * One position for the whole app: bottom right from 601px; on phones full width at the top, clear of the bottom navigation, sticky save
- * bars, the chat composer and the on-screen keyboard. Both keep the safe-area insets.
+ * bars, the chat composer and the on-screen keyboard. Both keep the safe-area insets. Between 601px and lg the bottom-right toast sits above
+ * the phone dock, so neither the toast nor its 44px close button covers the dock's pills.
  */
 function Toaster({ ...props }: ToasterProps) {
   const t = useTranslations("ComponentsUiToaster")
   const phone = useMediaQuery(phoneQuery)
+  const dock = useMediaQuery(dockQuery)
   return (
     <Sonner
       position={phone ? "top-center" : "bottom-right"}
-      offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(24, "bottom"), left: edge(24, "left") }}
+      offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
       mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: edge(16, "bottom"), left: edge(16, "left") }}
       duration={5000}
       visibleToasts={3}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canCreate, filterPhoneCreate, filterPhoneSearch, navEntries, navModes, sectionLabel, phoneCreateKinds, phoneTabs, resolveModeNavigation, resolvePhoneNavigation, phoneSectionPage, type NavFeature, type NavLabelKey, type PhoneCreateGroup } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 import { phoneMenuEnabled } from "../../src/server/phone-menu";
+import { can } from "../../src/lib/permissions";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
@@ -17,7 +18,8 @@ describe("phone menu (Harvest Mobile M1)", () => {
   });
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode, keepTop: true }).groups.flatMap((group) => group.items.map((item) => item.id)));
-    const phoneOnly = role === "owner" || role === "admin" ? ["socialPublish"] : [];
+    // M8: Your access is every member's own; Analytics follows catalog:manage (the read itself admits owners and admins only).
+    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish", "socialDashboard", "newsletterDashboard"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics"] : [])];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });
   it("marks a section's home page (founder, 4 Dec 2026): the pill names any other page, and the + belongs to the home pages", () => {
@@ -36,14 +38,22 @@ describe("phone menu (Harvest Mobile M1)", () => {
     // A record page is no section home page.
     expect(phone("owner", `${root}/crm/people/00000000-0000-4000-8000-000000000009`).landing).toBe(false);
   });
-  it("orders the Social pills like the prototype: Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
+  it("orders the Social pills: Dashboard first (founder, 11 Dec 2026), then Publish, Scheduled, Analytics, Inbox, Auto DM, Ads, Discover", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
     const social = phone("owner", `${root}/social/publish`);
-    expect(social.section?.items.map((item) => item.id)).toEqual(["socialPublish", "planner", "socialAnalytics", "inbox", "autoDm", "ads", "discover"]);
-    expect(social.section?.items.map((item) => shellLabels[item.label])).toEqual(["Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
+    expect(social.section?.items.map((item) => item.id)).toEqual(["socialDashboard", "socialPublish", "planner", "socialAnalytics", "inbox", "autoDm", "ads", "discover"]);
+    expect(social.section?.items.map((item) => shellLabels[item.label])).toEqual(["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
     expect(social.section?.items.find((item) => item.active)?.id).toBe("socialPublish");
     expect(social.dock).toBe(true);
     expect(phone("owner", `${root}/social/planner`).section?.items.find((item) => item.active)?.id).toBe("planner");
+  });
+  it("puts every section's Dashboard pill first (founder, 11 Dec 2026)", () => {
+    for (const tab of phone("owner").tabs) for (const section of tab.sections) {
+      const at = section.items.findIndex((item) => item.label === "phoneDashboard");
+      if (at >= 0) expect(at, `${tab.id}/${section.id}`).toBe(0);
+    }
+    // The open section's landing page is then its Dashboard.
+    expect(phone("owner", `${root}/social/publish`).section?.href).toBe(`${root}/social/dashboard`);
   });
   it("hides entries whose feature is off", () => {
     expect(ids("owner", [])).not.toContain("planner");
@@ -52,17 +62,25 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it("labels and groups each tab's top pills like the prototype, with Discover a page under Social", () => {
     const shellLabels = messages.ComponentsAppShell as unknown as Record<string, string>;
     const pills = Object.fromEntries(phone("owner").tabs.map((tab) => [tab.id, tab.sections.map((section) => shellLabels[section.label])]));
-    expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling"] });
+    expect(pills).toEqual({ home: ["Overview", "Office", "Ministry"], people: ["CRM", "Connect", "Giving"], publish: ["Social", "Newsletter", "Website"], store: ["Selling", "Your access", "Analytics"] });
     const social = phone("owner", `${root}/discover/manage`);
     expect([social.tab?.id, social.section?.id]).toEqual(["publish", "social"]);
     expect(social.section?.items.map((item) => item.id).at(-1)).toBe("discover");
     expect(phone("owner", `${root}/communities`).section?.id).toBe("selling");
+    // Harvest Mobile M8: Your access and Analytics are the Store tab's own sections, each one page with the dock; a viewer has no Analytics.
+    expect(["access", "analytics"].map((id) => phone("owner", `${root}/store/${id}`)).map((nav) => [nav.tab?.id, nav.section?.id, nav.dock])).toEqual([["store", "access", true], ["store", "analytics", true]]);
+    expect(phone("viewer").tabs.find((tab) => tab.id === "store")?.sections.map((section) => section.id)).toEqual(["selling", "access"]);
   });
   it("marks the tab, section and page of the current route", () => {
     const nav = phone("owner", `${root}/crm/companies`);
     expect([nav.tab?.id, nav.section?.id]).toEqual(["people", "crm"]);
     expect(nav.section?.items.filter((item) => item.active).map((item) => item.id)).toEqual(["companies"]);
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
+  });
+  it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
+    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    expect(ministry?.href).toBe(`${root}/campaigns`);
+    expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
   });
   it("shows the dock only on a section's own list page, never on detail, create or full-sidebar pages", () => {
     expect(phone("owner", `${root}/crm/people`).dock).toBe(true);
@@ -87,7 +105,7 @@ describe("phone create menu (founder's prototype)", () => {
       ["office", ["task", "document", "upload"]],
       ["ministry", ["event", "campaign"]],
       ["people", ["person", "organization", "pipeline", "form"]],
-      ["giving", ["fundraiser"]],
+      ["giving", ["fundraiser", "expense"]],
       ["publish", ["socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm"]],
       ["store", ["course", "digitalProduct", "community"]],
     ]);
@@ -125,7 +143,7 @@ describe("phone create menu (founder's prototype)", () => {
     expect(kinds(create("owner", root, features.filter((feature) => feature !== "blog")))).not.toContain("article");
   });
   it.each([
-    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
+    ["admin", ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "expense", "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"]],
     ["member", ["task", "document", "upload", "campaign", "person", "organization"]],
     ["viewer", []],
     ["guest", []],

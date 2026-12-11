@@ -1,7 +1,7 @@
 // C15a: pure rules for in-app notifications, shared by the server, the UI and (mirrored) the SQL in migration 0041.
-export const notificationKinds = ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue", "chat_mention", "chat_reply", "dm"] as const;
+export const notificationKinds = ["reply", "thread_reply", "like", "application", "warning", "held_decision", "appeal_decision", "host_queue", "chat_mention", "chat_reply", "dm", "live"] as const;
 export type NotificationKind = typeof notificationKinds[number];
-export const notificationTargets = ["post", "comment", "application", "warning", "appeal", "community", "message", "dm_conversation", "channel"] as const;
+export const notificationTargets = ["post", "comment", "application", "warning", "appeal", "community", "message", "dm_conversation", "channel", "live"] as const;
 export type NotificationTarget = typeof notificationTargets[number];
 
 /** Badge cap: 99 shows as is, anything above reads "99+" (the label itself lives in the message catalogue). */
@@ -54,6 +54,7 @@ export function summaryKey(item: Pick<NotificationView, "kind" | "count" | "deta
     case "held_decision": return decision === "approve" ? "heldApproved" : "heldRejected";
     case "appeal_decision": return decision === "approve" ? "appealApproved" : "appealDeclined";
     case "host_queue": return item.count > 1 ? "hostQueueMany" : "hostQueue";
+    case "live":
     case "announcement": return "announcement";
   }
 }

@@ -8,6 +8,7 @@
     "start": "next start",
     "qa:seed": "tsx scripts/qa-seed.ts",
     "qa:preview-seed": "tsx --import ./scripts/server-only-node.mjs scripts/qa-preview-seed.ts",
+    "demo:seed": "tsx --import ./scripts/server-only-node.mjs scripts/demo-ministry-seed.ts",
     "lint": "eslint . --max-warnings=0 && tsx scripts/check-source.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
@@ -38,7 +39,8 @@
     "newsletter:deliver:test": "tsx scripts/run-newsletter-worker.ts",
     "newsletter:domains:test": "tsx scripts/run-newsletter-worker.ts recheck-domains",
     "newsletter:purge:test": "tsx scripts/run-newsletter-worker.ts purge",
-    "newsletter:audience:test": "tsx scripts/run-newsletter-worker.ts audience-snapshot"
+    "newsletter:audience:test": "tsx scripts/run-newsletter-worker.ts audience-snapshot",
+    "communities:purge-live-heartbeats": "tsx scripts/purge-community-live-heartbeats.ts"
   },
   "engines": {
     "node": ">=22"

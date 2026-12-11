@@ -29,9 +29,20 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
   f = await testDatabase({ migrationOwner: true });
   seed = await seedYourData(f.db, f.admin);
+  await f.admin.query(`update event_rsvps set checked_in_at = '2026-11-27T09:00:00Z', checkin_method = 'tap',
+    checked_in_by = case when user_id = $3 then $4 else $3 end where tenant_id = $1 and event_id = $2`,
+  [seed.tenant, seed.event, me, peer]);
+  await f.admin.query(`insert into event_checkin_actions (tenant_id, event_id, client_action_id, user_id, fingerprint, record)
+    select tenant_id, event_id, gen_random_uuid(), user_id, 'synthetic', '{}'::jsonb from event_rsvps where event_id = $1`, [seed.event]);
+  await f.admin.query(`insert into event_checkin_limits (tenant_id, event_id, staff_id, requests)
+    values ($1, $2, $3, array[now()]), ($1, $2, $4, array[now()])`, [seed.tenant, seed.event, me, peer]);
   await f.admin.query(`insert into sessions(id, token, expires_at, user_id) values ('yd-s1', 'yd-t1', now() + interval '1 day', $1), ('yd-s2', 'yd-t2', now() + interval '1 day', $2)`, [me, peer]);
   await f.admin.query(`insert into accounts(id, account_id, provider_id, user_id, created_at, updated_at) values ('yd-a1', $1, 'email-otp', $1, now(), now())`, [me]);
   await f.admin.query(`insert into user_profiles(user_id, city_region) values ($1, 'Synthetic city')`, [me]);
+  await f.admin.query(`insert into crm_notification_preferences (tenant_id, user_id, due, overdue)
+    values ($1,$2,false,true), ($1,$3,true,false)`, [seed.tenant, me, peer]);
+  await f.admin.query(`insert into notification_area_preferences (tenant_id, user_id, area, enabled)
+    values ($1,$2,'social',false), ($1,$3,'communities',true)`, [seed.tenant, me, peer]);
   // Two personal connections (synthetic provider), with a thread marker that must go with them.
   await f.admin.query(`insert into office_connections(tenant_id, owner_user_id, kind, provider, external_account_ref, platform, profile_ref, health, grants, notice_version)
     values ($1, $2, 'mail', 'fake', 'yd-mail-ref', 'google', 'yd-profile', 'healthy', 1, 1), ($1, $2, 'calendar', 'fake', 'yd-calendar-ref', 'google', 'yd-profile', 'healthy', 2, 1)`, [seed.tenant, me]);
@@ -113,9 +124,15 @@ it("deletes the account: per-table outcomes, chat erasure, kept audit and suppre
     ["community_memberships", "user_id"], ["community_member_profiles", "user_id"], ["community_exits", "user_id"], ["community_notifications", "recipient_id"],
     ["catalog_progress", "user_id"], ["catalog_notes", "user_id"], ["catalog_enrolments", "user_id"], ["entitlements", "user_id"], ["event_rsvps", "user_id"],
     ["workspace_members", "user_id"], ["user_profiles", "user_id"], ["sessions", "user_id"], ["accounts", "user_id"], ["account_export_requests", "user_id"],
-    ["community_dm_conversations", "started_by"], ["community_dm_conversations", "last_sender_id"], ["community_files", "uploader_id"]];
+    ["community_dm_conversations", "started_by"], ["community_dm_conversations", "last_sender_id"], ["community_files", "uploader_id"],
+    ["crm_notification_preferences", "user_id"], ["notification_area_preferences", "user_id"]];
   for (const [table, column] of personal) expect([table, column, await count(`select count(*)::int n from ${table} where ${column} = $1`, [me])]).toEqual([table, column, 0]);
-  for (const table of ["catalog_progress", "catalog_notes", "event_rsvps", "sessions"]) expect(await count(`select count(*)::int n from ${table} where user_id = $1`, [peer])).toBe(1);
+  for (const table of ["catalog_progress", "catalog_notes", "event_rsvps", "sessions", "crm_notification_preferences", "notification_area_preferences"])
+    expect(await count(`select count(*)::int n from ${table} where user_id = $1`, [peer])).toBe(1);
+  expect((await f.admin.query(`select user_id, checked_in_by, checked_in_at, checkin_method from event_rsvps where event_id = $1`,
+    [seed.event])).rows).toEqual([{ user_id: peer, checked_in_by: null, checked_in_at: new Date("2026-11-27T09:00:00Z"), checkin_method: "tap" }]);
+  expect((await f.admin.query("select user_id from event_checkin_actions where event_id = $1", [seed.event])).rows).toEqual([{ user_id: peer }]);
+  expect((await f.admin.query("select staff_id from event_checkin_limits where event_id = $1", [seed.event])).rows).toEqual([{ staff_id: peer }]);
   // Uploads: the attached file stays with its post; the never-attached upload is gone and its object was handed to the deleter.
   expect((await f.admin.query("select uploader_id from community_files where id = $1", [seed.file])).rows).toEqual([{ uploader_id: null }]);
   expect(await count("select count(*)::int n from community_files where id = $1", [seed.draftFile])).toBe(0);

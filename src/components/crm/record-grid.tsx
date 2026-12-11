@@ -19,6 +19,7 @@ import { initials } from "./format";
 import { RowSummary, type RowSummaryData } from "./list-row-summary";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
+import { PersonStar } from "./person-star";
 
 export type EditSpec = { kind: "text" | "email" | "tel" | "number" | "date" | "boolean" | "select"; value: string; options?: { value: string; label: string }[]; target: "builtin" | "custom"; field: string; maxLength?: number };
 export type GridCell = { text: string; muted?: boolean; href?: string; external?: boolean; badge?: "granted" | "withdrawn" | "none"; more?: number; title?: string; label?: string; edit?: EditSpec;
@@ -26,7 +27,8 @@ export type GridCell = { text: string; muted?: boolean; href?: string; external?
   action?: { label: string; url: string; method: "POST" | "PATCH" | "DELETE"; body: unknown } };
 export type GridRow = { id: string; version: number; name: string; href: string; secondary: string; cells: Record<string, GridCell>;
   /** Phone card details (status and contact links) shown under the name while the grid is narrow. */ summary?: RowSummaryData;
-  /** The phone list row's caption under the name (prototype: "decision · organization"); falls back to `secondary`. */ caption?: string };
+  /** The phone list row's caption under the name (prototype: "role · organization"); falls back to `secondary`. */ caption?: string;
+  /** People only (0194): the viewer's own star; when set, the phone row shows the star toggle in place of the chevron. */ starred?: boolean };
 export type GridColumn = { key: string; label: string; width: number; numeric?: boolean };
 
 const CELL_PADDING = 16;
@@ -134,14 +136,16 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   }
   const rowHeight = density === "compact" ? "h-9" : "h-12";
   // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
+  // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron.
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
-    {rows.map((row) => <li key={row.id} className="border-b last:border-b-0">
-      <Link href={row.href} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
+      <Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
           : <Avatar className="size-9 border bg-card" aria-hidden="true"><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      </Link></li>)}
+        {row.starred === undefined && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
+      </Link>
+      {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</li>)}
   </ul>;
   return <>{phoneRows}<Card ref={cardRef} className="@container gap-0 overflow-hidden py-0 phone-list:hidden">
     <style>{columnRules(gridId, columns)}</style>

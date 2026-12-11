@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Search,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
@@ -41,7 +42,11 @@ import {
   ItemMedia,
   ItemTitle,
 } from "@/components/ui/item";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
@@ -50,11 +55,16 @@ import { GivingMark } from "@/components/giving/giving-logos";
 import { MethodDialog, fromMethod, toInput } from "@/components/giving/ways-to-give-method-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { givingLimits } from "@/lib/ways-to-give";
+import { tapArea } from "@/lib/tap-area";
 import type { GivingMethod, GivingStanding } from "@/server/ways-to-give";
 
 const summary = (m: GivingMethod) => m.iban ? `${m.iban.slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? new URL(m.url).hostname : "");
 
-/** Operations > Giving > Ways to give: the ministry's own giving accounts, in order, with a live preview of what visitors see. Owners and admins. */
+/**
+ * Operations > Giving > Ways to give: the ministry's own giving accounts, in order, with a live preview of what visitors see. Owners and admins. On a
+ * phone (Harvest Mobile M4c) the shared PhoneListHead orders the search with the round add button, the All, Shown and Hidden pills and the count; the
+ * rows keep their switch and More menu in the card.
+ */
 export function WaysToGiveManager({ tenantId, ministryName, initial, standing }: { tenantId: string; ministryName: string; initial: GivingMethod[]; standing: GivingStanding }) {
   const t = useTranslations("WaysToGive");
   const request = useRequest();
@@ -66,6 +76,12 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
   const enabled = useMemo(() => methods.filter((m) => m.enabled), [methods]);
   const liveCount = enabled.length;
   const full = methods.length >= givingLimits.methods;
+  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all");
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return methods.filter((m) => (show === "all" || m.enabled === (show === "shown"))
+      && (!needle || [m.label, t(`kinds.${m.kind}`), summary(m)].some((text) => text.toLowerCase().includes(needle))));
+  }, [methods, query, show, t]);
 
   async function toggle(method: GivingMethod, value: boolean) {
     setError(""); setBusy(true);
@@ -96,26 +112,40 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
     </Button>
   );
 
-  return <div className="space-y-4">
+  return <PhoneListHead className="space-y-4" data-ways-to-give-manager="">
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <div {...phoneListSlot("lead")}>
+        <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
+      </div>
+      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneRoundButton label={t("add")} data-list-add disabled={full} onClick={() => setEditing("new")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
+      <div {...phoneListSlot("chips")}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={(["all", "shown", "hidden"] as const).map((value) => ({
+        id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: methods.length, live: liveCount })}{full && <> {t("limit", { max: givingLimits.methods })}</>}</p>
+    </div>
     {standing.hidden && <Alert variant="destructive" data-giving-hidden><ShieldAlert aria-hidden="true" /><AlertTitle>{t("hiddenByStaff")}</AlertTitle>
       <AlertDescription>{standing.reason ? t("hiddenReason", { reason: standing.reason }) : t("hiddenNoReason")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-    <Card className="w-full">
-      <CardHeader>
+    <Card className="w-full phone-list:gap-0 phone-list:py-0">
+      <CardHeader className="phone-list:p-0">
         <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></CardTitle>
-        <CardDescription className="text-xs">
+        <CardDescription className="text-xs phone-list:hidden">
           {methods.length ? t("liveCount", { live: liveCount, total: methods.length }) : t("description")}
           {full && <> {t("limit", { max: givingLimits.methods })}</>}
         </CardDescription>
-        <CardAction>
+        <CardAction className="phone-list:hidden">
           {add}
         </CardAction>
       </CardHeader>
       <CardContent>
-        {methods.length === 0 ? <EmptyState icon={HandCoins} title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
+        {methods.length > 0 && shown.length === 0 ? <div className="py-4"><EmptyState icon={Search} title={t("noMatches")} size="compact" headingLevel={2}
+          action={<Button variant="outline" className="min-h-11 lg:min-h-9" onClick={() => { setQuery(""); setShow("all"); }}>{t("resetFilters")}</Button>} /></div>
+        : methods.length === 0 ? <EmptyState icon={HandCoins} illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0" aria-label={t("title")} data-giving-list>
-          {methods.map((method, index) => {
+          {shown.map((method) => {
+            const index = methods.indexOf(method);
             return (
               <Item
                 key={method.id}
@@ -148,6 +178,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
                 <ItemActions>
                   <label className="flex size-11 items-center justify-center lg:size-auto">
                   <Switch
+                    className={tapArea.switch}
                     checked={method.enabled}
                     disabled={busy}
                     aria-label={t("showLabel", { label: method.label })}
@@ -193,5 +224,5 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
       onClose={() => setEditing(null)} onSaved={(saved) => { setMethods((list) => list.some((m) => m.id === saved.id) ? list.map((m) => m.id === saved.id ? saved : m) : [...list, saved]); setEditing(null); }} />}
     <ConfirmDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }} title={t("removeTitle")} description={removing ? t("removeBody", { label: removing.label }) : undefined}
       cancelLabel={t("cancel")} confirmLabel={t("removeConfirm")} onConfirm={async () => { if (removing) { const problem = await remove(removing); if (problem) return problem; setRemoving(null); } }} />
-  </div>;
+  </PhoneListHead>;
 }

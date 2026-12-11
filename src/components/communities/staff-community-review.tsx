@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { StaffCommunityReport } from "@/server/community-takedown";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -40,7 +40,7 @@ export function StaffCommunityReview({ role, initialOpen }: { role: "reviewer" |
   }
   const takedown = (r: StaffCommunityReport, hidden: boolean, reason?: string) =>
     act("/api/platform/communities/takedowns", { targetType: r.targetType, targetId: r.targetId, hidden, ...(reason ? { reason } : {}) }, t(hidden ? "hiddenDone" : "restoredDone"));
-  async function signInAgain() { await authClient.signOut().catch(() => undefined); window.location.replace("/sign-in?next=%2Fplatform%2Fcommunities"); }
+  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fcommunities"); }
   const name = (r: StaffCommunityReport) => r.community ?? t("unknown");
 
   const columns: DataTableColumn[] = [

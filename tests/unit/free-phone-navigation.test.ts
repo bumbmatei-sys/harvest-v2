@@ -29,11 +29,12 @@ describe("free app phone menu (M2)", () => {
     expect(resolveFreePhoneNavigation({ tab: "discover", signedIn: false }).nav.tabs[0].href).toBe("/sign-in?next=%2Faccount%2Fwelcome");
   });
 
-  it("opens Library, Bible and Events on the shared Coming soon screen and leaves unbuilt pages out of search", () => {
+  it("opens Library on My learning, Bible and Events on the shared Coming soon screen, and leaves unbuilt pages out of search", () => {
     const { nav, search } = resolveFreePhoneNavigation({ tab: "bible", signedIn: true });
-    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/coming-soon/library", "/coming-soon/bible", "/coming-soon/events"]);
+    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/coming-soon/bible", "/coming-soon/events"]);
     expect(nav.section?.items.map((item) => [item.id, item.active])).toEqual([["read", true], ["plans", false], ["bookmarks", false]]);
-    expect(search.map((tab) => tab.id)).toEqual(["home", "discover"]);
+    expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library"]);
+    expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
     expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "yours", "discoverCommunities"]);
   });

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -39,6 +40,25 @@ async function shots(page: Page, name: string, scope = "main") {
   }
   await scheme(page, "light");
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+/** The rating summary: total, average and one bar per star (5 down to 1); null bars means only the total is checked. */
+async function expectBars(page: Page, total: number, average: string | null, bars: number[] | null) {
+  const summary = page.locator("[data-slot=landing-rating-summary]");
+  await expect(summary).toBeVisible();
+  await expect(summary.getByText("Total reviews")).toBeVisible();
+  await expect(summary.locator(".text-3xl").first()).toHaveText(String(total));
+  if (average) await expect(summary.locator(".text-3xl").nth(1)).toHaveText(average);
+  if (!bars) return;
+  const list = summary.getByRole("list", { name: "Reviews by stars" });
+  await expect(list.getByRole("listitem")).toHaveCount(5);
+  const max = Math.max(...bars);
+  for (const [index, count] of bars.entries()) {
+    const stars = 5 - index, row = list.locator(`li[data-stars="${stars}"]`);
+    await expect(row).toHaveAttribute("data-count", String(count));
+    await expect(row).toContainText(`${stars} ${stars === 1 ? "star" : "stars"}: ${count} ${count === 1 ? "review" : "reviews"}`);
+    const width = await row.locator("div > div").evaluate((bar) => (bar as HTMLElement).style.width);
+    expect(width, `${stars} stars bar`).toBe(`${max ? Math.round((count / max) * 100) : 0}%`);
+  }
 }
 async function person(browser: Browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", deviceScaleFactor: 2 }), page = await context.newPage();
@@ -108,6 +128,8 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   anon.on("pageerror", (error) => errors.push(`${anon.url()} ${error.message.slice(0, 120)}`));
   await anon.goto(`/courses/${slug}`);
   await expect(anon.getByRole("heading", { name: "Pray daily", level: 1 })).toBeVisible();
+  // At most one image: the plain cover, no gallery, arrows or thumbnails.
+  await expect(anon.locator("[data-slot=landing-gallery]")).toHaveCount(0);
   await expect(anon.getByText("Learn to pray every day, in six weeks")).toBeVisible();
   await expect(anon.getByText("2 modules")).toBeVisible();
   await expect(anon.getByText("Fewer than 5 have it")).toBeVisible();
@@ -115,6 +137,9 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();
   await expect(anon.getByRole("link", { name: "Sign in to enrol" })).toBeVisible();
   await expect(anon.getByText(/checkout/i)).toHaveCount(0);
+  // No reviews yet: no rating summary or star bars, only the empty line.
+  await expect(anon.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
+  await expect(anon.getByText("No reviews yet.")).toBeVisible();
   const html = await anon.content();
   expect(html).not.toContain(tenant);
   expect(html).not.toContain(course.id);
@@ -127,15 +152,22 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect((await outsider.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 5, body: "Not enrolled" } })).status()).toBe(403);
   await one.page.goto(`/courses/${slug}`);
   await hydrated(one.page);
+  // The kit review dialog: Write a review opens it; saving closes it and confirms under the button.
+  await one.page.getByRole("button", { name: "Write a review" }).click();
   const form = one.page.locator("[data-slot=review-form]");
   await form.getByRole("radio", { name: "5 stars" }).click();
+  await expect(form.getByText("5 out of 5")).toBeVisible();
   await form.getByLabel("Review (optional)").fill("Clear, gentle and practical. I pray every morning now.");
   await form.getByRole("button", { name: "Save review" }).click();
-  await expect(form.getByText("Review saved.")).toBeVisible();
+  await expect(form).toBeHidden();
+  await expect(one.page.getByText("Review saved.")).toBeVisible();
+  await expect(one.page.getByRole("button", { name: "Edit your review" })).toBeVisible();
   expect((await two.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 4, body: "Good for our small group." } })).status()).toBe(200);
   await anon.reload();
   await expect(anon.getByText("Clear, gentle and practical. I pray every morning now.").first()).toBeVisible();
   await expect(anon.getByText("4.5 out of 5 · 2 reviews").first()).toBeVisible();
+  // The star bars (customer-reviews6): 5 down to 1 with counts, empty bars at zero.
+  await expectBars(anon, 2, "4.5", [1, 1, 0, 0, 0]);
   await hydrated(anon);
   await shots(anon, "course-free");
 
@@ -161,6 +193,48 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(reviews.getByText("Hidden", { exact: true })).toHaveCount(1);
   await anon.goto(`/courses/${slug}`);
   await expect(anon.getByText(/out of 5 · 1 review$/).first()).toBeVisible();
+  await expectBars(anon, 1, null, null);
+
+  // More than 30 reviews: the page lists the latest 30 cards, and the total, average and bars count every visible review.
+  const admin = await discoverAdmin();
+  try {
+    const ratings = [...Array(20).fill(5), ...Array(10).fill(4), ...Array(3).fill(1)] as number[];
+    await admin.q(`with people as (select n, 'e2e-bars-' || $1 || '-' || n as id from generate_series(1, $2::int) n),
+        added as (insert into users (id, name, email, email_verified) select id, 'Reviewer ' || n, id || '@example.invalid', true from people returning id)
+      insert into catalog_reviews (tenant_id, item_id, user_id, rating, body, updated_at)
+      select $3::uuid, $4::uuid, p.id, ($5::int[])[p.n], 'Synthetic review ' || p.n, now() - make_interval(mins => p.n) from people p`, [stamp, ratings.length, tenant, paid.id, ratings]);
+  } finally { await admin.end(); }
+  await anon.goto(`/courses/${paidSlug}`);
+  await hydrated(anon);
+  await expectBars(anon, 33, "4.3", [20, 10, 0, 0, 3]);
+  const section = anon.locator("#reviews");
+  for (let i = 0; i < 4; i += 1) { const more = section.getByRole("button", { name: "Load more" }); if (await more.count()) await more.click(); }
+  await expect(section.getByText(/^Synthetic review \d+$/)).toHaveCount(30);
+  await shots(anon, "course-reviews-30");
+
+  // Before the author has anything public the line names the ministry; once the free course is approved in Discover, the author's name links to
+  // their author page (0223), which opens.
+  await anon.goto(`/courses/${slug}`);
+  await expect(anon.getByText("By Grace Community Church", { exact: true })).toBeVisible();
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
+  const listings = (await (await page.request.get(`${api}/discover/listings`)).json()) as { items: { id: string; version: number }[] };
+  const listing = await page.request.patch(`${api}/discover/listings/course/${course.id}`, { headers: { origin },
+    data: { version: listings.items.find((entry) => entry.id === course.id)?.version ?? 0, optIn: true, category: "discipleship", language: "en" } });
+  expect(listing.status(), "opt in").toBeLessThan(300);
+  const reviewer = await discoverAdmin();
+  try { expect(await reviewer.decide("course", course.id, "approve")).toBe("approved"); } finally { await reviewer.end(); }
+  await anon.goto(`/courses/${slug}`);
+  const byline = anon.getByRole("list", { name: "Creator" }).getByRole("link", { name: "Pastor Ruth Example" });
+  await expect(byline).toHaveAttribute("href", authorPage);
+  // A phone-sized tap target, like every other link on the page.
+  await anon.setViewportSize({ width: 390, height: 844 });
+  const target = await byline.boundingBox();
+  expect(target && target.height >= 43.5 && target.width >= 43.5, "author link 44px").toBe(true);
+  await anon.setViewportSize({ width: 1440, height: 900 });
+  await byline.click();
+  await expect(anon).toHaveURL(new RegExp(`${authorPage}$`));
+  await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);
 });

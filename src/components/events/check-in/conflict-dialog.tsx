@@ -1,0 +1,75 @@
+/** Derived from Shadcn UI Kit item dashboard-modal10 (premium), registry retrieved 2026-12-09, approved 2026-12-09 (check-in "Which version to keep?"). Kit layout; local changes: docs/ui-sources.md. */
+"use client";
+import * as React from "react";
+import { useFormatter, useTranslations } from "next-intl";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { StatusBadge } from "@/components/status-badge";
+import type { PendingConflict } from "./use-check-in";
+
+/** Rendered with key = the conflict's action id, so the choice starts at Keep mine for each conflict.
+ * Keep mine (send my action again on top of the current version) or keep the current one (drop mine). Later closes and asks again next time. */
+export function ConflictDialog({ conflict, open, onLater, onResolve }: { conflict: PendingConflict | null; open: boolean; onLater: () => void; onResolve: (choice: "mine" | "current") => Promise<void> }) {
+  const t = useTranslations("CheckIn"), format = useFormatter();
+  const [choice, setChoice] = React.useState<"mine" | "current">("mine");
+  const [busy, setBusy] = React.useState(false);
+  if (!conflict) return null;
+  const time = (iso: string | null) => (iso ? format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit" }) : null);
+  const mineChecked = conflict.entry.action === "check_in";
+  const options = [
+    { id: "mine" as const, title: t("keepMine"), checked: mineChecked, at: time(conflict.entry.occurredAt) },
+    { id: "current" as const, title: t("keepCurrent"), checked: conflict.current.checkedIn, at: time(conflict.current.checkedInAt) },
+  ];
+  const name = conflict.current.name || conflict.entry.name || t("unnamed");
+  return <Dialog open={open} onOpenChange={(next) => { if (!next) onLater(); }}>
+    <DialogContent className="sm:max-w-md" data-conflict-dialog="">
+      <DialogHeader>
+        <DialogTitle>{t("conflictTitle")}</DialogTitle>
+        <DialogDescription>{t("conflictBody", { name })}</DialogDescription>
+      </DialogHeader>
+
+      <RadioGroup aria-label={t("conflictTitle")} value={choice} onValueChange={(value) => setChoice(value as "mine" | "current")}>
+        {options.map((option) => {
+          const state = t(option.checked ? "stateCheckedIn" : "stateNotCheckedIn");
+          return <FieldLabel key={option.id} htmlFor={`conflict-${option.id}`} className="min-h-11">
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldTitle>
+                  <span id={`conflict-${option.id}-title`}>{option.title}</span>
+                  <StatusBadge dot tone={option.checked ? "success" : "neutral"} label={state} />
+                </FieldTitle>
+                <FieldDescription id={`conflict-${option.id}-state`}>
+                  {option.at ? t("stateAt", { state, time: option.at }) : state}
+                </FieldDescription>
+              </FieldContent>
+              <RadioGroupItem value={option.id} id={`conflict-${option.id}`} className="relative max-lg:after:absolute max-lg:after:-inset-3.5" aria-labelledby={`conflict-${option.id}-title`} aria-describedby={`conflict-${option.id}-state`} />
+            </Field>
+          </FieldLabel>;
+        })}
+      </RadioGroup>
+
+      <DialogFooter>
+        <Button variant="outline" className="max-lg:min-h-11" onClick={onLater}>
+          {t("later")}
+        </Button>
+        <Button className="max-lg:min-h-11" disabled={busy} onClick={async () => { setBusy(true); try { await onResolve(choice); } finally { setBusy(false); } }}>{t("keep")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}

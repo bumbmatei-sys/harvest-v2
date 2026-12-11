@@ -11,7 +11,9 @@ import { ColumnsMenu } from "./columns-menu";
 import { FilterBuilder, type FieldMeta, type FilterTarget } from "./filter-builder";
 import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
-import { ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
+import { PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
+import { isChipFilter, type PeopleTag } from "@/lib/people-chips";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 const phoneListQuery = "(width < 64rem)";
 /** True on a phone list page (the phone menu's section list layout), where the search shows a short placeholder that fits. */
@@ -20,8 +22,9 @@ function usePhoneList() {
     () => window.matchMedia(phoneListQuery).matches && document.querySelector('[data-phone-shell="list"]') !== null, () => false);
 }
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading }: {
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
+  /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[];
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
   views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
 }) {
@@ -58,6 +61,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   // One chip row for conditions and source rules; the first three show, the rest open the panel.
   const chips = [...state.filters.map((filter, index) => ({ kind: "filter" as const, index, text: chipText(filter) })),
     ...state.sources.map((rule, index) => ({ kind: "source" as const, index, text: sourceChipText(rule) }))];
+  const chipOnly = !!peopleTags && !state.q && state.sources.length === 0 && state.filters.every((filter) => isChipFilter(filter, peopleTags));
   const filterBuilder = (
     <FilterBuilder fields={fields} tenantId={tenantId} filters={state.filters} sources={state.sources} sourceAccess={sourceAccess && objectType === "person"} open={filterOpen} editing={editing}
           relatedNames={{ ...names, ...related }} chipText={chipText} sourceChipText={sourceChipText}
@@ -67,15 +71,17 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   const sortKey = state.sort.replace(/^-/, ""), descending = state.sort.startsWith("-");
   // One compact toolbar row (founder, 3 Dec 2026): view, search (it takes the free width) and the filter, sort and columns icon buttons, drawn at
   // 32px with a 44px tap area below lg (globals.css, [data-density="compact"]). Sort and Columns show their text from lg.
-  return <div className="space-y-3" data-density="compact">
+  // On the phone list (founder, 5 Dec 2026) the search, chips, filter button and filter chips are places of the page's PhoneListHead.
+  return <div {...phoneListFlat} className="space-y-3" data-density="compact">
     {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
-    <div className="flex flex-wrap items-center gap-1 lg:gap-2">
+    <div {...phoneListFlat} className="flex flex-wrap items-center gap-1 lg:gap-2">
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
-      {/* Phone list (prototype): the full-width search above, then the views as chips and the filter button; sort sits in the More menu. */}
-      {!leading && <ViewChips views={views} current={currentView} className="mx-0 hidden min-w-0 flex-1 px-0 phone-list:flex" />}
-      <div className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
+      {/* Phone list: the search on top, then the views (or the People chips) and the filter button; sort sits in the More menu. */}
+      {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} className="mx-0 min-w-0 flex-1 px-0" />
+        : <ViewChips views={views} current={currentView} className="mx-0 min-w-0 flex-1 px-0" />}</div>}
+      <div {...phoneListFlat} className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
       {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
-      <form role="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      <form role="search" {...phoneListSlot("lead")} className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px (36px from lg). */}
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
@@ -85,9 +91,9 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         </InputGroup>
         </label>
       </form>
-      {leading && filterBuilder}
+      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{filterBuilder}</span>}
       </div>
-      <div className="flex shrink-0 items-center gap-1 lg:gap-2">
+      <div {...(leading ? {} : phoneListSlot("chips-end"))} className={cn("flex shrink-0 items-center gap-1 lg:gap-2", leading && "phone-list:hidden")}>
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" data-phone-icon className="phone-list:hidden"><ArrowDownUp aria-hidden="true" /><span className="sr-only lg:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
@@ -105,8 +111,9 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         <span className="contents phone-list:hidden"><ColumnsMenu available={columns} visible={visibleColumns} density={state.density} onChange={(next) => navigate(next)} /></span>
       </div>
     </div>
-    {(chips.length > 0 || state.q) && <ul aria-label={t("activeFilters")} className="flex flex-wrap items-center gap-1.5">
-      {chips.slice(0, 3).map((chip) => { const source = chip.kind === "source"; return <li key={`${chip.kind}-${chip.index}`}><Badge variant="secondary" className="max-w-full gap-0 rounded-md p-0 text-xs font-normal">
+    {/* On the phone People list a chip preset (a tag or Starred) is already shown by its chip, so its removable chip is left out there. */}
+    {(chips.length > 0 || state.q) && <ul {...phoneListSlot("filters")} aria-label={t("activeFilters")} className={cn("flex flex-wrap items-center gap-1.5", chipOnly && "phone-list:hidden")}>
+      {chips.slice(0, 3).map((chip) => { const source = chip.kind === "source"; return <li key={`${chip.kind}-${chip.index}`} className={cn(peopleTags && !source && isChipFilter(state.filters[chip.index], peopleTags) && "phone-list:hidden")}><Badge variant="secondary" className="max-w-full gap-0 rounded-md p-0 text-xs font-normal">
         <Button variant="ghost" className="h-11 min-w-0 max-w-64 justify-start px-2 text-xs font-normal lg:h-8" aria-label={source ? t("sourceFilters.editRule", { rule: chip.text }) : t("editFilter", { filter: chip.text })}
           onClick={() => { setEditing({ kind: chip.kind, index: chip.index }); setFilterOpen(true); }}><span className="truncate">{chip.text}</span></Button>
         <Button variant="ghost" size="icon-responsive" className="rounded-l-none lg:size-8" aria-label={source ? t("sourceFilters.removeRule", { rule: chip.text }) : t("removeFilter", { filter: chip.text })}

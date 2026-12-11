@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FileUp } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,15 +10,20 @@ import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/co
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { DropZone } from "@/components/forms/kit-drop-zone";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { phoneFormDialog, phoneRadioTap } from "@/lib/phone-form";
 import { CSV_MAX_BYTES } from "@/lib/csv";
+import { cn } from "@/lib/utils";
 import { message } from "@/i18n/messages";
 import { useCrmRequest } from "../request";
 
 /**
  * Step 1: choose People or Companies and a CSV file. The file is read in the browser and sent
- * once; a key generated per chosen file makes a repeated submit return the same import.
+ * once; a key generated per chosen file makes a repeated submit return the same import. On a phone it opens full screen (phone-form) and the file
+ * field is the kit drop area (form-layout15) around the same file input; `phoneTrigger` adds the phone list header's round add button.
  */
-export function NewImportDialog({ tenantId, entity: initial = "person", defaultOpen = false }: { tenantId: string; entity?: "person" | "company"; defaultOpen?: boolean }) {
+export function NewImportDialog({ tenantId, entity: initial = "person", defaultOpen = false, phoneTrigger = false }: { tenantId: string; entity?: "person" | "company"; defaultOpen?: boolean; phoneTrigger?: boolean }) {
   const t = useTranslations("Imports");
   const router = useRouter();
   const crmRequest = useCrmRequest();
@@ -36,20 +41,22 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
     router.push(`/workspaces/${tenantId}/crm/imports/${result.data.id}`);
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }}>
-    <DialogTrigger asChild><Button className="min-h-11"><FileUp aria-hidden="true" />{t("newImport")}</Button></DialogTrigger>
-    <DialogContent className="rounded-xl sm:max-w-[480px]">
+    <DialogTrigger asChild><Button className={cn("min-h-11", phoneTrigger && "phone-list:hidden")}><FileUp aria-hidden="true" />{t("newImport")}</Button></DialogTrigger>
+    {phoneTrigger && <PhoneRoundButton label={t("newImport")} className="hidden phone-list:inline-flex" data-list-add="" onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+    <DialogContent className={cn("rounded-xl sm:max-w-[480px]", phoneFormDialog)} data-phone-form="" data-new-import-dialog="">
       <DialogHeader><DialogTitle>{t("newImportTitle")}</DialogTitle><DialogDescription>{t("newImportDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <FieldSet><FieldLegend variant="label">{t("importInto")}</FieldLegend>
           <RadioGroup value={entity} onValueChange={(value) => setEntity(value as "person" | "company")} className="flex gap-6">
-            {(["person", "company"] as const).map((value) => <Label key={value} htmlFor={`import-entity-${value}`} className="flex min-h-11 items-center gap-2"><RadioGroupItem id={`import-entity-${value}`} value={value} />{value === "person" ? t("people") : t("companies")}</Label>)}
+            {(["person", "company"] as const).map((value) => <Label key={value} htmlFor={`import-entity-${value}`} className="flex min-h-11 items-center gap-2"><RadioGroupItem id={`import-entity-${value}`} value={value} className={phoneRadioTap} />{value === "person" ? t("people") : t("companies")}</Label>)}
           </RadioGroup>
         </FieldSet>
         <Field className="gap-2"><FieldLabel htmlFor="import-file">{t("file")}</FieldLabel>
-          <Input className="min-h-11" id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help"
+          <Input className="min-h-11 max-lg:sr-only" id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help"
             onChange={(event) => { const chosen = event.currentTarget.files?.[0]; setFile(chosen ? { file: chosen, key: crypto.randomUUID() } : null); setError(""); }} />
-          <FieldDescription id="import-file-help" className="text-xs">{t("fileHelp")}</FieldDescription></Field>
+          <DropZone htmlFor="import-file" className="lg:hidden" title={file ? file.file.name : t("phone.chooseCsv")} hint={t("fileHelp")} />
+          <FieldDescription id="import-file-help" className="text-xs max-lg:sr-only">{t("fileHelp")}</FieldDescription></Field>
         <DialogFooter><DialogClose asChild><Button className="min-h-11" type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose>
           <Button className="min-h-11" disabled={busy}>{busy ? t("uploading") : t("upload")}</Button></DialogFooter>
       </form>

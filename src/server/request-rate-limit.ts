@@ -5,7 +5,7 @@ import type { Database } from "../db/client";
 export type RateLimitCharge = { limited: false } | { limited: true; retryAfter: number };
 
 /** Counts one request for this key. Over the limit, the window is not extended and the count stops growing. */
-export async function chargeRateLimit(db: Database, prefix: string, key: string, max: number, windowMs: number, now: number, sweep: boolean): Promise<RateLimitCharge> {
+export async function chargeRateLimit(db: Pick<Database, "execute">, prefix: string, key: string, max: number, windowMs: number, now: number, sweep: boolean): Promise<RateLimitCharge> {
   const expired = now - windowMs;
   if (sweep) await db.execute(sql`delete from rate_limits where key like ${`${prefix}%`} and last_request <= ${expired}`);
   const { rows: [row] } = await db.execute<{ count: number; last_request: string | number }>(sql`

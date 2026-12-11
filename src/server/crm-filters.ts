@@ -7,6 +7,7 @@ import { customFieldKey, filterFields, permissionScopes, sortableTypes, builtinS
 import { grantCountsOnChannel, purposeGrantChannels, type ConsentPurpose } from "../lib/consent-purposes";
 import { hostedFormSourceOptions, linkDisplayName } from "./crm-sources";
 import { AccessError } from "./permissions";
+import { starredCondition } from "./crm-stars";
 
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 /** Raised for unknown fields, operands or values. Pages fall back to the default view. */
@@ -176,6 +177,7 @@ export function compileFilter(tenantId: string, objectType: ObjectType, filter: 
         const list = sql.join(values.map((value) => sql`${value}`), sql`, `);
         return filter.op === "any_of" ? sql`${state} in (${list})` : sql`${state} not in (${list})`;
       }
+      case "starred": return starredCondition(tenantId, String(filter.value));
       case "company": {
         const linked = (company?: string) => sql`exists (select 1 from contact_company_links l where l.tenant_id = ${tenantId} and l.contact_id = contacts.id${company ? sql` and l.company_id = ${company}::uuid` : sql``})`;
         if (filter.op === "is") return linked(String(filter.value));

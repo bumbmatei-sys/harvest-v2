@@ -20,6 +20,8 @@ const communityReturn=/^(?:\/communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])(?:
 // A free course or download page (and a course's lessons) may also be a return path: the learner signs in and lands where they started.
 // The account deletion screen asks for a fresh sign-in and returns there.
 const accountReturn=/^\/account\/delete$/;
+// A ministry invitation returns to its fixed page; the token waits in this tab's session storage, never in the address.
+const invitationReturn=/^\/invitations\/accept$/;
 const catalogReturn=/^\/(?:courses|products)\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?$/;
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
@@ -54,7 +56,7 @@ export default function SignIn() {
         }else{
           const query=new URLSearchParams(window.location.search),next=query.get("next");
           // Only a community page (optionally with its invitation), a Discover page or a catalogue page may be a return path, never an arbitrary URL.
-          window.location.replace(next&&(communityReturn.test(next)||discoverReturn.test(next)||catalogReturn.test(next)||accountReturn.test(next))?next:query.get("personal")==="1"?"/account/welcome":"/workspaces");
+          window.location.replace(next&&(communityReturn.test(next)||discoverReturn.test(next)||catalogReturn.test(next)||accountReturn.test(next)||invitationReturn.test(next))?next:query.get("personal")==="1"?"/account/welcome":"/workspaces");
         }
       }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }

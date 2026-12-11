@@ -29,7 +29,7 @@ export function chatDraftPayload(draft: ChatDraft) {
   return { body, mention_ids };
 }
 
-export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom }: {
+export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom, maxLength = 2000 }: {
   draft: ChatDraft;
   onChange: (draft: ChatDraft) => void;
   onSend: () => void;
@@ -42,6 +42,8 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
   mentionable?: boolean;
   /** Accessible name and placeholder; defaults to the channel wording. */
   label?: string;
+  /** Character limit; Community Live comments allow 300. */
+  maxLength?: number;
 }) {
   const t = useTranslations("CommunityChat"), id = useId();
   const [picker, setPicker] = useState(false);
@@ -56,7 +58,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     element.style.height = `${composerHeight(element.scrollHeight)}px`;
   }, [draft.text]);
   const label = custom ?? t(mode === "edit" ? "editMessage" : mode === "reply" ? "reply" : "message");
-  const valid = chatBody.safeParse(chatDraftPayload(draft).body).success;
+  const valid = chatBody.safeParse(chatDraftPayload(draft).body).success && [...draft.text.trim()].length <= maxLength;
   const disabled = blocked || busy || !valid;
   function mention(person: ChatPerson) {
     const mentions = draft.mentions.filter(item => item.id !== person.id && item.name !== person.name);
@@ -70,7 +72,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     <label className="sr-only" htmlFor={id}>{label}</label>
     <Card className="gap-0 rounded-2xl py-0">
       <CardContent className="flex items-end gap-1 p-1.5">
-        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={2000} disabled={blocked || busy}
+        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={maxLength} disabled={blocked || busy}
           rows={1} placeholder={label} onChange={event => {
             const text = event.target.value;
             onChange({ ...draft, text });

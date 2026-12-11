@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CircleCheck, Circle } from "lucide-react";
+import { CircleCheck, Circle, DoorOpen, Ellipsis, ExternalLink, Hash, Info, LayoutTemplate, MessageSquare, Package, Radio, Rocket, ShieldCheck, Tag, Trophy, Users, type LucideIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PillRow } from "@/components/phone-nav/page-pills";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HarvestPauseNotice, type HarvestPause } from "@/components/communities/harvest-pause-notice";
 import { ListInDiscover } from "@/components/discover/list-in-discover";
@@ -30,6 +34,7 @@ import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
 import { CommunityInvites, type CommunityInvite } from "@/components/communities/community-invites";
 import { CommunityShelfEditor, type ShelfOption } from "@/components/communities/community-shelf-editor";
+import { CommunityLiveStep, type LiveStepEvent } from "@/components/communities/live/community-live-step";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
@@ -56,6 +61,8 @@ export type EditableCommunity = { id: string; slug: string; name: string; taglin
   firstPublishedAt?: string | Date | null;
   /** 0188: the optional square picture (a ready upload); it is chosen through its own route, not the Save bar. */
   pictureFileId?: string | null };
+/** Icons of the editor's steps as phone pills (Harvest Mobile M8, scroll-shadow11 PillRow). */
+const stepIcons: Record<CommunityEditorStep, LucideIcon> = { offer: Tag, basics: Info, joining: DoorOpen, channels: Hash, messages: MessageSquare, people: Users, products: Package, live: Radio, page: LayoutTemplate, publish: Rocket };
 export type CommunityMember = { userId: string; name: string; role: string; status: string };
 type Fields = Pick<EditableCommunity, "name" | "slug" | "tagline" | "visibility" | "allowOpen" | "allowApply" | "allowInvite" | "allowEntitlement" | "description" | "rulesList" | "joinQuestions" | "discoverOptIn" | "holdFirstPosts" | "bannedWords" | "welcomeMessage" | "introCategoryId" | "forumPosting">;
 const optionalText = ["tagline", "description", "welcomeMessage"] as const;
@@ -69,12 +76,14 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
   holdFirstPosts: c.holdFirstPosts, bannedWords: c.bannedWords, welcomeMessage: c.welcomeMessage, introCategoryId: c.introCategoryId, forumPosting: c.forumPosting ?? "everyone" });
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
-export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
+export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
   /** 0184: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */
-  shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null; endpoint: string; listHref: string; host: string; writable: boolean;
+  shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null;
+  /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
+  live?: { events: LiveStepEvent[]; writable: boolean; notesTenant?: string | null } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
   discoverTenant?: string; discoverListing?: OwnListing }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), request = useCrmRequest();
@@ -141,7 +150,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   function discard() { setFields(fieldsOf(data)); setSlugFollows(slugFollowsName(data)); setRulesOn(data.rulesList.length > 0); setQuestionsOn(data.joinQuestions.length > 0); setNotice(""); setError(""); setConflict(false); }
 
   const soon = (id: CommunityEditorStep) => comingSoonSteps.includes(id) && !(id === "products" && shelf);
-  const steps = communityEditorSteps.map((id) => ({ id, label: t(`steps.${id}`), disabled: soon(id), badge: soon(id) ? t("comingSoon") : undefined,
+  const steps = communityEditorSteps.filter((id) => id !== "live" || live).map((id) => ({ id, label: t(`steps.${id}`), disabled: soon(id), badge: soon(id) ? t("comingSoon") : undefined,
     done: id === "basics" ? checklist[0].done : id === "joining" ? checklist[1].done : id === "publish" ? data.status === "published" : id === "offer" || (id === "people" && members.length > 0),
     attention: stepNeedsAttention(id, checklist, data.status === "published") }));
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: data.status === "published" ? "live" as const : "draft" as const, label: t(`status.${data.status}`) }, back: { href: listHref, label: t("back") },
@@ -152,10 +161,21 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       ? <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("unpublish")}>{t("unpublish")}</Button>
       : <Button className="min-h-11" disabled={busy || !checklist.every((item) => item.done) || !fields.name.trim()} onClick={() => void run("publish")}>{t("publish")}</Button>}
   </>;
-  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("back")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{data.name}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
+  // Phones (Harvest Mobile M8): the steps are a sideways pill row (the shared PillRow), more links sit in the top bar's More menu, and there is no breadcrumb.
+  const phoneSteps = <PillRow id={`community-steps-${data.id}`} label={t("stepsLabel")} items={steps.filter((row) => !row.disabled)
+    .map((row) => ({ id: row.id, label: row.label, icon: stepIcons[row.id], active: row.id === step, onSelect: () => setStep(row.id) }))} />;
+  const phoneMenu = <ShellHeaderPortal><div className="ms-auto lg:hidden" data-community-phone-actions="">
+    <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {sidebar.openPage && <DropdownMenuItem asChild className="min-h-11"><a href={sidebar.openPage.href} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
+        {data.status === "published" && <DropdownMenuItem asChild className="min-h-11"><Link href={`/communities/${data.slug}/moderation`} prefetch={false}><ShieldCheck aria-hidden="true" />{t("moderation")}</Link></DropdownMenuItem>}
+        <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/${data.id}/points`} prefetch={false}><Trophy aria-hidden="true" />{t("points")}</Link></DropdownMenuItem>
+      </DropdownMenuContent></DropdownMenu>
+  </div></ShellHeaderPortal>;
+  const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("back")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{data.name}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
 
   return <EditorShell breadcrumb={breadcrumb} title={data.name} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as CommunityEditorStep)}
-    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar}
+    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps}
     livePreview={hosted ? (surface, { close }) => <CommunityLivePreview surface={surface} draft={fields} host={host} tab={previewTab} onTab={setPreviewTab} viewer={viewer} onViewer={setViewer}
       picture={data.pictureFileId ? picture.url ?? null : null} highlight={highlight} openPage={sidebar.openPage} onEdit={(field) => { if (surface === "sheet") close(() => goToField(field as CommunityField)); else goToField(field as CommunityField); }} /> : undefined}
     preview={<Tabs defaultValue="page"><TabsList className="mb-3"><TabsTrigger value="page">{t("previewPage")}</TabsTrigger><TabsTrigger value="join">{t("previewJoin")}</TabsTrigger></TabsList>
@@ -165,6 +185,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         {cleanRules(fields.rulesList).length > 0 && <ol className="list-decimal space-y-1 pl-5 text-sm">{cleanRules(fields.rulesList).map((rule, i) => <li key={i} className="break-words">{rule}</li>)}</ol>}
         <Button className="min-h-11 w-full" disabled>{t(fields.allowApply ? "previewApply" : "previewJoinButton")}</Button>
       </CardContent></Card></TabsContent></Tabs>}>
+    {phoneMenu}
     {harvestPause && <HarvestPauseNotice pause={harvestPause} endpoint={endpoint} writable={writable} />}
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
@@ -245,6 +266,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <CommunityInvites endpoint={endpoint} initial={invites} />
         {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
       </div>}
+      {step === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} notesTenant={live.notesTenant ?? null} />}
       {step === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((item) => <li key={item.key} className="flex min-h-11 items-center gap-3 rounded-md border px-3">

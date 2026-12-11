@@ -1,12 +1,13 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
   contacts, crmNotifications, volunteerAssignments, volunteerAvailability, volunteerRequests, volunteerRoles, volunteerSlots, volunteers,
-  workspaceMembers, workspaces,
+  users, workspaceMembers, workspaces,
 } from "../db/schema";
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
+import { audit, changedFields } from "./audit";
 import { AccessError, can, type Permission } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -43,6 +44,13 @@ const commandInput = z.discriminatedUnion("action", [
 
 type RosterAction = { outcome: string; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
 
+const rosterOperationFields = {
+  assign: ["assignments"], signup: ["assignments"], remove: ["assignments", "requestState"],
+  swap: ["requests"], decline: ["requests"], approve: ["requestState", "assignments"],
+  reject: ["requestState"], withdraw: ["requestState"], accept_swap: ["replacementAcceptedAt"],
+  decline_swap: ["requestState"], reminder: ["reminders"],
+};
+
 async function inRoster<T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenant: string, role: string) => Promise<T>,
   permission: Extract<Permission, `volunteers:${string}`> = "volunteers:participate") {
   try {
@@ -71,13 +79,30 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
     )).orderBy(asc(volunteerSlots.startsAt), asc(volunteerSlots.id));
     const counts = slots.length ? (await apply(tx, scope, "counts")).counts ?? {} : {};
     const ids = slots.map(slot => slot.id);
-    const assignments = ids.length ? await tx.select().from(volunteerAssignments)
+    const manage = can(role, "volunteers:manage");
+    const contactNames = sql`public.volunteer_contact_names(${scope}::uuid) as roster_contact_names`;
+    const contactName = sql`roster_contact_names.display_name`;
+    const contactVolunteer = sql`roster_contact_names.volunteer_id`;
+    // Start from the roster's existing row policies and join only the names of those people.
+    const assignments = ids.length ? await tx.select({
+      ...getTableColumns(volunteerAssignments),
+      displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
+    }).from(volunteerAssignments)
+      .leftJoin(volunteers, and(eq(volunteers.tenantId, volunteerAssignments.tenantId), eq(volunteers.id, volunteerAssignments.volunteerId)))
+      .leftJoin(users, eq(users.id, sql`coalesce(${volunteerAssignments.userId}, ${volunteers.userId})`))
+      .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
       .where(and(eq(volunteerAssignments.tenantId, scope), inArray(volunteerAssignments.slotId, ids))) : [];
     const requests = ids.length ? await tx.select().from(volunteerRequests)
       .where(and(eq(volunteerRequests.tenantId, scope), inArray(volunteerRequests.slotId, ids))) : [];
     const availability = await tx.select().from(volunteerAvailability).where(and(eq(volunteerAvailability.tenantId, scope),
       gte(volunteerAvailability.unavailableDate, from), lte(volunteerAvailability.unavailableDate, to)));
-    const directory = can(role, "volunteers:manage") ? await tx.select().from(volunteers).where(eq(volunteers.tenantId, scope)) : undefined;
+    const directory = manage ? await tx.select({
+      ...getTableColumns(volunteers),
+      displayName: sql<string | null>`coalesce(${users.name}, ${contactName})`,
+    }).from(volunteers)
+      .leftJoin(users, eq(users.id, volunteers.userId))
+      .leftJoin(contactNames, eq(contactVolunteer, volunteers.id))
+      .where(eq(volunteers.tenantId, scope)) : undefined;
     return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: directory };
   }, "volunteers:read");
 }
@@ -89,20 +114,25 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     // Use the same lock as the assignment definer so role, availability and slot edits serialize with assignments.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${scope}, 0))`);
     const { action } = input;
+    const record = (id: string | null, fields: string[]) => audit(tx, scope, actor, `volunteers.${action}`, id, { fields });
     if (action === "availability") {
-      if (input.unavailable) await tx.insert(volunteerAvailability)
-        .values({ tenantId: scope, userId: actor, unavailableDate: input.date }).onConflictDoNothing();
-      else await tx.delete(volunteerAvailability).where(and(eq(volunteerAvailability.tenantId, scope),
+      const change = input.unavailable ? tx.insert(volunteerAvailability)
+        .values({ tenantId: scope, userId: actor, unavailableDate: input.date }).onConflictDoNothing() :
+        tx.delete(volunteerAvailability).where(and(eq(volunteerAvailability.tenantId, scope),
         eq(volunteerAvailability.userId, actor), eq(volunteerAvailability.unavailableDate, input.date)));
+      const rows = await change.returning();
+      if (rows.length) await record(null, ["unavailableDate"]);
       return { outcome: "ok" };
     }
     if (action === "role") {
       const { id, name, description, department, archived } = input;
       const data = { name, description, department, archived };
-      const [saved] = id ? await tx.update(volunteerRoles).set(data)
-        .where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, id))).returning() :
+      const key = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
+      const [previous] = id ? await tx.select().from(volunteerRoles).where(key) : [];
+      const [saved] = id ? await tx.update(volunteerRoles).set(data).where(key).returning() :
         await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
+      await record(saved.id, changedFields(data, previous));
       return saved;
     }
     if (action === "volunteer") {
@@ -121,11 +151,14 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
         if (!membership || (!staff(membership.role) && membership.role !== "member")) throw notFound();
       }
       const data = { roleId, userId: userId ?? null, contactId: contactId ?? null, startDate, endDate, note };
-      const [saved] = id ? await tx.update(volunteers).set({ startDate, endDate, note })
-        .where(and(eq(volunteers.tenantId, scope), eq(volunteers.id, id), eq(volunteers.roleId, roleId),
-          userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!))).returning() :
+      const edits = { startDate, endDate, note };
+      const key = and(eq(volunteers.tenantId, scope), id ? eq(volunteers.id, id) : undefined, eq(volunteers.roleId, roleId),
+        userId ? eq(volunteers.userId, userId) : eq(volunteers.contactId, contactId!));
+      const [previous] = id ? await tx.select().from(volunteers).where(key) : [];
+      const [saved] = id ? await tx.update(volunteers).set(edits).where(key).returning() :
         await tx.insert(volunteers).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
+      await record(saved.id, id ? changedFields(edits, previous) : changedFields(data));
       return saved;
     }
     if (action === "slot") {
@@ -141,7 +174,11 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const startsAt = new Date(input.startsAt), endsAt = new Date(input.endsAt);
       const serviceDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace.zone }).format(startsAt);
       const data = { roleId, eventId, title, needed, open, startsAt, endsAt, serviceDate };
-      if (!id) return (await tx.insert(volunteerSlots).values({ tenantId: scope, ...data }).returning())[0];
+      if (!id) {
+        const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data }).returning();
+        await record(saved.id, changedFields(data));
+        return saved;
+      }
       const [before] = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, id)));
       if (!before || before.roleId !== roleId) throw notFound();
       const filled = (await apply(tx, scope, "counts")).counts?.[id] ?? 0;
@@ -151,14 +188,18 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       if (filled && (before.title !== title || before.startsAt.getTime() !== startsAt.getTime() || before.endsAt.getTime() !== endsAt.getTime() || before.eventId !== eventId)) {
         await apply(tx, scope, "announce", { slot: id });
       }
+      await record(saved.id, changedFields(data, before));
       return saved;
     }
-    if (action === "assign") return apply(tx, scope, action, { slot: input.slotId, target: input.userId, id: input.volunteerId });
-    if (action === "remove") return apply(tx, scope, action, { slot: input.slotId, id: input.assignmentId });
-    if (action === "swap") return apply(tx, scope, action, { slot: input.slotId, target: input.replacementUserId });
-    if (action === "reminder") return apply(tx, scope, action, { slot: input.slotId, due: input.dueAt });
-    if ("requestId" in input) return apply(tx, scope, action, { id: input.requestId });
-    return apply(tx, scope, action, { slot: input.slotId });
+    const values = {
+      slot: "slotId" in input ? input.slotId : undefined,
+      target: action === "assign" ? input.userId : action === "swap" ? input.replacementUserId : undefined,
+      id: "requestId" in input ? input.requestId : action === "assign" ? input.volunteerId : action === "remove" ? input.assignmentId : undefined,
+      due: action === "reminder" ? input.dueAt : undefined,
+    };
+    const result = await apply(tx, scope, action, values);
+    await record(result.id ?? values.id ?? values.slot ?? null, rosterOperationFields[action]);
+    return result;
   }, staffAction ? "volunteers:manage" : "volunteers:participate");
 }
 
@@ -171,6 +212,7 @@ export function volunteerNotifications(db: Database, actor: string, tenant: stri
       const done = await tx.update(crmNotifications).set({ readAt: new Date() }).where(and(
         own, isNull(crmNotifications.readAt), ids === "all" ? undefined : inArray(crmNotifications.id, ids),
       )).returning({ id: crmNotifications.id });
+      if (done.length) await audit(tx, scope, actor, "volunteers.notices.read", null, { fields: ["readAt"], count: done.length });
       return { updated: done.length };
     }
     const notices = await tx.select({ id: crmNotifications.id, slotId: crmNotifications.volunteerSlotId, kind: crmNotifications.kind,

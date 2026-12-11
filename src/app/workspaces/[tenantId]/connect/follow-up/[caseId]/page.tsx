@@ -10,6 +10,8 @@ import { getFollowUpCase } from "@/server/follow-up-cases";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { getContact } from "@/server/contacts";
 import { AccessError } from "@/server/permissions";
+import { syntheticReferralsEnabled } from "@/server/church-referral-mode";
+import { can } from "@/lib/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { consentControls } from "@/lib/consent-controls";
 import { canOpenFollowUp, caseActions, caseEvents, caseReference, caseTracker, followUpTone } from "@/lib/follow-up-ui";
@@ -21,6 +23,7 @@ import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/recor
 import { FollowUpConsent } from "@/components/connect-admin/follow-up-consent";
 import { FollowUpCaseActions } from "@/components/connect-admin/follow-up-case-actions";
 import { FollowUpTimeline } from "@/components/connect-admin/follow-up-timeline";
+import { ReferChurchButton } from "@/components/church-referrals/refer-church-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -44,7 +47,7 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   if (!workspace || !canOpenFollowUp(workspace.role)) return <AccessState />;
   const found = await getFollowUpCase(db, session.user.id, tenantId, caseId).then((item) => ({ item }), (error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
   if ("status" in found) {
-    return <EmptyState solid icon={found.status === 404 ? SearchX : LockKeyhole} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
+    return <EmptyState solid icon={found.status === 404 ? SearchX : LockKeyhole} illustration={found.status === 404 ? "notFound" : "noAccess"} title={t(found.status === 404 ? "caseNotFound" : "caseDenied")} headingLevel={2}
       action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToQueue")}</Link></Button>} />;
   }
   const { item } = found;
@@ -62,6 +65,8 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   return <div className="space-y-4">
     <RecordHeader back={<RecordBackLink href={back} label={t("backToQueue")} />}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">{reference}</h1><StatusBadge tone={followUpTone(item.state)} label={t(`states.${item.state}`)} dot /></div>
+      {/* HC-18: refer the person to a linked church; their consent is recorded in the dialog, the case grants nothing (the referral route decides). */}
+      {syntheticReferralsEnabled() && can(workspace.role, "followup:work") && <ReferChurchButton tenantId={tenantId} variant="outline" />}
     </RecordHeader>
     <StatusTracker steps={steps} current={item.state} label={t("trackerLabel")} tone={tracker.tone} />
     <RecordGrid

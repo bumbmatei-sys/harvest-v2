@@ -16,8 +16,10 @@ import { harvestReportReasons } from "@/lib/community-takedown";
  * Report a post, reply or member to the community's hosts. The reported person never sees who reported them. With `harvest` (posts and replies) the
  * reporter may send it to Harvest staff instead (0184): a separate queue the hosts never see, with Harvest's own reasons.
  */
-export function ReportDialog({ slug, targetType, targetId, name, compact = false, dm, afterReport, defaultOpen = false, onClose, harvest = false }: {
+export function ReportDialog({ slug, targetType, targetId, name, compact = false, dm, live, afterReport, defaultOpen = false, onClose, harvest = false }: {
   slug: string; targetType: ReportTarget; targetId: string; name: string; compact?: boolean; harvest?: boolean;
+  /** A Community Live comment: the report goes to that event's own report route, which takes a reason only (no note). */
+  live?: { eventId: string };
   /** A private message: the report goes with its conversation, and the dialog says who will see what. */
   dm?: { conversationId: string };
   /** Shown with the thanks, for example an offer to block. Receives a function that closes the dialog. */
@@ -33,6 +35,8 @@ export function ReportDialog({ slug, targetType, targetId, name, compact = false
     const toHarvest = harvest && to === "harvest" && (targetType === "post" || targetType === "comment");
     const result = toHarvest
       ? await request(`/api/communities/${slug}/harvest-reports`, { method: "POST", body: { targetType, targetId, reason, ...(note.trim() ? { note: note.trim() } : {}) } })
+      : live
+      ? await request(`/api/communities/${slug}/live/${live.eventId}/comments/${targetId}/report`, { method: "POST", body: { reason } })
       : dm
       ? await request(`/api/communities/${slug}/chat/dms/${dm.conversationId}/report`, { method: "POST", body: { messageId: targetId, reason, ...(note.trim() ? { note: note.trim() } : {}) } })
       : await request(`/api/communities/${slug}${targetType === "message" ? "/chat" : ""}/reports`, { method: "POST", body: { targetType, targetId, reason, ...(note.trim() ? { note: note.trim() } : {}) } });
@@ -60,8 +64,8 @@ export function ReportDialog({ slug, targetType, targetId, name, compact = false
             .map(([r, label]) => <Label key={r} htmlFor={`report-${r}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
             <RadioGroupItem id={`report-${r}`} value={r} />{label}</Label>)}
         </RadioGroup>
-        <div className="space-y-2"><Label htmlFor="report-note">{t("note")}</Label>
-          <Textarea id="report-note" rows={3} value={note} maxLength={moderationLimits.note} onChange={(e) => setNote(e.target.value)} /></div>
+        {!live && <div className="space-y-2"><Label htmlFor="report-note">{t("note")}</Label>
+          <Textarea id="report-note" rows={3} value={note} maxLength={moderationLimits.note} onChange={(e) => setNote(e.target.value)} /></div>}
       </div>}
       <DialogFooter>{done
         ? <Button className="min-h-11" onClick={() => setOpen(false)}>{t("close")}</Button>

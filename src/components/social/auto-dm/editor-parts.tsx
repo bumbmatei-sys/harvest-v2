@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/pages/settings/notifications/page.tsx; code written for Harvest, no kit code copied. */
 "use client";
+import { phoneRadioTap } from "@/lib/phone-form";
 import { useId } from "react";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -26,7 +27,7 @@ export function SwitchRow({ title, note, checked, onChecked, disabled, children 
   return <div className="rounded-lg border" data-state={checked ? "on" : "off"}>
     <div className="flex min-h-14 items-center justify-between gap-3 px-3 py-2">
       <label htmlFor={id} className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5"><span className="text-sm font-medium">{title}</span>{note && <span className="text-xs text-muted-foreground">{note}</span>}</label>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChecked} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChecked} className={phoneRadioTap} />
     </div>
     {checked && children && <div className="space-y-2 border-t px-3 py-3">{children}</div>}
   </div>;

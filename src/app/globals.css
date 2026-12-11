@@ -91,18 +91,51 @@
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
 }
-/* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Pages without section pills ("page"): the h1 stays for screen readers but is
-   visually hidden, because the header shows it in the title pill. Section list pages ("list"): founder decision of 4 Dec 2026 (a deviation from the
-   prototype, which showed a 19px title with a count line): the open section pill names the page instead, so the title row is left out too (the h1
-   stays for screen readers, the count line `data-phone-count` is hidden) and the page's toolbar sits right under the top bar. On both, the
+/* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Founder decision of 4 Dec 2026 (replacing the page-name pill and the title
+   row of the same day): the top pills always name the sections and the floating page pills name the open page, so no phone page shows its title.
+   The h1 stays for screen readers (visually hidden) on every page. Section list pages ("list") keep the count line (`data-phone-count`) and the
+   page's round actions (More, add), ordered by the phone list header block below. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
    privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell="list"] [data-shell-content] :is(h1 [data-slot="badge"], [data-phone-count]) { display: none; }
+  /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
+  [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
   [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
   [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+}
+/* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
+   the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the
+   removable filter chips, then the count line; every other child keeps its order after them, full width. Wrappers marked `data-phone-flat` add no
+   box, so places rendered by different components (a server header, a client toolbar) share one grid and each piece is rendered once. The grid gap
+   replaces the children's own vertical margins. Desktop is unchanged. */
+@media (width < 64rem) {
+  [data-phone-shell="list"] [data-phone-list-head] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.25rem; row-gap: 0.75rem; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] { display: contents; }
+  [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
+  /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; }
+  /* The search is a pill the height of the round More, + and filter buttons (founder, 5 Dec 2026), drawn the way PhoneRoundButton draws its circle:
+     the field stays a 44px tap target (borderless and transparent), and the 38px pill (card fill, border, soft shadow, focus ring) is a ::before 3px inside it.
+     One rule for every phone search pill: the list header's lead place, and any search marked `data-phone-pill-search` outside that header (the community
+     challenges list, the Settings pop-up's Members section). */
+  :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]):has(:is([data-slot="input-group"], [data-slot="input"][type="search"])) { position: relative; isolation: isolate; }
+  :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]):has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
+    content: ""; position: absolute; inset: 3px 0; z-index: -1; pointer-events: none; border-radius: 9999px; border: 1px solid var(--border);
+    background: var(--card); box-shadow: var(--shadow-search); transition: border-color 150ms, box-shadow 150ms;
+  }
+  :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]):has(:focus-visible)::before { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+  :is([data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-pill-search]) :is([data-slot="input-group"], [data-slot="input"][type="search"]) {
+    border-width: 0; border-radius: 9999px; background: transparent; box-shadow: none;
+  }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="filters"] { order: -2; }
+  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="count"] { order: -1; }
+  [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"],
+  [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 1 / -1; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
@@ -110,7 +143,7 @@
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-record-tab="overview"] [data-record-region="history"],
   [data-phone-shell="page"] [data-record-tab]:not([data-record-tab="overview"]) :is([data-record-region="profile"], [data-record-region="context"], [data-record-overview]) { display: none; }
-  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; padding-block: 0; gap: .25rem; --card-pad: 0px; }
+  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-block: 0; gap: .25rem; --card-pad: 0px; }
   /* Every link, field and button of a record at the 44px tap height (prototype .pm-kv rows are 45px); inline links become 44px rows. */
   [data-phone-shell="page"] [data-record-tab] :is(a[href], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"], [data-button]:not(.sr-only)) { min-height: 2.75rem; }
   [data-phone-shell="page"] [data-record-tab] a[href]:not(.block, .flex, .grid, .inline-flex, .inline-block, [data-button]) { display: inline-flex; align-items: center; }
@@ -131,7 +164,16 @@
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
-[data-slot="card"] { border-radius: var(--ds-radius-card); box-shadow: none; }
+
+/* The soft shadow of the page pills (founder, 5 Dec 2026): defined once. `shadow-soft-ring` adds the 1px control border inside, as the pill draws it. */
+:root { --shadow-soft: 0 3px 10px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  /* Search boxes sit a little softer than cards (founder, 11 Dec 2026). */
+  --shadow-search: 0 2px 8px color-mix(in srgb, var(--shadow-color) 7%, transparent); }
+@utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility shadow-search { box-shadow: var(--shadow-search); }
+@utility shadow-soft-ring { box-shadow: inset 0 0 0 1px var(--control-border), var(--shadow-soft); }
+/* Cards take their elevation from the shared Card class (`shadow-soft`; nested cards `shadow-none`), so no box-shadow here: an unlayered rule would beat every utility. */
+[data-slot="card"] { border-radius: var(--ds-radius-card); }
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
 :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
@@ -169,9 +211,14 @@ html[data-section-swipe="next"]::view-transition-old(harvest-section-page) { ani
 html[data-section-swipe="next"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-next; }
 html[data-section-swipe="prev"]::view-transition-old(harvest-section-page) { animation-name: harvest-section-out-prev; }
 html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { animation-name: harvest-section-in-prev; }
-/* The phone section pill's open segment when its name changes (founder, 4 Dec 2026): a short fade with a slight slide; off with reduced motion (motion-safe). */
-@keyframes harvest-segment-label { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: none; } }
 @keyframes harvest-section-out-next { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
 @keyframes harvest-section-in-next { from { transform: translate3d(calc(100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
 @keyframes harvest-section-out-prev { from { transform: translate3d(var(--section-swipe-from, 0px), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 @keyframes harvest-section-in-prev { from { transform: translate3d(calc(-100% + var(--section-swipe-from, 0px)), 0, 0); } to { transform: none; } }
+
+/* Gift receipts and giving statements (manual giving, 10 Dec 2026): Print shows only the document, without the app shell or its own buttons. */
+@media print {
+  body:has([data-print-document]) * { visibility: hidden; }
+  body:has([data-print-document]) [data-print-document], body:has([data-print-document]) [data-print-document] * { visibility: visible; }
+  body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
+}

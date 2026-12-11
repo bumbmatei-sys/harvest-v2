@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { LogOut, MessagesSquare, UserRound } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { signOut as signOutDevice } from "@/lib/sign-out";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "./create-button";
 
@@ -20,7 +20,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
   </PhoneRoundButton>;
   async function signOut() {
     setBusy(true);
-    try { const result = await authClient.signOut(); if (!result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in; the menu stays usable */ }
+    try { const result = await signOutDevice(); if (result && !result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in; the menu stays usable */ }
     setBusy(false);
   }
   return <DropdownMenu modal={false}>

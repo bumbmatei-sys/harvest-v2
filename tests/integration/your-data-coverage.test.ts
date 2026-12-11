@@ -25,8 +25,13 @@ const exported = {
     community_messages: "author_id",
     community_point_attendance: "user_id",
     discover_saves: "user_id",
+    crm_notification_preferences: "user_id",
+    notification_area_preferences: "user_id",
+    office_bookmarks: "user_id",
+    office_browser_settings: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
+    church_referral_secrets: "subject_user_id",
     connect_claim_completions: "user_id",
     connect_response_subjects: "user_id",
     entitlements: "user_id",
@@ -36,6 +41,7 @@ const exported = {
     response_account_claims: "user_id",
     sessions: "user_id",
     user_profiles: "user_id",
+    users: "id",
     volunteer_assignments: "user_id",
     volunteer_availability: "user_id",
     volunteer_requests: "replacement_user_id user_id",
@@ -52,12 +58,18 @@ const reviewedNotExported = {
     accounts: "user_id",
     ai_tool_approvals: "requested_by",
     audit_logs: "actor_id",
-    // Decrypt audit: a user id for an invitation claim, a worker name otherwise. Deleting or detaching it is the privacy work's (Codex v22 review).
+    // Invitation-claim audit replaces a deleted user's actor ID with a fixed marker.
     connect_contact_decrypt_audit: "actor_id",
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
     workspace_member_access: "granted_by user_id",
+    // Replay receipts duplicate attendance data and are kept for idempotency.
+    event_checkin_actions: "user_id",
+    // Staff rate-limit counters are internal abuse controls.
+    event_checkin_limits: "staff_id",
+    // Staff attribution concerns another person's RSVP. The roster UUID is an internal routing identifier.
+    event_rsvps: "checked_in_by checkin_user_id",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
     ads_audience_uploads: "requested_by",
@@ -74,6 +86,8 @@ const reviewedNotExported = {
     social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
+    social_inbox_reads: "reader_id",
+    social_inbox_scan_items: "reader_id",
     social_inbox_items: "assignee_id",
     social_inbox_notes: "author_id",
     social_inbox_replies: "actor_id",
@@ -115,6 +129,12 @@ const reviewedNotExported = {
     campaign_response_links: "created_by published_by",
     campaign_tasks: "assignee_id completed_by created_by",
     campaigns: "owner_user_id",
+    // Referral accountability and notice routing are staff records; account deletion detaches them.
+    church_referral_audit: "actor_id liaison_user_id",
+    church_referral_invites: "sender_user_id",
+    church_referral_liaisons: "assigned_by user_id",
+    church_referral_notices: "recipient_user_id",
+    church_referrals: "sender_user_id",
     church_network_links: "accepted_by requested_by unlinked_by",
     communities: "created_by",
     connect_landing_versions: "published_by",
@@ -131,6 +151,8 @@ const reviewedNotExported = {
     giving_contact_links: "created_by",
     giving_ledger_entries: "confirmed_by",
     giving_methods: "created_by",
+    // Operational bell state for ministry staff, erased with the recipient membership.
+    giving_reminders: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -141,7 +163,11 @@ const reviewedNotExported = {
     community_applications: "decided_by",
     community_channel_members: "added_by user_id",
     community_channel_reads: "user_id",
+    community_view_presence: "user_id",
+    // Transient viewer presence, removed with its membership or by the retention worker.
+    community_live_heartbeats: "user_id",
     recent_items: "user_id",
+    crm_contact_stars: "user_id",
     community_channels: "created_by",
     community_comments: "removed_by",
     community_dm_blocks: "blocked_id blocker_id",
@@ -153,8 +179,6 @@ const reviewedNotExported = {
     // Harvest staff takedown (0184): staff decisions and a ministry's review request, ministry and staff records like giving_reports.
     community_harvest_reports: "resolved_by",
     community_invites: "created_by redeemed_by",
-    // Synthetic-only and hard-disabled. Author export and account erasure must be wired before activation.
-    community_live_comments: "author_id",
     community_live_events: "created_by",
     community_messages: "deleted_by pinned_by",
     community_moderation_actions: "actor_id subject_user_id",
@@ -166,6 +190,7 @@ const reviewedNotExported = {
     community_warnings: "issued_by user_id",
     discover_controls: "reviewed_by updated_by",
     discover_ministry_standing: "set_by",
+    discover_review_events: "reviewer",
     discover_reports: "reporter_id resolved_by",
   // Ministry CRM or newsletter records. Staff and contact identities are part of a ministry-controlled record.
     companies: "created_by",
@@ -180,7 +205,6 @@ const reviewedNotExported = {
     crm_form_responses: "owner_id",
     crm_imports: "created_by",
     crm_notes: "created_by",
-    crm_notification_preferences: "user_id",
     crm_notifications: "actor_user_id recipient_user_id",
     crm_pipeline_stages: "created_by",
     crm_pipelines: "created_by",
@@ -208,9 +232,11 @@ const reviewedNotExported = {
     office_thread_markers: "owner_user_id",
 };
 
-// The person's own Assistant chats (0169). Not in the download yet: the Assistant export is deferred in AI-1b and owned by the Assistant work.
-// Listed here so the gap stays visible; move these to `exported` when the download includes them.
 const notYetExported = {
+    // Synthetic-only and hard-disabled. Account deletion already deletes the person's prayers; author export (both) and erasure of comments must be wired before activation.
+    community_live_comments: "author_id",
+    community_live_prayers: "author_id",
+    // The person's own Assistant chats (0169). Export is deferred in AI-1b.
     ai_conversations: "owner_id",
     ai_message_parts: "owner_id",
     ai_messages: "owner_id",
@@ -240,7 +266,9 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND a.attnum > 0 AND NOT a
     -- Staff actor columns ("created_by", "reviewed_by", ...) are often plain text with no foreign key.
     -- So are people named by role ("actor_id", "assignee_id", ...).
     OR (a.atttypid IN ('text'::regtype, 'uuid'::regtype) AND (a.attname ~ '_by$'
-      OR a.attname ~ '(^|_)(actor|assignee|author|owner|reviewer|recipient|reporter|uploader|handler|donor|payer|blocker|blocked)_id$'))
+      OR a.attname ~ '(^|_)(actor|assignee|author|owner|reviewer|recipient|reporter|reader|uploader|handler|donor|payer|blocker|blocked)_id$'))
+    OR (c.relname = 'discover_review_events' AND a.attname = 'reviewer')
+    OR (c.relname = 'users' AND a.attname = 'id')
     OR EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint f WHERE f.conrelid = c.oid AND f.contype = 'f'
       AND f.confrelid = 'public.users'::regclass AND a.attnum = ANY(f.conkey)))
@@ -249,4 +277,180 @@ ORDER BY 1
   const actual = rows.map(row => row.subject_column);
   const classified = [...subjects(exported), ...subjects(reviewedNotExported), ...subjects(notYetExported), ...subjects(notUserLinked)];
   expect(classified.toSorted()).toEqual(actual.toSorted());
+});
+
+// The user-column check above cannot find email-only guests, linked contacts,
+// pseudonymous recipients, content snapshots, or tables with no account key.
+// Every current base table must have an explicit entry. Classifications refer
+// to the intended contents. Shared free-text fields may carry incidental data.
+const tablesWithoutClassifiedUserColumns = [
+  // Account, credentials and abuse-control metadata.
+  "otp_cooldowns",
+  "rate_limits",
+  "verifications",
+  // People, consent and ministry records.
+  "ads_leads",
+  "bio_messages",
+  "campaign_response_contact_methods",
+  "campaign_responses",
+  "community_comment_revisions",
+  "community_dm_report_evidence",
+  "community_email_feedback",
+  "community_email_suppressions",
+  "community_live_notes",
+  "community_post_details",
+  "community_post_revisions",
+  "connect_consent_origins",
+  "connect_intake_events",
+  "connect_intake_limits",
+  "connect_intake_receipts",
+  "connect_invitation_flows",
+  "connect_invitations",
+  "contact_first_sources",
+  "contact_form_sources",
+  "contact_identifiers",
+  "contact_identifiers_unsealed",
+  "contact_source_events",
+  "crm_contact_restrictions",
+  "crm_import_rows",
+  "crm_webhook_deliveries",
+  "discover_listings",
+  "event_join_links",
+  "external_webhook_events",
+  "giving_receipt_numbers",
+  "giving_recurrences",
+  "giving_statement_rows",
+  "ministry_expenses",
+  "ministry_locations",
+  "ministry_payment_accounts",
+  "ministry_payment_events",
+  "ministry_payment_ledger",
+  "ministry_profile_fields",
+  "newsletter_automation_click_links",
+  "newsletter_automation_clicks",
+  "newsletter_automation_log",
+  "newsletter_automation_runs",
+  "newsletter_brand_kits",
+  "newsletter_callback_receipts",
+  "newsletter_campaign_revisions",
+  "newsletter_click_links",
+  "newsletter_clicks",
+  "newsletter_deliveries",
+  "newsletter_form_signups",
+  "newsletter_identities",
+  "newsletter_intake_limits",
+  "newsletter_preference_tokens",
+  "newsletter_signup_challenges",
+  "newsletter_subscriptions",
+  "newsletter_suppressions",
+  "newsletter_template_revisions",
+  "outbox_events",
+  "retention_contact_reviews",
+  "social_auto_dm_jobs",
+  "social_inbox_hours",
+  "social_inbox_saved_replies",
+  "social_webhook_events",
+  "webhook_resource_states",
+  // Shared configuration, aggregate counters and operational tables.
+  "ads_ad_sets",
+  "ads_ads",
+  "ads_alerts",
+  "ads_audiences",
+  "ads_campaigns",
+  "ads_conversion_destinations",
+  "ads_results",
+  "ads_rule_runs",
+  "ads_webhook_events",
+  "bio_clicks",
+  "bio_gallery_cleanup_runs",
+  "bio_page_views",
+  "bio_quotas",
+  "bio_receipts",
+  "blog_external_assets",
+  "blog_external_deliveries",
+  "blog_external_destinations",
+  "blog_external_jobs",
+  "blog_external_scope_tokens",
+  "campaign_response_link_codes",
+  "campaign_scan_days",
+  "catalog_asset_grants",
+  "catalog_files",
+  "catalog_landings",
+  "catalog_lesson_attachments",
+  "catalog_lessons",
+  "catalog_levels",
+  "catalog_sections",
+  "church_directory_entries",
+  "church_referral_limits",
+  "church_referral_pause",
+  "church_referral_retention_status",
+  "community_categories",
+  "community_challenges",
+  "community_chat_purge_runs",
+  "community_chat_state",
+  "community_daily_counts",
+  "community_email_feedback_grants",
+  "community_event_links",
+  "community_event_replays",
+  "community_harvest_report_quotas",
+  "community_live_donation_links",
+  "community_point_settings",
+  "community_product_links",
+  "connect_community_join_counts",
+  "connect_course_settings",
+  "connect_landing_states",
+  "connect_retention_runs",
+  "crm_form_addresses",
+  "crm_form_quotas",
+  "crm_form_receipts",
+  "crm_rights_retention_runs",
+  "event_pass_signing_key",
+  "giving_receipt_settings",
+  "giving_report_quotas",
+  "giving_statement_mappings",
+  "ministry_payment_grants",
+  "ministry_payment_onboarding",
+  "ministry_payment_prices",
+  "ministry_profile_read_grants",
+  "ministry_profiles",
+  "newsletter_archived_counts",
+  "newsletter_audience_snapshots",
+  "newsletter_automation_click_counts",
+  "newsletter_campaign_lists",
+  "newsletter_campaign_segments",
+  "newsletter_click_counts",
+  "newsletter_connections",
+  "newsletter_growth_scans",
+  "newsletter_retention_runs",
+  "newsletter_settings",
+  "newsletter_templates",
+  "retention_rule_runs",
+  "retention_rule_status",
+  "roles",
+  "social_analytics_accounts",
+  "social_analytics_posts",
+  "social_analytics_refresh",
+  "social_analytics_times",
+  "social_inbox_item_labels",
+  "social_inbox_labels",
+  "social_post_media_grants",
+  "volunteer_roles",
+  "volunteer_roster_grants",
+  "volunteer_slots",
+  "worker_job_leases",
+  "worker_job_receipts",
+];
+
+it("requires a privacy review entry for every migrated table", async () => {
+  const { rows } = await fixture.admin.query<{ table_name: string }>(`
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+  `);
+  const tables = new Set([
+    ...Object.keys(exported), ...Object.keys(reviewedNotExported),
+    ...Object.keys(notYetExported), ...Object.keys(notUserLinked),
+    ...tablesWithoutClassifiedUserColumns,
+  ]);
+  expect([...tables].toSorted()).toEqual(rows.map(({ table_name }) => table_name).toSorted());
 });

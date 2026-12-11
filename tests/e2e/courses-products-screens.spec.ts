@@ -27,8 +27,8 @@ const step = (page: Page, name: string) => page.getByRole("button", { name: new 
 async function openStep(page: Page, name: string) {
   const width = page.viewportSize()!.width;
   if (width < 1024) {
-    await page.getByRole("button", { name: /Show all steps/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: new RegExp(name) }).first().click();
+    // Phones (M8): the course and download editor's numbered rail.
+    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
   } else await step(page, name).click();
 }
 
@@ -59,6 +59,14 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(page.getByRole("heading", { name: "Bible basics", level: 1 })).toBeVisible();
   const itemId = page.url().split("/").pop()!;
   await hydrated(page);
+  // Details (kit add-product layout): the details and images cards, and the status card whose Change opens the Access step.
+  const details = page.locator("[data-slot=catalog-details]");
+  await expect(details.getByRole("heading", { name: "Course details", level: 3 })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Images", level: 3 })).toBeVisible();
+  await expect(details.getByLabel("Summary (optional)")).toBeVisible();
+  await expect(details.locator("[data-details-access]")).toHaveText(/^(Public|Link only|Community members): /);
+  await details.getByRole("button", { name: "Change" }).click();
+  await expect(page.locator("[data-access-summary]")).toBeVisible();
 
   // Lessons: add, write, reorder, publish one; Save keeps the order across a reload.
   await openStep(page, "Lessons");
@@ -89,17 +97,21 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
 
   // Access: any visibility can be published (hidden then shows only on community shelves); the shelf waits for publication.
   await openStep(page, "Access");
-  await expect(page.getByText("Publish this item to add it to a community shelf.")).toBeVisible();
-  await page.getByRole("radio", { name: /Unlisted/ }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByRole("dialog").getByText("Publish this item to choose communities.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  await page.getByRole("option", { name: /Link only/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
   await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();
 
   // Community shelf: one switch per community; the link confers no access (the learner content stays closed).
   await openStep(page, "Access");
-  await page.getByRole("switch", { name: "Course community" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog").getByRole("option", { name: /Course community/ }).click();
   await expect.poll(async () => ((await (await page.request.get(`/api/workspaces/${tenant}/catalog/${itemId}`)).json()).communityIds as string[])).toEqual([community]);
-  await expect(page.getByText("A shelf shows the item. People still sign in and enrol to open it.")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   expect((await page.request.get("/api/catalog/bible-basics/content")).status()).toBe(404);
 
   // Download: files come from the private file service; only a ready file lets it publish.
@@ -119,7 +131,10 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(chosen.getByText("Ready")).toBeVisible();
   await expect(page.getByRole("button", { name: "Move guide.txt up" })).toBeDisabled();
   await openStep(page, "Access");
-  await page.getByRole("radio", { name: /Listed/ }).click();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  await page.getByRole("option", { name: /Public/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
 
@@ -203,7 +218,7 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);
-        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator("[data-lesson]")).toHaveCount(3); }
+        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator(width < 1024 ? "[data-lesson-row]" : "[data-lesson]")).toHaveCount(3); } // phones: lesson rows (M8)
         if (name === "download-new") { await page.getByLabel("Title", { exact: true }).fill("Welcome guide files"); }
         await page.mouse.move(0, 0);
         await settleForAxe(page);

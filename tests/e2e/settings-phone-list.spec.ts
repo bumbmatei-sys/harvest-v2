@@ -1,0 +1,159 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Browser, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// The phone Settings list (5 Dec 2026): below 768px the Settings pop-up is one full-screen list (the person, You, Ministry, the task reminder switches
+// and Account) and each section opens full screen with the round back button. Desktop keeps the side list. At 390 and 1280, light and dark, with axe,
+// sideways-scroll and 44px checks. Synthetic data only. Screenshots go to SETTINGS_SHOTS; never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+const dir = process.env.SETTINGS_SHOTS ?? "test-results/settings-shots";
+const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+const headers = { origin };
+const settings = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
+const home = (page: Page) => settings(page).locator("[data-settings-home]");
+const row = (page: Page, id: string) => settings(page).locator(`[data-settings-row="${id}"]`);
+const group = (page: Page, id: string) => settings(page).locator(`[data-settings-group="${id}"]`);
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+async function audit(page: Page, name: string, phone: boolean) {
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
+    if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-settings-dialog]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/${name}-${mode}.png` });
+  }
+  await scheme(page, "light");
+}
+async function ready(page: Page) { await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
+async function openFromPhoneMenu(page: Page) {
+  await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await expect(home(page)).toBeVisible();
+}
+async function preferences(page: Page, tenant: string) {
+  return (await (await page.request.get(`/api/workspaces/${tenant}/crm/notifications`)).json()).preferences as { due: boolean; overdue: boolean };
+}
+async function person(browser: Browser, owner: Page, tenant: string, role: "member") {
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), page = await context.newPage();
+  const email = await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers, data: { name: "Ruth Member", locale: null, cityRegion: null } })).ok()).toBe(true);
+  expect((await owner.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role } })).status()).toBe(200);
+  return { page, context };
+}
+
+test("phone settings list: groups and values, a section full screen with back, a reminder switch, account rows; desktop unchanged; a member sees no Ministry", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`${page.url()} ${error.message.slice(0, 60)}`));
+  const email = await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers, data: { name: "Grace Owner", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+
+  // ---- The list: opened from the phone menu at ?settings=home --------------------------------------------------------------------------------
+  await page.goto(`${root}/crm/people`); await ready(page);
+  await openFromPhoneMenu(page);
+  await expect(page).toHaveURL(/[?&]settings=home/);
+  await page.mouse.move(1, 1);
+  // Opens like a native screen: focus is on the screen, not on its first row.
+  await expect(settings(page)).toBeFocused();
+  const box = await settings(page).boundingBox();
+  expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([390, 844]);
+  await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  await expect(home(page).getByText("Grace Owner", { exact: true })).toBeVisible();
+  await expect(home(page).getByText(email, { exact: true }).first()).toBeVisible();
+  await expect(settings(page).getByRole("button", { name: /photo/i })).toHaveCount(0);
+  const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
+  // Profile is listed when the shell offers community profiles; Account and Appearance always.
+  expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance"]);
+  expect(await labels("ministry")).toEqual(["Ministry details", "Members", "Church network", "Referrals", "Connections", "CRM"]);
+  expect(await labels("notifications")).toEqual(["Task due reminders", "Overdue task reminders"]);
+  expect(await labels("account")).toEqual(["Email", "Sign out", "Delete account"]);
+  await expect(row(page, "appearance").locator("[data-settings-value]")).toHaveText("System");
+  await expect(row(page, "ministry").locator("[data-settings-value]")).toHaveText("Grace Community Church");
+  await expect(row(page, "email").locator("[data-settings-value]")).toHaveText(email);
+  await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
+  for (const id of ["sign-out", "delete-account"]) await expect(row(page, id).locator("[data-slot=item-title]")).toHaveClass(/text-destructive/);
+  for (const id of ["appearance", "members", "email", "sign-out", "reminder-due"]) expect((await row(page, id).boundingBox())!.height, `${id} row`).toBeGreaterThanOrEqual(44);
+  expect((await settings(page).getByRole("button", { name: "Close", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await audit(page, "list", true);
+
+  // ---- A section full screen: Members, with the round back button; back returns to the list --------------------------------------------------
+  await row(page, "members").click();
+  await expect(page).toHaveURL(/[?&]settings=members/);
+  await expect(settings(page).locator("[data-members-panel] [data-member-row]").first()).toBeVisible();
+  await expect(settings(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
+  const back = settings(page).getByRole("button", { name: "Back to settings", exact: true });
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(settings(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+  await expect(settings(page).getByTestId("settings-back-bar")).toContainText("Members");
+  await audit(page, "members", true);
+  await back.click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL(/[?&]settings=home/);
+  // A deep link to a section opens it full screen; back goes to the list.
+  await page.goto(`${root}/crm/people?settings=appearance`); await ready(page);
+  await expect(settings(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await expect(home(page)).toBeVisible();
+
+  // ---- A switch row: Task due reminders off and on again, stored by the route the CRM bell uses --------------------------------------------
+  const due = row(page, "reminder-due").getByRole("switch");
+  await expect(due).toBeEnabled();
+  await expect(due).toBeChecked();
+  await due.click();
+  await expect(due).not.toBeChecked();
+  await expect.poll(async () => (await preferences(page, tenant)).due).toBe(false);
+  // The switch off, with the Account group (email, Sign out, Delete account) in view at the bottom of the list.
+  await row(page, "delete-account").scrollIntoViewIfNeeded();
+  await page.mouse.move(1, 1);
+  // Scrolled rows pass below the close button's band, never under it.
+  const close = (await settings(page).getByRole("button", { name: "Close", exact: true }).boundingBox())!;
+  expect((await home(page).locator("..").boundingBox())!.y).toBeGreaterThanOrEqual(close.y + close.height - 1);
+  await audit(page, "switch-off", true);
+  await row(page, "reminder-due").click({ position: { x: 60, y: 20 } }); // the whole row is the switch's tap area
+  await expect(due).toBeChecked();
+  await expect.poll(async () => (await preferences(page, tenant)).due).toBe(true);
+  expect((await preferences(page, tenant)).overdue).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(settings(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/settings=/);
+
+  // ---- Desktop is unchanged: the side list with the first section open --------------------------------------------------------------------
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${root}/crm/people`); await ready(page);
+  await page.getByRole("button", { name: "Account menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]settings=profile/);
+  await expect(settings(page).getByRole("heading", { name: "Profile", level: 2 })).toBeVisible();
+  const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry details", "Members", "Connections", "CRM"]));
+  await expect(home(page)).toHaveCount(0);
+  await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
+  await page.goto(`${root}/crm/people?settings=home`); await ready(page);
+  await expect(nav.getByRole("button").first()).toHaveAttribute("aria-current", "page");
+  await expect(home(page)).toHaveCount(0);
+  await audit(page, "desktop", false);
+  await page.keyboard.press("Escape");
+
+  // ---- A plain member: You, reminders and Account; no Ministry group ------------------------------------------------------------------------
+  const ruth = await person(browser, page, tenant, "member");
+  await ruth.page.goto(`${root}/crm/people?settings=home`); await ready(ruth.page);
+  await expect(home(ruth.page)).toBeVisible();
+  await expect(group(ruth.page, "ministry")).toHaveCount(0);
+  await expect(group(ruth.page, "notifications")).toBeVisible();
+  await expect(group(ruth.page, "account")).toBeVisible();
+  await ruth.context.close();
+  expect(errors).toEqual([]);
+});

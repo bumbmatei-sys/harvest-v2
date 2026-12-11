@@ -90,3 +90,16 @@ it("invalidates an outstanding QA code when the gate is disabled", async () => {
   expect((await post("/sign-in/email-otp", { email, otp: code })).ok).toBe(false);
   expect((await read()).status).toBe(404);
 });
+
+it("cannot read or redeem a previously issued QA code under production settings", async () => {
+  expect((await send(email)).status).toBe(200);
+  const { code } = await (await read()).json();
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_TARGET_ENV", "production");
+  expect((await read()).status).toBe(404);
+  const verified = await post("/sign-in/email-otp", { email, otp: code });
+  expect(verified.ok).toBe(false);
+  expect(verified.headers.getSetCookie()).toEqual([]);
+  expect(deliver).not.toHaveBeenCalled();
+});

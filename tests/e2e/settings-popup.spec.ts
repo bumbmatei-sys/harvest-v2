@@ -91,7 +91,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
   await expect(dialog(page).getByText("Ministry", { exact: true })).toBeVisible();
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Connections", "CRM"]);
+  // Church network (10 Dec 2026) is for owners only; the admin below does not get it.
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Ministry details", "Members", "Church network", "Referrals", "Connections", "CRM"]);
   await expect(page.getByRole("button", { name: /^(Billing|Privacy and data)/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
@@ -176,7 +177,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Ministry details", "Connections", "CRM"] : ["Profile", "Account", "Appearance"]);
+    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Ministry details", "Members", "Referrals", "Connections", "CRM"] : ["Profile", "Account", "Appearance"]);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -197,11 +198,11 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
         await expect(dialog(page)).toBeVisible();
         await sectionReady(page, name);
         if (kind === "phone") {
+          // Phone (5 Dec 2026): a section opens full screen from the Settings list, with the round back button and no side list or tab row.
           const box = await dialog(page).boundingBox();
           expect(Math.round(box!.width), `${name} sheet width`).toBe(360); expect(Math.round(box!.height), `${name} sheet height`).toBe(800);
-          for (const button of await sections(page).getByRole("button").all()) expect((await button.boundingBox())!.height, `${name} tab row target`).toBeGreaterThanOrEqual(44);
-          expect((await dialog(page).getByRole("button", { name: "Close" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-          expect(await sections(page).evaluate((node) => getComputedStyle(node).overflowX), "tab row scrolls sideways").toBe("auto");
+          await expect(sections(page)).toHaveCount(0);
+          expect((await dialog(page).getByRole("button", { name: "Back to settings", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await audit(page, name, scheme, kind);
       }
@@ -216,7 +217,10 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await page.locator("[data-phone-account]").getByRole("button", { name: "Account menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/[?&]settings=home/);
+  await dialog(page).locator('[data-settings-row="profile"]').click();
   await sectionReady(page, "Profile");
+  await dialog(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(errors).toEqual([]);

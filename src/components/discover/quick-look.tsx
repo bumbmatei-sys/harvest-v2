@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { ExternalLink, Flag } from "lucide-react";
 import type { DiscoverCategory } from "@/lib/discover-ui";
-import { languageName, publicHref } from "@/lib/discover-ui";
+import { languageName } from "@/lib/discover-ui";
+import { useListingHref } from "./item-href";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListingMark, type ListingCardItem } from "./listing-card";
@@ -12,7 +13,7 @@ import { ListingMark, type ListingCardItem } from "./listing-card";
 /** The public fields of one listing in a dialog, with the link to its page and the report action. Nothing here is fetched: it shows what the result already carried. */
 export function QuickLook({ item, onOpenChange, onReport }: { item: ListingCardItem | null; onOpenChange: (open: boolean) => void; onReport: (item: ListingCardItem) => void }) {
   const t = useTranslations("DiscoverScreens"), format = useFormatter();
-  const href = item ? publicHref(item) : null;
+  const hrefOf = useListingHref(), href = item ? hrefOf(item) : null;
   return <Dialog open={item !== null} onOpenChange={onOpenChange}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
       {item && <>

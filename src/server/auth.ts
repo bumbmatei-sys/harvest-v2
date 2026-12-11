@@ -5,6 +5,7 @@ import { findInvalidTrustedProxies, getIPFromHeader } from "@better-auth/core/ut
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { deleteSessionCookie } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
@@ -32,7 +33,8 @@ export function makeAuth(db: Database, config: {
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
     emailAndPassword: { enabled: false },
     advanced: { ipAddress, ...(config.cookieDomain && { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } }), ...(config.cookiePrefix && { cookiePrefix: config.cookiePrefix }) },
-    session: { expiresIn: 60 * 60 * 24 * 7, cookieCache: { enabled: false } },
+    // A server-validated rolling seven-day inactivity window, refreshed at most daily.
+    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, cookieCache: { enabled: false } },
     rateLimit: { enabled: true, storage: "database", window: 60, max: 30,
       customRules: { "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 10 } } },
     hooks: { before: createAuthMiddleware(async (ctx) => {
@@ -79,6 +81,10 @@ export function makeAuth(db: Database, config: {
           throw error;
         }
       };
+    }), after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/revoke-sessions" && (ctx.context.returned as { status?: unknown } | undefined)?.status === true) {
+        deleteSessionCookie(ctx);
+      }
     }) },
     plugins: [emailOTP({
       generateOTP: otpBehavior.generate,
