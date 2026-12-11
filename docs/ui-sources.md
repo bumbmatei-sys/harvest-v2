@@ -1401,6 +1401,22 @@ Reuse (no new item, no kit code in the file):
 - Analytics (`/store/analytics`, `store-analytics-view.tsx`): `PhoneStatPair` (stat-card12) with Enrolments and Community joins, `PhoneViewsChart` (chart69, with a Store wording for an empty series) and Top products. The 7, 30 and 90 day menu (dashboard-dropdown7) is not built: the aggregate read is fixed at 30 days.
 - One empty state per list (review fix, 11 Dec 2026): lists that keep a phone block beside the desktop table (Communities, Courses and products, QR & links, Responses, Follow-up, Gifts, Income and expenses, Fundraising, Events) render their empty or no-match state only in the block that shows, through `usePhoneList()` (`src/hooks/use-phone-list.ts`, the `phone-list` variant's own condition), so a hidden copy never reaches tests or screen readers. No visual change.
 
+### Harvest Mobile M13: My communities with chat and private messages on phones (founder approval, 11 Dec 2026)
+
+The free personal app's communities part on phones (below 1024px), following the Harvest Mobile prototype (`personal-connect.js`: `communityList()`, `inbox()`, `conversation()`) and Eden 23, 26 and 30 (Eden wins). Founder approval of 11 Dec 2026 ("Approve all mobile kits") of the mobile list, area 3: no new kit item (`kitApprovals`, "Harvest Mobile M13"). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item or from the founder-supplied chat app (`bumbmatei-sys/chat-app` @66fd523), so nothing was measured with `scripts/ui-identical.sh`. It uses only server reads that already exist (memberships, the chat state with its private-message counts, the people search). Desktop (1024px and up) is unchanged.
+
+| Piece | Approved item | Reused Harvest file | Change |
+| --- | --- | --- | --- |
+| My communities header (search, chips All / Joined / Invited / Applications / Hosted / Removed, count) | phone list header, `product-list5` | `phone-list-head.tsx`, `ChipRow` | The page marks its own `data-phone-shell="list"` so the shared phone list header rules apply in the free app; the search is a GET form (the address is the state); the title is for screen readers only on phones. |
+| Joined community card with Chat and Messages | `product-cards8` | `ListingOwnedCard` via Harvest-owned `my-communities-phone.tsx` | The role as the line; Chat and Messages buttons with unread badges from the existing chat state read (none when the community's chat is off). |
+| Empty or no-match list | `empty-state15` | `EmptyState` with the illustration system | Rendered once, only where the phone list shows (`usePhoneList()`); desktop keeps each section's own line. |
+| People you can message, Say hi, See everyone (Eden 23) | `list-block16` layout, chat app row | `chat-list-row.tsx` via Harvest-owned `dm-people.tsx` | Up to five people from the existing people search, without people already in a conversation or blocked; a row opens the member sheet with Message, Say hi opens the new message screen with the person chosen. Phones only. |
+| New message, full screen | `dashboard-modal19` pattern | `dm-new-message-dialog.tsx` through `phoneFormDialog` | Optional preselected person; the message field takes focus. |
+| Member sheet | `profile-block2` header | `member-profile-sheet.tsx` | Unchanged; opened from People you can message with the Message action. |
+| Conversation and channel full screen with a back arrow | chat app | `dm-layout.tsx`, `chat-layout.tsx` | Unchanged (already full screen on phones); the message author's name gets a 44px tap area on phones (`chat-message.tsx`). |
+
+Not built in this PR (server work needed): events across your communities, personal reminders and reflections; the Support tab (Eden 23). The community's own four-tab bar and header menu (Eden 21, 30) are left to the community extras work (M20), which edits `community-shell.tsx`.
+
 ### Harvest Mobile M7b, part 1: Social Dashboard, Auto-DM and Ads on phones (founder approval, 10 Dec 2026)
 
 Founder approval of 10 Dec 2026 of the phone batch 2 list, area 5 ("M7b Publish on phones, the rest"; no new kit item). This PR copies **no kit code**: every piece reuses a Harvest file already derived from an approved item, so no `kitProvenance` row changes and nothing was measured with `scripts/ui-identical.sh`. Layout from the founder's harvest-mobile prototype (`publish.js`: `dashboard('Social')`, `workflows(true)`, `ads()`); Eden has no reference for these screens beyond the Publish home (M7a). Desktop (1024px and up) is unchanged.
