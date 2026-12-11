@@ -50,7 +50,21 @@ The founder answered "Go with your suggestions" to the five open privacy items i
 1. Giving and commerce provider: still undecided. Manual giving stays until the LLC; donor and buyer records, rights scope and statutory retention are decided together with the provider.
 2. Social inbox: messages pulled from social accounts are kept 90 days, then deleted. Access and erasure requests are handled by the ministry inside Harvest, and Harvest passes deletion on to the social provider where its API allows; anything the provider still holds is explained in the notice.
 3. Notices: Harvest supplies a default privacy notice that each ministry can adjust (the ministry owns its version). Sign-up stays adults only. Church-to-church referrals stay 16+ until a jurisdiction and safeguarding review.
-4. Live content after account erasure: the person's Live comments are deleted and stored mentions of them are removed; publishing a prayer on the wall does not restart its 30-, 90- or 180-day expiry.
-5. Security incidents: the founder owns the breach log and signs off the DPIA. The lead supervisory authority follows where the company is established in the EU, decided with the LLC/company registration. The US state-law, health-data and transfer reviews stay open and are assigned before real users.
+4. Live content after account erasure (decided, not built yet; required before activation): the person's Live comments are deleted and stored mentions of them are removed; publishing a prayer on the wall does not restart its 30-, 90- or 180-day expiry.
+5. Security incidents: the founder owns the breach log and signs off the DPIA. The lead supervisory authority follows where the company is established in the EU, decided with the LLC/company registration. Still open: the US state-law, health-data and transfer reviews, and sign-off of the hosted retention and alert rollout, all before activation.
 
-Founder test launch (approved 11 Dec 2026) proceeds invite-only with real payments, real social posting and messages to other people off, so these decisions do not block it; items 1 and 5 block opening to real users.
+Items 1 and 5 must be settled before opening to real users.
+
+## Founder test launch (founder, 11 Dec 2026)
+
+In chat on 11 Dec 2026 the founder asked to "launch the app so I can start testing it" once the phone screens are done, and answered "ok" to this plan:
+
+1. Domain: theharvestos.com (marketing site), app on app.theharvestos.com, theharvestos.com/app redirects there.
+2. A Neon restore point, then the pending migrations applied to production in one batch.
+3. The Cloudflare hosting switch with a rollback plan.
+4. Invite-only access.
+5. Install on the founder's phone.
+
+Sign-in and app email go through Cloudflare Email with Resend as backup (same day). Real payments, real social posting and messages to other people stay off.
+
+Scope: this records direction only. Each step still needs its own explicit go-ahead at the time it is done: the production migration batch, the deployment and hosting switch, and any switch that turns a feature on. HC-02 gates stay off until their own activation approvals. CLAUDE.md's "no merge, deployment or production activation is authorized" still holds until those approvals are given.
