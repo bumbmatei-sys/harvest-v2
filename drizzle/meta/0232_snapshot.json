@@ -1,6 +1,6 @@
 {
   "id": "58b5ce7a-9c14-48b1-9501-6bd09a332b14",
-  "prevId": "19babda6-f591-404d-920b-76e1c3923e58",
+  "prevId": "8cbcb59d-23de-4c88-9e7e-8b43d2e8191e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5321,73 +5321,6 @@
         "bio_messages_expiry": {
           "name": "bio_messages_expiry",
           "value": "\"bio_messages\".\"expires_at\" > \"bio_messages\".\"created_at\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.bio_page_views": {
-      "name": "bio_page_views",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page_id": {
-          "name": "page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "views": {
-          "name": "views",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk": {
-          "name": "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk",
-          "tableFrom": "bio_page_views",
-          "tableTo": "bio_pages",
-          "columnsFrom": [
-            "tenant_id",
-            "page_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "bio_page_views_tenant_id_page_id_day_pk": {
-          "name": "bio_page_views_tenant_id_page_id_day_pk",
-          "columns": [
-            "tenant_id",
-            "page_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bio_page_views_count": {
-          "name": "bio_page_views_count",
-          "value": "\"bio_page_views\".\"views\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -19048,7 +18981,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -43315,176 +43248,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.office_bookmarks": {
-      "name": "office_bookmarks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "office_bookmarks_owner_idx": {
-          "name": "office_bookmarks_owner_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "office_bookmarks_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
-          "name": "office_bookmarks_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
-          "tableFrom": "office_bookmarks",
-          "tableTo": "workspace_members",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "office_bookmark_title": {
-          "name": "office_bookmark_title",
-          "value": "length(btrim(\"office_bookmarks\".\"title\")) between 1 and 120 and length(\"office_bookmarks\".\"title\") <= 120"
-        },
-        "office_bookmark_url": {
-          "name": "office_bookmark_url",
-          "value": "length(\"office_bookmarks\".\"url\") <= 2048 and \"office_bookmarks\".\"url\" ~* '^https?://[^/?#[:space:]]+'"
-        },
-        "office_bookmark_position": {
-          "name": "office_bookmark_position",
-          "value": "\"office_bookmarks\".\"position\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.office_browser_settings": {
-      "name": "office_browser_settings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "notice_dismissed_at": {
-          "name": "notice_dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "office_browser_settings_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
-          "name": "office_browser_settings_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
-          "tableFrom": "office_browser_settings",
-          "tableTo": "workspace_members",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "office_browser_settings_tenant_id_user_id_pk": {
-          "name": "office_browser_settings_tenant_id_user_id_pk",
-          "columns": [
-            "tenant_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.office_calendar_events": {
       "name": "office_calendar_events",
       "schema": "",
@@ -51685,6 +51448,243 @@
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.bio_page_views": {
+      "name": "bio_page_views",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "views": {
+          "name": "views",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk": {
+          "name": "bio_page_views_tenant_id_page_id_bio_pages_tenant_id_id_fk",
+          "tableFrom": "bio_page_views",
+          "tableTo": "bio_pages",
+          "columnsFrom": [
+            "tenant_id",
+            "page_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bio_page_views_tenant_id_page_id_day_pk": {
+          "name": "bio_page_views_tenant_id_page_id_day_pk",
+          "columns": [
+            "tenant_id",
+            "page_id",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bio_page_views_count": {
+          "name": "bio_page_views_count",
+          "value": "\"bio_page_views\".\"views\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.office_bookmarks": {
+      "name": "office_bookmarks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "office_bookmarks_owner_idx": {
+          "name": "office_bookmarks_owner_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "office_bookmarks_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
+          "name": "office_bookmarks_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+          "tableFrom": "office_bookmarks",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "office_bookmark_title": {
+          "name": "office_bookmark_title",
+          "value": "length(btrim(\"office_bookmarks\".\"title\")) between 1 and 120 and length(\"office_bookmarks\".\"title\") <= 120"
+        },
+        "office_bookmark_url": {
+          "name": "office_bookmark_url",
+          "value": "length(\"office_bookmarks\".\"url\") <= 2048 and \"office_bookmarks\".\"url\" ~* '^https?://[^/?#[:space:]]+'"
+        },
+        "office_bookmark_position": {
+          "name": "office_bookmark_position",
+          "value": "\"office_bookmarks\".\"position\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.office_browser_settings": {
+      "name": "office_browser_settings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notice_dismissed_at": {
+          "name": "notice_dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "office_browser_settings_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
+          "name": "office_browser_settings_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+          "tableFrom": "office_browser_settings",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "office_browser_settings_tenant_id_user_id_pk": {
+          "name": "office_browser_settings_tenant_id_user_id_pk",
+          "columns": [
+            "tenant_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
