@@ -175,7 +175,7 @@ it("matches every API route and explicit method to the checked-in acceptance inv
 
 it("enforces the configured origin at ingress for every inventoried browser mutation", () => {
   const delegated = new Set([
-    "/api/auth/[...all]", "/api/communities/unsubscribe", "/api/integrations/ads/webhook/[provider]",
+    "/api/auth/[...all]", "/api/communities/email-feedback", "/api/communities/unsubscribe", "/api/integrations/ads/webhook/[provider]",
     "/api/integrations/social/webhook/[provider]", "/api/integrations/webhook/[provider]", "/api/newsletter/callback",
     "/api/newsletter/unsubscribe", "/api/payments/stripe/connect-webhook", "/api/qa/sign-in",
   ]);
