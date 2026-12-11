@@ -1,15 +1,16 @@
-import { createHash, createHmac } from "node:crypto";
-import { getIPFromHeader } from "@better-auth/core/utils/ip";
 import { getDb } from "../db/client";
 import { handleProblem } from "../lib/link-in-bio";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
-import { getPublicBio, issueBioProof, recordBioClick, submitBioMessage } from "./link-in-bio";
+import { lookupPublicBio, issueBioProof, recordBioClick, submitBioMessage } from "./link-in-bio";
 import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
 import { workerSettings } from "./worker-settings";
 import { submitBioGivingReport } from "./ways-to-give";
 import { waysToGiveEnabled } from "./ways-to-give-mode";
 import { z } from "zod";
+import { bioVisitorKey } from "./link-in-bio-visitor";
+
+export { bioVisitorKey } from "./link-in-bio-visitor";
 
 const bodyLimit = 8 * 1024, reportLimit = 4 * 1024;
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } as const;
@@ -17,25 +18,6 @@ const unavailable = () => new Response(JSON.stringify({ error: "not_found" }), {
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...headers, "Content-Type": "application/json", ...extra } });
 class BodyTooLarge extends Error {}
 
-/**
- * Rate-limit identity of a visitor: the client address from the configuration sign-in uses (AUTH_IP_ADDRESS_HEADERS, default x-forwarded-for; AUTH_TRUSTED_PROXIES),
- * keyed-hashed so no raw address is stored or logged, and it lives in a one-minute counter only. A key derived from the server secret serves clicks, which do not need the
- * synthetic message key. No usable address means no key (and no counting).
- */
-export function bioVisitorKey(request: Pick<Request, "headers">, env: Record<string, string | undefined> = process.env) {
-  const secret = env.BETTER_AUTH_SECRET;
-  if (!secret) return null;
-  const key = createHash("sha256").update(`link-in-bio-visitor:${secret}`).digest();
-  const list = (value?: string) => value?.split(",").map((item) => item.trim()).filter(Boolean) ?? [];
-  const configured = list(env.AUTH_IP_ADDRESS_HEADERS);
-  const options = { ipAddressHeaders: configured.length ? configured : ["x-forwarded-for"], trustedProxies: list(env.AUTH_TRUSTED_PROXIES) };
-  for (const header of options.ipAddressHeaders) {
-    const value = request.headers.get(header);
-    const address = value && getIPFromHeader(value, options);
-    if (address) return createHmac("sha256", key).update(`bio-visitor:${address}`).digest("hex");
-  }
-  return null;
-}
 
 type Context = { params: Promise<{ handle: string }> };
 const clickInput = z.object({ block: z.string().regex(/^[a-z0-9]{8}$/) }).strict();
@@ -68,7 +50,7 @@ export async function respondToBioProof(_request: Request, context: Context) {
     if (!key || workerSettings.getStore()) return unavailable();
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
-    const view = await getPublicBio(getDb(), handle);
+    const view = await lookupPublicBio(getDb(), handle);
     if (!view?.tabs.some((t) => t.blocks.some((block) => block.type === "message"))) return unavailable();
     return json({ proof: issueBioProof(handle, key) });
   } catch (error) { return errorResponse(error); }
