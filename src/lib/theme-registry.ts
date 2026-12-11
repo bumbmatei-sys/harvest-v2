@@ -8,6 +8,9 @@ export const themeRegistry = {
   "original": {
     "labelKey": "original",
     "light": {
+      "--illustration-line": "#434f3d",
+      "--illustration-accent": "#8e6e42",
+      "--illustration-backdrop": "#e1e5e3",
       "--shell-canvas": "#f6f7f7",
       "--shell-panel": "#f6f7f7",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -104,6 +107,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#b2c5ae",
+      "--illustration-accent": "#d5bd9d",
+      "--illustration-backdrop": "#373e3e",
       "--shell-canvas": "#16181b",
       "--shell-panel": "#16181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -203,6 +209,9 @@ export const themeRegistry = {
   "terracotta": {
     "labelKey": "terracotta",
     "light": {
+      "--illustration-line": "#693e34",
+      "--illustration-accent": "#7f7a8b",
+      "--illustration-backdrop": "#e6dcd6",
       "--shell-canvas": "#faf9f5",
       "--shell-panel": "#faf9f5",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -299,6 +308,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#ddb7ae",
+      "--illustration-accent": "#8b8899",
+      "--illustration-backdrop": "#453d38",
       "--shell-canvas": "#262624",
       "--shell-panel": "#262624",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -398,6 +410,9 @@ export const themeRegistry = {
   "sage-garden": {
     "labelKey": "sageGarden",
     "light": {
+      "--illustration-line": "#464f4d",
+      "--illustration-accent": "#6b7280",
+      "--illustration-backdrop": "#e3e5e4",
       "--shell-canvas": "#f8f7f4",
       "--shell-panel": "#f8f7f4",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -494,6 +509,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#a6b2ae",
+      "--illustration-accent": "#6e7583",
+      "--illustration-backdrop": "#292c2a",
       "--shell-canvas": "#0a0a0a",
       "--shell-panel": "#0a0a0a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -593,6 +611,9 @@ export const themeRegistry = {
   "amber-slate": {
     "labelKey": "amberSlate",
     "light": {
+      "--illustration-line": "#773e1e",
+      "--illustration-accent": "#9e7c31",
+      "--illustration-backdrop": "#ece1dd",
       "--shell-canvas": "#e8ebed",
       "--shell-panel": "#e8ebed",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -689,6 +710,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#ebad7d",
+      "--illustration-accent": "#e2b146",
+      "--illustration-backdrop": "#413632",
       "--shell-canvas": "#1a1a1a",
       "--shell-panel": "#1a1a1a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -788,6 +812,9 @@ export const themeRegistry = {
   "emerald": {
     "labelKey": "emerald",
     "light": {
+      "--illustration-line": "#3d4f2e",
+      "--illustration-accent": "#b37308",
+      "--illustration-backdrop": "#dde3e0",
       "--shell-canvas": "#fcfcfc",
       "--shell-panel": "#fcfcfc",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -884,6 +911,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#b0bc81",
+      "--illustration-accent": "#fbbf24",
+      "--illustration-backdrop": "#2a312e",
       "--shell-canvas": "#121212",
       "--shell-panel": "#121212",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -983,6 +1013,9 @@ export const themeRegistry = {
   "indigo-mono": {
     "labelKey": "indigoMono",
     "light": {
+      "--illustration-line": "#314997",
+      "--illustration-accent": "#3f5ec2",
+      "--illustration-backdrop": "#e0e4ef",
       "--shell-canvas": "#fafafa",
       "--shell-panel": "#fafafa",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1079,6 +1112,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#a3b1e2",
+      "--illustration-accent": "#5a75cb",
+      "--illustration-backdrop": "#2e3038",
       "--shell-canvas": "#000000",
       "--shell-panel": "#000000",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1178,6 +1214,9 @@ export const themeRegistry = {
   "amber-hearth": {
     "labelKey": "amberHearth",
     "light": {
+      "--illustration-line": "#684431",
+      "--illustration-accent": "#818181",
+      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1274,6 +1313,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#d89f7d",
+      "--illustration-accent": "#888888",
+      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1373,6 +1415,9 @@ export const themeRegistry = {
   "darkmatter": {
     "labelKey": "darkmatter",
     "light": {
+      "--illustration-line": "#684431",
+      "--illustration-accent": "#818181",
+      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1469,6 +1514,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#d89f7d",
+      "--illustration-accent": "#888888",
+      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1568,6 +1616,9 @@ export const themeRegistry = {
   "meridian-blue": {
     "labelKey": "meridianBlue",
     "light": {
+      "--illustration-line": "#315063",
+      "--illustration-accent": "#4a7c59",
+      "--illustration-backdrop": "#e0e4ea",
       "--shell-canvas": "#eef0f3",
       "--shell-panel": "#eef0f3",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1664,6 +1715,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#a7bec9",
+      "--illustration-accent": "#6b9b78",
+      "--illustration-backdrop": "#323943",
       "--shell-canvas": "#14171c",
       "--shell-panel": "#14171c",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1763,6 +1817,9 @@ export const themeRegistry = {
   "linen": {
     "labelKey": "linen",
     "light": {
+      "--illustration-line": "#40468b",
+      "--illustration-accent": "#7d828e",
+      "--illustration-backdrop": "#e2e3f1",
       "--shell-canvas": "#fdfdfd",
       "--shell-panel": "#fdfdfd",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1859,6 +1916,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#c4cbfb",
+      "--illustration-accent": "#e0e8fe",
+      "--illustration-backdrop": "#3c3d4a",
       "--shell-canvas": "#1a1a1e",
       "--shell-panel": "#1a1a1e",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1958,6 +2018,9 @@ export const themeRegistry = {
   "honey-glow": {
     "labelKey": "honeyGlow",
     "light": {
+      "--illustration-line": "#614929",
+      "--illustration-accent": "#8f6d3d",
+      "--illustration-backdrop": "#e7e4df",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2054,6 +2117,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#f0c07d",
+      "--illustration-accent": "#97774b",
+      "--illustration-backdrop": "#41311b",
       "--shell-canvas": "#120e08",
       "--shell-panel": "#120e08",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2153,6 +2219,9 @@ export const themeRegistry = {
   "honey-glow-gold": {
     "labelKey": "honeyGlowGold",
     "light": {
+      "--illustration-line": "#494646",
+      "--illustration-accent": "#1a4eda",
+      "--illustration-backdrop": "#e7e1cf",
       "--shell-canvas": "#fffcf0",
       "--shell-panel": "#fffcf0",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2249,6 +2318,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#e6c173",
+      "--illustration-accent": "#4f77e3",
+      "--illustration-backdrop": "#3d3320",
       "--shell-canvas": "#18181b",
       "--shell-panel": "#18181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2348,6 +2420,9 @@ export const themeRegistry = {
   "taranom-emerald-gold": {
     "labelKey": "taranomEmeraldGold",
     "light": {
+      "--illustration-line": "#2e543c",
+      "--illustration-accent": "#8f763d",
+      "--illustration-backdrop": "#dde6e3",
       "--shell-canvas": "#fafbf9",
       "--shell-panel": "#fafbf9",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2444,6 +2519,9 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
+      "--illustration-line": "#a6c3b0",
+      "--illustration-accent": "#99824e",
+      "--illustration-backdrop": "#2c3f39",
       "--shell-canvas": "#0f1a16",
       "--shell-panel": "#0f1a16",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2588,10 +2666,15 @@ export const SECTION_ACCENTS = ["sage", "blue", "violet", "sand", "rose"] as con
 export type SectionAccent = typeof SECTION_ACCENTS[number];
 export const SECTION_ACCENT_TOKENS = SECTION_ACCENTS.flatMap((accent) => [`--accent-${accent}`, `--accent-${accent}-soft`] as const);
 export const ART_TOKENS = ART_SLOTS.flatMap((slot) => (["from", "to", "glow", "ink"] as const).map((part) => `--art-${slot}-${part}` as const));
+/**
+ * The illustration system (src/components/illustration, founder exception 11 Dec 2026): line colour, the one gold accent and the soft backdrop disc. Derived per theme
+ * from its sage accent (warmed toward its sand), its chart-4 series and its card; lines and accent keep 3:1 on the backdrop, the card and the page.
+ */
+export const ILLUSTRATION_TOKENS = ["--illustration-line", "--illustration-accent", "--illustration-backdrop"] as const;
 /** The template a new palette fills in (copy into its light and dark objects; every value is a #rrggbb colour). Checked by tests/unit/theme-contract.test.ts. */
-type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number];
+type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number] | (typeof ILLUSTRATION_TOKENS)[number];
 export const PALETTE_EXTENSION_TEMPLATE: Record<ExtensionToken, string> =
-  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
+  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS, ...ILLUSTRATION_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
 
 export const CHART_TOKENS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"] as const;
 

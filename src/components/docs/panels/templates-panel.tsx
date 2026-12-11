@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { FileText, MoreHorizontal, Search } from "lucide-react";
+import { MoreHorizontal, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,6 +11,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Illustration } from "@/components/illustration/illustration";
+import type { IllustrationName } from "@/components/illustration/illustrations";
 import { useDocsCall } from "@/components/docs/docs-api";
 import { PanelShell } from "@/components/docs/panels/panel-shell";
 import { templateCategories } from "@/lib/docs";
@@ -18,6 +20,8 @@ import { cn } from "@/lib/utils";
 import type { TemplateRow } from "@/server/docs-templates";
 
 type Scope = "page" | "doc";
+/** The cover picture for a template, by its category (shared illustration system). */
+const templateCover: Record<string, IllustrationName> = { meetings: "coverMeetingNotes", worship: "coverSermonNotes", events: "coverPlan", planning: "coverPlan" };
 /** Save the open page or the whole doc as a ministry template, or update an existing one from it. */
 export function SaveTemplateDialog({ open, onOpenChange, tenantId, docId, pageId, mode, templates, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; tenantId: string; docId: string; pageId: string; mode: "save" | "update"; templates: readonly TemplateRow[]; onDone: () => void }) {
   const t = useTranslations("Docs"), call = useDocsCall(tenantId, docId);
@@ -66,7 +70,7 @@ export function TemplatesPanel({ tenantId, docId, pageId, canEdit, pageVersion, 
   const mine = rows.filter((r) => !r.builtin), starters = rows.filter((r) => r.builtin);
   const section = (title: string, list: TemplateRow[], emptyText?: string) => <section className="px-4 py-3" aria-label={title}><h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
     {list.length === 0 ? (emptyText && <p className="py-2 text-center text-sm text-muted-foreground">{emptyText}</p>) : <ul className="space-y-2">{list.map((r) => <li key={r.id} className="flex items-center gap-3 rounded-lg border p-2" data-template={r.id}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><FileText className="size-4" aria-hidden="true" /></span>
+      <Illustration name={templateCover[r.category] ?? "coverBlank"} size="sm" className="size-11" />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.name}</span><span className="block truncate text-xs text-muted-foreground">{r.pages > 1 ? t("templateMeta", { by: r.builtin ? t("byHarvest") : t("byPerson", { name: r.authorName ?? "" }), pages: t("pageCount", { count: r.pages }) }) : r.builtin ? t("byHarvest") : t("byPerson", { name: r.authorName ?? "" })}</span></span>
       {canEdit ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" aria-label={t("useTemplate", { name: r.name })}>{t("apply")}<MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => setConfirm(r)}>{t("replaceThisPage")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void apply(r, "new_pages")}>{t("addAsNewPages")}</DropdownMenuItem>

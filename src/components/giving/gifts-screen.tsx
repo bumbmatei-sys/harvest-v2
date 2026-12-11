@@ -146,8 +146,8 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
   const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
   const empty = query.trim()
-    ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => setQuery("")}>{t("resetSearch")}</Button>} />
-    : <EmptyState icon={Gift} title={t("empty")} size="compact" action={addButton} />;
+    ? <EmptyState icon={Search} illustration="emptySearch" title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => setQuery("")}>{t("resetSearch")}</Button>} />
+    : <EmptyState icon={Gift} illustration="emptyGiving" title={t("empty")} size="compact" action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
   const loadMore = page.entries.length < page.count && !query.trim()

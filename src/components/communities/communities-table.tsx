@@ -83,6 +83,6 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} />
     <DataTable label={t("joinedTitle")} columns={columns} rows={rows}
       empty={query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" />
-        : <EmptyState icon={MessagesSquare} title={t("joinedEmpty")} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />} />
+        : <EmptyState icon={MessagesSquare} illustration="emptyCommunity" title={t("joinedEmpty")} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />} />
   </>;
 }
