@@ -1,0 +1,53 @@
+# Database backups and restore
+
+Founder approval for this drill: 11 Dec 2026. Production data was never changed.
+
+## What protects the data
+
+- **Provider:** Neon. The project is `harvest-v2` (`cool-wind-15257108`), in region `aws-eu-central-1`, on PostgreSQL 17.
+- **Point-in-time restore:** Neon keeps the write history of every branch. A copy can be made at any moment inside the **history retention window**. That window is **6 hours** today (`history_retention_seconds = 21600`). Anything older than 6 hours cannot be restored to an exact moment.
+- **Branches today:** `prod` (default), `staging`, `cf-staging`, `dev`, `vercel-preview`, `cf02-test-20261121`.
+- **Production is still empty.** No Harvest migration has been applied there yet (no tables in `public`), so the production drill proves the mechanism only. The data drill uses `cf-staging`.
+
+## Before launch (decision needed)
+
+- **Retention window.** 6 hours is short for real data. Raise it to at least 7 days on a paid Neon plan before real data goes in. That is the founder's choice, because it costs money.
+- **Restore point before migrations.** Before applying the migrations to production, create a named branch `pre-launch-YYYYMMDD` from `prod`. It stays until the launch is accepted. This is the rollback point already planned in the go-live checklist.
+- **Off-provider copy (recommended).** Neon branches live in the same account. A nightly logical dump (`pg_dump`) to separate storage, such as Cloudflare R2 in the EU, covers loss of the account itself. This is not built yet.
+
+## Who restores
+
+The founder, or an engineer the founder names. Use a Neon API key scoped to the project, never the account. Every restore goes into a **new branch** first. `prod` is only ever overwritten through Neon's "Restore", which keeps `prod`'s previous state as a backup branch.
+
+## How to restore (to a new branch)
+
+1. Pick the moment: the last good time, inside the retention window, in UTC.
+2. Create a branch from `prod` at that moment.
+   - Neon console: Branches → Create branch → parent `prod` → "Past data" → time.
+   - API:
+     `POST /api/v2/projects/{project}/branches` with
+     `{"branch":{"name":"restore-YYYYMMDD-HHMM","parent_id":"<prod branch id>","parent_timestamp":"<UTC time>"},"endpoints":[{"type":"read_only"}]}`
+3. Verify the branch (see "Checks").
+4. Then decide:
+   - **Read what you need:** copy single rows back from the branch.
+   - **Full rollback, preferred: "Restore" on `prod` from the restored branch** (Neon console, or the restore endpoint on the `prod` branch with the restored branch as source, and `preserve_under_name` set). This overwrites `prod`'s data in place, but Neon first keeps `prod`'s previous state as a backup branch named `prod-before-restore-YYYYMMDD-HHMM`. `prod` keeps its own endpoint, so the app's connection does not change. Check sign-in and one ministry afterwards.
+   - **Full rollback, alternative: "Set as default"** on the restored branch. That branch has its own endpoint and connection string, so the app's database connection must be repointed to it. Then check sign-in and one ministry.
+5. Delete temporary branches when done.
+
+## Checks after a restore
+
+- Compare the schema with the source branch: Neon API `GET /projects/{project}/branches/{branch}/schema?db_name=harvest`. It must match, except for changes made after the restore time.
+- If you have a database connection, run these:
+  - `select count(*) from pg_tables where schemaname = 'public';` should equal the source.
+  - `select count(*), max(created_at) from drizzle.__drizzle_migrations;` should list the same migrations.
+  - Row counts for `workspaces`, `users`, `contacts` and `communities` should equal the source, or be lower by the changes made after the restore time.
+- Sign in once on the restored copy before switching traffic to it.
+
+## Drill log
+
+| Date (UTC) | Source | Restore time | Result | Time taken |
+| --- | --- | --- | --- | --- |
+| 2026-12-11 12:33 | `prod` | 11:32:51 (−1 h) | Branch created in about 1 s. Schema dump identical to `prod` (production has no tables yet). Branch deleted. | about 1 s to a ready branch |
+| 2026-12-11 12:34 | `cf-staging` | 11:33:27 (−1 h) | Branch created in about 2 s. Schema dump identical to the source: 238 tables. Branch deleted. | about 2 s to a ready branch |
+
+The drill session could not open a direct database connection, because temporary branch hosts are outside its network allowlist. Row-count checks therefore used the schema comparison only. The next drill should run the SQL checks above from a machine that can reach the branch.
