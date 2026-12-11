@@ -42,3 +42,15 @@ These decisions are direction only. They activate nothing, approve no deployment
 ## Illustration system drawn in code (founder exception 11 Dec 2026)
 
 - The founder said on 11 Dec 2026: "Just build them and it's fine." The illustration system (empty, success, error, no access, offline and 404 pictures, the Docs, Forms and Newsletter template covers and the Ads objective pictures) is drawn in code as a one-off exception to the 3 Dec rule against building visuals from scratch. Neither the kit's illustrations nor free packs fitted the app. The exception covers the illustration system only. Record: `docs/ui-sources.md`, "Illustration system drawn in code".
+
+## Launch gate decisions (founder, 11 Dec 2026)
+
+The founder answered "Go with your suggestions" to the five open privacy items in `docs/acceptance/launch-gate-privacy.md`. These are engineering-drafted choices, not legal advice. Nothing is switched on by recording them.
+
+1. Giving and commerce provider: still undecided. Manual giving stays until the LLC; donor and buyer records, rights scope and statutory retention are decided together with the provider.
+2. Social inbox: messages pulled from social accounts are kept 90 days, then deleted. Access and erasure requests are handled by the ministry inside Harvest, and Harvest passes deletion on to the social provider where its API allows; anything the provider still holds is explained in the notice.
+3. Notices: Harvest supplies a default privacy notice that each ministry can adjust (the ministry owns its version). Sign-up stays adults only. Church-to-church referrals stay 16+ until a jurisdiction and safeguarding review.
+4. Live content after account erasure: the person's Live comments are deleted and stored mentions of them are removed; publishing a prayer on the wall does not restart its 30-, 90- or 180-day expiry.
+5. Security incidents: the founder owns the breach log and signs off the DPIA. The lead supervisory authority follows where the company is established in the EU, decided with the LLC/company registration. The US state-law, health-data and transfer reviews stay open and are assigned before real users.
+
+Founder test launch (approved 11 Dec 2026) proceeds invite-only with real payments, real social posting and messages to other people off, so these decisions do not block it; items 1 and 5 block opening to real users.
