@@ -1,8 +1,11 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { cache } from "react";
+import { headers } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, bioClicks, bioMessages, bioPages, catalogItems, communities } from "../db/schema";
+import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, catalogItems, communities } from "../db/schema";
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
@@ -12,6 +15,9 @@ import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
+import { suppressSmall } from "../lib/connect-retention";
+import { bioViewVisitor } from "./link-in-bio-visitor";
+import { workerSettings } from "./worker-settings";
 import { installSealedIdentifiers } from "./crm-identifiers";
 
 export function requireLinkInBioEnabled() { if (!linkInBioEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable")); }
@@ -31,6 +37,8 @@ export type BioOwnerView = {
   messagesAvailable: boolean;
   /** Clicks per block over the last 30 days (approximate: no people are counted). */
   clicks: Record<string, number>;
+  /** Observed UTC days in the last 30 days. Small counts are withheld. */
+  pageViews: { day: string; views: number | null }[];
   newMessages: number;
 };
 
@@ -52,12 +60,15 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const counts = await tx.select({ block: bioClicks.blockId, clicks: sql<number>`sum(${bioClicks.clicks})::int` }).from(bioClicks)
     .where(and(eq(bioClicks.tenantId, row.tenantId), gte(bioClicks.day, since))).groupBy(bioClicks.blockId);
+  const views = await tx.select({ day: bioPageViews.day, views: bioPageViews.views }).from(bioPageViews)
+    .where(and(eq(bioPageViews.tenantId, row.tenantId), eq(bioPageViews.pageId, row.id), gte(bioPageViews.day, since)))
+    .orderBy(bioPageViews.day);
   const [unread] = await tx.select({ n: sql<number>`count(*)::int` }).from(bioMessages).where(and(eq(bioMessages.tenantId, row.tenantId), eq(bioMessages.status, "new"), sql`${bioMessages.expiresAt} > now()`));
   // Older drafts lack the fields added since (tab names, layout, cover switch, photo position, icon style): the schema's defaults fill them in.
   const draft = bioDefinitionSchema.safeParse(row.draft);
   return { id: row.id, handle: row.handle, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     unpublishedChanges: row.status === "published" && !sameDefinition(row.draft, row.published), messagesAvailable: bioMessagesKey() !== null,
-    clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), newMessages: Number(unread?.n ?? 0) };
+    clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
 }
 
 /** The ministry's page, created empty the first time an owner or admin opens the editor (handle from the ministry name, never colliding). */
@@ -237,7 +248,7 @@ type PublicRow = { handle: string; ministryName: string; brandTheme: string | nu
  * The published page as a visitor may see it, or null (missing, unpublished and unavailable are the same answer). Hidden blocks, blocks whose community was
  * unpublished or whose sign-up form was retired, and "Message me" where messages are not enabled never reach the visitor.
  */
-export async function getPublicBio(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<BioView | null> {
+export async function lookupPublicBio(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<BioView | null> {
   if (!linkInBioEnabled(env) || handleProblem(handle) !== null) return null;
   const { rows: [row] } = await db.execute<{ result: PublicRow | null }>(sql`select public.bio_public_page(${handle}) as result`);
   if (!row?.result) return null;
@@ -276,6 +287,39 @@ export async function getPublicBio(db: Database, handle: string, env: Record<str
   return { handle: row.result.handle, ministryName: row.result.ministryName, name: definition.name, bio: definition.bio, tabs, layout: definition.layout, showCover: definition.cover,
     photoAlign: definition.photoAlign, iconStyle: definition.iconStyle, hasPhoto: row.result.hasPhoto, hasCover: definition.cover && row.result.hasCover,
     scheme: definition.scheme, buttons: definition.buttons, brandTheme: isBrandTheme(row.result.brandTheme) ? row.result.brandTheme : null, socials: definition.socials };
+}
+
+/**
+ * Public document loader. The page and its metadata share a request cache, so both calls register at most one view.
+ * QR, images, message proofs and other non-document reads use the lookup directly.
+ */
+export const getPublicBio = cache(async (db: Database, handle: string, env: Record<string, string | undefined> = process.env) => {
+  const view = await lookupPublicBio(db, handle, env);
+  if (!view || workerSettings.getStore()) return view;
+  let requestHeaders: Headers;
+  try {
+    requestHeaders = await headers();
+  } catch {
+    // Server callers outside a Next request only resolve the public projection.
+    return view;
+  }
+  const visitor = bioViewVisitor(requestHeaders, env);
+  if (visitor) after(async () => {
+    try {
+      await recordBioView(db, handle, visitor, env);
+    } catch {
+      console.error("bio_page_view_record_failed");
+    }
+  });
+  return view;
+});
+
+export async function recordBioView(
+  db: Database, handle: string, visitor: string, env: Record<string, string | undefined> = process.env,
+): Promise<ClickOutcome> {
+  if (!linkInBioEnabled(env)) return "not_found";
+  const { rows: [row] } = await db.execute<{ result: ClickOutcome }>(sql`select public.bio_record_view(${handle}, ${visitor}) as result`);
+  return row.result;
 }
 
 export type ClickOutcome = "ok" | "not_found" | "limited";

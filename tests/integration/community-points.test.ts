@@ -45,6 +45,7 @@ const post = async (title: string) => {
   return saved.id as string;
 };
 const date = (days: number) => new Date(Date.now() + 86_400_000 * days).toISOString();
+const visibility = (hidden: boolean) => ({ action: "set_my_leaderboard_visibility", input: { hidden } });
 
 beforeAll(async () => {
   fixture = await testDatabase({ migrationOwner: true });
@@ -64,6 +65,10 @@ it("authorizes community members only and checks the host role for settings", as
   expect((await server(other)).status).toBe(404);
   expect((await server(member, undefined, "all", elsewhere)).status).toBe(404);
   expect((await report()).settings).toEqual({ enabled: false, post: 5, reply: 2, lesson: 10, event: 15, thresholds: [25, 100, 250] });
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: false, hiddenBy: null });
+  expect((await server(member, visibility(true))).status).toBe(200);
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "self" });
+  expect((await server(member, visibility(false))).status).toBe(200);
   const settings = { enabled: true, post: 5, reply: 2, lesson: 10, event: 15, thresholds: [5, 15, 30] };
   expect((await server(member, { action: "settings", input: settings })).status).toBe(404);
   await action(owner, "settings", settings);
@@ -119,5 +124,56 @@ it("counts community shelf completions and deduplicates host-confirmed attendanc
   expect((await report(member, "7")).leaderboard).toEqual([]);
   await db.query("update community_memberships set status='banned' where tenant_id=$1 and community_id=$2 and user_id=$3", [tenantId, communityId, member]);
   expect((await server(member)).status).toBe(404);
+  expect((await server(member, visibility(true))).status).toBe(404);
   expect((await report(owner)).leaderboard).toEqual([]);
+  await db.query("update community_memberships set status='left' where tenant_id=$1 and community_id=$2 and user_id=$3", [tenantId, communityId, member]);
+  expect((await server(member, visibility(false))).status).toBe(404);
+  await db.query("update community_memberships set status='active' where tenant_id=$1 and community_id=$2 and user_id=$3", [tenantId, communityId, member]);
+});
+
+it("keeps a member's choice private and independently enforces host hides", async () => {
+  await enterCommunity(fixture.db, other, slug, { adult: true, rulesVersion: 0 });
+  await post("Leaderboard visibility fixture");
+  expect((await report(other)).leaderboard).toContainEqual(expect.objectContaining({ userId: member }));
+  expect((await server(member, {
+    action: "set_my_leaderboard_visibility", input: { hidden: true, userId: other },
+  })).status).toBe(400);
+  expect((await server(member, { action: "hide", input: { hidden: true, userId: other } })).status).toBe(404);
+  expect((await server(member, visibility(true), "all", elsewhere)).status).toBe(404);
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: false, hiddenBy: null });
+
+  expect((await server(member, visibility(true))).status).toBe(200);
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "self" });
+  const viewer = await report(other);
+  expect(viewer.leaderboard).not.toContainEqual(expect.objectContaining({ userId: member }));
+  expect(viewer.leaderboardVisibility).toEqual({ hidden: false, hiddenBy: null });
+  expect((await server(member, visibility(false))).status).toBe(200);
+  expect((await report(other)).leaderboard).toContainEqual(expect.objectContaining({ userId: member }));
+
+  // Rows written by the previous host-only action carry the same host default.
+  await fixture.admin.query("insert into community_points_hidden_members (tenant_id, community_id, user_id) values ($1,$2,$3)",
+    [tenantId, communityId, member]);
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "host" });
+  const refused = await server(member, visibility(false));
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ details: { code: "leaderboard_host_hidden" } });
+  expect((await report(other)).leaderboard).not.toContainEqual(expect.objectContaining({ userId: member }));
+  await action(owner, "hide", { userId: member, hidden: false });
+
+  expect((await server(member, visibility(true))).status).toBe(200);
+  await action(owner, "hide", { userId: member, hidden: true });
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "host" });
+  await action(owner, "hide", { userId: member, hidden: false });
+  expect((await report()).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "self" });
+  expect((await report(other)).leaderboard).not.toContainEqual(expect.objectContaining({ userId: member }));
+});
+
+it("rate limits visibility writes while keeping reads available", async () => {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    expect((await server(other, visibility(true))).status).toBe(200);
+  }
+  const limited = await server(other, visibility(false));
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect((await report(other)).leaderboardVisibility).toEqual({ hidden: true, hiddenBy: "self" });
 });

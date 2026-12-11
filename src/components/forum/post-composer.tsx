@@ -1,4 +1,4 @@
-/** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt, a photo button and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
+/** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -163,9 +163,6 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
                 <span className="truncate">{t("mindPrompt")}</span>
               </Button>
             </DialogTrigger>
-            <Button variant="ghost" size="icon-responsive" className="text-primary rounded-full" aria-label={t("addPhoto")} onClick={() => openAt("photo")}>
-              <ImageIcon aria-hidden="true" />
-            </Button>
           </div>
           <div role="group" aria-label={t("shortcuts")} className={cn("grid border-t p-1", shortcuts.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
             {shortcuts.map(([start, Icon, label]) =>

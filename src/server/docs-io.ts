@@ -9,9 +9,10 @@ import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { audit, bad, id, loadDoc, needWrite, requireDocsEnabled, userLabel } from "./docs-access";
 import { snapshotPage } from "./docs-history";
+import { docxFile, docxMime } from "./docs-docx";
 
 const safeName = (title: string) => (title.trim() || "doc").replace(/[^\p{L}\p{N}._ -]+/gu, "").trim().replace(/\s+/g, "-").slice(0, 60) || "doc";
-const scopeInput = z.object({ scope: z.enum(["page", "doc"]), pageId: z.uuid().optional(), format: z.enum(["markdown", "html"]).optional() }).strict();
+const scopeInput = z.object({ scope: z.enum(["page", "doc"]), pageId: z.uuid().optional(), format: z.enum(["markdown", "html", "docx"]).optional() }).strict();
 
 async function pagesFor(tx: Parameters<Parameters<typeof withTenant>[4]>[0], tenantId: string, docId: string, scope: "page" | "doc", pageId: string | undefined) {
   const all = (await tx.select().from(docPages).where(and(eq(docPages.tenantId, tenantId), eq(docPages.docId, docId), isNull(docPages.archivedAt))).orderBy(asc(docPages.position))).filter((p) => !p.archivedAt);
@@ -28,7 +29,7 @@ async function pagesFor(tx: Parameters<Parameters<typeof withTenant>[4]>[0], ten
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The text of a page or of the whole doc as Markdown or HTML. Anyone who can read the doc can export it. */
-export async function exportDoc(db: Database, user: string, workspace: string, docId: string, query: unknown) {
+export async function exportDoc(db: Database, user: string, workspace: string, docId: string, query: unknown): Promise<{ filename: string; mime: string; body: string | Uint8Array<ArrayBuffer> }> {
   requireDocsEnabled();
   const q = scopeInput.parse(query);
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
@@ -36,6 +37,7 @@ export async function exportDoc(db: Database, user: string, workspace: string, d
     const pages = await pagesFor(tx, tenantId, row.id, q.scope, q.pageId);
     const title = q.scope === "page" ? pages[0]?.title || row.title : row.title;
     await audit(tx, tenantId, user, "docs.export", row.id, { scope: q.scope, format: q.format ?? "markdown" });
+    if (q.format === "docx") return { filename: `${safeName(title)}.docx`, mime: docxMime, body: new Uint8Array(docxFile(pages)) };
     if (q.format === "html") {
       const body = pages.map((p) => `<section>\n${p.title ? `<h1>${esc(p.title)}</h1>\n` : ""}${docToHtml(p.content)}\n</section>`).join("\n");
       return { filename: `${safeName(title)}.html`, mime: "text/html; charset=utf-8", body: `<!doctype html>\n<html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body>\n${body}\n</body></html>\n` };

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, ExternalLink, PackageOpen, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -12,9 +13,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
-import { CatalogTypeArt } from "@/components/catalog/catalog-type-art";
+import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { useRequest } from "@/hooks/use-request";
-import { publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
+import { editorCoverSrc, publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
 
 type KindFilter = "all" | CatalogKind;
 const pageSize = 50;
@@ -56,7 +57,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
     id: row.id, label: row.title,
     cells: {
       title: <span className="flex min-w-0 items-center gap-3">
-        <CatalogTypeArt kind={row.kind} variant="cover" className="size-10 shrink-0 rounded-lg border" />
+        <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-lg border" />
         <span className="min-w-0"><Link href={`${root}/${row.id}`} className="block truncate font-medium underline-offset-4 hover:underline">{row.title}</Link>
           <span className="block truncate text-xs text-muted-foreground" dir="ltr">{publicPath(row.kind, row.slug)}</span></span></span>,
       kind: t(`kinds.${row.kind}`),
@@ -72,18 +73,19 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
 
   const create = canManage ? <Button asChild className="min-h-11 lg:min-h-9"><Link href={newHref}><Plus aria-hidden="true" />{t(kind === "course" ? "newCourse" : "newProduct")}</Link></Button> : null;
   const none = rows.length === 0;
-  return <div className="min-w-0 space-y-4">
+  return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {none
       ? <EmptyState icon={PackageOpen} title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
-      : <><div data-density="compact" className="hidden space-y-3 phone-list:block">
-        {/* Phone list (prototype, founder 3 Dec 2026): a full-width search, the type chips and plain rows with the cover, name, caption, status and a chevron. */}
-        <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
+        {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
+            count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
+        <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-        {kind === "all" && <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} />}
+        {kind === "all" && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={(["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
         {shown.length ? <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <CatalogTypeArt kind={row.kind} variant="cover" className="size-12 shrink-0 rounded-lg border" />
+            <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-12 shrink-0 rounded-lg border" />
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span>
               <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
               <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>

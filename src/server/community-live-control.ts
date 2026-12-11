@@ -25,7 +25,7 @@ const conflict = () => new AccessError(409, message("Errors.thisRecordChangedRel
 
 export type LiveControlEvent = {
   id: string; title: string; state: LiveState; version: number; scheduledStart: string; scheduledEnd: string | null;
-  startedAt: string | null; endedAt: string | null; commentsMode: "open" | "held" | "off"; autoCloseDue: boolean;
+  startedAt: string | null; endedAt: string | null; commentsMode: "open" | "held" | "off"; autoCloseDue: boolean; viewerCount?: number;
 };
 type LiveReportSummary = { commentId: string; rev: string; state: "visible" | "held" | "hidden"; count: number; reasons: string[]; firstReportedAt: string };
 type LiveControlRoom = {

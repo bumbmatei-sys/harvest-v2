@@ -11,17 +11,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { FormSection } from "@/components/form-section";
-import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
-import { Textarea } from "@/components/ui/textarea";
 import { WizardLayout } from "@/components/wizard-layout";
 import { AccessDialog, type AccessChoice } from "@/components/catalog/access-dialog";
 import { AccessStats, type AccessStat } from "@/components/catalog/access-stats";
+import { CatalogCoverField } from "@/components/catalog/catalog-cover-field";
+import { CatalogDetailsStep } from "@/components/catalog/catalog-details-step";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
+import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
 import { ProgressSummaryCard } from "@/components/catalog/progress-summary";
@@ -30,7 +28,7 @@ import type { ProgressSummary } from "@/lib/course-progress";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import {
-  addressFollowsTitle, blankForm, draftPayload, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
+  addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
   type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
 } from "@/lib/catalog";
 
@@ -38,7 +36,7 @@ type Shelf = { id: string; name: string };
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
-const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label"];
+const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline"];
 type Saved = { id: string; version: number };
 type Moved = { id: string; version: number; state: CatalogState };
 
@@ -162,27 +160,24 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     <BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
-    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host} />}>
+    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
+      coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />}>
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
       {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={steps} current={step} onStepChange={(id) => setStep(id as EditorStepId)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
-      {step === "details" && <FormSection title={t("detailsTitle")}>
-        <Field><FieldLabel htmlFor="catalog-title">{t("fields.title")}</FieldLabel>
-          <Input id="catalog-title" className="min-h-11" value={form.title} maxLength={120} required disabled={!editable} aria-invalid={attempted && found.includes("title") ? true : undefined}
-            onChange={(event) => { const value = event.target.value; set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} /></Field>
-        <Field><FieldLabel htmlFor="catalog-address">{t("fields.address")}</FieldLabel>
-          <InputGroup className="min-h-11"><InputGroupAddon><InputGroupText>{publicPath(kind, "")}</InputGroupText></InputGroupAddon>
-            <InputGroupInput id="catalog-address" dir="ltr" value={form.slug} maxLength={60} required readOnly={!editable || state === "published"} aria-invalid={attempted && found.includes("address") ? true : undefined}
-              onChange={(event) => { setFollows(false); set("slug", event.target.value.toLowerCase()); }} /></InputGroup></Field>
-        <Field><FieldLabel htmlFor="catalog-summary">{t("fields.summary")}</FieldLabel>
-          <Textarea id="catalog-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable} onChange={(event) => set("summary", event.target.value)} /></Field>
-      </FormSection>}
+      {step === "details" && <CatalogDetailsStep kind={kind} title={form.title} slug={form.slug} summary={form.summary} editable={editable} addressLocked={state === "published"}
+        invalid={{ title: attempted && found.includes("title"), address: attempted && found.includes("address") }}
+        onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }}
+        onAddress={(value) => { setFollows(false); set("slug", value); }} onSummary={(value) => set("summary", value)}
+        cover={writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
+          disabled={!editable} onSaved={({ coverFileId, version }) => { setNotice(""); setError(""); setItem((current) => current && { ...current, coverFileId, version }); }} />}
+        status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
-          disabled={!editable} problems={attempted} />
+          disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
         : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
       {step === "access" && <>
         <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
@@ -207,6 +202,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           <span className="flex-1">{t(`checks.${check.id}`)}</span><span className="sr-only">{t(check.done ? "checkDone" : "checkOpen")}</span>
           {!check.done && <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" onClick={() => setStep(stepOfCheck(check.id))}>{t("goToStep", { step: label(stepOfCheck(check.id)) })}</Button>}</li>)}
       </ul>}
+      {step === "publish" && item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
     </WizardLayout>
     {editable && <StickySaveBar guard={false} dirty={dirty || !item} busy={busy} onSave={() => void run("save")} onDiscard={discard} saveLabel={t(item ? "saveDraft" : "createDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />

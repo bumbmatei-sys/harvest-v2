@@ -66,6 +66,8 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
   await expect(percent).toHaveText("33% complete");
   await learner.getByRole("button", { name: "Mark complete" }).click();
   await expect(percent).toHaveText("67% complete");
+  // The note is on the lesson's Notes view.
+  await learner.getByRole("navigation", { name: "Lesson" }).getByRole("link", { name: "Notes" }).click();
   await learner.getByLabel("Note on this lesson").fill("Read Psalm 23 each morning.");
   await learner.getByRole("button", { name: "Save note" }).click();
   await expect(learner.getByRole("status").filter({ hasText: "Note saved." })).toBeVisible();
@@ -73,6 +75,7 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
 
   // The stored progress survives a reload, and the course page offers to continue at the first lesson not yet done.
   await learner.reload();
+  await expect(learner).toHaveURL(/view=notes/);
   await expect(percent).toHaveText("67% complete");
   await expect(learner.getByLabel("Note on this lesson")).toHaveValue("Read Psalm 23 each morning.");
   await learner.goto(`/courses/${slug}`);

@@ -10,22 +10,27 @@ import { Spinner } from "@/components/ui/spinner";
 import { CommunityRows, ProductRows } from "@/components/discover/discover-rows";
 import { ListingCard } from "@/components/discover/listing-card";
 import { listingPrice, saveKey } from "@/lib/discover-ui";
+import { authorCards, type AuthorItem } from "@/lib/creator-page";
 
 /**
  * A creator's public listings: a compact grid of two or three columns from 1024px (smaller covers), rows on a phone (the same Discover rows without the save bookmark), and Load more for the next page of the
  * same tab. Each card links to its own public page; a card never carries a price beyond its own Free or Paid label, a member or an enrolment.
  */
-export function CreatorListings({ tenant, type, initial, next: initialNext }: { tenant: string; type: DiscoverCard["type"] | null; initial: DiscoverCard[]; next: string | null }) {
+export function CreatorListings({ tenant, type, initial, next: initialNext, author }: { tenant: string; type: DiscoverCard["type"] | null; initial: DiscoverCard[]; next: string | null;
+  /** On an author page: the author whose next page Load more reads (the author route's own cursor), and the name their cards carry. */
+  author?: { id: string; name: string } }) {
   const t = useTranslations("Creator"), d = useTranslations("DiscoverScreens");
   const [items, setItems] = useState(initial), [next, setNext] = useState(initialNext), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   async function more() {
     if (!next) return;
     setState("loading");
     try {
-      const query = new URLSearchParams({ ...(type ? { type } : {}), cursor: next });
-      const response = await fetch(`/api/public/ministries/${tenant}/page?${query}`, { headers: { Accept: "application/json" } });
+      const address = author ? `/api/public/ministries/${tenant}/authors/${encodeURIComponent(author.id)}?${new URLSearchParams({ after: next })}`
+        : `/api/public/ministries/${tenant}/page?${new URLSearchParams({ ...(type ? { type } : {}), cursor: next })}`;
+      const response = await fetch(address, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("LOAD");
-      const page = (await response.json()) as { items: DiscoverCard[]; next: string | null };
+      const body = (await response.json()) as { items: unknown[]; next: string | null };
+      const page = { items: author ? authorCards(body.items as AuthorItem[], author.name) : (body.items as DiscoverCard[]), next: body.next };
       setItems((current) => [...current, ...page.items.filter((item) => !current.some((existing) => saveKey(existing) === saveKey(item)))]);
       setNext(page.next); setState("idle");
     } catch { setState("failed"); }

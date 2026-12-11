@@ -8,7 +8,8 @@ import { PackageOpen } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { CardPrice } from "@/components/catalog/card-price";
 import { ShelfAction, ShelfBadges } from "@/components/communities/shelf-action";
-import { publicPath } from "@/lib/catalog";
+import { publicCoverSrc, publicPath } from "@/lib/catalog";
+import { CatalogCover } from "@/components/catalog/catalog-cover";
 import type { ShelfItem } from "@/server/community-shelf";
 
 /** C16 Products as the kit's product grid: a tile per download, its name and summary, its price (CardPrice), its marks and the access step. */
@@ -25,7 +26,8 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
           {items.map((product) => (
             <li key={product.id} className="group relative min-w-0 space-y-4">
               <figure className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center overflow-hidden rounded-md group-hover:opacity-75 md:aspect-3/4">
-                <PackageOpen className="size-10" aria-hidden="true" />
+                {product.hasCover ? <CatalogCover src={publicCoverSrc(product.slug)} kind={product.kind} className="size-full" />
+                  : <PackageOpen className="size-10" aria-hidden="true" />}
               </figure>
               <div className="flex justify-between gap-3">
                 <div className="min-w-0">

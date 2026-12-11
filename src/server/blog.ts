@@ -113,9 +113,11 @@ export async function saveBlogSettings(db: Database, user: string, workspace: st
   });
 }
 
-/** A new, empty draft with a temporary address (replaced from the title until the first publish). */
-export async function createBlogPost(db: Database, user: string, workspace: string): Promise<BlogOwnerPost> {
+/** A new draft with a temporary address (replaced from the title until the first publish): empty, or seeded with a title and a body (a copy of a doc page). */
+export async function createBlogPost(db: Database, user: string, workspace: string, seed?: { title: string; body: DocContent; source?: string }): Promise<BlogOwnerPost> {
   requireBlogEnabled();
+  let body = emptyContent();
+  if (seed) { try { body = sanitizeBlogBody(seed.body); } catch (error) { refusedBody(error); } }
   return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {
     await settingsRow(tx, tenantId, user);
     const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(blogPosts).where(eq(blogPosts.tenantId, tenantId));
@@ -123,8 +125,8 @@ export async function createBlogPost(db: Database, user: string, workspace: stri
     for (let attempt = 0; attempt < 6; attempt++) {
       await tx.execute(sql`savepoint blog_post_create`);
       try {
-        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body: emptyContent(), createdBy: user, updatedBy: user }).returning();
-        await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.create", targetId: row.id });
+        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body, imageIds: blogImageIds(body), ...(seed ? { title: seed.title.trim().slice(0, blogLimits.title) } : {}), createdBy: user, updatedBy: user }).returning();
+        await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.create", targetId: row.id, ...(seed?.source ? { metadata: { source: seed.source } } : {}) });
         return ownerPost(row);
       } catch (error) {
         await tx.execute(sql`rollback to savepoint blog_post_create`);

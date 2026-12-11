@@ -90,7 +90,13 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(table.getByRole("row", { name: /Grace Bible Study/ })).toContainText("In review");
   await expect(table.getByRole("row", { name: /Foundations of Prayer/ })).toContainText("Not listed");
   await expect(page.getByRole("tab", { name: /Courses/ })).toContainText("1");
+  // Desktop: the listings page is the "Your listings" view of the ministry's Discover (founder, 6 Dec 2026); phones keep the Browse Discover link.
+  const views = page.getByRole("navigation", { name: "Discover views" });
+  await expect(views.getByRole("link", { name: "Browse" })).toHaveAttribute("href", `${root}/discover`);
+  await expect(views.getByRole("link", { name: "Your listings" })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Browse Discover" })).toHaveAttribute("href", "/discover");
+  await page.setViewportSize({ width: 1280, height: 900 });
   await hydrated(page);
   await audit(page, "owner-my-listings");
   await expectTouchTargets(page, "main");
@@ -333,13 +339,17 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.goto("/discover?sort=newest&type=course");
   await hydrated(anon);
   const isNextPage = (url: URL) => url.pathname === "/api/discover/listings" && url.searchParams.has("cursor");
-  await anon.route(isNextPage, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  // Count the stubbed requests in the handler and wait for the visible outcome. A "response" event for a fulfilled route is not a
+  // reliable signal on a production build (a service worker controls the page there), so waitForResponse could time out after the
+  // stub had already answered.
+  let failedPages = 0;
+  await anon.route(isNextPage, (route) => { failedPages++; return route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
   await hydratedLoadMore(loadMore);
-  await Promise.all([
-    anon.waitForResponse((response) => isNextPage(new URL(response.url())) && response.status() === 500),
-    loadMore.click(),
-  ]);
+  await loadMore.click();
   await expect(anon.getByRole("alert").filter({ hasText: "Could not load more results." })).toBeVisible();
+  expect(failedPages).toBe(1);
+  await expect(anon.getByRole("alert").getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(anon.getByRole("heading", { level: 3 }).filter({ hasText: "Batch course" })).toHaveCount(24);
   await audit(anon, "public-load-failed");
   await visitor.close();
   await admin.end();

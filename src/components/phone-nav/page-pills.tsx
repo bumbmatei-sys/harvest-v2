@@ -17,10 +17,11 @@ export function PhonePagePills({ section }: { section: PhoneSection }) {
 
 export type PillRowItem = { id: string; href: string; label: string; icon: LucideIcon; active: boolean };
 /**
- * The page pill row itself, for any list of links with already translated labels (the phone page pills above, the Discover type pills). `id` names the
+ * The page pill row itself, for any list of links with already translated labels (the phone page pills above, the Discover type pills, the lesson views). `id` names the
  * set, so the current pill scrolls into view when the set or the current pill changes.
  */
-export function PillRow({ id, label, items, className }: { id: string; label: string; items: readonly PillRowItem[]; className?: string }) {
+export function PillRow({ id, label, items, className, scroll }: { id: string; label: string; items: readonly PillRowItem[]; className?: string;
+  /** false keeps the page where it is when a pill is chosen (in-page views such as the lesson tabs). */ scroll?: boolean }) {
   const ref = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
   const current = items.find((item) => item.active)?.id;
@@ -43,8 +44,8 @@ export function PillRow({ id, label, items, className }: { id: string; label: st
   return <nav aria-label={label} className={cn("h-11 min-w-0 rounded-[28px] bg-control shadow-soft-ring", className)}>
     <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex h-11 items-center gap-[3px] overflow-x-auto px-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map(({ id: key, href, label: text, icon: Icon, active }, index) => <li key={key} className="shrink-0">
-        <Link href={href} aria-current={active ? "page" : undefined} data-phone-page-button=""
-          className={cn("relative inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
+        <Link href={href} scroll={scroll} aria-current={active ? "page" : undefined} data-phone-page-button=""
+          className={cn("relative inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
             active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)]" : "text-control-muted hover:text-control-foreground")}>
           <NavIcon icon={Icon} active={active} aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{text}
         </Link>

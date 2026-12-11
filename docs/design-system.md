@@ -75,6 +75,16 @@ The final themes are the Harvest Mobile prototype's: **Original** (the mobile pa
 
 Section accents colour the icons (not the text) of section pills, page pills, the + create menu and the hold menu, cycling sage, blue, violet, sand (`sectionAccent(index)` and `sectionAccentClasses` in `src/lib/navigation.ts`), plus soft fills where the prototype uses them. Rose is for covers only.
 
+### Elevation: one soft shadow (founder decision, 5 December 2026)
+
+Flat surfaces are not the target look. Cards and search boxes carry the same soft lift as the phone filter pill (`src/components/phone-nav/page-pills.tsx`):
+
+- One shared token only, defined once in `src/app/globals.css`: `shadow-soft` = `0 3px 10px` at **12%** of `--shadow-color` (the founder asked for "5% softer" than the pill's original 13%), and `shadow-soft-ring` = the same plus the 1px inner control border. Never inline another shadow value for cards, search boxes or pill bars.
+- Applies to: every card, every search box (search inputs and search input groups), pill bars, the sort select and view toggles on list pages.
+- Stays flat: cards nested inside another card or a framed list (no shadow on shadow), plain form inputs, tables, dialogs, the sidebar.
+- Dark mode: the same token; it reads faint on dark surfaces by design and must never look muddy.
+- Status: live on Discover, Products, Courses and creator pages (#440). The app-wide rollout is parked for the polish phase (draft PR #441); finish it there, deciding keep or flat per previously flat card site, with light/dark and 390/1440 screenshots before merge. New screens built before that rollout should already use `shadow-soft` on cards and search boxes.
+
 ### Accent and artwork tokens (25 November 2026)
 
 Harvest's palettes are mostly neutral, so a small colour layer lives in the **same registry** (`src/lib/theme-registry.ts`), defined by every palette in light and dark. Components reference only these semantic names, never a fixed colour:

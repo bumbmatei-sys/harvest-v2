@@ -56,6 +56,14 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   FILES_REQUIRE_SCAN_PRIVATE: "false",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
+  // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
+  HARVEST_EVENT_CHECKINS: "1",
+  // Community Live comments, control room and prayer requests are hard-off in production; the browser tests turn them on against this disposable
+  // database only, with a throwaway prayer encryption key for this run.
+  HARVEST_COMMUNITY_LIVE_COMMENTS: "enabled", HARVEST_COMMUNITY_LIVE_CONTROL_ROOM: "enabled", HARVEST_COMMUNITY_LIVE_PRAYER: "enabled",
+  LIVE_PRAYER_KEK_V1: randomBytes(32).toString("hex"),
+  // HC-18 church referrals: synthetic mode against this disposable database only (the Connect test key above seals the details); nothing is ever sent.
+  HARVEST_CHURCH_REFERRALS: "synthetic",
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };

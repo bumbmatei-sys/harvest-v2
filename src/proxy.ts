@@ -14,7 +14,7 @@ export function proxy(request: NextRequest) {
   const candidate = request.nextUrl.pathname.match(/^\/workspaces\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if (candidate) headers.set("x-harvest-workspace", candidate);
   const response = NextResponse.next({ request: { headers } });
-  if (/^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
+  if (/^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }
 // Public pages and API reads also need legacy-origin redirects. The redirect helper handles the callback exceptions.

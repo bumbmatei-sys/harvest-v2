@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Building } from "lucide-react";
-import { contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
+import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
 import { audiences } from "../../src/lib/audience";
 import before from "./fixtures/navigation-before-modes.json";
 
@@ -8,7 +8,8 @@ const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
 const shape = (role?: string) => resolveNavigation({ tenantId, role, pathname: root }).map((group) => [group.id, group.items.map((item) => item.id)]);
 // The Settings group left the sidebar (20 Nov): its entries stay in the registry for routes and breadcrumbs, and the Settings pop-up links to them.
-const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["campaigns", "followUp", "files"]]];
+// Volunteers (5 Dec 2026) opens for owners, admins and members (the roster API's read rule) and sits before Campaigns.
+const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["volunteers", "campaigns", "followUp", "files"]]];
 // Forms sits directly above Imports (founder, 21 Nov).
 const withForms = ["people", "companies", "pipelines", "tasks", "crmReports", "crmForms", "imports"];
 const settingsIds = ["socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings"];
@@ -21,7 +22,8 @@ const id = "00000000-0000-4000-8000-0000000000aa";
 const routes = ["", "/appearance", "/campaigns", `/campaigns/${id}`, `/campaigns/${id}/connect`, `/campaigns/${id}/connect/${id}/landing`, `/campaigns/${id}/connect/${id}/present`, `/campaigns/${id}/connect/${id}/preview`, `/campaigns/${id}/connect/forms`, "/contacts", `/contacts/${id}`, "/crm/companies", `/crm/companies/${id}`, `/crm/deals/${id}`, "/crm/imports", `/crm/imports/${id}`, "/crm/people", `/crm/people/${id}`, "/crm/pipelines", `/crm/pipelines/${id}`, "/crm/settings/fields", "/crm/settings/pipelines", "/crm/tasks", "/connect/follow-up", `/connect/follow-up/${id}`, "/files", "/settings"].map((path) => `${root}${path}`);
 
 describe("module registry parity", () => {
-  it.each(["owner", "admin"])("shows today's sidebar to %s, plus Forms", (role) => { expect(shape(role)).toEqual([["crm", withForms], writers[1]]); });
+  // The Ministry page (5 Dec) is owners' and admins' only and leads their Ministry group.
+  it.each(["owner", "admin"])("shows today's sidebar to %s, plus Forms and the Ministry page", (role) => { expect(shape(role)).toEqual([["crm", withForms], ["workspace", ["churchProfile", "volunteers", "campaigns", "followUp", "files"]]]); });
   it("shows today's sidebar to member (no Forms)", () => { expect(shape("member")).toEqual(writers); });
   it("hides Imports, and People, from viewers and from an unknown membership", () => {
     const readers = [["crm", ["companies", "pipelines", "tasks"]], ["workspace", ["campaigns", "files"]]];
@@ -40,7 +42,7 @@ describe("module registry parity", () => {
     expect(groups.map((group) => group.label)).toEqual(["crm", "workspace"]);
     expect(groups.flatMap((group) => group.items.map((item) => [item.label, item.href]))).toEqual([
       ["people", `${root}/crm/people`], ["companies", `${root}/crm/companies`], ["pipelines", `${root}/crm/pipelines`], ["tasks", `${root}/crm/tasks`], ["reports", `${root}/crm/reports`], ["forms", `${root}/crm/forms`], ["imports", `${root}/crm/imports`],
-      ["campaigns", `${root}/campaigns`], ["followUp", `${root}/connect/follow-up`], ["files", `${root}/files`],
+      ["ministryPage", `${root}/church-profile`], ["volunteers", `${root}/volunteers`], ["campaigns", `${root}/campaigns`], ["followUp", `${root}/connect/follow-up`], ["files", `${root}/files`],
     ]);
   });
   it.each(routes)("marks at most one item active and keeps the breadcrumb for %s", (pathname) => {
@@ -104,8 +106,8 @@ describe("three-mode registry (slice 1)", () => {
   });
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
-    expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "responses", "connectLinks", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "volunteers", "livestream", "churchProfile"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "mail", "calendar", "tasks", "documents", "campaigns", "followUp", "events", "files", "fundraising", "waysToGive", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "livestream"]));
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "tasks", "documents", "churchProfile", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -119,7 +121,7 @@ describe("three-mode registry (slice 1)", () => {
   });
   // Forms (crmForms, owner/admin) and Reports (crmReports) were added after this fixture was taken; it is compared on its own in the module parity tests above.
   const snapshot = (role: string, audience: (typeof audiences)[number] | null, communities: boolean) =>
-    resolveNavigation({ tenantId: "t", role, audience, pathname: "/workspaces/t", features: communities ? ["communities"] : [] }).map((group) => [group.id, group.label, group.items.filter((item) => item.id !== "crmForms" && item.id !== "crmReports").map((item) => `${item.id}=${item.label}=${item.href}`)]);
+    resolveNavigation({ tenantId: "t", role, audience, pathname: "/workspaces/t", features: communities ? ["communities"] : [] }).map((group) => [group.id, group.label, group.items.filter((item) => item.id !== "crmForms" && item.id !== "crmReports" && item.id !== "churchProfile" && item.id !== "volunteers").map((item) => `${item.id}=${item.label}=${item.href}`)]);
   it.each(roles.flatMap((role) => audienceCases.flatMap((audience) => [false, true].map((communities) => [role, audience, communities] as const))))("keeps the sidebar link set of origin/main for %s, %s, communities %s", (role, audience, communities) => {
     const expected = (before as unknown as Record<string, [string, string, string[]][]>)[`${role}|${audience}|${communities ? "communities" : "base"}`];
     // The one intended change since: plain viewers no longer read CRM people (#345), so People is no longer a dead link for them.
@@ -128,14 +130,17 @@ describe("three-mode registry (slice 1)", () => {
   });
   it("filters per mode by role, audience and feature", () => {
     const ids = (mode: NavMode, extra: Partial<Parameters<typeof resolveModeNavigation>[0]> = {}) => resolveModeNavigation({ tenantId, role: "owner", pathname: root, mode, ...extra }).groups.flatMap((group) => group.items.map((item) => item.id));
-    expect(ids("operations")).toEqual(["tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "followUp", "campaigns"]);
+    expect(ids("operations")).toEqual(["tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "followUp", "churchProfile", "volunteers", "campaigns"]);
     // Email and Calendar need the Office feature and the owner or admin role; they lead the Office group.
-    expect(ids("operations", { features: ["office"] })).toEqual(["mail", "calendar", "tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "followUp", "campaigns"]);
+    expect(ids("operations", { features: ["office"] })).toEqual(["mail", "calendar", "tasks", "files", "people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "followUp", "churchProfile", "volunteers", "campaigns"]);
     for (const role of ["member", "viewer"]) for (const id of ["mail", "calendar"]) expect(ids("operations", { features: ["office"], role })).not.toContain(id);
     expect(ids("operations", { features: ["office"], role: "admin" })).toEqual(expect.arrayContaining(["mail", "calendar"]));
     expect(ids("operations")).not.toContain("calendar");
     expect(ids("operations", { role: "viewer" })).not.toContain("imports");
     expect(ids("operations", { role: "viewer" })).not.toContain("followUp");
+    // Connect (M4b): viewers read the links list; the responses list is owner/admin only.
+    expect(ids("operations", { role: "viewer" })).toContain("connectLinks");
+    for (const role of ["member", "viewer"]) expect(ids("operations", { role })).not.toContain("responses");
     expect(ids("public")).toEqual([]);
     // Communities is a desktop top row (resolveSidebarTop); the phone drawer (keepTop) keeps it in its Public group.
     expect(ids("public", { features: ["communities"] })).toEqual([]);
@@ -198,7 +203,8 @@ describe("sidebar icons", () => {
   it("gives every row and every group header its own icon, across the whole registry", () => {
     const seen = new Map<unknown, string>();
     // Phone-only pages never reach the sidebar (the phone Publish page shares the Publish tab's paper plane, as in the prototype; the Home overview (M3) has no sidebar row).
-    for (const entry of navEntries.filter((item) => !item.phoneOnly && item.group !== "home")) {
+    // An entry kept for the phone screens only (`screen: "phone"`, the phone's Discover listings page) shares the icon of its desktop twin, never a desktop sidebar.
+    for (const entry of navEntries.filter((item) => !item.phoneOnly && item.screen !== "phone" && item.group !== "home")) {
       expect(seen.get(entry.icon), `${entry.id} reuses the icon of ${seen.get(entry.icon)}`).toBeUndefined();
       seen.set(entry.icon, `row ${entry.id}`);
     }
@@ -227,7 +233,7 @@ describe("approved sidebar structure (20 Nov)", () => {
   it("lists the planned rows of every group in the approved order", () => {
     const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly).map((entry) => entry.id);
     expect(rows("office")).toEqual(["mail", "calendar", "tasks", "documents", "spreadsheets", "files"]);
-    expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
+    expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
     expect(rows("publishing")).toEqual(["planner", "inbox", "autoDm", "ads", "socialAnalytics"]);
     expect(rows("newsletter")).toEqual(["newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender"]);
     expect(rows("website")).toEqual(["linkInBio", "articles", "website"]);
@@ -292,17 +298,20 @@ describe("approved sidebar structure (20 Nov)", () => {
     const top = (role: string | undefined, features: readonly ("discover" | "communities")[] = ["discover", "communities"], pathname = root) => resolveSidebarTop({ tenantId, role, pathname, features });
     expect(top("owner")).toMatchObject({ id: "top", pinned: true });
     expect(top("owner")!.items.map((item) => [item.id, item.label, item.href])).toEqual([
-      ["homeOverview", "phoneHome", `${root}/home`], ["discover", "discover", `${root}/discover/manage`], ["communities", "communities", `${root}/communities`]]);
-    expect(top("admin")!.items.map((item) => item.id)).toEqual(["homeOverview", "discover", "communities"]);
-    // Discover needs listing rights; Communities needs its feature switch; every member has Home.
-    for (const role of ["member", "viewer"]) expect(top(role)!.items.map((item) => item.id)).toEqual(["homeOverview", "communities"]);
+      ["homeOverview", "phoneHome", `${root}/home`], ["discoverBrowse", "discover", `${root}/discover`], ["communities", "communities", `${root}/communities`]]);
+    expect(top("admin")!.items.map((item) => item.id)).toEqual(["homeOverview", "discoverBrowse", "communities"]);
+    // Discover is the browse page for every member (founder, 6 Dec 2026; listings are its owner-only tab); Communities needs its feature switch; every member has Home.
+    for (const role of ["member", "viewer"]) expect(top(role)!.items.map((item) => item.id)).toEqual(["homeOverview", "discoverBrowse", "communities"]);
+    expect(top("owner", ["communities"])!.items.map((item) => item.id)).toEqual(["homeOverview", "communities"]);
+    expect(top("owner", ["discover", "communities"], `${root}/discover/manage`)!.items.find((item) => item.id === "discoverBrowse")?.active).toBe(true);
+    expect(top("owner", ["discover", "communities"], `${root}/discover/courses/x`)!.items.find((item) => item.id === "discoverBrowse")?.active).toBe(true);
     expect(top("owner", [])!.items.map((item) => item.id)).toEqual(["homeOverview"]);
     expect(top("owner", ["discover", "communities"], `${root}/home`)!.items.find((item) => item.id === "homeOverview")?.active).toBe(true);
     expect(top("owner", ["discover", "communities"], `${root}/communities/x/edit`)!.items.find((item) => item.id === "communities")?.active).toBe(true);
     // No mode's own groups repeat a top row on the desktop.
     for (const mode of navModes) {
       const shown = resolveModeNavigation({ tenantId, role: "owner", pathname: root, mode, features: ["discover", "communities"] }).groups.flatMap((group) => group.items.map((item) => item.id));
-      for (const id of ["homeOverview", "discover", "communities"]) expect(shown, `${mode} ${id}`).not.toContain(id);
+      for (const id of ["homeOverview", "discoverBrowse", "discover", "communities"]) expect(shown, `${mode} ${id}`).not.toContain(id);
     }
   });
   it("shows Discover as the pinned first row of Public in the phone drawer only when the server reports it open and the role can manage listings", () => {
@@ -312,6 +321,9 @@ describe("approved sidebar structure (20 Nov)", () => {
     expect(groups("admin", ["discover"])[0].items.map((item) => item.id)).toEqual(["discover"]);
     for (const role of ["member", "viewer"]) expect(groups(role, ["discover"]).flatMap((group) => group.items.map((item) => item.id))).not.toContain("discover");
     expect(groups("owner", []).flatMap((group) => group.items.map((item) => item.id))).not.toContain("discover");
+    // The desktop browse row never reaches the phone drawer (phones are unchanged, founder 6 Dec 2026).
+    for (const role of ["owner", "member"]) expect(groups(role, ["discover"]).flatMap((group) => group.items.map((item) => item.id))).not.toContain("discoverBrowse");
+    expect(groups("owner", ["discover"])[0].items[0].href).toBe(`${root}/discover/manage`);
   });
   it("has no Settings group in any sidebar, and Social accounts is not an Operations row", () => {
     expect(navModes.flatMap((mode) => order(mode))).not.toContain("settings");
@@ -326,5 +338,21 @@ describe("approved sidebar structure (20 Nov)", () => {
       expect(sectionLabel(`${root}${path}`, null), path).not.toBeNull();
       expect(resolveMode({ pathname: `${root}${path}` }).neutral, path).toBe(false);
     }
+  });
+  it("keeps the Communities item, section and public mode active on a community's Points pages (C19)", () => {
+    const community = "11111111-1111-4111-8111-111111111111", challenge = "22222222-2222-4222-8222-222222222222";
+    const points = communityPointsHref(tenantId, community);
+    expect(points).toBe(`${root}/communities/${community}/points`);
+    for (const pathname of [points, `${points}/challenges/${challenge}`]) {
+      const active = resolveNavigation({ tenantId, role: "owner", pathname, features: ["communities"] }).flatMap((group) => group.items).filter((item) => item.active).map((item) => item.id);
+      expect(active, pathname).toEqual(["communities"]);
+      expect(sectionLabel(pathname, null), pathname).toBe("communities");
+      expect(resolveMode({ pathname }).mode, pathname).toBe("public");
+    }
+  });
+  it("marks only Discover current for a community opened from Discover, and only Communities from Joined", () => {
+    const top = (pathname: string) => resolveSidebarTop({ tenantId, role: "member", pathname, features: ["communities", "discover"] })?.items.filter((item) => item.active).map((item) => item.id);
+    expect(top(`${root}/discover/communities/grace/forum`)).toEqual(["discoverBrowse"]);
+    expect(top(`${root}/communities/joined/grace/forum`)).toEqual(["communities"]);
   });
 });

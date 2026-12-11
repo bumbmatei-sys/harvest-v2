@@ -29,7 +29,7 @@ interface MonthViewProps {
   selectedDay: Date | null;
   monthHref: (month: string) => string;
   /** Message namespace for the header, day and overflow labels (previousMonth, nextMonth, dayCell, moreEvents). Events by default. */
-  namespace?: "Events" | "SocialPublish.planner" | "OfficeCalendar.month";
+  namespace?: "Events" | "SocialPublish.planner" | "OfficeCalendar.month" | "Volunteers.availability";
   /** Replaces the text of a chip (Social shows a platform mark and the post text). */
   renderChip?: (event: CalendarEvent) => React.ReactNode;
   /** Makes chips draggable and days drop targets: `onDropOnDay` receives the day and what was dropped (an event id, or a draft). */

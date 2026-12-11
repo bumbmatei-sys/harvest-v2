@@ -18,7 +18,7 @@ export function CheckboxCards({ options, value, onChange, disabled, labelledBy }
           className="min-h-11 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-muted/50 dark:has-data-[state=checked]:bg-muted/50"
         >
           <Field orientation="horizontal">
-            <Checkbox id={`${id}-${index}`} disabled={disabled} checked={value.includes(option)}
+            <Checkbox id={`${id}-${index}`} aria-label={option} disabled={disabled} checked={value.includes(option)}
               onCheckedChange={(on) => onChange(on === true ? [...value, option] : value.filter((v) => v !== option))} />
             <FieldContent>
               <FieldTitle>{option}</FieldTitle>

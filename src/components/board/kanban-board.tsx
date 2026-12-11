@@ -126,7 +126,7 @@ export function KanbanBoard<T extends KanbanItem>({ columns, items, writable, co
           </Column>;
         })}
       </div>
-      <DragOverlay dropAnimation={null}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium shadow-lg ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
     </DndContext>
   </>;
 }

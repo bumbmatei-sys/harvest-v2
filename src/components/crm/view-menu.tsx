@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +100,8 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
     setDeleteOpen(false); navigate({ q: "", sort: "name", filters: [], columns: null, density: "comfortable" }, { view: null });
   }
   const groups = [["system", t("builtInViews")], ["workspace", t("workspaceViews")], ["personal", t("myViews")]] as const;
-  return <div className="flex min-w-0 flex-wrap items-center gap-1 lg:gap-2 phone-list:contents">
+  // On the phone list the menu itself is hidden (views are chips or More menu rows); the row shows only while a view is edited or an error is shown.
+  return <div className={cn("flex min-w-0 flex-wrap items-center gap-1 lg:gap-2", !modified && !(error && !saveOpen && !deleteOpen) && "phone-list:hidden")}>
     <ButtonGroup className="phone-list:hidden">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>

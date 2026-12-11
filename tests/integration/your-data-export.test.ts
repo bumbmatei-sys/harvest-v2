@@ -20,6 +20,10 @@ beforeAll(async () => {
   seed = await seedYourData(f.db, f.admin);
   await f.admin.query("insert into sessions(id, token, expires_at, ip_address, user_agent, user_id) values ('yd-s', 'yd-secret-token', now() + interval '1 day', '203.0.113.7', 'Synthetic browser', $1)", [me]);
   const { tenant, community, event, myPost, peerPost, file } = seed;
+  await f.admin.query(`update event_rsvps set checked_in_at = '2026-11-27T09:00:00Z', checkin_method = 'qr', checked_in_by = $1
+    where event_id = $2 and user_id = $3`, [peer, event, me]);
+  await f.admin.query(`update event_rsvps set checked_in_at = '2026-11-27T09:15:00Z', checkin_method = 'tap', checked_in_by = $1
+    where event_id = $2 and user_id = $3`, [me, event, peer]);
   const { rows: [{ item_id: item }] } = await f.admin.query("select item_id from catalog_enrolments where user_id = $1", [me]);
   await f.admin.query(`insert into catalog_reviews (tenant_id, item_id, user_id, rating, body, hidden_at, hidden_by) values
     ($1, $2, $3, 5, 'My synthetic course review', now(), $4), ($1, $2, $4, 1, 'Peer private review', null, null)`,
@@ -82,7 +86,12 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "courseEnrolments")).toEqual([expect.objectContaining({ course: "Synthetic course" })]);
   expect(rows(data, "courseProgress")).toEqual([expect.objectContaining({ course: "Synthetic course", lesson: "Lesson one" })]);
   expect(rows(data, "courseNotes")).toEqual([expect.objectContaining({ lesson: "Lesson one", note: "My private synthetic note" })]);
-  expect(rows(data, "events")).toEqual([expect.objectContaining({ event: "Synthetic gathering", answer: "going" })]);
+  const attendance = rows(data, "events");
+  expect(attendance).toEqual([expect.objectContaining({
+    event: "Synthetic gathering", answer: "going", checkedInAt: "2026-11-27T09:00:00+00:00", checkinMethod: "qr",
+  })]);
+  expect(attendance[0]).not.toHaveProperty("checkedInBy");
+  expect(attendance[0]).not.toHaveProperty("checkinUserId");
   expect(rows(data, "access").map((row) => row.type).sort()).toEqual(["community", "course"]);
   // Files: metadata for both uploads; only the ready one has a signed link, valid for an hour; the storage key itself is never exported.
   const files = rows(data, "files");

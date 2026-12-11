@@ -36,7 +36,7 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   noteRecentOpen(session.user.id, tenantId, "product", itemId);
   const writable = can(workspace.role, "catalog:manage");
   const [communities, files] = writable ? await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
-    item.kind === "download" ? listFiles(db, session.user.id, tenantId).catch(denied) : Promise.resolve([])]) : [[], []];
+    listFiles(db, session.user.id, tenantId, { catalog: true }).catch(denied)]) : [[], []];
   // Members per community for the access screen (a count of 1 to 4 is withheld by the server). A failed read shows no figures, never an error.
   const memberCounts = writable && communities?.length ? await activeMemberCounts(db, session.user.id, tenantId, communities.map(({ id }) => id)).catch(() => ({})) : {};
   const progress = writable && item.kind === "course" ? await getCatalogProgress(db, session.user.id, tenantId, itemId).catch(denied) : null;

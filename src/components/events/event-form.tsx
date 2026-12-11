@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Users } from "lucide-react";
+import { Ban, Ellipsis, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
-import { EventBadges } from "@/components/events/event-card";
+import { EventBadges, EventCard } from "@/components/events/event-card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { FormSection } from "@/components/form-section";
@@ -85,14 +88,25 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
 
   const done = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order"), access: !problems.includes("capacity") && !problems.includes("join") };
   const steps = eventSteps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && (id === "details" ? problems.includes("title") : id === "schedule" ? !done.schedule : !done.access) }));
-  const status = data ? <StatusBadge tone={data.status === "published" ? "success" : data.status === "cancelled" ? "danger" : "pending"} label={t(`phases.${data.status === "published" ? "upcoming" : data.status}`)} dot /> : <StatusBadge tone="pending" label={t("phases.draft")} dot />;
+  // On a phone the summary above the form carries the status (with the date tile), so the header badge is desktop only.
+  const status = <span className="max-lg:hidden">{data ? <StatusBadge tone={data.status === "published" ? "success" : data.status === "cancelled" ? "danger" : "pending"} label={t(`phases.${data.status === "published" ? "upcoming" : data.status}`)} dot /> : <StatusBadge tone="pending" label={t("phases.draft")} dot />}</span>;
   const title = data?.title || t("newEvent");
-  const actions = <>
+  const publishable = !cancelled && data?.status !== "published";
+  // Desktop keeps its header buttons; a phone gets More in the top bar (Attendees, Cancel event) and Publish as the bottom button (Harvest Mobile M6).
+  const actions = <div className="contents max-lg:hidden">
     {rosterHref && <Button asChild variant="outline" className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("roster")}</Link></Button>}
     {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(true)}>{t("cancelEvent")}</Button>}
-    {!cancelled && data?.status !== "published" && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("publish")}>{t("publish")}</Button>}
-  </>;
-  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
+    {publishable && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("publish")}>{t("publish")}</Button>}
+  </div>;
+  const phoneMenu = (rosterHref || (data && !cancelled)) && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-event-phone-actions="">
+    <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("eventActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
+        {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
+      </DropdownMenuContent></DropdownMenu>
+  </div></ShellHeaderPortal>;
+  // Phones have the top bar back button and title pill, so no breadcrumb.
+  const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: data?.status === "published" ? "live" as const : "draft" as const, label: t(`phases.${data?.status === "published" ? "upcoming" : data?.status ?? "draft"}`) },
     back: { href: listHref, label: t("title") }, dirty };
   const preview = <Card className={cover.url && data?.coverFileId ? "gap-0 overflow-hidden py-0" : undefined}>
@@ -110,6 +124,9 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EventStep)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>
+    {phoneMenu}
+    {/* Phone (Eden 22): the date tile beside the title, the time and the badges, above the form. */}
+    {data && <EventCard event={{ ...data, title: fields.title.trim() || data.title }} now={now} manage className="border-0 bg-transparent p-0 lg:hidden" />}
     {cancelled && <Alert role="status"><AlertDescription>{t("readOnlyCancelled")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
@@ -152,6 +169,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
         </div>
       </FormSection>}
     </WizardLayout>
+    {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => void run("publish")} data-event-phone-publish="">{t("publish")}</Button>}
     {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={cancel} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />

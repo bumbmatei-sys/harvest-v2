@@ -243,11 +243,11 @@ test("phone: collapsed card and the full-screen composer; Event opens the picker
   try {
     const m = member.page;
     await join(m, slug); await join(friend.page, slug);
-    // Phone: the collapsed card (avatar, pill, photo icon, Photo | Attach for members), then the full-screen composer.
+    // Phone: the collapsed card (avatar, pill, Photo | Attach for members; no separate photo icon, founder 10 Dec 2026), then the full-screen composer.
     await m.setViewportSize({ width: 360, height: 800 });
     await m.goto(`/communities/${slug}/forum`);
     await expect(m.getByRole("group", { name: "Add to your post" }).getByRole("button")).toHaveText(["Photo", "Attach"]);
-    await expect(m.getByRole("button", { name: "Add a photo", exact: true })).toBeVisible();
+    await expect(m.getByRole("button", { name: "Add a photo", exact: true })).toHaveCount(0);
     await m.getByRole("button", { name: "What's on your mind?", exact: true }).click();
     const phone = m.getByRole("dialog", { name: "New post" });
     await expect.poll(async () => await phone.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 800 });

@@ -106,6 +106,9 @@ describe("reports to Harvest", () => {
   });
 
   it("rate-limits three reports a minute per visitor and community, then answers 429", async () => {
+    // The quota counts in wall-clock minute buckets, so start early in a minute: a run that straddles :00 would split its 35 reports over two buckets.
+    const seconds = new Date().getSeconds();
+    if (seconds > 40) await new Promise((resolve) => setTimeout(resolve, (61 - seconds) * 1000));
     const results = [];
     for (let i = 0; i < 4; i++) results.push((await visitorReport("hope-circle", { reason: "spam" }, "198.51.100.7")).status);
     expect(results).toEqual([200, 200, 200, 429]);

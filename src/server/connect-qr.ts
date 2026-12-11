@@ -1,4 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
+import { pdfText, writePdf } from "./pdf";
 import QRCode from "qrcode";
 import { contrastRatio } from "../lib/theme";
 import { qrExportColors, themeRegistry, type BrandTheme } from "../lib/theme-registry";
@@ -83,10 +84,6 @@ export function qrPng(matrix: QrMatrix, colors: QrColors, scale = 24) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-/** PDF strings: printable ASCII only (Type 1 standard fonts), with PDF escapes. */
-function pdfText(value: string) {
-  return value.replace(/[^\x20-\x7e]/g, "?").replace(/([\\()])/g, "\\$1");
-}
 function pdfColor(hex: string) { return rgb(hex).map((value) => (value / 255).toFixed(4)).join(" "); }
 /**
  * Single A4 page: the code at 400pt (about 14cm) and, beneath it, the caption and the short URL so
@@ -116,11 +113,5 @@ export function qrPdf(matrix: QrMatrix, colors: QrColors, caption: string, short
     "<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>",
     `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`,
   ];
-  let body = "%PDF-1.4\n";
-  const offsets: number[] = [];
-  objects.forEach((object, index) => { offsets.push(Buffer.byteLength(body, "latin1")); body += `${index + 1} 0 obj\n${object}\nendobj\n`; });
-  const xref = Buffer.byteLength(body, "latin1");
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}`;
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(body, "latin1");
+  return writePdf(objects);
 }

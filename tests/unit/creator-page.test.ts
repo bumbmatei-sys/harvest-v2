@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorInitials, creatorTabs, creatorView } from "../../src/lib/creator-page";
+import { authorCards, authorPath, creatorInitials, creatorTabs, creatorView } from "../../src/lib/creator-page";
 
 const counts = { community: 1, course: 2, product: 0 };
 describe("creator page values", () => {
@@ -19,4 +19,16 @@ describe("creator page values", () => {
     expect(creatorTabs(counts, "t1")).toEqual([{ id: "all", count: 3, href: "/creators/t1" }, { id: "community", count: 1, href: "/creators/t1?type=community" }, { id: "course", count: 2, href: "/creators/t1?type=course" }]);
   });
   it("makes initials from the first two words", () => { expect(creatorInitials("Grace Community Church")).toBe("GC"); expect(creatorInitials("  ")).toBe("·"); });
+});
+
+describe("author page values", () => {
+  it("builds the address and turns directory rows into the creator page's cards", () => {
+    expect(authorPath("t1", "a/b")).toBe("/creators/t1/authors/a%2Fb");
+    const author = { id: "a1", name: "Ruth" };
+    const [course, product] = authorCards([
+      { id: "c1", kind: "course", slug: "pray", title: "Pray", summary: "", price: null, paid: false, priceLabel: "Free", coverHref: "/api/catalog/pray/cover", author },
+      { id: "p1", kind: "download", slug: "plan", title: "Plan", summary: "A plan", price: { currency: "USD", cents: 900, oldCents: null, saleEndsAt: null }, paid: true, priceLabel: "$9", coverHref: null, author }], "Ruth");
+    expect(course).toMatchObject({ type: "course", slug: "pray", name: "Pray", summary: null, hostName: "Ruth", free: true, priceCents: 0, currency: null, coverUrl: "/api/catalog/pray/cover" });
+    expect(product).toMatchObject({ type: "product", name: "Plan", summary: "A plan", free: false, pricing: "$9", priceCents: 900, currency: "USD", coverUrl: null });
+  });
 });

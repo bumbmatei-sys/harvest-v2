@@ -12,7 +12,8 @@ import { StatSparkline } from "@/components/stat-sparkline";
 import { StatusBadge } from "@/components/status-badge";
 import type { Delta, Reading, SeriesPoint } from "@/lib/social/analytics-view";
 
-export type PhoneStat = { key: string; label: string; reading: Reading; delta: Delta | null; points: readonly SeriesPoint[]; signed?: boolean; color: string };
+export type PhoneStat = { key: string; label: string; reading: Reading; delta: Delta | null; points: readonly SeriesPoint[]; signed?: boolean; color: string;
+  /** Read in place of "No comparison" when there is no change to show (the ledger's "this month" figure). */ note?: string };
 
 /**
  * A pair of headline figures on phones (Eden 03, prototype Analytics): label, the 28px value, the change against the previous period in colour and a
@@ -36,7 +37,7 @@ export function PhoneStatPair({ stats, format, periodLabel }: { stats: readonly 
                   ? <span className="text-muted-foreground block text-xl font-semibold" data-testid="stat-unavailable">{t("unavailable")}</span>
                   : <span className="block text-[28px] leading-tight font-semibold tracking-tight tabular-nums" data-testid="stat-value">{shown}</span>}
                 <span className={cn("flex min-h-5 items-center gap-1.5 text-xs", stat.delta === null ? "text-muted-foreground" : stat.delta.direction === "down" ? "text-destructive" : stat.delta.direction === "up" ? "text-success" : "text-muted-foreground")}>
-                  {change ? <><span className="tabular-nums">{change}</span><span className="sr-only">{t(stat.delta!.direction === "up" ? "increased" : stat.delta!.direction === "down" ? "decreased" : "unchanged", { period: periodLabel })}</span></> : t("noComparison")}
+                  {change ? <><span className="tabular-nums">{change}</span><span className="sr-only">{t(stat.delta!.direction === "up" ? "increased" : stat.delta!.direction === "down" ? "decreased" : "unchanged", { period: periodLabel })}</span></> : stat.note ?? t("noComparison")}
                   {stat.reading.availability === "partial" && <StatusBadge tone="warning" label={t("partial")} />}
                 </span>
               </dd>

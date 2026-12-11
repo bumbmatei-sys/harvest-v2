@@ -4,14 +4,14 @@ import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
-import { openSection, resolveSettingsSections, settingsParam, settingsViewer, type SettingsSectionId, type ShellSettings } from "@/lib/settings-sections";
+import { openSection, phoneSettingsQuery, resolveSettingsSections, settingsHome, settingsParam, settingsViewer, type SettingsSectionId, type ShellSettings } from "@/lib/settings-sections";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 
-export type SettingsShell = { email: string; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
+export type SettingsShell = { email: string; /** The name shown over the phone Settings list. */ name?: string; /** The shell's own sign out (the profile menu's); the phone list offers it. */ onSignOut?: () => void; signingOut?: boolean; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
 
 /** Writes the section into the URL without a server round trip (Next keeps useSearchParams in step with the History API). */
-function writeSection(section: SettingsSectionId | null) {
+function writeSection(section: SettingsSectionId | typeof settingsHome | null) {
   const url = new URL(window.location.href);
   if (section) url.searchParams.set(settingsParam, section); else url.searchParams.delete(settingsParam);
   window.history.replaceState(null, "", url);
@@ -45,11 +45,11 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
     if (shown !== address) {
       known.current = shown;
       writing.current = { value: shown };
-      writeSection(shown as SettingsSectionId | null);
+      writeSection(shown as SettingsSectionId | typeof settingsHome | null);
     }
   });
   const section = openSection(shown, sections);
-  return <SettingsDialog open={section !== null} section={section} sections={sections} shell={shell}
+  return <SettingsDialog open={section !== null} section={section} home={shown === settingsHome || (shown !== null && section !== shown)} sections={sections} shell={shell}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
 }
@@ -58,7 +58,8 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const returnRef = useRef<HTMLElement | null>(null);
   const open = useCallback<SettingsOpener["open"]>((section, from) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    writeSection(section ?? "profile");
+    // A phone opens on the Settings list (`home`); desktop on the first section, as before.
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : "profile"));
   }, []);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>

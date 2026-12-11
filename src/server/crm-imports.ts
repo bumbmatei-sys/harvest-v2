@@ -46,9 +46,7 @@ function summary(row: ImportRecord) {
 /** Upload: parse the CSV, store one row per line, suggest a mapping. The client key makes re-sends idempotent. */
 export function createImport(db: Database, userId: string, workspace: string, data: ImportCreate) {
   const input = importCreate.parse(data);
-  if (Buffer.byteLength(input.csv, "utf8") > CSV_MAX_BYTES) throw new AccessError(400, message(csvErrors.too_large));
-  const parsed = parseCsv(input.csv);
-  if (!parsed.ok) throw new AccessError(400, message(csvErrors[parsed.error]), { reason: parsed.error });
+  const parsed = parseImportCsv(input.csv);
   return withTenant(db, userId, uuidInput.parse(workspace), "crm:import", async (tx, tenantId) => {
     const [created] = await tx.insert(crmImports).values({
       tenantId, entity: input.entity, clientKey: input.clientKey, fileName: input.fileName, headers: parsed.headers,
@@ -64,6 +62,17 @@ export function createImport(db: Database, userId: string, workspace: string, da
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.import.created", targetId: created.id, metadata: { entity: input.entity, rows: String(parsed.rows.length) } });
     return summary(created);
   });
+}
+
+/** CRM and statement uploads share the same bounded, in-memory CSV decoder. CSV cells are treated as plain text. */
+export function parseImportCsv(csv: string) {
+  if (Buffer.byteLength(csv, "utf8") > CSV_MAX_BYTES) throw new AccessError(400, message(csvErrors.too_large));
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(csv)) {
+    throw new AccessError(400, message("Errors.theFileIsNotValidCsv"), { reason: "invalid_text" });
+  }
+  const parsed = parseCsv(csv);
+  if (!parsed.ok) throw new AccessError(400, message(csvErrors[parsed.error]), { reason: parsed.error });
+  return parsed;
 }
 
 export function listImports(db: Database, userId: string, workspace: string) {

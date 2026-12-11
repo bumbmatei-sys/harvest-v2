@@ -27,6 +27,7 @@ const exported = {
     discover_saves: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
+    church_referral_secrets: "subject_user_id",
     connect_claim_completions: "user_id",
     connect_response_subjects: "user_id",
     entitlements: "user_id",
@@ -58,6 +59,12 @@ const reviewedNotExported = {
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
     workspace_member_access: "granted_by user_id",
+    // Replay receipts duplicate attendance data and are kept for idempotency.
+    event_checkin_actions: "user_id",
+    // Staff rate-limit counters are internal abuse controls.
+    event_checkin_limits: "staff_id",
+    // Staff attribution concerns another person's RSVP. The roster UUID is an internal routing identifier.
+    event_rsvps: "checked_in_by checkin_user_id",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
     ads_audience_uploads: "requested_by",
@@ -115,6 +122,12 @@ const reviewedNotExported = {
     campaign_response_links: "created_by published_by",
     campaign_tasks: "assignee_id completed_by created_by",
     campaigns: "owner_user_id",
+    // Referral accountability and notice routing are staff records; account deletion detaches them.
+    church_referral_audit: "actor_id liaison_user_id",
+    church_referral_invites: "sender_user_id",
+    church_referral_liaisons: "assigned_by user_id",
+    church_referral_notices: "recipient_user_id",
+    church_referrals: "sender_user_id",
     church_network_links: "accepted_by requested_by unlinked_by",
     communities: "created_by",
     connect_landing_versions: "published_by",
@@ -131,6 +144,8 @@ const reviewedNotExported = {
     giving_contact_links: "created_by",
     giving_ledger_entries: "confirmed_by",
     giving_methods: "created_by",
+    // Operational bell state for ministry staff, erased with the recipient membership.
+    giving_reminders: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -141,6 +156,9 @@ const reviewedNotExported = {
     community_applications: "decided_by",
     community_channel_members: "added_by user_id",
     community_channel_reads: "user_id",
+    community_view_presence: "user_id",
+    // Transient viewer presence, removed with its membership or by the retention worker.
+    community_live_heartbeats: "user_id",
     recent_items: "user_id",
     crm_contact_stars: "user_id",
     community_channels: "created_by",
@@ -156,6 +174,7 @@ const reviewedNotExported = {
     community_invites: "created_by redeemed_by",
     // Synthetic-only and hard-disabled. Author export and account erasure must be wired before activation.
     community_live_comments: "author_id",
+    community_live_prayers: "author_id",
     community_live_events: "created_by",
     community_messages: "deleted_by pinned_by",
     community_moderation_actions: "actor_id subject_user_id",
@@ -182,6 +201,7 @@ const reviewedNotExported = {
     crm_imports: "created_by",
     crm_notes: "created_by",
     crm_notification_preferences: "user_id",
+    notification_area_preferences: "user_id",
     crm_notifications: "actor_user_id recipient_user_id",
     crm_pipeline_stages: "created_by",
     crm_pipelines: "created_by",

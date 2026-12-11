@@ -75,7 +75,7 @@ it("gives owners every published item with this community's links, and nothing e
 
 it("shows members the classroom and products of their community only, without granting access", async () => {
   const classroom = await communityShelf(f.db, member, "shelf-circle", "course");
-  expect(classroom?.items).toEqual([{ id: course, kind: "course", slug: "shelf-course", title: "Foundations", summary: "", visibility: "unlisted", featured: false, enrolled: false, paid: false, priceLabel: "Free", price: null }]);
+  expect(classroom?.items).toEqual([{ id: course, kind: "course", slug: "shelf-course", title: "Foundations", summary: "", visibility: "unlisted", featured: false, enrolled: false, paid: false, priceLabel: "Free", price: null, hasCover: false }]);
   expect((await communityShelf(f.db, member, "shelf-circle", "download"))?.items.map((item) => item.slug)).toEqual(["shelf-guide"]);
   expect((await communityShelf(f.db, member, "quiet-circle", "course"))?.items.map((item) => item.slug)).toEqual(["spare-course"]);
   expect((await communityShelf(f.db, owner, "shelf-circle", "course"))?.items.map((item) => item.slug)).toEqual(["shelf-course"]);

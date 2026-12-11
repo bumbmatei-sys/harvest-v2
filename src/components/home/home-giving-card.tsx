@@ -44,19 +44,29 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
   return (
     <ReportTrendCard id="home-giving" title={title} description={t("weeklyGiving")} caption={t("givingCaption")} dayHeader={t("week")} points={points}
       series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} legend={false} noDataLabel={t("notAvailable")}>
-      <dl className="grid grid-cols-2 gap-y-4 border-b pb-4 lg:grid-cols-4" data-home-giving-stats>
-        {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="space-y-1 border-l px-3 odd:border-l-0 odd:pl-0 lg:nth-3:border-l lg:nth-3:pl-3"
-          >
-            <dt className="text-muted-foreground text-xs">{stat.label}</dt>
-            <dd className="text-xl font-semibold tracking-tight tabular-nums">
-              {stat.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <TrendFigures stats={stats} data-home-giving-stats="" />
     </ReportTrendCard>
+  );
+}
+
+/**
+ * The kit card's divided row of figures above the chart (two columns, four from `lg`), shared by the Home giving card and the ledger overview.
+ * Extra `data-*` attributes go on the list.
+ */
+export function TrendFigures({ stats, ...data }: { stats: readonly { label: string; value: string }[] } & { [key: `data-${string}`]: string }) {
+  return (
+    <dl className="grid grid-cols-2 gap-y-4 border-b pb-4 lg:grid-cols-4" {...data}>
+      {stats.map((stat) => (
+        <div
+          key={stat.label}
+          className="space-y-1 border-l px-3 odd:border-l-0 odd:pl-0 lg:nth-3:border-l lg:nth-3:pl-3"
+        >
+          <dt className="text-muted-foreground text-xs">{stat.label}</dt>
+          <dd className="text-xl font-semibold tracking-tight tabular-nums">
+            {stat.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

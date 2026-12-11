@@ -35,3 +35,11 @@ export function cardParts<Column extends { id: string; card?: CardRole }>(column
   const meta = columns.filter((column) => column !== title && column !== actions && column.card !== "hidden");
   return { title, meta, actions };
 }
+
+/**
+ * Rows in group order for a table with group headings (rows by day): each group with its rows, in the order of `groups`; rows whose group is not
+ * listed, and empty groups, are dropped. Keeps the rows' own order inside a group.
+ */
+export function groupRows<Row extends { group?: string }, Group extends { id: string }>(rows: readonly Row[], groups: readonly Group[]): { group: Group; rows: Row[] }[] {
+  return groups.map((group) => ({ group, rows: rows.filter((row) => row.group === group.id) })).filter((entry) => entry.rows.length > 0);
+}

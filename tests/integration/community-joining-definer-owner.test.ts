@@ -31,14 +31,14 @@ const definers = ["public.community_definer_reset()", "public.community_public(t
   // C15b (0042)
   "public.community_email_enqueue(integer)", "public.community_email_claim(integer)", "public.community_email_complete(uuid,text,text)",
   "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)"];
-const tables = ["communities", "community_memberships", "entitlements", "community_invites", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence"];
+const tables = ["communities", "community_memberships", "entitlements", "community_invites", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenant: string, open: string, hidden: string;
 let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
 
 beforeAll(async () => {
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["o-owner", "o-joiner", "o-invited"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+  await fixture.db.insert(users).values(["o-owner", "o-joiner", "o-invited"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(fixture.db, "o-owner", "Owner test", "church")).tenantId;
   open = (await createCommunity(fixture.db, "o-owner", tenant, { name: "Open", slug: "owner-open" })).id;
   hidden = (await createCommunity(fixture.db, "o-owner", tenant, { name: "Hidden", slug: "owner-hidden" })).id;
@@ -54,7 +54,7 @@ beforeAll(async () => {
   await fixture.admin.query(`grant select on users to ${role}`);
   const { rows: [{ owner }] } = await fixture.admin.query("select current_user as owner");
   const { rows: policies } = await fixture.admin.query(`select tablename, policyname, cmd, qual, with_check from pg_policies
-    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%'])`, [tables, owner]);
+    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%', 'notification_area_producer_lookup'])`, [tables, owner]);
   // Every table the definers touch has an owner policy, and none is unconditional.
   expect([...new Set(policies.map((policy) => policy.tablename))].sort()).toEqual([...tables].sort());
   for (const policy of policies) expect(`${policy.qual ?? ""} ${policy.with_check ?? ""}`, `${policy.tablename}.${policy.policyname}`).toMatch(/current_setting/);
@@ -70,7 +70,12 @@ beforeAll(async () => {
   await fixture.admin.query(`grant execute on function public.access_role(uuid,text,text,text) to ${role}`);
   // 0184: the Harvest takedown check (a definer of the real owner) is called from community_can_read and community_public.
   await fixture.admin.query(`grant execute on function public.community_harvest_hidden(uuid) to ${role}`);
-  await fixture.admin.query(`grant select on public.workspace_member_access to ${role}`);
+  await fixture.admin.query(`grant execute on function public.notification_announcement_since(uuid,timestamptz) to ${role}`);
+  await fixture.admin.query(`grant execute on function public.blog_scope_clear(), public.blog_scope_restore(jsonb),
+    public.notification_community_email_since(uuid,text), public.notification_area_lookup(uuid,text,text),
+    public.account_erase_active() to ${role}`);
+
+  await fixture.admin.query(`grant select on public.workspace_member_access, public.account_erase_grants to ${role}`);
   for (const definer of definers) await fixture.admin.query(`alter function ${definer} owner to ${role}`);
 });
 afterAll(async () => {
@@ -95,7 +100,7 @@ it("resolves, lists, joins, redeems and lists invites with a non-bypass definer 
   expect(await enter("o-joiner", "owner-open", null)).toBe("joined");
   const token = newInviteToken();
   await fixture.admin.query(`insert into community_invites (tenant_id, community_id, email_hash, email_hint, token_hash, created_by, expires_at)
-    values ($1, $2, $3, $4, $5, 'o-owner', now() + interval '1 day')`, [tenant, hidden, emailHash("o-invited@example.test"), emailHint("o-invited@example.test"), hashSecret(token)]);
+    values ($1, $2, $3, $4, $5, 'o-owner', now() + interval '1 day')`, [tenant, hidden, emailHash("o-invited@example.invalid"), emailHint("o-invited@example.invalid"), hashSecret(token)]);
   expect(await view("owner-hidden", hashSecret(token))).toMatchObject({ name: "Hidden" });
   expect(await withUser(fixture.db, "o-invited", async (tx) => (await tx.execute(sql`select public.community_my_invites() as v`)).rows)).toHaveLength(1);
   expect(await enter("o-invited", "owner-hidden", hashSecret(token))).toBe("joined");
@@ -108,7 +113,7 @@ it("applies, lists, resubmits, withdraws and purges applications with a non-bypa
     questions_version = 1 where id = $1`, [open]);
   const apply = (answers: unknown) => withUser(fixture.db, "o-applicant", async (tx) =>
     (await tx.execute<{ o: string }>(sql`select public.community_enter('owner-open', 0, 1, ${JSON.stringify(answers)}::jsonb, true, null, null) as o`)).rows[0].o);
-  await fixture.db.insert(users).values({ id: "o-applicant", name: "o-applicant", email: "o-applicant@example.test", emailVerified: true });
+  await fixture.db.insert(users).values({ id: "o-applicant", name: "o-applicant", email: "o-applicant@example.invalid", emailVerified: true });
   expect(await apply({})).toBe("answers_invalid");
   expect(await apply({ aaaaaaaa: "Cluj" })).toBe("applied");
   const [mine] = await withUser(fixture.db, "o-applicant", async (tx) => (await tx.execute<{ v: { id: string } }>(sql`select public.community_my_applications() as v`)).rows.map((r) => r.v));
@@ -224,7 +229,7 @@ it("queues, claims, completes, saves preferences, unsubscribes and purges notifi
   await notify("o-joiner", "warning", "warning"); await notify("o-joiner", "reply", "comment");
   expect(await worker<number>("select public.community_email_enqueue(50) as v")).toBe(1);
   const [job] = (await worker<{ jobs: Job[] }>("select public.community_email_claim(10) as v")).jobs;
-  expect(job).toMatchObject({ kind: "instant", to: "o-joiner@example.test", recipientId: "o-joiner", communitySlug: "owner-open", hasMembership: true });
+  expect(job).toMatchObject({ kind: "instant", to: "o-joiner@example.invalid", recipientId: "o-joiner", communitySlug: "owner-open", hasMembership: true });
   expect(job.items.map((i) => i.kind)).toEqual(["warning"]);
   expect(await worker<boolean>("select public.community_email_complete($1::uuid, 'sent', null) as v", [job.id])).toBe(true);
   expect((await run<{ outcome: string }>("o-joiner", sql`select public.community_email_prefs_save('owner-open', 'daily') as v`)).outcome).toBe("ok");
