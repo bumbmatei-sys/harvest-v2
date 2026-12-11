@@ -107,7 +107,7 @@ test("editing sidebar: swap, steps, back link, open page, mode switcher and prev
   // The in-page step list is gone; the steps are one ordered list in the sidebar.
   await expect(page.locator("main").getByRole("navigation", { name: "Community setup" })).toHaveCount(0);
   const list = steps(page).getByRole("listitem");
-  await expect(list).toHaveCount(9);
+  await expect(list).toHaveCount(10);
   await expect(steps(page).getByRole("button", { name: /Basics/ })).toHaveAttribute("aria-current", "step");
   await expect(steps(page).getByRole("button", { name: /Basics/ })).toContainText("Current step");
   await expect(steps(page).getByRole("button", { name: /Offer/ })).toContainText("Done");
@@ -255,8 +255,8 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     await expect(page.locator("main").getByRole("navigation", { name: "Community setup" })).toHaveCount(0);
     const bar = page.locator("[data-slot='editor-step-bar']");
     const trigger = bar.getByRole("button", { name: /Show all steps/ });
-    await expect(trigger).toHaveAccessibleName("Step 2 of 9: Basics. Show all steps");
-    await expect(bar).toContainText("Step 2 of 9");
+    await expect(trigger).toHaveAccessibleName("Step 2 of 10: Basics. Show all steps");
+    await expect(bar).toContainText("Step 2 of 10");
     expect(await short(bar.getByRole("button"))).toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await axe(page);
@@ -267,7 +267,7 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     const sheet = page.getByRole("dialog", { name: "All steps" });
     await expect(sheet).toBeVisible();
     const list = sheet.getByRole("navigation", { name: "Community setup" });
-    await expect(list.getByRole("listitem")).toHaveCount(9);
+    await expect(list.getByRole("listitem")).toHaveCount(10);
     await expect(list.getByRole("button", { name: /Basics/ })).toHaveAttribute("aria-current", "step");
     await expect(list.getByRole("button", { name: /Joining/ })).toContainText("Needs attention");
     await expect(list.getByRole("button", { name: /Offer/ })).toContainText("Done");
@@ -282,7 +282,7 @@ test("phone and tablet: Step n of m bar, All steps sheet, preview sheet, 44px ta
     await list.getByRole("button", { name: /Joining/ }).click();
     await expect(sheet).toHaveCount(0);
     await expect(heading(page, "Joining")).toBeFocused();
-    await expect(trigger).toHaveAccessibleName("Step 3 of 9: Joining. Show all steps");
+    await expect(trigger).toHaveAccessibleName("Step 3 of 10: Joining. Show all steps");
     await trigger.click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -368,7 +368,7 @@ test("role matrix: owner and admin edit; member and viewer see the sidebar read-
       await other.goto(url);
       await expect(other.locator("[data-hydrated=true]")).toBeVisible();
       await expect(sidebar(other)).toBeVisible();
-      await expect(steps(other).getByRole("listitem")).toHaveCount(9);
+      await expect(steps(other).getByRole("listitem")).toHaveCount(10);
       await expect(other.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
       const writable = role === "admin";
       await expect(other.getByLabel("Name", { exact: true })).toBeEnabled({ enabled: writable });

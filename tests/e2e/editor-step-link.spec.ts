@@ -66,7 +66,7 @@ test("community editor: ?step= opens the step, falls back safely and follows ste
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${url}?step=publish`);
   await expect(stepHeading(page, "Publish")).toBeFocused();
-  await expect(page.locator('[data-slot="editor-step-bar"]')).toContainText("Step 9 of 9");
+  await expect(page.locator('[data-slot="editor-step-bar"]')).toContainText("Step 10 of 10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
