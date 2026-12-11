@@ -52,7 +52,7 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
   </DropdownMenu> : undefined;
 
   return <>
-    <Card className="gap-0 py-0 shadow-none" data-teams="">
+    <Card className="gap-0 py-0" data-teams="">
       <ItemGroup aria-label={t("teams.listLabel")} className="gap-0 has-data-[size=sm]:gap-0">
         {roles.map((item) => {
           const people = serving(item.id);

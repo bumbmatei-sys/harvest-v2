@@ -93,15 +93,16 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
   </div>;
 }
 
-function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context }: {
-  lesson: LessonForm; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
+function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested }: {
+  lesson: LessonForm; nested: boolean; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
   onChange: (next: CourseStructure) => void; patch: (key: string, change: Partial<LessonForm>) => void; disabled: boolean; problems: boolean;
 }) {
   const t = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
   const expanded = open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
   const badVideo = problems && lesson.videoUrl.trim() !== "" && !parseVideoLink(lesson.videoUrl), word = names.lesson.word;
   const badOutline = problems && !validOutline(lesson.outline);
-  return <li><Card data-lesson className="gap-0 py-0 shadow-none">
+  // Inside a section panel the nested card stays flat; a plain lesson list is top level and keeps the shared lift.
+  return <li><Card data-lesson className={cn("gap-0 py-0", nested && "shadow-none")}>
     <CardContent className="space-y-4 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium tabular-nums">{number}</span>
@@ -177,7 +178,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   }
   const number = (key: string) => value.lessons.findIndex((lesson) => lesson.key === key) + 1;
   const sectionName = (index: number, title: string) => title.trim() || t("numbered", { label: names.section.title, number: index });
-  const card = (lesson: LessonForm) => <LessonCard key={lesson.key} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
+  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
     onChange={onChange} patch={patch} disabled={disabled} problems={problems} context={{ tenantId, files, onFiles }} />;
   const addLessonButton = (section?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons} onClick={() => add(section)}>
     <Plus aria-hidden="true" />{t("add", { label: names.lesson.word })}</Button>;
@@ -199,7 +200,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
         <MoveButtons label={names.section.word} number={index + 1} disabled={disabled} up={canMoveSection(value, key, -1)} down={canMoveSection(value, key, 1)}
           onMove={(direction) => onChange(moveSection(value, key, direction))} removable={canRemoveSection(value, key)} onRemove={() => onChange(removeSection(value, key))} />
       </div>
-      {lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map(card)}</ol>}
+      {lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map((lesson) => card(lesson, true))}</ol>}
       {!disabled && addLessonButton(key)}
     </li>;
   }
@@ -211,7 +212,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   } else if (!showsStructure(value)) {
     // One untitled section and no levels: the original ordered lesson list.
     body = <div className="space-y-3">
-      <ol aria-label={t("lessons")} className="space-y-3">{value.lessons.map(card)}</ol>
+      <ol aria-label={t("lessons")} className="space-y-3">{value.lessons.map((lesson) => card(lesson))}</ol>
       {!disabled && <div className="flex flex-wrap gap-2">{addLessonButton()}{addSectionButton()}{addLevelButton}</div>}
     </div>;
   } else if (!value.levels.length) {
@@ -224,7 +225,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
       <ol aria-label={t("structure")} className="space-y-4">{value.levels.map((level, at) => {
         const inputId = `level-title-${level.key}`, sections = value.sections.filter((row) => row.level === level.key);
         const name = level.title.trim() || t("numbered", { label: names.level.title, number: at + 1 });
-        return <li key={level.key} data-level><Card className="gap-0 py-0 shadow-none"><CardContent className="space-y-4 p-4">
+        return <li key={level.key} data-level><Card className="gap-0 py-0"><CardContent className="space-y-4 p-4">
           <div className="flex flex-wrap items-start gap-3">
             <Field className="min-w-48 flex-1">
               <FieldLabel htmlFor={inputId} className="sr-only">{t("titleLabel", { label: names.level.word, number: at + 1 })}</FieldLabel>

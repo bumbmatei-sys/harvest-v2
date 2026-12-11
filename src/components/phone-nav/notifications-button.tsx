@@ -61,6 +61,7 @@ export function PhoneNotifications({ tenantId }: { tenantId: string }) {
           {unread > 0 && <Button type="button" variant="ghost" className="min-h-11 text-xs font-normal text-muted-foreground" onClick={() => void markAll()}><CheckCheck aria-hidden="true" />{p("notificationMarkAll")}</Button>}
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        {/* Inside the notifications panel: nested card stays flat. */}
         {overdue > 0 && <Card className="gap-0 overflow-hidden rounded-2xl py-0 shadow-none">
           <Link href={`/workspaces/${tenantId}/crm/tasks?due=overdue`} onClick={close} data-overdue-link="" className="flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50">
             <AlarmClock aria-hidden="true" className="size-[18px] shrink-0 text-warning" /><span className="min-w-0 flex-1">{t("youHaveOverdue", { count: overdue })}</span>

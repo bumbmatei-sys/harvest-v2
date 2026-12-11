@@ -30,7 +30,7 @@ export function LandingReviews({ reviews, rating, form }: { reviews: LandingRevi
 
         {reviews.length === 0 ? <p className="text-muted-foreground">{r("empty")}</p> : <div className="grid gap-4 md:grid-cols-2">
           {reviews.slice(0, shown).map((review, i) => (
-            <LandingReviewCard key={i} review={review} className="shadow-none" />
+            <LandingReviewCard key={i} review={review} />
           ))}
         </div>}
         {reviews.length > shown && <div className="mt-4 text-center">

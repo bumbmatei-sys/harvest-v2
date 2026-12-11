@@ -23,7 +23,7 @@ export type LeaderboardEntry = { userId: string; name: string; points: number; l
 export function PointsLeaderboard({ entries, period, periodHref }: { entries: LeaderboardEntry[]; period: LeaderboardPeriod; /** The page link without the period value, e.g. `/communities/x/points?tab=leaderboard&period=`. */ periodHref: string }) {
   const t = useTranslations("CommunityPoints.leaderboard"), p = useTranslations("CommunityPoints"), format = useFormatter(), router = useRouter();
   const top = entries[0]?.points ?? 0;
-  return <Card className="gap-2 shadow-soft!" data-testid="points-leaderboard">
+  return <Card className="gap-2" data-testid="points-leaderboard">
     <CardHeader className="items-center">
       <CardTitle><h2 className="text-base font-semibold">{t("label")}</h2></CardTitle>
       <CardAction>

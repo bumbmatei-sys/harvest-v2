@@ -156,7 +156,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       trigger={<Button variant="outline" className="min-h-11" disabled={busy}>{t("archive")}</Button>} onConfirm={async () => { await run("archived"); setArchiving(false); }} />
   </>;
-  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{listLabel}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator />
+  const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{listLabel}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator />
     <BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}

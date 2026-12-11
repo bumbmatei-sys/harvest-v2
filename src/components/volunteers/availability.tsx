@@ -41,7 +41,7 @@ export function AvailabilityView({ context, month }: { context: RosterContext; m
         monthHref={(value) => `/workspaces/${context.tenantId}/volunteers?tab=availability&day=${value}-01`}
         renderChip={(event) => <span className="truncate">{event.title}</span>} />
     </div>
-    <Card className="gap-0 py-0 shadow-none" data-availability-day={selected}>
+    <Card className="gap-0 py-0" data-availability-day={selected}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">
         <CalendarX2 aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 space-y-0.5">

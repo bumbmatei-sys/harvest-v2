@@ -41,7 +41,7 @@ export function LandingReviewCard({ review, className }: { review: LandingReview
   const t = useTranslations("CatalogLanding.reviews"), l = useTranslations("CatalogLanding"), format = useFormatter();
   const name = review.name || t("learner");
   return (
-    <div className={cn("bg-card grid w-full gap-4 rounded-2xl border p-5", className)}>
+    <div className={cn("bg-card shadow-soft grid w-full gap-4 rounded-2xl border p-5", className)}>
           <div className="flex items-start gap-4">
             <Avatar className="size-10" aria-hidden="true"><AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
             <div className="grid grow gap-1">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { Archive, ArchiveRestore, ArrowRight, ChevronDown, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { DocsEmpty } from "@/components/docs/docs-empty";
+import { DriveImportDialog } from "@/components/docs/drive-import-dialog";
 import { EntryIcon } from "@/components/files/entry-icon";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
@@ -71,12 +73,14 @@ function CrumbDrop({ id, children }: { id: string; children: React.ReactNode }) 
  * their folder path. On a phone the shared PhoneListHead orders the search with the docs bell, More (import, new folder, sort) and the round add button
  * (the New menu), the All, Starred, Archived and Trash pills, then the count; the folder path shows only inside a folder or a search.
  */
-export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean }) {
+export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean;
+  /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
+  driveImport?: boolean }) {
   const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
-  const [newMenu, setNewMenu] = useState(false), [phoneNew, setPhoneNew] = useState(false);
+  const [newMenu, setNewMenu] = useState(false), [phoneNew, setPhoneNew] = useState(false), [driveOpen, setDriveOpen] = useState(false);
   // On a phone the New menu hangs from the list header's round add button.
   useCreateIntent("document", () => (window.matchMedia("(max-width: 1023.98px)").matches ? setPhoneNew : setNewMenu)(true), canWrite);
   const api = `/api/workspaces/${tenantId}/docs`;
@@ -168,6 +172,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           <Button type="button" variant="outline" className="min-h-11" onClick={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</Button>
           <input ref={picker} type="file" className="sr-only" tabIndex={-1} aria-label={t("chooseFile")} accept=".html,.htm,.md,.markdown,.txt,text/html,text/markdown,text/plain" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
           <Button type="button" variant="outline" className="min-h-11" onClick={() => setDialog({ kind: "newFolder" })}><FolderPlus aria-hidden="true" />{t("newFolder")}</Button>
+          {driveImport && <Button type="button" variant="outline" className="min-h-11" onClick={() => setDriveOpen(true)} data-drive-import-open=""><CloudDownload aria-hidden="true" />{t("driveImport.button")}</Button>}
           <DropdownMenu open={newMenu} onOpenChange={setNewMenu}><DropdownMenuTrigger asChild><Button type="button" className="min-h-11"><FilePlus2 aria-hidden="true" />{t("newMenu")}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         </>}</div>
@@ -180,6 +185,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} data-docs-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               {canWrite && <><DropdownMenuItem className="min-h-11" onSelect={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</DropdownMenuItem>
+                {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}
                 <DropdownMenuItem className="min-h-11" onSelect={() => setDialog({ kind: "newFolder" })}><FolderPlus aria-hidden="true" />{t("newFolder")}</DropdownMenuItem><DropdownMenuSeparator /></>}
               <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort")}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={sort} onValueChange={(value) => go({ ...view, sort: value as "updated" | "title" })}>
@@ -187,7 +193,8 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
               </DropdownMenuRadioGroup>
             </DropdownMenuContent></DropdownMenu>
           {canWrite && <DropdownMenu open={phoneNew} onOpenChange={setPhoneNew}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("newMenu")} data-list-add=""><FilePlus2 aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
+            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem>
+              {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}
         </div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
@@ -217,12 +224,16 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         {children.map((f) => <FolderCard key={f.id} folder={f} subfolders={subfoldersOf(f.id)} href={docsHref(tenantId, { folder: f.id })} canChange={manager || (canWrite && f.ownerId === list.userId)}
           onOpen={() => go({ folder: f.id })} onAction={(kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder: f })} />)}
       </ul>}
-      {noDocs ? <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle}
-        action={!searching && canWrite ? <Button type="button" className="min-h-11" onClick={() => void createDoc()}><FilePlus2 aria-hidden="true" />{t("newDoc")}</Button> : undefined} />
+      {noDocs ? (!searching && canWrite
+        // Create and Import side by side (empty-state15); Import opens the drive picker when the person has a drive, otherwise the file chooser.
+        ? <DocsEmpty title={emptyTitle} description={t("emptyDescription")} createLabel={t("newDoc")} importLabel={t("emptyImport")} onCreate={() => void createDoc()}
+          onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
+        : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
         : <DataTable label={t("title")} columns={columns} rows={rows} />}
     </PhoneListHead>
     <DragOverlay>{dragging ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-lg"><FileText className="size-4" aria-hidden="true" />{dragging.title || t("untitled")}</div> : null}</DragOverlay>
 
+    {driveImport && <DriveImportDialog tenantId={tenantId} folderId={folderId} open={driveOpen} onOpenChange={setDriveOpen} />}
     <NameDialog open={dialog?.kind === "newFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("newFolder")} label={t("folderName")} submitLabel={t("create")}
       onSubmit={async (name) => fail(await call("POST", "/folders", { name, parentId: folderId }))} />
     <NameDialog open={dialog?.kind === "renameFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameFolder")} label={t("folderName")} submitLabel={t("save")} initial={dialog?.kind === "renameFolder" ? dialog.folder.name : ""}

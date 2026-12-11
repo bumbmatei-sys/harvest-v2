@@ -83,7 +83,7 @@ Flat surfaces are not the target look. Cards and search boxes carry the same sof
 - Applies to: every card, every search box (search inputs and search input groups), pill bars, the sort select and view toggles on list pages.
 - Stays flat: cards nested inside another card or a framed list (no shadow on shadow), plain form inputs, tables, dialogs, the sidebar.
 - Dark mode: the same token; it reads faint on dark surfaces by design and must never look muddy.
-- Status: live on Discover, Products, Courses and creator pages (#440). The app-wide rollout is parked for the polish phase (draft PR #441); finish it there, deciding keep or flat per previously flat card site, with light/dark and 390/1440 screenshots before merge. New screens built before that rollout should already use `shadow-soft` on cards and search boxes.
+- Status: app-wide through the shared `Card` and search inputs (#441, un-parked 11 Dec 2026). Do not add `shadow-soft` to a Card by hand; the shared `Card` is flat by itself inside another card, a dialog, a sheet or a popover, any other nested card takes `shadow-none` with the comment "nested card stays flat", and a drag overlay keeps its own stronger drag shadow.
 
 ### Accent and artwork tokens (25 November 2026)
 
