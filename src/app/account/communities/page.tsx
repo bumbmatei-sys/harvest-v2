@@ -75,7 +75,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div data-phone-shell="list"><PhoneListHead className="space-y-6" data-my-communities="">
+    <div data-phone-shell="list" data-density="compact"><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>

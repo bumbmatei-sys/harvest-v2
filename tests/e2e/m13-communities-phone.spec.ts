@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as base, test, type Browser, type Page } from "./helpers/test";
+import { expect as base, test, type Browser, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
@@ -12,6 +12,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 // targets, no sideways scroll, no text under 12px: the Phase 0 audit's checks), and 1440 where the desktop screens stay as they were.
 // Synthetic people only (@example.invalid). Screenshots go to M13_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
+/** The visible height of a compact control: its 44px box less the 6px insets of the ::before that draws its pill. */
+const pill = (locator: Locator) => locator.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
 const dir = process.env.M13_SHOTS ?? "test-results/m13-shots";
 const mail = () => `m13-${randomUUID()}@example.invalid`;
@@ -130,6 +132,9 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
       await expect(card.getByRole("link", { name: "Chat, 1 unread message" })).toBeVisible();
       await expect(card.getByRole("link", { name: "Messages, 1 conversation with unread messages" })).toBeVisible();
       await expect(phone.getByText("No invitations.")).toBeHidden();
+      // Compact density (founder, 11 Dec 2026, "the filters and buttons are too big"): 44px targets, 32px visible pills.
+      expect(await pill(card.getByRole("link", { name: "Chat, 1 unread message" }))).toBeLessThanOrEqual(34);
+      expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);
     }
     // Chips: an empty kind shows the one illustrated empty state; a search with no match says so.
@@ -157,6 +162,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await expect(people.getByRole("button", { name: "Say hi to Pastor Daniel Brooks" })).toBeVisible();
     await expect(people.getByRole("button", { name: "Say hi to Samuel Cole" })).toHaveCount(0);
     await expect(people).toContainText("Owner");
+    expect(await pill(people.getByRole("button", { name: "Say hi to Pastor Daniel Brooks" }))).toBeLessThanOrEqual(34);
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await audit(phone, `messages-${width}`);
