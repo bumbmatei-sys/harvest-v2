@@ -36,10 +36,35 @@ export function csvToHtml(text: string): string {
   return `<table>${rows.map((row, i) => line(row, i === 0 ? "th" : "td")).join("")}</table>`;
 }
 
-/** Drops what never reaches a doc (head, styles, scripts, comments, class and id attributes) so a provider's verbose export fits the import limit. */
+const opener = /<(head|style|script)\b|<!--/iy;
+/**
+ * Drops what never reaches a doc (head, styles, scripts, comments, class and id attributes) so a provider's verbose export fits the import limit. Linear on any
+ * input: each opener is matched in place (sticky), its closer is searched once from there, and an opener without a closer drops the rest of the input.
+ */
 export function slimHtml(html: string): string {
-  return html.replace(/<head\b[\s\S]*?<\/head>/gi, "").replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\s(?:class|id)=(?:"[^"]*"|'[^']*')/gi, "");
+  const out: string[] = [];
+  let from = 0, at = html.indexOf("<");
+  while (at !== -1) {
+    opener.lastIndex = at;
+    const found = opener.exec(html);
+    if (!found) { at = html.indexOf("<", at + 1); continue; }
+    out.push(html.slice(from, at));
+    let end: number;
+    if (found[1]) {
+      const closer = new RegExp(`</${found[1]}\\s*>`, "gi");
+      closer.lastIndex = at + found[0].length;
+      const close = closer.exec(html);
+      end = close ? close.index + close[0].length : html.length;
+    } else {
+      const close = html.indexOf("-->", at + 4);
+      end = close === -1 ? html.length : close + 3;
+    }
+    from = end;
+    at = html.indexOf("<", end);
+  }
+  out.push(html.slice(from));
+  // Bounded attribute values keep this pass linear too; a longer value is simply left for the importer, which ignores attributes.
+  return out.join("").replace(/\s(?:class|id)=(?:"[^"]{0,1000}"|'[^']{0,1000}')/gi, "");
 }
 
 export const importTitle = (name: string) => name.trim().replace(/\.(?:docx?|xlsx?|odt|ods|rtf|html?|csv)$/i, "").trim().slice(0, docLimits.title);

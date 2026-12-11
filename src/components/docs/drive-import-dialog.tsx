@@ -77,7 +77,8 @@ export function DriveImportDialog({ tenantId, folderId, open, onOpenChange }: { 
       <DialogContent className={cn("sm:max-w-md", phoneFormDialog)} data-phone-form="" data-drive-import="">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>{t("description")}</DialogDescription>
+          {/* Phones show no helper paragraphs: the line stays for screen readers. */}
+          <DialogDescription className="max-lg:sr-only">{t("description")}</DialogDescription>
         </DialogHeader>
         <Command shouldFilter={false} className="-mx-2 w-auto">
           <CommandInput placeholder={t("search")} aria-label={t("search")} value={query} onValueChange={setQuery} className="max-lg:min-h-11" />
@@ -111,7 +112,7 @@ export function DriveImportDialog({ tenantId, folderId, open, onOpenChange }: { 
         {listing && listing !== "error" && listing.partial && <p className="text-muted-foreground text-xs" role="status">{t("partial")}</p>}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <DialogFooter className="sm:items-center sm:justify-between">
-          <p className="text-muted-foreground text-xs">{selected ? selected.name : t("pick")}</p>
+          <p className="text-muted-foreground text-xs max-lg:hidden">{selected ? selected.name : t("pick")}</p>
           <Button type="button" className="max-lg:min-h-11" disabled={!selected || busy} onClick={() => void importFile()}>{busy && <Spinner />}{t("import")}</Button>
         </DialogFooter>
       </DialogContent>

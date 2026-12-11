@@ -59,6 +59,19 @@ describe("export conversion", () => {
     try { exportToDoc({ name: "Bad", format: "csv", text: "a,\"b\n" }); throw new Error("expected refusal"); }
     catch (error) { expect((error as DriveImportError).reason).toBe("INVALID"); }
   });
+  it("strips in linear time: 1 MB of unclosed openers converts or is refused well under a second", () => {
+    for (const piece of ["<style ", "<head ", "<!--", "<script>", "</style", " class=\"", "<p>a<style>b</style>"]) {
+      const text = piece.repeat(Math.ceil(1_000_000 / piece.length));
+      const started = performance.now();
+      try { exportToDoc({ name: "Hostile", format: "html", text }); } catch (error) { expect(error, piece).toBeInstanceOf(DriveImportError); }
+      expect(performance.now() - started, piece).toBeLessThan(1000);
+    }
+  });
+  it("keeps the text around closed blocks and drops an unclosed block to the end", () => {
+    expect(slimHtml("<p>a</p><STYLE type=x>b</style ><p>c</p><!-- d --><p>e</p>")).toBe("<p>a</p><p>c</p><p>e</p>");
+    expect(slimHtml("<p>keep</p><script>never closed <p>gone</p>")).toBe("<p>keep</p>");
+    expect(slimHtml("<header>h</header><p>x</p>")).toBe("<header>h</header><p>x</p>");
+  });
   it("gives an empty export one empty paragraph", () => {
     expect(exportToDoc({ name: "Empty", format: "html", text: "" }).content).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   });
