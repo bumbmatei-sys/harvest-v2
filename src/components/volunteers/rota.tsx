@@ -109,7 +109,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
   return <div className="space-y-4">
     {mineRows.length > 0 && <section aria-label={t("mine.title")} className="space-y-2" data-my-shifts="">
       <h2 className="text-sm font-semibold">{t("mine.title")}</h2>
-      <Card className="gap-0 overflow-hidden py-0 shadow-none"><ul className="divide-y">
+      <Card className="gap-0 overflow-hidden py-0"><ul className="divide-y">
         {mineRows.map((slot) => {
           const mine = myShift(roster, slot.id, me), can = memberActions(roster, slot, me);
           const asker = mine.toAnswer ? context.names.users[mine.toAnswer.userId] ?? t("volunteer") : null;

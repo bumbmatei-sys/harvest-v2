@@ -96,9 +96,9 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     {phoneHead}
     {switcher}
     {view === "list" ? (events.length === 0
-      ? phone ? <><div className="phone-list:hidden"><EmptyState icon={CalendarDays} solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>
+      ? phone ? <><div className="phone-list:hidden"><EmptyState icon={CalendarDays} illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>
         <div className="hidden phone-list:block">{phoneEmpty}</div></>
-        : <EmptyState icon={CalendarDays} solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
+        : <EmptyState icon={CalendarDays} illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
       : <div className="space-y-6">{days.map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
           <ul className="space-y-2">{group.events.map(card)}</ul></section>)}</div>)

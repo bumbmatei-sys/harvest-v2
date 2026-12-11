@@ -13,7 +13,7 @@ import { publicPath, type CatalogKind } from "@/lib/catalog";
  */
 export function CatalogPreview({ kind, title, summary, slug, host, coverSrc = null }: { kind: CatalogKind; title: string; summary: string; slug: string; host: string; coverSrc?: string | null }) {
   const t = useTranslations("Catalog");
-  return <Card className="gap-0 overflow-hidden py-0 shadow-none">
+  return <Card className="gap-0 overflow-hidden py-0">
     <CatalogCover src={coverSrc} kind={kind} className="aspect-[16/7] h-auto w-full border-b" />
     <CardContent className="min-w-0 space-y-2 py-4">
       <div className="flex flex-wrap items-center gap-2"><StatusBadge tone="info" label={t(`kinds.${kind}`)} /><StatusBadge tone="success" label={t("free")} /></div>

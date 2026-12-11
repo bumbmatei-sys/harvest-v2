@@ -38,7 +38,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
   const back = `/workspaces/${tenantId}/connect/referrals`;
   const found = uuidInput.safeParse(referralId).success ? await readReferral(getDb(), session.user.id, tenantId, referralId)
     .then((item) => item as ReferralDetail, (error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; }) : null;
-  if (!found) return <EmptyState solid icon={SearchX} title={t("unavailable")} headingLevel={2}
+  if (!found) return <EmptyState solid icon={SearchX} illustration="notFound" title={t("unavailable")} headingLevel={2}
     action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToReferrals")}</Link></Button>} />;
   // The sending church as the directory and church network show it now: its published public name, or the neutral label when it has none.
   const item = found, contact = item.payload.contact, from = churchLabel(item.counterpartName, t("unnamedChurch"));
@@ -50,7 +50,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
         <StatusBadge tone={referralTone(item.state)} label={t(`states.${item.state}`)} dot /></div>
     </RecordHeader>
     <RecordGrid
-      profile={<Card className="gap-3 shadow-soft"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /><h2>{t("person")}</h2></CardTitle></CardHeader>
+      profile={<Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /><h2>{t("person")}</h2></CardTitle></CardHeader>
         <CardContent><dl className="space-y-3">
           {row(<UserRound className="size-4" aria-hidden="true" />, t("firstName"), item.payload.firstName, "firstName")}
           {row(contact.kind === "email" ? <Mail className="size-4" aria-hidden="true" /> : <Phone className="size-4" aria-hidden="true" />, t(contact.kind === "email" ? "email" : "phone"),
@@ -58,12 +58,12 @@ export default async function ReferralPage({ params }: { params: Promise<{ tenan
           {item.payload.note && row(<NotebookText className="size-4" aria-hidden="true" />, t("note"), <span className="whitespace-pre-wrap">{item.payload.note}</span>, "note")}
           {row(<Building2 className="size-4" aria-hidden="true" />, t("from"), from, "from")}
         </dl></CardContent></Card>}
-      context={<Card className="gap-3 shadow-soft"><CardHeader><CardTitle className="text-sm"><h2>{t("actionsTitle")}</h2></CardTitle></CardHeader>
+      context={<Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("actionsTitle")}</h2></CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{t(item.responsibleTenant === tenantId ? "responsibleUsLine" : "responsibleSenderLine", { name: from })}</p>
           <ReferralActions tenantId={tenantId} id={item.id} state={item.state} version={item.version} sendingName={item.sendingName} layout="page" after={back} />
         </CardContent></Card>}
-      history={<Card className="gap-3 shadow-soft"><CardHeader><CardTitle className="text-sm"><h2>{t("history.title")}</h2></CardTitle></CardHeader>
+      history={<Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("history.title")}</h2></CardTitle></CardHeader>
         <CardContent><ReferralTimeline referral={item} /></CardContent></Card>} />
   </div>;
 }

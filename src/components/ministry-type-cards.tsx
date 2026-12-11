@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { audiences, type Audience } from "@/lib/audience";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { tapArea } from "@/lib/tap-area";
 
 const icons: Record<Audience, LucideIcon> = { church: Church, ministry_nonprofit: HeartHandshake, evangelist_missionary: Globe, creator: Sparkles };
 
@@ -16,7 +17,7 @@ export function MinistryTypeCards({ id, value, onChange, disabled, labelledBy }:
       return <Label key={audience} htmlFor={`${id}-${audience}`} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border bg-card p-3 font-medium transition-colors hover:bg-muted/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 has-[[data-disabled]]:cursor-not-allowed has-[[data-disabled]]:opacity-60">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground" aria-hidden="true"><Icon className="size-4" /></span>
         <span className="min-w-0 flex-1">{t(audience)}</span>
-        <RadioGroupItem id={`${id}-${audience}`} value={audience} />
+        <RadioGroupItem id={`${id}-${audience}`} value={audience} className={tapArea.box} />
       </Label>; })}
   </RadioGroup>;
 }

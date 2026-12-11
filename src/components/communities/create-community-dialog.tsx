@@ -33,7 +33,7 @@ export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
         <Input id="new-community-name" className="min-h-11" value={name} maxLength={80} required onChange={(e) => { setName(e.target.value); if (!edited) setSlug(suggestSlug(e.target.value)); }} /></Field>
       <Field><FieldLabel htmlFor="new-community-slug">{t("address")}</FieldLabel>
         <InputGroup className="min-h-11"><InputGroupAddon><InputGroupText>{screens("addressPrefix")}</InputGroupText></InputGroupAddon>
-          <InputGroupInput id="new-community-slug" value={slug} maxLength={48} required pattern="[a-z0-9](?:[a-z0-9\-]{1,46}[a-z0-9])" onChange={(e) => { setEdited(true); setSlug(e.target.value.toLowerCase()); }} /></InputGroup></Field>
+          <InputGroupInput id="new-community-slug" className="min-h-11" value={slug} maxLength={48} required pattern="[a-z0-9](?:[a-z0-9\-]{1,46}[a-z0-9])" onChange={(e) => { setEdited(true); setSlug(e.target.value.toLowerCase()); }} /></InputGroup></Field>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <DialogFooter><Button type="submit" className="min-h-11" disabled={busy || !name.trim() || !slug}>{t(busy ? "creating" : "create")}</Button></DialogFooter>
     </form></DialogContent>

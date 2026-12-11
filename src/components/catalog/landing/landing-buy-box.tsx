@@ -67,7 +67,7 @@ export function LandingBuyBox({ title, price, oldPrice, saleEndsAt, paid, action
   featured: LandingReview | null; included: string[]; host: string }) {
   const t = useTranslations("CatalogLanding.buy"), l = useTranslations("CatalogLanding");
   return (
-    <Card className="border-primary relative z-10 shadow-none" data-slot="landing-buy-box" id="buy" aria-labelledby="landing-buy-title">
+    <Card className="border-primary relative z-10" data-slot="landing-buy-box" id="buy" aria-labelledby="landing-buy-title">
       <CardHeader>
         <CardTitle id="landing-buy-title" className="text-lg text-balance">
           {title}

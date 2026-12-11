@@ -126,7 +126,7 @@ export function KanbanBoard<T extends KanbanItem>({ columns, items, writable, co
           </Column>;
         })}
       </div>
-      <DragOverlay dropAnimation={null}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium shadow-sm ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium shadow-lg ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
     </DndContext>
   </>;
 }
@@ -169,7 +169,7 @@ function SortableCard({ item, attribute, writable, reorder, hintId, menu, onKeyD
   const style = reorder ? { transition, transform: CSS.Transform.toString(transform) } : undefined;
   return <li ref={setNodeRef} style={style}>
     <Card {...listeners} {...{ [attribute]: item.id }} tabIndex={0} role="group" aria-label={item.label} aria-describedby={hintId} onKeyDown={onKeyDown}
-      className={cn("gap-3 rounded-xl p-3 shadow-none outline-none focus-visible:ring-2 focus-visible:ring-ring", writable && "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-30")}>
+      className={cn("gap-3 rounded-xl p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", writable && "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-30")}>
       <div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1 space-y-1">{children}</div>{menu && <ActionsMenu label={menu.label} actions={menu.actions} />}</div>
     </Card>
   </li>;

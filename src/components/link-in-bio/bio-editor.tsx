@@ -210,7 +210,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")}>{published ? t("publishChanges") : t("publish")}</Button>
   </>;
   const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><span>{t("title")}</span></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{ministryName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
-  const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}`, label: t("back") }, dirty,
+  const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
   const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photo.url && data.photoFileId), Boolean(banner.url && data.coverFileId)), [definition, choices, ministryName, brandTheme, photo.url, data.photoFileId, banner.url, data.coverFileId]);

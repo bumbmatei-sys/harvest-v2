@@ -825,6 +825,8 @@
     "folderTooDeep": "Folders can be nested up to 8 levels.",
     "folderNotEmpty": "This folder is not empty. Move its docs and folders first, or move them up one level when you delete it.",
     "docsLimitReached": "The limit for docs or folders in this ministry is reached.",
+    "driveImportTooLarge": "This file is too large to import (up to 5 MB).",
+    "driveImportUnreadable": "This file could not be read. Try another file.",
     "pageLimitReached": "A doc can have up to 200 pages.",
     "pageTooDeep": "Pages can be nested up to 6 levels.",
     "pageCycle": "A page cannot be moved into itself or one of its own subpages.",
@@ -7256,6 +7258,29 @@
     }
   },
   "Docs": {
+    "driveImport": {
+      "button": "Import from drive",
+      "title": "Import from your drive",
+      "description": "A one-time editable copy. Changes are not synced back.",
+      "search": "Search documents and spreadsheets",
+      "noMatch": "No documents or spreadsheets match.",
+      "failed": "Your drive could not be searched. Try again.",
+      "partial": "One drive could not be searched.",
+      "pick": "Choose one file.",
+      "import": "Import",
+      "imported": "Imported {name}",
+      "open": "Open",
+      "modified": "Modified {date}",
+      "document": "Document",
+      "spreadsheet": "Spreadsheet",
+      "rowSource": "{kind} in {source},",
+      "unavailable": "This file can't be imported right now.",
+      "reconnect_needed": "Reconnect this drive in Files, then try again.",
+      "temporarily_unavailable": "Your drive is not responding. Try again.",
+      "disabled": "Importing from a drive is not available yet."
+    },
+    "emptyDescription": "Create a doc or import one from your drive.",
+    "emptyImport": "Import",
     "pageTitle": "Docs",
     "title": "Docs",
     "untitled": "Untitled",
@@ -13220,11 +13245,6 @@
     "passUnavailable": "Your pass is not available.",
     "passOffline": "Connect to the internet to show your pass.",
     "passQr": "Pass code for {title}",
-    "cards": {
-      "pass": "QR",
-      "tap": "Tap",
-      "send": "Sync"
-    },
     "choose": "Choose",
     "chooseName": "Choose a version for {name}",
     "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
@@ -13969,6 +13989,17 @@
       "saved": "Referral contacts saved",
       "loadFailed": "Referral contacts could not be loaded.",
       "retry": "Try again"
+    }
+  },
+  "IllustrationsPreview": {
+    "title": "Illustrations",
+    "groups": {
+      "empty": "Empty screens",
+      "status": "Status pages",
+      "docs": "Docs template covers",
+      "forms": "Forms template covers",
+      "newsletter": "Newsletter template covers",
+      "ads": "Ads objectives"
     }
   }
 }

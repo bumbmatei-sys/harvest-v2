@@ -76,7 +76,7 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {none
-      ? <EmptyState icon={PackageOpen} title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
+      ? <EmptyState icon={PackageOpen} illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t("emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}

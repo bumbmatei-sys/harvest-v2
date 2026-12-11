@@ -164,6 +164,9 @@ export class ZernioOfficeAdapter implements OfficeProvider {
     return result;
   }
 
+  /** No export endpoint is confirmed by the provider: refused until it is (OFFICE_FILE_EXPORT_ENABLED stays off). */
+  async exportFile(): Promise<never> { throw new OfficeProviderError("DISABLED"); }
+
   async file(credential: Credential, account: OfficeAccount, fileRef: string): Promise<FileDetail> {
     const { trashed, accountId, provider, ...result } = parse(envelope(file), await this.call(credential, `/files/${segment(fileRef)}`, { query: { accountId: account.ref } })).data;
     if (trashed || result.ref !== fileRef || accountId !== account.ref || provider !== account.platform) throw new OfficeProviderError("NOT_FOUND");

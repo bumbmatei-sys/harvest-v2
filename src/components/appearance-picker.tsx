@@ -67,7 +67,7 @@ export function ThemePicker() {
     <div className="flex flex-wrap items-center justify-between gap-2">
       <InputGroup className="min-h-11 max-w-sm flex-1 rounded-full">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("findTheme")} aria-label={t("findTheme")} />
+        <InputGroupInput className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("findTheme")} aria-label={t("findTheme")} />
         {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" className="size-11 lg:size-8" aria-label={t("clearSearch")} onClick={() => setQuery("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
       <Button type="button" variant="ghost" size="sm" className="min-h-11 lg:min-h-8" aria-pressed={following} disabled={!hydrated || following} onClick={() => save("harvest-brand-theme", "default")}>

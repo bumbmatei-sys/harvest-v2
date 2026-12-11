@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useCrmRequest } from "@/components/crm/request";
-import { templateIcon } from "@/components/crm/forms/template-icons";
+import { templateCover } from "@/components/crm/forms/template-icons";
+import { Illustration } from "@/components/illustration/illustration";
 import type { Destination } from "@/components/crm/forms/form-settings";
 import { isTemplateId, templateIds, type TemplateId } from "@/lib/crm-forms";
 
@@ -38,11 +39,11 @@ export function FormNew({ tenantId, destinations, template: initial }: { tenantI
     {template === null ? <section className="space-y-6" aria-labelledby="new-template-title">
       <h1 id="new-template-title" className="text-center text-2xl font-semibold tracking-tight">{t("chooseTemplate")}</h1>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 phone-page:gap-3">
-        {[...templateIds, "scratch" as const].map((id) => { const Icon = templateIcon[id]; return <li key={id}>
+        {[...templateIds, "scratch" as const].map((id) => <li key={id}>
           <Card className="h-full p-0 transition-colors hover:bg-accent/40 focus-within:ring-[3px] focus-within:ring-ring/50">
             <button type="button" onClick={() => choose(id)} data-template={id} className="flex min-h-32 w-full flex-col items-start gap-3 rounded-xl p-5 text-left outline-none phone-page:min-h-16 phone-page:flex-row phone-page:items-center phone-page:p-4">
-              <span className="flex size-11 items-center justify-center rounded-full bg-muted"><Icon className="size-5" aria-hidden="true" /></span>
-              <span className="space-y-1"><span className="block font-semibold">{id === "scratch" ? t("scratch") : tt(`${id}.name`)}</span>{id !== "scratch" && <span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span>}</span></button></Card></li>; })}
+              <Illustration name={templateCover[id]} size="sm" />
+              <span className="space-y-1"><span className="block font-semibold">{id === "scratch" ? t("scratch") : tt(`${id}.name`)}</span>{id !== "scratch" && <span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span>}</span></button></Card></li>)}
       </ul></section>
     : <section className="mx-auto w-full max-w-md space-y-6" aria-labelledby="new-destination-title">
       <Button type="button" variant="ghost" className="min-h-11" onClick={() => choose(null)}><ArrowLeft aria-hidden="true" />{t("back")}</Button>

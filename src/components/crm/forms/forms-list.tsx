@@ -22,7 +22,8 @@ import { defineStatusTones } from "@/lib/status-tone";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useContextualSidebar } from "@/components/editor/editor-context";
 import { useCrmRequest } from "@/components/crm/request";
-import { templateIcon } from "@/components/crm/forms/template-icons";
+import { templateCover } from "@/components/crm/forms/template-icons";
+import { Illustration } from "@/components/illustration/illustration";
 import { templateIds } from "@/lib/crm-forms";
 import { emptyPrefs, parsePrefs, readPrefs, recents, toggleFavorite, touchViewed, writePrefs } from "@/lib/form-prefs";
 import type { FormSummary } from "@/server/crm-forms";
@@ -133,10 +134,10 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold tracking-tight">{t("forms")}</h1>
           <Button asChild className="min-h-11"><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button></div>
         <section aria-labelledby="forms-templates" className="space-y-2"><h2 id="forms-templates" className="text-sm font-medium text-muted-foreground">{t("templatesHeading")}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{templateIds.slice(0, 3).map((id) => { const Icon = templateIcon[id]; return <li key={id}>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{templateIds.slice(0, 3).map((id) => <li key={id}>
             <Card className="p-0 transition-colors hover:bg-accent/40 focus-within:ring-[3px] focus-within:ring-ring/50"><Link href={`${base}/new?template=${id}`} data-template-card={id} className="flex min-h-16 items-center gap-3 rounded-xl p-4 outline-none">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted"><Icon className="size-5" aria-hidden="true" /></span>
-              <span className="min-w-0"><span className="block truncate font-semibold">{tt(`${id}.name`)}</span><span className="block truncate text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>; })}</ul></section>
+              <Illustration name={templateCover[id]} size="sm" className="size-12" />
+              <span className="min-w-0"><span className="block truncate font-semibold">{tt(`${id}.name`)}</span><span className="block truncate text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>)}</ul></section>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
           toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />

@@ -78,7 +78,7 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
           <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
             <Input key={filters.q ?? ""} name="q" type="search" enterKeyHint="search" defaultValue={filters.q ?? ""} maxLength={80} aria-label={t("searchLabel")} placeholder={t("phone.searchPlaceholder")}
-              className="h-11 rounded-full bg-card ps-11 text-base shadow-soft! md:text-sm" />
+              className="h-11 rounded-full bg-card ps-11 text-base md:text-sm" />
           </div>
         </form>
         <FilterPopover filters={filters} onChange={go} active={filters.free !== undefined || !!filters.category || !!filters.language || filters.sort !== "relevance"} />
@@ -144,7 +144,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
       ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><Link href={here} prefetch={false}>{t("retry")}</Link></Button>} />
       : items.length === 0
         ? hasAnyFilter(filters)
-          ? <EmptyState icon={SearchX} title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
+          ? <EmptyState icon={SearchX} illustration="emptySearch" title={t("noResultsTitle")} description={t("noResultsBody")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("resetFilters")}</Link></Button>} />
           : <EmptyState icon={Compass} title={t("emptyTitle")} description={t("emptyBody")} />
         : <>
           {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}
@@ -174,7 +174,7 @@ function Results({ filters, initial, signedIn, failed, shelves, control, base, o
                 ? <ProductRows items={items} control={control} />
                 : <ul className="grid grid-cols-3 gap-6 md:gap-y-8 xl:grid-cols-4">
                 {items.map((item) => <li key={saveKey(item)} className="relative min-w-0">
-                  <ListingCard className="shadow-soft!" item={card(item)} onQuickLook={() => setLook(item)} onReport={() => setReport(item)} />
+                  <ListingCard item={card(item)} onQuickLook={() => setLook(item)} onReport={() => setReport(item)} />
                   <div className="absolute top-2 right-[3.75rem] z-10 rounded-full bg-background/90 shadow-sm backdrop-blur-sm lg:top-3 lg:right-14 max-lg:[&_button,&_a]:size-11 lg:[&_button,&_a]:size-8">
                     <SaveToggle item={item} control={control} />
                   </div>

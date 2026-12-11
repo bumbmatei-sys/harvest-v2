@@ -83,7 +83,7 @@ Flat surfaces are not the target look. Cards and search boxes carry the same sof
 - Applies to: every card, every search box (search inputs and search input groups), pill bars, the sort select and view toggles on list pages.
 - Stays flat: cards nested inside another card or a framed list (no shadow on shadow), plain form inputs, tables, dialogs, the sidebar.
 - Dark mode: the same token; it reads faint on dark surfaces by design and must never look muddy.
-- Status: live on Discover, Products, Courses and creator pages (#440). The app-wide rollout is parked for the polish phase (draft PR #441); finish it there, deciding keep or flat per previously flat card site, with light/dark and 390/1440 screenshots before merge. New screens built before that rollout should already use `shadow-soft` on cards and search boxes.
+- Status: app-wide through the shared `Card` and search inputs (#441, un-parked 11 Dec 2026). Do not add `shadow-soft` to a Card by hand; the shared `Card` is flat by itself inside another card, a dialog, a sheet or a popover, any other nested card takes `shadow-none` with the comment "nested card stays flat", and a drag overlay keeps its own stronger drag shadow.
 
 ### Accent and artwork tokens (25 November 2026)
 
@@ -94,6 +94,7 @@ Harvest's palettes are mostly neutral, so a small colour layer lives in the **sa
 | `--accent-primary`, `--accent-primary-soft` | The palette's highlight: wizard step chips, the accent line on the step card, the phone progress bar, the selected card's ring and check | The theme's link colour (`--brand-color`) on its primary soft fill |
 | `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | The sage, blue and violet section accents (one accent set for the whole app, founder decision 3 Dec 2026, port plan question 6) |
 | `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Seeded from the sage, blue, violet, sand and rose section accents |
+| `--illustration-line`, `--illustration-accent`, `--illustration-backdrop` | The illustration system (`<Illustration>`, founder exception 11 Dec 2026): thin lines, the one gold accent shape and the soft backdrop disc | Line: the sage accent warmed toward the sand; accent: the theme's chart-4; backdrop: the card blended toward the sage. Lines and accent at 3:1 on the backdrop, card and page |
 
 Rules: colour goes on chips, artwork, progress and highlights, never on large text or page backgrounds. Each accent meets 3:1 against `--surface-card`, `--surface-sunken` and its own soft fill. Each art `-ink` meets 3:1 against its `-to`. `AccentIcon` (`src/components/accent-icon.tsx`) renders the chip; `accentVars()` sets `--accent-current` for a subtree. Status colours (success, attention) are separate tokens.
 

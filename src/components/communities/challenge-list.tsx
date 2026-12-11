@@ -59,7 +59,7 @@ export function ChallengeList({ base, challenges, now, host, target, settings, s
     {shown.length === 0
       ? <EmptyState icon={Trophy} size="compact" title={t(challenges.length === 0 ? (host ? "emptyHost" : "empty") : "noMatch")}
         action={host && challenges.length === 0 ? <Button className="min-h-11" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{h("new")}</Button> : undefined} />
-      : <Card className="gap-0 overflow-hidden p-0 shadow-soft!">
+      : <Card className="gap-0 overflow-hidden p-0">
         <ul className="divide-y">{shown.map((row) => {
           const phase = challengePhase(row, now), standing = challengeStanding(row), percent = challengePercent(row);
           const done = t("progress", { progress: format.number(Math.min(row.progress, row.target)), target: format.number(row.target) });

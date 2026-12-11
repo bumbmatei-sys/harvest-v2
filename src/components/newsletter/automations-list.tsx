@@ -73,7 +73,7 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
     <section className="space-y-3">
       <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-      {rows.length === 0 ? <EmptyState icon={Workflow} title={t("emptyTitle")} description={t("emptyBody")} />
+      {rows.length === 0 ? <EmptyState icon={Workflow} illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
@@ -81,13 +81,13 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
       <div className="space-y-4">
         <div className="space-y-2"><Label htmlFor="auto-name">{c("name")}</Label><Input id="auto-name" className="min-h-11" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor="auto-kind">{c("startsWhen")}</Label>
-          <NativeSelect id="auto-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
+          <NativeSelect id="auto-kind" className="h-11 w-full lg:h-9" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
             <NativeSelectOption value="form">{c("form")}</NativeSelectOption><NativeSelectOption value="list">{c("list")}</NativeSelectOption></NativeSelect></div>
         {kind === "form" ? <div className="space-y-2"><Label htmlFor="auto-form">{c("pickForm")}</Label>
-          {options.forms.length ? <NativeSelect id="auto-form" className="w-full" value={formId} onChange={(e) => setFormId(e.target.value)}>{options.forms.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}</NativeSelect>
+          {options.forms.length ? <NativeSelect id="auto-form" className="h-11 w-full lg:h-9" value={formId} onChange={(e) => setFormId(e.target.value)}>{options.forms.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}</NativeSelect>
             : <p className="text-sm text-muted-foreground">{c("noForms")}</p>}</div>
           : <div className="space-y-2"><Label htmlFor="auto-list">{c("pickList")}</Label>
-          {options.lists.length ? <NativeSelect id="auto-list" className="w-full" value={listId} onChange={(e) => setListId(e.target.value)}>{options.lists.map((l) => <NativeSelectOption key={l.id} value={l.id}>{l.name}</NativeSelectOption>)}</NativeSelect>
+          {options.lists.length ? <NativeSelect id="auto-list" className="h-11 w-full lg:h-9" value={listId} onChange={(e) => setListId(e.target.value)}>{options.lists.map((l) => <NativeSelectOption key={l.id} value={l.id}>{l.name}</NativeSelectOption>)}</NativeSelect>
             : <p className="text-sm text-muted-foreground">{c("noLists")}</p>}</div>}
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(false)}>{c("cancel")}</Button>
           <Button type="button" className="min-h-11" disabled={!ready || busy} onClick={() => void create()}>{c("submit")}</Button></div>

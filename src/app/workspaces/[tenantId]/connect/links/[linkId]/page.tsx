@@ -54,7 +54,7 @@ export default async function ConnectLinkDetailPage({ params }: { params: Promis
   ];
   return <div className="mx-auto w-full max-w-2xl space-y-6" data-connect-link-detail="">
     <h1 className="sr-only">{name}</h1>
-    <Card className="items-center gap-4 rounded-2xl text-center shadow-soft">
+    <Card className="items-center gap-4 rounded-2xl text-center">
       <CardContent className="flex w-full flex-col items-center gap-3">
         <QrImage {...view.qr} label={links("qrAlt", { url: view.urls.shortDisplay })} className="size-48 rounded-xl border" />
         <div className="flex flex-wrap items-center justify-center gap-2"><p className="break-words text-lg font-semibold" aria-hidden="true">{name}</p>
@@ -65,7 +65,7 @@ export default async function ConnectLinkDetailPage({ params }: { params: Promis
     </Card>
     <section aria-labelledby="link-details" className="space-y-2">
       <h2 id="link-details" className="text-sm font-semibold">{t("details")}</h2>
-      <Card className="rounded-2xl py-2 shadow-soft"><CardContent className="px-4"><dl className="divide-y">
+      <Card className="rounded-2xl py-2"><CardContent className="px-4"><dl className="divide-y">
         {rows.map(([label, value]) => <div key={label} className="flex min-h-11 flex-col justify-center gap-0.5 py-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words text-sm">{value}</dd></div>)}
       </dl></CardContent></Card>
     </section>

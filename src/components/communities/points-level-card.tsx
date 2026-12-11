@@ -60,7 +60,7 @@ export async function PointsLevelCard({ summary, rates, visibility, target }: {
     </div>
     {visibility && target && <LeaderboardVisibilitySwitch target={target} visibility={visibility} />}
   </>;
-  return <Card className="shadow-soft!" data-testid="points-level-card">
+  return <Card data-testid="points-level-card">
     <CardHeader>
       <CardTitle className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">{t("yourLevel")}</h2>

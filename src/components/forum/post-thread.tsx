@@ -34,7 +34,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
   const author = forumAuthorName(t, post.authorId, post.authorName), details = post.postDetails;
   return (
     <article aria-label={post.title} className="min-w-0">
-      <Card className="w-full shadow-none">
+      <Card className="w-full">
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div className="flex min-w-0 gap-3">
             <Avatar className="size-10">

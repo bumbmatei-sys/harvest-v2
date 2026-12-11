@@ -26,18 +26,7 @@ const schemes = ["light", "dark"] as const;
  * Known failures, the Phase 0 to-do list: "<page id>@<phone|desktop>[-<light|dark>]" (or "<page id>" for every combination) and the reason.
  * Remove an entry when its screen is fixed: the combination then has to pass (an entry that starts passing fails as "expected to fail").
  */
-const todo: Record<string, string> = {
-  "newsletterSender@phone": "under 44px: unlabelled button 18px",
-  "appearance@phone": "under 44px: input \"Find a theme\" 36px",
-  "ministrySettings@phone": "under 44px: unlabelled button 16px",
-  "create-automation@phone": "under 44px: select \"Someone joins a si\" 36px",
-  "create-adCampaign@phone": "under 44px: a \"Ads\" 20px",
-  "create-course@phone": "under 44px: a \"Courses\" 20px, unlabelled input 36px",
-  "create-digitalProduct@phone": "under 44px: a \"Products\" 20px, unlabelled input 36px",
-  "create-community@phone": "under 44px: unlabelled input 36px",
-  "linkInBio@desktop": "console: a resource answers 404 (Not Found)",
-  "create-linkInBio@desktop": "console: a resource answers 404 (Not Found)",
-};
+const todo: Record<string, string> = {};
 const reasonFor = (id: string, viewport: string, scheme: string) => todo[`${id}@${viewport}-${scheme}`] ?? todo[`${id}@${viewport}`] ?? todo[id];
 type Check = "console" | "scroll" | "size" | "text";
 /** The checks a todo reason names; a listed case must fail exactly these, so a new or unrelated failure still fails the run. */

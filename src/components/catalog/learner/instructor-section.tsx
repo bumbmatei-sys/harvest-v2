@@ -24,7 +24,7 @@ interface InstructorSectionProps {
 export function InstructorSection({ instructor, link }: InstructorSectionProps) {
   const t = useTranslations("CatalogPublic"), [sharing, setSharing] = useState(false);
   return (
-    <Card className="shadow-soft" data-course-host="">
+    <Card data-course-host="">
       <CardContent>
         <div className="flex items-center gap-4">
           <Avatar className="size-12" aria-hidden="true">
