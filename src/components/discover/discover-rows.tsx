@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item list-block16 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3b), as in home-recent.tsx; the community tile is avatar5 (free, approved 2026-12-03), as in community-shortcuts.tsx. Local changes: docs/ui-sources.md. */
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookmarkCheck } from "lucide-react";
@@ -23,6 +24,24 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
 const admissionKeys = ["open", "apply", "invite", "entitlement"] as const;
 // The row is one link: the title's ::after covers the whole row (the kit's stretched link), and the bookmark sits above it.
 const stretched = "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50";
+
+/**
+ * The viewer's saves for a list of rows: the saved set (from the server's keys), the toggle (marked at once, undone when the save fails) and whether the
+ * last save failed. Shared by Discover and the creator page; saves go through the existing /api/discover/saves.
+ */
+export function useSaveControl(savedKeys: readonly string[], signedIn: boolean, signInHref: string): { control: SaveControl; failed: boolean } {
+  const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(savedKeys)), [failed, setFailed] = useState(false);
+  async function toggle(item: DiscoverRowItem) {
+    const key = saveKey(item), on = !saved.has(key);
+    const flip = (value: boolean) => setSaved((current) => { const next = new Set(current); if (value) next.add(key); else next.delete(key); return next; });
+    flip(on); setFailed(false);
+    try {
+      const response = await fetch("/api/discover/saves", { method: on ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: item.type, id: item.id }) });
+      if (!response.ok) throw new Error("SAVE");
+    } catch { flip(!on); setFailed(true); }
+  }
+  return { control: { saved, signedIn, signInHref, onToggle: (item) => void toggle(item) }, failed };
+}
 
 /** The bookmark of one row (prototype `pa-save-product`): a toggle for a signed-in person, a sign-in link for a visitor. 44px. */
 export function SaveToggle({ item, control }: { item: DiscoverRowItem; control: SaveControl }) {

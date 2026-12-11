@@ -5,13 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Illustration } from "@/components/illustration/illustration";
 
-export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,mainClassName,headerClassName,after,wide=false }: {
+export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,footerClassName,mainClassName,headerClassName,after,wide=false }: {
   /** Fills the width (inside the member shell) instead of the centred 6xl column. */ wide?:boolean; children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
   /** Extra classes for the header row (the free app's phone top bar has no rule under it). */ headerClassName?:string;
   /** Rendered after the page, outside main (the free app's fixed phone dock). */ after?:React.ReactNode;
   /** Replaces the main area's vertical padding (a phone-first page such as Discover starts closer to its top bar). */ mainClassName?:string;
   /** Replaces the brand row (a public page with its own top bar, such as a course or product landing page). */ header?:React.ReactNode;
-  /** Content of the shared footer row, shown in place of the notice (the landing page's creator and seller line). */ footer?:React.ReactNode }) {
+  /** Content of the shared footer row, shown in place of the notice (the landing page's creator and seller line). */ footer?:React.ReactNode;
+  /** Extra classes for the footer row (a phone detail view hides it). */ footerClassName?:string }) {
   const t = await getTranslations("Connect");
   const landing=await getTranslations("LandingEditor");
   const brand=personal?(await getTranslations("Invitations"))("personalBrand"):t("brand");
@@ -24,7 +25,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={`mx-auto ${wide?"":"max-w-6xl"} px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
-    {(notice||footer)&&<footer className="mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6">{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
+    {(notice||footer)&&<footer className={`mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6 ${footerClassName??""}`}>{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
     {after}
   </div>;
 }
