@@ -1439,3 +1439,12 @@ Same approval as part 1 (phone batch 2, area 5; no new kit item; **no kit code c
 | Editor breadcrumbs | shared `EditorShell` | `editor-shell.tsx` | Hidden below 1024px (every EditorShell editor). |
 
 Not built in this PR: the link in bio page-views and link-clicks pair (the owner view returns neither; page views are not stored), the newsletter Audience, Sign-up forms, Analytics and Sender phone passes, and the newsletter campaign editor's inbox preview step.
+
+### Harvest Mobile M21: notification switches per area (founder approval, 11 Dec 2026)
+
+The phone Settings list (below 768px) gains the per-area notification switches, following Eden 38 (a Notifications group of switch rows). Founder approval of 11 Dec 2026 ("Approve all mobile kits"), area 9 of the remaining phone screens list: no new kit item (`kitApprovals`, "Harvest Mobile M21"). Desktop is unchanged (the Settings pop-up keeps its side list; the Notifications group is part of the phone list only).
+
+Reuse (no kit code in a new file):
+- `settings-home.tsx`: the Notifications group is one `SettingsList` card (list-block2 card, list-block3 switch rows, each row its switch's 44px+ tap area): the two task reminders first (where the viewer reads tasks, as before), then one switch per area: Communities, Office, Social, Task assignments, Volunteers, Ministry admin. An area is listed only where its feature is on and the viewer's role reaches it (`notificationAreasFor` in `settings-sections.ts`). Turning an area off also stops that area's email (server behaviour since #473).
+- `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
+- Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
