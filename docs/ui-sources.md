@@ -1572,3 +1572,22 @@ Behaviour:
 - Tiles come from the person's own + menu (`resolvePhoneNavigation(...).create`, same role, area, audience and module switches), so a tile never opens a page they cannot use. With no saved choice: Task, Event, Person, Social post where available, topped up to four from the + menu.
 - Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
 - Blocks the person cannot see are not listed in the editor and keep their saved place.
+
+### Harvest Mobile FA-7: Library Resources and Downloads on phones (founder approval, 11 and 12 Dec 2026)
+
+The free personal app's Library tab gains Resources and Downloads, following the Harvest Mobile prototype (`docs/personal-experience.md` "Learning, notes and files", `personal-learning.js`). No new kit item and **no kit code copied** (`kitApprovals`, "Harvest Mobile FA-7"), so nothing was measured with `scripts/ui-identical.sh`. Prototype copy is not reused; the catalogue copy is Harvest's own (`Library` in `messages/en.json`).
+
+| Piece | Kit item (reused) | File |
+| --- | --- | --- |
+| Search box | tables12 search `InputGroup` | `src/components/library/resources-list.tsx` (`ResourceFilters`, shared by both screens) |
+| All / Documents / Media, Preview / Details | product-list5 `ChipRow` | `resources-list.tsx`, `resource-detail.tsx` |
+| File rows (icon tile, name, "item · size", badge, trailing Remove) | list-block13 `PhoneItemList` | `resources-list.tsx`, `downloads-list.tsx` |
+| Full-screen back bar | button-group15 `PhoneDetailHeader` | `resource-detail.tsx` (`ResourceDetailHeader`) |
+| Empty and no-match states | empty-state15 `EmptyState` (illustration system) | both lists |
+
+Behaviour:
+- Resources reads only the person's own grants (`src/server/my-resources.ts`: My learning and Purchased lists, then each course's `catalog_assets(slug, 'resources')` and each download's `catalog_access(slug, 'content')`). The resource screen resolves the file through the same read, so anything else is not found. Open goes through the existing authorised routes (the signed 60 second lesson attachment link; the product files route).
+- Preview draws small raster images and plain text (2 MB at most) in the page; other files show their icon and open or download.
+- Save offline (course resources only) keeps a copy in the browser's Cache Storage, one cache per person (`harvest-downloads-<user>`); `public/sw.js` is unchanged and never deletes it. Downloads lists those copies with the count and size, search and type chips; Remove deletes only the copy. Copies of resources the person can no longer open are deleted when Downloads opens, and sign-out deletes every copy (`src/lib/sign-out.ts`).
+- Phone rules: the resource screen is full screen with a back button and no dock; 44px targets; no sideways scroll at 360 and 390, light and dark. Desktop screens are unchanged (the rail's Library still opens My learning; the new pages also render at desktop widths).
+- Not built here: the phone menu's Resources and Downloads pills still lead to Coming soon until `src/lib/navigation.ts` (PR #543) points them at `/account/resources` and `/account/downloads`; product files are Open only (no same-origin route to save them); offline opening works while the app page is loaded (the service worker does not cache signed-in pages).

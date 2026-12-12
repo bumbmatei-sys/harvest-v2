@@ -57,6 +57,11 @@ function assetResponse(file: Asset, body: ReadableStream<Uint8Array>, inline: bo
     "Content-Length": String(file.size), "Content-Disposition": inline ? "inline" : downloadDisposition(file.name) } });
 }
 
+/** The caller's files on one enrolled course's published lessons, without links (FA-7 Library > Resources reads this for every course it lists). */
+export function courseResourceFiles(db: Database, user: string, slug: string) {
+  return asset<Resource[]>(db, user, slug, "resources");
+}
+
 export async function courseResources(db: Database, user: string, slug: string, secret = resourceKey(), now = Math.floor(Date.now() / 1000)) {
   const resources = await asset<Resource[]>(db, user, slug, "resources");
   return { expiresIn: resourceLinkSeconds, items: resources.map(file => ({ ...file,

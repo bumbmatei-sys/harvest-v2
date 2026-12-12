@@ -1,0 +1,80 @@
+"use client";
+import type { MyResource } from "@/lib/my-resources";
+
+/**
+ * Offline copies of Library resources (Harvest Mobile FA-7 Downloads), kept in the browser's Cache Storage beside the PWA's own cache
+ * (public/sw.js keeps only `harvest-offline-*` caches and never touches these). One cache per signed-in person; sign-out deletes every one
+ * (src/lib/sign-out.ts). Each copy is stored under a made-up address that is never requested from the network, with what the list needs
+ * (name, item, size, saved time) in a header. Removing a copy only deletes it from this device: the resource stays in the Library.
+ */
+export type OfflineFile = Pick<MyResource, "key" | "source" | "slug" | "itemTitle" | "lessonId" | "lessonTitle" | "fileId" | "name" | "mime"> & { size: number; savedAt: string };
+
+const prefix = "harvest-downloads-";
+const metaHeader = "x-harvest-offline-file";
+const cacheName = (user: string) => `${prefix}${user}`;
+const address = (key: string) => `/offline-files/${encodeURIComponent(key)}`;
+
+/** False where Cache Storage is missing (an old browser, a non-secure address): the screens then offer Open only. */
+export function offlineSupported() {
+  return typeof window !== "undefined" && "caches" in window;
+}
+
+async function open(user: string) { return caches.open(cacheName(user)); }
+
+export async function listOfflineFiles(user: string): Promise<OfflineFile[]> {
+  if (!offlineSupported()) return [];
+  const cache = await open(user);
+  const files: OfflineFile[] = [];
+  for (const request of await cache.keys()) {
+    const response = await cache.match(request);
+    const raw = response?.headers.get(metaHeader);
+    if (!raw) continue;
+    try { files.push(JSON.parse(decodeURIComponent(raw)) as OfflineFile); } catch { await cache.delete(request); }
+  }
+  return files.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+export async function saveOfflineFile(user: string, resource: MyResource, body: Blob): Promise<OfflineFile> {
+  const file: OfflineFile = { key: resource.key, source: resource.source, slug: resource.slug, itemTitle: resource.itemTitle, lessonId: resource.lessonId,
+    lessonTitle: resource.lessonTitle, fileId: resource.fileId, name: resource.name, mime: resource.mime, size: body.size, savedAt: new Date().toISOString() };
+  const headers = { "Content-Type": resource.mime ?? "application/octet-stream", "Content-Length": String(body.size), [metaHeader]: encodeURIComponent(JSON.stringify(file)) };
+  await (await open(user)).put(address(resource.key), new Response(body, { headers }));
+  return file;
+}
+
+export async function readOfflineFile(user: string, key: string): Promise<Blob | null> {
+  if (!offlineSupported()) return null;
+  const response = await (await open(user)).match(address(key));
+  return response ? response.blob() : null;
+}
+
+export async function removeOfflineFile(user: string, key: string) {
+  if (!offlineSupported()) return;
+  await (await open(user)).delete(address(key));
+}
+
+/** Deletes the copies of resources the person can no longer open (access ended, item unpublished). `available` is the current Library. */
+export async function pruneOfflineFiles(user: string, available: ReadonlySet<string>) {
+  const kept: OfflineFile[] = [];
+  for (const file of await listOfflineFiles(user)) {
+    if (available.has(file.key)) kept.push(file); else await removeOfflineFile(user, file.key);
+  }
+  return kept;
+}
+
+/** Every person's offline copies on this device (sign-out). Never throws: a device without Cache Storage has nothing to delete. */
+export async function deleteOfflineFiles() {
+  try {
+    if (typeof caches === "undefined") return;
+    for (const name of await caches.keys()) if (name.startsWith(prefix)) await caches.delete(name);
+  } catch { /* nothing stored */ }
+}
+
+/** Hands a file to the browser: it opens or saves it under its own name. */
+export function handOver(body: Blob, name: string) {
+  const url = URL.createObjectURL(body);
+  const link = document.createElement("a");
+  link.href = url; link.download = name; link.rel = "noopener";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
