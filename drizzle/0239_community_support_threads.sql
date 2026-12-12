@@ -281,14 +281,10 @@ REVOKE ALL ON FUNCTION public.community_support_operate_impl(text,text,uuid,json
 CREATE FUNCTION public.community_support_operate(p_slug text, p_action text, p_id uuid, p_input jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result jsonb;
-  prior_slug text := current_setting('app.community_resolve_slug', true);
-  prior_tenant text := current_setting('app.community_definer_tenant', true);
-  prior_community text := current_setting('app.community_support_id', true);
 BEGIN
+  PERFORM public.community_definer_reset();
   result := public.community_support_operate_impl(p_slug, p_action, p_id, p_input);
-  PERFORM set_config('app.community_resolve_slug', coalesce(prior_slug, ''), true);
-  PERFORM set_config('app.community_definer_tenant', coalesce(prior_tenant, ''), true);
-  PERFORM set_config('app.community_support_id', coalesce(prior_community, ''), true);
+  PERFORM public.community_definer_reset();
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.community_support_operate(text,text,uuid,jsonb) FROM PUBLIC;
@@ -296,8 +292,8 @@ GRANT EXECUTE ON FUNCTION public.community_support_operate(text,text,uuid,jsonb)
 --> statement-breakpoint
 CREATE FUNCTION public.community_support_membership_deleted() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior_tenant text := current_setting('app.community_definer_tenant', true);
-  prior_community text := current_setting('app.community_support_id', true);
+DECLARE previous_tenant text := current_setting('app.community_definer_tenant', true);
+  previous_community text := current_setting('app.community_support_id', true);
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF NEW.status <> 'active' OR NEW.role <> 'moderator' THEN NEW.can_manage_support := false; END IF;
@@ -309,8 +305,8 @@ BEGIN
     WHERE d.id = s.conversation_id AND s.tenant_id = OLD.tenant_id AND s.community_id = OLD.community_id AND s.member_id = OLD.user_id;
   UPDATE public.community_support_threads SET assigned_to = NULL
     WHERE tenant_id = OLD.tenant_id AND community_id = OLD.community_id AND assigned_to = OLD.user_id;
-  PERFORM set_config('app.community_definer_tenant', coalesce(prior_tenant, ''), true);
-  PERFORM set_config('app.community_support_id', coalesce(prior_community, ''), true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous_tenant, ''), true);
+  PERFORM set_config('app.community_support_id', coalesce(previous_community, ''), true);
   IF TG_OP = 'UPDATE' THEN RETURN NEW; END IF;
   RETURN OLD;
 END $$;

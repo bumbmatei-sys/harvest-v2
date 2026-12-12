@@ -46,6 +46,7 @@ const appGrants: Record<string, string> = {
   community_live_donation_links: "", community_live_heartbeats: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
+  community_support_threads: "",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
   community_points_hidden_members: "",
@@ -53,9 +54,9 @@ const appGrants: Record<string, string> = {
   connect_course_settings: "", connect_community_join_counts: "S", discover_controls: "SIU", discover_listings: "SIUD", discover_ministry_standing: "", discover_reports: "", discover_review_events: "", discover_saves: "SID",
 };
 
-// Reviewed definers that do not clear every app.* flag on entry. Each sets only its own single-purpose flag, keys every read on
+// Reviewed definers that do not clear every app.* flag on entry. Each sets only its own documented scope flags, keys every read on
 // the explicit tenant, community and caller it is given, and restores or blanks its flag before it returns.
-const scopedFlagDefiners: Record<string, string> = {
+const scopedFlagDefiners: Record<string, string | string[]> = {
   community_channel_can_read: "app.community_definer_tenant", community_dm_notice_allowed: "app.community_definer_tenant",
   community_dm_participant_allowed: "app.community_definer_tenant", community_chat_purge_channels: "app.chat_purge",
   community_chat_purge_health: "app.chat_purge", community_chat_purge_record_failure: "app.chat_purge", discover_platform_reports: "app.discover_platform",
@@ -67,6 +68,7 @@ const scopedFlagDefiners: Record<string, string> = {
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",
+  community_support_membership_deleted: ["app.community_definer_tenant", "app.community_support_id"],
 };
 
 // Worker-only definers (harvest_worker, 0044 and later). A new one is a reviewed decision.
@@ -128,14 +130,14 @@ describe("catalog", () => {
     const definers = all.filter((fn) => fn.prosecdef && isCommunity(fn.proname));
     const unreviewed = definers.filter((fn) => !resets(fn.proname) && scopedFlagDefiners[fn.proname] === undefined).map((fn) => fn.sig);
     expect(unreviewed).toEqual([]);
-    // The reviewed exceptions still exist, still set only the flag named, and blank or restore it before returning.
+    // The reviewed exceptions still exist, still set only the named flags, and blank or restore them before returning.
     for (const [name, flag] of Object.entries(scopedFlagDefiners)) {
       const fns = byName.get(name) ?? [];
       expect(fns.length, name).toBeGreaterThan(0);
       for (const fn of fns) {
         expect(fn.prosecdef, name).toBe(true);
         const set = [...fn.prosrc.matchAll(/set_config\(\s*'(app\.[a-z0-9_]+)'/g)].map((m) => m[1]);
-        expect(new Set(set), name).toEqual(new Set(flag ? [flag] : []));
+        expect(new Set(set), name).toEqual(new Set(Array.isArray(flag) ? flag : flag ? [flag] : []));
         expect(/set_config\(\s*'app\.[a-z0-9_]+'\s*,\s*(coalesce\(previous|'')/.test(fn.prosrc), `${name} blanks or restores its flag`).toBe(true);
         if (fn.is_trigger) expect(fn.app_exec || fn.worker_exec, name).toBe(false);
       }
