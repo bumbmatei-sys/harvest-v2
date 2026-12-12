@@ -77,7 +77,7 @@ export async function runSocialPublisher(pool: Queryable, providerFor: ProviderF
               await complete(c, "failed", null, "MEDIA_UNAVAILABLE", 0);
               continue;
             }
-            if (destinationErrors(c.platform, delivery.type, c.content, delivery.options, checked.media).errors.length) {
+            if (destinationErrors(c.platform, delivery.type, c.content, delivery.options, checked.media, delivery.thread ?? []).errors.length) {
               await complete(c, "failed", null, "PROVIDER_REJECTED", 0);
               continue;
             }
@@ -120,7 +120,7 @@ export async function runSocialPublisher(pool: Queryable, providerFor: ProviderF
           const publishOptions = delivery?.options ? publishOptionsInput.omit({ repost: true, coverFileId: true, subtitles: true }).strip().parse(delivery.options) : undefined;
           const sent = await provider.publishPost(credential, {
             idempotencyKey: c.idempotencyKey, accountRef: c.accountRef, platform: c.platform, content: c.content, media,
-            ...(delivery ? { draftType: delivery.type, options: publishOptions, coverUrl } : {}),
+            ...(delivery ? { draftType: delivery.type, options: publishOptions, coverUrl, ...(delivery.thread?.length ? { thread: delivery.thread } : {}) } : {}),
           });
           if (sent.status === "published") await complete(c, "published", sent.postRef, null, 0, sent.postUrl ?? null);
           else if (sent.status === "failed" || sent.status === "partial" || sent.status === "cancelled") await complete(c, "failed", sent.postRef, sent.status === "partial" ? "PARTIAL_PUBLISH" :

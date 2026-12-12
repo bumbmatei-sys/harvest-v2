@@ -227,11 +227,14 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await anon.goto(`/courses/${slug}`);
   const byline = anon.getByRole("list", { name: "Creator" }).getByRole("link", { name: "Pastor Ruth Example" });
   await expect(byline).toHaveAttribute("href", authorPage);
-  // A phone-sized tap target, like every other link on the page.
+  // Phones show the compact product page (FA-5): its creator row links to the creator page with a 44px tap target.
   await anon.setViewportSize({ width: 390, height: 844 });
-  const target = await byline.boundingBox();
-  expect(target && target.height >= 43.5 && target.width >= 43.5, "author link 44px").toBe(true);
+  const creatorRow = anon.locator("[data-catalog-phone-creator]");
+  await expect(creatorRow).toHaveAttribute("href", `/creators/${tenant}`);
+  const target = await creatorRow.boundingBox();
+  expect(target && target.height >= 43.5 && target.width >= 43.5, "creator link 44px").toBe(true);
   await anon.setViewportSize({ width: 1440, height: 900 });
+  await expect(byline).toBeVisible();
   await byline.click();
   await expect(anon).toHaveURL(new RegExp(`${authorPage}$`));
   await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();

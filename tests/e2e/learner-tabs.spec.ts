@@ -128,7 +128,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
       await learner.getByRole("tab", { name: "About" }).click();
       await expect(learner.locator("[data-course-about]:visible")).toBeVisible();
     }],
-    ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator("[data-slot=catalog-landing]")).toBeVisible(); }],
+    ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator(learner.viewportSize()!.width < 1024 ? "[data-catalog-phone]" : "[data-slot=catalog-landing]")).toBeVisible(); }],
     ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.getByRole("heading", { name: "My notes", level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {

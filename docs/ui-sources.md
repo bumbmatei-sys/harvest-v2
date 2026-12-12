@@ -657,6 +657,22 @@ Founder rule 27 Nov 2026: start from the REAL kit code. The approved items' regi
 | `product-list5` | premium | 2026-11-27 | 2026-11-27 | `src/components/discover/discover-chips.tsx` | 10 of 44 (22%) | Rounded-full chip nav kept; became a reusable `ChipRow` (links for type, toggles for category and price). Its grid classes are used for the All grid in `discover-browser.tsx`. |
 | `carousel1` | free | 2026-11-27 | 2026-11-27 | none (see note) | n/a | The item is the demo of the stock carousel primitive only. `src/components/ui/carousel.tsx` is the stock shadcn carousel API written by hand (stock registry unreachable from agent sessions) on `embla-carousel-react` 8.6.0 (already approved); Harvest changes: catalogue arrow labels, 44px arrows below 1024px, instant scroll under reduced motion. |
 
+### FA-5 free app Discover, product page and creator page on phones (11 Dec 2026)
+
+Founder approval 11 Dec 2026 ("Ok do it. I approve the kits." and "Approve all mobile kits"), recorded in `kitApprovals`. Design from the founder's `bumbmatei-sys/harvest-mobile` prototype (personal Discover, product page and creator page; read-only, nothing copied). **No new kit item and no new visual primitive:** every piece reuses an approved item already in the repository.
+
+| Piece | Kit item (already approved) | Harvest file | Notes |
+| --- | --- | --- | --- |
+| Compact phone product page (cover, type, title, creator row, price) | `product-details1` (premium, 27 Nov) | `src/components/catalog/phone-product-page.tsx` | Added to the item's `files`; the prototype's stacked phone layout of the kit's figure, title and description block. Desktop keeps the landing page. |
+| Pill tabs Overview, Included, Reviews | `product-list5` through the shared `ChipRow` | `src/components/discover/discover-chips.tsx` (reused) | Same pattern as the CRM phone record tabs. Included shows only when the owner listed items; Reviews only when there are reviews or the viewer can write one. |
+| Reviews and questions | `customer-reviews5`, `customer-reviews6`, `faq7` | landing components reused; questions use the stock accordion in the compact phone size | |
+| Back header | `button-group15` through `PhoneDetailHeader` | `src/components/phone-nav/detail-header.tsx` (reused) | Full-screen detail: no top pill, dock or site footer on phones. |
+| Sticky price and access footer | `product-details1` | `phone-product-page.tsx` | Keeps the existing access step: free enrol or get (sign in first when signed out), Open lessons with progress for an enrolled course, and the turned-off Buy now for a priced item (checkout stays off). |
+| Creator page lists with bookmark | `list-block16` rows (`discover-rows.tsx`) | `src/components/creator/creator-listings.tsx` | "A place to belong" and "From this creator"; the Discover bookmark through the shared `useSaveControl` (existing saves). |
+| Discover rows, bookmark, filters sheet, type pills | `list-block16`, `sheet6`, `tabs7` | already in main (M2, M3b) | Checked by the new browser spec; unchanged. |
+
+`src/components/viewport-switch.tsx` is Harvest-owned and not visual: it keeps only the phone or the desktop tree in the document once hydrated.
+
 ### Campaign wizard steps 4 and 5 (25 Nov)
 
 Steps 4 and 5 and the invitation page copy no kit code. They compose shared shadcn components (`Switch`, `Dialog`, `Badge`, `NativeSelect`, `Field`, `Card`) in the shape of the approved `switch-card1` and a plain department card; the kit items stay approved for later screens.
@@ -1531,6 +1547,18 @@ The phone composer's dictation button (Eden 14; prototype plan: "a dictation but
 
 Reuse: `use-dictation.ts` (Web Speech API, the text area's value is what was there plus everything heard) and `src/lib/social/dictation.ts` (pure rules with unit tests). The composer state, counters and checks are unchanged; dictated text is ordinary shared text.
 
+### Harvest Mobile M17: threads and platform chips in the phone composer (founder approval, 11 Dec 2026, "Approve all mobile kits", area 5)
+
+Threads (Eden 12, 05, 06; prototype `add-thread`) and the chip dot for a platform with its own text. The provider publishes threads (its thread items) on **X, Threads and Bluesky** only, so the composer offers threads only there; other chosen platforms post the first post (one line, "Facebook: first post only"). Substack is not a platform of the social integration, so it has no thread.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `repeater5` (approved 3 Dec, M7 row 5) | premium | not installed | none | Its `components/ui/repeater.tsx` needs `@ui-sdk/core` and `@ui-sdk/react`, which this repository does not install (the same reason `time-picker9` is unused). The row's approved alternative is used: a Harvest list with `@dnd-kit/sortable`, the pattern already in `bio-block-row.tsx` (derived from `list-block26`). No kit code and no new package. |
+
+Harvest-owned, no new kit code: `src/components/social/phone/phone-thread.tsx` (the posts listed with hairlines, a label "1/3" on the shared tab or "Post 1 of 3 · X" on a platform card, each post's own counter, a 44px drag handle that also works from the keyboard, × to remove, a thin ring on the focused post, "+ Add to thread" under the last; shared `Button` and `Textarea`, outline lucide `GripVertical`, `X`, `Plus`) and the toolbar's "Add to thread" icon (outline lucide `ListPlus`, 44px) on the shared tab. The chips row is `phone-chips.tsx` from M7 (`toggle6`, `indicator1`), unchanged: its dot now also marks a platform with its own thread, since an own thread is own text.
+
+Reuse: the composer document (`composerInput`) gains `thread` (shared, posts after the first) and a custom variant's own `thread`; `composer-state.ts` and `phone-composer.ts` keep the parts with stable keys; the server checks each post on its own (`THREAD_PART_EMPTY`, `THREAD_PART_TOO_LONG`, `THREAD_UNAVAILABLE`), stores the thread in the scheduled delivery and the publisher sends it through the existing scheduling path; the provider adapter sends every post as thread items with the attachments on the first. The review dialog lists the posts. No migration. Desktop keeps its composer: a thread made on the phone is kept and sent when the draft is saved on desktop, but desktop has no thread editor yet.
+
 ### Harvest Mobile M10 (partial): personal Home and the account menu on phones (founder approval, 11 Dec 2026, "Approve all mobile kits", area 1)
 
 The free (personal) app's Home tab on phones (below 1024px), from the Harvest Mobile prototype (`personal-account.js` `home()` and `profileMenu()`) and Eden 31 and 38 (Eden wins: community tiles, then the row of four square action tiles, then cards; the account menu as one long grouped list). No new kit item. Desktop keeps the welcome page unchanged.
@@ -1575,6 +1603,36 @@ Reuse (no kit code in a new file):
 - `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
 - Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
 
+### FA-4: free app account screens on phones (founder approval, 11 and 12 Dec 2026)
+
+The free (personal) app's account screens below 1024px become native phone screens, from the Harvest Mobile prototype (`personal-account.js` profile, preferences, notifications, saved, help and purchases; rendered shots 44 to 49) and Eden 38. No new kit item (`kitApprovals`, "FA-4 free app account screens (phone)"). Desktop (1024px and up) is unchanged for the existing pages (profile, purchases); the new screens use the free app's member shell there.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `faq7` | premium (existing row, approved 27 Nov) | `src/components/account/help-faq.tsx` | 16 of 35 (45%) | Kept the single collapsible accordion with the muted answer. No lead line or big heading; one card of divided 56px rows, all closed; fixed answers about screens that exist. |
+
+Reuse (no kit code in a new file):
+- Phone screen frame: `account-phone-header.tsx` is `PhoneDetailHeader` (button-group15's round back button; back returns to the previous Harvest page, else a fixed screen) and `account-screen.tsx` puts it on `DiscoverFrame` with no phone top bar and no dock (the h1 stays for screen readers on phones).
+- Your profile (`/account/profile`): the back bar, the initials avatar with name and email (as the Settings home, profile-block11), the existing form with a full-width Save pill on phones only (`account-profile-form.tsx`), then a `SettingsList` card (list-block2) to Preferences, Saved items and Help (`profile-more.tsx`): the account menu (`free-account-menu.tsx`, outside this PR) does not list them yet. Your data and Account home stay on desktop; on phones they are in Preferences.
+- Preferences (`/account/preferences`, `preferences-hub.tsx`): one `SettingsList` of settings that already exist: Appearance (`/account/preferences/appearance`, the existing `AppearancePanel` without a ministry), Notifications, Response preferences (when intake is on), Language (opens the profile), Download my data (the row runs the export at once; `useDownloadMyData` was extracted from `download-my-data.tsx`, list-block13), Email, Sign out everywhere (`useSignOutEverywhere`, ConfirmDialog) and Delete account.
+- Notifications (`/account/notifications`, `notifications-screen.tsx`): `ChipRow` (product-list5) All and Unread, the unread count with Mark all read (each community's existing read route), and `PersonalNotifications` rows (dashboard-dropdown2 `NoticeRow`). The read is `listPersonalNotices` (`src/server/personal-notices.ts`), now shared with the personal Home, whose Notifications heading gains See all.
+- Saved items (`/account/saved`, `saved-items.tsx`): Discover's own search with saved only, shown as Discover's `CommunityRows` and `ProductRows` (list-block16, avatar5) with the bookmark that unsaves in place; a See all link to Discover's saved view past the first page; Your notes under "Your other saved things".
+- Purchases (`/account/purchases`): phones list courses and downloads as `PhoneItemList` rows (list-block13); desktop keeps `PurchasesGrid`.
+- Not built: the Help message form (no support address decided), paid receipts, payment chips and refunds (payment provider undecided), Learning and Events notices (only community notices exist), the About you field and Timezone (no stored value), Scripture bookmarks (no Bible yet).
+
+### Free app FA-1 and FA-3: phone navigation and the + create sheet (founder approval, 11 and 12 Dec 2026)
+
+No new kit item and no kit code copied; local changes to the Harvest files already derived from approved items, following the founder's prototype (`bumbmatei-sys/harvest-mobile` `docs/personal-experience.md` "Shared layout" and `integrate.js` `showGlobalCreate`; read only, no prototype code, images or copy taken). Recorded in `kitApprovals` in `src/lib/ui-provenance.ts`.
+
+| Kit item (approved) | File | Change |
+| --- | --- | --- |
+| `tabs7` (2026-12-01) | `src/components/phone-nav/section-pills.tsx` | Text-only section segments and the sliding highlight 32px (were 30px) in the 44px bar; the invisible extension keeps a 44px tap area. Free and ministry. |
+| `scroll-shadow11` (2026-12-01) | `src/components/phone-nav/page-pills.tsx`, `phone-nav.tsx` | Icon and text page pills 34px (were 30px), so every `PillRow` caller; the dock row starts the pills at the left and sizes them to their content with or without the + (they were centred without it). Free and ministry. |
+| `toggle6` (2026-12-01) | `src/components/phone-nav/tab-bar.tsx`, `src/lib/navigation.ts` | Hold menu: the open section on the control selection fill with a check at the end (`aria-current`); free Home sections carry their icons (Overview a house, Communities people). Still no heading (Eden 36 wins over the prototype's title). Bottom bar unchanged: small and icon-only (founder, 11 Dec 2026), not the prototype's 63px labelled bar. |
+| `button-group15`, `sheet6` (2026-12-01) | `src/components/phone-nav/create-menu.tsx`, `free-phone-shell.tsx`, `src/lib/navigation.ts`, `src/server/free-create.ts` | FA-3: the free app's 44px + on its main screens (`freeCreateEligible`: Home Overview, Library Notes, Bible, Events and, once its page passes the options, Discover; never Home Communities, Library Learning, course, product, purchases or community screens) opens the existing create sheet. One kind today, Community post: one pill per joined community whose forum lets the person post, named by the community, opening its forum with the existing composer open (`?new=`). A create item may carry its own written name (`text`). |
+
+Kinds the prototype lists that have no create path for a free account yet stay out: Note (personal notes table and routes, FS-1), Prayer request (no prayer kind in the forum; a category is per community) and Bookmark (Bible, blocked).
+
 ### Harvest Mobile M19: editable phone Home (founder approval, 11 Dec 2026)
 
 The ministry Home on phones (below 1024px) follows Eden 31: a row of square quick-action tiles under Your communities, and an "Edit Home" row at the end. Founder approval of 11 Dec 2026 ("Approve all mobile kits", mobile list row 62, defaults: the quick-action bar is the Home's row of tiles, not the bottom tabs). Desktop is unchanged: the tiles and the Edit Home row are phone blocks, and a block hidden on the phone keeps its desktop place.
@@ -1588,3 +1646,22 @@ Behaviour:
 - Tiles come from the person's own + menu (`resolvePhoneNavigation(...).create`, same role, area, audience and module switches), so a tile never opens a page they cannot use. With no saved choice: Task, Event, Person, Social post where available, topped up to four from the + menu.
 - Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
 - Blocks the person cannot see are not listed in the editor and keep their saved place.
+
+### Harvest Mobile FA-7: Library Resources and Downloads on phones (founder approval, 11 and 12 Dec 2026)
+
+The free personal app's Library tab gains Resources and Downloads, following the Harvest Mobile prototype (`docs/personal-experience.md` "Learning, notes and files", `personal-learning.js`). No new kit item and **no kit code copied** (`kitApprovals`, "Harvest Mobile FA-7"), so nothing was measured with `scripts/ui-identical.sh`. Prototype copy is not reused; the catalogue copy is Harvest's own (`Library` in `messages/en.json`).
+
+| Piece | Kit item (reused) | File |
+| --- | --- | --- |
+| Search box | tables12 search `InputGroup` | `src/components/library/resources-list.tsx` (`ResourceFilters`, shared by both screens) |
+| All / Documents / Media, Preview / Details | product-list5 `ChipRow` | `resources-list.tsx`, `resource-detail.tsx` |
+| File rows (icon tile, name, "item · size", badge, trailing Remove) | list-block13 `PhoneItemList` | `resources-list.tsx`, `downloads-list.tsx` |
+| Full-screen back bar | button-group15 `PhoneDetailHeader` | `resource-detail.tsx` (`ResourceDetailHeader`) |
+| Empty and no-match states | empty-state15 `EmptyState` (illustration system) | both lists |
+
+Behaviour:
+- Resources reads only the person's own grants (`src/server/my-resources.ts`: My learning and Purchased lists, then each course's `catalog_assets(slug, 'resources')` and each download's `catalog_access(slug, 'content')`). The resource screen resolves the file through the same read, so anything else is not found. Open goes through the existing authorised routes (the signed 60 second lesson attachment link; the product files route).
+- Preview draws small raster images and plain text (2 MB at most) in the page; other files show their icon and open or download.
+- Save offline (course resources only) keeps a copy in the browser's Cache Storage, one cache per person (`harvest-downloads-<user>`); `public/sw.js` is unchanged and never deletes it. Downloads lists those copies with the count and size, search and type chips; Remove deletes only the copy. Copies of resources the person can no longer open are deleted when Downloads opens, and sign-out deletes every copy (`src/lib/sign-out.ts`). A session can also end without sign-out (expiry, Sign out everywhere from another device, cleared cookies), so Resources, the resource screen and Downloads first delete every `harvest-downloads-*` cache that is not the signed-in person's (`forgetOtherPeople`).
+- Phone rules: the resource screen is full screen with a back button and no dock; 44px targets; no sideways scroll at 360 and 390, light and dark. Desktop screens are unchanged (the rail's Library still opens My learning; the new pages also render at desktop widths).
+- Not built here: the phone menu's Resources and Downloads pills still lead to Coming soon until `src/lib/navigation.ts` (PR #543) points them at `/account/resources` and `/account/downloads`; product files are Open only (no same-origin route to save them); offline opening works while the app page is loaded (the service worker does not cache signed-in pages).

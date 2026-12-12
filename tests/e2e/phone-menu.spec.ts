@@ -105,11 +105,13 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
     });
     expect(reach, await link.getAttribute("href") ?? "create").toBe(true);
   }
-  // Instagram's floating bar sizes (founder, 10 Dec 2026): a 44px section bar with 30px segments 7px inside it, and a 44px page pill with 30px buttons.
+  // FA-1 (founder approval, 11-12 Dec 2026): a 44px section bar with the prototype's 32px segments 6px inside it, and a 44px page pill with 34px
+  // buttons. The page pills start at the left edge of the dock (they were centred before).
   const bar = await page.locator("[data-phone-sections] ul").boundingBox(), segment = await page.locator("[data-phone-sections] a[aria-current=page]").boundingBox();
-  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([44, 30, 7]);
+  expect([bar?.height, segment?.height, segment && bar && segment.y - bar.y]).toEqual([44, 32, 6]);
   expect((await page.locator("[data-phone-pages]").boundingBox())?.height).toBe(44);
-  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(30);
+  expect((await page.locator("[data-phone-pages] a[aria-current=page]").boundingBox())?.height).toBe(34);
+  expect(Math.abs((await page.locator("[data-phone-pages]").boundingBox())!.x - (await page.locator("[data-phone-tabs]").boundingBox())!.x), "page pills start at the left").toBeLessThanOrEqual(1);
   // The phone header is the prototype's top bar: avatar (profile menu), the section pills, the round bell (founder, 10 Dec 2026) and search; no
   // breadcrumb or sidebar trigger.
   const header = page.locator("[data-shell-header]");
@@ -176,6 +178,9 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.keyboard.press("ArrowUp");
   const holdMenu = page.getByRole("menu", { name: "Home sections" });
   await expect(holdMenu.getByRole("menuitem", { name: "Office" })).toBeVisible();
+  // FA-1: the open section carries a check (prototype hold menu); the others do not.
+  await expect(holdMenu.locator("[data-hold-current]")).toHaveCount(1);
+  await expect(holdMenu.getByRole("menuitem", { name: "Overview" })).toHaveAttribute("aria-current", "true");
   // The menu is only as wide as its items, not a fixed width.
   const menuWidth = await holdMenu.evaluate((el) => el.getBoundingClientRect().width);
   expect(menuWidth).toBeLessThan(200);

@@ -18,7 +18,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { CatalogViewBar } from "./catalog-view-bar";
 import { DiscoverShelf } from "./discover-shelf";
 import { DiscoverItemBase } from "./item-href";
-import { CommunityRows, ProductRows, SaveToggle, type DiscoverRowItem, type SaveControl } from "./discover-rows";
+import { CommunityRows, ProductRows, SaveToggle, useSaveControl, type DiscoverRowItem, type SaveControl } from "./discover-rows";
 import { FilterPopover } from "./filter-popover";
 import { ListingCard, type ListingCardItem } from "./listing-card";
 import { QuickLook } from "./quick-look";
@@ -51,19 +51,8 @@ export function DiscoverBrowser({ filters, initial, signedIn, failed, between, s
   const t = useTranslations("DiscoverScreens"), router = useRouter(), [pending, start] = useTransition();
   const catalog = isCatalogBase(base), hrefFor = (to: DiscoverFilters) => `${base}?${filtersToParams(to)}`.replace(/\?$/, "");
   const go = (to: DiscoverFilters) => start(() => router.replace(hrefFor(to), { scroll: false }));
-  const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(savedKeys)), [saveError, setSaveError] = useState(false);
   const here = hrefFor(filters), signInHref = `/sign-in?next=${encodeURIComponent(here)}`;
-
-  async function toggle(item: DiscoverRowItem) {
-    const key = saveKey(item), on = !saved.has(key);
-    const flip = (value: boolean) => setSaved((current) => { const next = new Set(current); if (value) next.add(key); else next.delete(key); return next; });
-    flip(on); setSaveError(false);
-    try {
-      const response = await fetch("/api/discover/saves", { method: on ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: item.type, id: item.id }) });
-      if (!response.ok) throw new Error("SAVE");
-    } catch { flip(!on); setSaveError(true); }
-  }
-  const control: SaveControl = { saved, signedIn, signInHref, onToggle: (item) => void toggle(item) };
+  const { control, failed: saveError } = useSaveControl(savedKeys, signedIn, signInHref);
   const summary = [filters.saved ? t("phone.saved") : "", filters.free === undefined ? "" : filters.free ? t("free") : t("paid"),
     filters.category ? t(`categories.${filters.category}`) : "", filters.language ? languageName(filters.language) : ""].filter(Boolean);
   const savedLabel = filters.saved ? t("phone.showAll") : t("phone.showSaved");

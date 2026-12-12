@@ -104,7 +104,11 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
       if (learner.viewportSize()!.width < 1024) { await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 }); }
       await expect(learner.getByRole("button", { name: /^(Mark complete|Completed)$/ })).toBeVisible();
     }],
-    ["course-continue", learner, `/courses/${slug}`, async () => { await expect(learner.getByRole("link", { name: "Continue where you left off" })).toBeVisible(); }],
+    ["course-continue", learner, `/courses/${slug}`, async () => {
+      // Phones get FA-5's phone product page: its footer keeps the access step, a link into the lessons.
+      if (learner.viewportSize()!.width < 1024) await expect(learner.locator(`[data-catalog-phone] a[href*="/courses/${slug}/learn"]`).first()).toBeVisible();
+      else await expect(learner.getByRole("link", { name: "Continue where you left off" })).toBeVisible();
+    }],
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.locator("[data-my-note]")).toHaveCount(1); }],
     ["owner-progress", owner, `/workspaces/${tenant}/products/${created.id}`, async () => {
       await expect(owner.getByRole("heading", { level: 1 })).toBeVisible();

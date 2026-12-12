@@ -5,12 +5,12 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
-import { listNotifications } from "@/server/community-notifications";
+import { listPersonalNotices } from "@/server/personal-notices";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyLearning, listMyPurchases } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { latestNotices, personalHomeRows, personalNoticeCommunities } from "@/lib/personal-home";
+import { personalHomeRows } from "@/lib/personal-home";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { LearningPathCard } from "@/components/catalog/learning/learning-path-card";
@@ -19,10 +19,11 @@ import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { HomeRecent } from "@/components/home/home-recent";
-import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
+import { PersonalNotifications } from "@/components/home/personal-notifications";
 import { PersonalQuickActions } from "@/components/home/personal-quick-actions";
 import { Button } from "@/components/ui/button";
 import { Wheat } from "lucide-react";
+import { freeCreateOptions } from "@/server/free-create";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 export const dynamic="force-dynamic";
@@ -40,7 +41,8 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  if(profile.onboarding==="pending")redirect(setupHref);
  const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile");
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
- const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome"}:null;
+ // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
+ const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
  const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true"/>{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
   headerClassName:"max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3",mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
@@ -56,12 +58,8 @@ async function personalHome({userId,title,extras,hasExtras}:{userId:string;title
  const db=getDb(),t=await getTranslations("PersonalHome"),kinds=await getTranslations("Catalog.kinds");
  const catalog=freeCatalogEnabled();
  const [joined,courses,purchases]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null,catalog?listMyPurchases(db,userId):null]);
- // Each joined community's own notification list (the community bell's read), newest first across them. A community that refuses (left a moment
- // ago, switched off) adds nothing rather than failing the Home.
- const lists=await Promise.all(joined.slice(0,personalNoticeCommunities).map(async(community)=>{
-  try{return (await listNotifications(db,userId,community.slug)).items.map((item):PersonalNotice=>({...item,slug:community.slug,community:community.name}));}catch{return [];}
- }));
- const notices=latestNotices(lists,personalHomeRows);
+ // Each joined community's own notification list (the community bell's read), newest first across them (shared with the Notifications screen).
+ const notices=await listPersonalNotices(db,userId,personalHomeRows,joined);
  const blocks:HomeBlock[]=[];
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
@@ -72,7 +70,7 @@ async function personalHome({userId,title,extras,hasExtras}:{userId:string;title
   <BlockHeading id="home-learning" title={t("continueLearning")} seeAll={t("seeAll")}/><HomeEmptyCard id="learning" text={t("noCourses")}/>
  </>});
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
-  <BlockHeading id="home-notifications" title={t("notifications")} seeAll={t("seeAll")}/>
+  <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.length?<PersonalNotifications items={notices}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
  if(purchases)blocks.push({id:"purchases",on:"phone",labelledBy:"home-purchases",node:<>

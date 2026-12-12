@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CommunityRows, ProductRows } from "@/components/discover/discover-rows";
+import { CommunityRows, ProductRows, useSaveControl } from "@/components/discover/discover-rows";
 import { ListingCard } from "@/components/discover/listing-card";
 import { listingPrice, saveKey } from "@/lib/discover-ui";
 import { authorCards, type AuthorItem } from "@/lib/creator-page";
@@ -16,10 +16,14 @@ import { authorCards, type AuthorItem } from "@/lib/creator-page";
  * A creator's public listings: a compact grid of two or three columns from 1024px (smaller covers), rows on a phone (the same Discover rows without the save bookmark), and Load more for the next page of the
  * same tab. Each card links to its own public page; a card never carries a price beyond its own Free or Paid label, a member or an enrolment.
  */
-export function CreatorListings({ tenant, type, initial, next: initialNext, author }: { tenant: string; type: DiscoverCard["type"] | null; initial: DiscoverCard[]; next: string | null;
+export function CreatorListings({ tenant, type, initial, next: initialNext, author, saves }: { tenant: string; type: DiscoverCard["type"] | null; initial: DiscoverCard[]; next: string | null;
   /** On an author page: the author whose next page Load more reads (the author route's own cursor), and the name their cards carry. */
-  author?: { id: string; name: string } }) {
+  author?: { id: string; name: string };
+  /** While Discover is open: the viewer's saves, so the phone rows carry the Discover bookmark (FA-5). Without it the rows have none. */
+  saves?: { keys: readonly string[]; signedIn: boolean; signInHref: string } }) {
   const t = useTranslations("Creator"), d = useTranslations("DiscoverScreens");
+  const { control, failed: saveFailed } = useSaveControl(saves?.keys ?? [], saves?.signedIn ?? false, saves?.signInHref ?? "/sign-in");
+  const rowControl = saves ? control : undefined;
   const [items, setItems] = useState(initial), [next, setNext] = useState(initialNext), [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   async function more() {
     if (!next) return;
@@ -38,9 +42,17 @@ export function CreatorListings({ tenant, type, initial, next: initialNext, auth
   if (items.length === 0) return <EmptyState icon={Compass} title={t("emptyTitle")} />;
   const people = items.filter((item) => item.type === "community"), rest = items.filter((item) => item.type !== "community");
   return <div className="space-y-6">
+    {/* Phone (prototype creator page): "A place to belong" and "From this creator", each a titled list of the Discover rows. */}
     <div className="space-y-6 lg:hidden" data-creator-phone="">
-      {people.length > 0 && <CommunityRows items={people} />}
-      {rest.length > 0 && <ProductRows items={rest} />}
+      {saveFailed && <Alert variant="destructive" role="alert"><AlertDescription>{d("phone.saveFailed")}</AlertDescription></Alert>}
+      {people.length > 0 && <section aria-labelledby="creator-belong" className="space-y-3">
+        <h2 id="creator-belong" className="text-sm font-normal text-muted-foreground">{t("belong")}</h2>
+        <CommunityRows items={people} control={rowControl} />
+      </section>}
+      {rest.length > 0 && <section aria-labelledby="creator-from" className="space-y-3">
+        <h2 id="creator-from" className="text-sm font-normal text-muted-foreground">{t("fromCreator")}</h2>
+        <ProductRows items={rest} control={rowControl} />
+      </section>}
     </div>
     <ul className="hidden gap-4 lg:grid lg:grid-cols-2 xl:grid-cols-3" data-creator-grid="">
       {items.map((item) => <li key={saveKey(item)} className="min-w-0">
