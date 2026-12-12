@@ -6,10 +6,11 @@ import {
   communityDmConversations, communityDmMessages, communityDmParticipants, communityDmReportEvidence, communityEventReplays, communityExits,
   communityFiles, communityHarvestReports, communityLikes, communityLiveDonationLinks, communityLiveEvents, communityLiveHeartbeats,
   communityLiveNotes, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
-  communityNotifications, communityPosts, communityReports, communityViewPresence, communityWarnings, communities, entitlements,
+  communityNotifications, communityPosts, communityReports, communitySupportThreads, communityViewPresence, communityWarnings, communities, entitlements,
 } from "@/db/schema";
 import { createCategory, createCommunity } from "@/server/communities";
 import { saveChatChannel, sendChatMessage } from "@/server/community-chat";
+import { openSupport } from "@/server/community-support";
 import { dmReport, dmStart } from "@/server/community-dm";
 import { saveComment, savePost } from "@/server/community-forum";
 import { reportContent, warnMember } from "@/server/community-moderation";
@@ -445,6 +446,22 @@ export const communityMemberCases: MatrixCase<Records>[] = [
   row("/join", "POST", "members", {
     tables: [communityMemberships, entitlements], allowedFor: () => true, statusFor: (actor) => actor.label === communityPeople.banned.label ? 409 : undefined,
     prepare: () => ({ body: { rulesVersion: 0, adult: true } }),
+  }),
+  row("/chat/support", "GET", "members"),
+  row("/chat/support", "POST", "members", { tables: [communitySupportThreads, ...dmTables] }),
+  row("/chat/support", "PATCH", "members", {
+    allowedFor: (actor) => actor.label === "owner" || actor.label === cAdmin.label,
+    deniedFor: refuseMembers, tables: [communityMemberships],
+    prepare: () => ({ body: { action: "permission", userId: cModerator.user, enabled: false } }),
+  }),
+  row("/chat/support/[conversationId]/messages", "POST", "members", {
+    allowedFor: (actor) => actor.label === "owner" || actor.label === cAdmin.label || actor.label === cMember.label,
+    tables: [communitySupportThreads, communityNotifications, ...dmTables],
+    prepare: async ({ db }) => {
+      const result = await openSupport(db, cMember.user, slug);
+      const thread = result.thread as { id: string };
+      return { params: { conversationId: thread.id }, body: { body: text("support message"), clientId: randomUUID() } };
+    },
   }),
   row("/join-answers", "GET", "members"),
   row("/leave", "POST", "members", {
