@@ -16,15 +16,12 @@ DECLARE
   actor text;
   tenant uuid;
   result jsonb := '[]'::jsonb;
-  previous_hash text := current_setting('app.community_calendar_feed_hash', true);
-  previous_user text := current_setting('app.community_resolve_user', true);
-  previous_community text := current_setting('app.community_definer_tenant', true);
-  previous_events text := current_setting('app.events_tenant', true);
 BEGIN
+  PERFORM public.community_definer_reset();
   IF p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   PERFORM set_config('app.community_calendar_feed_hash', p_hash, true);
   SELECT f.user_id INTO actor FROM public.user_profiles f WHERE f.community_calendar_hash = p_hash;
-  PERFORM set_config('app.community_calendar_feed_hash', coalesce(previous_hash, ''), true);
+  PERFORM set_config('app.community_calendar_feed_hash', '', true);
   IF actor IS NULL THEN RETURN NULL; END IF;
 
   PERFORM set_config('app.community_resolve_user', actor, true);
@@ -48,9 +45,7 @@ BEGIN
         )
     );
   END LOOP;
-  PERFORM set_config('app.events_tenant', coalesce(previous_events, ''), true);
-  PERFORM set_config('app.community_definer_tenant', coalesce(previous_community, ''), true);
-  PERFORM set_config('app.community_resolve_user', coalesce(previous_user, ''), true);
+  PERFORM public.community_definer_reset();
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.community_calendar_feed_events(text) FROM PUBLIC;
