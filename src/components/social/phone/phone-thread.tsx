@@ -1,7 +1,7 @@
 /** Threads (Harvest Mobile M17, Eden 12, 05, 06). Kit row 5 `repeater5` (approved 2026-12-03) needs @ui-sdk/core and @ui-sdk/react, which this repository does not install; the plan's approved alternative, a Harvest list with @dnd-kit/sortable, is used. Local changes: docs/ui-sources.md. */
 "use client";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, X } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { CharacterCount } from "@/lib/social/characters";
 import type { ThreadPart } from "@/lib/social/composer-state";
+import { reorderThreadParts } from "@/lib/social/phone-composer";
 import { cn } from "@/lib/utils";
 
 export type PhoneThreadProps = {
@@ -36,9 +37,8 @@ export function PhoneThread({ parts, onChange, label, placeholder, count, onFocu
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const from = parts.findIndex((part) => part.key === active.id), to = parts.findIndex((part) => part.key === over.id);
-    if (from >= 0 && to >= 0) onChange(arrayMove([...parts], from, to));
+    const next = reorderThreadParts(parts, String(active.id), over ? String(over.id) : null);
+    if (next) onChange(next);
   };
   return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
     <SortableContext items={parts.map((part) => part.key)} strategy={verticalListSortingStrategy}>

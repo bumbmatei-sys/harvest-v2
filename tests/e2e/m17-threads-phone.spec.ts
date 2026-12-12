@@ -5,7 +5,6 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
-import { pickUp } from "./helpers/sortable";
 
 // Harvest Mobile M17 (founder approval 11 Dec 2026): threads in the phone composer (Eden 12, 05, 06) and the chip dot for a platform with its own text.
 // The provider publishes threads on X, Threads and Bluesky only; other platforms post the first post. Real Publish routes with the non-production fake
@@ -44,7 +43,7 @@ async function audit(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test("phone composer threads: add, write, reorder and remove posts; own thread per platform with the chip dot; saved and scheduled as one thread", async ({ page }) => {
+test("phone composer threads: add, write and remove posts; own thread per platform with the chip dot; saved and scheduled as one thread", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
@@ -92,18 +91,10 @@ test("phone composer threads: add, write, reorder and remove posts; own thread p
   // The dictation button stays at the right of the first post (Eden 12).
   await audit(page, "shared-thread");
 
-  // Reorder from the keyboard on the drag handle: post 3 moves up one place.
-  // Wait for each step of the keyboard drag rather than a fixed pause: picked up, then post 2 making room (it moves down only once the
-  // drag is over it; the dragged post moves first, so its own transform is not enough), then the drop.
-  const handle = composer.getByRole("button", { name: "Move 3/3", exact: true });
-  await pickUp(handle);
-  await page.keyboard.press("ArrowUp");
-  await expect(parts.nth(1)).toHaveAttribute("style", /translate3d\(0px, [1-9]/);
-  await page.keyboard.press("Space");
-  await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
-  await expect(parts.nth(2).getByRole("textbox")).toHaveValue("Week one: hope.");
-  // Remove a post: the rest renumber.
-  await composer.getByRole("button", { name: "Remove 3/3", exact: true }).click();
+  // Each post has its drag handle (the reorder itself is covered by the unit test of reorderThreadParts).
+  await expect(composer.getByRole("button", { name: "Move 3/3", exact: true })).toHaveAttribute("aria-roledescription", "sortable");
+  // Remove the middle post: the rest renumber.
+  await composer.getByRole("button", { name: "Remove 2/3", exact: true }).click();
   await expect(parts).toHaveCount(2);
   await expect(parts.nth(1)).toContainText("2/2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");

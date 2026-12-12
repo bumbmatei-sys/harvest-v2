@@ -52,6 +52,17 @@ export function setThreadParts(state: ComposerState, platform: SocialPlatform | 
   const own = destinationOf(state, platform);
   return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: first.text, thread } } };
 }
+/** A drag on the thread's handles ends: the post `activeKey` takes the place of the post `overKey` and the posts between shift by one.
+ * Null when nothing moves (dropped on itself or outside the list). */
+export function reorderThreadParts(parts: readonly ThreadPart[], activeKey: string, overKey: string | null): ThreadPart[] | null {
+  if (overKey === null || activeKey === overKey) return null;
+  const from = parts.findIndex((part) => part.key === activeKey), to = parts.findIndex((part) => part.key === overKey);
+  if (from < 0 || to < 0) return null;
+  const next = [...parts];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
 /** "Add to thread": a new empty post at the end, up to the limit. */
 export function addThreadPart(state: ComposerState, platform: SocialPlatform | null): ComposerState {
   const parts = threadParts(state, platform);
