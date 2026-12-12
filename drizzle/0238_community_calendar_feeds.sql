@@ -71,3 +71,20 @@ BEGIN
   END IF;
   EXECUTE patched;
 END $$;
+
+--> statement-breakpoint
+-- Leave no owner-policy flag active when shared definers switch scopes.
+DO $$
+DECLARE item record; definition text; patched text;
+  anchor constant text := $anchor$'app.social_feed_hash'$anchor$;
+  addition constant text := $flag$,'app.community_calendar_feed_hash'$flag$;
+BEGIN
+  FOR item IN SELECT unnest(ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()']) AS signature LOOP
+    definition := pg_catalog.pg_get_functiondef(item.signature::regprocedure);
+    patched := pg_catalog.replace(definition, anchor, anchor || addition);
+    IF pg_catalog.length(patched) - pg_catalog.length(definition) <> pg_catalog.length(addition) THEN
+      RAISE EXCEPTION 'expected one scope reset insertion point in %', item.signature;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;
