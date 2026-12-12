@@ -35,7 +35,8 @@ export function prefForKind(kind: NotificationKind | "announcement"): Notificati
   return null;
 }
 
-export type NotificationView = { id: string; kind: NotificationKind | "announcement"; targetType: NotificationTarget; postId: string | null; actorName: string | null;
+export type NotificationView = { id: string; kind: NotificationKind | "announcement"; targetType: NotificationTarget; postId: string | null;
+  actorUserId: string | null; actorName: string | null; actorPhotoUrl: string | null; actorUnavailable: boolean;
   count: number; detail: Record<string, unknown>; read: boolean; createdAt: string };
 
 /** Message key (under CommunityNotifications.summary) for one line in the bell. */

@@ -14,7 +14,7 @@ const people = ["s-owner", "s-author", "s-replier", "s-applicant", "s-outsider"]
 const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] };
 
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values(people.map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
   a = (await createWorkspace(f.db, "s-owner", "Grace Church", "church")).tenantId;
   club = (await createCommunity(f.db, "s-owner", a, { name: "Service club", slug: "service-club" })).id;
@@ -74,4 +74,56 @@ it("notifies applicants of decisions through the staff path", async () => {
   expect(rows.every((r) => r.kind === "application" && r.actor_id === "s-owner")).toBe(true);
   // Now a member: the bell shows the approval.
   expect((await listNotifications(f.db, "s-applicant", "service-club")).items.map((i) => i.kind)).toEqual(["application", "application"]);
+});
+
+it("projects only community-visible actors for stored notices and announcements", async () => {
+  const grant = await f.admin.query<{ callable: boolean }>(
+    "select has_function_privilege('harvest_app', 'public.community_notice_actor(uuid,uuid,text,text,boolean,text)', 'EXECUTE') as callable",
+  );
+  expect(grant.rows[0].callable).toBe(false);
+  const post = await savePost(f.db, "s-author", "service-club", { categoryId: general, title: "Actors", body });
+  await saveComment(f.db, "s-replier", "service-club", post.id!, { body: "A synthetic reply" });
+  const replyActor = async () => {
+    const { items } = await listNotifications(f.db, "s-author", "service-club");
+    const notice = items.find((item) => item.postId === post.id && item.kind === "reply");
+    expect(notice).toBeDefined();
+    return notice;
+  };
+  const visible = { actorUserId: "s-replier", actorName: "Community name", actorPhotoUrl: null, actorUnavailable: false };
+  const unavailable = { actorUserId: null, actorName: null, actorPhotoUrl: null, actorUnavailable: true };
+  await f.admin.query("update users set image = 'https://example.test/account-only.png' where id = 's-replier'");
+  await f.admin.query(`
+    insert into community_member_profiles (tenant_id, community_id, user_id, display_name, visibility)
+    values ($1, $2, 's-replier', 'Community name', 'unlisted')
+  `, [a, club]);
+  expect(await replyActor()).toMatchObject(visible);
+
+  // Blocking works from the viewer's side only.
+  const block = async (viewer: string, target: string) => f.admin.query(`
+    insert into community_dm_blocks (tenant_id, community_id, blocker_id, blocked_id) values ($1, $2, $3, $4)
+  `, [a, club, viewer, target]);
+  await block("s-replier", "s-author");
+  expect(await replyActor()).toMatchObject(visible);
+  await block("s-author", "s-replier");
+  expect(await replyActor()).toMatchObject(unavailable);
+  await f.admin.query("delete from community_dm_blocks where community_id = $1", [club]);
+
+  await f.admin.query("update community_member_profiles set visibility = 'private' where community_id = $1 and user_id = 's-replier'", [club]);
+  expect(await replyActor()).toMatchObject(unavailable);
+  await f.admin.query("update community_member_profiles set visibility = 'members' where community_id = $1 and user_id = 's-replier'", [club]);
+  for (const status of ["removed", "banned"]) {
+    await f.admin.query("update community_memberships set status = $1 where community_id = $2 and user_id = 's-replier'", [status, club]);
+    expect(await replyActor()).toMatchObject(unavailable);
+  }
+  await f.admin.query("update community_memberships set status = 'active' where community_id = $1 and user_id = 's-replier'", [club]);
+  expect(await replyActor()).toMatchObject(visible);
+
+  const announcement = await savePost(f.db, "s-replier", "service-club", { categoryId: general, title: "Announcement", body });
+  await f.admin.query("update community_posts set pinned = true where id = $1", [announcement.id]);
+  const announcementActor = async () => (await listNotifications(f.db, "s-author", "service-club")).items.find(
+    (item) => item.kind === "announcement" && item.postId === announcement.id,
+  );
+  expect(await announcementActor()).toMatchObject(visible);
+  await block("s-author", "s-replier");
+  expect(await announcementActor()).toMatchObject(unavailable);
 });
