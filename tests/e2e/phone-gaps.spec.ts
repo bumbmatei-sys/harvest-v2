@@ -63,7 +63,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const main = page.locator("main");
-  const headings = ["Your communities", "Ministry analytics", "Notifications", "Today’s focus"];
+  const headings = ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
 
   // An empty ministry: every section the owner may read still shows, with a short empty line.
   const empty = (await (await post(page, "/api/workspaces", { name: "Empty Fellowship", audience: "church" })).json()).tenantId as string;

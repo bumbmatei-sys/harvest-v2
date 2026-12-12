@@ -1428,6 +1428,7 @@ Founder feedback on the forum at 390px: "You built the wrong layout." and "The f
 - Chat (`chat-layout.tsx`, `channel-list.tsx`, `chat-header.tsx`): below 1024px the channel list sits under the community header with the dock (`data-community-chrome`), without its own back row, search, unread filter or Channels/Messages tabs; hosts add a channel with the round + button. An open channel is full screen with its back button. The list beside the conversation now starts at 1024px (was 768px). Rows show the description, not the last message and time (the channel state does not carry them).
 - Events (`events/page.tsx`, `EventsFilterMenu` in `events-phone-menu.tsx`, `EventsBoard`'s new `phone.menu`): a small Upcoming button with Upcoming, Past and Month; with nothing coming up, the empty state with the latest past events under it (Eden 24), as the ministry's phone list.
 - Messages: unchanged on this branch (still full screen). PR #531 marks its list with `data-community-chrome` and drops its own header row inside this shell, so both screens match once both are merged.
+- Follow-up after #531 and #535 merged (12 Dec 2026): the dock's and the bell's count badges are 12px text (were 10px; readable badges, Phase 0 text rule); Copy link is left out of the community menu while the community is not published (its public page is not found).
 - Not built: stacked member avatars beside "here now" (the presence route returns a count only), the community picture in the header (initials instead), Sync to calendar (server work).
 
 ### Phone screens batch 2, area 2: M8 Store on phones (founder approval of reuse only, 10 Dec 2026)
@@ -1571,3 +1572,16 @@ No new kit item and no kit code copied; local changes to the Harvest files alrea
 
 Kinds the prototype lists that have no create path for a free account yet stay out: Note (personal notes table and routes, FS-1), Prayer request (no prayer kind in the forum; a category is per community) and Bookmark (Bible, blocked).
 
+### Harvest Mobile M19: editable phone Home (founder approval, 11 Dec 2026)
+
+The ministry Home on phones (below 1024px) follows Eden 31: a row of square quick-action tiles under Your communities, and an "Edit Home" row at the end. Founder approval of 11 Dec 2026 ("Approve all mobile kits", mobile list row 62, defaults: the quick-action bar is the Home's row of tiles, not the bottom tabs). Desktop is unchanged: the tiles and the Edit Home row are phone blocks, and a block hidden on the phone keeps its desktop place.
+
+| Piece | Kit item | File | Notes |
+| --- | --- | --- | --- |
+| Edit Home trigger and personalize panel | onboarding-screen6 (premium, new, approved 11 Dec) | `src/components/home/edit-home.tsx` | 6 of 115 lines identical (5%). The kit's leading-icon trigger and "choose what belongs on the page" panel, as the shared right Sheet full screen on phones with `PhoneDetailHeader` (back, Save pill). The kit's Questionnaire is replaced by two list-block2 cards with list-block3 switches: Blocks (up/down 44px buttons and a show switch per block the person can see) and Quick actions (the person's + menu kinds; chosen first, in order, one to eight, a muted "n of 8" count). Reset to default (outline, full width). No description line. sortable14 (the alternative) was not used: it needs new `@ui-sdk` packages. |
+| Quick-action tiles | sheet6 / button-group15 (reused) | `src/components/home/quick-action-tiles.tsx` | The personal Home's tiles (M10) moved into a shared component; `personal-quick-actions.tsx` feeds it the fixed personal set, the ministry Home feeds it the person's choice. Four to a row, two rows at most. |
+
+Behaviour:
+- Tiles come from the person's own + menu (`resolvePhoneNavigation(...).create`, same role, area, audience and module switches), so a tile never opens a page they cannot use. With no saved choice: Task, Event, Person, Social post where available, topped up to four from the + menu.
+- Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
+- Blocks the person cannot see are not listed in the editor and keep their saved place.

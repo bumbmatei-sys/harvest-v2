@@ -49,7 +49,7 @@ export function NotificationBell({ slug, unread, prefs }: { slug: string; unread
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative size-11" aria-label={count > 0 ? t("bellUnread", { count: shown.value }) : t("bell")}>
           <Bell className="size-5" aria-hidden="true" />
-          {count > 0 && <span className="absolute top-1 right-1 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-medium text-primary-foreground" aria-hidden="true">{shown.capped ? t("many") : shown.value}</span>}
+          {count > 0 && <span className="absolute top-0.5 right-0.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground" aria-hidden="true">{shown.capped ? t("many") : shown.value}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-0">
