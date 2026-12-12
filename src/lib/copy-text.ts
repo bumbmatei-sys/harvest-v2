@@ -32,3 +32,19 @@ export function telHref(phone: string): string | undefined {
   const digits = main.replace(/[^\d+]/g, "");
   return /\d/.test(digits) ? `tel:${digits}` : undefined;
 }
+
+/**
+ * Copies text that is still being fetched (a link the server issues on tap). Where the browser takes a pending clipboard item (Safari, Chrome), the
+ * copy is started inside the tap so it keeps the user's permission; otherwise the text is awaited and copied as usual. A failed fetch throws.
+ */
+export async function copyFetchedText(text: Promise<string>): Promise<CopyResult> {
+  const Item = typeof ClipboardItem === "undefined" ? undefined : ClipboardItem;
+  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  if (Item && clipboard?.write) {
+    try {
+      await clipboard.write([new Item({ "text/plain": text.then((value) => new Blob([value], { type: "text/plain" })) })]);
+      return "copied";
+    } catch { /* fall through: the fetch failed or the browser refused the pending item */ }
+  }
+  return copyText(await text);
+}

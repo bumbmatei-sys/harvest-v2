@@ -7,7 +7,7 @@ only, separate from production). Nothing here deploys production: that is CF-08 
 
 | Resource | Name | Notes |
 | --- | --- | --- |
-| Worker (whole app) | `harvest-staging` | https://harvest-staging.bumbmatei-bee.workers.dev, `HARVEST_ENV=staging`, minified, no source maps |
+| Worker (whole app) | `harvest-staging` | https://staging.theharvestos.com (Custom Domain, from the deploy after the site-address change; the old https://harvest-staging.bumbmatei-bee.workers.dev answers with a 301 to the same path there, see `docs/runbooks/site-address.md`), `HARVEST_ENV=staging`, minified, no source maps |
 | Worker (synthetic mailbox and seed helper) | `harvest-staging-mailbox` | `tests/cf03/harness-worker.ts`; the app's `MAILBOX` binding uses its `Mailbox` entrypoint, so sign-in codes for `<uuid>@example.invalid` users never leave Cloudflare; no real email |
 | Neon branch | `cf-staging` | schema-only start, all migrations through 0114 applied by the owner; `harvest_app` login for Hyperdrive |
 | Hyperdrive | `harvest-staging-app` | `harvest_app` on the `cf-staging` endpoint, **caching disabled** |
@@ -40,8 +40,8 @@ cache, no edge cache hit.
 ## Browser smoke (26 Nov, `tests/cf07/browser-staging.ts`)
 
 The local Playwright suite cannot target staging: it starts its own server and seeds the local database. This separate
-script drives a real Chromium against staging (skips by default and in CI; refuses any origin that is not a
-`harvest-staging` `workers.dev` host). Same environment variables as the hosted check, plus optional
+script drives a real Chromium against staging (skips by default and in CI; refuses any app origin other than
+`CF07_STAGING_ORIGIN` in `cloudflare/staging.json`; the mailbox helper stays on its `harvest-staging` `workers.dev` host). Same environment variables as the hosted check, plus optional
 `CF07_SCREENSHOTS=<dir>`.
 
 Passed 7 of 7 steps on main `9106d1b` (15:06 UTC) and again on main `8d15567` after the rehearsal (15:36 UTC):
@@ -71,9 +71,9 @@ owner's approval; the checked pages do not use it.
 
 ## Before any Cloudflare production resource exists (CF-08)
 
-`cloudflare/staging.json` sets `CF07_PRODUCTION_ORIGIN` and `CF07_PRODUCTION_HYPERDRIVE_ID` to placeholders, so the
-staging/production guards compare against nothing real yet. Replace them with the real production origin and
-Hyperdrive ID before production is created, and give production its own token: the staging token can edit any Worker
+`cloudflare/staging.json` sets `CF07_PRODUCTION_ORIGIN` to the planned production app origin (`https://app.theharvestos.com`,
+12 Dec) and `CF07_PRODUCTION_HYPERDRIVE_ID` to a placeholder, so the staging guards refuse the production address but
+compare against no real database yet. Replace the Hyperdrive ID with the real one before production is created, and give production its own token: the staging token can edit any Worker
 on the account.
 
 ## Load profile (26 Nov, `tests/cf07/load-staging.ts`)

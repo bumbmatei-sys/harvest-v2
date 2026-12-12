@@ -1632,6 +1632,13 @@
       "when": 1797052048849,
       "tag": "0239_community_support_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1797076618254,
+      "tag": "0240_community_notice_actors",
+      "breakpoints": true
     }
   ]
 }

@@ -28,7 +28,7 @@ export function MemberList({ label, members, audience, unnamedLabel }: { label: 
   const columns: DataTableColumn[] = [
     { id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") },
     ...(manage ? [{ id: "status", header: t("status"), showFrom: "@md" as const }] : [{ id: "joined", header: t("joined"), showFrom: "@lg" as const }]),
-    ...(!manage && members.some((member) => member.action) ? [{ id: "action", header: t("actions"), srOnlyHeader: true, align: "end" as const, card: "actions" as const }] : []),
+    ...(members.some((member) => member.action) ? [{ id: "action", header: t("actions"), srOnlyHeader: true, align: "end" as const, card: "actions" as const }] : []),
   ];
   const rows: DataTableRow[] = shown.map((member) => {
     const name = member.name.trim() || unnamedLabel, Icon = roleIcon[member.role as keyof typeof roleIcon];

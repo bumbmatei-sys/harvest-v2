@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { deflateSync, crc32 } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContextOptions } from "@playwright/test";
@@ -104,6 +104,10 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(rows.first()).toContainText("Foundations of faith");
   // The Library tab's dock shows Resources as the open page.
   await expect(page.locator("[data-phone-dock] [aria-current=page]").filter({ hasText: "Resources" })).toBeVisible();
+  // Library's four pills open built screens (free app follow-ups, 12 Dec 2026): none leads to Coming soon.
+  const libraryPills = page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" }).getByRole("link");
+  expect(await libraryPills.evaluateAll((links) => links.map((link) => [link.textContent?.trim(), link.getAttribute("href")]))).toEqual([
+    ["Learning", "/account/learning"], ["Notes", "/account/notes"], ["Resources", "/account/resources"], ["Downloads", "/account/downloads"]]);
   await page.getByRole("button", { name: "Media", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Documents" }).click();
@@ -205,4 +209,28 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await shot(page, "resources-1440-light");
   await page.context().close();
   expect(errors).toEqual([]);
+});
+
+// Free app follow-ups (12 Dec 2026): signing in on a shared device deletes other people's offline copies at once, before any Library screen opens.
+test("signing in removes other people's offline copies", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await phone(browser, 390), email = `fa7-shared-${createHash("sha256").update(String(Date.now())).digest("hex").slice(0, 12)}@example.test`;
+  const [a, b, c] = createHash("sha256").update(email).digest();
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.${a}.${b}.${c}` });
+  await page.goto("/sign-in?personal=1");
+  await page.evaluate(async () => { await (await caches.open("harvest-downloads-earlier-person")).put("/offline-files/old", new Response("old")); });
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  let code = "";
+  await expect.poll(async () => {
+    const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    code = lines.map((line) => JSON.parse(line)).find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+    return code.length;
+  }).toBe(6);
+  await page.locator("#code").pressSequentially(code);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 60_000 });
+  expect(page.url()).not.toMatch(/\/account\/(resources|downloads)/);
+  expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("harvest-downloads-")))).toEqual([]);
+  await page.context().close();
 });

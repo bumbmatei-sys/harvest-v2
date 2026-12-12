@@ -74,6 +74,17 @@ export async function forgetOtherPeople(user: string) {
   } catch { /* nothing stored */ }
 }
 
+/**
+ * Shared-device cleanup right after a successful sign-in: `data` is the auth client's sign-in answer, and the signed-in person's id in it decides
+ * whose copies stay, so other people's copies go even if this person never opens the Library. Without an id it does nothing. Never throws.
+ */
+export async function forgetOthersAfterSignIn(data: unknown) {
+  try {
+    const user = (data as { user?: { id?: unknown } } | null | undefined)?.user?.id;
+    if (typeof user === "string" && user) await forgetOtherPeople(user);
+  } catch { /* nothing to clean */ }
+}
+
 /** Every person's offline copies on this device (sign-out). Never throws: a device without Cache Storage has nothing to delete. */
 export async function deleteOfflineFiles() {
   try {

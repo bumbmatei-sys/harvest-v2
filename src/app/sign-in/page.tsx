@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { authClient } from "@/lib/auth-client";
+import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -48,6 +49,8 @@ export default function SignIn() {
       const result = await authClient.signIn.emailOtp({ email, otp });
       if (result.error) { setError(errorMessage(result.error, "AppSignInPage.checkYourCodeAndTryAgain")); setCodeInvalid(true); }
       else {
+        // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
+        await forgetOthersAfterSignIn(result.data);
         // Start a fresh document after the session cookie changes. Overlapping
         // replace/refresh transitions can remount the signed-out route.
         if(new URLSearchParams(window.location.search).get("connect")==="1"){

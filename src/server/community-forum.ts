@@ -16,7 +16,7 @@ import { harvestDeleteOwn } from "./community-takedown";
 // PR 4b (C09/C10): the member forum. Reads run in withUser through community_can_read (RLS); every write goes
 // through a definer in migration 0038, which re-checks membership, roles, hosts-only categories and switches.
 export type ForumContext = { id: string; tenantId: string; slug: string; name: string; description: string | null; rulesList: string[]; role: string;
-  canModerate: boolean; forumPosting: "everyone" | "hosts"; canCreatePost: boolean; chatEnabled: boolean; mutedUntil: Date | null; prefs: NotificationPrefs; notificationsSince: Date;
+  canModerate: boolean; forumPosting: "everyone" | "hosts"; canCreatePost: boolean; chatEnabled: boolean; /** M20: the owners turned member invite links on (and invitations are an admission path), so members can get their own link. */ memberInvites: boolean; mutedUntil: Date | null; prefs: NotificationPrefs; notificationsSince: Date;
   welcome: { message: string | null; introCategoryId: string | null; dismissed: boolean }; categories: { id: string; name: string; emoji: string | null; hostsOnly: boolean }[] };
 
 const notFound = () => new AccessError(404, message("Errors.communityNotFound"));
@@ -28,7 +28,7 @@ async function context(tx: Transaction, userId: string, slug: string): Promise<F
   if (!parsed.success) return null;
   // communities_member: visible only through the caller's active membership.
   const [row] = await tx.select({ id: communities.id, tenantId: communities.tenantId, slug: communities.slug, name: communities.name, description: communities.description,
-    rulesList: communities.rulesList, forumPosting: communities.forumPosting, chatEnabled: communities.chatEnabled, status: communities.status, role: communityMemberships.role, mutedUntil: communityMemberships.mutedUntil,
+    rulesList: communities.rulesList, forumPosting: communities.forumPosting, chatEnabled: communities.chatEnabled, allowInvite: communities.allowInvite, memberInvitesEnabled: communities.memberInvitesEnabled, status: communities.status, role: communityMemberships.role, mutedUntil: communityMemberships.mutedUntil,
     welcomeMessage: communities.welcomeMessage, introCategoryId: communities.introCategoryId, joinedAt: communityMemberships.joinedAt, rowCreatedAt: communityMemberships.createdAt,
     notifyReplies: communityMemberships.notifyReplies, notifyLikes: communityMemberships.notifyLikes, notifyAnnouncements: communityMemberships.notifyAnnouncements,
     notificationsMuted: communityMemberships.notificationsMuted, emailFrequency: communityMemberships.emailFrequency, seenAt: communityMemberships.notificationsSeenAt, welcomeDismissedAt: communityMemberships.welcomeDismissedAt })
@@ -41,7 +41,7 @@ async function context(tx: Transaction, userId: string, slug: string): Promise<F
   const mutedUntil = row.mutedUntil && row.mutedUntil > new Date() ? row.mutedUntil : null;
   return { id: row.id, tenantId: row.tenantId, slug: row.slug, name: row.name, description: row.description, rulesList: row.rulesList, role: row.role,
     canModerate, forumPosting: row.forumPosting, canCreatePost: !mutedUntil && (canModerate || (row.forumPosting === "everyone" && categories.some((c) => !c.hostsOnly))),
-    chatEnabled: row.chatEnabled, mutedUntil,
+    chatEnabled: row.chatEnabled, memberInvites: row.allowInvite && row.memberInvitesEnabled, mutedUntil,
     prefs: { ...defaultPrefs, replies: row.notifyReplies, likes: row.notifyLikes, announcements: row.notifyAnnouncements, muted: row.notificationsMuted, email: row.emailFrequency },
     notificationsSince: row.seenAt ?? row.joinedAt ?? row.rowCreatedAt,
     welcome: { message: row.welcomeMessage, introCategoryId: row.introCategoryId, dismissed: row.welcomeDismissedAt !== null }, categories };

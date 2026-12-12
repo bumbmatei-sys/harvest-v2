@@ -3405,7 +3405,9 @@
     },
     "moreActions": "More actions",
     "moderation": "Moderation",
-    "points": "Points"
+    "points": "Points",
+    "memberInvites": "Member invite links",
+    "memberInvitesFailed": "Could not change member invite links"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -4853,7 +4855,8 @@
     "pastEvents": "Past events",
     "moreActions": "More",
     "eventActions": "Event actions",
-    "attendees": "Attendees"
+    "attendees": "Attendees",
+    "calendarSync": "Calendar sync"
   },
   "SocialPublish": {
     "nav": {
@@ -13439,8 +13442,12 @@
     "menuBack": "Close your account",
     "personalAccount": "Personal account",
     "groupYours": "Yours",
+    "groupSettings": "Settings",
     "groupHelp": "Help",
     "groupAccount": "Account",
+    "preferences": "Preferences",
+    "notifications": "Notifications",
+    "help": "Help",
     "purchases": "Purchases",
     "saved": "Saved items",
     "learning": "Your learning",
@@ -14434,7 +14441,18 @@
     "leave": "Leave community",
     "leaveTitle": "Leave {name}?",
     "leaveBody": "You lose access to its posts, chat and events.",
-    "leaveFailed": "Could not leave the community. Try again."
+    "leaveFailed": "Could not leave the community. Try again.",
+    "copyInvite": "Copy invite link",
+    "resetInvite": "Reset invite link",
+    "inviteCopied": "Invite link copied",
+    "inviteCount": "{count} joined",
+    "inviteOff": "Invite links are off",
+    "inviteSlow": "Try again in a minute",
+    "resetInviteTitle": "Reset your invite link?",
+    "resetInviteBody": "Your current link stops working.",
+    "resetInviteConfirm": "Reset link",
+    "inviteResetCopied": "New invite link copied",
+    "inviteReset": "Invite link reset"
   },
   "StoreDashboard": {
     "title": "Store",
@@ -14469,7 +14487,6 @@
   },
   "AccountScreens": {
     "back": "Back",
-    "more": "More",
     "preferences": {
       "title": "Preferences",
       "groupSettings": "Settings",
@@ -14480,7 +14497,8 @@
       "rights": "Response preferences",
       "language": "Language",
       "email": "Email",
-      "deleteAccount": "Delete account"
+      "deleteAccount": "Delete account",
+      "calendarSync": "Calendar sync"
     },
     "notifications": {
       "title": "Notifications",
@@ -14570,5 +14588,61 @@
     "exitFullscreen": "Exit full screen",
     "videoUnavailable": "This video can't be played here.",
     "audioUnavailable": "This audio can't be played here."
+  },
+  "CalendarSync": {
+    "line": "Your community events in your calendar app.",
+    "get": "Get calendar link",
+    "link": "Private calendar link",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Could not copy",
+    "add": "Add to calendar",
+    "on": "Calendar sync is on",
+    "reset": "Reset link",
+    "off": "Turn off",
+    "resetTitle": "Reset calendar link?",
+    "resetBody": "Calendars using the current link stop updating.",
+    "offTitle": "Turn off calendar sync?",
+    "offBody": "Calendars using this link stop updating.",
+    "cancel": "Cancel",
+    "failed": "Something went wrong. Try again.",
+    "turnedOff": "Calendar sync turned off"
+  },
+  "CommunitySupport": {
+    "views": "Messages views",
+    "chats": "Chats",
+    "support": "Support",
+    "unread": "{count, plural, one {# support conversation unread} other {# support conversations unread}}",
+    "unreadMessages": "{count, plural, one {# unread message} other {# unread messages}}",
+    "title": "Support",
+    "withHosts": "With the hosts",
+    "closedShort": "Closed",
+    "closed": "This conversation is closed.",
+    "memberEmpty": "Questions for the hosts?",
+    "open": "Message the hosts",
+    "failed": "Something went wrong. Try again.",
+    "status": "Conversation status",
+    "loading": "Loading…",
+    "assignedTo": "Assigned to {name}",
+    "assignedToYou": "Assigned to you",
+    "unassigned": "Unassigned",
+    "inboxEmpty": "No open conversations",
+    "closedEmpty": "No closed conversations",
+    "more": "Show more",
+    "menu": "Conversation actions",
+    "assignMe": "Assign to me",
+    "assignHost": "Assign to",
+    "unassign": "Clear assignment",
+    "close": "Close conversation",
+    "reopen": "Reopen",
+    "formerMember": "Former member",
+    "host": "Host",
+    "pick": "Pick a conversation",
+    "pickMember": "Open your support conversation",
+    "supportAccess": "Support",
+    "permissionFailed": "Could not change support access",
+    "openChip": "Open",
+    "closedChip": "Closed",
+    "many": "99+"
   }
 }

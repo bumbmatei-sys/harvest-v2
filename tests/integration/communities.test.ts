@@ -113,7 +113,7 @@ it("publishes only a ready community, keeps it ready while live, lists members f
   const draft = await publishCommunity(f.db, "c-a-owner", a, a1, { version: published.version, published: false });
   expect(draft.status).toBe("draft");
   const members = await listCommunityMembers(f.db, "c-a-owner", a, a1);
-  expect(members[0]).toEqual({ userId: "c-a-owner", name: "c-a-owner", role: "owner", status: "active" });
+  expect(members[0]).toEqual({ userId: "c-a-owner", name: "c-a-owner", role: "owner", status: "active", canManageSupport: false });
   expect(Object.keys(members[0])).not.toContain("email");
   // The roster is for managers only, and never for another ministry.
   await expect(listCommunityMembers(f.db, "c-a-viewer", a, a1)).rejects.toMatchObject({ status: 403 });

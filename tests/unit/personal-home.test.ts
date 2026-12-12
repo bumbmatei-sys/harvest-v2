@@ -4,7 +4,7 @@ import { latestNotices, parseActivityKind, personalActivity, personalHomeRows, p
 describe("personal Home (M10)", () => {
   it("shows a fixed default set of four quick actions, each opening a page that exists", () => {
     expect(personalQuickActions.map((action) => action.id)).toEqual(["notes", "saved", "learning", "discover"]);
-    expect(personalQuickActions.map((action) => action.href)).toEqual(["/account/notes", "/discover?saved=1", "/account/learning", "/discover"]);
+    expect(personalQuickActions.map((action) => action.href)).toEqual(["/account/notes", "/account/saved", "/account/learning", "/discover"]);
   });
   it("merges each community's notifications newest first and keeps the first rows", () => {
     const a = [{ id: "a1", createdAt: "2026-12-10T09:00:00.000Z" }, { id: "a2", createdAt: "2026-12-08T09:00:00.000Z" }];

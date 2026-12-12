@@ -25,6 +25,7 @@ import DmNewMessageDialog from "./dm-new-message-dialog";
 import { DmPeople, type DmPeoplePerson } from "./dm-people";
 import { DmPane } from "./dm-pane";
 import { MemberProfileSheet, type ProfilePerson } from "./member-profile-sheet";
+import { MessagesSegments, SupportHostMenu, SupportList, supportConversation, useSupport, type SupportThread } from "./support-view";
 
 /** Private messages inside the chat area: the conversation list beside the open conversation (one pane at a time on phones). */
 export function DmLayout({ slug, me, initial, initialConversation, members, hidden = [], host }: {
@@ -55,6 +56,13 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const paneHeading = useRef<HTMLHeadingElement>(null);
   const nameButton = useRef<HTMLButtonElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
+  // M20 (Eden 23/42): Chats and Support. Members have one support conversation with the hosts; hosts have the support inbox.
+  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport");
+  const [view, setView] = useState<"chats" | "support">("chats"), [supportId, setSupportId] = useState<string>();
+  const supportThread: SupportThread | undefined = support.threads.find(row => row.id === supportId) ?? (support.mine?.id === supportId ? support.mine ?? undefined : undefined);
+  const directory = members;
+  const hosts = members.filter(member => member.role === "owner" || member.role === "admin").map(member => ({ userId: member.userId, name: member.name }));
+  const supportTitle = supportThread ? support.host ? directory.find(entry => entry.userId === supportThread.memberId)?.name || t("formerMember") : tSupport("title") : "";
   // Inside the community shell with the phone dock (PR #535), the list shows under the community header; elsewhere it keeps its own full-screen header.
   const root = useRef<HTMLDivElement>(null), [dock, setDock] = useState(false);
   useEffect(() => setDock(!!root.current?.closest("[data-community-dock]")), []);
@@ -97,6 +105,11 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
     setSelected(id);
     setShowMobilePane(true);
     setError("");
+    if (!desktop) requestAnimationFrame(() => paneHeading.current?.focus());
+  }
+  function selectSupport(thread: SupportThread) {
+    setSupportId(thread.id);
+    setShowMobilePane(true);
     if (!desktop) requestAnimationFrame(() => paneHeading.current?.focus());
   }
   function backToList() {
@@ -146,14 +159,28 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
         <div className={cn(chrome && "max-lg:hidden")}>{newButton}</div>
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
+      {support.available && <MessagesSegments value={view} onChange={setView} supportUnread={support.unread} />}
       {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new=""
-        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", !chrome && "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", (!chrome || view === "support") && "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
-      {sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }}>{peopleList}</DmList>
+      {view === "support" && support.available ? <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} />
+        : sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }}>{peopleList}</DmList>
         : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p>{peopleList}</div>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-phone-fullscreen={showMobilePane ? "" : undefined}>
-      {conversation ? <>
+      {view === "support" && supportThread ? <>
+        <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={backToList} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
+          subtitle={supportThread.status === "closed" ? tSupport("closedShort") : support.host ? (supportThread.assignedTo ? tSupport(supportThread.assignedTo === me ? "assignedToYou" : "assignedTo", { name: directory.find(entry => entry.userId === supportThread.assignedTo)?.name || t("formerMember") }) : tSupport("unassigned")) : undefined}
+          onInfo={() => { if (!support.host) return; const member = members.find(entry => entry.userId === supportThread.memberId); setProfileMessage(false); setProfile({ name: supportTitle, role: member?.role, joinedAt: member?.joinedAt }); }}>
+          {support.host && <SupportHostMenu thread={supportThread} me={me} hosts={hosts} onUpdate={change => void support.update(supportThread.id, change)} />}
+        </ChatHeader>
+        {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
+        {support.error && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{tSupport("failed")}</AlertDescription></Alert>}
+        <DmPane key={`support:${supportThread.id}`} slug={slug} me={me} conversation={supportConversation(supportThread, supportTitle)} policy="members" blocked={false} online={online} focused={focused}
+          draft={drafts[supportThread.id] ?? emptyChatDraft} setDraft={draft => setDrafts(current => ({ ...current, [supportThread.id]: draft }))}
+          onRead={support.refresh} onUnblock={() => {}}
+          support={{ closed: tSupport("closed"), authorName: id => id === supportThread.memberId && support.host ? supportTitle : directory.find(entry => entry.userId === id)?.name || tSupport(support.host ? "formerMember" : "host") }} />
+      </> : view === "chats" && conversation ? <>
         <ChatHeader person={name} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
           headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden">
           <Button variant="ghost" size="icon" className="size-11" aria-pressed={conversation.muted} aria-label={t(conversation.muted ? "unmute" : "mute")}
@@ -176,7 +203,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
           onRead={refreshList} onUnblock={() => unblock(conversation)}
           afterReport={conversation.otherId && !blocked ? close => <Button variant="outline" className="min-h-11" onClick={() => { close(); setConfirmBlock(true); }}>{t("blockThisPerson")}</Button> : undefined} />
       </> : <div className="flex flex-1 items-center justify-center p-6">
-        <p role="status" className="text-center text-sm text-muted-foreground">{t(selected ? "notAvailable" : "pick")}</p></div>}
+        <p role="status" className="text-center text-sm text-muted-foreground">{view === "support" ? tSupport(support.host ? "pick" : "pickMember") : t(selected ? "notAvailable" : "pick")}</p></div>}
     </section>
     <DmNewMessageDialog key={composeTo?.id ?? "anyone"} open={composeOpen} onOpenChange={setComposeOpen} slug={slug} person={composeTo}
       onStarted={id => { void loadList().then(() => select(id)); }} />

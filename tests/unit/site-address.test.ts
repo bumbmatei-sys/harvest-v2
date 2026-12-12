@@ -1,11 +1,12 @@
+import { readFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acceptsLegacyCallback, appLink, appOrigin, bioLink, blogImageLink, blogLink, blogRssLink, campaignInvitationLink,
   communityInviteLink, communityLink, communityPostLink, communityUnsubscribeLinks, connectClaimLink, connectExportLink, connectLinks, deploySiteAddressVars,
   eventCalendarLink, giveCoverLink, giveLink, legacyRedirect, marketingOrigin, metadataBase, newsletterFileLink, newsletterSignupLink,
-  newsletterUnavailableLink, newsletterUnsubscribeLink, readSiteAddresses, signInLink,
+  newsletterUnavailableLink, newsletterUnsubscribeLink, readSiteAddresses, readWorkerSiteAddresses, servesRequestOrigin, signInLink,
 } from "../../src/lib/site-address";
 
 const app = "https://app.example.invalid";
@@ -151,4 +152,46 @@ it("never writes a Harvest domain name into code, messages or static files", asy
     if (/\btheharvest(?:os)?\.[a-z]{2,}\b/i.test(await readFile(path, "utf8"))) violations.push(path);
   }
   expect(violations).toEqual([]);
+});
+
+describe("the committed staging site address", () => {
+  // cloudflare/staging.json is the one place staging's address is set; the deploy writes it to BETTER_AUTH_URL.
+  const deploy = JSON.parse(readFileSync("cloudflare/staging.json", "utf8")) as Record<string, string>;
+  const env = { BETTER_AUTH_URL: deploy.CF07_STAGING_ORIGIN, HARVEST_PRODUCTION_ORIGIN: deploy.CF07_PRODUCTION_ORIGIN,
+    ...deploySiteAddressVars(deploy, "CF07_STAGING", deploy.CF07_STAGING_ORIGIN) };
+  const addresses = readWorkerSiteAddresses(env, "staging");
+  const [old] = addresses.legacy;
+
+  it("serves the new staging host and keeps the old one as a transition origin", () => {
+    expect(addresses.app).toBe(deploy.CF07_STAGING_ORIGIN);
+    expect(addresses.legacy).toEqual([deploy.CF07_STAGING_LEGACY_ORIGINS]);
+    expect(addresses).toMatchObject({ trustedOrigins: [addresses.app], cookieDomain: undefined, marketing: addresses.app });
+    expect(addresses.app).not.toBe(deploy.CF07_PRODUCTION_ORIGIN);
+    expect(servesRequestOrigin(new Request(`${addresses.app}/sign-in`), addresses)).toBe(true);
+    expect(servesRequestOrigin(new Request(`${addresses.app}/api/workspaces`, { method: "POST" }), addresses)).toBe(true);
+  });
+
+  it("sends old-host pages to the new host and still accepts its registered callbacks", () => {
+    const page = new Request(`${old}/c/CODE?x=1`);
+    expect(servesRequestOrigin(page, addresses)).toBe(false);
+    expect(legacyRedirect(page, addresses)?.headers.get("location")).toBe(`${addresses.app}/c/CODE?x=1`);
+    expect(servesRequestOrigin(new Request(`${old}/api/auth/callback/example`), addresses)).toBe(true);
+    expect(servesRequestOrigin(new Request(`${old}/api/newsletter/unsubscribe`, { method: "POST" }), addresses)).toBe(true);
+    expect(servesRequestOrigin(new Request(`${old}/api/workspaces`, { method: "POST" }), addresses)).toBe(false);
+  });
+
+  it("refuses every other host", () => {
+    for (const other of [deploy.CF07_PRODUCTION_ORIGIN, "https://elsewhere.example.invalid", addresses.app.replace("https:", "http:")]) {
+      for (const path of ["/sign-in", "/api/auth/callback/example"]) {
+        const request = new Request(other + path);
+        expect(servesRequestOrigin(request, addresses)).toBe(false);
+        expect(legacyRedirect(request, addresses)).toBeUndefined();
+      }
+    }
+  });
+
+  it("builds staging links, feeds and QR addresses on the new host", () => {
+    vi.stubEnv("BETTER_AUTH_URL", deploy.CF07_STAGING_ORIGIN);
+    for (const [build, path] of builders) expect(build()).toBe(deploy.CF07_STAGING_ORIGIN + path);
+  });
 });

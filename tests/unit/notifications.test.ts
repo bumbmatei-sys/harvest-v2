@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { notificationHref, prefForKind, summaryKey, unreadDisplay, type NotificationView } from "@/lib/notifications";
 
 // C15a: pure notification rules.
-const item = (over: Partial<NotificationView>): NotificationView => ({ id: "n", kind: "reply", targetType: "post", postId: "p1", actorName: "Ana", count: 1, detail: {}, read: false, createdAt: "", ...over });
+const item = (over: Partial<NotificationView>): NotificationView => ({ id: "n", kind: "reply", targetType: "post", postId: "p1", actorUserId: "ana", actorName: "Ana", actorPhotoUrl: null, actorUnavailable: false, count: 1, detail: {}, read: false, createdAt: "", ...over });
 
 describe("unreadDisplay", () => {
   it("shows exact counts up to 99 and caps above", () => {
