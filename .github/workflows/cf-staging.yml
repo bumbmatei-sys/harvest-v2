@@ -79,3 +79,9 @@ jobs:
           cache=$(curl -s -D - -o /dev/null "$CF07_STAGING_ORIGIN/sign-in" | tr -d '\r' | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
           echo "cache-control $cache"
           test "$cache" = "private, no-store"
+          # Old staging addresses (CF07_STAGING_LEGACY_ORIGINS) send pages to the same path on the new one.
+          for old in ${CF07_STAGING_LEGACY_ORIGINS//,/ }; do
+            location=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$old/sign-in?check=1")
+            echo "legacy $location"
+            test "$location" = "301 $CF07_STAGING_ORIGIN/sign-in?check=1"
+          done

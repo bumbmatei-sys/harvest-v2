@@ -22,7 +22,7 @@ Staging, the rehearsal and the measured numbers: [cloudflare-staging.md](cloudfl
 
 | Piece | File | Notes |
 | --- | --- | --- |
-| Production settings (IDs and names, no secrets) | `cloudflare/production.json` | Placeholders on purpose: origin `production.example.invalid`, Hyperdrive all zeros, sender `example.invalid` |
+| Production settings (IDs and names, no secrets) | `cloudflare/production.json` | Planned addresses (12 Dec): origin `https://app.theharvestos.com`, marketing `https://theharvestos.com`. Placeholders on purpose: Hyperdrive all zeros, sender `example.invalid`, so the generator still refuses to build production |
 | Config generator | `scripts/cf-prepare-production.ts` | Fails closed: refuses the placeholders, `workers.dev`, test hosts, anything named or equal to a staging resource, and a `cloudflare/staging.json` whose production guards do not name the same origin and Hyperdrive. No `resend` alias, no `MAILBOX`, no routes, `workers_dev` and preview URLs off, placement `aws:eu-central-1`, minified, no source maps |
 | Tests | `tests/unit/cf08-prepare-production.test.ts` | Placeholders, staging values and test hosts refused; a filled config is production-only |
 | Workflow | `.github/workflows/cf-production.yml` | Manual, `main` only, and only when `main` is exactly the approved `expected_sha` |

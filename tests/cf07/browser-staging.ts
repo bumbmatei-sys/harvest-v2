@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { chromium, type Page, type Response } from "playwright";
 import { checkForLeaks } from "../cf03/leak-scan";
@@ -7,7 +8,7 @@ import { checkForLeaks } from "../cf03/leak-scan";
 // CF-07e browser smoke of the staging Worker in a real Chromium: sign-in page, OTP sign-in through the form with the
 // synthetic mailbox helper, the ministries page, one module page (CRM people), light and dark, and phone width.
 // The local Playwright suite cannot point at staging (it starts its own server and seeds the local database), so this
-// is a separate script. Skips by default and in CI; refuses any origin other than a harvest-staging workers.dev host.
+// is a separate script. Skips by default and in CI; refuses any app origin other than the committed staging address.
 // The operator injects origins and tokens; nothing here prints them. Optional CF07_SCREENSHOTS=<dir> saves screenshots.
 if (process.env.CI || process.env.CF07_RUN_STAGING !== "1") {
   console.log("SKIP CF-07 staging browser smoke");
@@ -16,9 +17,11 @@ if (process.env.CI || process.env.CF07_RUN_STAGING !== "1") {
   const harness = new URL(process.env.CF07_HARNESS_ORIGIN ?? "").origin;
   const token = process.env.CF07_HARNESS_TOKEN ?? "";
   const needles = (process.env.CF07_NEEDLES ?? "").split(",").filter((value) => value.length >= 16);
+  // The app runs only on the committed staging address (cloudflare/staging.json); the mailbox helper stays on workers.dev.
+  const deploy = JSON.parse(readFileSync("cloudflare/staging.json", "utf8")) as Record<string, string>;
   const stagingHost = /^https:\/\/harvest-staging(?:-[a-z0-9]+)?\.[a-z0-9-]+\.workers\.dev$/;
-  if (!stagingHost.test(origin) || !stagingHost.test(harness) || origin === harness || token.length < 32 || needles.length < 3) {
-    throw new Error("Set CF07_STAGING_ORIGIN and CF07_HARNESS_ORIGIN to harvest-staging workers.dev origins, CF07_HARNESS_TOKEN and CF07_NEEDLES");
+  if (origin !== deploy.CF07_STAGING_ORIGIN || origin === deploy.CF07_PRODUCTION_ORIGIN || !stagingHost.test(harness) || origin === harness || token.length < 32 || needles.length < 3) {
+    throw new Error("Set CF07_STAGING_ORIGIN to the staging app origin in cloudflare/staging.json, CF07_HARNESS_ORIGIN to the harvest-staging workers.dev helper, CF07_HARNESS_TOKEN and CF07_NEEDLES");
   }
   needles.push(token);
   const shots = process.env.CF07_SCREENSHOTS;
