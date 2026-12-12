@@ -29,6 +29,8 @@ export const users = pgTable("users", {
 export const userProfiles = pgTable("user_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   cityRegion: text("city_region"),
+  bio: text("bio"),
+  timeZone: text("time_zone"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
@@ -37,6 +39,8 @@ export const userProfiles = pgTable("user_profiles", {
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
+  check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),
+  check("user_profile_time_zone", sql`length(${t.timeZone}) between 1 and 64`),
   check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
