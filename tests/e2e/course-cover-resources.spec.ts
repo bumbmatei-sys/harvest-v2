@@ -6,7 +6,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // Courses and products (free): the owner sets a cover on the Details step and attaches a file to a lesson, lists the course in Discover from the Publish
-// step; the cover shows on the landing page and the learner view; an enrolled learner downloads the lesson's file from Resources; a course without files
+// step; the cover shows on the landing page and the learner view; an enrolled learner opens the lesson's file inside Harvest (FA-9, no download link); a course without files
 // shows the empty state. Synthetic data and the loopback storage mock only.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
@@ -157,9 +157,14 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await expect(learner.locator("article[data-lesson-kind=text]")).toBeVisible();
   await expect(learner.locator("article [data-course-host]")).toHaveCount(1);
   await expect(learner.locator("aside [data-course-modules]")).toBeVisible();
-  const href = await lessonFiles.getByRole("link", { name: "Download prayer-guide.txt" }).getAttribute("href");
+  // FA-9: lesson files open inside Harvest (no download link); the signed route still serves the bytes the viewer reads.
+  expect(await lessonFiles.locator("a[download], a[href*='/attachments/']").count()).toBe(0);
+  await lessonFiles.getByRole("button", { name: "Open prayer-guide.txt" }).click();
+  await expect(learner.locator("[data-file-viewer] [data-file-view=text]")).toContainText("Prayer guide");
+  await learner.locator("[data-file-viewer]").getByRole("button", { name: "Back" }).click();
+  const href = ((await (await learner.request.get(`/api/catalog/${slug}/resources`)).json()).items as { downloadHref: string }[])[0].downloadHref;
   expect(href).toMatch(new RegExp(`^/api/catalog/${slug}/lessons/[0-9a-f-]{36}/attachments/[0-9a-f-]{36}\\?grant=`));
-  const downloaded = await learner.request.get(href!);
+  const downloaded = await learner.request.get(href);
   expect(downloaded.status()).toBe(200);
   expect(await downloaded.text()).toContain("Prayer guide");
   await learner.getByRole("link", { name: "Next lesson" }).click();
