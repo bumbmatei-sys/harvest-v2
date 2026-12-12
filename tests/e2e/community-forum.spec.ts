@@ -109,7 +109,7 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
 
     // A member writes a full post; the hosts-only category is not offered.
     const a = author.page;
-    await a.getByRole("button", { name: "What's on your mind?", exact: true }).click();
+    await a.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
     const composer = a.getByRole("dialog", { name: "New post" });
     await composer.getByLabel("Title", { exact: true }).fill("Romans reading plan");
     await composer.getByLabel("Category", { exact: true }).click();
@@ -210,10 +210,10 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(a).toHaveURL(/sort=best/);
     await a.getByRole("link", { name: /Announcements/ }).click();
     await expect(a.getByText("No posts yet", { exact: true })).toBeVisible();
-    await expect(a.getByRole("button", { name: "What's on your mind?", exact: true })).toBeVisible();
+    await expect(a.getByRole("button", { name: /^(What's on your mind\?|New post)$/ })).toBeVisible();
     await a.goto(`/communities/${slug}/forum`);
     await shoot(a, "forum");
-    await shoot(a, "composer", async () => { await a.getByRole("button", { name: "What's on your mind?", exact: true }).click(); await expect(a.getByRole("dialog", { name: "New post" })).toBeVisible(); });
+    await shoot(a, "composer", async () => { await a.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); await expect(a.getByRole("dialog", { name: "New post" })).toBeVisible(); });
 
     // A member cannot post into the hosts-only category through the API either.
     const cats = (await (await page.request.get(`/api/workspaces/${tenant}/communities/${community.id}/categories`)).json()) as { id: string; name: string }[];
@@ -321,7 +321,7 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
       ["feed", `/communities/${slug}/forum`],
       ["post", `/communities/${slug}/posts/${post.id}`],
       ["menu", `/communities/${slug}/posts/${post.id}`, async () => { await r.getByRole("button", { name: "More actions for Thursday study notes" }).click(); await expect(r.getByRole("menuitem", { name: "Report", exact: true })).toBeVisible(); }],
-      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: "What's on your mind?", exact: true }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
+      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
     ];
     for (const [name, url, prepare] of scenes) for (const scheme of ["light", "dark"] as const) {
       await r.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -338,8 +338,9 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
             r.getByRole("button", { name: "Write a reply" }), r.getByRole("button", { name: "Reply", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         if (label === "phone" && name === "feed") {
-          for (const target of [r.getByRole("button", { name: "What's on your mind?", exact: true }), r.getByRole("button", { name: "Attach", exact: true }), r.getByRole("button", { name: "Photo", exact: true }),
-            r.getByRole("link", { name: "All posts", exact: true }), r.getByRole("link", { name: "Best this week", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          // Eden 25: the pencil button opens the composer; one compact row holds the sort and the category chips.
+          for (const target of [r.getByRole("button", { name: "New post", exact: true }), r.getByRole("button", { name: /^Sort posts/ }),
+            r.getByRole("link", { name: "All", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await r.screenshot({ path: `${shots}/${name}-${label}-${scheme}.png`, fullPage: true });
       }

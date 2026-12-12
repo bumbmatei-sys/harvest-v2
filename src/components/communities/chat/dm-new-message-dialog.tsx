@@ -1,9 +1,10 @@
-/** Derived from bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/new-message-dialog.tsx. Harvest changes: docs/ui-sources.md. */
+/** Derived from bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/new-message-dialog.tsx; full screen on phones through phoneFormDialog (dashboard-modal19, approved 3 Dec 2026). Harvest changes: docs/ui-sources.md. */
 "use client";
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { phoneFormDialog } from "@/lib/phone-form";
 import { chatBody } from "@/lib/chat";
 import type { DmFailure, DmPerson } from "@/lib/dm-view";
 import { failureKey, startDirectMessage, useRetryId } from "./dm-api";
@@ -26,17 +27,20 @@ export default function NewMessageDialog({
   onOpenChange,
   slug,
   onStarted,
+  person,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   slug: string;
   onStarted: (conversationId: string) => void;
+  /** Opens with this person already chosen (Say hi, Harvest Mobile M13). Give the dialog a `key` per person so the choice starts fresh. */
+  person?: DmPerson;
 }) {
   const t = useTranslations("CommunityDm");
   const [retryId, clearRetry] = useRetryId();
   const [contacts, setContacts] = useState<DmPerson[] | null>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<DmPerson>();
+  const [selected, setSelected] = useState<DmPerson | undefined>(person);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<DmFailure>();
@@ -91,7 +95,8 @@ export default function NewMessageDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden" aria-describedby={undefined}>
+      <DialogContent data-phone-form="" className={cn("sm:max-w-lg p-0 gap-0 overflow-hidden", phoneFormDialog, "max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]")} aria-describedby={undefined}
+        onOpenAutoFocus={person ? (event) => { event.preventDefault(); document.getElementById("dm-first-message")?.focus(); } : undefined}>
         <DialogHeader className="p-6 pb-2 text-start">
           <DialogTitle className="text-xl">{t("newMessage")}</DialogTitle>
         </DialogHeader>

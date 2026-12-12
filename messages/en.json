@@ -3482,7 +3482,27 @@
     "rejoin": "Rejoin",
     "editAnswers": "Edit answers",
     "resubmit": "Send",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "phone": {
+      "search": "Search communities",
+      "chipsLabel": "Show",
+      "chips": {
+        "all": "All",
+        "joined": "Joined",
+        "invited": "Invited",
+        "pending": "Applications",
+        "hosted": "Hosted",
+        "removed": "Removed"
+      },
+      "count": "{count, plural, one {# community} other {# communities}}",
+      "empty": "No communities here yet",
+      "noMatch": "No community found",
+      "explore": "Explore communities",
+      "chat": "Chat",
+      "messages": "Messages",
+      "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
+      "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}"
+    }
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -3613,8 +3633,10 @@
     "reply": "Reply",
     "replyPlaceholder": "Write a reply",
     "categories": "Categories",
+    "all": "All",
     "allPosts": "All posts",
     "hostsOnly": "Hosts only",
+    "sortCurrent": "Sort posts: {sort}",
     "sort": "Sort posts",
     "sorts": {
       "new": "New",
@@ -3763,6 +3785,7 @@
     "skip": "Skip to content",
     "navigation": "Community",
     "myCommunities": "My communities",
+    "more": "More",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"
   },
@@ -4237,7 +4260,11 @@
     "sendFailed": "Couldn’t send. Send again to retry.",
     "notAvailable": "This isn’t available right now.",
     "slowDown": "Try again in {seconds, plural, one {# second} other {# seconds}}.",
-    "slowDownShort": "You’re sending too fast. Try again soon."
+    "slowDownShort": "You’re sending too fast. Try again soon.",
+    "peopleYouCanMessage": "People you can message",
+    "sayHi": "Say hi",
+    "sayHiTo": "Say hi to {name}",
+    "seeEveryone": "See everyone"
   },
   "Report": {
     "action": "Report",
@@ -4651,6 +4678,7 @@
     "calendar": "Calendar",
     "list": "List",
     "viewLabel": "Event view",
+    "viewCurrent": "Event view: {view}",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "dayCell": "{day}, {count, plural, =0 {no events} one {# event} other {# events}}",
@@ -5051,6 +5079,7 @@
       "day": "Day",
       "time": "Time",
       "removeSlot": "Remove slot",
+      "natural": "Natural posting times",
       "addSlot": "Add slot",
       "save": "Save",
       "back": "Back",
@@ -5366,7 +5395,13 @@
       "authorLabel": "{action}: {accounts}",
       "cardCounter": "{count} · {state}",
       "titleCount": "{used}/{limit}",
-      "labelFor": "{label} · {platform}"
+      "labelFor": "{label} · {platform}",
+      "dictation": "Dictate",
+      "dictationStop": "Stop dictating",
+      "dictationListening": "Listening",
+      "dictationNote": "Your browser may use its own speech service to turn your voice into text.",
+      "dictationBlocked": "Allow the microphone to dictate.",
+      "dictationFailed": "Dictation stopped. Try again."
     }
   },
   "SocialAutoDm": {
@@ -6150,6 +6185,14 @@
       "reminders": {
         "due": "Task due reminders",
         "overdue": "Overdue task reminders"
+      },
+      "areas": {
+        "communities": "Communities",
+        "office": "Office",
+        "social": "Social",
+        "taskAssignments": "Task assignments",
+        "volunteers": "Volunteers",
+        "ministryAdministration": "Ministry admin"
       },
       "close": "Close"
     },
@@ -13101,7 +13144,8 @@
       "topPosts": "Top posts",
       "bottomPosts": "Bottom posts",
       "likes": "{count, plural, one {# like} other {# likes}}",
-      "age": "{days}d"
+      "age": "{days}d",
+      "usual": "{multiple}× usual"
     },
     "inbox": {
       "title": "Social inbox"
@@ -13276,7 +13320,41 @@
     "profile": "Your profile",
     "communities": "Your communities",
     "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Try again."
+    "signOutFailed": "Could not sign out. Try again.",
+    "menuBack": "Close your account",
+    "personalAccount": "Personal account",
+    "groupYours": "Yours",
+    "groupHelp": "Help",
+    "groupAccount": "Account",
+    "purchases": "Purchases",
+    "saved": "Saved items",
+    "learning": "Your learning",
+    "notes": "Your notes",
+    "resources": "Free resources",
+    "responseRights": "Response preferences",
+    "ministry": "Switch to ministry",
+    "deleteAccount": "Delete account"
+  },
+  "PersonalHome": {
+    "greeting": "Good to see you, {name}.",
+    "greetingNoName": "Good to see you.",
+    "seeAll": "See all",
+    "yourCommunities": "Your communities",
+    "noCommunities": "No communities yet",
+    "yourSpace": "Your space",
+    "quick": {
+      "notes": "Notes",
+      "saved": "Saved",
+      "learning": "Learning",
+      "discover": "Discover"
+    },
+    "continueLearning": "Continue learning",
+    "noCourses": "No courses yet",
+    "notifications": "Notifications",
+    "noNotifications": "You are all caught up",
+    "purchases": "Purchases",
+    "noPurchases": "Nothing purchased yet",
+    "purchasesTitle": "Purchases"
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",
@@ -14186,6 +14264,40 @@
     "empty": "No joins or enrolments yet",
     "hidden": "Fewer than 5",
     "rangeDates": "{range} · {dates}"
+  },
+  "CommunityExtras": {
+    "hereNow": "{count} here now",
+    "hereFew": "A few here now",
+    "menu": "Community menu",
+    "members": "Members",
+    "copyLink": "Copy link",
+    "rules": "Community rules",
+    "answers": "Your answers",
+    "copied": "Link copied",
+    "copyFailed": "Could not copy",
+    "answersTitle": "Your answers",
+    "answersBack": "Back to the community",
+    "answersEmpty": "You did not answer any questions when you joined.",
+    "answersQuestion": "Question",
+    "replay": "Replay",
+    "recap": "Recap",
+    "openReplay": "Watch the replay",
+    "replayNewTab": "(opens in a new tab)",
+    "addReplay": "Add replay",
+    "editReplay": "Edit replay",
+    "replayLink": "Replay link",
+    "replayLinkInvalid": "Enter an https link.",
+    "recapField": "Recap",
+    "recapInvalid": "Write a recap of up to 1,000 characters.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "removeReplay": "Remove replay",
+    "replaySaved": "Replay saved",
+    "replayRemoved": "Replay removed",
+    "leave": "Leave community",
+    "leaveTitle": "Leave {name}?",
+    "leaveBody": "You lose access to its posts, chat and events.",
+    "leaveFailed": "Could not leave the community. Try again."
   },
   "StoreDashboard": {
     "title": "Store",

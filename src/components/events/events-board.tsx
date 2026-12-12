@@ -32,7 +32,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   events: EventItem[]; view: EventsView; month: string; date?: string; base: string; detail: string; now: number; manage?: boolean; emptyAction?: React.ReactNode;
   /** The ministry list on phones (Harvest Mobile M6): search, chips Upcoming / Drafts / Past and the count in the phone list header (PhoneListHead), and the
    * latest past events under an empty upcoming list (Eden 24). Desktop is unchanged. */
-  phone?: { filter: EventsFilter; past: EventItem[] };
+  phone?: { filter: EventsFilter; past: EventItem[]; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
 }) {
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
   const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
@@ -51,7 +51,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
       className={cn("inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4 lg:min-h-9", view === item ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(item === "calendar" ? "month" : item)}</Link>)}
   </nav>;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.
-  const phoneHead = phone && <div {...phoneListFlat} className="hidden phone-list:contents" data-density="compact">
+  const phoneHead = phone?.menu ? <div {...phoneListFlat} className="hidden phone-list:contents"><div {...phoneListSlot("lead")}>{phone.menu}</div></div> : phone && <div {...phoneListFlat} className="hidden phone-list:contents" data-density="compact">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     {view === "list" && <div {...phoneListSlot("chips")}><ChipRow label={t("filtersLabel")} labelHidden className="mx-0 px-0"

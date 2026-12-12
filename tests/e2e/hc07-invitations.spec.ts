@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { expect,test,type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin,signIn } from "./helpers/session";
+import { openAccountMenu } from "./helpers/account-menu";
 test.use({actionTimeout:30000});
 const evidence=process.env.HC07_QA_DIR??join(tmpdir(),"harvest-hc07-qa");
 async function mailbox(){return (await readFile(process.env.HARVEST_E2E_MAILBOX!,"utf8")).trim().split("\n").filter(Boolean).map(line=>JSON.parse(line));}
@@ -60,7 +61,7 @@ for(const scheme of ["light","dark"] as const){
    await expect(visitor.getByRole("link",{name:"Return to the outreach page",exact:true})).toHaveAttribute("href",`/c/${link.publicCode}`);
    expect((await visitor.request.get("/api/workspaces")).ok()).toBe(true);const workspaces=await (await visitor.request.get("/api/workspaces")).json();expect(workspaces).toEqual([]);
    metrics.push(await capture(visitor,`welcome-mobile-${scheme}`));await visitor.setViewportSize({width:768,height:1024});metrics.push(await capture(visitor,`welcome-tablet-${scheme}`));
-   await visitor.getByRole("link",{name:"Manage my profile",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your personal profile",exact:true})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
+   await (await openAccountMenu(visitor)).getByRole("link",{name:"Your profile",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your personal profile",exact:true})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
    await visitor.goto(url);await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();await expect(visitor.getByText("This invitation is unavailable, expired or already used. Free resources are still available.",{exact:true})).toBeVisible();metrics.push(await capture(visitor,`replay-tablet-${scheme}`));
    await writeFile(join(evidence,`metrics-${scheme}.json`),JSON.stringify(metrics,null,2)+"\n");
   }finally{await context.close();}
@@ -102,6 +103,6 @@ test("HC-07 existing personal account, mismatch, switch and decline stay indepen
   // Decline does not consume the invitation. A subsequent verified confirmation can still accept it.
   await wrongPage.goto(url);await wrongPage.getByRole("button",{name:"Continue securely",exact:true}).click();await wrongPage.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();await expect(wrongPage.getByRole("heading",{name:"Welcome to Harvest",exact:true})).toBeVisible();
   const organizations=await (await wrongPage.request.get("/api/workspaces")).json();expect(organizations.map((w:{tenantId:string})=>w.tenantId)).toEqual([ownTenant]);
-  await wrongPage.getByRole("button",{name:"Sign out",exact:true}).click();await expect(wrongPage).toHaveURL(/\/resources\/start$/);
+  await (await openAccountMenu(wrongPage)).getByRole("button",{name:"Sign out",exact:true}).click();await expect(wrongPage).toHaveURL(/\/discover$/);
  }finally{await recipient.close();await wrong.close();}
 });

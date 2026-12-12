@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { expect,test,type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin,signIn } from "./helpers/session";
+import { openAccountMenu } from "./helpers/account-menu";
 test.use({actionTimeout:30000});
 const evidence=process.env.HC06B_QA_DIR??join(tmpdir(),"harvest-hc06b-qa");
 async function capture(page:Page,name:string){
@@ -42,7 +43,7 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   expect((await context.cookies()).some(c=>c.name==="harvest_connect_flow")).toBe(false);
   const replay=await visitor.request.post("/api/connect/invitations/claim",{headers:{origin},data:{action:"confirm"}});expect(replay.status()).toBe(409);
   expect(await (await visitor.request.get("/api/connect/invitations/continuation")).json()).toEqual({next:"/account/welcome"});
-  await visitor.getByRole("link",{name:"Response preferences",exact:true}).click();
+  await (await openAccountMenu(visitor)).getByRole("link",{name:"Response preferences",exact:true}).click();
   await expect(visitor.getByRole("heading",{name:"Your responses",exact:true})).toBeVisible();
   for(const [label,width,height] of [["mobile-small",360,800],["mobile",390,844],["tablet",768,1024],["desktop",1280,900],["desktop-wide",1440,1000]] as const){await visitor.setViewportSize({width,height});await capture(visitor,`rights-${label}-${scheme}`);}
   await visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true}).focus();await visitor.keyboard.press("Enter");await expect(visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true})).toHaveCount(0);

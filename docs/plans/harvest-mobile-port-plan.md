@@ -117,10 +117,10 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 | **Post settings** (short title for video platforms, Made with AI, First comment, Auto repost) | `base.html` `post-settings` | 11 | `option-rows.tsx` (first comment, auto repost with interval and stop rule, Made with AI, link, TikTok privacy and consent, Auto-DM keyword) | BUILT-desktop-only (desktop has more; phone keeps all) | M7 | Social |
 | **Schedule sheet** (posting schedule, next slot, date and time, save as draft, publish now) | `base.html` `open-schedule` | 16 | split button + `schedule-dialog.tsx` | BUILT-desktop-only | M7/M18 | Social |
 | Schedule picker on Publish home (Default ✓, Short-form video, New schedule) | `base.html` `schedule-picker` | 16 | planner schedule menu | BUILT-desktop-only | M18 | Social |
-| Scheduling settings (connected accounts, timezone, slots per weekday, natural times) | `base.html` `scheduling` | 02, 15 | `schedule-manager.tsx` | PARTIAL: accounts, timezone, weekly slots exist; "natural posting times" (spread within slots) does not (server) | M18 | Social |
+| Scheduling settings (connected accounts, timezone, slots per weekday, natural times) | `base.html` `scheduling` | 02, 15 | `schedule-manager.tsx` | BUILT (M18): accounts, timezone, weekly slots, and the "Natural posting times" switch per schedule (`social_schedules.natural`, migration 0235; off by default, phone and desktop): a queue post goes out 1 to 15 minutes after the slot time, deterministic per schedule and slot, before the next slot that day (in real time, so also across a daylight-saving jump) and never before now | M18 | Social |
 | **Scheduled queue** (schedule menu, filter, Drafts row, Upcoming, Sent) | `base.html` | 04 | `planner.tsx` (queue, week/month calendar, filters, reschedule, duplicate, cancel) | BUILT-desktop-only | M7 | Social |
 | Post insights, view sent | `base.html` | 03 | `analytics/post-sheet.tsx` | BUILT-desktop-only | M7 | Social |
-| **Analytics** (platform chips, 30 days, Followers, Views, views per day, best this period, top posts) | `base.html` | 03 | `/social/analytics` (stat cards, series, heatmap, posts) | BUILT-desktop-only | M7 | Social |
+| **Analytics** (platform chips, 30 days, Followers, Views, views per day, best this period, top posts) | `base.html` | 03 | `/social/analytics` (stat cards, series, heatmap, posts) | BUILT-desktop-only; phone top posts show the server's "× usual" (M18: the post's exposure against the median of its account's posts in the period, at least 3 posts, shown from 1.5×) | M7/M18 | Social |
 | Inbox (platform, filter, conversation) | `publish.js` | – | `/social/inbox` | BUILT-desktop-only | M7 | Social |
 | Auto DM (list, toggle, new, edit) | `publish.js` | – | `/social/auto-dm`, `/auto-dm/new`, `/auto-dm/[ruleId]` | BUILT-desktop-only | M7 | Social |
 | Ads (list, new ad) | `publish.js` | – | `/social/ads/*` | BUILT-desktop-only | M7 | Social |
@@ -166,7 +166,7 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 | Forum (categories, pinned, post, comments, likes, save) | `personal-connect.js` | 25 | `/communities/[slug]/forum`, `/posts/[postId]` | BUILT-desktop-only | M13 | Communities |
 | Events (upcoming/past, detail, RSVP) | `personal-connect.js` | 22, 24 | `/communities/[slug]/events`, `/events/[eventId]` | BUILT-desktop-only | M13 | Communities |
 | Messages and people (DMs, member profile) | `personal-connect.js` | 23 | `/communities/[slug]/messages`, `/members`, `/members/[userId]` | BUILT-desktop-only | M13/M20 | Communities |
-| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-desktop-only | M20 | Communities |
+| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-phone: More menu with Members, Copy link (page address), Rules, Your answers (M20); personal invite link and Leave not in the menu | M20 | Communities |
 | Preview, rules and join | `personal-connect.js` | – | `/communities/[slug]`, `join-card.tsx`, `join-dialog.tsx` | BUILT-desktop-only | M13 | Communities |
 
 ### 1.10 Personal app
@@ -191,7 +191,7 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 
 | Area / screen | Prototype source | Eden ref | harvest-v2 equivalent | Status | M | System |
 | --- | --- | --- | --- | --- | --- | --- |
-| Workspace settings (Profile, General, Appearance, Notifications, Team, Connections, Privacy) | `core.js` | 38, 34 | `/settings` (sections), `/social/accounts` | BUILT-desktop-only; Notifications per area is PARTIAL (communities only) | M21 | All |
+| Workspace settings (Profile, General, Appearance, Notifications, Team, Connections, Privacy) | `core.js` | 38, 34 | `/settings` (sections), `/social/accounts` | BUILT-desktop-only; Notifications per area BUILT-phone (Settings list switches, M21; app icon not built, assistant language with M9) | M21 | All |
 | Appearance (Day/Night/System minis; 12 themes + Original; search) | `appearance.js`, `appearance-palettes.js`, `appearance.css` | 38 | `/appearance`, `appearance-form.tsx`, `theme-registry.ts` (Harvest, Studio) | PARTIAL: see section 6 | M15 | All |
 
 ### Counts

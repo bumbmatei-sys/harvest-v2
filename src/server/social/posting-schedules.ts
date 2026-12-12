@@ -5,6 +5,7 @@ import { socialPosts, socialSchedules } from "../../db/schema";
 import type { WeeklySlot } from "../../lib/social/composer";
 import { socialPlatforms, type SocialPlatform } from "../../lib/social/platforms";
 import { storedText } from "../../lib/social/composer";
+import { naturalOffsetMinutes, naturalRoom } from "../../lib/social/natural-times";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, versionInput, withPublish } from "./publish-access";
 import { defaultSocialDeps, type SocialDeps } from "./registry";
 
@@ -20,12 +21,13 @@ const fields = z.object({
   name: storedText(120).refine(value => value.trim().length > 0).transform(value => value.trim()),
   timezone: timezoneInput,
   slots: z.array(slot).min(1).max(84).refine(slots => new Set(slots.map(slot => `${slot.day}/${slot.time}`)).size === slots.length),
+  natural: z.boolean().optional(),
 });
 const createInput = fields.extend({ platform: z.enum(socialPlatforms).nullable().default(null) }).strict();
 const updateInput = fields.extend({ version: versionInput }).strict();
 type Schedule = typeof socialSchedules.$inferSelect;
-const asSchedule = ({ id, platform, name, timezone, slots, version, createdAt, updatedAt }: Schedule) =>
-  ({ id, platform, name, timezone, slots, version, createdAt, updatedAt });
+const asSchedule = ({ id, platform, name, timezone, slots, natural, version, createdAt, updatedAt }: Schedule) =>
+  ({ id, platform, name, timezone, slots, natural, version, createdAt, updatedAt });
 
 export function listPostingSchedules(db: Database, user: string, workspace: string, deps = defaultSocialDeps()) {
   return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
@@ -57,7 +59,7 @@ export function changePostingSchedule(db: Database, user: string, workspace: str
       if (queued) throw publishConflict("SCHEDULE_HAS_QUEUE");
     }
     const [row] = await tx.update(socialSchedules).set({
-      ...(update ? { name: update.name, timezone: update.timezone, slots: update.slots } : { archivedAt: sql`now()` }),
+      ...(update ? { name: update.name, timezone: update.timezone, slots: update.slots, ...(update.natural === undefined ? {} : { natural: update.natural }) } : { archivedAt: sql`now()` }),
       version: requestedVersion + 1, updatedAt: sql`now()`,
     }).where(key).returning();
     await auditPublish(tx, tenantId, user, remove ? "social.schedule_archive" : "social.schedule_update", row.id);
@@ -81,8 +83,16 @@ export function plannerDay(timezone: string, instant: Date) {
 }
 
 // Gaps are skipped and overlaps use the earlier occurrence. Weekly slots are wall-clock times.
-export function nextPostingSlot(slots: WeeklySlot[], timezone: string, after: Date, occupied: ReadonlySet<number>) {
+// A slot counts as taken when a queued post sits anywhere from its time to the end of its natural room, so natural and exact times never share one.
+// With `natural` (the schedule id as the seed) the returned time is the slot time plus its deterministic natural offset (M18).
+export function nextPostingSlot(slots: WeeklySlot[], timezone: string, after: Date, occupied: ReadonlySet<number>, natural: { seed: string } | null = null) {
   const format = wallClock(timezone);
+  const busy = [...occupied].sort((a, b) => a - b);
+  const taken = (start: number, end: number) => {
+    let low = 0, high = busy.length;
+    while (low < high) { const middle = (low + high) >> 1; if (busy[middle] < start) low = middle + 1; else high = middle; }
+    return low < busy.length && busy[low] <= end;
+  };
   const localDay = Math.floor(asLocalTimestamp(format, after.getTime()) / dayMs) * dayMs;
   const sorted = [...slots].sort((a, b) => a.time.localeCompare(b.time));
   for (let offset = 0; offset <= horizonDays; offset++) {
@@ -92,12 +102,19 @@ export function nextPostingSlot(slots: WeeklySlot[], timezone: string, after: Da
       const stamp = day + delta * dayMs;
       return asLocalTimestamp(format, stamp) - stamp;
     }))];
-    for (const slot of sorted.filter(slot => slot.day === weekday)) {
+    const today = sorted.filter(slot => slot.day === weekday).map(slot => {
       const [hour, minute] = slot.time.split(":").map(Number);
       const wall = day + hour * 3_600_000 + minute * 60_000;
       const candidates = offsets.map(offset => wall - offset).filter(timestamp => asLocalTimestamp(format, timestamp) === wall);
-      const instant = Math.min(...candidates);
-      if (Number.isFinite(instant) && instant > after.getTime() && instant <= after.getTime() + horizonDays * dayMs && !occupied.has(instant)) return new Date(instant);
+      return { slot, instant: Math.min(...candidates) };
+    }).filter(entry => Number.isFinite(entry.instant));
+    for (const [index, { slot, instant }] of today.entries()) {
+      // The room is wall-clock minutes, capped by the real time to the next slot that day: on a spring-forward day a later slot can be closer
+      // than its wall-clock time says, and neither the natural time nor the taken window may reach it.
+      const next = today.slice(index + 1).find(entry => entry.instant > instant)?.instant;
+      const room = next === undefined ? naturalRoom(slots, slot) : Math.max(0, Math.min(naturalRoom(slots, slot), Math.floor((next - instant - 1) / 60_000)));
+      const at = natural ? instant + naturalOffsetMinutes(natural.seed, instant, room) * 60_000 : instant;
+      if (instant > after.getTime() && at <= after.getTime() + horizonDays * dayMs && !taken(instant, instant + room * 60_000)) return new Date(at);
     }
   }
   return null;
@@ -131,7 +148,8 @@ export async function allocateSlots(tx: Transaction, tenantId: string, platforms
     const busy = await tx.selectDistinct({ scheduledFor: socialPosts.scheduledFor }).from(socialPosts)
       .where(and(eq(socialPosts.tenantId, tenantId), eq(socialPosts.scheduleId, schedule.id), gt(socialPosts.scheduledFor, now),
         ne(socialPosts.draftId, draftId), inArray(socialPosts.status, ["scheduled", "publishing", "published", "unknown"])));
-    const at = nextPostingSlot(schedule.slots, schedule.timezone, now, new Set(busy.flatMap(row => row.scheduledFor ? [row.scheduledFor.getTime()] : [])));
+    const at = nextPostingSlot(schedule.slots, schedule.timezone, now, new Set(busy.flatMap(row => row.scheduledFor ? [row.scheduledFor.getTime()] : [])),
+      schedule.natural ? { seed: schedule.id } : null);
     if (!at) throw publishConflict("NO_FREE_SLOT");
     const selected = { at, timezone: schedule.timezone, scheduleId: schedule.id };
     allocations.set(schedule.id, selected);

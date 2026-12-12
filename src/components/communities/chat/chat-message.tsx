@@ -51,7 +51,7 @@ export function ChatMessageRow({ message, slug, mine, post, mayModerate, restore
       : <span className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>)}
     <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
       {!mine && <div className="flex flex-wrap items-center gap-x-2 text-xs">
-        {profile ? <button type="button" onClick={profile} className="font-medium text-foreground hover:underline">{name}</button> : <span className="font-medium text-foreground">{name}</span>}
+        {profile ? <button type="button" onClick={profile} className="relative font-medium text-foreground hover:underline max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-top-4 max-lg:after:-bottom-3 max-lg:after:content-['']">{name}</button> : <span className="font-medium text-foreground">{name}</span>}
       </div>}
       <Bubble align={mine ? "end" : "start"} variant={mine ? "default" : "muted"} className="max-w-full">
         <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>

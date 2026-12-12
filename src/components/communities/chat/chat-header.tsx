@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import type { ChatChannel } from "@/lib/chat-view";
 
 /** Channel header: back (phone), channel list toggle (tablet), mark, name that opens the channel info, and actions. */
-export function ChatHeader({ channel, person, subtitle, onBack, backLabel, listToggle, onInfo, headingRef, nameRef, children }: {
+export function ChatHeader({ channel, person, subtitle, onBack, backHidden = "md:hidden", backLabel, listToggle, onInfo, headingRef, nameRef, children }: {
   /** A channel, or (private messages) the other person's name with initials in place of a channel mark. */
   channel?: ChatChannel;
   person?: string;
   backLabel?: string;
   subtitle?: string;
   onBack: () => void;
+  /** Where the back button stops showing (the width from which the list sits beside the conversation). */
+  backHidden?: string;
   listToggle: React.ReactNode;
   onInfo: () => void;
   headingRef: Ref<HTMLHeadingElement>;
@@ -27,7 +29,7 @@ export function ChatHeader({ channel, person, subtitle, onBack, backLabel, listT
   const Icon = channel?.accessMode === "all" ? Hash : Lock;
   return <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <Button variant="outline" size="icon" className="size-11 shrink-0 md:hidden" onClick={onBack} aria-label={backLabel ?? t("backToChannels")}><ArrowLeft aria-hidden="true" /></Button>
+      <Button variant="outline" size="icon" className={`size-11 shrink-0 ${backHidden}`} onClick={onBack} aria-label={backLabel ?? t("backToChannels")}><ArrowLeft aria-hidden="true" /></Button>
       {listToggle}
       {person !== undefined ? <UserAvatar name={title} className="size-10" />
         : channel?.emoji ? <UserAvatar name={title} emoji={channel.emoji} className="size-10" />
