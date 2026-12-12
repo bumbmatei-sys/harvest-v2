@@ -99,10 +99,17 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   const surface = useRef<SurfaceHandle | null>(null);
   const [insertMode, setInsertMode] = useState<InsertMode | null>(null), [templatesTick, setTemplatesTick] = useState(0), [outline, setOutline] = useState<Heading[]>([]), [stats, setStats] = useState<SurfaceStats>({ words: 0, characters: 0, readingMinutes: 0 });
+  // Writes sent and still waiting for their answer (see the page-exit save below). A small write is sent with keepalive, so leaving the page
+  // does not cancel it; the browser caps keepalive bodies at 64 KB, so a large content save is sent as a normal request.
+  const inFlight = useRef(0);
   async function patch(fields: Record<string, unknown>) {
-    const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body: { version: version.current, ...fields } });
-    if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
-    return result;
+    inFlight.current++;
+    try {
+      const body = { version: version.current, ...fields };
+      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: JSON.stringify(body).length < 60_000 });
+      if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
+      return result;
+    } finally { inFlight.current--; }
   }
 
   const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
@@ -138,15 +145,15 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   // A hidden tab uses the normal versioned save. On page exit, keepalive lets the last write finish.
   useEffect(() => {
-    const send = () => {
+    const send = (event?: PageTransitionEvent) => {
       if (!rights.write || locked) return;
       const content = surface.current?.getContent();
-      void serialize(async () => {
+      const write = async (base: number) => {
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
         try {
-          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: version.current, ...fields }), keepalive: true });
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: base, ...fields }), keepalive: true });
           if (response.ok) {
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;
@@ -155,7 +162,13 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
           }
         } catch { /* The page may have closed before the request could finish. */ }
-      });
+      };
+      // Leaving for good: a write still queued (behind a save waiting for its answer) would never start, because the page is gone first, so a
+      // change made just before leaving was lost. Send the pending changes now instead. Saves already sent finish on their own (keepalive),
+      // so this write goes on the version they produce (each save adds exactly one); the server's version check refuses it if one of them
+      // did not land. A page kept in the back/forward cache resumes later and keeps the queue.
+      if (event?.type === "pagehide" && !event.persisted) { void write(version.current + inFlight.current); return; }
+      void serialize(() => write(version.current));
     };
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     window.addEventListener("pagehide", send);

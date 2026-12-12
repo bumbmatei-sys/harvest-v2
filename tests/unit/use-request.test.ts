@@ -26,3 +26,11 @@ it("returns status 0 on network failure", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
   expect(await request("/api/x", { method: "GET" })).toEqual({ ok: false, status: 0, error: message("Errors.couldNotConnectPleaseTryAgain") });
 });
+it("sends keepalive only when asked, so a save can outlive the page that sent it", async () => {
+  respond(200, {});
+  await request("/api/x", { method: "PATCH", body: { a: 1 }, keepalive: true });
+  await request("/api/x", { method: "PATCH", body: { a: 1 } });
+  const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+  expect(calls[0][1]).toMatchObject({ keepalive: true });
+  expect(calls[1][1]).not.toHaveProperty("keepalive");
+});
