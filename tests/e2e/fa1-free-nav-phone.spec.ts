@@ -122,9 +122,9 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   const pages = dock.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link")).toHaveText(["Learning", "Notes", "Resources", "Downloads"]);
   await expect(pages.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  expect((await box(member, "[data-phone-pages] a[aria-current=page]")).height).toBe(34);
-  expect(Math.abs((await box(member, "[data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
-  const row = [await box(member, "[data-phone-pages]"), await box(member, "[data-phone-create]")];
+  expect((await box(member, "[data-phone-dock] [data-phone-pages] a[aria-current=page]")).height).toBe(34);
+  expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
+  const row = [await box(member, "[data-phone-dock] [data-phone-pages]"), await box(member, "[data-phone-create]")];
   expect(Math.abs(row[0].y + row[0].height / 2 - (row[1].y + row[1].height / 2))).toBeLessThan(2);
   await audit(member, "free-library-notes");
 
@@ -140,7 +140,7 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   // Discover: the type pills start at the left (its + waits for FA-5 to pass the create options).
   await member.goto("/discover");
   await expect(dock.getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products"]);
-  expect(Math.abs((await box(member, "[data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box(member, "[data-phone-dock] [data-phone-pages]")).x - (await box(member, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
   await audit(member, "free-discover", { widths: [390] });
   // Bible (Coming soon): one section, the + on its main screen.
   await member.goto("/coming-soon/bible");
@@ -171,7 +171,7 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await expect(staffHold.locator("[data-hold-current]")).toHaveCount(1);
   await staff.keyboard.press("Escape");
   await staff.goto(`/workspaces/${tenant}/crm/people`);
-  expect(Math.abs((await box(staff, "[data-phone-pages]")).x - (await box(staff, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box(staff, "[data-phone-dock] [data-phone-pages]")).x - (await box(staff, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
   await staff.goto(`/workspaces/${tenant}/home`);
   await audit(staff, "ministry-home", { widths: [390], targets: false });
   await ministry.close();
