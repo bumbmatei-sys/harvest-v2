@@ -260,7 +260,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       <div className="hidden lg:block"><ChatViewTabs slug={slug} current="channels" unreadMessages={dmUnread} /></div>
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
       {ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}
-      {manage && <PhoneRoundButton dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
+      {manage && <PhoneRoundButton data-scroll-chrome="bottom" dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
         className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-phone-fullscreen={thread ? "" : undefined}>

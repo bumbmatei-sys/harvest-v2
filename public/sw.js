@@ -2,6 +2,9 @@
 const CACHE = "harvest-offline-v2";
 const STATIC = ["/offline.html", "/offline.css", "/icons/icon-192.png", "/icons/icon-512.png"];
 self.addEventListener("install", (event) => {
+  // API requests never use this worker: send them straight to the network, so a save sent with keepalive while the page is being left is
+  // not held up by a worker fetch event that has no page left to answer (Chrome's static routing; older browsers ignore it).
+  if (event.addRoutes) event.waitUntil(Promise.resolve(event.addRoutes([{ condition: { urlPattern: new URLPattern({ pathname: "/api/*" }) }, source: "network" }])).catch(() => undefined));
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(STATIC)));
 });
 self.addEventListener("activate", (event) => {

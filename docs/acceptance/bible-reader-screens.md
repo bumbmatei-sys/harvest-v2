@@ -9,7 +9,7 @@ Founder decisions of 12 Dec 2026: Bible in the free app only; BSB, WEB and KJV i
 - Verse actions: highlight (five theme accent colours), bookmark, reflection, copy, share link.
 - `/bible/books`: books (search, typed reference) then the chapter grid. `/bible/versions` and `/bible/versions/languages` (Suggested and All). `/bible/search`: word search with marked snippets, a typed reference opens it.
 - `/account/bible/saved` (Bible > Bookmarks): search, All / Bookmarks / Highlights / Reflections, rows open the verse.
-- Reader top row (founder, 12 Dec 2026): compact Read, Plans and Saved pills at the top left (32px pills in 44px links); scrolling down hides the top row and the tab bar and slides the chapter pill down to the bottom edge, scrolling up brings them back (`src/lib/bible/use-immersive.ts`; reduced motion drops the slide). TODO: switch to the shared phone-shell hide-on-scroll hook (branch claude/hide-nav-on-scroll) when it merges; the dock rule in globals.css is then removed.
+- Reader top row (founder, 12 Dec 2026): compact Read, Plans and Saved pills at the top left (32px pills in 44px links); scrolling down hides the top row and the tab bar and slides the chapter pill down to the bottom edge, scrolling up brings them back through the shared phone scroll chrome (`data-scroll-chrome="top"` and `"bottom"`, `useScrollChrome()`; PR #560); reduced motion drops the slide.
 - Navigation: the Bible tab opens the reader; Read and Bookmarks pills open the new pages; Plans stays Coming soon.
 
 ## Data adapter (pending the server)

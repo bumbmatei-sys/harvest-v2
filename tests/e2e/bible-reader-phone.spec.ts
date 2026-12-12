@@ -36,38 +36,40 @@ async function phone(browser: Browser, width: number, storageState?: BrowserCont
  * back. Shots: top, scrolled down, scrolled back up.
  */
 async function immersive(page: Page, width: number, mode: string) {
-  const top = page.locator("[data-reader-top]"), tabs = page.locator("[data-phone-tabs]"), chapter = page.locator("[data-phone-dock] [data-reader-chapter]");
+  const html = page.locator("html"), toolbar = page.locator("[data-reader-toolbar]"), tabs = page.locator("[data-phone-tabs]"), chapter = page.locator('[data-reader-bar=phone] [data-reader-chapter]');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(top).not.toHaveAttribute("data-hidden");
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
   // The pills and the round buttons share the row without overlapping.
   const saved = (await page.locator('[data-reader-pill="bookmarks"]').boundingBox())!, search = (await page.locator("[data-reader-search]").boundingBox())!;
   expect(saved.x + saved.width).toBeLessThanOrEqual(search.x + 1);
   await shot(page, `immersive-top-${width}-${mode}`);
-  const above = (await chapter.boundingBox())!.y;
+  const above = (await chapter.boundingBox())!.y, tabTop = (await tabs.boundingBox())!.y;
   await page.mouse.move(width / 2, 400);
   await page.mouse.wheel(0, 700);
-  await expect(top).toHaveAttribute("data-hidden", "true");
-  await expect(page.locator("html")).toHaveAttribute("data-reader-immersive", "");
-  await expect(tabs).not.toBeInViewport();
+  await expect(html).toHaveAttribute("data-chrome-hidden", "");
+  await expect(page.locator("[data-reader-top]")).toHaveAttribute("inert", "");
+  await expect(toolbar).not.toBeInViewport();
   await expect(chapter).toBeInViewport();
-  await expect.poll(async () => (await chapter.boundingBox())!.y).toBeGreaterThan(above + 40);
+  // One movement: the chapter pill moves down by the tab bar's space only (no second shift on top of the dock's).
+  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(52);
   const box = (await chapter.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(box.y + box.height).toBeGreaterThan(tabTop);
   await check(page, "reader immersive", width, mode);
   await shot(page, `immersive-down-${width}-${mode}`);
   await page.mouse.wheel(0, -200);
-  await expect(top).not.toHaveAttribute("data-hidden");
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
   await expect(tabs).toBeInViewport();
   await expect.poll(async () => Math.round((await chapter.boundingBox())!.y)).toBe(Math.round(above));
-  await expect(page.locator("[data-reader-toolbar]")).toBeInViewport();
+  await expect(toolbar).toBeInViewport();
   await shot(page, `immersive-up-${width}-${mode}`);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(top).not.toHaveAttribute("data-hidden");
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
 }
 /** Scrolls back to the top so the reader's top row is shown (it slides away while reading down). */
 async function reveal(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.locator("[data-reader-top]")).not.toHaveAttribute("data-hidden");
+  await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
 }
 const verse = (page: Page, number: number) => page.locator(`[data-reader-text] [data-verse="${number}"]`).first();
 const pageColor = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector("#main-content")!.parentElement!).backgroundColor);
@@ -89,7 +91,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 2).locator("sup")).toContainText("2");
   await expect(verse(page, 8).locator("em")).toHaveText("was sent");
   await expect(page.locator("[data-reader-version]")).toHaveText("KJV");
-  await expect(page.locator("[data-phone-dock] [data-reader-chapter]")).toHaveText("John 1");
+  await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]")).toHaveText("John 1");
   // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first; Plans is Coming soon).
   const pills = page.locator("[data-reader-pills]");
   expect(await pills.getByRole("link").evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]))).toEqual([
@@ -202,17 +204,17 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.locator('[data-reader-pill="bookmarks"]')).toHaveAttribute("href", "/account/bible/saved");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader", 390, mode); await shot(page, `reader-390-${mode}`); await immersive(page, 390, mode); }
   await scheme(page, "light");
-  await page.locator('[data-phone-dock] [data-reader-step="next"]').click();
+  await page.locator('[data-reader-bar=phone] [data-reader-step="next"]').click();
   await expect(page).toHaveURL(/ref=JHN\.2/);
   await expect(page.getByRole("heading", { name: "John 2 isn't available in KJV yet" })).toBeVisible();
-  await expect(page.locator("[data-phone-dock] [data-reader-chapter]")).toHaveText("John 2");
+  await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]")).toHaveText("John 2");
   await check(page, "reader unavailable", 390, "light");
-  await page.locator('[data-phone-dock] [data-reader-step="previous"]').click();
+  await page.locator('[data-reader-bar=phone] [data-reader-step="previous"]').click();
   await expect(page).toHaveURL(/ref=JHN\.1/);
   await expect(verse(page, 14)).toBeVisible();
 
   // Book and chapter picker: books list, then the chapter grid; a typed reference opens directly.
-  await page.locator("[data-phone-dock] [data-reader-chapter]").click();
+  await page.locator("[data-reader-bar=phone] [data-reader-chapter]").click();
   await expect(page).toHaveURL(/\/bible\/books\?/);
   const picker = page.locator("[data-book-picker]");
   await expect(picker.locator("[data-book]")).toHaveCount(66);
@@ -229,7 +231,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 6)).toContainText("goodness and mercy");
   await expect(page.locator("[data-section-heading]").first()).toHaveText("A Psalm of David.");
   await shot(page, "reader-psalm-390-light");
-  await page.locator("[data-phone-dock] [data-reader-chapter]").click();
+  await page.locator("[data-reader-bar=phone] [data-reader-chapter]").click();
   await picker.getByRole("combobox").fill("John 1:5");
   await picker.locator("[data-go-reference]").click();
   await expect(page).toHaveURL(/ref=JHN\.1&verse=5/);

@@ -140,18 +140,6 @@ describe("chapter layout", () => {
   });
 });
 
-describe("immersive reading", () => {
-  it("hides after scrolling down past the top, shows after scrolling up or at the top, and ignores small moves", async () => {
-    const { nextHidden } = await import("../../src/lib/bible/use-immersive");
-    expect(nextHidden(false, 100, 140)).toBe(true);
-    expect(nextHidden(true, 400, 380)).toBe(false);
-    expect(nextHidden(true, 400, 405)).toBe(true);
-    expect(nextHidden(false, 400, 395)).toBe(false);
-    expect(nextHidden(true, 100, 30)).toBe(false);
-    expect(nextHidden(false, 0, 40)).toBe(false);
-  });
-});
-
 describe("fixture personal data on a shared device", () => {
   it("keeps each person's saved verses under their own key and never shows them to the next person", async () => {
     const storage = memoryStorage();

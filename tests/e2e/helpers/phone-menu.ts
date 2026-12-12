@@ -29,3 +29,13 @@ export async function openRecordTab(page: Page, name: "Overview" | "Activity" | 
     await expect(tab).toHaveAttribute("aria-pressed", "true");
   } else if (name === "Consent history") await page.getByRole("tab", { name, exact: true }).click();
 }
+
+/**
+ * Phones hide the bottom tab bar while the page scrolls down (founder, 12 Dec 2026; src/components/phone-nav/scroll-chrome.ts). A spec that
+ * scrolled to the middle of a page and then uses a tab calls this first: it scrolls the page's scroller back to the top, as a person would to
+ * bring the tab bar back, and waits until the tab bar is shown again.
+ */
+export async function revealPhoneTabs(page: Page) {
+  await page.evaluate(() => { for (const element of [document.scrollingElement, document.getElementById("main-content")]) element?.scrollTo(0, 0); });
+  await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
+}
