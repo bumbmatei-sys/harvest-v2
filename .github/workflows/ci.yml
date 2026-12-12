@@ -184,6 +184,27 @@ jobs:
       - run: npm run build
       - run: npm run test:pwa
 
+  worker-startup:
+    # Cloudflare refuses a Worker version whose startup exceeds its CPU limit (error 10021), which only shows at deploy.
+    # Builds the Worker as the deploy workflows do (no Cloudflare credentials) and profiles its startup locally.
+    name: Worker startup
+    if: ${{ inputs.pr_number == '' }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build for Workers (pinned tooling and patches)
+        run: scripts/cf-build.sh
+      - name: Check the Worker startup budget
+        run: node scripts/cf-check-startup.mjs
+
   neon:
     # Applies migrations to a disposable Neon branch. It never runs PR code with the Neon key:
     # it runs only on main (after a merge) or by hand from main, where the scripts, lockfile and

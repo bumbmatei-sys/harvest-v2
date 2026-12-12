@@ -15,4 +15,5 @@ test-results/
 /.wrangler/
 /cloudflare/wrangler.staging.json
 /cloudflare/.wrangler/
+/cloudflare/worker/server.mjs
 audit-shots/

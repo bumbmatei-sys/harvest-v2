@@ -29,7 +29,9 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     throw new Error("Set CF07_STAGING_EMAIL_FROM to a sender on the onboarded domain before switching staging to Cloudflare");
   }
   const config = {
-    name, main: "app-worker.mjs", compatibility_date: "2026-11-19",
+    name, main: "worker/app-worker.mjs",
+    // The OpenNext server handler is its own module, loaded by the first page request (scripts/cf-split-server.mjs).
+    find_additional_modules: true, rules: [{ type: "ESModule", globs: ["**/server.mjs"] }], compatibility_date: "2026-11-19",
     compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
     // Public on workers.dev only when explicitly requested for a hosted run; otherwise unreachable.
     workers_dev: process.env.CF07_STAGING_WORKERS_DEV === "1", preview_urls: false,
@@ -52,7 +54,8 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     observability: { enabled: true },
     // The OpenNext bundle's source maps are about 62 MiB, above the 60 MiB upload limit (error 10021).
     upload_source_maps: false,
-    // Minified, the bundle starts in about 620 ms on Cloudflare instead of failing the 1 s startup limit (26 Nov).
+    // Minified, the bundle started in about 620 ms on Cloudflare (26 Nov); by 12 Dec it failed the 1 s startup limit until
+    // the server handler became a separate module (scripts/cf-split-server.mjs). scripts/cf-check-startup.mjs guards it.
     minify: true,
     // Run next to the Neon database (aws-eu-central-1): each page makes several sequential queries, so a Worker in a
     // distant colo paid an ocean round trip per query (p50 1.78 s from Chicago, 0.63 s with this hint; 26 Nov).
