@@ -79,8 +79,7 @@ afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 it("exports every section of the caller's own data", async () => {
   await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
   const data = await exportMyData(f.db, ydStorage, me, new Date("2026-11-27T10:00:00Z"));
-  expect(data.account).toMatchObject({ bio: "My private bio", timeZone: "Europe/Paris" });
-  expect(data).toMatchObject({ format: "harvest-your-data", version: 1, account: { id: me, email: `${me}@example.invalid`, name: `Name ${me}` } });
+  expect(data).toMatchObject({ format: "harvest-your-data", version: 1, account: { id: me, email: `${me}@example.invalid`, name: `Name ${me}`, bio: "My private bio", timeZone: "Europe/Paris" } });
   expect(rows(data, "ministries")).toEqual([expect.objectContaining({ ministry: "Grace Example Ministry", role: "viewer" })]);
   expect(rows(data, "communities")).toEqual([expect.objectContaining({ community: "Your data club", status: "active", role: "member" })]);
   expect(rows(data, "posts").map((row) => row.title)).toEqual(["My synthetic post"]);
