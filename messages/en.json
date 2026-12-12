@@ -13451,6 +13451,9 @@
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
+    "greetingLine": "A little space to grow today.",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
     "seeAll": "See all",
     "yourCommunities": "Your communities",
     "noCommunities": "No communities yet",
@@ -13463,11 +13466,30 @@
     },
     "continueLearning": "Continue learning",
     "noCourses": "No courses yet",
+    "pickUp": "Pick up where you left off",
+    "continue": "Continue",
+    "allDone": "Every course finished",
     "notifications": "Notifications",
     "noNotifications": "You are all caught up",
+    "comingUp": "Coming up",
+    "noEvents": "Nothing coming up",
     "purchases": "Purchases",
     "noPurchases": "Nothing purchased yet",
-    "purchasesTitle": "Purchases"
+    "purchasesTitle": "Purchases",
+    "activity": {
+      "title": "Your activity",
+      "filters": "Show",
+      "all": "All",
+      "learning": "Learning",
+      "community": "Community",
+      "notes": "Notes",
+      "note": "Lesson note",
+      "noteIn": "Lesson note · {course}",
+      "lessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
+      "member": "A community you belong to",
+      "untitled": "Untitled lesson",
+      "empty": "Nothing here yet"
+    }
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",

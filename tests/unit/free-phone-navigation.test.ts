@@ -36,15 +36,18 @@ describe("free app phone menu (M2)", () => {
     expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library"]);
     expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
-    expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "yours", "discoverCommunities"]);
+    expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "activity", "yours", "discoverCommunities"]);
   });
 });
 
 describe("dock pill row (founder, 11 Dec 2026)", () => {
   it("draws the page pills only when the open section has more than one page", () => {
+    // FA-8: Home > Overview has Dashboard and Activity, so its pills show; Home > Communities > Yours keeps its own pair.
     const home = resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav;
-    expect(home.section?.items.map((item) => item.id)).toEqual(["dashboard"]);
-    expect(phoneDockRow(home)).toEqual({ pills: null, create: false });
+    expect(home.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["dashboard", "/account/welcome", true], ["activity", "/account/activity", false]]);
+    expect(phoneDockRow(home).pills?.items).toHaveLength(2);
+    const events = resolveFreePhoneNavigation({ tab: "events", signedIn: true }).nav;
+    expect(events.section?.items).toHaveLength(2);
     const discover = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "all" } }).nav;
     expect(phoneDockRow(discover).pills?.items).toHaveLength(4);
   });
@@ -78,6 +81,7 @@ describe("free app phone menu (FA-1, FA-3)", () => {
   });
   it("shows the + on main screens only, never on Home > Communities, Learning, or a screen outside the tabs", () => {
     expect(dock("home", "dashboard").create).toBe(true);
+    expect(dock("home", "activity").create).toBe(true);
     expect(dock("library", "notes").create).toBe(true);
     expect(dock("bible").create).toBe(true);
     expect(dock("events").create).toBe(true);
