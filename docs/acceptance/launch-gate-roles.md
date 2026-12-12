@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 758 |
-| Role matrix | 676 |
-| Not covered by ministry roles | 82 |
+| Explicit API methods | 766 |
+| Role matrix | 683 |
+| Not covered by ministry roles | 83 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -103,6 +103,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | --- | --- | --- |
 | `/api/account/community-appeals` | POST | POST |
 | `/api/account/community-applications/[applicationId]` | PATCH | PATCH |
+| `/api/account/community-calendar` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/data` | POST | POST |
 | `/api/account/delete` | GET, POST | GET, POST |
 | `/api/account/donation-receipts` | GET | GET |
@@ -157,6 +158,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/communities/[slug]/chat/reports/[reportId]/decide` | POST | POST |
 | `/api/communities/[slug]/chat/settings` | GET, PUT | GET, PUT |
 | `/api/communities/[slug]/chat/state` | GET | GET |
+| `/api/communities/[slug]/chat/support` | GET, POST, PATCH | GET, POST, PATCH |
+| `/api/communities/[slug]/chat/support/[conversationId]/messages` | POST | POST |
 | `/api/communities/[slug]/classroom` | GET | GET |
 | `/api/communities/[slug]/comments/[commentId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/communities/[slug]/count` | POST | — |
@@ -221,6 +224,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/discover/listings` | GET | — |
 | `/api/discover/reports` | POST | POST |
 | `/api/discover/saves` | POST, DELETE | POST, DELETE |
+| `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
@@ -678,6 +682,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/connect/rights` | POST | Signed subject capability |
 | `/api/discover` | GET | Public discovery |
 | `/api/discover/listings` | GET | Public discovery |
+| `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |

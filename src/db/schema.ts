@@ -31,8 +31,13 @@ export const userProfiles = pgTable("user_profiles", {
   cityRegion: text("city_region"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  communityCalendarHash: text("community_calendar_hash"),
+  communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
+}, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
+    or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
+  check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1846,6 +1851,7 @@ export const communityMemberships = pgTable("community_memberships", {
   joinAnswers: jsonb("join_answers").$type<import("../lib/questions").Answers>(),
   mutedUntil: timestamp("muted_until", { withTimezone: true }),
   dmAcceptMembers: boolean("dm_accept_members").notNull().default(true),
+  canManageSupport: boolean("can_manage_support").notNull().default(false),
   chatStateRev: bigint("chat_state_rev", { mode: "number" }).notNull().default(0),
   // C15a: notification preferences, the last time the bell was opened and the dismissed welcome card.
   notifyReplies: boolean("notify_replies").notNull().default(true),
@@ -2843,6 +2849,22 @@ export const communityDmConversations = pgTable("community_dm_conversations", {
   index("community_dm_conversations_starter_idx").on(t.communityId, t.startedBy, t.createdAt),
   check("community_dm_origin", sql`${t.origin} in ('staff', 'member')`),
   check("community_dm_unanswered", sql`${t.unanswered} between 0 and 3`),
+]);
+
+export const communitySupportThreads = pgTable("community_support_threads", {
+  tenantId: uuid("tenant_id").notNull(),
+  communityId: uuid("community_id").notNull(),
+  memberId: text("member_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  assignedTo: text("assigned_to").references(() => users.id, { onDelete: "set null" }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.memberId] }),
+  uniqueIndex("community_support_conversation_idx").on(t.conversationId),
+  foreignKey({ name: "community_support_member_fk", columns: [t.tenantId, t.communityId, t.memberId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  foreignKey({ name: "community_support_conversation_fk", columns: [t.tenantId, t.communityId, t.conversationId],
+    foreignColumns: [communityDmConversations.tenantId, communityDmConversations.communityId, communityDmConversations.id] }).onDelete("cascade"),
 ]);
 
 export const communityDmParticipants = pgTable("community_dm_participants", {

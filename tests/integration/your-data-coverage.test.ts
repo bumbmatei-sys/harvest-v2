@@ -34,6 +34,7 @@ const exported = {
     home_layouts: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
+    community_support_threads: "assigned_to member_id",
     church_referral_secrets: "subject_user_id",
     connect_claim_completions: "user_id",
     connect_response_subjects: "user_id",
@@ -273,6 +274,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND a.attnum > 0 AND NOT a
     OR (c.relname = 'discover_review_events' AND a.attname = 'reviewer')
     -- This subject is linked through the composite community membership key.
     OR (c.relname = 'community_member_invite_referrals' AND a.attname = 'inviter_id')
+    OR (c.relname = 'community_support_threads' AND a.attname = 'member_id')
     OR (c.relname = 'users' AND a.attname = 'id')
     OR EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint f WHERE f.conrelid = c.oid AND f.contype = 'f'

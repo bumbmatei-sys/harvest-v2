@@ -47,6 +47,7 @@ const appGrants: Record<string, string> = {
   community_member_invite_links: "", community_member_invite_referrals: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
+  community_support_threads: "",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
   community_points_hidden_members: "",
@@ -70,6 +71,7 @@ const scopedFlagDefiners: Record<string, string | string[]> = {
   community_chat_settings_revision: "app.community_definer_tenant",
   community_member_invite_application_update: ["app.community_definer_tenant", "app.member_invite_community"],
   community_member_invite_membership_end: ["app.community_definer_tenant", "app.member_invite_community"],
+  community_support_membership_deleted: ["app.community_definer_tenant", "app.community_support_id"],
 };
 
 // Worker-only definers (harvest_worker, 0044 and later). A new one is a reviewed decision.
