@@ -37,6 +37,7 @@ async function personOn(browser: Browser, name: string, width = 390, height = 84
   expect((await page.request.put("/api/account/profile", { headers, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
   return { context, page, email };
 }
+const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) });
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 test("M20 screens: invite links, calendar sync and support for members and hosts", async ({ browser }) => {
@@ -157,8 +158,8 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/messages`);
-      await phone.locator("[data-messages-segment=support]").click();
-      await expect(phone.locator("[data-messages-segment=support]")).toHaveAttribute("aria-pressed", "true");
+      await segment(phone, "Support").click();
+      await expect(segment(phone, "Support")).toHaveAttribute("aria-current", "step");
       await expect(phone.getByRole("button", { name: "Message the hosts" })).toBeVisible();
       await audit(phone, `support-member-empty-${width}`);
     }
@@ -177,8 +178,15 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     for (const width of [390, 360]) {
       await host.setViewportSize({ width, height: 844 });
       await host.goto(`${root}/messages`);
-      await host.locator("[data-messages-segment=support]").click();
-      await expect(host.locator("[data-support-status=open]")).toHaveAttribute("data-state", "on");
+      await segment(host, "Support").click();
+      const chips = host.locator("[data-support-list=host]").getByRole("navigation", { name: "Conversation status" });
+      await expect(chips.getByRole("button", { name: "Open", exact: true })).toHaveAttribute("aria-pressed", "true");
+      // Compact chips (founder feedback on #551): a 32px pill inside a 44px tap area, like the forum's category chips; the Chats and Support pills are the phone page pill row.
+      await expect(segment(host, "Support")).toHaveAccessibleName("Support 1");
+      for (const chip of [chips.getByRole("button", { name: "Open", exact: true })]) {
+        expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await chip.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); })).toBeLessThanOrEqual(34);
+      }
       const row = host.locator(`[data-support-thread]`).first();
       await expect(row).toContainText("Ruth Member");
       await expect(row).toContainText("Unassigned");
@@ -201,7 +209,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect(host.getByRole("status").filter({ hasText: "This conversation is closed." })).toBeVisible();
     await audit(host, "support-host-closed-390", { scope: "body" });
     await host.getByRole("button", { name: "Back to messages" }).click();
-    await host.locator("[data-support-status=closed]").click();
+    await host.locator("[data-support-list=host]").getByRole("button", { name: "Closed", exact: true }).click();
     await expect(host.locator("[data-support-thread]")).toHaveCount(1);
     await host.locator("[data-support-thread]").first().click();
     await host.getByRole("button", { name: "Conversation actions" }).click();
@@ -210,20 +218,20 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     // The member sees the hosts' reply, with the host's name on it.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
-    await phone.locator("[data-messages-segment=support]").click();
+    await segment(phone, "Support").click();
     await phone.locator("[data-support-thread]").click();
     await expect(phone.locator("article").getByText("Yes, we will pray with you tonight.")).toBeVisible();
     // Desktop 1440: the list beside the conversation.
     await host.setViewportSize({ width: 1440, height: 900 });
     await host.goto(`${root}/messages`);
-    await host.locator("[data-messages-segment=support]").click();
+    await segment(host, "Support").click();
     await host.locator("[data-support-thread]").first().click();
     await expect(host.locator("article").getByText("Yes, we will pray with you tonight.")).toBeVisible();
     await audit(host, "support-host-desktop-1440", { phone: false });
 
     // A moderator has no inbox until an owner grants support access in the editor's People step; then they do, and revoking takes it away.
     await moderator.page.goto(`${root}/messages`);
-    await moderator.page.locator("[data-messages-segment=support]").click();
+    await segment(moderator.page, "Support").click();
     await expect(moderator.page.locator("[data-support-list=member]")).toBeVisible();
     await host.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
     await host.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
@@ -235,7 +243,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect.poll(async () => (await admin.query<{ on: boolean }>("select can_manage_support as on from community_memberships where community_id = $1 and user_id = $2", [community.id, moderatorId])).rows[0].on).toBe(true);
     await audit(host, "editor-support-access-1440", { phone: false });
     await moderator.page.reload();
-    await moderator.page.locator("[data-messages-segment=support]").click();
+    await segment(moderator.page, "Support").click();
     await expect(moderator.page.locator("[data-support-list=host] [data-support-thread]")).toHaveCount(1);
     await access.click();
     await expect.poll(async () => (await admin.query<{ on: boolean }>("select can_manage_support as on from community_memberships where community_id = $1 and user_id = $2", [community.id, moderatorId])).rows[0].on).toBe(false);

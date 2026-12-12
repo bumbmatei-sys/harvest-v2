@@ -1,18 +1,18 @@
-/** Harvest-owned composition, no kit code: the chat-app row (ChatListRow, derived from bumbmatei-sys/chat-app chat-list-item.tsx), the shared Badge, Button, ToggleGroup and DropdownMenu (dropdown-menu3, approved 2026-12-03), and the segmented control of ChatViewTabs. Eden 23/42 design; M20, founder approval of the mobile kit lists 11 Dec 2026. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code: the chat-app row (ChatListRow, derived from bumbmatei-sys/chat-app chat-list-item.tsx), the shared Badge, Button, product-list5's ChipRow (compact density) and DropdownMenu (dropdown-menu3, approved 2026-12-03), and the segmented control of ChatViewTabs. Eden 23/42 design; M20, founder approval of the mobile kit lists 11 Dec 2026. Notes: docs/ui-sources.md. */
 "use client";
 
 import { useCallback, useState } from "react";
-import { LifeBuoy, MoreVertical } from "lucide-react";
+import { LifeBuoy, MessageCircle, MoreVertical } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import UserAvatar from "@/components/user-avatar";
 import { ChatListRow } from "@/components/chat/chat-list-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PillRow } from "@/components/phone-nav/page-pills";
 import { usePolling } from "@/hooks/use-polling";
 import type { DmConversation } from "@/lib/dm-view";
-import { cn } from "@/lib/utils";
 import { chatRequest } from "./message-list";
 
 export type SupportThread = { id: string; memberId: string; status: "open" | "closed"; assignedTo: string | null; lastMessageAt: string | null; createdAt: string; unread: number };
@@ -72,16 +72,19 @@ export function useSupport(slug: string) {
 }
 export type Support = ReturnType<typeof useSupport>;
 
-/** The two views of the Messages list (Eden 23): Chats and Support, as a segmented control at 44px. */
+/**
+ * The two views of the Messages list (Eden 23): Chats and Support as the phone's page pill row (PillRow, scroll-shadow11: the control surface with the
+ * open view on the control selection fill and its inset ring, 34px pills in 44px tap areas; founder feedback on #551, "barely visible"). The support
+ * unread count follows the label, as the community's pills show a badge.
+ */
 export function MessagesSegments({ value, onChange, supportUnread }: { value: "chats" | "support"; onChange: (value: "chats" | "support") => void; supportUnread: number }) {
   const t = useTranslations("CommunitySupport");
-  return <div role="group" aria-label={t("views")} className="mx-4 mb-2 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-muted p-1" data-messages-segments="">
-    {(["chats", "support"] as const).map(id => <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} data-messages-segment={id}
-      className={cn("flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-        value === id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
-      {t(id)}
-      {id === "support" && supportUnread > 0 && <Badge className="min-w-5 justify-center rounded-full tabular-nums" aria-label={t("unread", { count: supportUnread })}>{supportUnread > 99 ? t("many") : supportUnread}</Badge>}
-    </button>)}
+  const count = supportUnread > 99 ? t("many") : supportUnread;
+  return <div className="shrink-0 px-4 pb-2" data-messages-segments="">
+    <PillRow id="messages-views" label={t("views")} scroll={false} className="w-fit max-w-full" items={[
+      { id: "chats", label: t("chats"), icon: MessageCircle, active: value === "chats", onSelect: () => onChange("chats") },
+      { id: "support", label: supportUnread > 0 ? `${t("support")} ${count}` : t("support"), icon: LifeBuoy, active: value === "support", onSelect: () => onChange("support") },
+    ]} />
   </div>;
 }
 
@@ -106,22 +109,20 @@ export function SupportList({ support, current, people, me, onSelect }: { suppor
     {support.mine ? <ul className="block min-w-0">{row(support.mine, t("title"), t(support.mine.status === "closed" ? "closedShort" : "withHosts"))}</ul>
       : <div className="flex flex-col items-start gap-3 px-6 pt-2">
         <p className="text-sm text-muted-foreground">{t("memberEmpty")}</p>
-        <Button className="min-h-11 rounded-full" data-support-open="" onClick={async () => { const thread = await support.open(); if (thread) onSelect(thread); }}>{t("open")}</Button>
+        <Button size="responsive" className="rounded-full" data-support-open="" onClick={async () => { const thread = await support.open(); if (thread) onSelect(thread); }}>{t("open")}</Button>
       </div>}
     {support.error && <p role="alert" className="px-6 pt-2 text-sm text-destructive">{t("failed")}</p>}
   </div>;
   const threads = support.inbox?.threads ?? [];
   return <div className="flex min-h-0 flex-1 flex-col" data-support-list="host">
-    <ToggleGroup type="single" variant="filled" value={support.status} onValueChange={value => { if (value) support.setStatus(value as "open" | "closed"); }}
-      aria-label={t("status")} className="mx-4 mb-2 shrink-0 justify-start gap-2" spacing={2}>
-      {(["open", "closed"] as const).map(id => <ToggleGroupItem key={id} value={id} className="min-h-11 rounded-full px-4" data-support-status={id}>{t(id === "open" ? "openChip" : "closedChip")}</ToggleGroupItem>)}
-    </ToggleGroup>
+    <div data-density="compact" className="shrink-0 pb-1"><ChipRow label={t("status")} labelHidden className="mx-0 px-4"
+      chips={(["open", "closed"] as const).map(id => ({ id, label: t(id === "open" ? "openChip" : "closedChip"), active: support.status === id, onSelect: () => support.setStatus(id) }))} /></div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {!support.inbox ? <p role="status" className="px-6 pt-2 text-sm text-muted-foreground">{t("loading")}</p>
         : threads.length ? <ul className="block min-w-0 divide-y">{threads.map(thread => row(thread, nameOf(thread.memberId),
           thread.assignedTo ? t(thread.assignedTo === me ? "assignedToYou" : "assignedTo", { name: nameOf(thread.assignedTo) }) : t("unassigned")))}</ul>
         : <p className="px-6 pt-2 text-sm text-muted-foreground">{t(support.status === "open" ? "inboxEmpty" : "closedEmpty")}</p>}
-      {support.inbox?.hasMore && <Button variant="ghost" className="ms-3 min-h-11 text-muted-foreground" onClick={support.more} data-support-more="">{t("more")}</Button>}
+      {support.inbox?.hasMore && <Button variant="ghost" size="responsive" className="ms-3 text-muted-foreground" onClick={support.more} data-support-more="">{t("more")}</Button>}
       {support.error && <p role="alert" className="px-6 pt-2 text-sm text-destructive">{t("failed")}</p>}
     </div>
   </div>;
