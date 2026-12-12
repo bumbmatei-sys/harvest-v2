@@ -4525,7 +4525,9 @@
       "times": "Service times",
       "maps": "Open in maps"
     },
-    "emptyTitle": "Nothing here yet"
+    "emptyTitle": "Nothing here yet",
+    "belong": "A place to belong",
+    "fromCreator": "From this creator"
   },
   "ShareLink": {
     "label": "Link",
@@ -14352,5 +14354,20 @@
       "linkInBio": "Link in bio",
       "viewStore": "View store page"
     }
+  },
+  "CatalogPhone": {
+    "title": "Discover",
+    "back": "Back",
+    "tabsLabel": "Sections",
+    "overview": "Overview",
+    "included": "Included",
+    "reviews": "Reviews",
+    "inside": "What's inside",
+    "kinds": {
+      "course": "Course",
+      "download": "Digital product"
+    },
+    "continue": "Continue",
+    "open": "Open lessons"
   }
 }

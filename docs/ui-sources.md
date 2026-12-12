@@ -657,6 +657,22 @@ Founder rule 27 Nov 2026: start from the REAL kit code. The approved items' regi
 | `product-list5` | premium | 2026-11-27 | 2026-11-27 | `src/components/discover/discover-chips.tsx` | 10 of 44 (22%) | Rounded-full chip nav kept; became a reusable `ChipRow` (links for type, toggles for category and price). Its grid classes are used for the All grid in `discover-browser.tsx`. |
 | `carousel1` | free | 2026-11-27 | 2026-11-27 | none (see note) | n/a | The item is the demo of the stock carousel primitive only. `src/components/ui/carousel.tsx` is the stock shadcn carousel API written by hand (stock registry unreachable from agent sessions) on `embla-carousel-react` 8.6.0 (already approved); Harvest changes: catalogue arrow labels, 44px arrows below 1024px, instant scroll under reduced motion. |
 
+### FA-5 free app Discover, product page and creator page on phones (11 Dec 2026)
+
+Founder approval 11 Dec 2026 ("Ok do it. I approve the kits." and "Approve all mobile kits"), recorded in `kitApprovals`. Design from the founder's `bumbmatei-sys/harvest-mobile` prototype (personal Discover, product page and creator page; read-only, nothing copied). **No new kit item and no new visual primitive:** every piece reuses an approved item already in the repository.
+
+| Piece | Kit item (already approved) | Harvest file | Notes |
+| --- | --- | --- | --- |
+| Compact phone product page (cover, type, title, creator row, price) | `product-details1` (premium, 27 Nov) | `src/components/catalog/phone-product-page.tsx` | Added to the item's `files`; the prototype's stacked phone layout of the kit's figure, title and description block. Desktop keeps the landing page. |
+| Pill tabs Overview, Included, Reviews | `product-list5` through the shared `ChipRow` | `src/components/discover/discover-chips.tsx` (reused) | Same pattern as the CRM phone record tabs. Included shows only when the owner listed items; Reviews only when there are reviews or the viewer can write one. |
+| Reviews and questions | `customer-reviews5`, `customer-reviews6`, `faq7` | landing components reused; questions use the stock accordion in the compact phone size | |
+| Back header | `button-group15` through `PhoneDetailHeader` | `src/components/phone-nav/detail-header.tsx` (reused) | Full-screen detail: no top pill, dock or site footer on phones. |
+| Sticky price and access footer | `product-details1` | `phone-product-page.tsx` | Keeps the existing access step: free enrol or get (sign in first when signed out), Open lessons with progress for an enrolled course, and the turned-off Buy now for a priced item (checkout stays off). |
+| Creator page lists with bookmark | `list-block16` rows (`discover-rows.tsx`) | `src/components/creator/creator-listings.tsx` | "A place to belong" and "From this creator"; the Discover bookmark through the shared `useSaveControl` (existing saves). |
+| Discover rows, bookmark, filters sheet, type pills | `list-block16`, `sheet6`, `tabs7` | already in main (M2, M3b) | Checked by the new browser spec; unchanged. |
+
+`src/components/viewport-switch.tsx` is Harvest-owned and not visual: it keeps only the phone or the desktop tree in the document once hydrated.
+
 ### Campaign wizard steps 4 and 5 (25 Nov)
 
 Steps 4 and 5 and the invitation page copy no kit code. They compose shared shadcn components (`Switch`, `Dialog`, `Badge`, `NativeSelect`, `Field`, `Card`) in the shape of the approved `switch-card1` and a plain department card; the kit items stay approved for later screens.
