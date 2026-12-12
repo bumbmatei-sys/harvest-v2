@@ -54,8 +54,14 @@ it("rejects invalid input in the service and in the database", async () => {
 });
 
 it("lets a person read and write only their own row", async () => {
-  expect(await withUser(f.db, "p-b", (tx) => tx.select().from(userProfiles).where(eq(userProfiles.userId, "p-a")))).toEqual([]);
-  expect(await withUser(f.db, "p-b", (tx) => tx.update(userProfiles).set({ cityRegion: "Hijack" }).where(eq(userProfiles.userId, "p-a")).returning())).toEqual([]);
+  // Explicit columns: the runtime role may not read community_calendar_hash (0238), so a bare select or returning is refused.
+  const readable = { userId: userProfiles.userId, cityRegion: userProfiles.cityRegion };
+  expect(await withUser(f.db, "p-b", (tx) => tx.select(readable).from(userProfiles).where(eq(userProfiles.userId, "p-b"))))
+    .toEqual([{ userId: "p-b", cityRegion: null }]);
+  expect(await withUser(f.db, "p-b", (tx) => tx.select(readable).from(userProfiles).where(eq(userProfiles.userId, "p-a")))).toEqual([]);
+  expect(await withUser(f.db, "p-b", (tx) => tx.update(userProfiles).set({ cityRegion: "Hijack" }).where(eq(userProfiles.userId, "p-a")).returning(readable))).toEqual([]);
+  await expect(withUser(f.db, "p-b", (tx) => tx.select({ hash: userProfiles.communityCalendarHash }).from(userProfiles).where(eq(userProfiles.userId, "p-b"))))
+    .rejects.toMatchObject({ cause: { code: "42501" } });
   // p-d has no row yet, so only the policy's WITH CHECK (not the primary key) can stop this insert.
   await expect(withUser(f.db, "p-b", (tx) => tx.insert(userProfiles).values({ userId: "p-d" }))).rejects.toMatchObject({ cause: { code: "42501" } });
   expect((await f.admin.query("select 1 from user_profiles where user_id = 'p-d'")).rows).toEqual([]);
