@@ -5,7 +5,7 @@ import {
   communityAppeals, communityApplications, communityChannelMembers, communityChannelReads, communityChannels, communityChatState, communityComments, communityDmBlocks,
   communityDmConversations, communityDmMessages, communityDmParticipants, communityDmReportEvidence, communityEventReplays, communityExits,
   communityFiles, communityHarvestReports, communityLikes, communityLiveDonationLinks, communityLiveEvents, communityLiveHeartbeats,
-  communityLiveNotes, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
+  communityLiveNotes, communityMemberInviteLinks, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
   communityNotifications, communityPosts, communityReports, communityViewPresence, communityWarnings, communities, entitlements,
 } from "@/db/schema";
 import { createCategory, createCommunity } from "@/server/communities";
@@ -68,7 +68,7 @@ export async function seedCommunityMembers(fixture: MatrixFixture) {
   const { admin, db, people } = fixture;
   const community = await createCommunity(db, people.owner, people.tenant, { name: local, slug });
   const other = await createCommunity(db, people.outsider, people.other, { name: foreign, slug: otherSlug });
-  await admin.query("UPDATE communities SET status = 'published', dm_policy = 'members', visibility = 'unlisted', allow_open = true WHERE id = ANY($1)", [[community.id, other.id]]);
+  await admin.query("UPDATE communities SET status = 'published', dm_policy = 'members', visibility = 'unlisted', allow_open = true, member_invites_enabled = true WHERE id = ANY($1)", [[community.id, other.id]]);
   for (const [key, person] of Object.entries(communityPeople)) {
     await admin.query("INSERT INTO community_memberships (tenant_id, community_id, user_id, role, status, joined_at) VALUES ($1, $2, $3, $4, $5, now())",
       [people.tenant, community.id, person.user, roles[key as keyof typeof roles], statuses[key as keyof typeof statuses]]);
@@ -447,6 +447,12 @@ export const communityMemberCases: MatrixCase<Records>[] = [
     prepare: () => ({ body: { rulesVersion: 0, adult: true } }),
   }),
   row("/join-answers", "GET", "members"),
+  row("/member-invite", "POST", "members", { tables: [communityMemberInviteLinks] }),
+  row("/member-invite", "PUT", "members", { tables: [communityMemberInviteLinks] }),
+  row("/member-invite", "PATCH", "members", {
+    allowedFor: (actor) => actor.label === "owner" || actor.label === cAdmin.label,
+    deniedFor: refuseMembers, tables: [communities, communityMemberInviteLinks], prepare: () => ({ body: { enabled: true } }),
+  }),
   row("/leave", "POST", "members", {
     tables: [communityMemberships, communityExits, entitlements], allowedFor: (actor) => inSet("members")(actor),
     statusFor: (actor) => actor.label === "owner" ? 409 : undefined, prepare: () => ({ body: {} }),
