@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Illustration } from "@/components/illustration/illustration";
 
-export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,footerClassName,mainClassName,headerClassName,after,wide=false }: {
+export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,footerClassName,mainClassName,headerClassName,after,wide=false,surfaceClassName }: {
+  /** Replaces the page's background and text colour (the Bible reader's reading themes). */ surfaceClassName?:string;
   /** Fills the width (inside the member shell) instead of the centred 6xl column. */ wide?:boolean; children: React.ReactNode;personal?:boolean;externalOffers?:boolean;notice?:boolean;
   /** Extra classes for the header row (the free app's phone top bar has no rule under it). */ headerClassName?:string;
   /** Rendered after the page, outside main (the free app's fixed phone dock). */ after?:React.ReactNode;
@@ -16,7 +17,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
   const t = await getTranslations("Connect");
   const landing=await getTranslations("LandingEditor");
   const brand=personal?(await getTranslations("Invitations"))("personalBrand"):t("brand");
-  return <div className="min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+  return <div className={`min-h-dvh ${surfaceClassName??"bg-background"} pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]`}>
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skipToContent")}</a>
     <header className={`border-b ${headerClassName??""}`}>
       <div className={`mx-auto flex ${wide?"":"max-w-6xl"} flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-6`}>

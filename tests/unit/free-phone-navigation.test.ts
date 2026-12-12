@@ -29,13 +29,16 @@ describe("free app phone menu (M2)", () => {
     expect(resolveFreePhoneNavigation({ tab: "discover", signedIn: false }).nav.tabs[0].href).toBe("/sign-in?next=%2Faccount%2Fwelcome");
   });
 
-  it("opens Library on My learning, Bible and Events on the shared Coming soon screen, and leaves unbuilt pages out of search", () => {
+  it("opens Library on My learning, Bible on the reader, Events on the shared Coming soon screen, and leaves unbuilt pages out of search", () => {
     const { nav, search } = resolveFreePhoneNavigation({ tab: "bible", signedIn: true });
-    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/coming-soon/bible", "/coming-soon/events"]);
-    expect(nav.section?.items.map((item) => [item.id, item.active])).toEqual([["read", true], ["plans", false], ["bookmarks", false]]);
-    expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library"]);
+    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/bible", "/coming-soon/events"]);
+    expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["read", "/bible", true], ["plans", "/coming-soon/bible", false], ["bookmarks", "/account/bible/saved", false]]);
+    expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library", "bible"]);
+    expect(search[3].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["read", "bookmarks"]);
     expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
+    // A visitor reads without signing in; Saved verses signs in first.
+    expect(resolveFreePhoneNavigation({ tab: "bible", signedIn: false }).nav.section?.items.map((item) => item.href)).toEqual(["/bible", "/coming-soon/bible", "/sign-in?next=%2Faccount%2Fbible%2Fsaved"]);
     expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "activity", "yours", "discoverCommunities"]);
   });
 });

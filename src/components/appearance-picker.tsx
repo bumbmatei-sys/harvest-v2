@@ -18,8 +18,8 @@ const modeLabels = { light: "day", dark: "night", system: "system" } as const;
  * checked, the page and card blocks with their text lines, and the name under it. Colours are the previewed theme's tokens (`.theme-preview`), and
  * the blocks are arranged as the Harvest Mobile miniature: one card window with two lines and the primary dot.
  */
-const tile = "group/tile relative [&:has([data-state=checked])>div]:border-primary [&:has(:focus-visible)>div]:ring-[3px] [&:has(:focus-visible)>div]:ring-ring/50 flex-col cursor-pointer has-[[data-disabled]]:cursor-default has-[[data-disabled]]:opacity-60";
-const frame = "hover:border-ring/60 relative items-center overflow-hidden rounded-xl border-2 p-1 transition-colors";
+export const tile = "group/tile relative [&:has([data-state=checked])>div]:border-primary [&:has(:focus-visible)>div]:ring-[3px] [&:has(:focus-visible)>div]:ring-ring/50 flex-col cursor-pointer has-[[data-disabled]]:cursor-default has-[[data-disabled]]:opacity-60";
+export const frame = "hover:border-ring/60 relative items-center overflow-hidden rounded-xl border-2 p-1 transition-colors";
 
 /** One preview in `brand` and `mode`: the page block holding the card window (two text lines and the primary dot). */
 function Preview({ brand, mode, className }: { brand: BrandTheme; mode: ColorMode; className?: string }) {
@@ -35,7 +35,7 @@ function Miniature({ brand, mode }: { brand: BrandTheme; mode: ModePreference })
   if (mode !== "system") return <Preview brand={brand} mode={mode} />;
   return <div className="relative"><Preview brand={brand} mode="light" /><Preview brand={brand} mode="dark" className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]" /></div>;
 }
-function SelectedCheck() {
+export function SelectedCheck() {
   return <span aria-hidden="true" className="absolute right-2 top-2 hidden size-5 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background group-has-[[data-state=checked]]/tile:grid"><Check className="size-3.5" strokeWidth={2.2} /></span>;
 }
 
