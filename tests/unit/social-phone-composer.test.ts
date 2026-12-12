@@ -21,7 +21,7 @@ describe("phone composer state", () => {
   });
 
   it("typing on a synced platform tab gives it its own text and keeps its other options", () => {
-    const withTitle = { ...base, destinations: { youtube: { custom: false, content: "", mediaKeys: ["a"], options: { ...customize(base, "youtube").destinations.youtube!.options, title: "Sermon" } } } };
+    const withTitle = { ...base, destinations: { youtube: { custom: false, content: "", thread: [], mediaKeys: ["a"], options: { ...customize(base, "youtube").destinations.youtube!.options, title: "Sermon" } } } };
     const typed = editPlatformText(withTitle, "youtube", "Full sermon");
     expect(typed.destinations.youtube).toMatchObject({ custom: true, content: "Full sermon", mediaKeys: ["a"] });
     expect(typed.destinations.youtube!.options.title).toBe("Sermon");

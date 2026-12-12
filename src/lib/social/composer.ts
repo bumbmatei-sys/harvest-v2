@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeSocialText } from "./characters";
-import { draftTypes, socialPlatforms } from "./platforms";
+import { draftTypes, maxThreadParts, socialPlatforms } from "./platforms";
 
 export const storedText = (max: number) => z.string().max(max).refine(value => !value.includes("\u0000") && value.isWellFormed(), "INVALID_TEXT");
 const attachment = z.object({ fileId: z.uuid(), altText: storedText(1000).optional() }).strict();
@@ -30,14 +30,18 @@ export const publishOptionsInput = z.object({
   }).strict().optional(),
 }).strict();
 const content = storedText(100_000).transform(normalizeSocialText);
+/** The posts after the first in a thread, in order. The first post is the content. */
+const thread = z.array(storedText(25_000).transform(normalizeSocialText)).min(1).max(maxThreadParts - 1);
 const media = z.array(attachment).max(35).refine(items => new Set(items.map(item => item.fileId)).size === items.length);
 const variant = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("same"), options: publishOptionsInput.optional() }).strict(),
-  z.object({ mode: z.literal("custom"), content: content.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict(),
+  z.object({ mode: z.literal("custom"), content: content.optional(), thread: thread.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict()
+    .refine(value => value.thread === undefined || value.content !== undefined, "THREAD_NEEDS_CONTENT"),
 ]);
 export const composerInput = z.object({
   type: z.enum(draftTypes),
   content,
+  thread: thread.optional(),
   media: media.default([]),
   connectionIds: z.array(z.uuid()).max(50).refine(ids => new Set(ids).size === ids.length),
   variants: z.partialRecord(z.enum(socialPlatforms), variant).default({}),
@@ -46,5 +50,6 @@ export const composerInput = z.object({
 export type ComposerInput = z.infer<typeof composerInput>;
 export type ComposerAttachment = z.infer<typeof attachment>;
 export type ComposerOptions = z.infer<typeof publishOptionsInput>;
-export type DeliveryPayload = { type: ComposerInput["type"]; media: ComposerAttachment[]; options?: ComposerOptions };
+/** `thread`: the posts after the first, published as one thread with it (thread platforms only). */
+export type DeliveryPayload = { type: ComposerInput["type"]; media: ComposerAttachment[]; options?: ComposerOptions; thread?: string[] };
 export type WeeklySlot = { day: number; time: string };
