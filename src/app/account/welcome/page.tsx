@@ -71,7 +71,7 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
   {joined.length?<CommunityShortcuts communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
  </>});
  blocks.push({id:"greeting",on:"phone",node:<HomeGreeting title={first?t("greeting",{name:first}):t("greetingNoName")} description={t("greetingLine")}
-  bell={{href:"#home-notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
+  bell={{href:"/account/notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
  if(courses){
   const path=courses.find((course)=>course.lessons>0&&course.completed<course.lessons);
   blocks.push({id:"learning",on:"phone",labelledBy:"home-learning",node:<>
@@ -80,7 +80,7 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
   </>});
  }
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
-  <BlockHeading id="home-notifications" title={t("notifications")} seeAll={t("seeAll")}/>
+  <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
  blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick"/></>});

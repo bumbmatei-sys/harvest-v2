@@ -1587,6 +1587,23 @@ Reuse (no kit code in a new file):
 - `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
 - Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
 
+### FA-4: free app account screens on phones (founder approval, 11 and 12 Dec 2026)
+
+The free (personal) app's account screens below 1024px become native phone screens, from the Harvest Mobile prototype (`personal-account.js` profile, preferences, notifications, saved, help and purchases; rendered shots 44 to 49) and Eden 38. No new kit item (`kitApprovals`, "FA-4 free app account screens (phone)"). Desktop (1024px and up) is unchanged for the existing pages (profile, purchases); the new screens use the free app's member shell there.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `faq7` | premium (existing row, approved 27 Nov) | `src/components/account/help-faq.tsx` | 16 of 35 (45%) | Kept the single collapsible accordion with the muted answer. No lead line or big heading; one card of divided 56px rows, all closed; fixed answers about screens that exist. |
+
+Reuse (no kit code in a new file):
+- Phone screen frame: `account-phone-header.tsx` is `PhoneDetailHeader` (button-group15's round back button; back returns to the previous Harvest page, else a fixed screen) and `account-screen.tsx` puts it on `DiscoverFrame` with no phone top bar and no dock (the h1 stays for screen readers on phones).
+- Your profile (`/account/profile`): the back bar, the initials avatar with name and email (as the Settings home, profile-block11), the existing form with a full-width Save pill on phones only (`account-profile-form.tsx`), then a `SettingsList` card (list-block2) to Preferences, Saved items and Help (`profile-more.tsx`): the account menu (`free-account-menu.tsx`, outside this PR) does not list them yet. Your data and Account home stay on desktop; on phones they are in Preferences.
+- Preferences (`/account/preferences`, `preferences-hub.tsx`): one `SettingsList` of settings that already exist: Appearance (`/account/preferences/appearance`, the existing `AppearancePanel` without a ministry), Notifications, Response preferences (when intake is on), Language (opens the profile), Download my data (the row runs the export at once; `useDownloadMyData` was extracted from `download-my-data.tsx`, list-block13), Email, Sign out everywhere (`useSignOutEverywhere`, ConfirmDialog) and Delete account.
+- Notifications (`/account/notifications`, `notifications-screen.tsx`): `ChipRow` (product-list5) All and Unread, the unread count with Mark all read (each community's existing read route), and `PersonalNotifications` rows (dashboard-dropdown2 `NoticeRow`). The read is `listPersonalNotices` (`src/server/personal-notices.ts`), now shared with the personal Home, whose Notifications heading gains See all.
+- Saved items (`/account/saved`, `saved-items.tsx`): Discover's own search with saved only, shown as Discover's `CommunityRows` and `ProductRows` (list-block16, avatar5) with the bookmark that unsaves in place; a See all link to Discover's saved view past the first page; Your notes under "Your other saved things".
+- Purchases (`/account/purchases`): phones list courses and downloads as `PhoneItemList` rows (list-block13); desktop keeps `PurchasesGrid`.
+- Not built: the Help message form (no support address decided), paid receipts, payment chips and refunds (payment provider undecided), Learning and Events notices (only community notices exist), the About you field and Timezone (no stored value), Scripture bookmarks (no Bible yet).
+
 ### Free app FA-1 and FA-3: phone navigation and the + create sheet (founder approval, 11 and 12 Dec 2026)
 
 No new kit item and no kit code copied; local changes to the Harvest files already derived from approved items, following the founder's prototype (`bumbmatei-sys/harvest-mobile` `docs/personal-experience.md` "Shared layout" and `integrate.js` `showGlobalCreate`; read only, no prototype code, images or copy taken). Recorded in `kitApprovals` in `src/lib/ui-provenance.ts`.
@@ -1614,13 +1631,32 @@ Behaviour:
 - Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
 - Blocks the person cannot see are not listed in the editor and keep their saved place.
 
+### Harvest Mobile FA-7: Library Resources and Downloads on phones (founder approval, 11 and 12 Dec 2026)
+
+The free personal app's Library tab gains Resources and Downloads, following the Harvest Mobile prototype (`docs/personal-experience.md` "Learning, notes and files", `personal-learning.js`). No new kit item and **no kit code copied** (`kitApprovals`, "Harvest Mobile FA-7"), so nothing was measured with `scripts/ui-identical.sh`. Prototype copy is not reused; the catalogue copy is Harvest's own (`Library` in `messages/en.json`).
+
+| Piece | Kit item (reused) | File |
+| --- | --- | --- |
+| Search box | tables12 search `InputGroup` | `src/components/library/resources-list.tsx` (`ResourceFilters`, shared by both screens) |
+| All / Documents / Media, Preview / Details | product-list5 `ChipRow` | `resources-list.tsx`, `resource-detail.tsx` |
+| File rows (icon tile, name, "item · size", badge, trailing Remove) | list-block13 `PhoneItemList` | `resources-list.tsx`, `downloads-list.tsx` |
+| Full-screen back bar | button-group15 `PhoneDetailHeader` | `resource-detail.tsx` (`ResourceDetailHeader`) |
+| Empty and no-match states | empty-state15 `EmptyState` (illustration system) | both lists |
+
+Behaviour:
+- Resources reads only the person's own grants (`src/server/my-resources.ts`: My learning and Purchased lists, then each course's `catalog_assets(slug, 'resources')` and each download's `catalog_access(slug, 'content')`). The resource screen resolves the file through the same read, so anything else is not found. Open goes through the existing authorised routes (the signed 60 second lesson attachment link; the product files route).
+- Preview draws small raster images and plain text (2 MB at most) in the page; other files show their icon and open or download.
+- Save offline (course resources only) keeps a copy in the browser's Cache Storage, one cache per person (`harvest-downloads-<user>`); `public/sw.js` is unchanged and never deletes it. Downloads lists those copies with the count and size, search and type chips; Remove deletes only the copy. Copies of resources the person can no longer open are deleted when Downloads opens, and sign-out deletes every copy (`src/lib/sign-out.ts`). A session can also end without sign-out (expiry, Sign out everywhere from another device, cleared cookies), so Resources, the resource screen and Downloads first delete every `harvest-downloads-*` cache that is not the signed-in person's (`forgetOtherPeople`).
+- Phone rules: the resource screen is full screen with a back button and no dock; 44px targets; no sideways scroll at 360 and 390, light and dark. Desktop screens are unchanged (the rail's Library still opens My learning; the new pages also render at desktop widths).
+- Not built here: the phone menu's Resources and Downloads pills still lead to Coming soon until `src/lib/navigation.ts` (PR #543) points them at `/account/resources` and `/account/downloads`; product files are Open only (no same-origin route to save them); offline opening works while the app page is loaded (the service worker does not cache signed-in pages).
+
 ### Free app FA-8: the free app Home on phones (founder approval, 11 and 12 Dec 2026)
 
 The free app's Home tab on phones (`/account/welcome` below 1024px) follows the founder's prototype (`bumbmatei-sys/harvest-mobile` `docs/personal-experience.md` "Home and account", `src/harvest/personal-account.js` and `.css`; read only, no prototype code, images, branding or copy copied) in its order: Your communities, the greeting with the bell, Continue learning, Notifications, Your space (the quick actions) and Coming up. Desktop (1024px and up) keeps the welcome page unchanged. One new kit item, `welcome-card1` (premium), approved by the founder on 12 Dec 2026 for the greeting; its registry `files[].content` was fetched from `https://shadcnuikit.com/r/welcome-card1.json` on 12 Dec 2026 and converted (no registry JSON committed). Identical lines by `scripts/ui-identical.sh`:
 
 | Piece | Kit item | File | Identical / notes |
 | --- | --- | --- | --- |
-| Greeting with the bell | `welcome-card1` (premium, new, approved 12 Dec) | `src/components/home/home-greeting.tsx` | 11 of 35 (31%). The kit's CardHeader (title over description) and its outline action, which becomes the round bell (`button-group15` PhoneRoundButton as a link, `indicator1` unread dot) in the CardAction. No card frame, background or shadow: the prototype's greeting sits on the page. The bell's label carries the unread count summed from the joined communities' own notification lists (`personalNoticeSummary`, the read PR 545 introduces); until the free app's Notifications screen (FA-4) is on main it moves to the Notifications block on the page. |
+| Greeting with the bell | `welcome-card1` (premium, new, approved 12 Dec) | `src/components/home/home-greeting.tsx` | 11 of 35 (31%). The kit's CardHeader (title over description) and its outline action, which becomes the round bell (`button-group15` PhoneRoundButton as a link, `indicator1` unread dot) in the CardAction. No card frame, background or shadow: the prototype's greeting sits on the page. The bell's label carries the unread count summed from the joined communities' own notification lists (`personalNoticeSummary`, the read PR 545 introduces); it opens the free app's Notifications screen (FA-4, `/account/notifications`). |
 | Continue learning | academy `learning-path-card.tsx` (admin dashboard, approved 25 Nov) | `src/components/home/continue-learning-card.tsx` | 12 of 38 (31%) against kit commit `1631106`. One card for the most recent course with lessons left: Pick up where you left off, the title (stretched link to the next lesson), corner arrow, progress bar, lessons done and Continue. |
 | Quick actions | `sheet6` / `button-group15` (reused) | `src/components/home/quick-action-tiles.tsx`, `personal-quick-actions.tsx` | New `shape="pill"`: the same outline buttons as 44px pills, two to a row, icon before the label (prototype "Your space"). Same fixed set (Notes, Saved, Learning, Discover). The ministry Home keeps the square tiles. |
 | Community tiles, notifications | `avatar5`, `dashboard-dropdown2` (reused) | `community-shortcuts.tsx`, `personal-notifications.tsx` | Unchanged. |
