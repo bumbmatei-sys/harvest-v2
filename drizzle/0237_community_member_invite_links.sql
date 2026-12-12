@@ -102,14 +102,10 @@ REVOKE ALL ON FUNCTION public.community_member_invite_link_impl(text,text,uuid,t
 CREATE FUNCTION public.community_member_invite_link(p_slug text, p_action text, p_generation uuid, p_hash text, p_enabled boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result jsonb;
-  prior_slug text := current_setting('app.community_resolve_slug', true);
-  prior_tenant text := current_setting('app.community_definer_tenant', true);
-  prior_community text := current_setting('app.member_invite_community', true);
 BEGIN
+  PERFORM public.community_definer_reset();
   result := public.community_member_invite_link_impl(p_slug, p_action, p_generation, p_hash, p_enabled);
-  PERFORM set_config('app.community_resolve_slug', coalesce(prior_slug, ''), true);
-  PERFORM set_config('app.community_definer_tenant', coalesce(prior_tenant, ''), true);
-  PERFORM set_config('app.member_invite_community', coalesce(prior_community, ''), true);
+  PERFORM public.community_definer_reset();
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.community_member_invite_link(text,text,uuid,text,boolean) FROM PUBLIC;
@@ -205,8 +201,8 @@ REVOKE ALL ON FUNCTION public.community_record_member_invite(uuid,uuid,text,text
 --> statement-breakpoint
 CREATE FUNCTION public.community_member_invite_application_update() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior_tenant text := current_setting('app.community_definer_tenant', true);
-  prior_community text := current_setting('app.member_invite_community', true);
+DECLARE previous_tenant text := current_setting('app.community_definer_tenant', true);
+  previous_community text := current_setting('app.member_invite_community', true);
 BEGIN
   PERFORM set_config('app.community_definer_tenant', NEW.tenant_id::text, true);
   PERFORM set_config('app.member_invite_community', NEW.community_id::text, true);
@@ -217,8 +213,8 @@ BEGIN
     DELETE FROM public.community_member_invite_referrals WHERE tenant_id = NEW.tenant_id
       AND community_id = NEW.community_id AND invitee_id = NEW.user_id AND application_id = NEW.id;
   END IF;
-  PERFORM set_config('app.community_definer_tenant', coalesce(prior_tenant, ''), true);
-  PERFORM set_config('app.member_invite_community', coalesce(prior_community, ''), true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous_tenant, ''), true);
+  PERFORM set_config('app.member_invite_community', coalesce(previous_community, ''), true);
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.community_member_invite_application_update() FROM PUBLIC;
@@ -227,8 +223,8 @@ CREATE TRIGGER community_member_invite_application_update AFTER UPDATE OF status
 --> statement-breakpoint
 CREATE FUNCTION public.community_member_invite_membership_end() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior_tenant text := current_setting('app.community_definer_tenant', true);
-  prior_community text := current_setting('app.member_invite_community', true);
+DECLARE previous_tenant text := current_setting('app.community_definer_tenant', true);
+  previous_community text := current_setting('app.member_invite_community', true);
 BEGIN
   IF TG_OP = 'UPDATE' AND (OLD.status <> 'active' OR NEW.status = 'active') THEN RETURN NEW; END IF;
   PERFORM set_config('app.community_definer_tenant', OLD.tenant_id::text, true);
@@ -236,8 +232,8 @@ BEGIN
   DELETE FROM public.community_member_invite_links WHERE tenant_id = OLD.tenant_id AND community_id = OLD.community_id AND user_id = OLD.user_id;
   DELETE FROM public.community_member_invite_referrals WHERE tenant_id = OLD.tenant_id AND community_id = OLD.community_id
     AND (invitee_id = OLD.user_id OR inviter_id = OLD.user_id);
-  PERFORM set_config('app.community_definer_tenant', coalesce(prior_tenant, ''), true);
-  PERFORM set_config('app.member_invite_community', coalesce(prior_community, ''), true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous_tenant, ''), true);
+  PERFORM set_config('app.member_invite_community', coalesce(previous_community, ''), true);
   RETURN OLD;
 END $$;
 REVOKE ALL ON FUNCTION public.community_member_invite_membership_end() FROM PUBLIC;
