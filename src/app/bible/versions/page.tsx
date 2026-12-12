@@ -10,5 +10,5 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function Page() {
   if (!bibleScreensEnabled()) notFound();
   const session = await optionalSession().catch(() => null);
-  return <BibleScreen signedIn={session !== null}><VersionPicker /></BibleScreen>;
+  return <BibleScreen owner={session?.user.id ?? null}><VersionPicker /></BibleScreen>;
 }

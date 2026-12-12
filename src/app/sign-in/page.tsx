@@ -5,6 +5,7 @@ import { useState } from "react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
+import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
@@ -51,6 +52,7 @@ export default function SignIn() {
       else {
         // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
         await forgetOthersAfterSignIn(result.data);
+        forgetBibleDataAfterSignIn(result.data);
         // Start a fresh document after the session cookie changes. Overlapping
         // replace/refresh transitions can remount the signed-out route.
         if(new URLSearchParams(window.location.search).get("connect")==="1"){

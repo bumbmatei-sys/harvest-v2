@@ -10,6 +10,7 @@ import { readingFontFamily, readingFontVariables } from "@/lib/bible/fonts";
 import { adjacentChapter, chapterKey, DEFAULT_CHAPTER, formatReference, parseChapterKey, readerHref, sameChapter } from "@/lib/bible/reference";
 import { LINE_HEIGHT } from "@/lib/bible/settings";
 import { READING_VAR_NAMES, readingThemeVars } from "@/lib/bible/theme";
+import { useImmersiveReading } from "@/lib/bible/use-immersive";
 import type { BibleChapter, BibleSavedItem, ChapterRef, ReadingSettings } from "@/lib/bible/types";
 import { FreePhoneDock, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -33,6 +34,23 @@ function useReadingTheme(settings: ReadingSettings | null) {
     root.dataset.readingTheme = settings.theme;
     return () => { for (const name of READING_VAR_NAMES) root.style.removeProperty(name); delete root.dataset.readingTheme; };
   }, [settings]);
+}
+
+/**
+ * The phone dock while reading immersively: the tab bar slides away and the chapter pill slides down into its place (globals.css,
+ * `data-reader-immersive`). This measures how far the pill moves (the tab bar's height and the dock's gap) and takes the hidden tab bar out of the
+ * focus order. TODO(hide-nav-on-scroll): the shared phone-shell hook's bottom-controls opt-in replaces this once it merges.
+ */
+function useImmersiveDock(hidden: boolean) {
+  useEffect(() => {
+    const dock = document.querySelector<HTMLElement>("[data-phone-dock]"), bar = dock?.lastElementChild as HTMLElement | null | undefined;
+    if (!dock || !bar) return;
+    const measure = () => dock.style.setProperty("--reader-dock-drop", `${bar.offsetHeight + parseFloat(getComputedStyle(dock).rowGap || "0")}px`);
+    measure();
+    bar.inert = hidden;
+    window.addEventListener("resize", measure);
+    return () => { window.removeEventListener("resize", measure); bar.inert = false; };
+  }, [hidden]);
 }
 
 /**
@@ -67,6 +85,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     return () => { live = false; };
   }, [client, params]);
   useReadingTheme(settings);
+  const immersive = useImmersiveReading(!settingsOpen && selected === null);
+  useImmersiveDock(immersive);
 
   const version = start?.version ?? settings?.version ?? "KJV";
   const load = useCallback(async (ref: ChapterRef): Promise<Loaded> => {
@@ -170,8 +190,13 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const selectedVerse = selectedChapter?.chapter?.verses.find((verse) => verse.number === selected?.verse) ?? null;
 
   return <div className={cn(readingFontVariables, "text-[var(--reading-fg,var(--foreground))]")} data-bible-reader="" data-reading-font={settings?.font}>
-    <ReaderToolbar version={version} signedIn={phone.signedIn} name={phone.name} returnTo={here} onSettings={() => setSettingsOpen(true)}
-      searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
+    {/* Phones: the top row is fixed at the top and slides away when scrolling down (immersive reading); desktop keeps it in the column. */}
+    <div data-reader-top="" data-hidden={immersive ? "true" : undefined} inert={immersive || undefined}
+      className="fixed inset-x-0 top-0 z-30 bg-[var(--reading-bg,var(--background))] pt-[env(safe-area-inset-top)] pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[hidden=true]:-translate-y-full data-[hidden=true]:opacity-0 lg:static lg:bg-transparent lg:p-0">
+      <ReaderToolbar version={version} signedIn={phone.signedIn} onSettings={() => setSettingsOpen(true)}
+        searchHref={`/bible/search?v=${encodeURIComponent(version)}`} versionsHref={`/bible/versions?${new URLSearchParams({ v: version, ...(shown ? { ref: chapterKey(shown) } : {}) })}`} />
+    </div>
+    <div aria-hidden="true" className="h-16 lg:hidden" />
     <h1 className="sr-only">{label || t("title")}</h1>
     <article className="mx-auto max-w-[40rem] pb-6 break-words" style={style} {...swipe} data-reader-text="">
       {!loaded.length ? <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3, 4].map((line) => <Skeleton key={line} className="h-5 w-full" />)}</div>
@@ -189,7 +214,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
       {arrow("previous", onPage)}{pill("border-[var(--reading-border,var(--border))] bg-[var(--reading-surface,var(--card))] text-[var(--reading-fg,var(--foreground))] hover:bg-[var(--reading-border,var(--accent))] hover:text-[var(--reading-fg,var(--foreground))]")}{arrow("next", onPage)}
     </div>
     <div className="font-sans text-foreground">
-      <FreePhoneDock {...phone} returnTo={here} row={<>{arrow("previous")}{pill("bg-card shadow-soft")}{arrow("next")}</>} />
+      <FreePhoneDock {...phone} returnTo={here} row={<>{arrow("previous")}{pill("bg-card shadow-soft dark:bg-card")}{arrow("next")}</>} />
     </div>
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings} onChange={updateSettings} />}
     {selected && selectedVerse && <VerseActions open onOpenChange={(open) => { if (!open) setSelected(null); }} version={version} chapterRef={selected.ref}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BIBLE_BOOKS } from "../../src/lib/bible/books";
 import { createFixtureBibleClient } from "../../src/lib/bible/fixture-client";
+import { deleteBibleDeviceData, forgetBibleDataAfterSignIn } from "../../src/lib/bible/device-store";
 import { KJV_SAMPLE } from "../../src/lib/bible/fixture/kjv-sample";
 import { adjacentChapter, chapterKey, findBook, formatReference, parseChapterKey, parseReference, rangeHas, readerHref } from "../../src/lib/bible/reference";
 import { normaliseSettings, stepFontSize } from "../../src/lib/bible/settings";
@@ -10,7 +11,8 @@ import { chapterBlocks } from "../../src/components/bible/chapter-text";
 
 function memoryStorage() {
   const data = new Map<string, string>();
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), data };
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key),
+    key: (index: number) => [...data.keys()][index] ?? null, get length() { return data.size; }, data };
 }
 
 describe("Bible references", () => {
@@ -124,7 +126,7 @@ describe("fixture Bible client (test and demo data only)", () => {
     await client.personal.addBookmark("KJV", { book: "JHN", chapter: 1, verse: 2 });
     expect(await client.personal.listSaved()).toHaveLength(1);
     const broken = memoryStorage();
-    broken.setItem("harvest-bible-fixture-v1", "{not json");
+    broken.setItem("harvest-bible-fixture-v1:visitor", "{not json");
     expect(await createFixtureBibleClient(broken).personal.getSettings()).toMatchObject({ version: "KJV", theme: "app" });
   });
 });
@@ -135,5 +137,53 @@ describe("chapter layout", () => {
     expect(blocks.map((block) => [block.heading ?? null, block.verses[0].number, block.verses.length])).toEqual([
       ["The Word", 1, 5], ["The witness of John", 6, 4], [null, 10, 4], ["The Word made flesh", 14, 1]]);
     expect(KJV_SAMPLE["JHN.1"][7].segments.find((segment) => segment.added)?.text).toBe("was sent");
+  });
+});
+
+describe("immersive reading", () => {
+  it("hides after scrolling down past the top, shows after scrolling up or at the top, and ignores small moves", async () => {
+    const { nextHidden } = await import("../../src/lib/bible/use-immersive");
+    expect(nextHidden(false, 100, 140)).toBe(true);
+    expect(nextHidden(true, 400, 380)).toBe(false);
+    expect(nextHidden(true, 400, 405)).toBe(true);
+    expect(nextHidden(false, 400, 395)).toBe(false);
+    expect(nextHidden(true, 100, 30)).toBe(false);
+    expect(nextHidden(false, 0, 40)).toBe(false);
+  });
+});
+
+describe("fixture personal data on a shared device", () => {
+  it("keeps each person's saved verses under their own key and never shows them to the next person", async () => {
+    const storage = memoryStorage();
+    storage.setItem("unrelated", "kept");
+    const ana = createFixtureBibleClient(storage, undefined, "user-ana");
+    await ana.personal.addBookmark("KJV", { book: "JHN", chapter: 1, verse: 1 });
+    await ana.personal.saveReflection("KJV", { book: "PSA", chapter: 23, verse: 1 }, "Private");
+    expect([...storage.data.keys()]).toContain("harvest-bible-fixture-v1:user:user-ana");
+    // The next person on this device: Ana's key is deleted on load and nothing of hers is listed.
+    const ben = createFixtureBibleClient(storage, undefined, "user-ben");
+    expect(await ben.personal.listSaved()).toEqual([]);
+    expect([...storage.data.keys()].filter((key) => key.includes("user-ana"))).toEqual([]);
+    // A visitor does not see Ben's data either, and Ben's key goes.
+    await ben.personal.addBookmark("KJV", { book: "JHN", chapter: 1, verse: 2 });
+    expect(await createFixtureBibleClient(storage, undefined, null).personal.listSaved()).toEqual([]);
+    expect([...storage.data.keys()].filter((key) => key.includes("user-ben"))).toEqual([]);
+    expect(storage.getItem("unrelated")).toBe("kept");
+  });
+  it("deletes other people's data after sign-in and everything at sign-out", async () => {
+    const storage = memoryStorage();
+    storage.setItem("unrelated", "kept");
+    await createFixtureBibleClient(storage, undefined, "user-ana").personal.addBookmark("KJV", { book: "JHN", chapter: 1, verse: 1 });
+    storage.setItem("harvest-bible-fixture-v1:visitor", "{}");
+    forgetBibleDataAfterSignIn({ user: { id: "user-ana" } }, storage);
+    expect([...storage.data.keys()].sort()).toEqual(["harvest-bible-fixture-v1:user:user-ana", "unrelated"]);
+    forgetBibleDataAfterSignIn({ user: { id: "user-ben" } }, storage);
+    expect([...storage.data.keys()]).toEqual(["unrelated"]);
+    await createFixtureBibleClient(storage, undefined, "user-ben").personal.addBookmark("KJV", { book: "JHN", chapter: 1, verse: 1 });
+    forgetBibleDataAfterSignIn(null, storage);
+    expect(storage.data.size).toBe(2);
+    deleteBibleDeviceData(storage);
+    expect([...storage.data.keys()]).toEqual(["unrelated"]);
+    expect(() => deleteBibleDeviceData(null)).not.toThrow();
   });
 });

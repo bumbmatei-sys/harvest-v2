@@ -4,6 +4,7 @@
  * storage is unavailable. It is replaced by the server adapter once the Bible routes exist; the screens do not change.
  */
 import { BIBLE_BOOKS, bookByCode } from "./books";
+import { bibleDeviceKey, deviceStorage, forgetOtherBibleData, type DeviceStorage } from "./device-store";
 import { KJV_SAMPLE } from "./fixture/kjv-sample";
 import { adjacentChapter, chapterKey, DEFAULT_VERSION, rangeHas, sameChapter } from "./reference";
 import type {
@@ -23,18 +24,20 @@ export const FIXTURE_VERSIONS: readonly BibleLanguageGroup[] = [{
 const textOf = (verse: BibleVerse) => verse.segments.map((segment) => segment.text).join("");
 
 type Store = { saved: BibleSavedItem[]; settings: ReadingSettings; last: LastPosition | null };
-const STORAGE_KEY = "harvest-bible-fixture-v1";
 
-export function createFixtureBibleClient(storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage(), now = () => new Date()): BibleClient {
+/** `owner` is the signed-in person's id (null for a visitor): their data has its own key, and other people's keys on this device are deleted. */
+export function createFixtureBibleClient(storage: DeviceStorage | null = deviceStorage(), now = () => new Date(), owner: string | null = null): BibleClient {
   let memory: Store | null = null;
+  const storageKey = bibleDeviceKey(owner);
+  forgetOtherBibleData(owner, storage);
   const load = (): Store => {
     if (memory) return memory;
     let stored: Partial<Store> = {};
-    try { stored = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "{}") as Partial<Store>; } catch { stored = {}; }
+    try { stored = JSON.parse(storage?.getItem(storageKey) ?? "{}") as Partial<Store>; } catch { stored = {}; }
     memory = { saved: Array.isArray(stored.saved) ? stored.saved : [], settings: normaliseSettings(stored.settings), last: stored.last ?? null };
     return memory;
   };
-  const save = (store: Store) => { memory = store; try { storage?.setItem(STORAGE_KEY, JSON.stringify(store)); } catch { /* memory only */ } };
+  const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); } catch { /* memory only */ } };
   const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
   const versionExists = (version: string) => FIXTURE_VERSIONS.some((group) => group.versions.some((item) => item.code === version));
   const verses = (version: string, ref: ChapterRef) => version === "KJV" ? KJV_SAMPLE[chapterKey(ref)] ?? null : null;
@@ -119,7 +122,4 @@ export function createFixtureBibleClient(storage: Pick<Storage, "getItem" | "set
   };
 }
 const sameRange = (a: VerseRange, b: VerseRange) => sameChapter(a, b) && a.verse === b.verse && (a.endVerse ?? a.verse) === (b.endVerse ?? b.verse);
-function safeStorage(): Storage | null {
-  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
-}
 export { DEFAULT_READING_SETTINGS, DEFAULT_VERSION };

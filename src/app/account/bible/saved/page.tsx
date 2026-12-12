@@ -23,6 +23,6 @@ export default async function SavedVersesPage() {
   return <DiscoverFrame signedIn tab="bible" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <BibleClientProvider><SavedVerses /></BibleClientProvider>
+    <BibleClientProvider owner={session.user.id}><SavedVerses /></BibleClientProvider>
   </DiscoverFrame>;
 }

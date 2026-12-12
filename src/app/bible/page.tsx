@@ -22,7 +22,7 @@ export default async function BiblePage() {
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn={session !== null} tab="bible" titleAligned brand={brand} headerClassName="max-lg:hidden"
     surfaceClassName="bg-[var(--reading-bg,var(--background))] transition-colors" mainClassName={`pt-0 pb-10 lg:py-10 ${phoneDockPadding}`}>
-    <BibleClientProvider><Suspense>
+    <BibleClientProvider owner={session?.user.id ?? null}><Suspense>
       <BibleReader phone={{ tab: "bible", page: "read", signedIn: session !== null, name: session?.user.name, returnTo: "/bible" }} shareBase={appOriginIfConfigured() ?? ""} />
     </Suspense></BibleClientProvider>
   </DiscoverFrame>;

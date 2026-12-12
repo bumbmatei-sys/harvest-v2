@@ -224,3 +224,9 @@ html[data-section-swipe="prev"]::view-transition-new(harvest-section-page) { ani
   body:has([data-print-document]) [data-print-document], body:has([data-print-document]) [data-print-document] * { visibility: visible; }
   body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
 }
+/* Bible reader, immersive reading (founder, 12 Dec 2026; src/lib/bible/use-immersive.ts): while the reader is open (html[data-reading-theme]) the dock's
+   rows move with one transition; scrolling down (html[data-reader-immersive]) slides the tab bar away and the chapter pill down into its place, above
+   the safe area. Reduced motion drops the slide (the rule above). TODO(hide-nav-on-scroll): replace with the shared phone-shell opt-in. */
+html[data-reading-theme] [data-phone-dock] > * { transition: transform 300ms cubic-bezier(.22,1,.36,1), opacity 300ms cubic-bezier(.22,1,.36,1); }
+html[data-reader-immersive] [data-phone-dock] > :last-child { transform: translateY(calc(100% + 1rem + env(safe-area-inset-bottom))); opacity: 0; }
+html[data-reader-immersive] [data-phone-dock] > [data-dock-custom] { transform: translateY(var(--reader-dock-drop, 4.5rem)); }
