@@ -489,7 +489,8 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
     { id: "resources", label: "phoneResources", icon: Package, href: "/account/resources" }, { id: "downloads", label: "phoneDownloads", icon: Download, href: "/account/downloads" },
   ] }] },
   { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
-    { id: "read", label: "phoneRead", icon: BookOpen, href: null }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: null },
+    // Bible reader screens (founder, 12 Dec 2026): Read is public (the text is not personal); Saved verses need a signed-in person. Plans waits for its own PR.
+    { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
   ] }] },
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
     { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: null }, { id: "past", label: "phonePast", icon: History, href: null },
@@ -505,7 +506,7 @@ export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
-  { id: "bible", label: "phoneBible", icon: BookOpen, href: null },
+  { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
   { id: "events", label: "events", icon: CalendarCheck, href: null },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },

@@ -67,7 +67,9 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await header.getByRole("button", { name: "Search Harvest" }).click();
   const sheet = page.getByRole("dialog", { name: "Search Harvest" });
   await expect(sheet.getByRole("link", { name: "Courses" })).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Read" })).toHaveCount(0);
+  // Bible > Read is built (12 Dec 2026); Plans is not, so search leaves it out.
+  await expect(sheet.getByRole("link", { name: "Read", exact: true })).toHaveAttribute("href", "/bible");
+  await expect(sheet.getByRole("link", { name: "Plans", exact: true })).toHaveCount(0);
   await sheet.getByRole("searchbox").fill("your");
   await expect(sheet.getByRole("link", { name: "Yours" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -76,8 +78,11 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await expect(page).toHaveURL(/\/discover\?q=prayer&type=course$/);
   await expect(pills.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
   // Bible and Events open the shared Coming soon screen in the same menu (Library's pills open built screens; the Library address still renders it).
+  // The Bible tab opens the reader (Bible reader screens, 12 Dec 2026); its Plans pill still opens Coming soon.
   await tabs.getByRole("link", { name: "Bible" }).click();
-  await expect(page).toHaveURL(/\/coming-soon\/bible$/);
+  await expect(page).toHaveURL(/\/bible$/);
+  await expect(tabs.getByRole("link", { name: "Bible" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/coming-soon/bible");
   await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
   await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Scripture" })).toHaveAttribute("aria-current", "page");
   await expect(tabs.getByRole("link", { name: "Bible" })).toHaveAttribute("aria-current", "page");
