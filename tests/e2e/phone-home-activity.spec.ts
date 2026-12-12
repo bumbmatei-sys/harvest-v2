@@ -111,7 +111,7 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     // Newest first: the second community, the person, then the community whose picture was set in its editor.
     await expect(main.locator("[data-home-recent] a")).toHaveText([/Prayer Room.*Community/, /Synthetic Supporter 1.*Person/, /Harvest.*Community/]);
     // Empty sections still show (founder, 4 Dec 2026): Notifications and Today's focus with their empty line.
-    await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
     await expect(main.locator('[data-home-figure="contacts"] [data-sparkline] svg')).toHaveCount(1);
     await expect(main.locator('[data-home-figure="giving"] [data-sparkline] svg')).toHaveCount(1);
     await expect(main.locator("[data-home-communities] a").first().locator("img")).toBeVisible();

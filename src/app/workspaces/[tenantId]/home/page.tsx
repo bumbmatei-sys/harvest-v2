@@ -6,6 +6,13 @@ import { pageSession } from "@/server/page-session";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
 import { AccessError } from "@/server/permissions";
 import { workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
+import { getHomeLayout } from "@/server/home-layout";
+import { enabledNavFeatures } from "@/server/nav-features";
+import { getWorkspace } from "@/server/workspaces";
+import { resolvePhoneNavigation } from "@/lib/navigation";
+import { arrangeHomeBlocks, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
+import { EditHome } from "@/components/home/edit-home";
+import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
 import { formatMinor } from "@/lib/money";
@@ -45,9 +52,11 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const [home, recentItems, dash] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
-    listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId).catch(denied)]);
-  if (!home) return <AccessState />;
+  const [home, recentItems, dash, workspace, savedLayout] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
+    listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId).catch(denied),
+    getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied)]);
+  if (!home || !workspace) return <AccessState />;
+  const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
   const root = `/workspaces/${tenantId}`;
   const figures: HomeFigure[] = [];
@@ -112,6 +121,15 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
+  // Quick-action tiles (M19; Eden 31's row under the communities): the person's own choice from their + menu, or the defaults.
+  const shell = await getTranslations("ComponentsAppShell");
+  const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() })
+    .create.flatMap((group) => group.items).map((item) => ({ ...item, id: item.id as QuickActionId, label: shell(item.label) }));
+  const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
+  if (quick.length > 0) blocks.push({ id: "quick", on: "phone", labelledBy: "home-quick", node: <>
+    <h2 id="home-quick" className="sr-only">{t("edit.quick")}</h2>
+    <QuickActionTiles labelledBy="home-quick" tiles={quick} testId="home-quick" />
+  </> });
   if (figures.length > 0) blocks.push({ id: "figures", on: "phone", labelledBy: "home-figures", node: <>
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
@@ -141,5 +159,15 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (dash?.community) blocks.push({ id: "community", on: "desktop", span: 2, label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
     caption={d("communityCaption")} points={activity} empty={activity.every((point) => point.values.posts === null && point.values.members === null) ? d("noCommunityActivity") : undefined}
     series={[{ key: "posts", label: d("posts"), color: "var(--primary)" }, { key: "members", label: d("newMembers"), color: "var(--chart-2)" }]} /> });
-  return <HomeDashboard title={t("pageTitle")} blocks={blocks} />;
+  // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.
+  const editable = (block: HomeBlock): block is HomeBlock & { id: HomeBlockId } => block.on !== "desktop" && (homeBlockIds as readonly string[]).includes(block.id);
+  const arranged = arrangeHomeBlocks(blocks, layout);
+  const names: Record<HomeBlockId, string> = { communities: t("yourCommunities"), quick: t("edit.quick"), figures: t("analytics"), notifications: t("notifications"),
+    focus: t("todaysFocus"), recent: t("recentlyOpened") };
+  const shown = arranged.filter(editable).map((block) => ({ id: block.id, label: names[block.id] }));
+  const placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
+  if (shown.length > 0 || creatable.length > 0) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">
+    <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} />
+  </div> });
+  return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

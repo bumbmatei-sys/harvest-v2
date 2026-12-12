@@ -13273,6 +13273,19 @@
       "weeklyGiving": "Net given each week",
       "givingCaption": "Net given each week",
       "given": "Given"
+    },
+    "edit": {
+      "open": "Edit Home",
+      "title": "Edit Home",
+      "back": "Back",
+      "save": "Save",
+      "blocks": "Blocks",
+      "quick": "Quick actions",
+      "count": "{count} of {max}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "reset": "Reset to default",
+      "couldNotSave": "Couldn’t save your Home. Try again."
     }
   },
   "CampaignCharts": {

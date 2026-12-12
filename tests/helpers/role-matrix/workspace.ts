@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  crmNotifications, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
+  crmNotifications, homeLayouts, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
   users, workspaceInvitations, workspaceMemberAccess, workspaceMembers, workspaceOwnershipOffers, workspaces,
 } from "@/db/schema";
 import { inviteMember } from "@/server/access";
@@ -88,6 +88,12 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     }),
     verify: (text, records, actor) => expect(JSON.parse(text)).toEqual({ published: true, version: records.profileVersion + (actor.label === "owner" ? 1 : 2) }),
   },
+  { path: "/home-layout", method: "GET", ...membership },
+  {
+    path: "/home-layout", method: "PUT", ...membership, tables: [homeLayouts],
+    prepare: () => ({ body: { order: ["recent", "focus", "notifications", "figures", "quick", "communities"], hidden: ["figures"], quick: ["task"] } }),
+  },
+  { path: "/home-layout", method: "DELETE", ...membership, tables: [homeLayouts] },
   { path: "/notifications/preferences", method: "GET", ...membership },
   {
     path: "/notifications/preferences", method: "PUT", ...membership, tables: [notificationAreaPreferences],
