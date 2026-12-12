@@ -37,7 +37,7 @@ export type CommunityEmbed = { base: string };
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control), except while the
  * page marks `data-community-chrome` (the channel list, Eden 30): then the community header and the dock show, and an open conversation is full screen again.
  */
-export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, children }: { slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** M20: the community page address the More menu copies. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, children }: { slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
   /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
@@ -118,8 +118,7 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
         <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined}
           phone={<>
             <PhoneRoundButton asChild label={t("myCommunities")} className="-ms-1.5"><Link href="/account/communities" prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>
-            <div className="min-w-0 flex-1">{link ? <CommunityMenu slug={slug} base={base} link={link} name={name} canLeave={canLeave} here={<HereNow presence={presence} className="text-muted-foreground -mt-1 truncate text-xs" />} />
-              : <h1 className="truncate text-base font-semibold">{name}</h1>}</div>
+            <div className="min-w-0 flex-1"><CommunityMenu slug={slug} base={base} link={link} name={name} canLeave={canLeave} here={<HereNow presence={presence} className="text-muted-foreground -mt-1 truncate text-xs" />} /></div>
           </>}
           actions={<>
             {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
@@ -176,7 +175,7 @@ function CommunityDock({ items, isActive, label }: { items: Item[]; isActive: (i
       {tabs.map((item) => { const active = isActive(item); return <li key={item.id} className="min-w-0 flex-1">
         <Link href={item.href!} prefetch={false} aria-current={active ? "page" : undefined} data-state={active ? "on" : "off"} data-community-tab={item.id} className={tab}>
           <span className={pill}><item.icon className="size-[18px]" aria-hidden="true" />
-            {item.badge ? <span className="absolute -top-1 right-1.5 min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 font-medium text-primary-foreground" aria-hidden="true">{count(item.badge)}</span> : null}</span>
+            {item.badge ? <span className="absolute -top-2 right-0.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground" aria-hidden="true">{count(item.badge)}</span> : null}</span>
           <span className="sr-only">{label(item)}</span>
           {item.badge ? <span className="sr-only">{t(item.id === "chat" ? "unread" : "toReview", { count: item.badge })}</span> : null}
         </Link></li>; })}
