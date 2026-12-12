@@ -150,7 +150,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(screen.locator("[data-notifications-unread]")).toHaveText("Nothing unread");
   // The personal Home's Notifications heading now opens this screen.
   await member.goto("/account/welcome");
-  await expect(member.locator("[data-personal-home]").getByRole("link", { name: "See all" }).nth(1)).toHaveAttribute("href", "/account/notifications");
+  await expect(member.locator("[data-personal-home] [data-home-block=notifications]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/notifications");
 
   // Saved items: the saved course as a phone row; the bookmark unsaves in place.
   await member.goto("/account/saved");

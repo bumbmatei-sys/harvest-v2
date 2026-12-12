@@ -47,6 +47,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   const errors: string[] = [];
   await owner.setViewportSize({ width: 1440, height: 1000 });
   await signIn(owner);
+  expect((await owner.request.put("/api/account/profile", { headers: { origin }, data: { name: "Grace Owner", locale: null, cityRegion: null } })).ok()).toBe(true);
   const tenant = (await (await owner.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const stamp = Date.now().toString(36), slug = `youth-${stamp}`, courseSlug = `walk-${stamp}`;
   const community = (await (await owner.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
@@ -108,7 +109,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // The bell: a dot and the unread count in its name; it opens the notifications on the page.
   await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
   await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
-  await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "#home-notifications");
+  await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
   const bell = (await home.locator("[data-home-bell]").boundingBox())!;
   expect([bell.width, bell.height]).toEqual([44, 44]);
   // Continue learning: one card for the course, opening the next lesson.
@@ -116,9 +117,16 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await expect(learning).toContainText("Pick up where you left off");
   await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
   await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
+  // No cover: the course initial on a tile tinted in the series colours, never a grey box.
+  const tile = learning.locator("[data-continue-tile]");
+  await expect(tile).toHaveText("W");
+  await expect(tile).toHaveClass(/bg-accent-(sage|blue|violet|sand)-soft/);
   await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
   // Notifications: the announcement.
   await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
+  // Who it is from: the poster's initials, tinted (the bell's line already names them; pictures wait for server work).
+  await expect(home.locator("[data-personal-notifications] a").first().locator("[data-notice-avatar]")).toHaveText("GO");
+  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Grace Owner");
   // Your space: the same four actions as 44px pills, two to a row.
   const quick = home.locator("[data-personal-quick] a");
   await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
@@ -131,6 +139,12 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   const event = home.locator("[data-home-event] a");
   await expect(event).toContainText("Sunday gathering");
   await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+  // The calendar tile: the month on the red band over the day number (founder, 12 Dec 2026).
+  const start = new Date(now + 3 * day);
+  const calendar = event.locator("[data-calendar-tile]");
+  await expect(calendar.locator("span").first()).toHaveText(new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(start), { ignoreCase: true });
+  await expect(calendar.locator("span").first()).toHaveClass(/bg-destructive/);
+  await expect(calendar.locator("span").nth(1)).toHaveText(String(start.getUTCDate()));
   await audit(member, "home");
 
   // Activity: the note, the course progress and the membership, with category chips.

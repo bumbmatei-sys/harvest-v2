@@ -54,3 +54,12 @@ export function personalActivity({ notes, courses, communities }: {
     ? communities.map((community) => ({ kind: "community", key: `community-${community.slug}`, title: community.name, href: `/communities/${encodeURIComponent(community.slug)}/forum` })) : [];
   return [...dated, ...joined];
 }
+
+/** A steady position in the series colours for a name (FA-8: the tinted tiles of the free app Home), so the same course or person keeps its colour. */
+export function seriesIndex(text: string): number {
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return hash % 4;
+}
+/** Up to two initials of a name, for a tinted tile when there is no picture. */
+export const nameInitials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => [...part][0] ?? "").join("").slice(0, 2).toLocaleUpperCase();
