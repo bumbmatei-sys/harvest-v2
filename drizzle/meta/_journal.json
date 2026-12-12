@@ -1639,6 +1639,20 @@
       "when": 1797076618254,
       "tag": "0240_community_notice_actors",
       "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1797081482023,
+      "tag": "0241_bible_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1797085452170,
+      "tag": "0242_profile_fields",
+      "breakpoints": true
     }
   ]
 }

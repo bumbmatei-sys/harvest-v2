@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 766 |
+| Explicit API methods | 771 |
 | Role matrix | 683 |
-| Not covered by ministry roles | 83 |
+| Not covered by ministry roles | 88 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -111,6 +111,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/onboarding` | POST | POST |
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/auth/[...all]` | GET, POST | — |
+| `/api/bible/books` | GET | — |
+| `/api/bible/chapter` | GET | — |
+| `/api/bible/search` | GET | — |
+| `/api/bible/verses` | GET | — |
+| `/api/bible/versions` | GET | — |
 | `/api/campaign-invitations/accept` | POST | — |
 | `/api/catalog/[slug]` | GET | — |
 | `/api/catalog/[slug]/content` | GET | — |
@@ -659,6 +664,11 @@ These methods follow the authorization contract listed in the table. The invento
 | Route | Methods | Reason |
 | --- | --- | --- |
 | `/api/auth/[...all]` | GET, POST | Better Auth endpoint, session and origin policy |
+| `/api/bible/books` | GET | Public, published Bible text only |
+| `/api/bible/chapter` | GET | Public, published Bible text only |
+| `/api/bible/search` | GET | Public, published Bible text only |
+| `/api/bible/verses` | GET | Public, published Bible text only |
+| `/api/bible/versions` | GET | Public, published Bible text only |
 | `/api/campaign-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/catalog/[slug]` | GET | Public listing visibility and the signed-in learner's access |
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |

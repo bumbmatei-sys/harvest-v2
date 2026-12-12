@@ -29,6 +29,8 @@ export const users = pgTable("users", {
 export const userProfiles = pgTable("user_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   cityRegion: text("city_region"),
+  bio: text("bio"),
+  timeZone: text("time_zone"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
@@ -37,6 +39,8 @@ export const userProfiles = pgTable("user_profiles", {
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
+  check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),
+  check("user_profile_time_zone", sql`length(${t.timeZone}) between 1 and 64`),
   check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
@@ -5696,4 +5700,64 @@ export const officeBrowserSettings = pgTable("office_browser_settings", {
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+]);
+
+export const bibleLanguages = pgTable("bible_languages", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+});
+
+export const bibleVersions = pgTable("bible_versions", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  languageCode: text("language_code").notNull().references(() => bibleLanguages.code),
+  licenseName: text("license_name").notNull(),
+  licenseUrl: text("license_url").notNull(),
+  attributionText: text("attribution_text").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  sourceEdition: text("source_edition").notNull(),
+  sourceSha256: text("source_sha256").notNull(),
+  licenseReview: text("license_review").notNull(),
+  status: text("status").$type<"draft" | "published" | "retired">().notNull().default("draft"),
+}, (t) => [
+  check("bible_version_status", sql`${t.status} in ('draft', 'published', 'retired')`),
+  index("bible_versions_language_idx").on(t.languageCode, t.code),
+]);
+
+export const bibleBooks = pgTable("bible_books", {
+  versionCode: text("version_code").notNull().references(() => bibleVersions.code),
+  position: integer("position").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.position] }),
+  unique("bible_book_code").on(t.versionCode, t.code),
+  check("bible_book_position", sql`${t.position} > 0`),
+]);
+
+export const bibleChapters = pgTable("bible_chapters", {
+  versionCode: text("version_code").notNull(),
+  bookPosition: integer("book_position").notNull(),
+  number: integer("number").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.bookPosition, t.number] }),
+  foreignKey({ name: "bible_chapter_book_fk", columns: [t.versionCode, t.bookPosition], foreignColumns: [bibleBooks.versionCode, bibleBooks.position] }),
+  check("bible_chapter_number", sql`${t.number} > 0`),
+]);
+
+export const bibleVerses = pgTable("bible_verses", {
+  versionCode: text("version_code").notNull(),
+  bookPosition: integer("book_position").notNull(),
+  chapter: integer("chapter").notNull(),
+  number: integer("number").notNull(),
+  text: text("text").notNull(),
+  headings: text("headings").array().notNull().default(sql`ARRAY[]::text[]`),
+  italics: jsonb("italics").$type<{ start: number; end: number }[]>().notNull().default([]),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.bookPosition, t.chapter, t.number] }),
+  foreignKey({ name: "bible_verse_chapter_fk", columns: [t.versionCode, t.bookPosition, t.chapter],
+    foreignColumns: [bibleChapters.versionCode, bibleChapters.bookPosition, bibleChapters.number] }),
+  check("bible_verse_number", sql`${t.number} > 0`),
+  index("bible_verses_english_search_idx").using("gin", sql`to_tsvector('pg_catalog.english'::regconfig, ${t.text})`),
+  index("bible_verses_simple_search_idx").using("gin", sql`to_tsvector('pg_catalog.simple'::regconfig, ${t.text})`),
 ]);
