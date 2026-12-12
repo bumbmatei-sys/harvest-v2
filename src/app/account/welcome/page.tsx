@@ -23,6 +23,7 @@ import { PersonalNotifications } from "@/components/home/personal-notifications"
 import { PersonalQuickActions } from "@/components/home/personal-quick-actions";
 import { Button } from "@/components/ui/button";
 import { Wheat } from "lucide-react";
+import { freeCreateOptions } from "@/server/free-create";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 export const dynamic="force-dynamic";
@@ -40,7 +41,8 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  if(profile.onboarding==="pending")redirect(setupHref);
  const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile");
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
- const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome"}:null;
+ // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
+ const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
  const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true"/>{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
   headerClassName:"max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3",mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>

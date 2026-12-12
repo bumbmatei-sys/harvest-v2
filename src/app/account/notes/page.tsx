@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyNotes } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
+import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
@@ -19,9 +20,9 @@ export const metadata = { robots: { index: false, follow: false } };
 export default async function MyNotes() {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), t = await getTranslations("MyNotes");
-  const notes = await listMyNotes(getDb(), session.user.id);
+  const [notes, create] = await Promise.all([listMyNotes(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Notes page).
-  const phone: FreePhoneProps = { tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes" };
+  const phone: FreePhoneProps = { tab: "library", page: "notes", signedIn: true, name: session.user.name, returnTo: "/account/notes", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"

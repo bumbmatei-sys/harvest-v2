@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { freeTabs, type FreeTabId } from "@/lib/navigation";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { optionalSession } from "@/server/page-session";
+import { freeCreateOptions } from "@/server/free-create";
+import { getDb } from "@/db/client";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { EmptyState } from "@/components/empty-state";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
@@ -20,7 +22,9 @@ export default async function ComingSoon({ params }: { params: Promise<{ tab: st
   const id = tab as typeof soon[number], def = freeTabs.find((item) => item.id === id)!;
   const t = await getTranslations("FreeApp"), shell = await getTranslations("ComponentsAppShell"), brand = (await getTranslations("Invitations"))("personalBrand");
   const session = await optionalSession().catch(() => null);
-  const phone: FreePhoneProps = { tab: id, signedIn: session !== null, name: session?.user.name, returnTo: `/coming-soon/${id}` };
+  // FA-3: signed in, the + offers what this person can create (main screens only; see freeCreateEligible).
+  const create = session ? await freeCreateOptions(getDb(), session.user.id) : undefined;
+  const phone: FreePhoneProps = { tab: id, signedIn: session !== null, name: session?.user.name, returnTo: `/coming-soon/${id}`, create };
   const header = <>
     <p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
     <FreePhoneHeader {...phone} />

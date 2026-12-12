@@ -11,8 +11,8 @@ import { publicLanding } from "@/server/catalog-landing";
 import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
-import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
-import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { ViewportSwitch } from "@/components/viewport-switch";
+import { PhoneProductPage, type PhoneProductData } from "@/components/catalog/phone-product-page";
 import { Button } from "@/components/ui/button";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { LandingAbout } from "@/components/catalog/landing/landing-about";
@@ -73,12 +73,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
     : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
-  // Signed in, the free app's shell (founder, 6 Dec 2026): the rail on desktop beside the ministry bar, the top bar and dock on phones. Library is current
-  // for a course the person has, Discover otherwise. Signed out, the page keeps only its own ministry bar.
   const mine = Boolean(content) && kind === "course";
-  const phone: FreePhoneProps | null = session ? (mine ? { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: here }
-    : { tab: "discover", page: kind === "course" ? "course" : "product", signedIn: true, name: session.user.name, returnTo: here }) : null;
   const brand = (await getTranslations("Invitations"))("personalBrand");
+  const reviewForm = landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined;
   const page = <div className="space-y-16" data-slot="catalog-landing">
     <LandingHero landing={landing} kind={kind} cta={cta} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
@@ -97,7 +94,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         <DownloadList slug={slug} files={content.files} /></section>}
       {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
       <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
-        form={landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined} /></div>
+        form={reviewForm} /></div>
       {(landing.about.heading || landing.about.body || landing.about.photo) && <div className="min-w-0"><LandingAbout heading={landing.about.heading} body={landing.about.body}
         photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
       {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
@@ -106,13 +103,38 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   </div>;
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
   if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
+  const p = await getTranslations("CatalogPhone");
+  const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
+    creatorHref: landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
+    price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
+    stats: [...(landing.stats.modules > 0 ? [l("meta.modules", { count: landing.stats.modules })] : []), ...(landing.stats.lessons > 0 ? [l("meta.lessons", { count: landing.stats.lessons })] : []),
+      ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };
+  // The footer keeps the page's existing access step: a course the person has continues, a download they have lists its files above, a free item enrols or
+  // gets (or signs in first), and a priced item keeps its turned-off Buy now (checkout stays off).
+  const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
+  const phoneAction = done
+    ? <Button asChild className="min-h-11 w-full"><Link href={done.href}><BookOpen aria-hidden="true" />{p(done.started ? "continue" : "open")}</Link></Button>
+    : content ? <p className="text-sm text-muted-foreground">{t("owned")}</p>
+      : paid ? <Button type="button" className="min-h-11 w-full" disabled>{l("buy.buy")}</Button>
+        : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
+  const lead = done ? <div className="space-y-1.5"><p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
+    <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} /></div> : undefined;
+  const phone = <PhoneProductPage data={data} action={phoneAction} lead={lead} reviewForm={reviewForm}
+    body={landing.body ? <RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /> : undefined}
+    files={kind === "download" && content ? <section aria-labelledby="catalog-phone-files" className="space-y-3"><h2 id="catalog-phone-files" className="text-base font-medium">{t("files")}</h2>
+      <DownloadList slug={slug} files={content.files} /></section> : undefined} />;
   return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
-    phoneHeader={phone ? <FreePhoneHeader {...phone} /> : undefined}
-    headerClassName={phone ? "max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3" : undefined}
-    mainClassName={phone ? `py-10 sm:py-16 ${phoneDockPadding}` : undefined} after={phone ? <FreePhoneDock {...phone} /> : undefined}
+    headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-16" footerClassName="max-lg:hidden"
     footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
-    {page}
+    <ViewportSwitch phone={phone} desktop={page} />
   </DiscoverFrame>;
+}
+
+/** Where a learner continues and how far they are: the share of published lessons done and the next lesson (or the first). */
+function progressOf(slug: string, lessons: { id: string }[], completed: string[]) {
+  const done = lessons.filter((lesson) => completed.includes(lesson.id)).length, next = continueLesson(lessons, completed);
+  return { percent: percentComplete(done, lessons.length), started: done > 0, href: `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}` };
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */

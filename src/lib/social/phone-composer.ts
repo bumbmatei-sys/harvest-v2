@@ -1,7 +1,8 @@
 import { socialMediaMimes } from "./media";
-import { destinationOf, type ComposerState } from "./composer-state";
+import { platformCharacterCounters, type CharacterCount } from "./characters";
+import { destinationOf, destinationThread, threadKey, type ComposerState, type ThreadPart } from "./composer-state";
 import type { ComposerAutoDm } from "./auto-dm-composer";
-import type { SocialPlatform } from "./platforms";
+import { maxThreadParts, supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
 // State helpers of the phone composer (Harvest Mobile M7). The phone layout keeps the desktop composer's state and server calls; these only say what the
 // phone shows (which chip has its own text, what the account line reads, whether the settings icon gets its dot) and apply the tab actions.
@@ -20,17 +21,50 @@ export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => de
 /** "Customize": the platform gets its own text, starting from the shared post. */
 export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content, thread: supportsThread(platform) ? state.thread.map((part) => ({ key: threadKey(), text: part.text })) : [] } } };
 }
 /** "Reset to shared": the platform follows the shared post again and its own text is dropped. */
 export function resetToShared(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: false, content: "" } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: false, content: "", thread: [] } } };
 }
 /** Typing on a platform tab: the text stays on that platform (it becomes its own text if it was synced). */
 export function editPlatformText(state: ComposerState, platform: SocialPlatform, content: string): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content } } };
+  const thread = own.custom ? own.thread : customize(state, platform).destinations[platform]!.thread;
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content, thread } } };
+}
+
+// Threads (M17, Eden 12, 05, 06): the editor works on every post of a thread, the first included. The first post is the text (shared or the platform's own);
+// the others are the thread. `null` is the shared post.
+const rootKey = "first";
+/** Every post of the thread on a tab, the first included, with stable keys for the editor's rows. */
+export function threadParts(state: ComposerState, platform: SocialPlatform | null): ThreadPart[] {
+  if (platform === null) return [{ key: rootKey, text: state.content }, ...state.thread];
+  const own = destinationOf(state, platform);
+  return [{ key: rootKey, text: own.custom ? own.content : state.content }, ...destinationThread(state, platform)];
+}
+/** Writes a tab's posts back: the first becomes the text, the rest the thread. Editing on a platform tab gives that platform its own text. */
+export function setThreadParts(state: ComposerState, platform: SocialPlatform | null, parts: readonly ThreadPart[]): ComposerState {
+  const [first, ...rest] = parts.length ? parts : [{ key: rootKey, text: "" }];
+  const thread = rest.slice(0, maxThreadParts - 1).map((part) => part.key === rootKey ? { key: threadKey(), text: part.text } : part);
+  if (platform === null) return { ...state, content: first.text, thread };
+  const own = destinationOf(state, platform);
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: first.text, thread } } };
+}
+/** "Add to thread": a new empty post at the end, up to the limit. */
+export function addThreadPart(state: ComposerState, platform: SocialPlatform | null): ComposerState {
+  const parts = threadParts(state, platform);
+  return parts.length >= maxThreadParts ? state : setThreadParts(state, platform, [...parts, { key: threadKey(), text: "" }]);
+}
+/** Whether a tab offers threads: posts only, and (on the shared tab) when at least one chosen platform publishes threads. */
+export const threadOffered = (type: DraftType, platforms: readonly SocialPlatform[]) => type === "post" && platforms.some(supportsThread);
+/** One post's counter on the shared tab: the strictest of the chosen thread platforms (the one closest to its limit). */
+export function threadPartCount(text: string, platforms: readonly SocialPlatform[], type: DraftType, media: "none" | "image" | "video"): CharacterCount {
+  const counts = [...new Set(platforms.filter(supportsThread))].map((platform) => platformCharacterCounters[platform](text, { type, media }));
+  const share = (count: CharacterCount) => count.limit ? count.used / count.limit : 0;
+  return counts.reduce<CharacterCount | null>((worst, count) => !worst || share(count) > share(worst) ? count : worst, null)
+    ?? { used: Array.from(text).length, limit: null, remaining: null, rule: "unavailable" };
 }
 
 /** The account line under the author: the first two platform names and how many more, or nothing chosen yet. */
