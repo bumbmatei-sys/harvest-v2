@@ -5,6 +5,7 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
+import { pickUp } from "./helpers/sortable";
 
 // Harvest Mobile M17 (founder approval 11 Dec 2026): threads in the phone composer (Eden 12, 05, 06) and the chip dot for a platform with its own text.
 // The provider publishes threads on X, Threads and Bluesky only; other platforms post the first post. Real Publish routes with the non-production fake
@@ -95,9 +96,7 @@ test("phone composer threads: add, write, reorder and remove posts; own thread p
   // Wait for each step of the keyboard drag rather than a fixed pause: picked up, then post 2 making room (it moves down only once the
   // drag is over it; the dragged post moves first, so its own transform is not enough), then the drop.
   const handle = composer.getByRole("button", { name: "Move 3/3", exact: true });
-  await handle.focus();
-  await page.keyboard.press("Space");
-  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await pickUp(handle);
   await page.keyboard.press("ArrowUp");
   await expect(parts.nth(1)).toHaveAttribute("style", /translate3d\(0px, [1-9]/);
   await page.keyboard.press("Space");
