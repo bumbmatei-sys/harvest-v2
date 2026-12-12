@@ -1575,3 +1575,17 @@ Reuse (no kit code in a new file):
 - Saved items (`/account/saved`, `saved-items.tsx`): Discover's own search with saved only, shown as Discover's `CommunityRows` and `ProductRows` (list-block16, avatar5) with the bookmark that unsaves in place; a See all link to Discover's saved view past the first page; Your notes under "Your other saved things".
 - Purchases (`/account/purchases`): phones list courses and downloads as `PhoneItemList` rows (list-block13); desktop keeps `PurchasesGrid`.
 - Not built: the Help message form (no support address decided), paid receipts, payment chips and refunds (payment provider undecided), Learning and Events notices (only community notices exist), the About you field and Timezone (no stored value), Scripture bookmarks (no Bible yet).
+
+### Harvest Mobile M19: editable phone Home (founder approval, 11 Dec 2026)
+
+The ministry Home on phones (below 1024px) follows Eden 31: a row of square quick-action tiles under Your communities, and an "Edit Home" row at the end. Founder approval of 11 Dec 2026 ("Approve all mobile kits", mobile list row 62, defaults: the quick-action bar is the Home's row of tiles, not the bottom tabs). Desktop is unchanged: the tiles and the Edit Home row are phone blocks, and a block hidden on the phone keeps its desktop place.
+
+| Piece | Kit item | File | Notes |
+| --- | --- | --- | --- |
+| Edit Home trigger and personalize panel | onboarding-screen6 (premium, new, approved 11 Dec) | `src/components/home/edit-home.tsx` | 6 of 115 lines identical (5%). The kit's leading-icon trigger and "choose what belongs on the page" panel, as the shared right Sheet full screen on phones with `PhoneDetailHeader` (back, Save pill). The kit's Questionnaire is replaced by two list-block2 cards with list-block3 switches: Blocks (up/down 44px buttons and a show switch per block the person can see) and Quick actions (the person's + menu kinds; chosen first, in order, one to eight, a muted "n of 8" count). Reset to default (outline, full width). No description line. sortable14 (the alternative) was not used: it needs new `@ui-sdk` packages. |
+| Quick-action tiles | sheet6 / button-group15 (reused) | `src/components/home/quick-action-tiles.tsx` | The personal Home's tiles (M10) moved into a shared component; `personal-quick-actions.tsx` feeds it the fixed personal set, the ministry Home feeds it the person's choice. Four to a row, two rows at most. |
+
+Behaviour:
+- Tiles come from the person's own + menu (`resolvePhoneNavigation(...).create`, same role, area, audience and module switches), so a tile never opens a page they cannot use. With no saved choice: Task, Event, Person, Social post where available, topped up to four from the + menu.
+- Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
+- Blocks the person cannot see are not listed in the editor and keep their saved place.
