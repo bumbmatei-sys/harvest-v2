@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as baseExpect, test, type Page, type Request, type Route } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -492,6 +493,39 @@ test("editor: a page style changed just before leaving is not lost, and the stat
   await expect(after.getByRole("radio", { name: "Serif" })).toBeChecked();
   await expect(after.getByRole("radio", { name: "Large" })).toBeChecked();
   await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked();
+});
+
+test("editor: a style changed while the previous style save is still on the server is not lost when the page is reloaded", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  const panel = page.getByRole("complementary", { name: "Page styles" });
+  // Hold the page row on the disposable database, so the "Large" save waits on the server like a slow save; the next change queues behind it.
+  const lock = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await lock.connect();
+  try {
+    await lock.query("begin");
+    await lock.query("select id from doc_pages where doc_id = $1 for update", [doc.id]);
+    await panel.getByRole("radio", { name: "Large" }).click();
+    await page.waitForTimeout(300);
+    await panel.getByRole("switch", { name: "Outline" }).click();
+    const reload = page.reload();
+    await page.waitForTimeout(1500);
+    await lock.query("commit");
+    await reload;
+  } finally { await lock.end(); }
+  // The reload can render before the held writes commit; load the page again until they have.
+  await expect(async () => {
+    await page.reload();
+    await page.getByRole("button", { name: "Page styles" }).click();
+    const after = page.getByRole("complementary", { name: "Page styles" });
+    await expect(after.getByRole("radio", { name: "Large" })).toBeChecked({ timeout: 2_000 });
+    await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 });
 
 test("editor on a phone: top bar, pages drawer, keyboard toolbar and menu drawer with 44px targets", async ({ page }) => {
