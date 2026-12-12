@@ -109,7 +109,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
+      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
       - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/6', matrix.shard) }}
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
@@ -178,7 +179,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
+      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
       - run: npm run build
       - run: npm run test:pwa
 

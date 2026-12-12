@@ -148,8 +148,11 @@ test("bell, notification list, settings, announcements, host queue and the welco
     await f.getByRole("button", { name: /Notifications/ }).first().click();
     await expect(f.getByText("Youth Group posted an announcement").or(f.getByText(/posted an announcement/))).toBeVisible();
     await f.keyboard.press("Escape");
-    await f.reload();
-    await expect(f.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+    // Opening the bell records the announcement as seen in a request it does not wait for; reload until the server has it.
+    await expect(async () => {
+      await f.reload();
+      await expect(f.getByRole("button", { name: "Notifications", exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     void intros;
     expect(errors).toEqual([]);
   } finally { await author.context.close(); await friend.context.close(); }

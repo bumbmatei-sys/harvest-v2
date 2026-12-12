@@ -92,8 +92,15 @@ test("phone composer threads: add, write, reorder and remove posts; own thread p
   await audit(page, "shared-thread");
 
   // Reorder from the keyboard on the drag handle: post 3 moves up one place.
-  await composer.getByRole("button", { name: "Move 3/3", exact: true }).focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
+  // Wait for each step of the keyboard drag rather than a fixed pause: picked up, then post 2 making room (it moves down only once the
+  // drag is over it; the dragged post moves first, so its own transform is not enough), then the drop.
+  const handle = composer.getByRole("button", { name: "Move 3/3", exact: true });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(parts.nth(1)).toHaveAttribute("style", /translate3d\(0px, [1-9]/);
+  await page.keyboard.press("Space");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
   await expect(parts.nth(2).getByRole("textbox")).toHaveValue("Week one: hope.");
   // Remove a post: the rest renumber.

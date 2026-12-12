@@ -132,7 +132,9 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await audit(page, "owner-community-card");
 
   // Public, signed out: nothing is listed until a reviewer approves.
-  const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), anon = await visitor.newPage();
+  // The production build registers a service worker after the first page load; once it controls the page, page.route no longer sees the
+  // page's fetches, so the stubbed Load more failure below would reach the server and succeed. This visitor never installs it.
+  const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" }), anon = await visitor.newPage();
   anon.on("pageerror", (error) => errors.push(error.message));
   await anon.goto("/discover");
   await expect(anon.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible();
