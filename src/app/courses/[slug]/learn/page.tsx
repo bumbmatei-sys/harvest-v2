@@ -6,8 +6,6 @@ import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { AccessError } from "@/server/permissions";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
-import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
-import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { CourseLearner, type LearnerLesson, type LearnerStructure } from "@/components/catalog/course-learner";
 import { publicCoverSrc, publicPath } from "@/lib/catalog";
 import { continueLesson } from "@/lib/course-progress";
@@ -37,14 +35,13 @@ export default async function CourseLearnPage({ params, searchParams }: Props) {
   const lessons = content.lessons as LearnerLesson[];
   const completed = content.completed ?? [];
   const structure: LearnerStructure = { labels: content.labels, levels: content.levels, sections: content.sections };
-  // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Learning page).
-  const phone: FreePhoneProps = { tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: `${here}${lesson ? `?lesson=${encodeURIComponent(lesson)}` : ""}` };
+  // The free app's shell: the rail on desktop (Library current). Phones (FA-6) show the course and lesson as full-screen detail views with their own
+  // back bar and bottom action row, so the top bar pill and the dock are not drawn here (desktop never showed them).
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
-    mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+  return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} headerClassName="hidden"
+    mainClassName="pt-0 pb-28 lg:py-16">
     <CourseLearner slug={slug} title={content.title} lessons={lessons} currentId={lessons.find((item) => item.id === lesson)?.id ?? continueLesson(lessons, completed) ?? ""} view={view}
       structure={structure} completed={completed} notes={content.notes ?? []} coverSrc={meta?.hasCover ? publicCoverSrc(slug) : null}
-      host={landing?.host || null} summary={content.summary ?? ""} link={catalogLink("course", slug)} />
+      host={landing?.host || null} summary={content.summary ?? ""} link={catalogLink("course", slug)} lessonChosen={lessons.some((item) => item.id === lesson)} />
   </DiscoverFrame>;
 }

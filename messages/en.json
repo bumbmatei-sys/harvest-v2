@@ -11394,7 +11394,26 @@
     "videoLesson": "Video · lesson {number}",
     "textLesson": "Reading · lesson {number}",
     "hostRole": "Ministry",
-    "completedOf": "{done}/{total}"
+    "completedOf": "{done}/{total}",
+    "position": "{current} of {total}",
+    "phone": {
+      "yourCourse": "Your course",
+      "backToLearning": "Back to your learning",
+      "backToCourse": "Back to course",
+      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+      "progressLine": "{done} of {total} lessons complete",
+      "percent": "{percent}%",
+      "courseViews": "Course",
+      "courseNotes": "Your course notes",
+      "seeAll": "See all",
+      "start": "Start learning",
+      "continue": "Continue learning",
+      "review": "Review course",
+      "courseLine": "{course} · {position}",
+      "lesson": "Lesson",
+      "video": "Video",
+      "reading": "Reading"
+    }
   },
   "CampaignInvitation": {
     "pageTitle": "Campaign invitation",
@@ -12906,7 +12925,24 @@
       "action": "Open"
     },
     "open": "Open",
-    "purchasedLabel": "Purchased"
+    "purchasedLabel": "Purchased",
+    "phone": {
+      "statCourses": "{count, plural, one {# course} other {# courses}}",
+      "statLessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
+      "statFinished": "{count} finished",
+      "resume": "Pick up where you left off",
+      "filters": "Show",
+      "all": "All",
+      "search": "Search your learning",
+      "noMatch": "No courses in this view",
+      "line": "{done} of {total} lessons · {state}",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "continue": "Continue",
+      "review": "Review",
+      "seeCourse": "See all course details",
+      "previewFailed": "The lessons could not be loaded.",
+      "done": "Completed"
+    }
   },
   "CommunityTakedown": {
     "report": {
@@ -13415,6 +13451,9 @@
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",
     "greetingNoName": "Good to see you.",
+    "greetingLine": "A little space to grow today.",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
     "seeAll": "See all",
     "yourCommunities": "Your communities",
     "noCommunities": "No communities yet",
@@ -13427,11 +13466,30 @@
     },
     "continueLearning": "Continue learning",
     "noCourses": "No courses yet",
+    "pickUp": "Pick up where you left off",
+    "continue": "Continue",
+    "allDone": "Every course finished",
     "notifications": "Notifications",
     "noNotifications": "You are all caught up",
+    "comingUp": "Coming up",
+    "noEvents": "Nothing coming up",
     "purchases": "Purchases",
     "noPurchases": "Nothing purchased yet",
-    "purchasesTitle": "Purchases"
+    "purchasesTitle": "Purchases",
+    "activity": {
+      "title": "Your activity",
+      "filters": "Show",
+      "all": "All",
+      "learning": "Learning",
+      "community": "Community",
+      "notes": "Notes",
+      "note": "Lesson note",
+      "noteIn": "Lesson note · {course}",
+      "lessons": "{count, plural, one {# lesson completed} other {# lessons completed}}",
+      "member": "A community you belong to",
+      "untitled": "Untitled lesson",
+      "empty": "Nothing here yet"
+    }
   },
   "ComponentsPhoneDrawer": {
     "back": "Back",

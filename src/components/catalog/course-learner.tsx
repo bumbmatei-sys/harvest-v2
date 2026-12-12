@@ -1,7 +1,7 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/courses/course-detail/page.tsx. Harvest changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, ArrowRight, BarChart3, BookOpen, List, ListOrdered, NotebookPen } from "lucide-react";
 
@@ -25,6 +25,22 @@ import { LessonComplete, LessonNote } from "@/components/catalog/lesson-progress
 import { percentComplete } from "@/lib/course-progress";
 import { labelOr, type CourseLabels } from "@/lib/course-structure";
 import { validVideo, type LessonVideo } from "@/lib/lesson-video";
+import { PhoneCourse, PhoneLesson, type PhoneCourseTab } from "@/components/catalog/learner/phone-learner";
+
+const phoneQuery = "(max-width: 1023px)";
+function subscribeViewport(callback: () => void) {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+/**
+ * Which learner screen this viewport gets: "phone" below 1024px, "desktop" from 1024px, and null on the server and during hydration, when it is not
+ * known yet. While it is null the desktop learner renders as before but starts nothing (no lesson-file read, no progress animation), so a phone
+ * that first receives the desktop markup fires no desktop effect before it switches to the phone screen (FA-6 review).
+ */
+function useLearnerViewport() {
+  return useSyncExternalStore(subscribeViewport, () => (window.matchMedia(phoneQuery).matches ? "phone" : "desktop"), () => null);
+}
 
 export type LearnerLesson = { id: string; title: string; body: unknown; sectionId?: string; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null };
 /** The lesson's views under the player (or at the top of a reading lesson); Outline exists only when the lesson has one. */
@@ -80,7 +96,7 @@ function SidePanel({ slug, summary, children }: { slug: string; summary: string;
 }
 
 /** Overview: the lesson's text, its files and, when it has one, its Scripture. */
-function LessonOverview({ slug, lesson }: { slug: string; lesson: LearnerLesson }) {
+function LessonOverview({ slug, lesson, ready }: { slug: string; lesson: LearnerLesson; /** false until the screen is chosen: the lesson files are read only then. */ ready: boolean }) {
   const t = useTranslations("CatalogPublic");
   return <div className="space-y-4 lg:space-y-6" data-lesson-overview="">
     <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
@@ -88,7 +104,7 @@ function LessonOverview({ slug, lesson }: { slug: string; lesson: LearnerLesson 
       <h3 id={`scripture-${lesson.id}`} className="text-sm font-semibold">{t("scripture")}</h3>
       <p className="leading-relaxed whitespace-pre-line break-words">{lesson.scripture}</p>
     </section>}
-    <CourseResources key={`files-${lesson.id}`} slug={slug} lessonId={lesson.id} title={t("lessonFiles")} />
+    {ready && <CourseResources key={`files-${lesson.id}`} slug={slug} lessonId={lesson.id} title={t("lessonFiles")} />}
   </div>;
 }
 
@@ -98,11 +114,13 @@ function LessonOverview({ slug, lesson }: { slug: string; lesson: LearnerLesson 
  * right the learner's progress and the Lessons, Resources and About tabs, which phones open from the title row (progress in a bottom drawer, the tabs in a
  * side sheet). Only published lessons arrive.
  */
-export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "" }: {
+export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "", lessonChosen = false }: {
   slug: string; title: string; lessons: LearnerLesson[]; currentId: string; /** The open lesson view (`?view=`); an Outline the lesson does not have opens Overview. */ view?: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
   /** The published cover route, only when the course has a cover. */ coverSrc?: string | null;
   /** The ministry that runs the course, when known. */ host?: string | null; summary?: string; /** The course page's address, for Share. */ link?: string;
+  /** Phones (FA-6): the address named a lesson, so the lesson screen opens; otherwise the course screen. Desktop always shows the lesson. */ lessonChosen?: boolean;
 }) {
+  const viewport = useLearnerViewport(), phone = viewport === "phone", ready = viewport !== null;
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(completed));
   const [progressOpen, setProgressOpen] = useState(false);
   const doneCount = lessons.filter((lesson) => done.has(lesson.id)).length;
@@ -111,6 +129,14 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
   const names = { level: labelOr(structure.labels?.level, s("defaults.level")), section: labelOr(structure.labels?.section, s("defaults.section")) };
   const lessonWord = labelOr(structure.labels?.lesson, s("defaults.lesson"));
   const index = Math.max(0, lessons.findIndex((lesson) => lesson.id === currentId)), lesson = lessons[index];
+  // Phones (FA-6): the course screen, full screen, when no lesson was asked for (also when the course has no lessons yet).
+  if (phone && (!lessonChosen || !lesson)) {
+    const continueId = lesson ? (lessons.find((item) => !done.has(item.id)) ?? lessons[0]).id : null;
+    const courseModules = { groups: moduleGroups(grouped(lessons, structure, names), lesson?.id ?? "", done), completedCount: doneCount, totalCount: lessons.length };
+    const courseTab: PhoneCourseTab = view === "about" || view === "resources" ? view : "lessons";
+    return <PhoneCourse slug={slug} title={title} summary={summary} host={host} link={link} coverSrc={coverSrc} modules={courseModules} notes={notes}
+      lessonTitles={new Map(lessons.map((item) => [item.id, item.title]))} tab={courseTab} continueId={continueId} />;
+  }
   if (!lesson) return <EmptyState icon={BookOpen} title={t("noLessons")} />;
   const previous = lessons[index - 1], next = lessons[index + 1], href = (id: string) => `/courses/${slug}/learn?lesson=${id}`;
   const place = t("place", { label: lessonWord, current: index + 1, total: lessons.length });
@@ -120,13 +146,16 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
   const views = lessonViews(lesson), open: LessonView = (views as string[]).includes(view) ? view as LessonView : "overview";
   const viewHref = (id: LessonView) => `${href(lesson.id)}${id === "overview" ? "" : `&view=${id}`}`;
   const viewIcons = { overview: BookOpen, outline: ListOrdered, notes: NotebookPen } as const;
+  if (phone) return <PhoneLesson slug={slug} courseTitle={title} lesson={lesson} video={video} place={place}
+    position={t("position", { current: index + 1, total: lessons.length })} views={views} open={open} previousId={previous?.id ?? null} nextId={next?.id ?? null}
+    completed={done.has(lesson.id)} onComplete={(on) => mark(lesson.id, on)} note={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} modules={modules} />;
 
   // The lesson's view pill (the free app's page pill row), the open view, then complete, previous and next, and the ministry that runs the course.
   const lessonBody = <>
     <PillRow id={`lesson-${lesson.id}`} label={t("lessonViews")} className="w-fit max-w-full" scroll={false}
       items={views.map((id) => ({ id, href: viewHref(id), label: t(id), icon: viewIcons[id], active: id === open }))} />
     <div data-lesson-view={open}>
-      {open === "overview" && <LessonOverview slug={slug} lesson={lesson} />}
+      {open === "overview" && <LessonOverview slug={slug} lesson={lesson} ready={ready} />}
       {open === "outline" && <ol className="list-decimal space-y-2 ps-6 leading-relaxed marker:text-muted-foreground" aria-label={t("outline")} data-lesson-outline="">
         {(lesson.outline ?? []).map((point, at) => <li key={at} className="break-words ps-1">{point}</li>)}
       </ol>}
@@ -155,7 +184,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
             <BarChart3 aria-hidden="true" />
           </Button>
           <PhoneDrawer open={progressOpen} onOpenChange={setProgressOpen} title={t("yourProgress")} data-learner-progress-drawer="">
-            <StudyProgress progress={progress} inDrawer />
+            <StudyProgress progress={progress} inDrawer animate={ready} />
           </PhoneDrawer>
 
           <Sheet>
@@ -193,7 +222,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
         </article>
 
         <aside className="hidden min-w-0 space-y-4 lg:col-span-1 lg:block lg:space-y-6">
-          <StudyProgress progress={progress} />
+          <StudyProgress progress={progress} animate={ready} />
           <SidePanel slug={slug} summary={summary}><CourseModules data={modules} href={href} /></SidePanel>
         </aside>
       </div>

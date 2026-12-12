@@ -37,13 +37,14 @@ async function openStep(page: Page, name: string) {
   } else await page.getByRole("button", { name: new RegExp(`^(Step \\d+ )?${name}`) }).first().click();
 }
 /** The learner's progress: the side column on wide screens, the bottom drawer from the title row on phones. */
-async function openProgress(page: Page) {
-  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Your progress" }).click();
-}
-/** The learner's Resources tab: in the side column on wide screens, in the Lessons sheet on phones. */
+/** The learner's Resources: the side column's tab on wide screens; on phones (FA-6) the course screen's Resources view. */
 async function openResources(page: Page) {
-  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Lessons" }).click();
+  if (page.viewportSize()!.width < 1024) { await page.locator("[data-phone-course]").getByRole("link", { name: "Resources" }).click(); await page.waitForURL(/view=resources/); return; }
   await page.getByRole("tab", { name: "Resources" }).click();
+}
+/** Phones (FA-6): /learn opens the course screen; a lesson opens from its row. */
+async function openFirstLesson(page: Page) {
+  if (page.viewportSize()!.width < 1024) { await page.locator("[data-phone-course] [data-lesson-row]").first().click(); await page.waitForURL(/lesson=/); }
 }
 async function check(page: Page, name: string, width: number, scheme: string) {
   for (let attempt = 0; ; attempt++) {
@@ -189,9 +190,13 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
     ["editor-lesson-files", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Lessons"); if (owner.viewportSize()!.width < 1024) await owner.locator("[data-lesson-row]").first().click(); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible(); }],
     ["editor-publish-discover", owner, editor, async () => { await hydrated(owner); await openStep(owner, "Publish"); await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible(); }],
     ["landing-cover", learner, `/courses/${slug}`, async () => { await expect(learner.locator("img[data-catalog-cover-image]").first()).toBeVisible(); }],
-    ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],
-    ["learner-video-lesson", learner, videoLesson, async () => { await expect(learner.locator("article[data-lesson-kind=video] [data-course-host]")).toBeVisible(); }],
-    ["learner-progress", learner, videoLesson, async () => { await hydrated(learner); await openProgress(learner); await expect(learner.locator("[data-study-progress]:visible")).toContainText("Lesson 2 of 2"); if (learner.viewportSize()!.width < 1024) await expect(learner.getByRole("dialog").getByText("Your progress", { exact: true })).toHaveCount(1); }],
+    ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await hydrated(learner); await openFirstLesson(learner); await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],
+    // Phones (FA-6): the lesson screen has the player and its views; the ministry is on the course screen's About view.
+    ["learner-video-lesson", learner, videoLesson, async () => { await expect(learner.locator(learner.viewportSize()!.width < 1024 ? "[data-phone-lesson] [data-lesson-video-facade]" : "article[data-lesson-kind=video] [data-course-host]")).toBeVisible(); }],
+    ["learner-progress", learner, videoLesson, async () => {
+      if (learner.viewportSize()!.width < 1024) { await learner.goto(`/courses/${slug}/learn`); await expect(learner.locator("[data-phone-course-progress]")).toContainText("of 2 lessons complete"); return; }
+      await expect(learner.locator("[data-study-progress]:visible")).toContainText("Lesson 2 of 2");
+    }],
     ["learner-resources", learner, `/courses/${slug}/learn`, async () => { await hydrated(learner); await openResources(learner); await expect(learner.locator("[data-course-resources=course] li")).toHaveCount(1); }],
     ["learner-resources-empty", learner, `/courses/${plainSlug}/learn`, async () => { await hydrated(learner); await openResources(learner); await expect(learner.locator("[data-resources-empty]")).toBeVisible(); }],
   ];
@@ -199,6 +204,8 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     await page.goto(path);
+    // Phones (FA-6): wait for the learner's phone screen (chosen once hydrated) before the checks.
+    if (width < 1024 && /\/learn(\?|$)/.test(path)) await expect(page.locator("[data-phone-lesson], [data-phone-course]").first()).toBeVisible();
     await ready();
     await check(page, name, width, scheme);
     await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, fullPage: true });
