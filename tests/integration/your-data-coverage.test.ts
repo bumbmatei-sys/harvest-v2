@@ -358,6 +358,12 @@ const tablesWithoutClassifiedUserColumns = [
   "social_inbox_saved_replies",
   "social_webhook_events",
   "webhook_resource_states",
+  // Licensed reference text and edition metadata have no account relationship.
+  "bible_books",
+  "bible_chapters",
+  "bible_languages",
+  "bible_verses",
+  "bible_versions",
   // Shared configuration, aggregate counters and operational tables.
   "ads_ad_sets",
   "ads_ads",

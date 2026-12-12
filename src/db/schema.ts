@@ -5697,3 +5697,63 @@ export const officeBrowserSettings = pgTable("office_browser_settings", {
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
 ]);
+
+export const bibleLanguages = pgTable("bible_languages", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+});
+
+export const bibleVersions = pgTable("bible_versions", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  languageCode: text("language_code").notNull().references(() => bibleLanguages.code),
+  licenseName: text("license_name").notNull(),
+  licenseUrl: text("license_url").notNull(),
+  attributionText: text("attribution_text").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  sourceEdition: text("source_edition").notNull(),
+  sourceSha256: text("source_sha256").notNull(),
+  licenseReview: text("license_review").notNull(),
+  status: text("status").$type<"draft" | "published" | "retired">().notNull().default("draft"),
+}, (t) => [
+  check("bible_version_status", sql`${t.status} in ('draft', 'published', 'retired')`),
+  index("bible_versions_language_idx").on(t.languageCode, t.code),
+]);
+
+export const bibleBooks = pgTable("bible_books", {
+  versionCode: text("version_code").notNull().references(() => bibleVersions.code),
+  position: integer("position").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.position] }),
+  unique("bible_book_code").on(t.versionCode, t.code),
+  check("bible_book_position", sql`${t.position} > 0`),
+]);
+
+export const bibleChapters = pgTable("bible_chapters", {
+  versionCode: text("version_code").notNull(),
+  bookPosition: integer("book_position").notNull(),
+  number: integer("number").notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.bookPosition, t.number] }),
+  foreignKey({ name: "bible_chapter_book_fk", columns: [t.versionCode, t.bookPosition], foreignColumns: [bibleBooks.versionCode, bibleBooks.position] }),
+  check("bible_chapter_number", sql`${t.number} > 0`),
+]);
+
+export const bibleVerses = pgTable("bible_verses", {
+  versionCode: text("version_code").notNull(),
+  bookPosition: integer("book_position").notNull(),
+  chapter: integer("chapter").notNull(),
+  number: integer("number").notNull(),
+  text: text("text").notNull(),
+  headings: text("headings").array().notNull().default(sql`ARRAY[]::text[]`),
+  italics: jsonb("italics").$type<{ start: number; end: number }[]>().notNull().default([]),
+}, (t) => [
+  primaryKey({ columns: [t.versionCode, t.bookPosition, t.chapter, t.number] }),
+  foreignKey({ name: "bible_verse_chapter_fk", columns: [t.versionCode, t.bookPosition, t.chapter],
+    foreignColumns: [bibleChapters.versionCode, bibleChapters.bookPosition, bibleChapters.number] }),
+  check("bible_verse_number", sql`${t.number} > 0`),
+  index("bible_verses_english_search_idx").using("gin", sql`to_tsvector('pg_catalog.english'::regconfig, ${t.text})`),
+  index("bible_verses_simple_search_idx").using("gin", sql`to_tsvector('pg_catalog.simple'::regconfig, ${t.text})`),
+]);
