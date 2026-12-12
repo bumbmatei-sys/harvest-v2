@@ -5,6 +5,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Plus, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,13 +22,17 @@ export type PhoneThreadProps = {
   onFocusPart?: (index: number) => void;
   /** Shown at the right of the first post (the dictation button on the shared tab). */
   firstAside?: React.ReactNode;
+  /** Moves focus to this post whenever the token changes (after "Add to thread"). */
+  focus?: { index: number; token: number };
 };
 
 /**
  * The posts of one thread, listed with hairlines between them: each has its label, its own counter, a drag handle (touch, mouse and keyboard) and × to
  * remove it, then its text. The focused post gets a thin ring. The first post can be removed too while others follow it (the next one moves up).
  */
-export function PhoneThread({ parts, onChange, label, placeholder, count, onFocusPart, firstAside }: PhoneThreadProps) {
+export function PhoneThread({ parts, onChange, label, placeholder, count, onFocusPart, firstAside, focus }: PhoneThreadProps) {
+  const list = useRef<HTMLOListElement>(null), token = focus?.token ?? 0, index = focus?.index ?? 0;
+  useEffect(() => { if (token) list.current?.querySelectorAll("textarea")[index]?.focus(); }, [token, index]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -37,7 +42,7 @@ export function PhoneThread({ parts, onChange, label, placeholder, count, onFocu
   };
   return <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
     <SortableContext items={parts.map((part) => part.key)} strategy={verticalListSortingStrategy}>
-      <ol className="flex flex-col" data-testid="phone-thread">
+      <ol ref={list} className="flex flex-col" data-testid="phone-thread">
         {parts.map((part, index) => <ThreadRow key={part.key} part={part} index={index} total={parts.length} label={label(index, parts.length)} placeholder={placeholder(index)}
           count={count(part.text, index)} aside={index === 0 ? firstAside : undefined} onFocus={() => onFocusPart?.(index)}
           onText={(text) => onChange(parts.map((item) => item.key === part.key ? { ...item, text } : item))}
