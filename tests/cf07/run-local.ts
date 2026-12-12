@@ -6,7 +6,7 @@ import { testDatabase } from "../database";
 // CF-07 local check of the whole app on workerd: the OpenNext pages run inside the request-scoped database and auth
 // context from src/worker/app.ts. Prerequisites (see docs/plans/cf-07-app-on-workers.md): `opennextjs-cloudflare build`,
 // then `wrangler deploy --dry-run --outdir` with the CF-07 config. Inputs: CF07_MINIFLARE_MODULE (Miniflare entry),
-// CF07_SCRIPT (the bundled app-worker.js) and CF07_ASSETS (.open-next/assets), all absolute paths.
+// CF07_SCRIPT (the bundled app-worker.js, with server.mjs next to it) and CF07_ASSETS (.open-next/assets), all absolute paths.
 type Runtime = { dispatchFetch(url: string, init?: RequestInit): Promise<Response>; dispose(): Promise<void> };
 const modulePath = process.env.CF07_MINIFLARE_MODULE, scriptPath = process.env.CF07_SCRIPT, assets = process.env.CF07_ASSETS;
 if (!modulePath?.startsWith("/") || !scriptPath?.startsWith("/") || !assets?.startsWith("/")) {
@@ -26,11 +26,14 @@ const fixture = await testDatabase({ migrationOwner: true });
 const origin = "https://preview.example.invalid";
 const codes = new Map<string, string>();
 const database = decodeURIComponent(new URL(fixture.appURL).pathname.slice(1));
+const modulesRoot = scriptPath.replace(/\/[^/]+$/, "");
 let runtime: Runtime | undefined;
 let step = "start runtime";
 try {
   runtime = new Miniflare(convertV4MiniflareOptions({
-    cf: false, host: "127.0.0.1", scriptPath, modules: true, modulesRoot: scriptPath.replace(/\/[^/]+$/, ""),
+    cf: false, host: "127.0.0.1", modulesRoot,
+    // Miniflare does not follow the dynamic import of the separately bundled server handler, so list both modules.
+    modules: [{ type: "ESModule", path: scriptPath }, { type: "ESModule", path: `${modulesRoot}/server.mjs` }],
     compatibilityDate: "2026-11-19", compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     assets: { directory: assets, binding: "ASSETS", routerConfig: { has_user_worker: true }, assetConfig: { html_handling: "none" } }, hyperdrives: { APP_HYPERDRIVE: fixture.appURL }, r2Buckets: { FILES: "cf07-files" },
     bindings: {

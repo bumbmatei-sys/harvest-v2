@@ -1,6 +1,15 @@
 {
   "name": "harvest-cf07-local",
-  "main": "app-worker.mjs",
+  "main": "worker/app-worker.mjs",
+  "find_additional_modules": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/server.mjs"
+      ]
+    }
+  ],
   "compatibility_date": "2026-11-19",
   "compatibility_flags": [
     "nodejs_compat",

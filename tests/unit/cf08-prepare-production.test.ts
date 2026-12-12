@@ -45,6 +45,10 @@ describe("CF-08 production config", () => {
     expect(JSON.stringify(config)).not.toMatch(/staging|mailbox|example\.invalid/);
     const bundled = bundledConfig(config);
     expect(bundled).toMatchObject({ main: "app-worker.js", no_bundle: true, assets: { directory: "./assets" } });
+    // The OpenNext server handler stays a separate module in both, so startup does not parse it (error 10021).
+    const split = { find_additional_modules: true, rules: [{ type: "ESModule", globs: ["**/server.mjs"] }] };
+    expect(config).toMatchObject({ main: "worker/app-worker.mjs", ...split });
+    expect(bundled).toMatchObject(split);
     expect(bundled).not.toHaveProperty("alias");
   });
 

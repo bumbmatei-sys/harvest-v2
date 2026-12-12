@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { sharedScope } from "../../src/lib/shared-scope";
 
 vi.mock("server-only", () => ({}));
-const { holdUntilDone, privatePage } = await import("../../src/worker/app");
+const { createAppWorker, holdUntilDone, privatePage } = await import("../../src/worker/app");
 const { isBufferedApiRequest } = await import("../../src/worker/buffered-api");
 
 const streamed = (...chunks: string[]) => new Response(new ReadableStream<Uint8Array>({
@@ -59,6 +60,26 @@ describe("app worker routing", () => {
     expect(at("/workspaces")).toBe(false);
     expect(at("/sign-in")).toBe(false);
     expect(at("/api/workspaces", "POST")).toBe(false);
+  });
+});
+
+describe("Worker startup", () => {
+  // Cloudflare refuses a version whose startup exceeds its CPU limit (error 10021): the entry's module scope stays light.
+  it("loads the request runtime on the first request, not at module scope", () => {
+    const valueImports = readFileSync("src/worker/app.ts", "utf8").split("\n").filter((line) => /^import\s(?!type\s)/.test(line));
+    expect(valueImports).toEqual([]);
+    const entry = readFileSync("cloudflare/worker/app-worker.mjs", "utf8");
+    expect(entry).toMatch(/setServerHandlerLoader\(\(\) => import\("\.\/server\.mjs"\)\)/);
+  });
+  it("still answers a misconfigured request with a private 503 through the lazily loaded runtime", async () => {
+    const pages = { fetch: vi.fn(async () => new Response("page")) };
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await createAppWorker(pages).fetch(new Request("https://x.invalid/sign-in"), {} as never, { waitUntil() {} });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(pages.fetch).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith("worker_configuration_invalid");
+    error.mockRestore();
   });
 });
 

@@ -28,8 +28,17 @@ keep them. Rotate by setting new values with `wrangler secret put` (and redeploy
 
 Actions → **Cloudflare staging** → Run workflow (from `main`) → `deploy` or `rollback`.
 
-- `deploy`: `npm ci`, `scripts/cf-build.sh` (pinned tools in `cloudflare/tooling`, OpenNext build, checked cookie patch), `tests/cf07/prepare-staging.ts`, `wrangler deploy` with static assets, then a smoke check (`/sign-in` and `/manifest.webmanifest` 200, `private, no-store`).
+- `deploy`: `npm ci`, `scripts/cf-build.sh` (pinned tools in `cloudflare/tooling`, OpenNext build, checked cookie patch, server handler split), `scripts/cf-check-startup.mjs` (startup budget), `tests/cf07/prepare-staging.ts`, `wrangler deploy` with static assets, then a smoke check (`/sign-in` and `/manifest.webmanifest` 200, `private, no-store`).
 - `rollback`: `wrangler rollback` to the previous Worker version, then the same smoke check.
+
+## Startup limit (12 Dec)
+
+Cloudflare refuses a new Worker version whose startup exceeds its CPU limit (1 s, error 10021). Run 48985821330 (main
+`28805619`) failed this way: the single ~44 MB module took about 1 s locally just to parse. `scripts/cf-split-server.mjs`
+now bundles the OpenNext server handler (~40 MB) into `cloudflare/worker/server.mjs`, uploaded as a separate module
+(`find_additional_modules`) and first loaded by the first page request; `src/worker/app.ts` loads its request runtime
+the same way. Local startup profile: about 930 ms before, about 200 ms after (`wrangler check startup`, median of 3).
+`scripts/cf-check-startup.mjs` fails the CI job **Worker startup** and both deploy workflows above 400 ms locally.
 
 ## Hosted check
 
