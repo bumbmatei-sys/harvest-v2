@@ -4997,6 +4997,7 @@
       "lead": "This will publish to {count, plural, one {# account} other {# accounts}} now.",
       "files": "{count, plural, one {# file} other {# files}}",
       "noText": "No text",
+      "threadPart": "Post {index} of {total}",
       "firstComment": "First comment: {text}",
       "tiktok": "Privacy: {privacy}. Preview checked and consent given.",
       "privacy": {
@@ -5198,6 +5199,9 @@
       "CHARACTER_LIMIT_EXCEEDED": "Over the character limit.",
       "CHARACTER_COUNT_ESTIMATE": "The character count is an estimate.",
       "CONTENT_REQUIRED": "Add text or media.",
+      "THREAD_UNAVAILABLE": "This account can't post a thread.",
+      "THREAD_PART_EMPTY": "Write each post of the thread or remove it.",
+      "THREAD_PART_TOO_LONG": "A post in the thread is too long.",
       "UNSUPPORTED_POST_TYPE": "This post type is not supported here.",
       "ACCOUNT_ELIGIBILITY_REQUIRED": "Needs an eligible account.",
       "ACCOUNT_UNAVAILABLE": "This account needs attention.",
@@ -5370,7 +5374,15 @@
       "dictationListening": "Listening",
       "dictationNote": "Your browser may use its own speech service to turn your voice into text.",
       "dictationBlocked": "Allow the microphone to dictate.",
-      "dictationFailed": "Dictation stopped. Try again."
+      "dictationFailed": "Dictation stopped. Try again.",
+      "addToThread": "Add to thread",
+      "addToThreadHint": "Add to the thread...",
+      "threadPart": "{index}/{total}",
+      "threadPost": "Post {index} of {total} · {platform}",
+      "threadMove": "Move {label}",
+      "threadRemove": "Remove {label}",
+      "threadCounter": "{part} · {count}",
+      "threadFirstOnly": "{platforms}: first post only"
     }
   },
   "SocialAutoDm": {

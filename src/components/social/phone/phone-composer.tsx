@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarClock, Eye, FileText, Laugh, MoreHorizontal, Settings2, SlidersHorizontal, UserCog, X, ChevronDown } from "lucide-react";
+import { CalendarClock, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Settings2, SlidersHorizontal, UserCog, X, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,12 +25,14 @@ import { useDictation } from "@/hooks/use-dictation";
 import { PhoneMediaStrip } from "@/components/social/phone/phone-media-strip";
 import { PhonePostSettings } from "@/components/social/phone/phone-post-settings";
 import { PhoneScheduleSheet } from "@/components/social/phone/phone-schedule-sheet";
+import { PhoneThread, PhoneThreadAdd } from "@/components/social/phone/phone-thread";
 import type { ConnectionView, DestinationPreview, Schedule, Target } from "@/lib/social/api";
 import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import { destinationOf, destinationText, ringFor, type ComposerState, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { accountLine, customize, editPlatformText, hasOwnText, resetToShared, settingsInUse, titleLimit, titleRequired } from "@/lib/social/phone-composer";
-import type { SocialPlatform } from "@/lib/social/platforms";
+import { accountLine, addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, setThreadParts, settingsInUse, threadOffered, threadPartCount, threadParts, titleLimit, titleRequired } from "@/lib/social/phone-composer";
+import { platformCharacterCounters, type CharacterCount } from "@/lib/social/characters";
+import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
 
 export type PhoneComposerProps = {
@@ -57,6 +59,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
   const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   const current = selected.find((connection) => connection.id === tab) ?? null;
+  // Threads (M17): the post being edited on the open tab; the footer counter follows it.
+  const [activePart, setActivePart] = useState(0);
+  const openTab = (next: string) => { setTab(next); setActivePart(0); };
   // The composer covers the shell on phones: its header leaves the reading order while the composer is open.
   useEffect(() => {
     const header = document.querySelector<HTMLElement>("[data-shell-header]");
@@ -70,7 +75,16 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const author = props.ministryName ?? selected[0]?.displayName ?? composer("accounts");
   const initials = author.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("");
   const count = current ? ringFor(state, current.platform) : null;
-  const counter = count ? (count.limit === null ? d("counterNone", { used: count.used }) : d(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit })) : String(state.content.length);
+  const chosen = selected.map((connection) => connection.platform);
+  const parts = threadParts(state, current ? current.platform : null), active = Math.min(activePart, parts.length - 1);
+  const threadOn = current ? state.type === "post" && supportsThread(current.platform) : threadOffered(state.type, chosen);
+  // Each post of a thread counts on its own: on the shared tab against the strictest chosen thread platform, on a platform tab against that platform.
+  const partCount = (text: string, index: number): CharacterCount => current
+    ? (index === 0 ? ringFor(state, current.platform) : platformCharacterCounters[current.platform](text, { type: state.type, media: "none" }))
+    : threadPartCount(text, chosen, state.type, index === 0 ? props.mode : "none");
+  const format = (value: CharacterCount) => value.limit === null ? d("counterNone", { used: value.used }) : d(value.rule === "estimate" ? "counterEstimate" : "counter", { used: value.used, limit: value.limit });
+  const counter = parts.length > 1 ? t("threadCounter", { part: active + 1, count: format(partCount(parts[active].text, active)) }) : count ? format(count) : String(state.content.length);
+  const firstOnly = !current && parts.length > 1 ? [...new Set(chosen.filter((platform) => !supportsThread(platform)).map((platform) => platformLabels[platform]))] : [];
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -102,7 +116,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       </div>
     </header>
     <div className="shrink-0 px-4 pt-3">
-      <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={setTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
+      <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={openTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
     </div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3" data-testid="phone-body">
       {props.error && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{props.error}</AlertDescription></Alert>}
@@ -116,11 +130,17 @@ export function PhoneComposer(props: PhoneComposerProps) {
             <span className="flex items-center gap-1 text-sm text-muted-foreground"><span className="truncate">{accountText}</span><ChevronDown className="size-4 shrink-0" aria-hidden="true" /></span></span>
         </button>
         {/* Dictation (M17, Eden 14) at the right of the first line; hidden where the browser has no speech recognition. */}
-        <div className="flex min-h-[40dvh] flex-1 items-start gap-2">
+        {parts.length > 1 ? <div className="flex flex-col gap-1 pb-3">
+          <PhoneThread parts={parts} onChange={(next) => setState((value) => setThreadParts(value, null, next))} onFocusPart={setActivePart} count={partCount}
+            label={(index, total) => t("threadPart", { index: index + 1, total })} placeholder={(index) => index === 0 ? t("writePost") : t("addToThreadHint")}
+            firstAside={<PhoneDictation className="shrink-0 pt-1" dictation={dictation} />} />
+          {parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => { setState((value) => addThreadPart(value, null)); setActivePart(parts.length); }} />}
+          {firstOnly.length > 0 && <p className="text-xs text-muted-foreground" data-testid="phone-thread-first-only">{t("threadFirstOnly", { platforms: firstOnly.join(", ") })}</p>}
+        </div> : <div className="flex min-h-[40dvh] flex-1 items-start gap-2">
           <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
             className="min-h-[40dvh] flex-1 self-stretch resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
           <PhoneDictation className="shrink-0 pt-1" dictation={dictation} />
-        </div>
+        </div>}
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
           <span className="min-w-0 truncate text-muted-foreground">{own ? t("ownText", { platform: platformLabels[current.platform] }) : t("synced")}</span>
@@ -133,13 +153,22 @@ export function PhoneComposer(props: PhoneComposerProps) {
             <span className="min-w-0"><span className="block truncate font-semibold">{current.displayName ?? author}</span><span className="block truncate text-sm text-muted-foreground">{platformLabels[current.platform]}</span></span>
           </div>
           {(titleRequired(current.platform) || state.type === "article") && <TitleField platform={current.platform} value={destinationOf(state, current.platform).options.title} onChange={(title) => options(current.platform, { title })} />}
-          <Textarea aria-label={d("textFor", { platform: platformLabels[current.platform] })} placeholder={t("writeFor", { platform: platformLabels[current.platform] })}
-            value={own ? destinationText(state, current.platform) : ""} onChange={(event) => { const text = event.target.value; setState((value) => editPlatformText(value, current.platform, text)); }}
-            className="min-h-40 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+          {own && parts.length > 1 ? <PhoneThread parts={parts} onChange={(next) => setState((value) => setThreadParts(value, current.platform, next))} onFocusPart={setActivePart} count={partCount}
+            label={(index, total) => t("threadPost", { index: index + 1, total, platform: platformLabels[current.platform] })}
+            placeholder={(index) => index === 0 ? t("writeFor", { platform: platformLabels[current.platform] }) : t("addToThreadHint")} /> : <>
+            {threadOn && <p className="text-sm text-muted-foreground" data-testid="phone-thread-label">{t("threadPost", { index: 1, total: parts.length, platform: platformLabels[current.platform] })}</p>}
+            <Textarea aria-label={d("textFor", { platform: platformLabels[current.platform] })} placeholder={t("writeFor", { platform: platformLabels[current.platform] })}
+              value={own ? destinationText(state, current.platform) : ""} onChange={(event) => { const text = event.target.value; setState((value) => editPlatformText(value, current.platform, text)); }}
+              className="min-h-40 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+          </>}
           {!own && state.content && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground" data-testid="phone-synced-text">{state.content}</p>}
+          {!own && parts.slice(1).map((part, index) => <div key={part.key} className="border-t pt-2" data-testid="phone-synced-part">
+            <p className="text-xs text-muted-foreground">{t("threadPost", { index: index + 2, total: parts.length, platform: platformLabels[current.platform] })}</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{part.text}</p></div>)}
           {preview && preview.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")).map((code) => <p key={code} role="status" className="text-xs font-medium text-destructive">{reason(code)}</p>)}
           <p className={cn("text-sm", count && count.limit !== null && count.used > count.limit ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-card-counter">{t("cardCounter", { count: counter, state: own ? t("cardOwn") : t("cardSynced") })}</p>
         </section>
+        {threadOn && parts.length < maxThreadParts && <div className="mt-2"><PhoneThreadAdd onAdd={() => { setState((value) => addThreadPart(value, current.platform)); setActivePart(parts.length); }} /></div>}
         <div className="mt-3 pb-3">
           <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={state.attachments} preview={preview}
             open={panelOpen[current.id] ?? false} onOpenChange={(value) => setPanelOpen((open) => ({ ...open, [current.id]: value }))} onChange={(next) => props.onDestination(current.platform, next)} />
@@ -155,6 +184,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
         {!current && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={composer("emoji")}><Laugh aria-hidden="true" className="size-5" /></Button></PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={composer("emoji")}>{props.emoji.map((value) => <button key={value} type="button"
             onClick={() => setState((current) => ({ ...current, content: current.content + value }))} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50">{value}</button>)}</div></PopoverContent></Popover>}
+        {!current && threadOn && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("addToThread")} data-testid="phone-add-thread" aria-disabled={parts.length >= maxThreadParts || undefined}
+          onClick={() => { if (parts.length < maxThreadParts) { setState((value) => addThreadPart(value, null)); setActivePart(parts.length); } }}><ListPlus aria-hidden="true" className="size-5" /></Button>}
         <Button type="button" variant="ghost" size="icon-responsive" aria-label={settingsOn ? t("settingsOn") : t("settings")} data-testid="phone-settings" onClick={() => setView("settings")}>
           <Indicator><SlidersHorizontal aria-hidden="true" className="size-5" />{settingsOn && <IndicatorBadge dot tone="secondary" size="sm" data-testid="settings-dot" />}</Indicator>
         </Button>

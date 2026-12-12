@@ -5,7 +5,7 @@ import type { AutoDmEvent, AutoDmEvidence } from "./auto-dm-contract";
 import type { InboxEntry, InboxItemQuery, InboxListQuery, InboxMessage, InboxReadPage, InboxReplyEligibility, InboxReplyQuery, InboxReplyRequest } from "./inbox-contract";
 import { isMediaFetchFailure, SocialProviderError, type SocialProvider, type SocialSender } from "./port";
 import { verifyBodySignature } from "./webhook-signature";
-import { inboxCapabilities, isSocialPlatform, type SocialPlatform } from "../../lib/social/platforms";
+import { inboxCapabilities, isSocialPlatform, supportsThread, type SocialPlatform } from "../../lib/social/platforms";
 import { deliveryKey, type Comment, type CommentReplyRequest, type Conversation, type InboundEvent, type InboundEventKind, type Message, type Page, type PageQuery,
   type PostStatusResult, type ProviderPostStatus, type PublishRequest, type PublishResult, type SendMessageRequest, type SendResult, type SocialAccount,
   type SocialAccountHealth, type SocialCredential } from "./types";
@@ -265,15 +265,18 @@ export class ZernioAdapter implements SocialProvider, SocialSender {
       ...(coverUrl ? { video_cover_image_url: coverUrl } : {}),
       ...(request.media.every(media => media.kind === "image") ? { description: request.content } : {}),
     } : undefined;
-    const target = { platform, accountId: request.accountRef, ...(Object.keys(settings).length ? { platformSpecificData: settings } : {}) };
     const mediaItems = request.media.map(media => ({
       type: media.kind, url: media.url, ...(media.altText !== undefined ? { altText: media.altText } : {}),
       ...(media.subtitles?.length ? { subtitles: media.subtitles } : {}),
       ...(media.thumbnailUrl && (platform === "facebook" || platform === "youtube" || platform === "linkedin") ? { thumbnail: media.thumbnailUrl } : {}),
     }));
+    // A thread: every post goes in the thread items, the first being the root with the attachments; the top-level content is then only the provider's label.
+    const threaded = !!request.thread?.length && draftType === "post" && supportsThread(platform);
+    if (threaded) settings.threadItems = [{ content: request.content, ...(mediaItems.length ? { mediaItems } : {}) }, ...request.thread!.map(content => ({ content }))];
+    const target = { platform, accountId: request.accountRef, ...(Object.keys(settings).length ? { platformSpecificData: settings } : {}) };
     const body: Record<string, unknown> = {
       content: draftType === "article" ? "" : request.content, platforms: [target],
-      ...(draftType ? { metadata: { harvestDeliveryKey: request.idempotencyKey } } : {}), ...(mediaItems.length ? { mediaItems } : {}), ...(tiktok ? { tiktokSettings: tiktok } : {}),
+      ...(draftType ? { metadata: { harvestDeliveryKey: request.idempotencyKey } } : {}), ...(mediaItems.length && !threaded ? { mediaItems } : {}), ...(tiktok ? { tiktokSettings: tiktok } : {}),
       ...(request.scheduledFor ? { scheduledFor: request.scheduledFor.toISOString().replace(/\.\d{3}Z$/, ""), timezone: "UTC" } : { publishNow: true }),
     };
     // One key per logical post, sent on every attempt: the provider returns the original for 24 hours, so a retry cannot double-post.

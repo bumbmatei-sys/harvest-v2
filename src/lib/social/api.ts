@@ -17,7 +17,7 @@ export type FileState = { id: string; name: string; mime: string; size: number; 
 export type MediaResult = { fileId: string; kind: MediaKind | null; errors: string[]; accepted: boolean };
 export type DestinationPreview = {
   account: { id: string; platform: SocialPlatform; status: string; health: string; displayName: string | null; version: number };
-  content: string; mode: "same" | "custom"; characters: CharacterCount; errors: string[]; warnings: string[];
+  content: string; /** The posts after the first when this destination publishes a thread. */ thread?: string[]; mode: "same" | "custom"; characters: CharacterCount; errors: string[]; warnings: string[];
   media: MediaResult[]; cover: { fileId: string; accepted: boolean; errors: string[] } | null; mediaRulesVersion: string;
   attachments: ComposerInput["media"]; options?: ComposerOptions;
 };
