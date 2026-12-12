@@ -55,15 +55,14 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
         <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t(`kinds.${data.kind}`)}</p>
         <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{data.title}</h1>
         {data.creatorHref
-          ? <Link href={data.creatorHref} prefetch={false} className="-my-1 flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-catalog-phone-creator="">
+          ? <Link href={data.creatorHref} prefetch={false} className="flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-catalog-phone-creator="">
             {creator}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link>
           : <p className="flex min-w-0 items-center gap-2.5" data-catalog-phone-creator="">{creator}</p>}
-        {data.rating.average !== null && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} />
-          {l("meta.ratingLine", { average: data.rating.average.toFixed(1), count: data.rating.count })}</p>}
+        {data.rating.average !== null && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} />
+          <span>{l("meta.ratingLine", { average: data.rating.average.toFixed(1), count: data.rating.count })}</span></div>}
         <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
           {data.oldPrice && <span className="text-sm text-muted-foreground tabular-nums line-through"><span className="sr-only">{l("buy.was")} </span>{data.oldPrice}</span>}
           <span className="text-xl font-semibold tabular-nums">{data.price}</span>
-          {data.priceNote && <span className="text-sm text-muted-foreground">{data.priceNote}</span>}
         </p>
       </div>
 
