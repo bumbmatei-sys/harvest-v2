@@ -21,6 +21,8 @@ export { otpPolicy };
 export function makeAuth(db: Database, config: {
   secret: string; baseURL: string; ipAddressHeaders?: string[]; trustedProxies?: string[];
   cookiePrefix?: string; trustedOrigins?: string[]; cookieDomain?: string; mail?: Parameters<typeof sendSignInCode>[3];
+  /** Staging only: real sign-in codes for allowlisted addresses (worker-settings.ts). */
+  stagingRealSignInMail?: Parameters<typeof sendSignInCode>[4];
 }) {
   const ipAddress = { ipAddressHeaders: config.ipAddressHeaders ?? ["x-forwarded-for"], trustedProxies: config.trustedProxies ?? [] };
   if (!ipAddress.ipAddressHeaders.length || findInvalidTrustedProxies(ipAddress.trustedProxies).length) {
@@ -100,7 +102,8 @@ export function makeAuth(db: Database, config: {
           const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.email, email)).limit(1);
           const context = getCurrentAuthEndpointContext();
           const locale = resolveLocale(user?.locale, context.getCookie?.("locale"), context.headers?.get("accept-language"));
-          if (config.mail) await sendSignInCode(email, otp, locale, config.mail);
+          if (config.stagingRealSignInMail) await sendSignInCode(email, otp, locale, config.mail, config.stagingRealSignInMail);
+          else if (config.mail) await sendSignInCode(email, otp, locale, config.mail);
           else await sendSignInCode(email, otp, locale);
         });
       },

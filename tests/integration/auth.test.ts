@@ -373,3 +373,31 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
     } finally { vi.restoreAllMocks(); }
   });
 });
+describe("staging real sign-in codes (fake Cloudflare binding; no real email)", () => {
+  const allowed = "owner@harvest-fixture.org";
+  const synthetic = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b@example.invalid";
+  const binding = { send: vi.fn<(message: { to: string; text: string }) => Promise<{ messageId: string }>>(async () => ({ messageId: "fake" })) };
+  const stagingAuth = () => makeAuth(fixture.db, { secret, baseURL,
+    mail: { provider: "resend", apiKey: "re_test_mock_only", from: "fixture@example.invalid" },
+    stagingRealSignInMail: { allowlist: [allowed], mail: { provider: "cloudflare", binding, from: "Harvest Staging <noreply@harvest-fixture.org>" } } });
+  beforeEach(() => { binding.send.mockClear(); });
+  it("sends the allowlisted code through the binding and signs in with it", async () => {
+    const real = stagingAuth();
+    await real.api.sendVerificationOTP({ body: { email: allowed.toUpperCase(), type: "sign-in" } });
+    expect(binding.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).not.toHaveBeenCalled();
+    const code = binding.send.mock.lastCall![0].text.match(/\b\d{6}\b/)![0];
+    expect((await real.api.signInEmailOTP({ body: { email: allowed, otp: code } })).user.email).toBe(allowed);
+  });
+  it("keeps synthetic users on the mailbox and refuses anyone else, releasing the cooldown", async () => {
+    const real = stagingAuth();
+    await real.api.sendVerificationOTP({ body: { email: synthetic, type: "sign-in" } });
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    const other = "someone@harvest-fixture.org";
+    await expect(real.api.sendVerificationOTP({ body: { email: other, type: "sign-in" } })).rejects.toThrow();
+    expect(binding.send).not.toHaveBeenCalled();
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect((await fixture.admin.query("select 1 from verifications where identifier = $1", [`sign-in-otp-${other}`])).rowCount).toBe(0);
+    expect((await fixture.admin.query("select sent_at from otp_cooldowns where email = $1", [other])).rows[0]?.sent_at).toBe(-Infinity);
+  });
+});

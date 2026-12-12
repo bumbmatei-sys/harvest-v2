@@ -43,7 +43,7 @@ function withScope({ withWorkerRequest }: Runtime, settings: WorkerSettings, req
   return withWorkerRequest({
     APP_HYPERDRIVE: settings.hyperdrive, database: settings.databaseName, BETTER_AUTH_SECRET: settings.authSecret,
     addresses: settings.addresses, AUTH_IP_ADDRESS_HEADERS: "cf-connecting-ip", cookiePrefix: `harvest-${settings.stage}`,
-    mail: settings.mail,
+    mail: settings.mail, stagingRealSignInMail: settings.stagingRealSignInMail,
   }, request, run);
 }
 

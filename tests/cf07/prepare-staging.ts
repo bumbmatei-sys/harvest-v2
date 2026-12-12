@@ -28,6 +28,13 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
   if (emailProvider === "cloudflare" && /\.(?:invalid|test|example)$/.test(parseSender(emailFrom).email)) {
     throw new Error("Set CF07_STAGING_EMAIL_FROM to a sender on the onboarded domain before switching staging to Cloudflare");
   }
+  // Founder approval 12 Dec 2026: real sign-in codes on staging for the addresses in the STAGING_REAL_EMAIL_ALLOWLIST
+  // Worker secret only (set outside the repository). This sender is their From; empty leaves the path absent.
+  const realFrom = process.env.CF07_STAGING_REAL_EMAIL_FROM ?? "";
+  if (realFrom && /\.(?:invalid|test|example|localhost)$/i.test(parseSender(realFrom).email)) {
+    throw new Error("CF07_STAGING_REAL_EMAIL_FROM must be a sender on the onboarded domain");
+  }
+  const senders = [...new Set([...(emailProvider === "cloudflare" ? [parseSender(emailFrom).email] : []), ...(realFrom ? [parseSender(realFrom).email] : [])])];
   const config = {
     name, main: "worker/app-worker.mjs",
     // The OpenNext server handler is its own module, loaded by the first page request (scripts/cf-split-server.mjs).
@@ -44,12 +51,13 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
       // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional.
       ...deploySiteAddressVars(process.env, "CF07_STAGING", origin),
       APP_DATABASE_NAME: setting("CF07_STAGING_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: emailFrom,
-      EMAIL_PROVIDER: emailProvider, NEXT_TELEMETRY_DISABLED: "1",
+      EMAIL_PROVIDER: emailProvider, NEXT_TELEMETRY_DISABLED: "1", ...(realFrom ? { STAGING_REAL_EMAIL_FROM: realFrom } : {}),
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) }],
-    // Cloudflare Email Service, restricted to the one staging sender address; declared only when switched to it.
-    ...(emailProvider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(emailFrom).email] }] } : {}),
+    // Cloudflare Email Service, restricted to the staging sender addresses; declared only when one of them uses it. No
+    // destination list here: the allowed recipients are the Worker secret, checked in the app (src/server/email.ts).
+    ...(senders.length ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: senders }] } : {}),
     services: [{ binding: "MAILBOX", service: setting("CF07_STAGING_MAILBOX_SERVICE", /^[a-z0-9][a-z0-9-]+$/), entrypoint: "Mailbox" }],
     observability: { enabled: true },
     // The OpenNext bundle's source maps are about 62 MiB, above the 60 MiB upload limit (error 10021).
