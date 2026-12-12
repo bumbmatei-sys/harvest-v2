@@ -11,7 +11,8 @@ export async function chatRequest(path: string, method: string, body?: unknown) 
     body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
-export function ReadState({ seq, enabled, endpoint, onRead }: { seq?: string; enabled: boolean; endpoint: string; onRead: () => void }) {
+export function ReadState({ seq, enabled, endpoint, onRead, mark }: { seq?: string; enabled: boolean; endpoint: string; onRead: () => void;
+  /** M20 support threads: marks read through their own route instead of `PUT endpoint`. */ mark?: (upTo: string) => Promise<Response> }) {
   const { end } = useMessageScrollerScrollable();
   const sent = useRef("0");
   useEffect(() => {
@@ -20,7 +21,7 @@ export function ReadState({ seq, enabled, endpoint, onRead }: { seq?: string; en
     const timer = setTimeout(async () => {
       if (document.visibilityState !== "visible" || !document.hasFocus()) return;
       try {
-        const response = await chatRequest(endpoint, "PUT", { upTo: seq });
+        const response = mark ? await mark(seq) : await chatRequest(endpoint, "PUT", { upTo: seq });
         if (response.ok && active) {
           sent.current = seq;
           onRead();
@@ -28,7 +29,7 @@ export function ReadState({ seq, enabled, endpoint, onRead }: { seq?: string; en
       } catch { /* A later revision or focus change can retry. */ }
     }, 500);
     return () => { active = false; clearTimeout(timer); };
-  }, [enabled, end, endpoint, onRead, seq]);
+  }, [enabled, end, endpoint, onRead, seq, mark]);
   return null;
 }
 

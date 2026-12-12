@@ -1,7 +1,7 @@
 /** Reuse only: list-block2 rows and list-block3 switches through the shared SettingsList (approved 2026-12-05), the shared ConfirmDialog (alert-dialog1) behind Sign out everywhere. FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Bell, Download, Languages, Mail, Palette, ShieldCheck, Trash2 } from "lucide-react";
+import { Bell, CalendarSync, Download, Languages, Mail, Palette, ShieldCheck, Trash2 } from "lucide-react";
 import { useThemeControls } from "@/components/theme-controls";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
@@ -14,13 +14,14 @@ const modeLabels = { light: "day", dark: "night", system: "system" } as const;
  * Appearance (this browser's colour mode and theme), notifications, response preferences, language (on the profile), Download my data (the export
  * route, at once from the row), then Sign out everywhere and Delete account in red. Nothing here is a new setting.
  */
-export function PreferencesHub({ email, language, rights }: { email: string; language: string; /** Response preferences exist (synthetic intake on). */ rights: boolean }) {
+export function PreferencesHub({ email, language, rights, calendar = false }: { email: string; language: string; /** Response preferences exist (synthetic intake on). */ rights: boolean; /** M20: community events exist, so Calendar sync shows. */ calendar?: boolean }) {
   const t = useTranslations("AccountScreens.preferences"), modes = useTranslations("ComponentsAppearancePicker"), data = useTranslations("YourData");
   const { hydrated, modePreference } = useThemeControls();
   const download = useDownloadMyData(), everywhere = useSignOutEverywhere();
   const settings: SettingsListRow[] = [
     { id: "appearance", kind: "link", icon: Palette, label: t("appearance"), value: hydrated ? modes(modeLabels[modePreference]) : undefined, href: "/account/preferences/appearance" },
     { id: "notifications", kind: "link", icon: Bell, label: t("notifications"), href: "/account/notifications" },
+    ...(calendar ? [{ id: "calendar", kind: "link", icon: CalendarSync, label: t("calendarSync"), href: "/account/preferences/calendar" } as const] : []),
     ...(rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("rights"), href: "/connect/rights" } as const] : []),
     { id: "language", kind: "link", icon: Languages, label: t("language"), value: language, href: "/account/profile" },
   ];

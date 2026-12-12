@@ -222,7 +222,7 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       await audit(phone, `events-${width}`);
     }
     await phone.getByRole("button", { name: "Event view: Upcoming" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month"]);
+    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
     await phone.getByRole("menuitem", { name: "Past" }).click();
     await expect(phone).toHaveURL(/filter=past/);
     await expect(phone.getByRole("button", { name: "Event view: Past" })).toBeVisible();

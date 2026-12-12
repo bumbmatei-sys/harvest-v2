@@ -2,9 +2,9 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarDays, CalendarRange, Check, ChevronDown, Ellipsis, List, Rows3 } from "lucide-react";
+import { CalendarDays, CalendarRange, CalendarSync, Check, ChevronDown, Ellipsis, List, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 
 /** Phones only: the event views (list, month, week, day) in the list header's More menu; desktop keeps its view switcher. */
@@ -28,8 +28,9 @@ export function EventsPhoneMenu({ base, month, date }: { base: string; month: st
 /**
  * Phones, community Events tab (Eden 21/24): the small "Upcoming" button with its menu (Upcoming, Past, then the month calendar), at the compact density.
  * The shared Button opening the shared DropdownMenu (dropdown-menu3, approved 2026-12-03); desktop keeps its view switcher.
+ * M20: Calendar sync (`sync`) under a separator opens the account's private calendar link screen.
  */
-export function EventsFilterMenu({ base, month, current }: { base: string; month: string; current: "upcoming" | "past" | "calendar" }) {
+export function EventsFilterMenu({ base, month, current, sync }: { base: string; month: string; current: "upcoming" | "past" | "calendar"; /** M20: the calendar sync screen. */ sync?: string }) {
   const t = useTranslations("Events");
   const items = [
     { id: "upcoming", href: base, label: t("filters.upcoming") },
@@ -44,6 +45,9 @@ export function EventsFilterMenu({ base, month, current }: { base: string; month
         {items.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11 gap-3 rounded-xl px-3 text-sm">
           <Link href={item.href} prefetch={false} aria-current={item.id === current ? "page" : undefined}><Check aria-hidden="true" className={item.id === current ? "" : "invisible"} />{item.label}</Link>
         </DropdownMenuItem>)}
+        {sync && <><DropdownMenuSeparator /><DropdownMenuItem asChild className="min-h-11 gap-3 rounded-xl px-3 text-sm">
+          <Link href={sync} prefetch={false} data-events-sync=""><CalendarSync aria-hidden="true" />{t("calendarSync")}</Link>
+        </DropdownMenuItem></>}
       </DropdownMenuContent>
     </DropdownMenu>
   </div>;
