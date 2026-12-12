@@ -95,9 +95,13 @@ export async function dmBlockConversation(db: Database, user: string, slug: stri
   const { hide } = z.object({ hide: z.boolean().default(false) }).strict().parse(raw ?? {});
   const address = communitySlug.parse(slug), cid = z.uuid().parse(id);
   return withUser(db, user, async tx => {
+    // Only a two-person conversation has one other person to block. A support thread has hosts on one side, so blocking from it is
+    // refused (block the person from their profile instead).
     const { rows: [other] } = await tx.execute<{ user_id: string }>(sql`
       select p.user_id from public.community_dm_participants p join public.communities c on c.id = p.community_id and c.tenant_id = p.tenant_id
-      where p.conversation_id = ${cid}::uuid and p.user_id <> ${user} and c.slug = ${address}
+      join public.community_dm_conversations d on d.id = p.conversation_id and d.tenant_id = p.tenant_id and d.community_id = p.community_id
+      where p.conversation_id = ${cid}::uuid and p.user_id <> ${user} and c.slug = ${address} and d.pair_key not like 'support:%'
+      order by p.user_id limit 1
     `);
     if (!other) return { outcome: "not_found" };
     const { rows: [{ result }] } = await tx.execute<{ result: ChatResult }>(undo

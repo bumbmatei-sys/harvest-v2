@@ -27,13 +27,15 @@ DO $$ BEGIN
     USING (current_setting('app.account_export', true) = 'on' AND nullif(current_setting('app.user_id', true),'') IN (member_id, assigned_to))$policy$, current_user);
 END $$;
 --> statement-breakpoint
+-- Support hosts follow the staff rule of community_chat_role and community_dm_reviewers: ministry owners and admins (Communities
+-- access), community owners and admins, and moderators an owner or admin granted support access.
 CREATE FUNCTION public.community_support_host(p_tenant uuid, p_community uuid, p_user text) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT EXISTS (
-    SELECT FROM public.community_memberships m WHERE m.tenant_id = p_tenant AND m.community_id = p_community
-      AND m.user_id = p_user AND m.status = 'active'
-      AND (m.role IN ('owner', 'admin') OR (m.role = 'moderator' AND m.can_manage_support))
-  ) AND public.community_dm_active(p_tenant, p_community, p_user) IS NOT NULL
+  SELECT CASE WHEN public.community_dm_active(p_tenant, p_community, p_user) IN ('owner', 'admin') THEN true
+    WHEN public.community_dm_active(p_tenant, p_community, p_user) = 'moderator' THEN EXISTS (
+      SELECT FROM public.community_memberships m WHERE m.tenant_id = p_tenant AND m.community_id = p_community
+        AND m.user_id = p_user AND m.status = 'active' AND m.role = 'moderator' AND m.can_manage_support)
+    ELSE false END
 $$;
 REVOKE ALL ON FUNCTION public.community_support_host(uuid,uuid,text) FROM PUBLIC;
 --> statement-breakpoint
@@ -98,6 +100,9 @@ BEGIN
     ('public.community_dm_notify(uuid,uuid,uuid,text,text)',
       $a$DO UPDATE SET actor_count = community_notifications.actor_count + 1, updated_at = now();$a$,
       $b$DO UPDATE SET actor_count = community_notifications.actor_count + 1, updated_at = now(), actor_id = excluded.actor_id;$b$),
+    ('public.community_dm_start_capped(uuid,uuid,text,timestamp with time zone,boolean)',
+      $a$    AND created_at > p_stamp - interval '1 day'$a$,
+      $b$    AND created_at > p_stamp - interval '1 day' AND pair_key NOT LIKE 'support:%'$b$),
     ('public.community_dm_notice_allowed(uuid,uuid,text,text)',
       $a$  INTO allowed;$a$,
       $b$    AND EXISTS (SELECT FROM public.community_dm_conversations d WHERE d.tenant_id = p_tenant AND d.community_id = p_community
@@ -122,9 +127,9 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     'assignedTo', CASE WHEN public.community_support_host(p_thread.tenant_id, p_thread.community_id, p_thread.assigned_to)
       THEN p_thread.assigned_to END,
     'lastMessageAt', d.last_message_at, 'createdAt', d.created_at,
-    'unread', (SELECT count(*)::int FROM public.community_dm_messages m
+    'unread', (SELECT count(*)::int FROM (SELECT FROM public.community_dm_messages m
       WHERE m.tenant_id = p_thread.tenant_id AND m.community_id = p_thread.community_id AND m.conversation_id = d.id
-        AND m.author_id IS DISTINCT FROM p_actor AND m.deleted_at IS NULL AND m.seq > coalesce(p.last_read_seq, 0))
+        AND m.author_id IS DISTINCT FROM p_actor AND m.deleted_at IS NULL AND m.seq > coalesce(p.last_read_seq, 0) LIMIT 100) capped)
   )
   FROM public.community_dm_conversations d LEFT JOIN public.community_dm_participants p
     ON p.conversation_id = d.id AND p.user_id = p_actor
@@ -138,6 +143,7 @@ DECLARE
   actor text := nullif(current_setting('app.user_id', true), '');
   ctx record;
   thread public.community_support_threads;
+  conversation_thread public.community_support_threads;
   conversation public.community_dm_conversations;
   saved public.community_dm_messages;
   recipient text;
@@ -157,10 +163,10 @@ DECLARE
   unavailable constant jsonb := '{"outcome":"not_available"}';
 BEGIN
   SELECT * INTO ctx FROM public.community_chat_actor(p_slug);
-  IF ctx.tenant IS NULL OR NOT public.community_user_can_read(ctx.tenant, ctx.community, actor)
-    OR public.community_dm_active(ctx.tenant, ctx.community, actor) IS NULL THEN RETURN missing; END IF;
-  PERFORM set_config('app.community_support_id', ctx.community::text, true);
+  IF ctx.tenant IS NULL OR public.community_dm_active(ctx.tenant, ctx.community, actor) IS NULL THEN RETURN missing; END IF;
   host := public.community_support_host(ctx.tenant, ctx.community, actor);
+  IF NOT host AND NOT public.community_user_can_read(ctx.tenant, ctx.community, actor) THEN RETURN missing; END IF;
+  PERFORM set_config('app.community_support_id', ctx.community::text, true);
   IF p_action = 'list' THEN
     IF coalesce(p_input->>'scope', 'mine') = 'mine' THEN
       SELECT * INTO thread FROM public.community_support_threads s WHERE s.tenant_id = ctx.tenant AND s.community_id = ctx.community AND s.member_id = actor;
@@ -184,12 +190,14 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext(actor || ctx.community::text));
   IF p_action = 'permission' THEN
     PERFORM public.community_dm_lock_members(ctx.tenant, ctx.community, ARRAY[actor, p_input->>'userId']);
-    IF NOT EXISTS (SELECT FROM public.community_memberships m WHERE m.tenant_id = ctx.tenant AND m.community_id = ctx.community
-      AND m.user_id = actor AND m.status = 'active' AND m.role IN ('owner','admin')) THEN RETURN denied; END IF;
+    IF public.community_dm_active(ctx.tenant, ctx.community, actor) NOT IN ('owner','admin') THEN RETURN denied; END IF;
     UPDATE public.community_memberships SET can_manage_support = (p_input->>'enabled')::boolean
       WHERE tenant_id = ctx.tenant AND community_id = ctx.community AND user_id = p_input->>'userId'
         AND status = 'active' AND role = 'moderator';
     IF NOT FOUND THEN RETURN missing; END IF;
+    INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id, metadata)
+      VALUES (ctx.tenant, actor, CASE WHEN (p_input->>'enabled')::boolean THEN 'community.support.grant' ELSE 'community.support.revoke' END,
+        ctx.community::text, jsonb_build_object('userId', p_input->>'userId'));
     RETURN jsonb_build_object('outcome', 'ok');
   END IF;
   IF p_action = 'open' THEN
@@ -219,11 +227,22 @@ BEGIN
   host := public.community_support_host(ctx.tenant, ctx.community, actor);
   IF p_action = 'update' THEN
     IF NOT host THEN RETURN denied; END IF;
-    IF target IS NOT NULL AND NOT public.community_support_host(ctx.tenant, ctx.community, target) THEN RETURN invalid; END IF;
+    IF target IS NOT NULL AND (NOT public.community_support_host(ctx.tenant, ctx.community, target)
+      OR public.community_dm_blocked(ctx.tenant, ctx.community, thread.member_id, target)) THEN RETURN invalid; END IF;
     UPDATE public.community_support_threads SET
       assigned_to = CASE WHEN p_input ? 'assignedTo' THEN target ELSE assigned_to END,
       closed_at = CASE p_input->>'status' WHEN 'open' THEN NULL WHEN 'closed' THEN coalesce(closed_at, now()) ELSE closed_at END
-    WHERE tenant_id = ctx.tenant AND community_id = ctx.community AND conversation_id = p_id RETURNING * INTO thread;
+    WHERE tenant_id = ctx.tenant AND community_id = ctx.community AND conversation_id = p_id RETURNING * INTO conversation_thread;
+    IF conversation_thread.assigned_to IS DISTINCT FROM thread.assigned_to THEN
+      INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id, metadata)
+        VALUES (ctx.tenant, actor, CASE WHEN conversation_thread.assigned_to IS NULL THEN 'community.support.unassign' ELSE 'community.support.assign' END,
+          p_id::text, CASE WHEN conversation_thread.assigned_to IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('assignedTo', conversation_thread.assigned_to) END);
+    END IF;
+    IF (conversation_thread.closed_at IS NULL) <> (thread.closed_at IS NULL) THEN
+      INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id)
+        VALUES (ctx.tenant, actor, CASE WHEN conversation_thread.closed_at IS NULL THEN 'community.support.reopen' ELSE 'community.support.close' END, p_id::text);
+    END IF;
+    thread := conversation_thread;
     RETURN jsonb_build_object('outcome', 'ok', 'thread', public.community_support_project(thread, actor));
   END IF;
 
@@ -254,10 +273,12 @@ BEGIN
     AND m.community_id = ctx.community AND m.user_id = actor AND m.muted_until > clock_timestamp()) THEN RETURN unavailable; END IF;
 
   IF actor = thread.member_id THEN
-    SELECT array_agg(m.user_id ORDER BY m.user_id) INTO recipients FROM public.community_memberships m
-      WHERE m.tenant_id = ctx.tenant AND m.community_id = ctx.community AND m.user_id <> actor
-        AND public.community_support_host(ctx.tenant, ctx.community, m.user_id)
-        AND NOT public.community_dm_blocked(ctx.tenant, ctx.community, actor, m.user_id);
+    SELECT array_agg(candidate.user_id ORDER BY candidate.user_id) INTO recipients FROM (
+      SELECT m.user_id FROM public.community_memberships m WHERE m.tenant_id = ctx.tenant AND m.community_id = ctx.community AND m.status = 'active'
+      UNION SELECT w.user_id FROM public.workspace_members w WHERE w.tenant_id = ctx.tenant) candidate
+      WHERE candidate.user_id <> actor
+        AND public.community_support_host(ctx.tenant, ctx.community, candidate.user_id)
+        AND NOT public.community_dm_blocked(ctx.tenant, ctx.community, actor, candidate.user_id);
   ELSIF NOT public.community_dm_blocked(ctx.tenant, ctx.community, actor, thread.member_id) THEN
     recipients := ARRAY[thread.member_id];
   END IF;
@@ -272,7 +293,8 @@ BEGIN
     VALUES (ctx.tenant, ctx.community, p_id, actor, client, body_hash, body, conversation.last_rev, conversation.last_rev, stamp) RETURNING * INTO saved;
   FOREACH recipient IN ARRAY recipients LOOP
     INSERT INTO public.community_dm_participants (tenant_id, community_id, conversation_id, user_id)
-      VALUES (ctx.tenant, ctx.community, p_id, recipient) ON CONFLICT (conversation_id, user_id) DO NOTHING;
+      VALUES (ctx.tenant, ctx.community, p_id, recipient) ON CONFLICT (conversation_id, user_id) DO UPDATE SET hidden_at = NULL
+      WHERE community_dm_participants.hidden_at IS NOT NULL;
     PERFORM public.community_dm_notify(ctx.tenant, ctx.community, p_id, actor, recipient);
   END LOOP;
   RETURN jsonb_build_object('outcome', 'ok', 'conversationId', p_id, 'message', public.community_dm_project(saved));
@@ -295,14 +317,18 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous_tenant text := current_setting('app.community_definer_tenant', true);
   previous_community text := current_setting('app.community_support_id', true);
 BEGIN
+  -- Leaving, a ban or a removal keeps the thread and its authorship, like ordinary DMs (0136): the member simply loses access. Only
+  -- deleting the membership (and so the account) removes the thread. A host who stops being active loses their assignments.
   IF TG_OP = 'UPDATE' THEN
     IF NEW.status <> 'active' OR NEW.role <> 'moderator' THEN NEW.can_manage_support := false; END IF;
-    IF NEW.status <> 'left' OR OLD.status = 'left' THEN RETURN NEW; END IF;
+    IF NEW.status = 'active' OR OLD.status <> 'active' THEN RETURN NEW; END IF;
   END IF;
   PERFORM set_config('app.community_definer_tenant', OLD.tenant_id::text, true);
   PERFORM set_config('app.community_support_id', OLD.community_id::text, true);
-  DELETE FROM public.community_dm_conversations d USING public.community_support_threads s
-    WHERE d.id = s.conversation_id AND s.tenant_id = OLD.tenant_id AND s.community_id = OLD.community_id AND s.member_id = OLD.user_id;
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM public.community_dm_conversations d USING public.community_support_threads s
+      WHERE d.id = s.conversation_id AND s.tenant_id = OLD.tenant_id AND s.community_id = OLD.community_id AND s.member_id = OLD.user_id;
+  END IF;
   UPDATE public.community_support_threads SET assigned_to = NULL
     WHERE tenant_id = OLD.tenant_id AND community_id = OLD.community_id AND assigned_to = OLD.user_id;
   PERFORM set_config('app.community_definer_tenant', coalesce(previous_tenant, ''), true);
