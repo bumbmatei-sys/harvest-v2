@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { syntheticIntakeEnabled } from "@/server/connect-intake-mode";
 import { pageSession } from "@/server/page-session";
+import { eventsEnabled } from "@/server/events-mode";
 import { locales, type Locale } from "@/i18n/locale";
 import { AccountScreen } from "@/components/account/account-screen";
 import { PreferencesHub } from "@/components/account/preferences-hub";
@@ -16,6 +17,6 @@ export default async function Preferences() {
   const t = await getTranslations("AccountScreens"), languages = await getTranslations("Profile"), account = await getTranslations("AccountProfile");
   const language = (locales as readonly string[]).includes(profile.locale ?? "") ? languages(`languages.${profile.locale as Locale}`) : account("automatic");
   return <AccountScreen slot="preferences" title={t("preferences.title")} backHref="/account/welcome">
-    <PreferencesHub email={profile.email} language={language} rights={syntheticIntakeEnabled()} />
+    <PreferencesHub email={profile.email} language={language} rights={syntheticIntakeEnabled()} calendar={eventsEnabled()} />
   </AccountScreen>;
 }

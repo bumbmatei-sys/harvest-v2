@@ -202,7 +202,8 @@ export function listCommunityMembers(db: Database, userId: string, workspace: st
   // The roster (including pending and banned people) is limited to managers, not every ministry role (review on #58).
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     await ownCommunity(tx, tenantId, id);
-    return tx.select({ userId: communityMemberships.userId, name: users.name, role: communityMemberships.role, status: communityMemberships.status })
+    // M20: whether a moderator may answer support conversations (owners and admins always can).
+    return tx.select({ userId: communityMemberships.userId, name: users.name, role: communityMemberships.role, status: communityMemberships.status, canManageSupport: communityMemberships.canManageSupport })
       .from(communityMemberships).innerJoin(users, eq(users.id, communityMemberships.userId))
       .where(and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.communityId, id)))
       .orderBy(asc(communityMemberships.createdAt));

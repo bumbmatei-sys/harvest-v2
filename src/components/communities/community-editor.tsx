@@ -39,6 +39,8 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
+import { SupportAccessSwitch } from "@/components/communities/support-access-switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuestionFields } from "@/components/forms/question-fields";
@@ -53,7 +55,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { checklistStep, communityAddressLocked, nextSlug, slugFollowsName, comingSoonSteps, communityEditorSteps, publishChecklist, stepNeedsAttention, type CommunityEditorStep } from "@/lib/community-editor";
 
 export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived";
-  visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number;
+  visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number; /** M20: member invite links (saved at once, outside the draft). */ memberInvitesEnabled?: boolean;
   description: string | null; rulesList: string[]; joinQuestions: Question[]; discoverOptIn: boolean; holdFirstPosts: boolean; bannedWords: string[]; welcomeMessage: string | null; introCategoryId: string | null;
   /** Who can create forum posts: everyone (default) or only hosts (owner, admin, moderator); replies stay open either way. */
   forumPosting?: "everyone" | "hosts";
@@ -63,7 +65,7 @@ export type EditableCommunity = { id: string; slug: string; name: string; taglin
   pictureFileId?: string | null };
 /** Icons of the editor's steps as phone pills (Harvest Mobile M8, scroll-shadow11 PillRow). */
 const stepIcons: Record<CommunityEditorStep, LucideIcon> = { offer: Tag, basics: Info, joining: DoorOpen, channels: Hash, messages: MessageSquare, people: Users, products: Package, live: Radio, page: LayoutTemplate, publish: Rocket };
-export type CommunityMember = { userId: string; name: string; role: string; status: string };
+export type CommunityMember = { userId: string; name: string; role: string; status: string; /** M20: a moderator who answers support conversations. */ canManageSupport?: boolean };
 type Fields = Pick<EditableCommunity, "name" | "slug" | "tagline" | "visibility" | "allowOpen" | "allowApply" | "allowInvite" | "allowEntitlement" | "description" | "rulesList" | "joinQuestions" | "discoverOptIn" | "holdFirstPosts" | "bannedWords" | "welcomeMessage" | "introCategoryId" | "forumPosting">;
 const optionalText = ["tagline", "description", "welcomeMessage"] as const;
 const equal = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -216,6 +218,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
           {admissionKeys.map((key) => <Label key={key} htmlFor={`community-${key}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
             <Checkbox id={`community-${key}`} checked={fields[key]} disabled={!writable} onCheckedChange={(checked) => set(key, checked === true)} />{t(`admissions.${key}`)}</Label>)}
         </FormSection>
+        {data.status === "published" && <MemberInviteSetting slug={data.slug} initial={!!data.memberInvitesEnabled} disabled={!writable || !data.allowInvite} />}
         {discoverTenant
           ? <ListInDiscover tenantId={discoverTenant} type="community" id={data.id} initial={discoverListing} canEdit={writable} community={{ optIn: fields.discoverOptIn, eligible: fields.visibility === "listed", onOptInChange: (value) => set("discoverOptIn", value) }} />
           : <Label htmlFor="community-discover" className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
@@ -262,7 +265,9 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       {step === "people" && !writable && <p className="text-sm text-muted-foreground">{t("membersManagersOnly")}</p>}
       {step === "people" && writable && <div className="space-y-4">
         <MemberList label={screens("members.listLabel")} audience="manage" unnamedLabel={t("unnamed")}
-          members={members.map((member) => ({ id: member.userId, name: member.name, role: member.role, status: member.status }))} />
+          members={members.map((member) => ({ id: member.userId, name: member.name, role: member.role, status: member.status,
+            action: chat && data.status === "published" && member.role === "moderator" && member.status === "active"
+              ? <SupportAccessSwitch slug={data.slug} userId={member.userId} name={member.name} initial={!!member.canManageSupport} /> : undefined }))} />
         <CommunityInvites endpoint={endpoint} initial={invites} />
         {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
       </div>}

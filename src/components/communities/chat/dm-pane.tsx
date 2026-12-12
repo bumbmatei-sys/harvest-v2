@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-content.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,7 +22,12 @@ const seqBefore = (rows: DmMessage[]) =>
   rows.reduce<string | null>((oldest, row) => oldest === null || BigInt(row.seq) < BigInt(oldest) ? row.seq : oldest, null);
 
 /** One private conversation: the shared message list and composer, with the participant-only actions around them. */
-export function DmPane({ slug, me, conversation, policy, blocked, online, focused, draft, setDraft, onRead, onUnblock, afterReport }: {
+export function DmPane({ slug, me, conversation, policy, blocked, online, focused, draft, setDraft, onRead, onUnblock, afterReport, support }: {
+  /**
+   * M20: a support conversation. Messages read and change through the private-message routes, but a new message and the read mark go through the
+   * support routes; each message carries its author's name (several hosts can answer), and `closed` replaces the read-only line.
+   */
+  support?: { authorName: (authorId: string | null) => string; closed: string };
   slug: string;
   me: string;
   conversation: DmConversation;
@@ -56,6 +61,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
   const latestSeq = useRef(0n);
   const retryUntil = useRef(0);
   const sendable = conversation.canSend && !blocked;
+  const markSupport = useCallback((upTo: string) => chatRequest(`/api/communities/${slug}/chat/support`, "PATCH", { action: "read", id: conversation.id, upTo }), [slug, conversation.id]);
 
   const refresh = usePolling({
     resource: endpoint,
@@ -123,6 +129,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
     try {
       const response = edit
         ? await chatRequest(`/api/communities/${slug}/chat/dms/messages/${edit.message.id}`, "PATCH", { body })
+        : support ? await chatRequest(`/api/communities/${slug}/chat/support/${conversation.id}/messages`, "POST", { body, clientId: retryId(`${conversation.id}:${body}`) })
         : await chatRequest(`${endpoint}/messages`, "POST", { body, client_id: retryId(`${conversation.id}:${body}`) });
       const result = await response.json().catch(() => ({})) as { outcome?: string; message?: DmMessage };
       if (!response.ok || !result.message) return reportFailure(response.status, result.outcome, response.headers);
@@ -151,13 +158,13 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
   const inlineError = error && <Alert role="alert" variant="destructive" className="mx-3 my-1 w-auto"><AlertDescription>{error}</AlertDescription></Alert>;
   return <>
     <MessageList label={t("messagesWith", { name })}
-      onLatest={<><ReadState seq={latestLoaded?.seq} enabled={online && focused && caughtUp} endpoint={`${endpoint}/read`} onRead={onRead} />
+      onLatest={<><ReadState seq={latestLoaded?.seq} enabled={online && focused && caughtUp} endpoint={`${endpoint}/read`} onRead={onRead} mark={support ? markSupport : undefined} />
         <LiveMessageNotice latest={announcement && { id: announcement.id, name }} enabled={caughtUp} /></>}>
       {history?.more && <Button variant="outline" className="min-h-11 self-center" disabled={paging || !online} onClick={() => void earlier()}>{t("older")}</Button>}
       {!history ? <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>
         : !visible.length && !history.more && <p className="text-sm text-muted-foreground">{t("emptyMessages")}</p>}
       {visible.map(item => <MessageScrollerItem key={item.id} messageId={item.id}>
-        <DmMessageRow message={item} slug={slug} conversationId={conversation.id} mine={item.authorId === me} name={name} canEdit={sendable && online}
+        <DmMessageRow message={item} slug={slug} conversationId={conversation.id} mine={item.authorId === me} name={support ? support.authorName(item.authorId) : name} canEdit={sendable && online}
           afterReport={afterReport} onEdit={() => setEdit({ message: item, draft: { text: item.body ?? "", mentions: [] } })}
           onAction={action => action === "delete" ? setConfirm(item) : void mutate(item, action)} />
       </MessageScrollerItem>)}
@@ -170,7 +177,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
         <p className="text-sm text-muted-foreground">{t("youBlocked", { name })}</p>
         <Button variant="outline" className="min-h-11" onClick={onUnblock}>{t("unblock")}</Button>
       </div>
-      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground">{t(policy === "channels_only" ? "readOnlyOff" : "readOnly")}</p>
+      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground">{support ? support.closed : t(policy === "channels_only" ? "readOnlyOff" : "readOnly")}</p>
       : <ChatComposer members={[]} mentionable={false} label={edit ? t("edit") : t("message")} draft={composerDraft} busy={busy} blocked={!online}
         mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
         onChange={next => { if (edit) setEdit({ ...edit, draft: next }); else setDraft(next); }} />}
