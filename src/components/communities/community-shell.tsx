@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -17,6 +17,7 @@ import { CommunityEmbedScope } from "@/components/communities/community-embed";
 import { PillRow } from "@/components/phone-nav/page-pills";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { FreeAccountMenu } from "@/components/phone-nav/free-account-menu";
+import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { NotificationPrefs } from "@/lib/notifications";
 import { usePolling } from "@/hooks/use-polling";
@@ -170,6 +171,11 @@ function CommunityDock({ items, isActive, label }: { items: Item[]; isActive: (i
   const tab = "group flex h-11 w-full min-w-0 select-none items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 text-control-muted hover:text-control-foreground data-[state=on]:text-control-foreground";
   const pill = "relative flex h-[30px] w-14 items-center justify-center rounded-full transition-colors group-data-[state=on]:bg-control-selected group-data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]";
   const count = (value: number) => value > 99 ? t("manyItems") : value;
+  // Scrolling down slides this bar away and the community's bottom buttons (data-scroll-chrome="bottom": the forum pencil, the chat and message +)
+  // down into its place; scrolling up brings them back (founder, 12 Dec 2026; the shared phone scroll chrome, globals.css). A new page starts shown.
+  useScrollChrome();
+  const pathname = usePathname();
+  useEffect(() => { resetScrollChrome(); }, [pathname]);
   return <nav data-community-bar="" aria-label={t("navigation")} className="fixed inset-x-0 bottom-0 z-40 px-[calc(0.75rem+env(safe-area-inset-right))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] lg:hidden">
     <ul className="mx-auto flex h-11 max-w-sm items-center rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
       {tabs.map((item) => { const active = isActive(item); return <li key={item.id} className="min-w-0 flex-1">

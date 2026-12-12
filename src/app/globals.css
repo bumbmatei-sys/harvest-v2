@@ -197,6 +197,24 @@ html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-phone-dock] { view-transition-name: harvest-phone-dock; view-transition-class: harvest-section; }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
+/* Phone scroll chrome (founder, 12 Dec 2026; src/components/phone-nav/scroll-chrome.ts sets html[data-chrome-hidden] below 1024px). Scrolling down
+   slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
+   land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
+   data-scroll-chrome="bottom" moves with the pill row; data-scroll-chrome="top" controls slide up and fade out. The content keeps the shown dock's
+   bottom space: the tab bar always shows at the very end of the page, so the last row clears it there, and nothing jumps while scrolling.
+   Transform and opacity only, 200ms (--chrome-duration, 0 with reduced motion). */
+:root { --phone-tabs-space: 3.25rem; }
+/* The community shell's floating bar (CommunityDock): 44px tall 12px above the bottom, so its own bottom buttons (16px to 32px above it) move down
+   by the bar and its inset (3.5rem) and keep the same space from the screen edge that they had from the bar. */
+[data-community-dock] { --scroll-chrome-shift: 3.5rem; }
+@media (width < 64rem) {
+  :is([data-phone-dock], [data-phone-tabs-slot], [data-community-bar], [data-scroll-chrome]) { transition: transform var(--chrome-duration, 200ms) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--chrome-duration, 200ms) cubic-bezier(0.22, 1, 0.36, 1); }
+  html[data-chrome-hidden] [data-phone-dock] { transform: translateY(var(--phone-tabs-space)); }
+  html[data-chrome-hidden] [data-scroll-chrome="bottom"] { transform: translateY(var(--scroll-chrome-shift, var(--phone-tabs-space))); }
+  html[data-chrome-hidden] [data-community-bar] { transform: translateY(calc(100% + 0.5rem)); opacity: 0; pointer-events: none; }
+  html[data-chrome-hidden] [data-phone-tabs-slot] { transform: translateY(calc(1.25rem + env(safe-area-inset-bottom))); opacity: 0; pointer-events: none; }
+  html[data-chrome-hidden] [data-scroll-chrome="top"] { transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top))); opacity: 0; pointer-events: none; }
+}
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-indicator] { view-transition-name: harvest-section-indicator; view-transition-class: harvest-section; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="0"] { view-transition-name: harvest-section-pill-0; view-transition-class: harvest-section; }
 html:is([data-section-swipe="next"], [data-section-swipe="prev"]) [data-section-pill="1"] { view-transition-name: harvest-section-pill-1; view-transition-class: harvest-section; }
