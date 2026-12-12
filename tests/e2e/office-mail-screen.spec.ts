@@ -223,6 +223,8 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
 
   // Invalid recipients are refused before any request.
   await page.setViewportSize({ width: 1280, height: 900 });
+  // The layout keeps the phone composer while it has unsaved text, so wait for the desktop composer before typing into it.
+  await expect(page.getByTestId("composer-close")).toBeVisible();
   await composer.locator("#mail-to").fill("not-an-address");
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("composer-error")).toContainText("valid email");

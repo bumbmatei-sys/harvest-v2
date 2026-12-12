@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { pickUp } from "./helpers/sortable";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Link in bio: the editor (profile with cover, photo and icons; tabs; links and blocks; design; publish; live preview; messages) and the public page, with axe at
@@ -115,8 +116,13 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Add a name.")).toBeVisible();
   await page.getByLabel("Name of tab 3").fill("Watch");
-  await page.getByRole("button", { name: "Drag Watch to reorder" }).focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
+  // Wait for each step of the keyboard drag rather than a fixed pause: picked up, then tab 2 making room (it moves down only once the drag
+  // is over it), then the drop.
+  const drag = page.getByRole("button", { name: "Drag Watch to reorder" });
+  await pickUp(drag);
+  await page.keyboard.press("ArrowUp");
+  await expect(tabRows.nth(1)).toHaveAttribute("style", /translate3d\(0px, [1-9]/);
+  await page.keyboard.press("Space");
   await expect(tabRows.nth(1).getByRole("textbox")).toHaveValue("Watch");
   await page.getByRole("button", { name: "Move Watch down" }).click();
   await expect(tabRows.nth(2).getByRole("textbox")).toHaveValue("Watch");

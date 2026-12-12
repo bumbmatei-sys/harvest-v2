@@ -33,7 +33,7 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));
   await promisify(execFile)(process.execPath,["node_modules/tsx/dist/cli.mjs","scripts/drain-connect-invitations.ts"],{env:{...process.env,...config,NODE_ENV:"test",HARVEST_CONNECT_INTAKE:"synthetic",HARVEST_CONNECT_TEST_MAILBOX:process.env.HARVEST_E2E_MAILBOX,BETTER_AUTH_URL:origin},timeout:20000});
   const mail=(await readFile(process.env.HARVEST_E2E_MAILBOX!,"utf8")).trim().split("\n").map(s=>JSON.parse(s)).find(m=>m.to===email&&m.idempotencyKey);
-  const url=mail.text.match(/http:\/\/127\.0\.0\.1:3100\/connect\/claim#token=[a-f0-9]{64}/)[0];
+  const url=mail.text.match(/http:\/\/127\.0\.0\.1:\d+\/connect\/claim#token=[a-f0-9]{64}/)[0];
   await visitor.goto(url);await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();
   await expect(visitor.getByText(/Confirming this request adds your name and verified email to Welcome organizer/)).toBeVisible();
   await capture(visitor,`claim-mobile-${scheme}`);
@@ -47,7 +47,10 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   await expect(visitor.getByRole("heading",{name:"Your responses",exact:true})).toBeVisible();
   for(const [label,width,height] of [["mobile-small",360,800],["mobile",390,844],["tablet",768,1024],["desktop",1280,900],["desktop-wide",1440,1000]] as const){await visitor.setViewportSize({width,height});await capture(visitor,`rights-${label}-${scheme}`);}
   await visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true}).focus();await visitor.keyboard.press("Enter");await expect(visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true})).toHaveCount(0);
-  await page.goto(`/workspaces/${tenant}/crm/people`);await page.getByRole("link",{name:"Jordan Visitor",exact:true}).click();await expect(page.getByRole("heading",{name:"Jordan Visitor",exact:true})).toBeVisible({timeout:30000});await expect(page.getByText(/Welcome evening · Welcome desk/)).toBeVisible();await capture(page,`source-desktop-${scheme}`);
+  // Click the row only once its link has its React handlers (a click while the list hydrates can be lost), and confirm the person page opened.
+  await page.goto(`/workspaces/${tenant}/crm/people`);const row=page.getByRole("link",{name:"Jordan Visitor",exact:true});
+  await expect.poll(()=>row.evaluate(element=>Object.keys(element).some(key=>key.startsWith("__reactProps")))).toBe(true);
+  await row.click();await expect(page).toHaveURL(/\/crm\/people\/[0-9a-f-]{36}$/);await expect(page.getByRole("heading",{name:"Jordan Visitor",exact:true})).toBeVisible({timeout:30000});await expect(page.getByText(/Welcome evening · Welcome desk/)).toBeVisible();await capture(page,`source-desktop-${scheme}`);
   await visitor.getByRole("button",{name:"Delete response",exact:true}).click();await expect(visitor.getByText(/does not delete your account/)).toBeVisible();await visitor.getByRole("button",{name:"Confirm response deletion",exact:true}).click();await expect(visitor.getByText("No retained responses are linked to this account.",{exact:true})).toBeVisible();
   await page.reload();await expect(page.getByText(/Welcome evening · Welcome desk/)).toHaveCount(0);await expect(page.getByRole("heading",{name:"Jordan Visitor",exact:true})).toBeVisible();
  }finally{await context.close();}
