@@ -59,6 +59,17 @@ try {
   assert.equal(signInPage.status, 200, "sign-in page renders");
   assert.match(await signInPage.text(), /<html/i);
 
+  step = "proxy runs on the Worker";
+  // src/proxy.ts (Next middleware) refuses a cross-origin API mutation with 403 before any route runs. The path does not
+  // exist, so a response other than 404 can only come from the proxy; the same-origin request reaches routing (404).
+  const crossOrigin = await send("/api/cf07-proxy-check", { method: "POST", headers: { origin: "https://evil.example.invalid", "content-type": "application/json" }, body: "{}" });
+  assert.equal(crossOrigin.status, 403, "the proxy refuses a cross-origin API mutation");
+  assert.equal(crossOrigin.headers.get("cache-control"), "private, no-store");
+  assert.match((await crossOrigin.json() as { error?: string }).error ?? "", /\S/, "the refusal carries the translated error");
+  const sameOrigin = await send("/api/cf07-proxy-check", { method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}" });
+  assert.equal(sameOrigin.status, 404, "a same-origin mutation passes the proxy");
+  await sameOrigin.body?.cancel();
+
   step = "sign in";
   async function signIn() {
     const email = `${randomUUID()}@example.invalid`;
@@ -102,7 +113,7 @@ try {
   let active = await busy();
   for (let attempt = 0; active > 0 && attempt < 50; attempt++) { await new Promise((r) => setTimeout(r, 100)); active = await busy(); }
   assert.equal(active, 0, "no app session is left active after pages finish or are cancelled");
-  console.log("PASS CF-07 local: sign-in page, OTP sign-in, signed-out redirect, 24 interleaved rendered pages with no cross-user leak, private cache header, cancelled body, no active connection left");
+  console.log("PASS CF-07 local: sign-in page, proxy origin check (403 cross-origin, 404 same-origin), OTP sign-in, signed-out redirect, 24 interleaved rendered pages with no cross-user leak, private cache header, cancelled body, no active connection left");
 } catch (error) {
   const detail = error instanceof assert.AssertionError ? `: ${error.message}` : error instanceof Error ? `: ${error.name}` : "";
   console.error(`CF-07 local check failed during ${step}${detail}`);
