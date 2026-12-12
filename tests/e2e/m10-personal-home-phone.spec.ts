@@ -184,14 +184,15 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await menu.getByRole("button", { name: "Close your account" }).click();
   await expect(menu).toBeHidden();
 
-  // Purchases: the person's course as a card, through the shared Purchased view.
+  // Purchases: the person's course as a phone row (FA-4: a native full screen; desktop keeps the shared Purchased view's cards).
   await member.goto("/account/purchases");
-  await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
+  await expect(member.locator("[data-purchase-row=course]")).toContainText("Walking with God");
   await audit(member, "purchases");
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
 
   // Every other page of the free app's phone shell: no guest footer, the dock pinned to the bottom, and the end of the page clear of it.
-  for (const path of ["/account/learning", "/account/notes", "/account/communities", "/account/profile", "/discover", "/coming-soon/bible"]) {
+  // The profile is a native full screen with no dock since FA-4 (fa4-free-account-phone.spec.ts).
+  for (const path of ["/account/learning", "/account/notes", "/account/communities", "/discover", "/coming-soon/bible"]) {
     await member.goto(path);
     await expect(member.getByText("Resources are free. No signup required."), path).toHaveCount(0);
     const name = path.slice(1).replaceAll("/", "-");
