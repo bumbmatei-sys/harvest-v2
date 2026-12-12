@@ -1,12 +1,13 @@
-import { legacyRedirect, servesRequestOrigin } from "@/lib/site-address";
 // CF-07: one Worker for the whole app. The explicit buffered API keeps its tested entry; every other request goes to the
 // OpenNext handler inside a request-scoped database and auth context that stays open until the response body has been
 // fully sent or cancelled, so streamed pages never touch a closed connection or another request's handle.
-import { withWorkerRequest } from "@/server/auth-instance";
-import { readWorkerSettings, workerSettings, type WorkerBindings } from "@/server/worker-settings";
+import type { readWorkerSettings, WorkerBindings } from "@/server/worker-settings";
 
 type WorkerSettings = ReturnType<typeof readWorkerSettings>;
-import { fetchBufferedApi, isBufferedApiRequest } from "./buffered-api";
+type Runtime = typeof import("./app-runtime");
+// The request runtime (database, auth, schemas, the buffered API routes) loads with the first request, not at Worker
+// startup: Cloudflare rejects a version whose startup exceeds its CPU limit. The runtime caches the module after that.
+const loadRuntime = (): Promise<Runtime> => import("./app-runtime");
 
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 export type PageHandler = { fetch(request: Request, env: never, ctx: ExecutionContext): Promise<Response> };
@@ -38,7 +39,7 @@ export function privatePage(response: Response) {
   return result;
 }
 
-function withScope(settings: WorkerSettings, request: Request, run: () => Promise<void>) {
+function withScope({ withWorkerRequest }: Runtime, settings: WorkerSettings, request: Request, run: () => Promise<void>) {
   return withWorkerRequest({
     APP_HYPERDRIVE: settings.hyperdrive, database: settings.databaseName, BETTER_AUTH_SECRET: settings.authSecret,
     addresses: settings.addresses, AUTH_IP_ADDRESS_HEADERS: "cf-connecting-ip", cookiePrefix: `harvest-${settings.stage}`,
@@ -49,6 +50,12 @@ function withScope(settings: WorkerSettings, request: Request, run: () => Promis
 export function createAppWorker(pages: PageHandler) {
   return {
     async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext): Promise<Response> {
+      let runtime: Runtime;
+      try { runtime = await loadRuntime(); } catch {
+        console.error("worker_runtime_unavailable");
+        return new Response(null, { status: 503, headers: { "cache-control": "private, no-store" } });
+      }
+      const { fetchBufferedApi, isBufferedApiRequest, legacyRedirect, readWorkerSettings, servesRequestOrigin, workerSettings } = runtime;
       if (isBufferedApiRequest(request)) return fetchBufferedApi(request, env);
       let settings: WorkerSettings;
       try { settings = readWorkerSettings(env); } catch {
@@ -62,7 +69,7 @@ export function createAppWorker(pages: PageHandler) {
       const released = new Promise<void>((resolve) => { release = resolve; });
       return new Promise<Response>((resolve, reject) => {
         let answered = false;
-        const scope = workerSettings.run(settings, () => withScope(settings, request, async () => {
+        const scope = workerSettings.run(settings, () => withScope(runtime, settings, request, async () => {
           const response = await pages.fetch(request, env as never, ctx);
           answered = true;
           resolve(privatePage(holdUntilDone(response, release)));

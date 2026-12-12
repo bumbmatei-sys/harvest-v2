@@ -57,7 +57,9 @@ export function productionConfig(production: Settings, staging: Settings) {
   const siteVars = deploySiteAddressVars(production, "CF08_PRODUCTION", origin, (host, kind) => reservedHost.test(host) || ipHost(host) ||
     (stagingHost !== undefined && (stagingHost === host || (kind === "cookie" && stagingHost.endsWith(`.${host}`)))));
   return {
-    name, main: "app-worker.mjs", compatibility_date: "2026-11-19",
+    name, main: "worker/app-worker.mjs",
+    // The OpenNext server handler is its own module, loaded by the first page request (scripts/cf-split-server.mjs).
+    find_additional_modules: true, rules: [{ type: "ESModule", globs: ["**/server.mjs"] }], compatibility_date: "2026-11-19",
     compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
     // Reachable only on the production custom domain, which the founder attaches at cut-over (no routes here, so a
     // deploy never touches DNS). The app answers 421 on any other origin.

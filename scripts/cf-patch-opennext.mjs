@@ -17,3 +17,13 @@ for (const file of files) {
 }
 if (patched === 0) throw new Error("OpenNext output changed: no cookie parse call to patch; re-check CF-07 before removing this step");
 console.log(`Patched the OpenNext cookie import in ${patched} file(s)`);
+
+// The server handler is uploaded as its own module (scripts/cf-split-server.mjs) so the Worker does not parse it at
+// startup. Load it through cloudflare/server-slot.mjs, which the entry points at that module; fail if the output changed.
+const worker = ".open-next/worker.js";
+const serverImport = 'await import("./server-functions/default/handler.mjs")';
+const workerSource = await readFile(worker, "utf8");
+const imports = workerSource.split(serverImport).length - 1;
+if (imports !== 1) throw new Error(`Unexpected OpenNext output in ${worker}: ${imports} server handler imports`);
+await writeFile(worker, `import { loadServerHandler } from "../cloudflare/server-slot.mjs";\n${workerSource.replace(serverImport, "await loadServerHandler()")}`);
+console.log("Patched the OpenNext server handler import");
