@@ -245,6 +245,17 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     await expect(phone.getByRole("link", { name: "Best this week", exact: true })).toBeVisible();
     await audit(phone, "forum-1440", false);
 
+    // A draft community (staff only): the menu offers no Copy link, since its public page is not found yet.
+    const draft = `draft-${stamp}`;
+    expect((await owner.request.post(api, { headers, data: { name: "Draft Circle", slug: draft } })).ok()).toBe(true);
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await owner.goto(`/communities/${draft}/chat`);
+    await owner.getByRole("button", { name: "Community menu" }).click();
+    await expect(owner.getByRole("menu").getByRole("menuitem", { name: "Members" })).toBeVisible();
+    await expect(owner.getByRole("menu").getByRole("menuitem", { name: "Copy link" })).toHaveCount(0);
+    await owner.keyboard.press("Escape");
+    await owner.setViewportSize({ width: 1440, height: 900 });
+
     // Leave community: the shared confirmation, then My communities; the forum is no longer open to them.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/forum`);
