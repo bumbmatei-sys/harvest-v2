@@ -208,13 +208,15 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await open(sam, slug, "Ruth Adams");
     await scene(sam, "read-only-banner");
 
-    // Phone: the conversation is full screen with no bottom bar, a one-line composer and 44px targets.
+    // Phone (Eden 23): the message list sits under the community header with the dock; the conversation is full screen with no header or dock,
+    // a one-line composer and 44px targets.
     await sam.setViewportSize({ width: 360, height: 800 });
     await sam.goto(`/communities/${slug}/messages`);
-    await expect(sam.getByRole("navigation", { name: "Community" })).toBeHidden();
-    await expect(sam.getByRole("banner")).toBeHidden();
+    await expect(sam.locator("[data-community-bar]")).toBeVisible();
+    await expect(sam.locator("[data-community-header]")).toBeVisible();
     await list(sam).getByRole("button", { name: /^Pastor Daniel Brooks/ }).click();
-    await expect(sam.getByRole("navigation", { name: "Community" })).toBeHidden();
+    await expect(sam.locator("[data-community-bar]")).toBeHidden();
+    await expect(sam.locator("[data-community-header]")).toBeHidden();
     const field = composer(sam);
     expect((await field.boundingBox())?.height).toBeLessThanOrEqual(56);
     for (const name of ["Send message", "Back to messages", "Mute conversation", "Conversation menu"]) {
