@@ -73,3 +73,14 @@ it("gives the runtime role no delete right and removes the row with the account"
   await f.admin.query("delete from users where id = 'p-a'");
   expect((await f.admin.query("select 1 from user_profiles where user_id = 'p-a'")).rows).toEqual([]);
 });
+
+it("keeps bio and time zone private, preserves omitted fields and clears explicit nulls", async () => {
+  const base = { name: "Chris", locale: null, cityRegion: null };
+  const fields = { bio: "About Chris", timeZone: "Europe/Berlin" };
+  expect(await updateAccountProfile(f.db, "p-c", { ...base, ...fields })).toMatchObject(fields);
+  expect(await saveOnboarding(f.db, "p-c", base)).toMatchObject(fields);
+  expect(await withUser(f.db, "p-b", (tx) => tx.select({ bio: userProfiles.bio, timeZone: userProfiles.timeZone })
+    .from(userProfiles).where(eq(userProfiles.userId, "p-c")))).toEqual([]);
+  const cleared = { bio: null, timeZone: null };
+  expect(await updateAccountProfile(f.db, "p-c", { ...base, ...cleared })).toMatchObject(cleared);
+});
