@@ -34,3 +34,13 @@ it("sends keepalive only when asked, so a save can outlive the page that sent it
   expect(calls[0][1]).toMatchObject({ keepalive: true });
   expect(calls[1][1]).not.toHaveProperty("keepalive");
 });
+it("drops keepalive for a body over the byte budget (multibyte text) and frees the budget after each request", async () => {
+  respond(200, {});
+  await request("/api/x", { method: "PATCH", body: { text: "ș".repeat(20_000) }, keepalive: true });
+  await request("/api/x", { method: "PATCH", body: { text: "ș".repeat(10_000) }, keepalive: true });
+  await request("/api/x", { method: "PATCH", body: { text: "ș".repeat(10_000) }, keepalive: true });
+  const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+  expect(calls[0][1]).not.toHaveProperty("keepalive");
+  expect(calls[1][1]).toMatchObject({ keepalive: true });
+  expect(calls[2][1]).toMatchObject({ keepalive: true });
+});

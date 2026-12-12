@@ -42,6 +42,7 @@ import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { pendingPageFields, resolvePageStyle, subtreeIds, type DocContent, type PageStyle } from "@/lib/docs";
+import { keepaliveFits, reserveKeepalive } from "@/lib/keepalive";
 import { docHref, docsHref, folderPath } from "@/lib/docs-list";
 import { copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
@@ -99,14 +100,14 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   const surface = useRef<SurfaceHandle | null>(null);
   const [insertMode, setInsertMode] = useState<InsertMode | null>(null), [templatesTick, setTemplatesTick] = useState(0), [outline, setOutline] = useState<Heading[]>([]), [stats, setStats] = useState<SurfaceStats>({ words: 0, characters: 0, readingMinutes: 0 });
-  // Writes sent and still waiting for their answer (see the page-exit save below). A small write is sent with keepalive, so leaving the page
-  // does not cancel it; the browser caps keepalive bodies at 64 KB, so a large content save is sent as a normal request.
+  // Writes sent and still waiting for their answer (see the page-exit save below). A write asks for keepalive, so leaving the page does not
+  // cancel it; request() uses it only while the body fits the page's keepalive budget (lib/keepalive), else it is a normal request.
   const inFlight = useRef(0);
   async function patch(fields: Record<string, unknown>) {
     inFlight.current++;
     try {
       const body = { version: version.current, ...fields };
-      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: JSON.stringify(body).length < 60_000 });
+      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
       if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
       return result;
     } finally { inFlight.current--; }
@@ -152,8 +153,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+        const body = JSON.stringify({ version: base, ...fields }), release = reserveKeepalive(body);
         try {
-          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: base, ...fields }), keepalive: true });
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;
@@ -162,12 +164,17 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
           }
         } catch { /* The page may have closed before the request could finish. */ }
+        finally { release?.(); }
       };
       // Leaving for good: a write still queued (behind a save waiting for its answer) would never start, because the page is gone first, so a
       // change made just before leaving was lost. Send the pending changes now instead. Saves already sent finish on their own (keepalive),
       // so this write goes on the version they produce (each save adds exactly one); the server's version check refuses it if one of them
-      // did not land. A page kept in the back/forward cache resumes later and keeps the queue.
-      if (event?.type === "pagehide" && !event.persisted) { void write(version.current + inFlight.current); return; }
+      // did not land. A page kept in the back/forward cache resumes later and keeps the queue. A write too large for the keepalive budget goes
+      // through the queue as before: best effort, since a normal request can be cut off when the page closes.
+      if (event?.type === "pagehide" && !event.persisted) {
+        const base = version.current + inFlight.current, fields = fieldsToSave(content);
+        if (fields && keepaliveFits(JSON.stringify({ version: base, ...fields }))) { void write(base); return; }
+      }
       void serialize(() => write(version.current));
     };
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
