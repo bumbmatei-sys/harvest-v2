@@ -81,8 +81,9 @@ it("projects only community-visible actors for stored notices and announcements"
     "select has_function_privilege('harvest_app', 'public.community_notice_actor(uuid,uuid,text,text,boolean,text)', 'EXECUTE') as callable",
   );
   expect(grant.rows[0].callable).toBe(false);
+  await savePreferences(f.db, "s-author", "service-club", { replies: true, likes: true, announcements: true, muted: false });
   const post = await savePost(f.db, "s-author", "service-club", { categoryId: general, title: "Actors", body });
-  await saveComment(f.db, "s-replier", "service-club", post.id!, { body: "A synthetic reply" });
+  expect((await saveComment(f.db, "s-replier", "service-club", post.id!, { body: "A synthetic reply" })).outcome).toBe("ok");
   const replyActor = async () => {
     const { items } = await listNotifications(f.db, "s-author", "service-club");
     const notice = items.find((item) => item.postId === post.id && item.kind === "reply");
