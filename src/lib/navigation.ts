@@ -15,7 +15,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
-  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast";
+  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast" | "createCommunityPost";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -337,7 +337,7 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
  * opens that page's existing create dialog once; see use-create-intent.ts). Kinds with no create path yet (donation, pledge, fund, coupon,
  * coaching, membership, workshop, volunteer, livestream, spreadsheet, appointment, email, QR and link outside a campaign, single follow-up) stay out.
  */
-export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store";
+export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store" | "communityPost";
 /** Prototype order; `tab` is the bottom tab whose group comes first (Home puts Office first). */
 export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLabelKey; tab?: PhoneTabId }[] = [
   { id: "office", label: "office", tab: "home" }, { id: "ministry", label: "workspace" }, { id: "people", label: "people", tab: "people" },
@@ -383,7 +383,8 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
 ];
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
 export type PhoneCreateTone = 0 | 1 | 2 | 3;
-export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone };
+/** `text` is an already written name (a community's own name) shown instead of the `label` message. */
+export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone; text?: string };
 export type PhoneCreateGroup = { id: PhoneCreateGroupId; label: NavLabelKey; items: PhoneCreateItem[] };
 /** The + sheet for one viewer: visible kinds by group, the current tab's group first, then prototype order; empty groups left out. */
 export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId: string; role?: string; visible: readonly NavEntry[]; tab: PhoneTabId | null }): PhoneCreateGroup[] {
@@ -399,7 +400,7 @@ export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId:
 export function filterPhoneCreate(groups: readonly PhoneCreateGroup[], query: string, label: (key: NavLabelKey) => string): PhoneCreateGroup[] {
   const wanted = query.trim().toLocaleLowerCase();
   if (!wanted) return [...groups];
-  return groups.map((group) => ({ ...group, items: group.items.filter((item) => `${label(group.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })).filter((group) => group.items.length > 0);
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => `${label(group.label)} ${item.text ?? label(item.label)}`.toLocaleLowerCase().includes(wanted)) })).filter((group) => group.items.length > 0);
 }
 /** One section of the phone header's search sheet: its pages that match the query. */
 export type PhoneSearchGroup = { id: string; label: NavLabelKey; items: NavItem[] };
@@ -417,13 +418,14 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: L
  * Office and of Ministry, which have no dashboard of their own yet). Founder decision of 4 Dec 2026: the floating + shows only on the Home tab's
  * section home pages.
  */
-export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean };
+export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean;
+  /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean };
 /**
  * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
  * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.
  */
-export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab">): { pills: PhoneSection | null; create: boolean } {
-  const create = nav.create.length > 0 && nav.landing && nav.tab?.id === "home";
+export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab" | "createHere">): { pills: PhoneSection | null; create: boolean } {
+  const create = nav.create.length > 0 && (nav.createHere ?? (nav.landing && nav.tab?.id === "home"));
   return { pills: nav.section && nav.section.items.length > 1 ? nav.section : null, create };
 }
 /** The open section's current page when it is not the section's home page, else null. */
@@ -462,17 +464,18 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
  * Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype harvest-mobile store.js `freeNavs`): five bottom tabs, each with
  * its top pills (sections) and dock pills (pages). The same M1 pieces draw it (tab bar, section pills, page pills, search sheet); only this
  * definition differs. A page with `href: null` is not built yet: its tab opens the shared Coming soon screen and the search sheet leaves it out.
- * Pages under /account need a signed-in person, so a visitor's link goes to sign-in first. A free account has nothing to create yet, so the menu
- * has no + button (the prototype's personal create kinds, note, community post, prayer request and bookmark, have no create path in Harvest).
+ * Pages under /account need a signed-in person, so a visitor's link goes to sign-in first. The + button (FA-3) lists only what a free account can
+ * create today: a post in a joined community that lets them post (`freeCreateGroups`). The prototype's other personal kinds (note, prayer request,
+ * bookmark) have no create path in Harvest yet and stay out.
  */
 export type FreeTabId = "home" | "discover" | "library" | "bible" | "events";
 export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; href: string | null };
-export type FreeSectionDef = { id: string; label: NavLabelKey; pages: readonly FreePageDef[] };
+export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the bottom tab's hold menu (prototype: Overview a house, Communities people). */ icon?: LucideIcon; pages: readonly FreePageDef[] };
 export type FreeDiscoverPage = "all" | "community" | "course" | "product";
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
   { id: "home", label: "phoneHome", icon: House, sections: [
-    { id: "overview", label: "overview", pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }] },
-    { id: "communities", label: "communities", pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
+    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }] },
+    { id: "communities", label: "communities", icon: UsersRound, pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
   // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
   { id: "discover", label: "discover", icon: Compass, sections: [{ id: "browse", label: "discover", pages: [
@@ -513,8 +516,8 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
-export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover }: { tab: FreeTabId; page?: string; signedIn: boolean;
-  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage } }): { nav: PhoneNavigation; search: PhoneTab[] } {
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options }: { tab: FreeTabId; page?: string; signedIn: boolean;
+  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
     const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
@@ -525,13 +528,35 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
         const active = open && (tab.id === "discover" && discover ? discover.active === page.id : currentPage ? currentPage === page.id : sectionIndex === 0 && pageIndex === 0);
         return { id: page.id, label: page.label, icon: page.icon, href, active };
       });
-      return { id: sectionDef.id, label: sectionDef.label, items, href: items[0]?.href ?? freeComingSoonHref(tab.id), active: items.some((item) => item.active) };
+      return { id: sectionDef.id, label: sectionDef.label, ...(sectionDef.icon ? { icon: sectionDef.icon } : {}), items, href: items[0]?.href ?? freeComingSoonHref(tab.id), active: items.some((item) => item.active) };
     }).filter((section) => !builtOnly || section.items.length > 0);
     return { id: tab.id, label: tab.label, icon: tab.icon, sections, href: sections[0]?.href ?? freeComingSoonHref(tab.id), active: open };
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
-  return { nav: { tabs, tab, section, create: [], dock: true, landing: section !== null && phoneSectionPage(section) === null }, search: build(true).filter((item) => item.sections.length > 0) };
+  const create = signedIn && options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
+  return { nav: { tabs, tab, section, create, dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
+}
+
+/**
+ * The free app's + (FA-3; prototype `showGlobalCreate` and docs/personal-experience.md "Shared layout"): it shares the page pill row on the main
+ * screens only. Not on Home > Communities or Library > Learning (the prototype leaves them out), and never on a screen that is not one of the
+ * tabs' own pages (detail, course, purchases: no open section). Community screens have their own shell and never draw this dock.
+ */
+export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
+  if (!tab || !section) return false;
+  return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
+}
+/** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
+export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[] };
+/**
+ * The free + sheet's groups. A community post opens that community's forum with its existing composer open on a category the person may post in
+ * (`?new=<category>`, the forum's own entry point). One pill per community, named by the community.
+ */
+export function freeCreateGroups({ communities }: FreeCreateOptions): PhoneCreateGroup[] {
+  if (!communities.length) return [];
+  return [{ id: "communityPost", label: "createCommunityPost", items: communities.map((community, index) => ({ id: `post-${community.slug}`, label: "createCommunityPost", text: community.name,
+    icon: MessagesSquare, href: `/communities/${encodeURIComponent(community.slug)}/forum?new=${encodeURIComponent(community.categoryId)}`, active: false, tone: (index % 4) as PhoneCreateTone })) }];
 }
 
 /** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */

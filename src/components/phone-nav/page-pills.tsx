@@ -45,7 +45,7 @@ export function PillRow({ id, label, items, className, scroll }: { id: string; l
   return <nav aria-label={label} className={cn("h-11 min-w-0 rounded-[28px] bg-control shadow-soft-ring", className)}>
     <ul ref={ref} data-phone-pages style={{ maskImage: mask, WebkitMaskImage: mask }} className="flex h-11 items-center gap-[3px] overflow-x-auto px-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map(({ id: key, href, onSelect, label: text, icon: Icon, active }, index) => {
-        const look = cn("relative inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
+        const look = cn("relative inline-flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[24px] px-2.5 py-1.5 text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[369.98px]:px-2",
             active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)]" : "text-control-muted hover:text-control-foreground");
         const inner = <><NavIcon icon={Icon} active={active} aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{text}</>;
         return <li key={key} className="shrink-0">

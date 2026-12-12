@@ -293,6 +293,7 @@
     "createCourse": "Course",
     "createDigitalProduct": "Digital product",
     "createCommunity": "Community",
+    "createCommunityPost": "Community post",
     "createSearch": "Search what to create",
     "createSearchPlaceholder": "What would you like to create?",
     "createNoMatch": "Nothing matches",

@@ -1587,6 +1587,19 @@ Reuse (no kit code in a new file):
 - `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
 - Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
 
+### Free app FA-1 and FA-3: phone navigation and the + create sheet (founder approval, 11 and 12 Dec 2026)
+
+No new kit item and no kit code copied; local changes to the Harvest files already derived from approved items, following the founder's prototype (`bumbmatei-sys/harvest-mobile` `docs/personal-experience.md` "Shared layout" and `integrate.js` `showGlobalCreate`; read only, no prototype code, images or copy taken). Recorded in `kitApprovals` in `src/lib/ui-provenance.ts`.
+
+| Kit item (approved) | File | Change |
+| --- | --- | --- |
+| `tabs7` (2026-12-01) | `src/components/phone-nav/section-pills.tsx` | Text-only section segments and the sliding highlight 32px (were 30px) in the 44px bar; the invisible extension keeps a 44px tap area. Free and ministry. |
+| `scroll-shadow11` (2026-12-01) | `src/components/phone-nav/page-pills.tsx`, `phone-nav.tsx` | Icon and text page pills 34px (were 30px), so every `PillRow` caller; the dock row starts the pills at the left and sizes them to their content with or without the + (they were centred without it). Free and ministry. |
+| `toggle6` (2026-12-01) | `src/components/phone-nav/tab-bar.tsx`, `src/lib/navigation.ts` | Hold menu: the open section on the control selection fill with a check at the end (`aria-current`); free Home sections carry their icons (Overview a house, Communities people). Still no heading (Eden 36 wins over the prototype's title). Bottom bar unchanged: small and icon-only (founder, 11 Dec 2026), not the prototype's 63px labelled bar. |
+| `button-group15`, `sheet6` (2026-12-01) | `src/components/phone-nav/create-menu.tsx`, `free-phone-shell.tsx`, `src/lib/navigation.ts`, `src/server/free-create.ts` | FA-3: the free app's 44px + on its main screens (`freeCreateEligible`: Home Overview, Library Notes, Bible, Events and, once its page passes the options, Discover; never Home Communities, Library Learning, course, product, purchases or community screens) opens the existing create sheet. One kind today, Community post: one pill per joined community whose forum lets the person post, named by the community, opening its forum with the existing composer open (`?new=`). A create item may carry its own written name (`text`). |
+
+Kinds the prototype lists that have no create path for a free account yet stay out: Note (personal notes table and routes, FS-1), Prayer request (no prayer kind in the forum; a category is per community) and Bookmark (Bible, blocked).
+
 ### Harvest Mobile M19: editable phone Home (founder approval, 11 Dec 2026)
 
 The ministry Home on phones (below 1024px) follows Eden 31: a row of square quick-action tiles under Your communities, and an "Edit Home" row at the end. Founder approval of 11 Dec 2026 ("Approve all mobile kits", mobile list row 62, defaults: the quick-action bar is the Home's row of tiles, not the bottom tabs). Desktop is unchanged: the tiles and the Edit Home row are phone blocks, and a block hidden on the phone keeps its desktop place.

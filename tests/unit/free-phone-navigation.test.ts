@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
+import { filterPhoneCreate, freeCreateGroups, freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 
 // Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype freeNavs).
@@ -52,5 +52,42 @@ describe("dock pill row (founder, 11 Dec 2026)", () => {
     const nav = { section: { id: "s", label: "overview" as NavLabelKey, items: [], href: "/", active: true }, create: [{ id: "g", label: "office" as NavLabelKey, items: [] }],
       landing: true, tab: { id: "home" as const, label: "phoneHome" as NavLabelKey, icon: (() => null) as never, sections: [], href: "/", active: true } };
     expect(phoneDockRow(nav as never)).toEqual({ pills: null, create: true });
+  });
+
+});
+
+// FA-1 + FA-3 (founder approval, 11-12 Dec 2026): the hold menu's section icons and the free + sheet.
+describe("free app phone menu (FA-1, FA-3)", () => {
+  const create = { communities: [{ slug: "grace-youth", name: "Grace Youth", categoryId: "11111111-1111-4111-8111-111111111111" }, { slug: "prayer-room", name: "Prayer Room", categoryId: "22222222-2222-4222-8222-222222222222" }] };
+  const dock = (tab: Parameters<typeof resolveFreePhoneNavigation>[0]["tab"], page?: string, signedIn = true) => phoneDockRow(resolveFreePhoneNavigation({ tab, page, signedIn, create }).nav);
+  it("gives the Home sections their hold-menu icons and marks the open one", () => {
+    const home = resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav.tab!;
+    expect(home.sections.map((section) => [section.id, Boolean(section.icon), section.active])).toEqual([["overview", true, true], ["communities", true, false]]);
+  });
+  it("lists a community post per postable community, opening that forum's composer", () => {
+    const [group] = freeCreateGroups(create);
+    expect(group.id).toBe("communityPost");
+    expect(label(group.label)).toBe("Community post");
+    expect(group.items.map((item) => [item.text, item.href])).toEqual([
+      ["Grace Youth", "/communities/grace-youth/forum?new=11111111-1111-4111-8111-111111111111"],
+      ["Prayer Room", "/communities/prayer-room/forum?new=22222222-2222-4222-8222-222222222222"],
+    ]);
+    expect(filterPhoneCreate([group], "prayer", label)[0].items.map((item) => item.text)).toEqual(["Prayer Room"]);
+    expect(filterPhoneCreate([group], "community post", label)[0].items).toHaveLength(2);
+    expect(freeCreateGroups({ communities: [] })).toEqual([]);
+  });
+  it("shows the + on main screens only, never on Home > Communities, Learning, or a screen outside the tabs", () => {
+    expect(dock("home", "dashboard").create).toBe(true);
+    expect(dock("library", "notes").create).toBe(true);
+    expect(dock("bible").create).toBe(true);
+    expect(dock("events").create).toBe(true);
+    expect(dock("discover").create).toBe(true);
+    expect(dock("home", "yours").create).toBe(false);
+    expect(dock("library", "learning").create).toBe(false);
+    expect(dock("home", "purchases").create).toBe(false);
+    expect(dock("home", "dashboard", false).create).toBe(false);
+    // Without the page's create options (a course, a product page) there is nothing to show.
+    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav).create).toBe(false);
+    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true, create: { communities: [] } }).nav).create).toBe(false);
   });
 });
