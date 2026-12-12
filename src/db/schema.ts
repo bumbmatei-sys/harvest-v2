@@ -1780,7 +1780,7 @@ export const communities = pgTable("communities", {
   allowOpen: boolean("allow_open").notNull().default(false),
   allowApply: boolean("allow_apply").notNull().default(false),
   allowInvite: boolean("allow_invite").notNull().default(true),
-  memberInvitesEnabled: boolean("member_invites_enabled").notNull().default(true),
+  memberInvitesEnabled: boolean("member_invites_enabled").notNull().default(false),
   allowEntitlement: boolean("allow_entitlement").notNull().default(false),
   description: text("description"),
   // Individual rules (PR 4a replaced the single free-text field).
@@ -1965,8 +1965,7 @@ export const communityApplications = pgTable("community_applications", {
   check("community_application_info", sql`${t.infoRequest} is null or length(${t.infoRequest}) between 1 and 500`),
   check("community_application_note", sql`${t.reviewerNote} is null or length(${t.reviewerNote}) between 1 and 1000`)]);
 
-// PR 4b (C09/C10): forum. Every table carries tenant_id + community_id; members read through
-// community_can_read and write only through the definers in migration 0038.
+// M20: who invited whom with a personal member link. Written only by the definers in migration 0237.
 export const communityMemberInviteReferrals = pgTable("community_member_invite_referrals", {
   tenantId: uuid("tenant_id").notNull(),
   communityId: uuid("community_id").notNull(),
@@ -1979,9 +1978,12 @@ export const communityMemberInviteReferrals = pgTable("community_member_invite_r
   foreignKey({ name: "community_member_invite_referral_inviter_fk", columns: [t.tenantId, t.communityId, t.inviterId],
     foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
   index("community_member_invite_referral_inviter_idx").on(t.tenantId, t.communityId, t.inviterId),
+  index("community_member_invite_referral_application_idx").on(t.applicationId),
   check("community_member_invite_referral_distinct_people", sql`${t.inviteeId} <> ${t.inviterId}`),
 ]);
 
+// PR 4b (C09/C10): forum. Every table carries tenant_id + community_id; members read through
+// community_can_read and write only through the definers in migration 0038.
 export const communityCategories = pgTable("community_categories", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), communityId: uuid("community_id").notNull(),
