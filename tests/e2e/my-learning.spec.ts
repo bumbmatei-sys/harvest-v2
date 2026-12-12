@@ -77,19 +77,19 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await expect(table.getByRole("link", { name: "Start Learning to pray" })).toBeVisible();
   await expect(table.getByRole("link", { name: "Review First steps" })).toHaveAttribute("href", `/courses/${done}/learn`);
 
-  // Phones: the free app's Library tab with the Learning pill, and one card link per course.
+  // Phones: the free app's Library tab with the Learning pill, and the phone list (FA-6) with one row per course.
   await learner.setViewportSize({ width: 390, height: 844 });
   await learner.reload();
   const dock = learner.locator("[data-phone-dock]");
   await expect(dock.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
   await expect(dock.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Learning" })).toHaveAttribute("aria-current", "page");
-  await expect(learner.locator("[data-my-course]")).toHaveCount(3);
-  await expect(learner.locator(`[data-my-course="${walk}"]`)).toContainText("2 of 3 lessons completed");
+  await expect(learner.locator("[data-learning-course]")).toHaveCount(3);
+  await expect(learner.locator(`[data-learning-course="${walk}"]`)).toContainText("2 of 3 lessons · In progress");
   await expect(table).toBeHidden();
 
   // The owner, who has no enrolment, sees the empty state.
   const screens: [string, Page, () => Promise<void>][] = [
-    ["my-learning", learner, async () => { await expect(learner.locator("[data-slot=my-courses]")).toBeVisible(); }],
+    ["my-learning", learner, async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
     ["my-learning-empty", owner, async () => { await expect(owner.getByRole("heading", { name: "No courses yet" })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [390, 844]] as const) for (const [name, page, ready] of screens) {

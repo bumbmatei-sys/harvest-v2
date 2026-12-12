@@ -25,6 +25,8 @@ import { LessonComplete, LessonNote } from "@/components/catalog/lesson-progress
 import { percentComplete } from "@/lib/course-progress";
 import { labelOr, type CourseLabels } from "@/lib/course-structure";
 import { validVideo, type LessonVideo } from "@/lib/lesson-video";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PhoneCourse, PhoneLesson, type PhoneCourseTab } from "@/components/catalog/learner/phone-learner";
 
 export type LearnerLesson = { id: string; title: string; body: unknown; sectionId?: string; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null };
 /** The lesson's views under the player (or at the top of a reading lesson); Outline exists only when the lesson has one. */
@@ -98,11 +100,13 @@ function LessonOverview({ slug, lesson }: { slug: string; lesson: LearnerLesson 
  * right the learner's progress and the Lessons, Resources and About tabs, which phones open from the title row (progress in a bottom drawer, the tabs in a
  * side sheet). Only published lessons arrive.
  */
-export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "" }: {
+export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "", lessonChosen = false }: {
   slug: string; title: string; lessons: LearnerLesson[]; currentId: string; /** The open lesson view (`?view=`); an Outline the lesson does not have opens Overview. */ view?: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
   /** The published cover route, only when the course has a cover. */ coverSrc?: string | null;
   /** The ministry that runs the course, when known. */ host?: string | null; summary?: string; /** The course page's address, for Share. */ link?: string;
+  /** Phones (FA-6): the address named a lesson, so the lesson screen opens; otherwise the course screen. Desktop always shows the lesson. */ lessonChosen?: boolean;
 }) {
+  const phone = useIsMobile();
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(completed));
   const [progressOpen, setProgressOpen] = useState(false);
   const doneCount = lessons.filter((lesson) => done.has(lesson.id)).length;
@@ -111,6 +115,14 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
   const names = { level: labelOr(structure.labels?.level, s("defaults.level")), section: labelOr(structure.labels?.section, s("defaults.section")) };
   const lessonWord = labelOr(structure.labels?.lesson, s("defaults.lesson"));
   const index = Math.max(0, lessons.findIndex((lesson) => lesson.id === currentId)), lesson = lessons[index];
+  // Phones (FA-6): the course screen, full screen, when no lesson was asked for (also when the course has no lessons yet).
+  if (phone && (!lessonChosen || !lesson)) {
+    const continueId = lesson ? (lessons.find((item) => !done.has(item.id)) ?? lessons[0]).id : null;
+    const courseModules = { groups: moduleGroups(grouped(lessons, structure, names), lesson?.id ?? "", done), completedCount: doneCount, totalCount: lessons.length };
+    const courseTab: PhoneCourseTab = view === "about" || view === "resources" ? view : "lessons";
+    return <PhoneCourse slug={slug} title={title} summary={summary} host={host} link={link} coverSrc={coverSrc} modules={courseModules} notes={notes}
+      lessonTitles={new Map(lessons.map((item) => [item.id, item.title]))} tab={courseTab} continueId={continueId} />;
+  }
   if (!lesson) return <EmptyState icon={BookOpen} title={t("noLessons")} />;
   const previous = lessons[index - 1], next = lessons[index + 1], href = (id: string) => `/courses/${slug}/learn?lesson=${id}`;
   const place = t("place", { label: lessonWord, current: index + 1, total: lessons.length });
@@ -120,6 +132,9 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
   const views = lessonViews(lesson), open: LessonView = (views as string[]).includes(view) ? view as LessonView : "overview";
   const viewHref = (id: LessonView) => `${href(lesson.id)}${id === "overview" ? "" : `&view=${id}`}`;
   const viewIcons = { overview: BookOpen, outline: ListOrdered, notes: NotebookPen } as const;
+  if (phone) return <PhoneLesson slug={slug} courseTitle={title} lesson={lesson} video={video} place={place}
+    position={t("position", { current: index + 1, total: lessons.length })} views={views} open={open} previousId={previous?.id ?? null} nextId={next?.id ?? null}
+    completed={done.has(lesson.id)} onComplete={(on) => mark(lesson.id, on)} note={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} modules={modules} />;
 
   // The lesson's view pill (the free app's page pill row), the open view, then complete, previous and next, and the ministry that runs the course.
   const lessonBody = <>

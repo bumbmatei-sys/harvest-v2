@@ -107,12 +107,12 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   await expect(owner.getByLabel("Scripture")).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
   await expect(owner.getByLabel("Outline")).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
 
-  // Phones: the free app's top bar and dock; the views stay 44px tall.
+  // Phones (FA-6): the lesson is a full-screen detail view with its own back bar (no top bar pill and no dock); the views stay 44px tall.
   await learner.setViewportSize({ width: 390, height: 844 });
   await learner.goto(first);
-  const dock = learner.locator("[data-phone-dock]");
-  await expect(dock.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
-  await expect(learner.locator("[data-free-phone-header]")).toBeVisible();
+  await expect(learner.locator("[data-phone-lesson]")).toBeVisible();
+  await expect(learner.locator("[data-phone-dock]")).toHaveCount(0);
+  await expect(learner.locator("[data-free-phone-header]")).toHaveCount(0);
   const pill = await learner.locator("article").getByRole("navigation", { name: "Lesson" }).boundingBox();
   expect(pill!.height).toBeGreaterThanOrEqual(44);
 
@@ -123,12 +123,13 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
     ["lesson-reading", learner, second, async () => { await expect(learner.locator("article[data-lesson-kind=text] [data-lesson-view]")).toBeVisible(); }],
     ["lesson-about", learner, first, async () => {
       await hydrated(learner);
-      if (learner.viewportSize()!.width < 1024) await learner.getByRole("button", { name: "Lessons" }).click();
+      // Phones (FA-6): About is a view of the course screen.
+      if (learner.viewportSize()!.width < 1024) { await learner.goto(`/courses/${slug}/learn?view=about`); await expect(learner.locator("[data-course-about]:visible")).toBeVisible(); return; }
       await learner.getByRole("tab", { name: "About" }).click();
       await expect(learner.locator("[data-course-about]:visible")).toBeVisible();
     }],
     ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator("[data-slot=catalog-landing]")).toBeVisible(); }],
-    ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]")).toBeVisible(); }],
+    ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.getByRole("heading", { name: "My notes", level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {
       await hydrated(owner); await openStep(owner, "Lessons");

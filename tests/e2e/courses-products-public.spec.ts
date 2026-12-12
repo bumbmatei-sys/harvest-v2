@@ -101,7 +101,11 @@ test("public and learner screens: axe, no sideways scroll and screenshots at 360
   const screens: [string, Page, string, () => Promise<void>][] = [
     ["public-course", visitor, `/courses/${courseSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Sign in to enrol" })).toBeVisible(); }],
     ["public-download", visitor, `/products/${downloadSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Sign in to get it" })).toBeVisible(); }],
-    ["learner-lessons", learner, `/courses/${courseSlug}/learn`, async () => { await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible(); }],
+    ["learner-lessons", learner, `/courses/${courseSlug}/learn`, async () => {
+      // Phones (FA-6): /learn is the course screen; the first lesson opens from its row, full screen with "Lesson 1 of 2" in its top bar.
+      if (learner.viewportSize()!.width < 1024) await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 });
+      await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible();
+    }],
     ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(learner.getByText("welcome-guide.txt")).toBeVisible(); }],
     ["discover-courses", visitor, "/discover?type=course", async () => { await expect(visitor.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible(); }],
   ];

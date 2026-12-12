@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { CoursesListTable } from "@/components/catalog/learning/courses-list";
 import { LearningPathCard } from "@/components/catalog/learning/learning-path-card";
 import { ProgressStatisticsCard } from "@/components/catalog/learning/progress-statistics-card";
+import { MyLearningPhone } from "@/components/catalog/learning/my-learning-phone";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -37,11 +38,15 @@ export default async function MyLearning() {
         ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2}
           action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
         : <>
-          <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
-            <div className="lg:col-span-7"><LearningPathCard courses={courses} /></div>
-            <div className="lg:col-span-5"><ProgressStatisticsCard courses={courses} /></div>
+          {/* Phones (below 1024px): the Harvest Mobile list (FA-6). Desktop keeps the academy cards and table. */}
+          <div className="lg:hidden"><MyLearningPhone courses={courses} /></div>
+          <div className="space-y-4 max-lg:hidden lg:space-y-6">
+            <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
+              <div className="lg:col-span-7"><LearningPathCard courses={courses} /></div>
+              <div className="lg:col-span-5"><ProgressStatisticsCard courses={courses} /></div>
+            </div>
+            <CoursesListTable courses={courses} />
           </div>
-          <CoursesListTable courses={courses} />
         </>}
     </div>
   </DiscoverFrame>;
