@@ -8,7 +8,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/empty-state";
 import { useRequest } from "@/hooks/use-request";
 
-/** The files of a download the learner may open. Each click asks the server for a fresh 60 second address after it checks the grant; nothing is cached here. */
+/**
+ * The files of a download the learner may open. Each click asks the server for a fresh 60 second address after it checks the grant; nothing is cached here.
+ * FA-9: product files still open from external storage (`resolveFileSource` in src/lib/in-app-files.ts returns `external` for them). When their
+ * same-origin route lands, this list switches to the in-app FileViewer like course files (follow-up listed in the FA-9 PR).
+ */
 export function DownloadList({ slug, files }: { slug: string; files: { id: string; name: string }[] }) {
   const t = useTranslations("CatalogPublic"), request = useRequest();
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");

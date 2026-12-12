@@ -14,7 +14,7 @@ const metaHeader = "x-harvest-offline-file";
 const cacheName = (user: string) => `${prefix}${user}`;
 const address = (key: string) => `/offline-files/${encodeURIComponent(key)}`;
 
-/** False where Cache Storage is missing (an old browser, a non-secure address): the screens then offer Open only. */
+/** False where Cache Storage is missing (an old browser, a non-secure address): the screens then offer Open (the in-app viewer) only. */
 export function offlineSupported() {
   return typeof window !== "undefined" && "caches" in window;
 }
@@ -80,13 +80,4 @@ export async function deleteOfflineFiles() {
     if (typeof caches === "undefined") return;
     for (const name of await caches.keys()) if (name.startsWith(prefix)) await caches.delete(name);
   } catch { /* nothing stored */ }
-}
-
-/** Hands a file to the browser: it opens or saves it under its own name. */
-export function handOver(body: Blob, name: string) {
-  const url = URL.createObjectURL(body);
-  const link = document.createElement("a");
-  link.href = url; link.download = name; link.rel = "noopener";
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
