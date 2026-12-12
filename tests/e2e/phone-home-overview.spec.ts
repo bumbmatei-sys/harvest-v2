@@ -53,7 +53,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
 
   // The prototype's order: communities, figures, notifications, today's focus.
   const main = page.locator("main");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Ministry analytics", "Notifications", "Today’s focus"]);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"]);
   await expect(main.locator("[data-home-communities] a > span:last-child")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
   await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");

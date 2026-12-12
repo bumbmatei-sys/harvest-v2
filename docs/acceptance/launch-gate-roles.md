@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 756 |
-| Role matrix | 674 |
-| Not covered by ministry roles | 82 |
+| Explicit API methods | 766 |
+| Role matrix | 683 |
+| Not covered by ministry roles | 83 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -103,6 +103,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | --- | --- | --- |
 | `/api/account/community-appeals` | POST | POST |
 | `/api/account/community-applications/[applicationId]` | PATCH | PATCH |
+| `/api/account/community-calendar` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/data` | POST | POST |
 | `/api/account/delete` | GET, POST | GET, POST |
 | `/api/account/donation-receipts` | GET | GET |
@@ -187,6 +188,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/communities/[slug]/live/[eventId]/prayer/review/[requestId]` | PATCH | PATCH |
 | `/api/communities/[slug]/live/control-room` | GET | GET |
 | `/api/communities/[slug]/live/control-room/[eventId]` | GET, POST | GET, POST |
+| `/api/communities/[slug]/member-invite` | POST, PUT, PATCH | POST, PUT, PATCH |
 | `/api/communities/[slug]/members/[userId]` | GET | GET |
 | `/api/communities/[slug]/moderation` | POST | POST |
 | `/api/communities/[slug]/moderation/appeals` | GET, POST | GET, POST |
@@ -222,6 +224,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/discover/listings` | GET | — |
 | `/api/discover/reports` | POST | POST |
 | `/api/discover/saves` | POST, DELETE | POST, DELETE |
+| `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
@@ -512,6 +515,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/giving/statements` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/giving/statements/review` | POST | POST |
 | `/api/workspaces/[tenantId]/home` | GET | GET |
+| `/api/workspaces/[tenantId]/home-layout` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/workspaces/[tenantId]/home/activity` | GET | GET |
 | `/api/workspaces/[tenantId]/invitations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/invitations/[invitationId]` | POST, DELETE | POST, DELETE |
@@ -678,6 +682,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/connect/rights` | POST | Signed subject capability |
 | `/api/discover` | GET | Public discovery |
 | `/api/discover/listings` | GET | Public discovery |
+| `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |

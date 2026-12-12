@@ -273,3 +273,25 @@ it("stores natural posting times per schedule and places queued posts a few minu
   const off = await changePostingSchedule(f.db, p.owner, p.tenant, id, { name: "Natural", timezone: "Europe/Berlin", slots, natural: false, version: 2 }, false, deps);
   expect(off.schedule.natural).toBe(false);
 });
+
+it("publishes a thread as one post on thread platforms and the first post only elsewhere (M17)", async () => {
+  const connectionIds = [account("twitter"), account("bluesky"), account("facebook")];
+  const data = { ...document(connectionIds), content: "Advent week one", thread: ["Week two", "Week three"],
+    variants: { bluesky: { mode: "custom", content: "Advent on Bluesky", thread: ["Own second post"] } } };
+  const previews = (await previewDraft(f.db, p.owner, p.tenant, data, deps)).destinations;
+  expect(Object.fromEntries(previews.map(item => [item.account.platform, item.thread]))).toEqual({ twitter: ["Week two", "Week three"], bluesky: ["Own second post"], facebook: [] });
+  expect(previews.every(item => item.errors.length === 0)).toBe(true);
+  // A platform without threads cannot be given its own thread.
+  const refused = (await previewDraft(f.db, p.owner, p.tenant, { ...data, variants: { facebook: { mode: "custom", content: "x", thread: ["y"] } } }, deps)).destinations;
+  expect(refused.find(item => item.account.platform === "facebook")!.errors).toContain("THREAD_UNAVAILABLE");
+  const { draft } = await save(data);
+  expect((await read(draft.id)).draft.document.thread).toEqual(["Week two", "Week three"]);
+  await submitNow(draft.id, draft.version);
+  const stored = (await f.admin.query("select c.platform, p.delivery->'thread' as thread from social_posts p join social_connections c on c.id = p.connection_id where p.draft_id = $1", [draft.id])).rows;
+  expect(Object.fromEntries(stored.map(row => [row.platform, row.thread]))).toEqual({ twitter: ["Week two", "Week three"], bluesky: ["Own second post"], facebook: null });
+  const before = fake.calls.length;
+  expect(await run()).toMatchObject({ published: 3 });
+  expect(fake.calls.length).toBeGreaterThan(before);
+  const sent = [...fake.posts.values()].map(post => post.request).filter(request => connectionIds.length && ["Advent week one", "Advent on Bluesky"].includes(request.content));
+  expect(Object.fromEntries(sent.map(request => [request.platform, request.thread ?? null]))).toEqual({ twitter: ["Week two", "Week three"], bluesky: ["Own second post"], facebook: null });
+});

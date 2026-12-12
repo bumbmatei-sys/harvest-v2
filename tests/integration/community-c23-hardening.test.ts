@@ -44,6 +44,7 @@ const appGrants: Record<string, string> = {
   community_event_replays: "", community_view_presence: "",
   community_live_notes: "",
   community_live_donation_links: "", community_live_heartbeats: "",
+  community_member_invite_links: "", community_member_invite_referrals: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
   community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_support_threads: "",
@@ -68,6 +69,8 @@ const scopedFlagDefiners: Record<string, string | string[]> = {
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",
+  community_member_invite_application_update: ["app.community_definer_tenant", "app.member_invite_community"],
+  community_member_invite_membership_end: ["app.community_definer_tenant", "app.member_invite_community"],
   community_support_membership_deleted: ["app.community_definer_tenant", "app.community_support_id"],
 };
 

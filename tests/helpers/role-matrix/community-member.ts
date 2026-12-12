@@ -5,7 +5,7 @@ import {
   communityAppeals, communityApplications, communityChannelMembers, communityChannelReads, communityChannels, communityChatState, communityComments, communityDmBlocks,
   communityDmConversations, communityDmMessages, communityDmParticipants, communityDmReportEvidence, communityEventReplays, communityExits,
   communityFiles, communityHarvestReports, communityLikes, communityLiveDonationLinks, communityLiveEvents, communityLiveHeartbeats,
-  communityLiveNotes, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
+  communityLiveNotes, communityMemberInviteLinks, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
   communityNotifications, communityPosts, communityReports, communitySupportThreads, communityViewPresence, communityWarnings, communities, entitlements,
 } from "@/db/schema";
 import { createCategory, createCommunity } from "@/server/communities";
@@ -464,6 +464,12 @@ export const communityMemberCases: MatrixCase<Records>[] = [
     },
   }),
   row("/join-answers", "GET", "members"),
+  row("/member-invite", "POST", "members", { tables: [communityMemberInviteLinks] }),
+  row("/member-invite", "PUT", "members", { tables: [communityMemberInviteLinks] }),
+  row("/member-invite", "PATCH", "members", {
+    allowedFor: (actor) => actor.label === "owner" || actor.label === cAdmin.label,
+    deniedFor: refuseMembers, tables: [communities, communityMemberInviteLinks], prepare: () => ({ body: { enabled: true } }),
+  }),
   row("/leave", "POST", "members", {
     tables: [communityMemberships, communityExits, entitlements], allowedFor: (actor) => inSet("members")(actor),
     statusFor: (actor) => actor.label === "owner" ? 409 : undefined, prepare: () => ({ body: {} }),

@@ -18,11 +18,13 @@ type Capabilities = {
   link: "inline" | "target" | "unavailable";
   dms: Availability;
   comments: Availability;
+  /** Several posts published as one thread (the provider's thread items). */
+  thread: Availability;
 };
 const unavailable: Capabilities = {
   postTypes: { post: "unavailable", article: "unavailable", story: "unavailable" },
   firstComment: "unavailable", repost: "unavailable", madeWithAi: "unavailable", altText: "unavailable",
-  link: "unavailable", dms: "unavailable", comments: "unavailable",
+  link: "unavailable", dms: "unavailable", comments: "unavailable", thread: "unavailable",
 };
 function posting(options: Partial<Capabilities> = {}): Capabilities {
   return { ...unavailable, postTypes: { ...unavailable.postTypes, post: "supported" }, repost: "supported", link: "inline", ...options };
@@ -31,7 +33,7 @@ function posting(options: Partial<Capabilities> = {}): Capabilities {
 export const platformCapabilities: Record<SocialPlatform, Capabilities> = {
   twitter: posting({
     postTypes: { post: "supported", article: "conditional", story: "unavailable" },
-    madeWithAi: "supported", altText: "supported", dms: "conditional", comments: "supported",
+    madeWithAi: "supported", altText: "supported", dms: "conditional", comments: "supported", thread: "supported",
   }),
   instagram: posting({
     postTypes: { post: "supported", article: "unavailable", story: "supported" },
@@ -46,8 +48,8 @@ export const platformCapabilities: Record<SocialPlatform, Capabilities> = {
   youtube: posting({ madeWithAi: "supported", comments: "supported" }),
   pinterest: posting({ madeWithAi: "supported", altText: "supported", link: "target" }),
   reddit: posting({ link: "target", dms: "supported", comments: "supported" }),
-  bluesky: posting({ altText: "supported", dms: "supported", comments: "supported" }),
-  threads: posting({ firstComment: "supported", altText: "supported", comments: "supported" }),
+  bluesky: posting({ altText: "supported", dms: "supported", comments: "supported", thread: "supported" }),
+  threads: posting({ firstComment: "supported", altText: "supported", comments: "supported", thread: "supported" }),
   googlebusiness: posting({ link: "target" }),
   telegram: posting({ dms: "conditional" }),
   snapchat: unavailable,
@@ -61,6 +63,11 @@ export const platformCapabilities: Record<SocialPlatform, Capabilities> = {
   wechat: { ...unavailable, dms: "conditional" },
   sms: { ...unavailable, dms: "conditional" },
 };
+
+/** The provider publishes threads (an ordered chain of posts) only on these platforms; the composer offers threads nowhere else. */
+export const supportsThread = (platform: SocialPlatform) => platformCapabilities[platform].thread === "supported";
+/** Posts in one thread, the first included: bounded so the stored delivery stays well under its size check. */
+export const maxThreadParts = 20;
 
 export const inboxKinds = ["dm", "comment", "mention", "story"] as const;
 export type InboxKind = typeof inboxKinds[number];

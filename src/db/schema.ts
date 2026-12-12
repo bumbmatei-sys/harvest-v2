@@ -31,8 +31,13 @@ export const userProfiles = pgTable("user_profiles", {
   cityRegion: text("city_region"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  communityCalendarHash: text("community_calendar_hash"),
+  communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
+}, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
+    or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
+  check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1775,6 +1780,7 @@ export const communities = pgTable("communities", {
   allowOpen: boolean("allow_open").notNull().default(false),
   allowApply: boolean("allow_apply").notNull().default(false),
   allowInvite: boolean("allow_invite").notNull().default(true),
+  memberInvitesEnabled: boolean("member_invites_enabled").notNull().default(false),
   allowEntitlement: boolean("allow_entitlement").notNull().default(false),
   description: text("description"),
   // Individual rules (PR 4a replaced the single free-text field).
@@ -1867,6 +1873,21 @@ export const communityMemberships = pgTable("community_memberships", {
   check("community_membership_status", sql`${t.status} in ('active', 'pending', 'banned', 'left', 'removed')`),
   check("community_membership_email_frequency", sql`${t.emailFrequency} in ('off', 'important', 'daily', 'weekly')`)]);
 
+export const communityMemberInviteLinks = pgTable("community_member_invite_links", {
+  tenantId: uuid("tenant_id").notNull(),
+  communityId: uuid("community_id").notNull(),
+  userId: text("user_id").notNull(),
+  generation: uuid("generation").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.userId] }),
+  foreignKey({ name: "community_member_invite_membership_fk", columns: [t.tenantId, t.communityId, t.userId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  uniqueIndex("community_member_invite_hash_idx").on(t.tokenHash),
+  check("community_member_invite_token_hash", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+]);
+
 export const entitlements = pgTable("entitlements", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -1944,6 +1965,23 @@ export const communityApplications = pgTable("community_applications", {
   check("community_application_answers", sql`jsonb_typeof(${t.answers}) = 'object'`),
   check("community_application_info", sql`${t.infoRequest} is null or length(${t.infoRequest}) between 1 and 500`),
   check("community_application_note", sql`${t.reviewerNote} is null or length(${t.reviewerNote}) between 1 and 1000`)]);
+
+// M20: who invited whom with a personal member link. Written only by the definers in migration 0237.
+export const communityMemberInviteReferrals = pgTable("community_member_invite_referrals", {
+  tenantId: uuid("tenant_id").notNull(),
+  communityId: uuid("community_id").notNull(),
+  inviteeId: text("invitee_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  inviterId: text("inviter_id").notNull(),
+  applicationId: uuid("application_id").references(() => communityApplications.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.communityId, t.inviteeId] }),
+  foreignKey({ name: "community_member_invite_referral_inviter_fk", columns: [t.tenantId, t.communityId, t.inviterId],
+    foreignColumns: [communityMemberships.tenantId, communityMemberships.communityId, communityMemberships.userId] }).onDelete("cascade"),
+  index("community_member_invite_referral_inviter_idx").on(t.tenantId, t.communityId, t.inviterId),
+  index("community_member_invite_referral_application_idx").on(t.applicationId),
+  check("community_member_invite_referral_distinct_people", sql`${t.inviteeId} <> ${t.inviterId}`),
+]);
 
 // PR 4b (C09/C10): forum. Every table carries tenant_id + community_id; members read through
 // community_can_read and write only through the definers in migration 0038.
@@ -5615,6 +5653,23 @@ export const churchReferralRetentionStatus = pgTable("church_referral_retention_
   singleton: boolean("singleton").primaryKey().default(true),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull(),
 }, t => [check("church_referral_retention_singleton", sql`${t.singleton}`)]);
+
+// Harvest Mobile M19 (0236): each person's phone Home in one ministry: block order, hidden blocks and quick-action tiles. Private to the person; the row
+// goes with the membership. Lists match src/lib/home-layout.ts.
+export const homeLayouts = pgTable("home_layouts", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  blockOrder: text("block_order").array().notNull(),
+  hiddenBlocks: text("hidden_blocks").array().notNull(),
+  quickActions: text("quick_actions").array().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId] }),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_blocks", sql`${t.blockOrder} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.blockOrder}) = 6`),
+  check("home_layout_hidden", sql`${t.hiddenBlocks} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.hiddenBlocks}) <= 6`),
+  check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),
+]);
 
 // Office browser (0232): bookmarks and the notice dismissal, private per person and ministry. Rows go with the membership. Open tabs are never stored.
 // The address is the http(s) address the person bookmarked; Harvest never fetches, proxies or stores the site itself.
