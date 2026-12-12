@@ -28,8 +28,31 @@ keep them. Rotate by setting new values with `wrangler secret put` (and redeploy
 
 Actions → **Cloudflare staging** → Run workflow (from `main`) → `deploy` or `rollback`.
 
-- `deploy`: `npm ci`, `scripts/cf-build.sh` (pinned tools in `cloudflare/tooling`, OpenNext build, checked cookie patch), `tests/cf07/prepare-staging.ts`, `wrangler deploy` with static assets, then a smoke check (`/sign-in` and `/manifest.webmanifest` 200, `private, no-store`).
+- `deploy`: `npm ci`, `scripts/cf-build.sh` (pinned tools in `cloudflare/tooling`, OpenNext build, checked cookie patch, server handler split), `scripts/cf-check-startup.mjs` (startup budget), `tests/cf07/prepare-staging.ts`, `wrangler deploy` with static assets, then a smoke check (`/sign-in` and `/manifest.webmanifest` 200, `private, no-store`).
 - `rollback`: `wrangler rollback` to the previous Worker version, then the same smoke check.
+
+## Startup limit (12 Dec)
+
+Cloudflare refuses a new Worker version whose startup exceeds its CPU limit (1 s, error 10021). Run 48985821330 (main
+`28805619`) failed this way: the single ~44 MB module took about 1 s locally just to parse. `scripts/cf-split-server.mjs`
+now bundles the OpenNext server handler (~40 MB) into `cloudflare/worker/server.mjs`, uploaded as a separate module
+(`find_additional_modules`) and first loaded by the first page request; `src/worker/app.ts` loads its request runtime
+the same way. Local startup profile: about 930 ms before, about 200 ms after (`wrangler check startup`, median of 3).
+`scripts/cf-check-startup.mjs` fails the CI job **Worker startup** and both deploy workflows above 400 ms locally.
+
+## Pages and size (12 Dec)
+
+- **Every page answered 500 locally** (`tests/cf07/run-local.ts`, and so staging after a deploy): since `src/proxy.ts`
+  started importing the site-address and origin helpers (4 to 11 Dec), Next compiles the proxy as a webpack *async*
+  module, so `require` returns a Promise of its exports. OpenNext 1.20.18 wraps that Promise in esbuild's `__toESM`,
+  which copies it into a plain object inheriting `Promise.prototype.then`; awaiting it threw `Method
+  Promise.prototype.then called on incompatible receiver`. `scripts/cf-patch-opennext.mjs` now awaits the module
+  itself (exact-match, fails if OpenNext changes). Re-check on each OpenNext upgrade.
+- **Size:** the Worker was 9.95 MB compressed against Cloudflare's ~10 MB limit. Webpack's default cap of 30 chunks per
+  entry left modules shared by many routes copied into each of ~750 route files; the Worker build
+  (`HARVEST_WORKER_BUILD=1`, set by `scripts/cf-build.sh`) lifts that cap and the 20 kB minimum chunk size, giving about
+  6.96 MB compressed. `pdfjs-dist` is aliased away for server builds (browser only), and `/dev/ui` (always 404 in
+  production) no longer bundles the showcase. `scripts/cf-check-startup.mjs` fails above 8300 KiB compressed.
 
 ## Hosted check
 

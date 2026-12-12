@@ -6,7 +6,7 @@ import { testDatabase } from "../database";
 // CF-07 local check of the whole app on workerd: the OpenNext pages run inside the request-scoped database and auth
 // context from src/worker/app.ts. Prerequisites (see docs/plans/cf-07-app-on-workers.md): `opennextjs-cloudflare build`,
 // then `wrangler deploy --dry-run --outdir` with the CF-07 config. Inputs: CF07_MINIFLARE_MODULE (Miniflare entry),
-// CF07_SCRIPT (the bundled app-worker.js) and CF07_ASSETS (.open-next/assets), all absolute paths.
+// CF07_SCRIPT (the bundled app-worker.js, with server.mjs next to it) and CF07_ASSETS (.open-next/assets), all absolute paths.
 type Runtime = { dispatchFetch(url: string, init?: RequestInit): Promise<Response>; dispose(): Promise<void> };
 const modulePath = process.env.CF07_MINIFLARE_MODULE, scriptPath = process.env.CF07_SCRIPT, assets = process.env.CF07_ASSETS;
 if (!modulePath?.startsWith("/") || !scriptPath?.startsWith("/") || !assets?.startsWith("/")) {
@@ -26,11 +26,14 @@ const fixture = await testDatabase({ migrationOwner: true });
 const origin = "https://preview.example.invalid";
 const codes = new Map<string, string>();
 const database = decodeURIComponent(new URL(fixture.appURL).pathname.slice(1));
+const modulesRoot = scriptPath.replace(/\/[^/]+$/, "");
 let runtime: Runtime | undefined;
 let step = "start runtime";
 try {
   runtime = new Miniflare(convertV4MiniflareOptions({
-    cf: false, host: "127.0.0.1", scriptPath, modules: true, modulesRoot: scriptPath.replace(/\/[^/]+$/, ""),
+    cf: false, host: "127.0.0.1", modulesRoot,
+    // Miniflare does not follow the dynamic import of the separately bundled server handler, so list both modules.
+    modules: [{ type: "ESModule", path: scriptPath }, { type: "ESModule", path: `${modulesRoot}/server.mjs` }],
     compatibilityDate: "2026-11-19", compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
     assets: { directory: assets, binding: "ASSETS", routerConfig: { has_user_worker: true }, assetConfig: { html_handling: "none" } }, hyperdrives: { APP_HYPERDRIVE: fixture.appURL }, r2Buckets: { FILES: "cf07-files" },
     bindings: {
@@ -55,6 +58,17 @@ try {
   const signInPage = await send("/sign-in");
   assert.equal(signInPage.status, 200, "sign-in page renders");
   assert.match(await signInPage.text(), /<html/i);
+
+  step = "proxy runs on the Worker";
+  // src/proxy.ts (Next middleware) refuses a cross-origin API mutation with 403 before any route runs. The path does not
+  // exist, so a response other than 404 can only come from the proxy; the same-origin request reaches routing (404).
+  const crossOrigin = await send("/api/cf07-proxy-check", { method: "POST", headers: { origin: "https://evil.example.invalid", "content-type": "application/json" }, body: "{}" });
+  assert.equal(crossOrigin.status, 403, "the proxy refuses a cross-origin API mutation");
+  assert.equal(crossOrigin.headers.get("cache-control"), "private, no-store");
+  assert.match((await crossOrigin.json() as { error?: string }).error ?? "", /\S/, "the refusal carries the translated error");
+  const sameOrigin = await send("/api/cf07-proxy-check", { method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}" });
+  assert.equal(sameOrigin.status, 404, "a same-origin mutation passes the proxy");
+  await sameOrigin.body?.cancel();
 
   step = "sign in";
   async function signIn() {
@@ -99,7 +113,7 @@ try {
   let active = await busy();
   for (let attempt = 0; active > 0 && attempt < 50; attempt++) { await new Promise((r) => setTimeout(r, 100)); active = await busy(); }
   assert.equal(active, 0, "no app session is left active after pages finish or are cancelled");
-  console.log("PASS CF-07 local: sign-in page, OTP sign-in, signed-out redirect, 24 interleaved rendered pages with no cross-user leak, private cache header, cancelled body, no active connection left");
+  console.log("PASS CF-07 local: sign-in page, proxy origin check (403 cross-origin, 404 same-origin), OTP sign-in, signed-out redirect, 24 interleaved rendered pages with no cross-user leak, private cache header, cancelled body, no active connection left");
 } catch (error) {
   const detail = error instanceof assert.AssertionError ? `: ${error.message}` : error instanceof Error ? `: ${error.name}` : "";
   console.error(`CF-07 local check failed during ${step}${detail}`);

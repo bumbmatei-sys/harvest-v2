@@ -60,6 +60,8 @@ jobs:
       - run: npm ci
       - name: Build for Workers (pinned tooling and cookie patch)
         run: scripts/cf-build.sh
+      - name: Check the Worker startup budget (local profile; Cloudflare's limit is 1 s)
+        run: node scripts/cf-check-startup.mjs
       - name: Write the production config (IDs only; refuses placeholders and staging resources)
         run: node --import tsx scripts/cf-prepare-production.ts
       - name: Bundle the Worker (no upload)
@@ -124,6 +126,7 @@ jobs:
             and .placement.region == "aws:eu-central-1"' dist/wrangler.json > /dev/null
           ! grep -q staging dist/wrangler.json
           test -f dist/app-worker.js
+          test -f dist/server.mjs
           echo "CF08_PRODUCTION_ORIGIN=$origin" >> "$GITHUB_ENV"
       - name: Deploy
         env:

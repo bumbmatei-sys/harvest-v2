@@ -160,7 +160,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <MessagesSegments value={view} onChange={setView} supportUnread={support.unread} />}
-      {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new=""
+      {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
         className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", (!chrome || view === "support") && "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
       {view === "support" && support.available ? <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} />
