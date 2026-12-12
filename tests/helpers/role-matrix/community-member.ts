@@ -68,7 +68,7 @@ export async function seedCommunityMembers(fixture: MatrixFixture) {
   const { admin, db, people } = fixture;
   const community = await createCommunity(db, people.owner, people.tenant, { name: local, slug });
   const other = await createCommunity(db, people.outsider, people.other, { name: foreign, slug: otherSlug });
-  await admin.query("UPDATE communities SET status = 'published', dm_policy = 'members', visibility = 'unlisted', allow_open = true WHERE id = ANY($1)", [[community.id, other.id]]);
+  await admin.query("UPDATE communities SET status = 'published', dm_policy = 'members', visibility = 'unlisted', allow_open = true, member_invites_enabled = true WHERE id = ANY($1)", [[community.id, other.id]]);
   for (const [key, person] of Object.entries(communityPeople)) {
     await admin.query("INSERT INTO community_memberships (tenant_id, community_id, user_id, role, status, joined_at) VALUES ($1, $2, $3, $4, $5, now())",
       [people.tenant, community.id, person.user, roles[key as keyof typeof roles], statuses[key as keyof typeof statuses]]);
