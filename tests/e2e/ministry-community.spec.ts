@@ -121,6 +121,8 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await audit(viewer, "community-joined-forum");
 
   // Phones are unchanged: the ministry address opens the community's own shell (its bottom bar), from Discover and from Joined.
+  // Leave the embedded page first: narrowing it would forward it too, and that forward races the goto below (net::ERR_ABORTED).
+  await viewer.goto("about:blank");
   await viewer.setViewportSize({ width: 390, height: 844 });
   // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.
   await Promise.all([

@@ -207,10 +207,13 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await expect(phone.locator("article").getByText("Welcome to study, everyone.", { exact: true })).toBeVisible();
     await expect(phone.getByRole("button", { name: "Back to channels" })).toBeVisible();
     await audit(phone, "chat-390-channel");
-    // Everything is read now: the card shows no counts.
-    await phone.goto("/account/communities");
-    await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Chat", exact: true })).toBeVisible();
-    await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Messages", exact: true })).toBeVisible();
+    // Everything is read now: the card shows no counts. Opening the channel records it as read in a request the screen does not wait for,
+    // so load the page again until the server has it.
+    await expect(async () => {
+      await phone.goto("/account/communities");
+      await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Chat", exact: true })).toBeVisible({ timeout: 2_000 });
+      await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Messages", exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await phone.context().close();
   } finally {
     await ruthContext.close();
