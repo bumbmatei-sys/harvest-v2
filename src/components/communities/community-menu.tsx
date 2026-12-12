@@ -24,13 +24,14 @@ import { notify } from "@/lib/toast";
  * the existing leave route, which checks membership and refuses the owner again. Who is here now sits under the name (`here`).
  */
 export function CommunityMenu({ slug, base, link, name, here, canLeave = false }: {
-  slug: string; base: string; /** The community page address (built on the server from the configured app address). */ link: string;
+  slug: string; base: string; /** The community page address (built on the server from the configured app address); none while the community is not published (its public page is not found). */ link?: string;
   name: string; here?: React.ReactNode; /** Active members other than the owner (the server refuses the owner either way). */ canLeave?: boolean;
 }) {
   const t = useTranslations("CommunityExtras");
   const [leaving, setLeaving] = useState(false), router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   async function copy() {
+    if (!link) return;
     const result = await copyText(link);
     if (result === "failed") notify.error(t("copyFailed")); else notify.success(t("copied"));
   }
@@ -63,10 +64,10 @@ export function CommunityMenu({ slug, base, link, name, here, canLeave = false }
           <Link href={`${base}/members`} prefetch={false}><UsersIcon aria-hidden="true" className="opacity-60" size={16} />{t("members")}</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className={item} onSelect={() => void copy()} data-community-copy="">
+        {link && <DropdownMenuItem className={item} onSelect={() => void copy()} data-community-copy="">
           <LinkIcon aria-hidden="true" className="opacity-60" size={16} />
           {t("copyLink")}
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
         <DropdownMenuItem asChild className={item}>
           <Link href={`${base}/about`} prefetch={false}><ScrollTextIcon aria-hidden="true" className="opacity-60" size={16} />{t("rules")}</Link>
         </DropdownMenuItem>
