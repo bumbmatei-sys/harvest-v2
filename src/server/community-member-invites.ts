@@ -27,7 +27,7 @@ export async function limitMemberInvitation(db: Database, user: string, operatio
   return limit.limited ? rateLimitResponse(limit.retryAfter) : null;
 }
 
-type Link = { generation: string; count: number };
+type Link = { generation: string; tokenHash: string; count: number };
 type Settings = { enabled: boolean };
 type Refusal = { outcome: "forbidden" | "disabled" };
 
@@ -36,11 +36,16 @@ export async function memberInvitation(db: Database, user: string, slug: string,
   if (!parsed.success) throw new AccessError(404, message("Errors.communityNotFound"));
   const key = signingKey();
   const tokenFor = (generation: string) => createHmac("sha256", key).update(`community-member-invite:${generation}`).digest("hex");
-  const generation = randomUUID();
   const enabled = action === "settings" ? z.object({ enabled: z.boolean() }).strict().parse(raw).enabled : null;
-  const { rows: [row] } = await withUser(db, user, (tx) => tx.execute<{ result: Link | Settings | Refusal | null }>(sql`
-    select public.community_member_invite_link(${parsed.data}, ${action}, ${generation}::uuid, ${hashSecret(tokenFor(generation))}, ${enabled}) as result`));
-  const result = row.result;
+  const call = async (step: typeof action) => {
+    const generation = randomUUID();
+    const { rows: [row] } = await withUser(db, user, (tx) => tx.execute<{ result: Link | Settings | Refusal | null }>(sql`
+      select public.community_member_invite_link(${parsed.data}, ${step}, ${generation}::uuid, ${hashSecret(tokenFor(generation))}, ${enabled}) as result`));
+    return row.result;
+  };
+  let result = await call(action);
+  // A link stored under an earlier signing key no longer derives to its stored hash: replace it rather than hand out a dead link.
+  if (result && "generation" in result && result.tokenHash !== hashSecret(tokenFor(result.generation))) result = await call("reset");
   if (!result) throw new AccessError(404, message("Errors.communityNotFound"));
   if ("outcome" in result) {
     if (result.outcome === "forbidden") throw new AccessError(403, message("Errors.workspaceAccessDenied"));
