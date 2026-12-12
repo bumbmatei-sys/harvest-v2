@@ -169,6 +169,26 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.getByRole("textbox", { name: "Message", exact: true }).fill("Could someone pray with me before my exam?");
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(phone.locator("article").getByText("Could someone pray with me before my exam?")).toBeVisible();
+    // Edit and delete go through the existing private-message routes (PATCH and DELETE /chat/dms/messages/[id]) for a support message too.
+    await phone.getByRole("textbox", { name: "Message", exact: true }).fill("Sent by mistake");
+    await phone.getByRole("button", { name: "Send message", exact: true }).click();
+    const mistake = phone.locator("article").filter({ hasText: "Sent by mistake" });
+    await expect(mistake).toBeVisible();
+    await mistake.getByRole("button", { name: "Message actions" }).click();
+    await phone.getByRole("menuitem", { name: "Edit message" }).click();
+    const edits = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "PATCH");
+    await phone.getByRole("textbox", { name: "Edit message" }).fill("Sent by mistake, sorry");
+    await phone.getByRole("button", { name: "Save edit" }).click();
+    expect((await edits).ok()).toBe(true);
+    const edited = phone.locator("article").filter({ hasText: "Sent by mistake, sorry" });
+    await expect(edited.getByText("Edited")).toBeVisible();
+    await edited.getByRole("button", { name: "Message actions" }).click();
+    await phone.getByRole("menuitem", { name: "Delete message" }).click();
+    const deletes = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "DELETE");
+    await phone.getByRole("alertdialog").getByRole("button", { name: "Delete message" }).click();
+    expect((await deletes).ok()).toBe(true);
+    await expect(phone.locator("article").getByText("Message deleted")).toBeVisible();
+    await expect(phone.locator("article").getByText("Sent by mistake, sorry")).toHaveCount(0);
     await expect(phone.getByRole("button", { name: "Conversation actions" })).toHaveCount(0);
     await expect(phone.getByRole("menuitem", { name: "Block" })).toHaveCount(0);
     for (const width of [390, 360]) { await phone.setViewportSize({ width, height: 844 }); await audit(phone, `support-member-thread-${width}`, { scope: "body" }); }
