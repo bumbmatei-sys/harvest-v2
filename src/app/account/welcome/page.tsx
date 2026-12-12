@@ -5,21 +5,24 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
-import { listNotifications } from "@/server/community-notifications";
+import { personalNoticeSummary } from "@/server/personal-notices";
+import { nextPersonalEvent } from "@/server/personal-events";
+import { serverNow } from "@/server/event-page";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
-import { listMyLearning, listMyPurchases } from "@/server/free-catalog";
+import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { latestNotices, personalHomeRows, personalNoticeCommunities } from "@/lib/personal-home";
+import { personalHomeRows } from "@/lib/personal-home";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
-import { LearningPathCard } from "@/components/catalog/learning/learning-path-card";
 import { BlockHeading } from "@/components/home/block-heading";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
-import { HomeRecent } from "@/components/home/home-recent";
-import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
+import { ContinueLearningCard } from "@/components/home/continue-learning-card";
+import { HomeGreeting } from "@/components/home/home-greeting";
+import { PersonalNotifications } from "@/components/home/personal-notifications";
+import { EventCard } from "@/components/events/event-card";
 import { PersonalQuickActions } from "@/components/home/personal-quick-actions";
 import { Button } from "@/components/ui/button";
 import { Wheat } from "lucide-react";
@@ -30,10 +33,11 @@ export const dynamic="force-dynamic";
 export const metadata={robots:{index:false,follow:false},referrer:"no-referrer"};
 
 /**
- * The personal account's Home. Desktop keeps the welcome page with its buttons. Phones (the free app's Home tab, Harvest Mobile M10) show the personal
- * Home in Eden 31's order: your communities, the four quick-action tiles, then cards for continue learning, notifications and purchases. Every
- * block reads through a list that already exists (joined communities, each community's own notification list, My learning, purchases); the
- * activity feed, Help messages and the next event wait for their own server work. The welcome buttons live in the account menu on phones.
+ * The personal account's Home. Desktop keeps the welcome page with its buttons. Phones (the free app's Home tab, Harvest Mobile M10, FA-8) show the
+ * personal Home in the prototype's order: your communities, the greeting with the bell, continue learning, notifications, your space (the four quick
+ * actions as pills) and the next event. Every block reads through a list that already exists (joined communities, each community's own notification
+ * list, My learning, each ministry's member event list). The prototype's daily Scripture card waits for the Bible feature. The welcome buttons live in
+ * the account menu on phones.
  */
 export default async function Welcome({searchParams}:{searchParams:Promise<{from?:string}>}){
  const session=await pageSession("personal"),source=safeSourcePath((await searchParams).from),db=getDb(),profile=await getAccountProfile(db,session.user.id);
@@ -48,39 +52,42 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
  <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
  if(!phone)return <PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame>;
- return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,title:t("welcomeTitle"),
+ return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),
   extras:<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>,
   hasExtras:profile.onboarding==="skipped"||source!=="/resources/start"})}</div></PublicFrame>;
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,title,extras,hasExtras}:{userId:string;title:string;extras:React.ReactNode;hasExtras:boolean}){
- const db=getDb(),t=await getTranslations("PersonalHome"),kinds=await getTranslations("Catalog.kinds");
+async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean}){
+ const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
- const [joined,courses,purchases]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null,catalog?listMyPurchases(db,userId):null]);
- // Each joined community's own notification list (the community bell's read), newest first across them. A community that refuses (left a moment
- // ago, switched off) adds nothing rather than failing the Home.
- const lists=await Promise.all(joined.slice(0,personalNoticeCommunities).map(async(community)=>{
-  try{return (await listNotifications(db,userId,community.slug)).items.map((item):PersonalNotice=>({...item,slug:community.slug,community:community.name}));}catch{return [];}
- }));
- const notices=latestNotices(lists,personalHomeRows);
+ const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
+ // Each joined community's own notification list (the community bell's read), newest first across them, with their unread counts for the bell.
+ const [notices,next]=await Promise.all([personalNoticeSummary(db,userId,personalHomeRows,joined),nextPersonalEvent(db,userId,now)]);
+ const first=name.trim().split(/\s+/)[0]??"";
  const blocks:HomeBlock[]=[];
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
   {joined.length?<CommunityShortcuts communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
  </>});
- blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><h2 id="home-quick" className="sr-only">{t("yourSpace")}</h2><PersonalQuickActions labelledBy="home-quick"/></>});
- if(courses)blocks.push({id:"learning",on:"phone",...(courses.length?{label:t("continueLearning")}:{labelledBy:"home-learning"}),node:courses.length?<LearningPathCard courses={courses}/>:<>
-  <BlockHeading id="home-learning" title={t("continueLearning")} seeAll={t("seeAll")}/><HomeEmptyCard id="learning" text={t("noCourses")}/>
- </>});
+ blocks.push({id:"greeting",on:"phone",node:<HomeGreeting title={first?t("greeting",{name:first}):t("greetingNoName")} description={t("greetingLine")}
+  bell={{href:"#home-notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
+ if(courses){
+  const path=courses.find((course)=>course.lessons>0&&course.completed<course.lessons);
+  blocks.push({id:"learning",on:"phone",labelledBy:"home-learning",node:<>
+   <BlockHeading id="home-learning" title={t("continueLearning")} href="/account/learning" seeAll={t("seeAll")}/>
+   {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
+  </>});
+ }
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
   <BlockHeading id="home-notifications" title={t("notifications")} seeAll={t("seeAll")}/>
-  {notices.length?<PersonalNotifications items={notices}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
+  {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
- if(purchases)blocks.push({id:"purchases",on:"phone",labelledBy:"home-purchases",node:<>
-  <BlockHeading id="home-purchases" title={t("purchases")} href="/account/purchases" seeAll={t("seeAll")}/>
-  {purchases.length?<HomeRecent rows={purchases.slice(0,personalHomeRows).map((item)=>({key:item.slug,kind:"product",title:item.title,meta:kinds(item.kind),href:`/products/${item.slug}`}))}/>
-   :<HomeEmptyCard id="purchases" text={t("noPurchases")}/>}
+ blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick"/></>});
+ if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
+  <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
+  {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft"/></div>
+   :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});
  return <div data-personal-home=""><HomeDashboard title={title} blocks={blocks}/></div>;

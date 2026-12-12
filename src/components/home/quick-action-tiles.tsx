@@ -8,12 +8,15 @@ export type QuickActionTile = { id: string; label: string; icon: LucideIcon; hre
 
 /**
  * A Home's row of square action tiles (Eden 31): the + menu's outline tiles squared, four to a row, icon in the section accent cycle over a short
- * label. The personal Home shows a fixed set; the ministry Home shows the person's own choice (M19).
+ * label. The personal Home shows a fixed set; the ministry Home shows the person's own choice (M19). `pill` (the free app's Home, FA-8; prototype
+ * "Your space") draws the same outline buttons as 44px pills, two to a row, the icon before the label.
  */
-export function QuickActionTiles({ tiles, labelledBy, testId }: { tiles: readonly QuickActionTile[]; labelledBy: string; testId?: string }) {
-  return <ul aria-labelledby={labelledBy} className="grid grid-cols-4 gap-2" data-testid={testId}>
+export function QuickActionTiles({ tiles, labelledBy, testId, shape = "tile" }: { tiles: readonly QuickActionTile[]; labelledBy: string; testId?: string; shape?: "tile" | "pill" }) {
+  const pill = shape === "pill";
+  return <ul aria-labelledby={labelledBy} className={pill ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-4 gap-2"} data-testid={testId} data-shape={shape}>
     {tiles.map(({ id, label, icon: Icon, href }, index) => <li key={id} className="min-w-0">
-      <Button asChild variant="outline" className="aspect-square h-auto min-h-11 w-full min-w-0 flex-col gap-1.5 whitespace-normal rounded-2xl bg-card px-1 py-2 text-xs font-normal">
+      <Button asChild variant="outline" className={pill ? "h-11 w-full min-w-0 justify-start gap-2.5 rounded-full bg-card px-4 text-sm font-normal has-[>svg]:px-4"
+        : "aspect-square h-auto min-h-11 w-full min-w-0 flex-col gap-1.5 whitespace-normal rounded-2xl bg-card px-1 py-2 text-xs font-normal"}>
         <Link href={href} prefetch={false} data-quick-action={id}>
           <Icon aria-hidden="true" className={`size-5 shrink-0 ${sectionAccentClasses[sectionAccent(index)].icon}`} />
           <span className="max-w-full truncate">{label}</span>

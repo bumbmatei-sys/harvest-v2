@@ -5,8 +5,8 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Harvest Mobile M10 (partial, founder approval 11 Dec 2026): the personal Home on phones (your communities, the four quick-action tiles, continue
-// learning, notifications, purchases) and the full-screen account menu. Desktop keeps the welcome page. Synthetic data only.
+// Harvest Mobile M10 (partial, founder approval 11 Dec 2026): the personal Home on phones (your communities, the four quick actions, continue
+// learning, notifications; FA-8 reorders it and drops Purchases, see fa8-free-home-phone.spec.ts) and the full-screen account menu. Desktop keeps the welcome page. Synthetic data only.
 const expect = base.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const shots = process.env.M10_SHOTS ?? "docs/screenshots/m10-personal-home";
@@ -57,7 +57,7 @@ async function audit(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test("personal Home on phones: communities, quick tiles, learning, notifications, purchases and the account menu; desktop unchanged", async ({ page: owner, browser }) => {
+test("personal Home on phones: communities, quick actions, learning, notifications and the account menu; desktop unchanged", async ({ page: owner, browser }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
@@ -87,13 +87,11 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet");
   await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
   await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
-  await expect(home.locator("[data-home-empty=purchases]")).toHaveText("Nothing purchased yet");
   await audit(member, "home-empty");
-  // One page in the section and nothing to create (no community yet, FA-3): no pill row at all (founder, 11 Dec 2026), no +, and the content keeps
-  // only the tab bar's space.
-  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  // Nothing to create yet (no community, FA-3): no +; since FA-8 the section has Dashboard and Activity, so its page pills draw the dock row.
+  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["Dashboard", "Activity"]);
   await expect(member.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
+  await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
 
   // Join, enrol and finish one lesson; the host then posts an announcement.
   await member.goto(`/communities/${slug}`);
@@ -113,12 +111,11 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(home.locator("[data-home-communities] a")).toHaveAttribute("href", `/communities/${slug}/forum`);
   await expect(home.locator("[data-home-communities] a")).toContainText("Youth Group");
   await expect(home.getByRole("link", { name: "See all", exact: true }).first()).toHaveAttribute("href", "/account/communities");
-  // The four quick-action tiles (fixed default set, Eden 31).
+  // The four quick actions (fixed default set), as the prototype's pill buttons since FA-8 (fa8-free-home-phone.spec.ts).
   const quick = home.locator("[data-personal-quick] a");
   await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
   expect(await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(["/account/notes", "/discover?saved=1", "/account/learning", "/discover"]);
-  const tile = await quick.first().boundingBox();
-  expect(Math.abs(tile!.width - tile!.height)).toBeLessThan(2);
+  expect((await quick.first().boundingBox())!.height).toBe(44);
   // Continue learning: the course with its next lesson.
   const learning = home.locator("[data-slot=learning-path]");
   await expect(learning.getByRole("link")).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
@@ -131,13 +128,12 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(member.getByRole("link", { name: "Manage my profile" })).toBeHidden();
   await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveClass(/sr-only/);
   await audit(member, "home");
-  // The app shell, not a guest page: no public footer line, and only built page pills (Activity waits for its feed).
+  // The app shell, not a guest page: no public footer line, and the Overview pages (Activity since FA-8).
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
-  await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveCount(0);
-  // One page in the section, so no page pills; the member can now post in Youth Group, so the FA-3 + shares the dock row (the row is drawn and the
-  // content keeps its space; the last block still clears the dock below).
-  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveAttribute("href", "/account/activity");
+  // The member can now post in Youth Group, so the FA-3 + shares the dock row with the page pills (the last block still clears the dock below).
+  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(1);
   await expect(member.locator("[data-phone-create]")).toBeVisible();
   await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.

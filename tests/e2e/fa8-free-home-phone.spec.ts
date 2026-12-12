@@ -1,0 +1,169 @@
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
+import { expect as base, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// FA-8 (founder approval 11-12 Dec 2026): the free app Home on phones in the prototype's order (communities, greeting with the bell, continue learning,
+// notifications, your space as pills, coming up) and Home > Overview > Activity with category chips. Desktop keeps the welcome page. Synthetic data only.
+const expect = base.configure({ timeout: 20_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const shots = process.env.FA8_SHOTS ?? "docs/screenshots/fa8-free-home";
+const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+const hour = 3_600_000, day = 24 * hour;
+
+async function scheme(page: Page, value: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
+  await page.evaluate((v) => { const root = document.documentElement; root.dataset.theme = v; root.classList.toggle("dark", v === "dark"); }, value);
+}
+/** axe, no sideways scroll and 44px controls at 390 and 360, light and dark, with a viewport screenshot at the top and at the end of the page. */
+async function audit(page: Page, name: string) {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const value of ["light", "dark"] as const) {
+      await scheme(page, value);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
+      expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-top.png` });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleForAxe(page);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-bottom.png` });
+    }
+  }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+test("free app Home on phones: prototype order, greeting and bell, pills, coming up and Activity; desktop unchanged", async ({ page: owner, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(shots, { recursive: true });
+  const errors: string[] = [];
+  await owner.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(owner);
+  const tenant = (await (await owner.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const stamp = Date.now().toString(36), slug = `youth-${stamp}`, courseSlug = `walk-${stamp}`;
+  const community = (await (await owner.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
+  const api = `/api/workspaces/${tenant}/communities/${community.id}`;
+  let current = (await (await owner.request.get(api)).json()) as { version: number };
+  current = await (await owner.request.patch(api, { headers: { origin }, data: { version: current.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await owner.request.post(`${api}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
+  const news = (await (await owner.request.post(`${api}/categories`, { headers: { origin }, data: { name: "Announcements", emoji: null, hostsOnly: true } })).json()) as { id: string };
+  const created = await (await owner.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", slug: courseSlug, title: "Walking with God", visibility: "unlisted",
+    sections: [{ title: "Week one", lessons: ["Prayer", "Scripture", "Community"].map((name) => ({ title: name, body: doc(name), published: true })) }] } })).json() as { id: string; version: number };
+  expect((await owner.request.put(`/api/workspaces/${tenant}/catalog/${created.id}/state`, { headers: { origin }, data: { version: created.version, state: "published" } })).status()).toBe(200);
+  // One upcoming event placed in the community (the placement has no API yet, as in events-c14.spec.ts).
+  const eventId = crypto.randomUUID(), now = Date.now();
+  expect((await owner.request.put(`/api/workspaces/${tenant}/events/${eventId}`, { headers: { origin }, data: { version: 0, title: "Sunday gathering", description: "", timeZone: "UTC", capacity: null,
+    reminderMinutes: null, joinUrl: "https://meet.example.test/sunday", startsAt: new Date(now + 3 * day).toISOString(), endsAt: new Date(now + 3 * day + hour).toISOString() } })).ok()).toBe(true);
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  try { await admin.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, eventId, community.id]); } finally { await admin.end(); }
+  expect((await owner.request.patch(`/api/workspaces/${tenant}/events/${eventId}`, { headers: { origin }, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" }), member = await context.newPage();
+  member.on("pageerror", (error) => errors.push(error.message));
+  member.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 160)); });
+  await signIn(member);
+  expect((await member.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+
+  // Before anything: every block shows, empty; the bell has no dot; Home > Overview has Dashboard and Activity pills.
+  await member.goto("/account/welcome");
+  const home = member.locator("[data-personal-home]");
+  await expect(home.locator("[data-home-greeting]")).toContainText("Good to see you, Ruth.");
+  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
+  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
+  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
+  const pills = member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
+  await expect(pills.getByRole("link")).toHaveText(["Dashboard", "Activity"]);
+  await expect(pills.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  await audit(member, "home-empty");
+
+  // Join, enrol, finish one lesson and keep a note; the host posts an announcement.
+  await member.goto(`/communities/${slug}`);
+  await member.getByRole("button", { name: "Join", exact: true }).click();
+  const dialog = member.getByRole("dialog", { name: "Join Youth Group" });
+  await dialog.getByLabel("I confirm I am 18 or older").click();
+  await dialog.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 90_000 });
+  expect((await member.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
+  const { lessons } = await (await member.request.get(`/api/catalog/${courseSlug}/content`)).json() as { lessons: { id: string }[] };
+  expect((await member.request.put(`/api/catalog/${courseSlug}/lessons/${lessons[0].id}/progress`, { headers: { origin }, data: { completed: true } })).status()).toBe(200);
+  expect((await member.request.put(`/api/catalog/${courseSlug}/lessons/${lessons[0].id}/note`, { headers: { origin }, data: { body: "Pray each morning." } })).ok()).toBe(true);
+  expect((await owner.request.post(`/api/communities/${slug}/posts`, { headers: { origin }, data: { categoryId: news.id, title: "Camp registration is open", body: doc("Sign up this week"),
+    videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
+
+  await member.goto("/account/welcome");
+  // The prototype's order, with no daily Scripture card (Bible is not built) and no Purchases block.
+  expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
+    .toEqual(["communities", "greeting", "learning", "notifications", "quick", "events"]);
+  await expect(home.getByText("For your day")).toHaveCount(0);
+  await expect(home.locator("[data-home-communities] a")).toHaveAttribute("href", `/communities/${slug}/forum`);
+  // The bell: a dot and the unread count in its name; it opens the notifications on the page.
+  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
+  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
+  await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "#home-notifications");
+  const bell = (await home.locator("[data-home-bell]").boundingBox())!;
+  expect([bell.width, bell.height]).toEqual([44, 44]);
+  // Continue learning: one card for the course, opening the next lesson.
+  const learning = home.locator("[data-home-continue]");
+  await expect(learning).toContainText("Pick up where you left off");
+  await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
+  await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
+  await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
+  // Notifications: the announcement.
+  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
+  // Your space: the same four actions as 44px pills, two to a row.
+  const quick = home.locator("[data-personal-quick] a");
+  await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
+  await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
+  const boxes = await quick.evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(); return { top: Math.round(box.top), height: box.height, radius: getComputedStyle(link).borderTopLeftRadius }; }));
+  expect(boxes.map((box) => box.height)).toEqual([44, 44, 44, 44]);
+  expect([boxes[0].top === boxes[1].top, boxes[2].top === boxes[3].top, boxes[0].top < boxes[2].top]).toEqual([true, true, true]);
+  expect(parseFloat(boxes[0].radius)).toBeGreaterThanOrEqual(22);
+  // Coming up: the community's next event, opening it in the community.
+  const event = home.locator("[data-home-event] a");
+  await expect(event).toContainText("Sunday gathering");
+  await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+  await audit(member, "home");
+
+  // Activity: the note, the course progress and the membership, with category chips.
+  await pills.getByRole("link", { name: "Activity" }).click();
+  await expect(member).toHaveURL(/\/account\/activity$/);
+  await expect(pills.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
+  await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
+  const chips = member.getByRole("navigation", { name: "Show" });
+  await expect(chips.getByRole("link")).toHaveText(["All", "Learning", "Community", "Notes"]);
+  const rows = member.locator("[data-activity-row]");
+  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note", "course", "community"]);
+  await expect(rows.nth(0)).toContainText("Prayer");
+  await expect(rows.nth(0)).toContainText("Lesson note · Walking with God");
+  await expect(rows.nth(1)).toContainText("1 lesson completed");
+  await expect(rows.nth(2)).toContainText("A community you belong to");
+  await expect(rows.nth(2).getByRole("link")).toHaveAttribute("href", `/communities/${slug}/forum`);
+  await audit(member, "activity");
+  await chips.getByRole("link", { name: "Notes" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=notes$/);
+  await expect(chips.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
+  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note"]);
+  await chips.getByRole("link", { name: "Community" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=community$/);
+  await expect(chips.getByRole("link", { name: "Community" })).toHaveAttribute("aria-current", "page");
+  expect(await member.locator("[data-activity-row]").evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["community"]);
+
+  // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
+  await member.setViewportSize({ width: 1440, height: 1000 });
+  await member.goto("/account/welcome");
+  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
+  await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
+  await expect(member.locator("[data-personal-home]")).toBeHidden();
+  await member.screenshot({ path: `${shots}/desktop-1440.png`, fullPage: true });
+  expect(errors).toEqual([]);
+  await context.close();
+});
