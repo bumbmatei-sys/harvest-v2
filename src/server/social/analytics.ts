@@ -4,6 +4,7 @@ import type { Database } from "../../db/client";
 import { accountMetrics, analyticsCapabilities, analyticsStatuses, analyticsTimezone, isoAnalyticsDay, postMetrics, projectMetrics,
   type AccountMetric, type AnalyticsStatus, type Metrics, type PostMetric } from "../../lib/social/analytics";
 import { socialPlatforms, type SocialPlatform } from "../../lib/social/platforms";
+import { timesUsual } from "../../lib/social/usual";
 import { digest, withInbox } from "./inbox-access";
 import { publishInvalid, recordId, unavailable } from "./publish-access";
 import { defaultSocialDeps, type SocialDeps } from "./registry";
@@ -203,8 +204,24 @@ function buildReport(rows: { posts:PostPoint[]; account:AccountPoint[]; publicat
   }));
   const availablePosts = posts.filter(post=>post.metrics[range.rankBy]!==undefined).sort((a,b)=>
     b.metrics[range.rankBy]!-a.metrics[range.rankBy]! || a.connectionId.localeCompare(b.connectionId) || a.ref.localeCompare(b.ref));
+  // "Times usual" (M18): the post's first exposure figure against the median of its own account's posts reporting that figure in this period.
+  const exposureOrder = ["reach","impressions","views"] as const;
+  const accountExposure = new Map<string,number[]>();
+  for (const post of posts) for (const metric of exposureOrder) {
+    const value = post.metrics[metric];
+    if (value===undefined) continue;
+    const id = key(post.connectionId,metric), list = accountExposure.get(id);
+    if (list) list.push(value); else accountExposure.set(id,[value]);
+  }
+  const usualOf = (post:PostTotal) => {
+    if (clipped || accountById.get(post.connectionId)?.status!=="ready") return null;
+    const metric = exposureOrder.find(item=>post.metrics[item]!==undefined);
+    if (!metric) return null;
+    const multiple = timesUsual(post.metrics[metric]!,accountExposure.get(key(post.connectionId,metric)) ?? []);
+    return multiple===null ? null : { metric, multiple };
+  };
   const postView = (post:PostTotal) => ({ ref:post.ref,plannerPostId:post.plannerPostId,publishedAt:post.publishedAt,
-    connectionId:post.connectionId,platform:accountById.get(post.connectionId)?.platform,
+    connectionId:post.connectionId,platform:accountById.get(post.connectionId)?.platform,usual:usualOf(post),
     metrics:Object.fromEntries(rankMetrics.map(metric=>[metric,reading(post.metrics[metric],
       clipped || accountById.get(post.connectionId)?.status!=="ready")])) });
   const recommendation = new Map<string,{day:number;hour:number;total:number;samples:number}>();

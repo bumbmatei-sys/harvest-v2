@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, FileText, ImageIcon, MapPin, Paperclip, Search, Smile, UserPlus, Video, X } from "lucide-react";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { CalendarDays, FileText, ImageIcon, MapPin, Paperclip, Pencil, Search, Smile, UserPlus, Video, X } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -152,8 +153,13 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {/* Phones (Eden 25): no card in the feed; the round pencil button above the dock opens the same full-screen window. */}
+      {!onClose && <DialogTrigger asChild>
+        <PhoneRoundButton dock label={t("newPost")} data-forum-compose=""
+          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Pencil aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      </DialogTrigger>}
       {!onClose && (
-        <Card className="gap-0 py-0">
+        <Card className="gap-0 py-0 max-lg:hidden">
           <div className="flex items-center gap-3 p-4 pb-3">
             <Avatar className="size-10">
               <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>

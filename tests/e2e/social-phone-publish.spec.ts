@@ -19,8 +19,10 @@ const releaseAfter = releaseSocialConnectionsAfterEach();
 
 /** Every visible control inside `scope` is at least 44px tall. */
 async function tapTargets(scope: Locator, name: string) {
-  for (const item of await scope.locator('button, a[href], input:not([type="file"]), select, [role="menuitem"], [role="menuitemradio"]').all()) {
+  for (const item of await scope.locator('button, a[href], input:not([type="file"]):not([aria-hidden="true"]), select, [role="menuitem"], [role="menuitemradio"]').all()) {
     if (!(await item.isVisible())) continue;
+    // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
+    if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
     const box = await item.boundingBox();
     if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }

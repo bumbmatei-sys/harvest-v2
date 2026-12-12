@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeTabs, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
+import { freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
 import messages from "../../messages/en.json";
 
 // Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype freeNavs).
@@ -37,5 +37,20 @@ describe("free app phone menu (M2)", () => {
     expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
     expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "yours", "discoverCommunities"]);
+  });
+});
+
+describe("dock pill row (founder, 11 Dec 2026)", () => {
+  it("draws the page pills only when the open section has more than one page", () => {
+    const home = resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true }).nav;
+    expect(home.section?.items.map((item) => item.id)).toEqual(["dashboard"]);
+    expect(phoneDockRow(home)).toEqual({ pills: null, create: false });
+    const discover = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "all" } }).nav;
+    expect(phoneDockRow(discover).pills?.items).toHaveLength(4);
+  });
+  it("keeps the + on a Home section page even without pills", () => {
+    const nav = { section: { id: "s", label: "overview" as NavLabelKey, items: [], href: "/", active: true }, create: [{ id: "g", label: "office" as NavLabelKey, items: [] }],
+      landing: true, tab: { id: "home" as const, label: "phoneHome" as NavLabelKey, icon: (() => null) as never, sections: [], href: "/", active: true } };
+    expect(phoneDockRow(nav as never)).toEqual({ pills: null, create: true });
   });
 });

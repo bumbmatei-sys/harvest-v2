@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlarmClock, CheckCheck, Clock, ListChecks } from "lucide-react";
+import { AlarmClock, CheckCheck, Clock, ListChecks, type LucideIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -54,31 +54,41 @@ export function HomeNotifications({ tenantId, initial }: { tenantId: string; ini
  */
 export function NotificationRows({ tenantId, items, onOpen }: { tenantId: string; items: OverviewNotification[]; onOpen?: () => void }) {
   const t = useTranslations("MinistryHome");
-  const format = useFormatter(), now = useNow({ updateInterval: 60_000 });
   const href = `/workspaces/${tenantId}/crm/tasks?assignee=me&status=all`;
   return (
     <ul className="divide-y" data-notification-rows="">
-      {items.map((item) => {
-        const Icon = icons[item.kind] ?? ListChecks;
-        const type = t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") });
-        return (
-          <li key={item.id}>
-            <Link href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onClick={onOpen} data-unread={item.unread ? "" : undefined} className="hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50">
-              <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="truncate text-sm leading-snug font-medium">{item.taskTitle}</p>
-                <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                  <span className="truncate">{type}</span>
-                  <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
-                  {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
-                  <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(item.createdAt), now)}</span>
-                </div>
-              </div>
-              {item.unread && <span data-unread-dot className="bg-accent-sage size-[5px] shrink-0 rounded-full"><span className="sr-only">{t("unread")}</span></span>}
-            </Link>
-          </li>
-        );
-      })}
+      {items.map((item) => (
+        <NoticeRow key={item.id} href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onOpen={onOpen} icon={icons[item.kind] ?? ListChecks}
+          title={item.taskTitle} type={t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
+      ))}
     </ul>
+  );
+}
+
+/**
+ * One notification row of the kit's list (icon, title, type and time, unread dot) as a link. The ministry rows above and the personal Home's
+ * community notifications draw through it, so the row is written once.
+ */
+export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, onOpen }: {
+  href: string; icon: LucideIcon; title: string; type: string; createdAt: string; unread: boolean; onOpen?: () => void;
+}) {
+  const t = useTranslations("MinistryHome");
+  const format = useFormatter(), now = useNow({ updateInterval: 60_000 });
+  return (
+    <li>
+      <Link href={href} onClick={onOpen} data-unread={unread ? "" : undefined} className="hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50">
+        <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="truncate text-sm leading-snug font-medium">{title}</p>
+          <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <span className="truncate">{type}</span>
+            <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
+            {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
+            <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(createdAt), now)}</span>
+          </div>
+        </div>
+        {unread && <span data-unread-dot className="bg-accent-sage size-[5px] shrink-0 rounded-full"><span className="sr-only">{t("unread")}</span></span>}
+      </Link>
+    </li>
   );
 }

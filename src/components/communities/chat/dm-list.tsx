@@ -85,12 +85,15 @@ export function DmList({
   blockedIds,
   onSelect,
   actions,
+  children,
 }: {
   chats: DmConversation[];
   current?: string;
   blockedIds: ReadonlySet<string>;
   onSelect: (id: string) => void;
   actions: DmRowActions;
+  /** Shown under the conversations inside the same scroll area (the phone's People you can message). */
+  children?: React.ReactNode;
 }) {
   const t = useTranslations("CommunityDm");
   const [query, setQuery] = useState("");
@@ -134,6 +137,7 @@ export function DmList({
               </li>
             )}
           </ul>
+          {children}
         </ScrollArea>
       </div>
     </nav>

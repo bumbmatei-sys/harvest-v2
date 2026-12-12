@@ -14,6 +14,7 @@ import { orPublicPage } from "@/server/community-member-page";
 import { PostComposer } from "@/components/forum/post-composer";
 import { PostCard } from "@/components/forum/post-card";
 import { CategoryPills } from "@/components/forum/category-pills";
+import { ForumPhoneFilters } from "@/components/forum/forum-phone-filters";
 import { ForumPager } from "@/components/forum/forum-pager";
 import { PostMenu } from "@/components/forum/forum-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -45,8 +46,12 @@ export default async function ForumPage({ params, searchParams }: Props) {
     <section className="mx-auto w-full min-w-0 space-y-4 lg:max-w-2xl" aria-labelledby="forum-title">
       <h2 id="forum-title" className="sr-only">{category ? categoryName(category)?.name : t("allPosts")}</h2>
       <WarningAlerts slug={context.slug} warnings={warnings} />
-      {!context.welcome.dismissed && <WelcomeCard slug={context.slug} message={context.welcome.message} introCategoryId={context.welcome.introCategoryId} prefs={context.prefs} hasRules={context.rulesList.length > 0} />}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+      {/* Phones (Eden 25, founder 11 Dec 2026): the feed starts with the filter row; notification choices live in the bell, so no welcome card. */}
+      {!context.welcome.dismissed && <div className="max-lg:hidden"><WelcomeCard slug={context.slug} message={context.welcome.message} introCategoryId={context.welcome.introCategoryId} prefs={context.prefs} hasRules={context.rulesList.length > 0} /></div>}
+      <ForumPhoneFilters sortLabel={t("sort")} sortCurrent={t("sortCurrent", { sort: t(`sorts.${sort}`) })} categoriesLabel={t("categories")}
+        sorts={(["new", "best"] as const).map((s) => ({ id: s, label: t(`sorts.${s}`), href: href({ sort: s }), active: sort === s }))}
+        chips={chips.map((c) => ({ id: c.id ?? "all", label: c.emoji ? `${c.emoji} ${c.id ? c.name : t("all")}` : (c.id ? c.name : t("all")), href: href({ category: c.id }), active: category === c.id }))} />
+      <div className="flex gap-2 items-start max-lg:hidden">
         <div className="min-w-0 flex-1">
           <CategoryPills label={t("categories")} hostsOnlyLabel={t("hostsOnly")} categories={chips.map((c) => ({ key: c.id ?? "all", label: c.name, emoji: c.emoji, hostsOnly: c.hostsOnly, href: href({ category: c.id }), active: category === c.id }))} />
         </div>
@@ -59,7 +64,8 @@ export default async function ForumPage({ params, searchParams }: Props) {
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
       {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
-        : <ul className="space-y-4">{posts.map((post) => <li key={post.id}><PostCard slug={context.slug} post={post} category={categoryName(post.categoryId)}
+        : <ul className="space-y-4">{posts.map((post, index) => <li key={post.id}>
+          {post.pinned && index === 0 && <p className="mb-2 text-sm text-muted-foreground lg:hidden" data-forum-pinned="">{t("pinned")}</p>}<PostCard slug={context.slug} post={post} category={categoryName(post.categoryId)}
           menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} />} /></li>)}</ul>}
       {(page > 1 || hasMore) && <div className="pt-2"><ForumPager label={t("pages")} newer={{ label: t("newer"), href: page > 1 ? href({ page: page - 1 }) : null }}
         older={{ label: t("older"), href: hasMore ? href({ page: page + 1 }) : null }} /></div>}

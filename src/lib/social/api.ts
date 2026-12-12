@@ -27,7 +27,7 @@ export type Delivery = {
 };
 export type DraftView = { id: string; document: ComposerInput; status: string; version: number; createdAt: string; updatedAt: string; destinations: Delivery[] };
 export type DraftSummary = { id: string; type: DraftType; version: number; connectionIds: string[]; updatedAt: string; summary: string };
-export type Schedule = { id: string; platform: SocialPlatform | null; name: string; timezone: string; slots: { day: number; time: string }[]; version: number };
+export type Schedule = { id: string; platform: SocialPlatform | null; name: string; timezone: string; slots: { day: number; time: string }[]; natural?: boolean; version: number };
 export type PlannerItem = {
   id: string; draftId: string | null; connectionId: string | null; scheduleId: string | null; platform: SocialPlatform | null; version: number; deliveryVersion: number | null;
   status: DeliveryStatus; at: string; displayTimezone: string; type: string; summary: string; lastErrorCode: string | null; scheduledFor: string | null;

@@ -10,7 +10,7 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("AccountProfile");
   const source = safeSourcePath((await searchParams).from);
-  return <PublicFrame personal><div className="mx-auto max-w-xl space-y-6"><h1 className="text-3xl font-semibold">{t("onboardingTitle")}</h1>
+  return <PublicFrame personal notice={false}><div className="mx-auto max-w-xl space-y-6"><h1 className="text-3xl font-semibold">{t("onboardingTitle")}</h1>
     <AccountProfileForm mode="onboarding" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} from={source === "/resources/start" ? undefined : source} />
   </div></PublicFrame>;
 }
