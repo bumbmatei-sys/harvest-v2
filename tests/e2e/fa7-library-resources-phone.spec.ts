@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
 // FA-7 (free personal app): Library > Resources lists the files of the person's own courses and downloads; a resource opens full screen with a
-// preview, details, Open and Save offline; Downloads lists the copies saved on this device (browser Cache Storage) and Remove deletes only the copy.
+// preview, details, Open (the FA-9 in-app viewer, no download) and Save offline; Downloads lists the copies saved on this device (browser Cache Storage) and Remove deletes only the copy.
 // Phones at 390 and 360 in light and dark (axe, 44px targets, no sideways scroll); the desktop Library at 1440 is unchanged. Synthetic data only.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });

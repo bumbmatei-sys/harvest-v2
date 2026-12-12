@@ -4,9 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  Download,
-  FileImage,
-  FileText,
+  Eye,
 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -27,23 +25,26 @@ import {
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ResourcesEmpty } from "@/components/catalog/resources-empty";
+import { FileViewer } from "@/components/files/file-viewer";
+import { ResourceIcon } from "@/components/library/resource-parts";
 import { useRequest } from "@/hooks/use-request";
 import { fileSize } from "@/lib/catalog";
 
 export type CourseResource = { lessonId: string; lessonTitle: string; fileId: string; name: string; mime: string; size: number; downloadHref: string };
 type Loaded = { items: CourseResource[]; at: number };
-/** A link is signed for 60 seconds; one older than this is fetched again before a download. */
+/** A link is signed for 60 seconds; one older than this is fetched again before the file is read. */
 const freshFor = 45_000;
 const clock = () => Date.now();
 
 /**
  * The enrolled learner's course files (the files attached to published lessons), in the kit's document list: an icon tile, the name, the lesson and size,
- * and Download. The list is read from the server each time it is shown, never cached: every link is a signed address valid for 60 seconds, and a link
- * older than 45 seconds is fetched again on click. With `lessonId` it shows only that lesson's files and nothing at all when it has none.
+ * and Open, which shows the file inside Harvest (FA-9 in-app viewer: no download link or button). The list is read from the server each time it is
+ * shown, never cached: every link is a signed address valid for 60 seconds, and a link older than 45 seconds is fetched again before the file is read.
+ * With `lessonId` it shows only that lesson's files and nothing at all when it has none.
  */
 export function CourseResources({ slug, lessonId, title }: { slug: string; lessonId?: string; title: string }) {
   const t = useTranslations("CatalogPublic"), format = useFormatter(), request = useRequest();
-  const [loaded, setLoaded] = useState<Loaded | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null), [error, setError] = useState(""), [viewing, setViewing] = useState<CourseResource | null>(null);
   const live = useRef(true);
   const load = useCallback(async () => {
     const result = await request<{ items: CourseResource[] }>(`/api/catalog/${slug}/resources`, { method: "GET" });
@@ -61,14 +62,12 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
 
   const items = loaded?.items.filter((file) => !lessonId || file.lessonId === lessonId) ?? [];
   const size = (file: CourseResource) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
-  async function download(event: React.MouseEvent<HTMLAnchorElement>, file: CourseResource) {
-    if (loaded && clock() - loaded.at < freshFor) return;
-    event.preventDefault();
-    setBusy(file.fileId);
-    const fresh = await load();
-    setBusy(null);
-    const href = fresh?.items.find((item) => item.lessonId === file.lessonId && item.fileId === file.fileId)?.downloadHref;
-    if (href) window.location.assign(href);
+  /** The file's bytes for the in-app viewer, through its signed link (fetched again when older than `freshFor`). */
+  async function bytes(file: CourseResource) {
+    const current = loaded && clock() - loaded.at < freshFor ? loaded : await load();
+    const href = current?.items.find((item) => item.lessonId === file.lessonId && item.fileId === file.fileId)?.downloadHref;
+    const response = href ? await fetch(href, { credentials: "same-origin" }).catch(() => null) : null;
+    return response?.ok ? response.blob() : null;
   }
 
   if (lessonId && (!loaded || items.length === 0) && !error) return null;
@@ -84,14 +83,13 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
         {loaded && items.length === 0 && <ResourcesEmpty title={t("noResources")} />}
         {items.length > 0 && <ul aria-label={title}>
           {items.map((file) => {
-            const Icon = file.mime.startsWith("image/") ? FileImage : FileText;
             return <li key={`${file.lessonId}:${file.fileId}`} className="border-b last:border-b-0">
               <Item
                 size="sm"
                 className="flex-wrap rounded-none border-0 px-0"
               >
                 <ItemMedia className="bg-muted text-muted-foreground size-8 rounded-md border">
-                  <Icon className="size-4" aria-hidden="true" />
+                  <ResourceIcon resource={file} className="size-4" />
                 </ItemMedia>
                 <ItemContent className="min-w-0">
                   <ItemTitle className="flex-wrap break-all">
@@ -102,18 +100,17 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions className="w-full justify-end sm:w-auto">
-                  <Button variant="outline" size="sm" className="min-h-11 lg:min-h-8" asChild>
-                    <a href={file.downloadHref} aria-label={t("downloadNamed", { name: file.name })} aria-busy={busy === file.fileId || undefined}
-                      onClick={(event) => void download(event, file)}>
-                      <Download data-icon="inline-start" aria-hidden="true" />
-                      {t("download")}
-                    </a>
+                  <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" aria-label={t("openNamed", { name: file.name })}
+                    onClick={() => setViewing(file)}>
+                    <Eye data-icon="inline-start" aria-hidden="true" />
+                    {t("open")}
                   </Button>
                 </ItemActions>
               </Item>
             </li>;
           })}
         </ul>}
+        {viewing && <FileViewer open onOpenChange={(open) => { if (!open) setViewing(null); }} file={viewing} load={() => bytes(viewing)} />}
       </CardContent>
     </Card>
   );

@@ -1,3 +1,5 @@
+import { resolveFileSource } from "./in-app-files";
+
 /**
  * Library > Resources and Downloads (Harvest Mobile FA-7): the shape of one file the signed-in person can open, shared by the server read
  * (src/server/my-resources.ts) and the phone screens. A course resource is a file on a published lesson of a course they are enrolled in; a product
@@ -42,11 +44,11 @@ export function resourceSourceHref(resource: Pick<MyResource, "source" | "slug" 
   return resource.source === "lesson" ? `/courses/${slug}/learn${resource.lessonId ? `?lesson=${encodeURIComponent(resource.lessonId)}` : ""}` : `/products/${slug}`;
 }
 
-/** Shown inside the page (the file is fetched and drawn here): plain raster images and plain text, at most 2 MB. Anything else opens or downloads. */
+/** Shown inside the page (the file is fetched and drawn here): plain raster images and plain text, at most 2 MB. Anything else shows in the in-app viewer (Open). */
 export const previewLimit = 2 * 1024 * 1024;
 const previewMimes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "text/plain", "text/markdown", "text/csv"]);
 export function previewable(resource: Pick<MyResource, "mime" | "size" | "source">) {
   return resource.source === "lesson" && resource.mime !== null && previewMimes.has(resource.mime) && resource.size !== null && resource.size <= previewLimit;
 }
-/** Only course resources are saved on the device: their files come from Harvest's own address. Product files open from storage (follow-up). */
-export const offlineCapable = (resource: Pick<MyResource, "source">) => resource.source === "lesson";
+/** Saved on the device and opened in the in-app viewer: files whose bytes come from Harvest's own address (the single seam, src/lib/in-app-files.ts). */
+export const offlineCapable = (resource: Pick<MyResource, "source">) => resolveFileSource(resource) === "harvest";
