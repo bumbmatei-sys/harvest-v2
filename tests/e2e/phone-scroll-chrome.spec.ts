@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { revealPhoneTabs } from "./helpers/phone-menu";
@@ -59,7 +60,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   test.setTimeout(300_000);
   if (shots) await mkdir(shots, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page);
+  const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   for (let index = 0; index < 30; index++) {
     expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name: `Synthetic Person ${String(index).padStart(2, "0")}`, email: `scroll-${index}@example.test`, notes: "" } })).status()).toBe(201);
@@ -84,13 +85,27 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   const last = await phone.getByRole("list", { name: "People" }).getByRole("listitem").last().boundingBox();
   expect(last!.y + last!.height).toBeLessThanOrEqual(dockTop);
 
-  // Keyboard users: focus reaching the tab bar shows it again.
-  await phone.locator("#main-content").evaluate((main) => main.scrollTo(0, 0));
+  // A tapped page pill keeps focus in the dock across the navigation, and the bar still hides on the next page (only keyboard focus pins it).
+  await revealPhoneTabs(phone);
+  await pills(phone).getByRole("link", { name: "Organizations" }).click();
+  await expect(phone).toHaveURL(/\/crm\/companies/);
+  await pills(phone).getByRole("link", { name: "People" }).click();
+  await expect(phone).toHaveURL(/\/crm\/people/);
+  await expect(phone.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(20);
+  expect(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))).toBe(true);
   await wheel(phone, 600);
   await hidden(phone);
-  await tabs(phone).getByRole("link").first().focus();
+  await expect(tabs(phone)).not.toBeInViewport();
+
+  // Keyboard users: Tab moving focus into the dock shows the tab bar again.
+  await phone.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await wheel(phone, 200);
+  await hidden(phone);
+  for (let press = 0; press < 150 && !(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))); press++) await phone.keyboard.press("Tab");
+  expect(await phone.evaluate(() => document.activeElement?.matches("[data-phone-dock] :focus-visible") ?? false)).toBe(true);
   await shown(phone);
   await expect(tabs(phone)).toBeInViewport();
+  await phone.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   // A focused field (the virtual keyboard) keeps it shown while the page scrolls.
   await revealPhoneTabs(phone);
@@ -117,6 +132,43 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   // Make the page long enough to scroll (a synthetic spacer at the end of the content; nothing is saved).
   await phone.locator("main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
   await downAndUp(phone, "[data-free-phone-header]", "free-learning-390", false, 160);
+
+  // Community shell (scrolls the window): its floating bar slides away and the forum pencil slides down into its place, and back on scroll up.
+  const api = `/api/workspaces/${tenant}/communities`, slug = `scroll-${Date.now().toString(36)}`;
+  const community = (await (await page.request.post(api, { headers: { origin }, data: { name: "Sunday Circle", slug } })).json()) as { id: string };
+  let current = (await (await page.request.get(`${api}/${community.id}`)).json()) as { version: number };
+  current = await (await page.request.patch(`${api}/${community.id}`, { headers: { origin }, data: { version: current.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await page.request.post(`${api}/${community.id}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  try {
+    const user = (await admin.query<{ id: string }>("select id from users where email = $1", [email])).rows[0].id;
+    await admin.query("insert into community_memberships(tenant_id,community_id,user_id,role,status,joined_at) values($1,$2,$3,'member','active',now()) on conflict (tenant_id, community_id, user_id) do update set status='active'", [tenant, community.id, user]);
+    await admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values($1,$2,'community',$3,'admin_grant') on conflict do nothing", [tenant, user, community.id]);
+  } finally { await admin.end(); }
+  await phone.goto(`/communities/${slug}/forum`);
+  const bar = phone.locator("[data-community-bar]"), pencil = phone.locator("[data-forum-compose]");
+  await expect(bar).toBeInViewport();
+  await expect(pencil).toBeVisible();
+  await phone.locator("#community-main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
+  const pencilBottom = async () => { const box = (await pencil.boundingBox())!; return Math.round(box.y + box.height); };
+  const pencilBefore = await pencilBottom(), headerTop = (await phone.locator("[data-community-header]").boundingBox())!.y;
+  if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-1-top.png` });
+  await wheel(phone, 160);
+  await hidden(phone);
+  await expect(bar).not.toBeInViewport();
+  // Down by the bar (44px) and its 12px inset: the pencil keeps the space from the screen edge that it had from the bar.
+  await expect.poll(pencilBottom).toBe(pencilBefore + 56);
+  await expect(pencil).toBeInViewport();
+  expect(await phone.locator("[data-community-header]").evaluate((node) => getComputedStyle(node).transform)).toBe("none");
+  if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-2-scrolled-down.png` });
+  await wheel(phone, -80);
+  await shown(phone);
+  await expect(bar).toBeInViewport();
+  await expect.poll(pencilBottom).toBe(pencilBefore);
+  if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-3-scrolled-up.png` });
+  await phone.evaluate(() => window.scrollTo(0, 0));
+  expect((await phone.locator("[data-community-header]").boundingBox())!.y).toBe(headerTop);
 
   // Desktop 1440: nothing hides.
   await phone.setViewportSize({ width: 1440, height: 900 });

@@ -155,7 +155,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* Phones (Eden 25): no card in the feed; the round pencil button above the dock opens the same full-screen window. */}
       {!onClose && <DialogTrigger asChild>
-        <PhoneRoundButton dock label={t("newPost")} data-forum-compose=""
+        <PhoneRoundButton dock label={t("newPost")} data-forum-compose="" data-scroll-chrome="bottom"
           className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Pencil aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </DialogTrigger>}
       {!onClose && (
