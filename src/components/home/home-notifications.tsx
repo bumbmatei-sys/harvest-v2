@@ -69,15 +69,16 @@ export function NotificationRows({ tenantId, items, onOpen }: { tenantId: string
  * One notification row of the kit's list (icon, title, type and time, unread dot) as a link. The ministry rows above and the personal Home's
  * community notifications draw through it, so the row is written once.
  */
-export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, onOpen }: {
+export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, onOpen, media }: {
   href: string; icon: LucideIcon; title: string; type: string; createdAt: string; unread: boolean; onOpen?: () => void;
+  /** Drawn instead of the kind icon (the free app's notices show who it was from, FA-8). */ media?: React.ReactNode;
 }) {
   const t = useTranslations("MinistryHome");
   const format = useFormatter(), now = useNow({ updateInterval: 60_000 });
   return (
     <li>
       <Link href={href} onClick={onOpen} data-unread={unread ? "" : undefined} className="hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50">
-        <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />
+        {media ?? <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />}
         <div className="min-w-0 flex-1 space-y-1">
           <p className="truncate text-sm leading-snug font-medium">{title}</p>
           <div className="text-muted-foreground flex items-center gap-1.5 text-xs">

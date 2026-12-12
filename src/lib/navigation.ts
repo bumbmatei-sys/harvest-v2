@@ -474,7 +474,9 @@ export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the 
 export type FreeDiscoverPage = "all" | "community" | "course" | "product";
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
   { id: "home", label: "phoneHome", icon: House, sections: [
-    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" }] },
+    // FA-8: Activity is assembled from the person's own notes, course progress and memberships (`personalActivity`).
+    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
+      { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" }] },
     { id: "communities", label: "communities", icon: UsersRound, pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
   // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
