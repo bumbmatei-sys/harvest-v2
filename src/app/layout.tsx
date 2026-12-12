@@ -20,7 +20,7 @@ import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase } from "@/lib/site-address";
 import "./globals.css";
 /** Edge to edge (founder, 26 Nov): pages draw under the notch and home bar; each shell, bar and sheet keeps its content clear with env(safe-area-inset-*). */
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = { viewportFit: "cover", colorScheme: "light dark" };
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
   return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" } };

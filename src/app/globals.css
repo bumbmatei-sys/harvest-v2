@@ -3,6 +3,9 @@
 /* Screenshots and docs are not UI source: without this, every evidence screenshot an e2e run writes under docs/ rebuilds the CSS and reloads open dev pages. */
 @source not "../../docs";
 @custom-variant dark (&:is(.dark *));
+/* Declare both schemes so browsers with forced or automatic dark mode (Chromium "auto dark", Brave night mode) leave Harvest's own light and dark themes alone instead of inverting the light theme. */
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
 /* Section list pages on a phone with the phone menu on (AppShell sets data-phone-shell="list" below lg): the prototype's list layout. */
 @custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }
 /* Every other page on a phone with the phone menu on (data-phone-shell="page": detail, editor and settings pages): the prototype's full-screen detail views. */
