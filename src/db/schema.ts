@@ -31,8 +31,13 @@ export const userProfiles = pgTable("user_profiles", {
   cityRegion: text("city_region"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  communityCalendarHash: text("community_calendar_hash"),
+  communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
+}, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
+    or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
+  check("user_profile_city_region", sql`${t.cityRegion} is null or length(${t.cityRegion}) between 1 and 200`)]);
 // "Your data" (27 Nov): one row per self-serve export, for the rolling rate limit. Written only by public.account_export (0134); the app role has no grant.
 export const accountExportRequests = pgTable("account_export_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
