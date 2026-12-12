@@ -137,6 +137,8 @@ export const catalogLink = (kind: "course" | "download", slug: string) => sharea
 export const giveLink = (slug: string) => appLink(`/give/${segment(slug)}`);
 export const giveCoverLink = (slug: string) => appLink(`/give/${segment(slug)}/cover`);
 export const communityLink = (slug: string) => appLink(`/communities/${segment(slug)}`);
+/** The community page address members copy from its menu (Harvest Mobile M20); the path alone on a local run with no configured app address. */
+export const communityShareLink = (slug: string) => shareable(`/communities/${segment(slug)}`);
 export function communityUnsubscribeLinks(token: string, base = appOrigin()) {
   const form = new URL("/communities/unsubscribe", base);
   form.hash = new URLSearchParams({ token }).toString();

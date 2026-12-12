@@ -22,6 +22,8 @@ export type PostMetricKey = typeof postMetricKeys[number];
 export type PostRow = {
   ref: string; plannerPostId: string | null; publishedAt: string; connectionId: string; platform: SocialPlatform;
   metrics: Record<PostMetricKey, Reading>;
+  /** The server's "times usual" (M18): this post's exposure as a multiple of its account's median in the period; absent or null when none. */
+  usual?: { metric: ExposureMetric; multiple: number } | null;
 };
 export type HeatCell = { day: number; hour: number; averageEngagement: number | null; samples: number };
 export type AnalyticsReport = {

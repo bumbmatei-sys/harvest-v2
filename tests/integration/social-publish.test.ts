@@ -252,3 +252,24 @@ it("creates a single Harvest-owned repeat after confirmed publishing and cancels
   const cancelled = await change(draft.id, { action: "cancel", version: result.version });
   expect(cancelled.draft.destinations.find(child => child.repeatNumber === 1)?.status).toBe("cancelled");
 });
+
+it("stores natural posting times per schedule and places queued posts a few minutes into the slot (M18)", async () => {
+  const slots = [{ day: 0, time: "10:00" }, { day: 1, time: "10:00" }, { day: 2, time: "10:00" }, { day: 3, time: "10:00" }, { day: 4, time: "10:00" }, { day: 5, time: "10:00" }, { day: 6, time: "10:00" }];
+  const created = await createPostingSchedule(f.db, p.owner, p.tenant, { name: "Natural", timezone: "Europe/Berlin", slots, natural: true, platform: "twitter" }, deps);
+  expect(created.schedule.natural).toBe(true);
+  const id = created.schedule.id;
+  // An update that leaves out the setting keeps it.
+  const kept = await changePostingSchedule(f.db, p.owner, p.tenant, id, { name: "Natural", timezone: "Europe/Berlin", slots, version: 1 }, false, deps);
+  expect(kept.schedule.natural).toBe(true);
+  const plain = await createPostingSchedule(f.db, p.owner, p.tenant, { name: "Exact", timezone: "Europe/Berlin", slots, platform: "bluesky" }, deps);
+  expect(plain.schedule.natural).toBe(false);
+  const draft = await save(document([account("twitter")]));
+  const scheduled = await change(draft.draft.id, { action: "schedule", version: draft.draft.version, target: { kind: "next", scheduleId: id } });
+  const at = scheduled.draft.destinations.find(item => item.connectionId === account("twitter"))?.scheduledFor as Date | string | undefined;
+  const when = new Date(at!);
+  const local = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(when);
+  expect(local).toMatch(/^10:(0[1-9]|1[0-5])$/);
+  expect(when.getTime()).toBeGreaterThan(Date.now());
+  const off = await changePostingSchedule(f.db, p.owner, p.tenant, id, { name: "Natural", timezone: "Europe/Berlin", slots, natural: false, version: 2 }, false, deps);
+  expect(off.schedule.natural).toBe(false);
+});

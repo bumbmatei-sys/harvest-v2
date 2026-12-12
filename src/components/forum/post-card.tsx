@@ -71,7 +71,7 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
         <CardContent className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Title className={detail ? "text-xl font-semibold break-words" : "font-semibold break-words"}>
-              {detail ? post.title : <Link href={href} prefetch={false} className="hover:underline">{post.title}</Link>}
+              {detail ? post.title : <Link href={href} prefetch={false} className="relative hover:underline after:absolute after:inset-x-0 after:-inset-y-[13px] after:content-[''] lg:after:hidden">{post.title}</Link>}
             </Title>
             {detail ? <div className="space-y-3">{detail.body}</div> : post.excerpt && (
               <p className="line-clamp-3 text-sm leading-relaxed break-words">{post.excerpt}</p>

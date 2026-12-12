@@ -2329,6 +2329,8 @@ export const socialSchedules = pgTable("social_schedules", {
   name: text("name").notNull(),
   timezone: text("timezone").notNull(),
   slots: jsonb("slots").$type<WeeklySlot[]>().notNull(),
+  /** Natural posting times (M18): queue posts go out a few minutes after the slot time, inside the slot. */
+  natural: boolean("natural").notNull().default(false),
   version: integer("version").notNull().default(1),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: text("created_by").notNull().references(() => users.id),

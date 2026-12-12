@@ -35,7 +35,7 @@ import { platformLabels } from "@/lib/social/labels";
 import type { PostRow } from "@/lib/social/analytics-view";
 import { ageInDays, bestPosts, exposureOf } from "@/lib/social/phone-publish";
 
-/** One post row: the platform glyph, an optional label (Most viewed), the publish time, and "views · likes · age" from the reported readings only. */
+/** One post row: the platform glyph, an optional label (Most viewed), the publish time, and "views · likes · 2.5× usual · age" from the reported readings only. */
 function PostItem({ post, label, timezone, onOpen }: { post: PostRow; label?: string; timezone: string; onOpen: (post: PostRow) => void }) {
   const t = useTranslations("SocialPhone.analytics"), cards = useTranslations("SocialAnalytics.cards"), posts = useTranslations("SocialAnalytics.posts"), format = useFormatter();
   const linked = post.plannerPostId !== null;
@@ -45,6 +45,7 @@ function PostItem({ post, label, timezone, onOpen }: { post: PostRow; label?: st
     exposure ? `${format.number(exposure.value, { notation: "compact" })} ${cards(exposure.metric).toLowerCase()}` : null,
     likes !== null ? t("likes", { count: likes }) : null,
     engagement !== null && likes === null ? `${format.number(engagement, { notation: "compact" })} ${cards("engagement").toLowerCase()}` : null,
+    post.usual ? t("usual", { multiple: format.number(post.usual.multiple, { maximumFractionDigits: 1 }) }) : null,
     t("age", { days: ageInDays(post.publishedAt) }),
     linked ? null : posts("external"),
   ].filter(Boolean).join(" · ");
@@ -56,7 +57,7 @@ function PostItem({ post, label, timezone, onOpen }: { post: PostRow; label?: st
     <ItemContent>
       {label && <ItemDescription className="text-xs">{label}</ItemDescription>}
       <ItemTitle className="text-[15px] font-normal">{when}</ItemTitle>
-      <ItemDescription className="text-xs tabular-nums">{parts}</ItemDescription>
+      <ItemDescription className="text-xs tabular-nums" data-usual={post.usual?.multiple}>{parts}</ItemDescription>
     </ItemContent>
     {linked && <ItemActions><ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></ItemActions>}
   </>;

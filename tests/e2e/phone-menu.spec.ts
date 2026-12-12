@@ -83,11 +83,18 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await page.keyboard.press("Escape");
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  // The open tab and page draw their icon filled (iOS-style); closed ones stay outlined. Organizations' building keeps its windows: a soft fill.
+  // Open and closed tabs and pages draw the same outline icon with no fill (founder, 11 Dec 2026; Eden: an outline icon on a soft rounded background).
+  // The open one only gets a slightly heavier stroke; its soft selection pill (the tab's inner pill, the page pill itself) carries the open state.
   const iconFill = (link: Locator) => link.locator("svg").evaluate((svg) => ({ kind: svg.getAttribute("data-nav-icon"), fill: getComputedStyle(svg).fill, opacity: getComputedStyle(svg).fillOpacity }));
-  const ink = (link: Locator) => link.locator("svg").evaluate((svg) => getComputedStyle(svg).color);
-  for (const open of [tabs.getByRole("link", { name: "People" }), pages.getByRole("link", { name: "People" })]) expect(await iconFill(open)).toEqual({ kind: "solid", fill: await ink(open), opacity: "1" });
-  for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) expect(await iconFill(closed)).toEqual({ kind: "outline", fill: "none", opacity: "1" });
+  const selection = (link: Locator) => link.evaluate((el) => [el, ...el.querySelectorAll("span")].some((node) => { const bg = getComputedStyle(node).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; }));
+  for (const open of [tabs.getByRole("link", { name: "People" }), pages.getByRole("link", { name: "People" })]) {
+    expect(await iconFill(open)).toEqual({ kind: "open", fill: "none", opacity: "1" });
+    expect(await selection(open)).toBe(true);
+  }
+  for (const closed of [tabs.getByRole("link", { name: "Publish" }), pages.getByRole("link", { name: "Organizations" })]) {
+    expect(await iconFill(closed)).toEqual({ kind: "closed", fill: "none", opacity: "1" });
+    expect(await selection(closed)).toBe(false);
+  }
   // Every tab and pill is a 44px target or larger. The prototype's 32px section segments and 34px page buttons keep their size and reach 44px
   // through an invisible extension, so the check hits the element 21px above and below its centre.
   for (const link of await page.locator("[data-phone-dock] a, [data-phone-sections] a, [data-phone-create], [data-phone-notifications], [data-phone-search], [data-phone-account] button").all()) {
@@ -148,8 +155,8 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   expect(fit.every((item) => !item.cut && item.size >= 12), JSON.stringify(fit)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   const organizations = page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Organizations" });
-  expect(await iconFill(organizations)).toEqual({ kind: "soft", fill: await ink(organizations), opacity: "0.3" });
-  expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "outline", fill: "none" });
+  expect(await iconFill(organizations)).toEqual({ kind: "open", fill: "none", opacity: "1" });
+  expect(await iconFill(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "People" }))).toMatchObject({ kind: "closed", fill: "none" });
 
   // The + button shows only on the Home tab's section home pages (founder, 4 Dec 2026): Organizations has its own Add organization button. On the
   // Home dashboard the + opens the create sheet with the create pages this owner can see.
