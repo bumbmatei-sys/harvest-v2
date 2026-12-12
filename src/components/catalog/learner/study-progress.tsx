@@ -15,21 +15,24 @@ interface StudyProgressProps {
   };
   /** In the phone drawer, whose own title already says "Your progress": only the percentage badge stays in the card's title. */
   inDrawer?: boolean;
+  /** false holds the bar at rest (no timer): the learner has not yet chosen its phone or desktop screen. */
+  animate?: boolean;
 }
 
 /** The learner's stored progress: the share of published lessons marked complete, the milestones and where they are now. */
-export function StudyProgress({ progress, inDrawer = false }: StudyProgressProps) {
+export function StudyProgress({ progress, inDrawer = false, animate = true }: StudyProgressProps) {
   const t = useTranslations("CatalogPublic");
   const { percentage, points, message } = progress;
   const [animatedPercentage, setAnimatedPercentage] = useState(0);
 
   useEffect(() => {
+    if (!animate) return;
     const timer = setTimeout(() => {
       setAnimatedPercentage(percentage);
     }, 100);
 
     return () => clearTimeout(timer);
-  }, [percentage]);
+  }, [percentage, animate]);
 
   return (
     <Card className="lg:border-border gap-4 border-transparent shadow-none lg:gap-6 lg:shadow-soft" data-study-progress="">

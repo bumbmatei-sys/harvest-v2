@@ -1,7 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Circle } from "lucide-react";
+import { Check, Circle, CircleCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,8 @@ import { useRequest } from "@/hooks/use-request";
 import { noteLimit, validNote } from "@/lib/course-progress";
 
 /** Marks the open lesson complete or not complete for the signed-in learner. The server stores it per learner and lesson. */
-export function LessonComplete({ slug, lesson, completed, onChange }: { slug: string; lesson: string; completed: boolean; onChange: (completed: boolean) => void }) {
+export function LessonComplete({ slug, lesson, completed, onChange, compact = false }: { slug: string; lesson: string; completed: boolean; onChange: (completed: boolean) => void;
+  /** The phone lesson footer: one full-width pill, the saved notice for screen readers only. */ compact?: boolean }) {
   const t = useTranslations("CatalogPublic"), request = useRequest();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function toggle() {
@@ -22,6 +23,13 @@ export function LessonComplete({ slug, lesson, completed, onChange }: { slug: st
     if (!result.ok) { setError(result.error); return; }
     onChange(result.data.completed);
   }
+  if (compact) return <div className="min-w-0 flex-1">
+    {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
+    <Button type="button" variant={completed ? "outline" : "default"} className="h-11 w-full rounded-full" disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
+      {busy ? <Spinner decorative size="sm" /> : completed ? <Check aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}{t(completed ? "completed" : "markComplete")}
+    </Button>
+    <span role="status" className="sr-only">{completed ? t("completedNotice") : ""}</span>
+  </div>;
   return <div className="space-y-3">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-center gap-3">
