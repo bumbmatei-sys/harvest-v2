@@ -1,0 +1,70 @@
+import { LayoutGrid, ListChecks, MessagesSquare, Bell, ChartNoAxesColumn, History, type LucideIcon } from "lucide-react";
+import { z } from "zod";
+
+/**
+ * Harvest Mobile M19: the phone Home each person can edit, per ministry. The blocks are the ministry Home's phone sections (prototype order, with
+ * Eden 31's quick-action tiles under the communities); the quick actions are the + menu's create kinds (founder default, 11 Dec 2026: the
+ * "quick-action bar" is the Home's row of tiles). The database checks the same lists (0236_home_layouts); a unit test keeps them equal.
+ */
+export const homeBlockIds = ["communities", "quick", "figures", "notifications", "focus", "recent"] as const;
+export type HomeBlockId = typeof homeBlockIds[number];
+export const homeBlockIcons: Record<HomeBlockId, LucideIcon> = {
+  communities: MessagesSquare, quick: LayoutGrid, figures: ChartNoAxesColumn, notifications: Bell, focus: ListChecks, recent: History,
+};
+
+/** Every + menu create kind (`phoneCreateKinds` in navigation.ts, same order). */
+export const quickActionIds = ["task", "document", "upload", "event", "campaign", "person", "organization", "pipeline", "form", "fundraiser", "expense",
+  "socialPost", "newsletter", "automation", "article", "linkInBio", "adCampaign", "autoDm", "course", "digitalProduct", "community"] as const;
+export type QuickActionId = typeof quickActionIds[number];
+/** Two rows of four tiles at most. */
+export const maxQuickActions = 8;
+/** Tiles shown before a person chooses: one from each of the main areas, then the rest of their + menu, up to four. */
+export const defaultQuickActions: readonly QuickActionId[] = ["task", "event", "person", "socialPost"];
+const defaultQuickCount = 4;
+
+/** The saved layout: `null` fields keep the default (prototype order, nothing hidden, the default tiles). */
+export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null };
+export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null };
+
+const unique = <T,>(values: readonly T[]) => new Set(values).size === values.length;
+export const homeLayoutInput = z.object({
+  order: z.array(z.enum(homeBlockIds)).length(homeBlockIds.length).refine(unique),
+  hidden: z.array(z.enum(homeBlockIds)).max(homeBlockIds.length).refine(unique),
+  quick: z.array(z.enum(quickActionIds)).max(maxQuickActions).refine(unique),
+}).strict();
+export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
+
+/** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
+export function homeBlockOrder(layout: HomeLayout): HomeBlockId[] {
+  const saved = layout.order ?? [];
+  return [...saved, ...homeBlockIds.filter((id) => !saved.includes(id))];
+}
+
+/** Sorts the page's phone blocks by the person's order. Blocks that are not editable (the page-wide empty state) keep their place at the end. */
+export function arrangeHomeBlocks<T extends { id: string }>(blocks: readonly T[], layout: HomeLayout): T[] {
+  const order = homeBlockOrder(layout) as string[];
+  const rank = (block: T) => { const index = order.indexOf(block.id); return index === -1 ? order.length : index; };
+  return blocks.map((block, index) => ({ block, index })).sort((a, b) => rank(a.block) - rank(b.block) || a.index - b.index).map(({ block }) => block);
+}
+
+/**
+ * The tiles this person sees: their saved choice limited to what they can create now (a role or a switched-off module can take one away), or, with
+ * no saved choice or none left, the defaults they can use topped up from their + menu to four.
+ */
+export function resolveQuickActions(available: readonly string[], layout: HomeLayout): QuickActionId[] {
+  const usable = (id: string): id is QuickActionId => available.includes(id);
+  const saved = (layout.quick ?? []).filter(usable);
+  if (saved.length) return saved;
+  const picked = defaultQuickActions.filter(usable);
+  for (const id of available) if (picked.length < defaultQuickCount && usable(id) && !picked.includes(id)) picked.push(id);
+  return picked;
+}
+
+/** Moves one entry up (-1) or down (+1); unchanged at either end. */
+export function moveItem<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
+  const target = index + by;
+  if (index < 0 || target < 0 || target >= list.length) return [...list];
+  const next = [...list];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
