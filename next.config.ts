@@ -6,6 +6,8 @@ import { qaDatabaseAllowed } from "./src/server/qa-database-allowlist";
 import { isQaPreviewEnvironment, qaSignInMode } from "./src/server/qa-sign-in-gate";
 
 const withNextIntl = createNextIntlPlugin();
+// Loaded only in the browser (dynamic import inside an effect); scripts/cf-check-startup.mjs checks they stay out of the Worker.
+const browserOnlyPackages = ["pdfjs-dist"];
 const otpModule = "@/server/auth-otp-hooks";
 const previewOtpModule = "./src/server/auth-otp-hooks-preview.ts";
 
@@ -28,7 +30,17 @@ export default function config(phase: string): NextConfig {
       ...(aliasQaOtp ? { [otpModule]: previewOtpModule } : {}),
       ...(aliasE2eMailer ? { resend: "./tests/e2e/resend-mock.ts" } : {}),
     } },
-    webpack(config, { webpack }) {
+    webpack(config, { webpack, dev, isServer, nextRuntime }) {
+      // Browser-only libraries: client components load them in effects (never while rendering on the server), so the
+      // server bundles get an empty module instead of a chunk that only adds to the Worker's size.
+      if (isServer) config.resolve.alias = { ...config.resolve.alias, ...Object.fromEntries(browserOnlyPackages.map((name) => [name, false])) };
+      // Cloudflare Worker build only (scripts/cf-build.sh): with webpack's default limit of 30 chunks per entry and 20 kB
+      // minimum chunk size, Next's server chunking left modules shared by many routes copied into each of ~750 route
+      // files (about 9 MB raw). Sharing them takes the Worker from ~8.9 MB to ~7 MB compressed, below Cloudflare's
+      // ~10 MB limit. Chunking does not change behaviour.
+      if (process.env.HARVEST_WORKER_BUILD === "1" && isServer && !dev && nextRuntime === "nodejs" && config.optimization?.splitChunks) {
+        config.optimization.splitChunks = { ...config.optimization.splitChunks, maxInitialRequests: Infinity, maxAsyncRequests: Infinity, minSize: 1000 };
+      }
       // Only the dedicated local E2E build includes the fake mailer among optimized builds.
       if (aliasE2eMailer) config.resolve.alias.resend = resolve("tests/e2e/resend-mock.ts");
       if (aliasQaOtp) {
