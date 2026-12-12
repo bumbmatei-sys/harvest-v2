@@ -61,9 +61,9 @@ const missing = () => new Response(message("Errors.thisViewIsNotAvailable"), {
   status: 404, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" },
 });
 
-export async function communityCalendarFeedResponse(db: Database, file: string, enabled: boolean) {
+export async function communityCalendarFeedResponse(db: Database | null, file: string) {
   const token = /^([A-Za-z0-9_-]{43})\.ics$/.exec(file)?.[1];
-  if (!enabled || !token) return missing();
+  if (!db || !token) return missing();
   try {
     const { rows: [row] } = await db.execute<{ events: FeedEvent[] | null }>(sql`
       select public.community_calendar_feed_events(${hash(token)}) as events`);

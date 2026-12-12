@@ -37,7 +37,7 @@ async function event({ tenantId, communityId }: typeof own, title: string, publi
 }
 
 const file = (url: string) => new URL(url).pathname.split("/").at(-1)!;
-const fetchFeed = (url: string) => communityCalendarFeedResponse(f.db, file(url), true);
+const fetchFeed = (url: string) => communityCalendarFeedResponse(f.db, file(url));
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://calendar.example.invalid");
   f = await testDatabase({ migrationOwner: true });
@@ -83,6 +83,7 @@ it("checks each community on refresh and accepts only the current token", async 
   expect(await communityCalendarState(f.db, member)).toEqual({ active: true, createdAt: next.createdAt });
   expect(await communityCalendarState(f.db, otherOwner)).toEqual({ active: false, createdAt: null });
   expect((await fetchFeed(first.url)).status).toBe(404);
+  expect((await communityCalendarFeedResponse(null, file(next.url))).status).toBe(404);
   const setStatus = (status: string) => f.admin.query("update community_memberships set status=$1 where tenant_id=$2 and community_id=$3 and user_id=$4",
     [status, own.tenantId, own.communityId, member]);
   for (const status of ["left", "active", "banned"]) {
