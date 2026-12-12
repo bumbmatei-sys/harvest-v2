@@ -16,7 +16,8 @@ import { freeCatalogEnabled } from "./free-catalog-mode";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
-import type { StorageAdapter } from "./storage/adapter";
+import { FILE_MIME_TYPES } from "../lib/files";
+import { appLink } from "../lib/site-address";
 
 const uuid = z.uuid();
 const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/);
@@ -36,7 +37,7 @@ const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().op
   .transform((items) => { if (items === undefined) return undefined; const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
   .refine((items) => !items || items.length <= 30, "Too many outline points");
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
-  scripture, outline }).strict()
+  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
     const body = sanitizeRichText(input.body);
     if (!body || Buffer.byteLength(JSON.stringify(body)) > 28_000) {
@@ -87,7 +88,7 @@ type Item = typeof catalogItems.$inferSelect;
 type Metadata = { slug: string; title: string; summary: string; kind: Item["kind"]; priceLabel?: string; price?: LandingPrice | null; hasCover?: boolean;
   /** 0223: the author with a public author page in the item's ministry, else null. */
   author?: LandingAuthor | null };
-type Content = Metadata & { lessons: { id: string; title: string; body: RichDoc; sectionId?: string; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null }[]; files: { id: string; name: string }[];
+type Content = Metadata & { lessons: { id: string; title: string; body: RichDoc; sectionId?: string; durationMinutes?: number | null; video?: LessonVideo | null; scripture?: string | null; outline?: string[] | null }[]; files: { id: string; name: string }[];
   labels?: CourseLabels; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[];
   /** 0131: the caller's own completed lessons and notes (published lessons only). */
   completed?: string[]; notes?: { lessonId: string; body: string }[] };
@@ -183,7 +184,7 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
     if (!author) return catalogView(item);
     const rows = await tx.select({ id: catalogLessons.id, title: catalogLessons.title, body: catalogLessons.body, published: catalogLessons.published,
       sectionId: catalogLessons.sectionId, videoProvider: catalogLessons.videoProvider, videoId: catalogLessons.videoId,
-      scripture: catalogLessons.scripture, outline: catalogLessons.outline })
+      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
       .from(catalogLessons).where(and(eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id))).orderBy(asc(catalogLessons.position));
     const attachments = await tx.select({ lessonId: catalogLessonAttachments.lessonId, fileId: catalogLessonAttachments.fileId })
       .from(catalogLessonAttachments).where(and(eq(catalogLessonAttachments.tenantId, scope), eq(catalogLessonAttachments.itemId, id)))
@@ -228,21 +229,22 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
     if (sections.length) await tx.insert(catalogSections).values(sections.map((row, position) =>
       ({ ...owner, id: row.key, levelId: row.level, title: row.title, position })))
       .onConflictDoUpdate(upsert(catalogSections, { title: sql`excluded.title`, position: sql`excluded.position`, levelId: sql`excluded.level_id` }));
-    // Scripture and outline left out of a lesson keep their stored values (like attachmentFileIds); null clears them.
-    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined)).map((row) => row.id as string);
-    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline })
+    // Omitted lesson metadata keeps its stored values (like attachmentFileIds); null clears them.
+    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined)).map((row) => row.id as string);
+    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
       .from(catalogLessons).where(and(scope, inArray(catalogLessons.id, omitted)))).map((row) => [row.id, row] as const) : []);
     for (const row of lessons) {
       const kept = row.id ? stored.get(row.id) : undefined;
       if (row.scripture === undefined) row.scripture = kept?.scripture ?? null;
       if (row.outline === undefined) row.outline = kept?.outline ?? null;
+      if (row.durationMinutes === undefined) row.durationMinutes = kept?.durationMinutes ?? null;
     }
     const lessonRows = lessons.map(({ section: sectionId, video, id, attachmentFileIds, ...row }, position) =>
       ({ record: { ...row, ...owner, id: id ?? randomUUID(), position, sectionId, videoProvider: video?.provider ?? null, videoId: video?.id ?? null }, attachmentFileIds }));
     if (lessonRows.length) await tx.insert(catalogLessons).values(lessonRows.map(({ record }) => record))
       .onConflictDoUpdate(upsert(catalogLessons, { title: sql`excluded.title`, body: sql`excluded.body`, published: sql`excluded.published`, position: sql`excluded.position`,
         sectionId: sql`excluded.section_id`, videoProvider: sql`excluded.video_provider`, videoId: sql`excluded.video_id`,
-        scripture: sql`excluded.scripture`, outline: sql`excluded.outline` }));
+        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes` }));
     const configured = lessonRows.filter(row => row.attachmentFileIds !== undefined);
     const requested = [...new Set(configured.flatMap(row => row.attachmentFileIds ?? []))];
     await requireCatalogAssets(tx, item.tenantId, requested);
@@ -442,9 +444,24 @@ export async function getPublicCatalogItem(db: Database, slug: string, user?: st
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
 export const getCatalogContent = (db: Database, user: string, slug: string) => access<Content>(db, slug, "content", user);
-export async function catalogDownload(db: Database, user: string, slug: string, fileId: string, storage: () => Pick<StorageAdapter, "presignDownload">) {
-  const file = await access<{ key: string; name: string }>(db, slug, "file", user, fileId);
-  return { url: await storage().presignDownload(file.key, file.name) };
+type CatalogFile = { key: string; mime: string; size: number };
+const inlineMimes = new Set<string>(FILE_MIME_TYPES);
+
+export async function catalogDownload(db: Database, user: string, slug: string, fileId: string) {
+  await access<CatalogFile>(db, slug, "file", user, fileId);
+  return { url: appLink(`/api/catalog/${slug}/files/${fileId}/inline`) };
+}
+
+export async function openCatalogDownload(db: Database, user: string, slug: string, fileId: string,
+  open: (key: string) => Promise<ReadableStream<Uint8Array> | null>) {
+  const file = await access<CatalogFile>(db, slug, "file", user, fileId);
+  if (!inlineMimes.has(file.mime)) throw notFound();
+  const body = await open(file.key);
+  if (!body) throw notFound();
+  return new Response(body, { headers: {
+    "Content-Type": file.mime, "Content-Length": String(file.size), "Content-Disposition": "inline",
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+  } });
 }
 
 // 0131 learner progress and notes. Every write goes through public.catalog_learner, which first passes catalog_access(slug, 'content'): only an
@@ -478,7 +495,7 @@ export async function listMyNotes(db: Database, user: string) {
 }
 /** One of the caller's courses on My learning: published lessons, the caller's completions of them, and where to continue. */
 export type MyCourse = { slug: string; title: string; summary: string; hasCover: boolean; lessons: number; completed: number; nextLesson: string | null;
-  enrolledAt: string; lastActivity: string };
+  nextLessonTitle: string | null; nextLessonDurationMinutes: number | null; enrolledAt: string; lastActivity: string };
 /**
  * The signed-in person's courses across ministries, most recent activity first (at most 50). Only their own active grants, and only courses the
  * catalogue would still show them (public.catalog_my_learning applies catalog_access); no draft and no one else's progress is read.

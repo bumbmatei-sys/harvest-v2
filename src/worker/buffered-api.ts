@@ -10,6 +10,7 @@ import * as confirm from "@/app/api/workspaces/[tenantId]/files/[fileId]/confirm
 import * as download from "@/app/api/workspaces/[tenantId]/files/[fileId]/download/route";
 import * as publicFile from "@/app/api/files/public/[tenantId]/[fileId]/route";
 import * as catalogFile from "@/app/api/catalog/[slug]/files/[fileId]/route";
+import * as catalogInlineFile from "@/app/api/catalog/[slug]/files/[fileId]/inline/route";
 import * as communityFiles from "@/app/api/communities/[slug]/files/route";
 import * as communityConfirm from "@/app/api/communities/[slug]/files/[fileId]/confirm/route";
 import * as communityFile from "@/app/api/communities/[slug]/files/[fileId]/route";
@@ -47,9 +48,11 @@ function matchApi(request: Request, path: string): Handler | undefined {
     if (confirmation && method === "POST") return () => communityConfirm.POST(request, context);
     if (fileId && !confirmation && method === "GET") return () => communityFile.GET(request, context);
   }
-  const catalog = /^\/api\/catalog\/([^/]+)\/files\/([^/]+)$/.exec(path);
+  const catalog = /^\/api\/catalog\/([^/]+)\/files\/([^/]+)(\/inline)?$/.exec(path);
   if (catalog && method === "GET") {
-    return () => catalogFile.GET(request, { params: Promise.resolve({ slug: catalog[1], fileId: catalog[2] }) });
+    const [, slug, fileId, inline] = catalog;
+    const route = inline ? catalogInlineFile : catalogFile;
+    return () => route.GET(request, { params: Promise.resolve({ slug, fileId }) });
   }
 }
 

@@ -3239,6 +3239,7 @@ export const catalogLessons = pgTable("catalog_lessons", {
   tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(), id: uuid("id").notNull().defaultRandom(),
   kind: text("kind").notNull().default("course"),
   position: integer("position").notNull(), title: text("title").notNull(),
+  durationMinutes: integer("duration_minutes"),
   body: jsonb("body").$type<RichDoc>().notNull(),
   published: boolean("published").notNull(),
   // 0130: the lesson's section, and an optional video stored as an allow-listed provider and its video id only (never a URL or HTML).
@@ -3258,6 +3259,7 @@ export const catalogLessons = pgTable("catalog_lessons", {
     or (${t.videoProvider} = 'vk' and ${t.videoId} is not null and ${t.videoId} ~ '^-?[0-9]{1,19}_[0-9]{1,19}(_[A-Za-z0-9]{1,32})?$')`),
   check("catalog_lesson_kind", sql`${t.kind} = 'course'`),
   check("catalog_lesson_position", sql`${t.position} between 0 and 49`),
+  check("catalog_lesson_duration", sql`${t.durationMinutes} is null or ${t.durationMinutes} between 1 and 1440`),
   check("catalog_lesson_title", sql`length(trim(${t.title})) between 1 and 120`),
   check("catalog_lesson_body", sql`jsonb_typeof(${t.body}) = 'object' and octet_length(${t.body}::text) <= 32000`),
 ]);

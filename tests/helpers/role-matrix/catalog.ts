@@ -6,7 +6,7 @@ import {
 } from "@/db/schema";
 import { saveLanding, saveReview } from "@/server/catalog-landing";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState } from "@/server/free-catalog";
-import { areaCases, managers, readers, type MatrixFixture } from "./cases";
+import { areaCases, managers, readers, type MatrixCase, type MatrixFixture } from "./cases";
 
 const local = "Synthetic matrix course";
 const foreign = "Synthetic other ministry course";
@@ -31,6 +31,7 @@ async function course(fixture: MatrixFixture, title = local, other = false) {
 }
 
 export async function seedCatalog(fixture: MatrixFixture) {
+  const { db, people } = fixture;
   const own = await course(fixture, local);
   const other = await course(fixture, foreign, true);
   await saveLanding(fixture.db, own.owner, own.tenant, own.id, { version: 0, subtitle: local });
@@ -39,7 +40,16 @@ export async function seedCatalog(fixture: MatrixFixture) {
     await setCatalogState(fixture.db, record.owner, record.tenant, record.id, { version: record.version, state: "published" });
     await enrolInCatalogItem(fixture.db, learner, record.slug);
   }
-  return { own, other };
+  const fileId = randomUUID();
+  await fixture.admin.query(`insert into public.files (id, tenant_id, owner_id, key, name, mime, size, checksum, status)
+    values ($1,$2,$3,$4,'synthetic.txt','text/plain',5,repeat('a',64),'ready')`,
+  [fileId, own.tenant, own.owner, `workspaces/${own.tenant}/files/${fileId}`]);
+  const downloadSlug = slug();
+  const product = await createCatalogItem(db, own.owner, own.tenant, { kind: "download", slug: downloadSlug,
+    title: "Synthetic download", visibility: "unlisted", fileIds: [fileId] });
+  await setCatalogState(db, own.owner, own.tenant, product.id, { version: product.version, state: "published" });
+  await enrolInCatalogItem(db, people.member, downloadSlug);
+  return { own, other, downloadSlug, fileId };
 }
 
 type Records = Awaited<ReturnType<typeof seedCatalog>>;
@@ -49,7 +59,7 @@ const own = (_: MatrixFixture, records: Records) => ({
 const otherItem = (records: Records) => ({ foreign: { itemId: records.other.id }, missing: { itemId: randomUUID() } });
 const showsLocal = (text: string) => expect(text).toContain(local);
 
-export const catalogCases = areaCases<Records>("/catalog", [
+export const catalogCases: MatrixCase<Records>[] = [...areaCases<Records>("/catalog", [
   { path: item, method: "GET", ...read, prepare: own, foreign: otherItem, verify: showsLocal },
   {
     path: item, method: "PUT", ...manage, tables: structure,
@@ -109,4 +119,14 @@ export const catalogCases = areaCases<Records>("/catalog", [
       else expect(items).toEqual([]);
     },
   },
-]);
+]),
+  ...["", "/inline"].map((suffix): MatrixCase<Records> => ({
+    path: `/api/catalog/[slug]/files/[fileId]${suffix}`, method: "GET", staff: [], denied: 404,
+    allowedFor: (actor) => actor.label === "member",
+    prepare: (_, records) => ({ params: { slug: records.downloadSlug, fileId: records.fileId } }),
+    verify: (response) => {
+      if (suffix === "/inline") expect(response).toBe("hello");
+      else expect(JSON.parse(response)).toMatchObject({ url: expect.stringMatching(/\/inline$/) });
+    },
+  })),
+];

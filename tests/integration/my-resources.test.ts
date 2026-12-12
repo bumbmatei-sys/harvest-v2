@@ -61,7 +61,7 @@ it("lists the caller's course resources on published lessons and owned download 
       lessonTitle: "Welcome", fileId: ids.workbook, name: "workbook.pdf", mime: "application/pdf", size: 3072 },
     expect.objectContaining({ source: "lesson", fileId: ids.photo, name: "map.png", mime: "image/png" }),
     { key: `product:mr-guide:${ids.guide}`, source: "product", slug: "mr-guide", itemTitle: "Study guide", lessonId: null, lessonTitle: null,
-      fileId: ids.guide, name: "guide.pdf", mime: null, size: null },
+      fileId: ids.guide, name: "guide.pdf", mime: "application/pdf", size: 2048 },
   ]);
   // The unpublished lesson's file and the course they are not enrolled in never appear.
   expect(mine.map((row) => row.fileId)).not.toContain(ids.hidden);
