@@ -835,3 +835,12 @@ Founder decision 27 Nov 2026: one small MIT carousel library for phone tab swipe
 | `embla-carousel` | 8.6.0 | MIT |
 | `embla-carousel-react` | 8.6.0 | MIT |
 | `embla-carousel-reactive-utils` | 8.6.0 | MIT |
+
+## FA-9 in-app only files (2026-12-12)
+
+Founder approval of 12 Dec 2026: the open-source PDF renderer pdf.js draws course and product PDFs page by page inside Harvest (no download). `pdfjs-dist` is pinned to an exact version in `package.json` (Apache-2.0: the package's `LICENSE` file and `package.json`, read from the npm tarball on 12 Dec 2026; version 6.5.438 was published on 1 Nov 2026). Its worker (`build/pdf.worker.min.mjs`) is bundled by the build and served from Harvest's own address. Its one optional dependency, `@napi-rs/canvas` (MIT, with per-platform binaries), is used only when pdf.js runs under Node and is never loaded by Harvest's browser code.
+
+| Package | Version | License |
+| --- | --- | --- |
+| `pdfjs-dist` | 6.5.438 | Apache-2.0 |
+| `@napi-rs/canvas` (optional) | 1.2.1 | MIT |
