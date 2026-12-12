@@ -60,7 +60,8 @@ function ThreadRow({ part, index, total, label, placeholder, count, aside, onFoc
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: part.key });
   const over = count.limit !== null && count.used > count.limit, id = `thread-${part.key}`;
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-testid="phone-thread-part" data-index={index}
-    className={cn("-mx-2 rounded-xl border-b border-transparent px-2 py-1 focus-within:ring-1 focus-within:ring-ring [&:not(:last-child)]:border-b-border", isDragging && "relative z-10 bg-background shadow-lg")}>
+    className={cn("py-1 [&:not(:last-child)]:border-b", isDragging && "relative z-10")}>
+    <div className={cn("-mx-2 rounded-xl px-2 focus-within:ring-1 focus-within:ring-ring", isDragging && "bg-background shadow-lg")}>
     <div className="flex items-center gap-1">
       <label htmlFor={id} className="text-sm text-muted-foreground tabular-nums">{label}</label>
       <span className={cn("ml-auto text-xs tabular-nums", over ? "font-medium text-destructive" : "text-muted-foreground")} data-testid="phone-thread-count">
@@ -73,6 +74,7 @@ function ThreadRow({ part, index, total, label, placeholder, count, aside, onFoc
       <Textarea id={id} value={part.text} placeholder={placeholder} onFocus={onFocus} onChange={(event) => onText(event.target.value)} aria-invalid={over || undefined}
         className="min-h-24 flex-1 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
       {aside}
+    </div>
     </div>
   </li>;
 }

@@ -84,7 +84,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
     ? (index === 0 ? ringFor(state, current.platform) : platformCharacterCounters[current.platform](text, { type: state.type, media: "none" }))
     : threadPartCount(text, chosen, state.type, index === 0 ? props.mode : "none");
   const format = (value: CharacterCount) => value.limit === null ? d("counterNone", { used: value.used }) : d(value.rule === "estimate" ? "counterEstimate" : "counter", { used: value.used, limit: value.limit });
-  const counter = parts.length > 1 ? t("threadCounter", { part: active + 1, count: format(partCount(parts[active].text, active)) }) : count ? format(count) : String(state.content.length);
+  const activeCount = partCount(parts[active].text, active);
+  // A thread's footer counter stays on one line: the post number and that post's count.
+  const counter = parts.length > 1 ? t("threadCounter", { part: active + 1, count: activeCount.limit === null ? activeCount.used : t("titleCount", { used: activeCount.used, limit: activeCount.limit }) }) : count ? format(count) : String(state.content.length);
   const firstOnly = !current && parts.length > 1 ? [...new Set(chosen.filter((platform) => !supportsThread(platform)).map((platform) => platformLabels[platform]))] : [];
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
@@ -190,7 +192,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <Button type="button" variant="ghost" size="icon-responsive" aria-label={settingsOn ? t("settingsOn") : t("settings")} data-testid="phone-settings" onClick={() => setView("settings")}>
           <Indicator><SlidersHorizontal aria-hidden="true" className="size-5" />{settingsOn && <IndicatorBadge dot tone="secondary" size="sm" data-testid="settings-dot" />}</Indicator>
         </Button>
-        <span className="ml-auto pr-1 text-sm tabular-nums text-muted-foreground" data-testid="phone-counter">{counter}</span>
+        <span className="ml-auto pr-1 text-sm whitespace-nowrap tabular-nums text-muted-foreground" data-testid="phone-counter">{counter}</span>
         {/* Schedule (founder, 11 Dec): the primary action as a compact icon at the end of the toolbar, opening the same schedule sheet. */}
         <Button type="button" size="icon-responsive" className="rounded-full" aria-label={t("schedule")} data-testid="phone-schedule" aria-disabled={props.busy || undefined}
           onClick={() => { if (!props.busy) setScheduleOpen(true); }}><CalendarClock aria-hidden="true" className="size-5" /></Button>

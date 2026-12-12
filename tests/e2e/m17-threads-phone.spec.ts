@@ -10,7 +10,7 @@ import { settleForAxe } from "./helpers/settle";
 // The provider publishes threads on X, Threads and Bluesky only; other platforms post the first post. Real Publish routes with the non-production fake
 // provider; synthetic data and the local test database only. Desktop 1440 keeps its composer.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
 const shots = process.env.M17T_SHOTS ?? "docs/screenshots/m17-threads";
 const releaseAfter = releaseSocialConnectionsAfterEach();
 
@@ -86,20 +86,18 @@ test("phone composer threads: add, write, reorder and remove posts; own thread p
   await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
   // Each post counts on its own against the strictest thread platform (X, 280); the footer follows the focused post.
   await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("16/280");
-  await expect(page.getByTestId("phone-counter")).toContainText("3 · About 16 / 280");
+  await expect(page.getByTestId("phone-counter")).toHaveText("3 · 16/280");
   await expect(composer.getByTestId("phone-thread-first-only")).toHaveText("Facebook: first post only");
   // The dictation button stays at the right of the first post (Eden 12).
   await audit(page, "shared-thread");
 
   // Reorder from the keyboard on the drag handle: post 3 moves up one place.
-  await composer.getByRole("button", { name: "Move 3/3" }).focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("Space");
+  await composer.getByRole("button", { name: "Move 3/3", exact: true }).focus();
+  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
   await expect(parts.nth(2).getByRole("textbox")).toHaveValue("Week one: hope.");
   // Remove a post: the rest renumber.
-  await composer.getByRole("button", { name: "Remove 3/3" }).click();
+  await composer.getByRole("button", { name: "Remove 3/3", exact: true }).click();
   await expect(parts).toHaveCount(2);
   await expect(parts.nth(1)).toContainText("2/2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
