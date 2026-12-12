@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Check } from "lucide-react";
 import { sectionAccent, sectionAccentClasses, type PhoneTab } from "@/lib/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -54,9 +55,12 @@ function TabLink({ tab }: { tab: PhoneTab }) {
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
       <DropdownMenuContent aria-label={t("phoneTabSections", { tab: label })} side="top" align="center" sideOffset={8} collisionPadding={8} className="w-max min-w-0 rounded-2xl p-1.5"
         onCloseAutoFocus={(event) => { event.preventDefault(); linkRef.current?.focus(); }}>
-        {/* As wide as its longest item, no heading (Eden reference 36); the menu keeps its accessible name. */}
-        {tab.sections.map((section, index) => <DropdownMenuItem key={section.id} className="min-h-11 gap-3 rounded-xl px-3 text-sm" onSelect={() => router.push(section.href)}>
-          {section.icon && <section.icon aria-hidden="true" className={sectionAccentClasses[sectionAccent(index)].icon} />}{t(section.label)}
+        {/* As wide as its longest item, no heading (Eden reference 36); the menu keeps its accessible name. The open section sits on the control
+            selection fill with a check at the end (prototype hold menu, FA-1); the others keep room for it so the width does not jump. */}
+        {tab.sections.map((section, index) => <DropdownMenuItem key={section.id} aria-current={section.active ? "true" : undefined}
+          className={cn("min-h-11 gap-3 rounded-xl px-3 text-sm", section.active && "bg-control-selected shadow-[inset_0_0_0_1px_var(--control-ring)]")} onSelect={() => router.push(section.href)}>
+          {section.icon && <section.icon aria-hidden="true" className={sectionAccentClasses[sectionAccent(index)].icon} />}<span className="flex-1">{t(section.label)}</span>
+          {section.active ? <Check aria-hidden="true" data-hold-current="" className="ms-3 size-4 text-control-foreground" /> : <span aria-hidden="true" className="ms-3 size-4" />}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>}

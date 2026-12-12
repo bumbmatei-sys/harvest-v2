@@ -42,7 +42,7 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   // Top bar: the visitor's profile button signs in and comes back; the one section pill reads Discover; the search button opens the app search.
   await expect(header.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fdiscover%3Fq%3Dprayer");
   await expect(header.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
-  // Dock: the type pills (the open search kept), then the five tabs with Discover open; no + button for a free account.
+  // Dock: the type pills (the open search kept), then the five tabs with Discover open; no + button for a visitor (FA-3: signed-in main screens only).
   const pills = dock.getByRole("navigation", { name: "Pages" }), tabs = dock.getByRole("navigation", { name: "Main menu" });
   await expect(pills.getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products"]);
   await expect(pills.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "page");
