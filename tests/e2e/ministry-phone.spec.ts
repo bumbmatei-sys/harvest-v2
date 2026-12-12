@@ -149,10 +149,10 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(phone.locator("[data-phone-back]")).toBeVisible();
     await audit(phone, "campaign-390-detail", true);
 
-    // Volunteers: a team with a shift today, the Next serving row in the full-screen team detail; a member's can't-serve request as a phone card.
-    // The shift starts at 23:00 UTC today, or 5 minutes from now once that has passed (signup refuses a shift that has started; CI runs late too).
-    const api = `/api/workspaces/${tenant}/volunteers`, today = new Date().toISOString().slice(0, 10);
-    const shiftStart = new Date(Math.max(Date.parse(`${today}T23:00:00Z`), Date.now() + 5 * 60_000)), shiftEnd = new Date(shiftStart.getTime() + 20 * 60_000);
+    // Volunteers: a team with an upcoming shift, the Next serving row in the full-screen team detail; a member's can't-serve request as a phone card.
+    // The shift starts 30 minutes from now, whatever the time of day (signup refuses a shift that has started; a fixed clock time broke late runs).
+    const api = `/api/workspaces/${tenant}/volunteers`;
+    const shiftStart = new Date(Date.now() + 30 * 60_000), shiftEnd = new Date(shiftStart.getTime() + 20 * 60_000);
     const ana = await member(browser, page, tenant, "Ana Pop");
     const roleId = (await (await page.request.post(api, { headers: { origin }, data: { action: "role", name: "Welcome team" } })).json()).id as string;
     const slotId = (await (await page.request.post(api, { headers: { origin }, data: { action: "slot", roleId, title: "Evening welcome", needed: 2, open: true,
