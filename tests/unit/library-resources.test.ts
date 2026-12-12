@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { offlineCapable, previewable, resourceHref, resourceKey, resourceKind, resourceSourceHref, type MyResource } from "../../src/lib/my-resources";
-import { deleteOfflineFiles, forgetOtherPeople, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
+import { deleteOfflineFiles, forgetOtherPeople, forgetOthersAfterSignIn, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
 import { signOut } from "../../src/lib/sign-out";
 import { matchesResource } from "../../src/components/library/resources-list";
 
@@ -94,6 +94,22 @@ describe("offline copies", () => {
     expect(await listOfflineFiles("user-a")).toEqual([]);
     vi.stubGlobal("caches", undefined);
     await expect(forgetOtherPeople("user-b")).resolves.toBeUndefined();
+  });
+  it("keeps only the person who just signed in, from the sign-in answer, and never throws", async () => {
+    const { stores, api } = fakeCaches();
+    vi.stubGlobal("window", { caches: api });
+    vi.stubGlobal("caches", api);
+    await saveOfflineFile("user-a", resource(), new Blob(["a"]));
+    await saveOfflineFile("user-b", resource(), new Blob(["b"]));
+    stores.set("harvest-offline-v2", new Map());
+    // No id in the answer: nothing is deleted.
+    for (const data of [null, undefined, {}, { user: null }, { user: { id: "" } }, { user: { id: 7 } }]) await forgetOthersAfterSignIn(data);
+    expect([...stores.keys()].sort()).toEqual(["harvest-downloads-user-a", "harvest-downloads-user-b", "harvest-offline-v2"]);
+    await forgetOthersAfterSignIn({ token: "t", user: { id: "user-b", email: "b@example.test" } });
+    expect([...stores.keys()].sort()).toEqual(["harvest-downloads-user-b", "harvest-offline-v2"]);
+    vi.stubGlobal("caches", { keys: async () => { throw new Error("blocked"); } });
+    await expect(forgetOthersAfterSignIn({ user: { id: "user-b" } })).resolves.toBeUndefined();
+    await expect(forgetOthersAfterSignIn({ get user(): never { throw new Error("odd answer"); } })).resolves.toBeUndefined();
   });
   it("does nothing where the browser has no Cache Storage", async () => {
     vi.stubGlobal("window", {});

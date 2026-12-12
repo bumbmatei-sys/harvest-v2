@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BookOpen, Bookmark, Church, GraduationCap, LogOut, MessagesSquare, NotebookPen, Receipt, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Receipt, Settings2, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -16,9 +16,8 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
 /**
  * The free app's top-left round profile button (prototype `circle('user-round')`). Signed in, it opens the account menu full screen (Harvest Mobile
  * M10; prototype `profileMenu`, Eden 38's one long list): the photo and name on top, then grouped rows to the person's profile, purchases, saved items,
- * learning, notes and communities, the free resources and response preferences, the switch to a ministry, and Sign out and Delete account last.
- * Every row opens a page that exists today (Preferences and a Help message form wait for their own server work). Signed out, it is a link to
- * sign-in that comes back to this screen.
+ * learning, notes and communities, Preferences and Notifications, Help with the free resources and response preferences, the switch to a ministry,
+ * and Sign out and Delete account last. Every row opens a page that exists today. Signed out, it is a link to sign-in that comes back to this screen.
  */
 export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolean; name?: string; returnTo: string }) {
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false);
@@ -35,12 +34,17 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
     { id: "yours", label: t("groupYours"), rows: [
       { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
       { id: "purchases", kind: "link", label: t("purchases"), icon: Receipt, href: "/account/purchases" },
-      { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/discover?saved=1" },
+      { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/account/saved" },
       { id: "learning", kind: "link", label: t("learning"), icon: GraduationCap, href: "/account/learning" },
       { id: "notes", kind: "link", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
+    { id: "settings", label: t("groupSettings"), rows: [
+      { id: "preferences", kind: "link", label: t("preferences"), icon: Settings2, href: "/account/preferences" },
+      { id: "notifications", kind: "link", label: t("notifications"), icon: Bell, href: "/account/notifications" },
+    ] },
     { id: "help", label: t("groupHelp"), rows: [
+      { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help" },
       { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
       { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
     ] },

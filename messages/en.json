@@ -13437,8 +13437,12 @@
     "menuBack": "Close your account",
     "personalAccount": "Personal account",
     "groupYours": "Yours",
+    "groupSettings": "Settings",
     "groupHelp": "Help",
     "groupAccount": "Account",
+    "preferences": "Preferences",
+    "notifications": "Notifications",
+    "help": "Help",
     "purchases": "Purchases",
     "saved": "Saved items",
     "learning": "Your learning",
@@ -14467,7 +14471,6 @@
   },
   "AccountScreens": {
     "back": "Back",
-    "more": "More",
     "preferences": {
       "title": "Preferences",
       "groupSettings": "Settings",

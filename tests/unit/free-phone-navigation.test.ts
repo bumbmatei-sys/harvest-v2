@@ -34,9 +34,17 @@ describe("free app phone menu (M2)", () => {
     expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/coming-soon/bible", "/coming-soon/events"]);
     expect(nav.section?.items.map((item) => [item.id, item.active])).toEqual([["read", true], ["plans", false], ["bookmarks", false]]);
     expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library"]);
-    expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes"]);
+    expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
     expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "activity", "yours", "discoverCommunities"]);
+  });
+});
+
+describe("Library pills (free app follow-ups, 12 Dec 2026)", () => {
+  it("open Learning, Notes, Resources and Downloads, never Coming soon; a visitor signs in first", () => {
+    const pills = (signedIn: boolean) => resolveFreePhoneNavigation({ tab: "library", page: "resources", signedIn }).nav.section!.items.map((item) => [item.id, item.href, item.active]);
+    expect(pills(true)).toEqual([["learning", "/account/learning", false], ["notes", "/account/notes", false], ["resources", "/account/resources", true], ["downloads", "/account/downloads", false]]);
+    expect(pills(false).map(([, href]) => href)).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"].map((href) => `/sign-in?next=${encodeURIComponent(href)}`));
   });
 });
 
