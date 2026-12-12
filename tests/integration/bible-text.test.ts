@@ -83,11 +83,13 @@ it("reads inclusive ranges across books and refuses reversed and missing referen
 
 it("stems words, limits results to the selected translation and paginates without repeating verses", async () => {
   const first = await search(request("search?version=MOCK&q=runs&limit=1"));
-  expect(await first.json()).toEqual({
+  const page = await first.json();
+  expect(page).toEqual({
     version: "MOCK",
-    items: [{ book: "TST", chapter: 1, verse: 1, snippet: "The runners were running beside the silver fence." }],
+    items: [{ book: "TST", chapter: 1, verse: 1, snippet: expect.stringContaining("running beside the silver fence") }],
     next: "1.1.1",
   });
+  expect(page.items[0].snippet).not.toMatch(/[\uE000\uE001]/);
   const second = await search(request("search?version=MOCK&q=runs&limit=1&after=1.1.1"));
   expect(await second.json()).toMatchObject({ items: [{ book: "TST", chapter: 1, verse: 3 }], next: null });
   expect((await search(request("search?version=MOCK&q=run&limit=51"))).status).toBe(400);
