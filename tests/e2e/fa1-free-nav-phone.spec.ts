@@ -59,6 +59,9 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await member.goto("/account/welcome");
   await expect(member.locator("[data-phone-tabs]")).toBeVisible();
   await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  // Home Overview has one page and nothing is creatable: no dock row, and the content keeps only the tab bar's space.
+  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
+  expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).toBe("6rem");
 
   await member.goto(`/communities/${slug}`);
   await member.getByRole("button", { name: "Join", exact: true }).click();
@@ -80,6 +83,9 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   expect(await tabs.locator("a").evaluateAll((links) => links.every((link) => [...link.querySelectorAll("span")].every((span) => span.classList.contains("sr-only") || !span.textContent?.trim())))).toBe(true);
   const plus = dock.locator("[data-phone-create]");
   await expect(plus).toBeVisible();
+  // The + alone is a dock row: the row is drawn and the content reserves its space (the default --phone-dock-space).
+  await expect(dock).toHaveAttribute("data-dock-row", "");
+  expect(await member.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--phone-dock-space").trim())).not.toBe("6rem");
   expect([(await plus.boundingBox())!.width, (await plus.boundingBox())!.height]).toEqual([44, 44]);
   await audit(member, "free-home");
 

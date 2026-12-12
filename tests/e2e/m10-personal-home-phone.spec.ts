@@ -89,6 +89,11 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
   await expect(home.locator("[data-home-empty=purchases]")).toHaveText("Nothing purchased yet");
   await audit(member, "home-empty");
+  // One page in the section and nothing to create (no community yet, FA-3): no pill row at all (founder, 11 Dec 2026), no +, and the content keeps
+  // only the tab bar's space.
+  await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
 
   // Join, enrol and finish one lesson; the host then posts an announcement.
   await member.goto(`/communities/${slug}`);
@@ -130,9 +135,11 @@ test("personal Home on phones: communities, quick tiles, learning, notifications
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(5);
   await expect(member.locator("[data-phone-dock]").getByRole("link", { name: "Activity" })).toHaveCount(0);
-  // One page in the section: no pill row at all (founder, 11 Dec 2026), and the content keeps only the tab bar's space.
+  // One page in the section, so no page pills; the member can now post in Youth Group, so the FA-3 + shares the dock row (the row is drawn and the
+  // content keeps its space; the last block still clears the dock below).
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
-  await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
+  await expect(member.locator("[data-phone-create]")).toBeVisible();
+  await expect(member.locator("[data-phone-dock]")).toHaveAttribute("data-dock-row", "");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);
