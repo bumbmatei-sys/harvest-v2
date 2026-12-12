@@ -2726,3 +2726,18 @@ export const driveMarkColors = {
 /** Docs editor: the text colours and highlights offered in the toolbar and the slash menu (nine each, in this order: red, orange, yellow, green, cyan, blue, purple, pink, gray). The server accepts any six-digit hex value. */
 export const docTextColors = ["#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#2563eb", "#7c3aed", "#db2777", "#6b7280"] as const;
 export const docHighlightColors = ["#fecaca", "#fed7aa", "#fef08a", "#bbf7d0", "#a5f3fc", "#bfdbfe", "#ddd6fe", "#fbcfe8", "#e5e7eb"] as const;
+/**
+ * Bible reader page colours (free app, founder 12 Dec 2026): the reading themes offered as swatches in the reader's Fonts and settings sheet.
+ * They colour the reading page only, independent of the app theme; `app` (not listed here) keeps the app's own tokens. `muted` is the verse
+ * numbers and headings (at least 4.5:1 on `background`); `surface` the round buttons and the chapter pill on the page.
+ */
+export const READING_THEMES = {
+  white: { scheme: "light", background: "#ffffff", foreground: "#1a1a1a", muted: "#5f6368", surface: "#f1f1f1", border: "#dedede" },
+  cream: { scheme: "light", background: "#f8f3ea", foreground: "#2b2620", muted: "#665c51", surface: "#eee5d6", border: "#ddd2bf" },
+  grey: { scheme: "light", background: "#eceeef", foreground: "#1f2326", muted: "#51585e", surface: "#dfe2e4", border: "#cbd0d3" },
+  sepia: { scheme: "light", background: "#f4ead5", foreground: "#3b2f1e", muted: "#67563d", surface: "#e9dbbd", border: "#d9c7a3" },
+  dark: { scheme: "dark", background: "#2b2d2f", foreground: "#e6e4df", muted: "#adaba5", surface: "#3a3c3f", border: "#4d4f53" },
+  navy: { scheme: "dark", background: "#1c2a3e", foreground: "#e3e8ef", muted: "#a9b5c6", surface: "#283850", border: "#3a4c68" },
+  black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
+} as const;
+export type ReadingTheme = keyof typeof READING_THEMES;

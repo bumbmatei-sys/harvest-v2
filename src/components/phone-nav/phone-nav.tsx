@@ -11,15 +11,15 @@ export { PhoneBackButton, PhonePageTitle } from "./page-title";
  * Harvest Mobile phone dock (M1): the open section's page pills with the + button (section home pages only), above the bottom tabs. Phones only (hidden from lg); it
  * floats over the content, which reserves its height. Layout from the founder's prototype; parts from the approved kit items (M0 list rows 1 to 6).
  */
-export function PhoneDock({ nav }: { nav: PhoneNavigation }) {
+export function PhoneDock({ nav, row: custom }: { nav: PhoneNavigation; /** Replaces the pill row with a screen's own bar (the Bible reader's chapter pill). */ row?: React.ReactNode }) {
   // The + shows only on the Home tab's section home pages (Overview, Office, Ministry); every other page has its own create control (founder,
   // 4 Dec 2026: "that plus button should only be in the main screens, not when a section or a feature is opened"). The free app picks its own
   // main screens (`createHere`, FA-3). The pills start at the left and size to their content, with or without the + (prototype "Shared layout",
   // FA-1; they were centred before).
   // A section with one page for this person draws no pill row (founder, 11 Dec 2026); the content's bottom space follows (`data-dock-row`, globals.css).
-  const { pills, create } = phoneDockRow(nav), row = pills !== null || create;
+  const { pills, create } = phoneDockRow(nav), row = custom !== undefined || pills !== null || create;
   return <div data-phone-dock data-dock-row={row ? "" : undefined} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 px-3.5 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.875rem+env(safe-area-inset-left))] pr-[calc(0.875rem+env(safe-area-inset-right))] lg:hidden">
-    {row && <div className="pointer-events-auto flex items-center gap-2">
+    {custom !== undefined ? <div className="pointer-events-auto flex items-center gap-2" data-dock-custom="">{custom}</div> : row && <div className="pointer-events-auto flex items-center gap-2">
       {/* The prototype's dock is a grid (pills, then the + in its own column), so the + stays at the right edge even with one page pill. */}
       <div className="flex min-w-0 flex-1">{pills && <PhonePagePills section={pills} />}</div>
       {create && <PhoneCreateMenu groups={nav.create} />}

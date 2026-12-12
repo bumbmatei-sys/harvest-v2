@@ -27,6 +27,6 @@ export function FreePhoneHeader(props: FreePhoneProps) {
     <PhoneSearch tabs={search} />
   </div>;
 }
-export function FreePhoneDock(props: FreePhoneProps) {
-  return <PhoneDock nav={useFreeNavigation(props).nav} />;
+export function FreePhoneDock({ row, ...props }: FreePhoneProps & { /** A screen's own bar in place of the page pills (the Bible reader's chapter pill). */ row?: React.ReactNode }) {
+  return <PhoneDock nav={useFreeNavigation(props).nav} row={row} />;
 }
