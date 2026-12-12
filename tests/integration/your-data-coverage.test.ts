@@ -29,6 +29,7 @@ const exported = {
     notification_area_preferences: "user_id",
     office_bookmarks: "user_id",
     office_browser_settings: "user_id",
+    home_layouts: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     church_referral_secrets: "subject_user_id",

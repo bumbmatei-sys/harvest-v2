@@ -5597,6 +5597,23 @@ export const churchReferralRetentionStatus = pgTable("church_referral_retention_
   lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull(),
 }, t => [check("church_referral_retention_singleton", sql`${t.singleton}`)]);
 
+// Harvest Mobile M19 (0236): each person's phone Home in one ministry: block order, hidden blocks and quick-action tiles. Private to the person; the row
+// goes with the membership. Lists match src/lib/home-layout.ts.
+export const homeLayouts = pgTable("home_layouts", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  blockOrder: text("block_order").array().notNull(),
+  hiddenBlocks: text("hidden_blocks").array().notNull(),
+  quickActions: text("quick_actions").array().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId] }),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_blocks", sql`${t.blockOrder} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.blockOrder}) = 6`),
+  check("home_layout_hidden", sql`${t.hiddenBlocks} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.hiddenBlocks}) <= 6`),
+  check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),
+]);
+
 // Office browser (0232): bookmarks and the notice dismissal, private per person and ministry. Rows go with the membership. Open tabs are never stored.
 // The address is the http(s) address the person bookmarked; Harvest never fetches, proxies or stores the site itself.
 export const officeBookmarks = pgTable("office_bookmarks", {
