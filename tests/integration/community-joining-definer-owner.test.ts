@@ -28,10 +28,12 @@ const definers = ["public.community_definer_reset()", "public.community_public(t
   "public.community_user_can_read(uuid,uuid,text)", "public.community_notify(uuid,uuid,text,text,text,text,uuid,jsonb)", "public.community_notify_as(text,uuid,uuid,text,text,text,text,uuid,jsonb)", "public.community_notify_reply(uuid,uuid,uuid,uuid,text)", "public.community_notify_hosts(uuid,uuid,text)",
   "public.community_notifications_list(text,integer)", "public.community_notifications_read(text,uuid[])", "public.community_notification_prefs_save(text,boolean,boolean,boolean,boolean)",
   "public.community_welcome_dismiss(text)", "public.community_purge_notifications()",
+  // Notification actor projection (0240)
+  "public.community_notice_actor(uuid,uuid,text,text,boolean,text)",
   // C15b (0042)
   "public.community_email_enqueue(integer)", "public.community_email_claim(integer)", "public.community_email_complete(uuid,text,text)",
   "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)"];
-const tables = ["communities", "community_memberships", "entitlements", "community_invites", "community_member_invite_links", "community_member_invite_referrals", "community_support_threads", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
+const tables = ["communities", "community_memberships", "entitlements", "community_member_profiles", "community_invites", "community_member_invite_links", "community_member_invite_referrals", "community_support_threads", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenant: string, open: string, hidden: string;
 let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
@@ -54,7 +56,7 @@ beforeAll(async () => {
   await fixture.admin.query(`grant select on users to ${role}`);
   const { rows: [{ owner }] } = await fixture.admin.query("select current_user as owner");
   const { rows: policies } = await fixture.admin.query(`select tablename, policyname, cmd, qual, with_check from pg_policies
-    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%', 'notification_area_producer_lookup', 'member_invite_scope', 'member_invite_settings_owner', 'support_scope'])`, [tables, owner]);
+    where schemaname = 'public' and tablename = any($1) and $2 = any(roles) and policyname like any(array['community_definer%', 'discover_definer%', 'chat_%', 'community_live_staff_%', 'dm_%', 'notification_area_producer_lookup', 'member_invite_scope', 'member_invite_settings_owner', 'member_profiles_scoped_owner', 'support_scope'])`, [tables, owner]);
   // Every table the definers touch has an owner policy, and none is unconditional.
   expect([...new Set(policies.map((policy) => policy.tablename))].sort()).toEqual([...tables].sort());
   for (const policy of policies) expect(`${policy.qual ?? ""} ${policy.with_check ?? ""}`, `${policy.tablename}.${policy.policyname}`).toMatch(/current_setting/);
