@@ -204,6 +204,8 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     await page.goto(path);
+    // Phones (FA-6): wait for the learner's phone screen (chosen once hydrated) before the checks.
+    if (width < 1024 && /\/learn(\?|$)/.test(path)) await expect(page.locator("[data-phone-lesson], [data-phone-course]").first()).toBeVisible();
     await ready();
     await check(page, name, width, scheme);
     await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, fullPage: true });

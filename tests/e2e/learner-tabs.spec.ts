@@ -113,7 +113,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   await expect(learner.locator("[data-phone-lesson]")).toBeVisible();
   await expect(learner.locator("[data-phone-dock]")).toHaveCount(0);
   await expect(learner.locator("[data-free-phone-header]")).toHaveCount(0);
-  const pill = await learner.locator("article").getByRole("navigation", { name: "Lesson" }).boundingBox();
+  const pill = await learner.locator("[data-phone-lesson]").getByRole("navigation", { name: "Lesson" }).boundingBox();
   expect(pill!.height).toBeGreaterThanOrEqual(44);
 
   const screens: [string, Page, string, () => Promise<void>][] = [
@@ -141,6 +141,8 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     await page.goto(path);
+    // Phones (FA-6): the learner chooses its phone screen once hydrated; wait for it so the checks see the phone screen, not the server markup.
+    if (width < 1024 && /\/learn(\?|$)/.test(path)) await expect(page.locator("[data-phone-lesson], [data-phone-course]").first()).toBeVisible();
     await ready();
     await check(page, name, width, scheme);
     await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, fullPage: true });
