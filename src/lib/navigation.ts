@@ -486,7 +486,7 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   ] }] },
   { id: "library", label: "phoneLibrary", icon: Library, sections: [{ id: "myLibrary", label: "phoneYourLibrary", pages: [
     { id: "learning", label: "phoneLearning", icon: GraduationCap, href: "/account/learning" }, { id: "notes", label: "phoneNotes", icon: FileText, href: "/account/notes" },
-    { id: "resources", label: "phoneResources", icon: Package, href: null }, { id: "downloads", label: "phoneDownloads", icon: Download, href: null },
+    { id: "resources", label: "phoneResources", icon: Package, href: "/account/resources" }, { id: "downloads", label: "phoneDownloads", icon: Download, href: "/account/downloads" },
   ] }] },
   { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
     { id: "read", label: "phoneRead", icon: BookOpen, href: null }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: null },

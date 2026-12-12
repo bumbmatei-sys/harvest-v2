@@ -9,7 +9,7 @@ import { BookOpenCheck, Bookmark, Compass, NotebookPen, type LucideIcon } from "
 export type PersonalQuickAction = { id: "notes" | "saved" | "learning" | "discover"; label: "notes" | "saved" | "learning" | "discover"; icon: LucideIcon; href: string };
 export const personalQuickActions: readonly PersonalQuickAction[] = [
   { id: "notes", label: "notes", icon: NotebookPen, href: "/account/notes" },
-  { id: "saved", label: "saved", icon: Bookmark, href: "/discover?saved=1" },
+  { id: "saved", label: "saved", icon: Bookmark, href: "/account/saved" },
   { id: "learning", label: "learning", icon: BookOpenCheck, href: "/account/learning" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
 ];

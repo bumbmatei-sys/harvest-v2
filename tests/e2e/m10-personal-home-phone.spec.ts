@@ -114,7 +114,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // The four quick actions (fixed default set), as the prototype's pill buttons since FA-8 (fa8-free-home-phone.spec.ts).
   const quick = home.locator("[data-personal-quick] a");
   await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
-  expect(await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(["/account/notes", "/discover?saved=1", "/account/learning", "/discover"]);
+  expect(await quick.evaluateAll((links) => links.map((link) => link.getAttribute("href")))).toEqual(["/account/notes", "/account/saved", "/account/learning", "/discover"]);
   expect((await quick.first().boundingBox())!.height).toBe(44);
   // Continue learning: the course with its next lesson.
   const learning = home.locator("[data-slot=learning-path]");
@@ -163,8 +163,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
   const menu = member.getByRole("dialog", { name: "Your account" });
   await expect(menu.locator("[data-free-account-profile]")).toContainText("Personal account");
-  const rows: [string, string][] = [["Your profile", "/account/profile"], ["Purchases", "/account/purchases"], ["Saved items", "/discover?saved=1"], ["Your learning", "/account/learning"],
-    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
+  const rows: [string, string][] = [["Your profile", "/account/profile"], ["Purchases", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
+    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Preferences", "/account/preferences"], ["Notifications", "/account/notifications"],
+    ["Help", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
     ["Switch to ministry", "/workspaces"], ["Delete account", "/account/delete"]];
   for (const [name, href] of rows) await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();

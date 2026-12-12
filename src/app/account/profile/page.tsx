@@ -3,10 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { pageSession } from "@/server/page-session";
 import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
-import { discoverGateOpen } from "@/server/discover/gate";
 import { AccountProfileForm } from "@/components/account-profile-form";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
-import { ProfileMore } from "@/components/account/profile-more";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { YourData } from "@/components/your-data";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -17,8 +15,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 
 /**
  * The personal profile. Desktop keeps the page as it was (brand header, title, email, the form, Your data). Phones (FA-4; prototype personal-account.js
- * `profile`) get a native full screen: the back bar, the initials and name with the email, the compact form with a full-width Save pill at the bottom,
- * then links to Preferences, Saved items and Help (Download my data and Delete account live in Preferences).
+ * `profile`) get a native full screen: the back bar, the initials and name with the email and the compact form with a full-width Save pill at the bottom.
+ * Preferences, Saved items and Help open from the account menu (Download my data and Delete account live in Preferences).
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
@@ -36,7 +34,6 @@ export default async function PersonalProfile() {
       <div className="max-w-xl"><AccountProfileForm mode="profile" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} /></div>
       <div className="max-w-xl max-lg:hidden"><YourData /></div>
       <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/account/welcome">{t("accountHome")}</Link></Button>
-      <div className="lg:hidden"><ProfileMore saved={discoverGateOpen()} /></div>
     </div>
   </PublicFrame>;
 }

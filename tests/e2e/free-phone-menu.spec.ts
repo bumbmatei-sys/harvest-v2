@@ -75,7 +75,7 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await pills.getByRole("link", { name: "Courses" }).click();
   await expect(page).toHaveURL(/\/discover\?q=prayer&type=course$/);
   await expect(pills.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
-  // Bible, Library and Events open the shared Coming soon screen in the same menu.
+  // Bible and Events open the shared Coming soon screen in the same menu (Library's pills open built screens; the Library address still renders it).
   await tabs.getByRole("link", { name: "Bible" }).click();
   await expect(page).toHaveURL(/\/coming-soon\/bible$/);
   await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
