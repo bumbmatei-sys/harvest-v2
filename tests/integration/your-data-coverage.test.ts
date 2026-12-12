@@ -20,6 +20,8 @@ const exported = {
     community_files: "uploader_id",
     community_likes: "user_id",
     community_member_profiles: "user_id",
+    community_member_invite_links: "user_id",
+    community_member_invite_referrals: "invitee_id inviter_id",
     community_memberships: "user_id",
     community_message_reactions: "user_id",
     community_messages: "author_id",
@@ -29,6 +31,7 @@ const exported = {
     notification_area_preferences: "user_id",
     office_bookmarks: "user_id",
     office_browser_settings: "user_id",
+    home_layouts: "user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     church_referral_secrets: "subject_user_id",
@@ -268,6 +271,8 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND a.attnum > 0 AND NOT a
     OR (a.atttypid IN ('text'::regtype, 'uuid'::regtype) AND (a.attname ~ '_by$'
       OR a.attname ~ '(^|_)(actor|assignee|author|owner|reviewer|recipient|reporter|reader|uploader|handler|donor|payer|blocker|blocked)_id$'))
     OR (c.relname = 'discover_review_events' AND a.attname = 'reviewer')
+    -- This subject is linked through the composite community membership key.
+    OR (c.relname = 'community_member_invite_referrals' AND a.attname = 'inviter_id')
     OR (c.relname = 'users' AND a.attname = 'id')
     OR EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint f WHERE f.conrelid = c.oid AND f.contype = 'f'

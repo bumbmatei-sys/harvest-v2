@@ -214,7 +214,7 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
             .where(and(childKey(tenant, id), eq(socialPosts.connectionId, preview.account.id)));
         } else {
           await tx.insert(socialPosts).values({ ...time, status: "scheduled", tenantId: tenant, draftId: id, connectionId: preview.account.id,
-            createdBy: user, idempotencyKey: randomUUID(), content: preview.content, delivery: { type: draft.document.type, media: preview.attachments, options: preview.options } });
+            createdBy: user, idempotencyKey: randomUUID(), content: preview.content, delivery: { type: draft.document.type, media: preview.attachments, options: preview.options, ...(preview.thread.length ? { thread: preview.thread } : {}) } });
         }
       }
       await tx.update(socialDrafts).set({ status: "submitted", ...clearReview, ...version(draft) }).where(draftKey(tenant, id));

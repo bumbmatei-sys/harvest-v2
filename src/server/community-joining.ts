@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { communities, communityMemberships, workspaceMembers } from "../db/schema";
-import { hashSecret } from "../lib/community-listing";
+import { communityInviteHash } from "./community-member-invites";
 import { leaveReasons } from "../lib/community-stats";
 import type { Answers, Question } from "../lib/questions";
 import { can } from "../lib/permissions";
@@ -21,13 +21,13 @@ export type PublicCommunity = { id: string; slug: string; name: string; tagline:
   visibility: string; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; rulesList: string[]; rulesVersion: number;
   joinQuestions: Question[]; questionsVersion: number; invited: boolean };
 export type DiscoverItem = { id: string; slug: string; name: string; tagline: string | null; hostName: string; pricing: string; admission: string[]; updatedAt: string };
-const inviteToken = z.string().regex(/^[a-f0-9]{64}$/);
+const inviteToken = z.string().regex(/^(?:m_)?[a-f0-9]{64}$/);
 
 /** Public page data, or null when the community is not published or not visible (hidden without a valid invitation). */
 export async function getPublicCommunity(db: Database, slug: string, invite?: string): Promise<PublicCommunity | null> {
   const parsed = communitySlug.safeParse(slug);
   if (!parsed.success) return null;
-  const hash = invite && inviteToken.safeParse(invite).success ? hashSecret(invite) : null;
+  const hash = invite && inviteToken.safeParse(invite).success ? communityInviteHash(invite) : null;
   return db.transaction(async (tx) => (await tx.execute<{ v: PublicCommunity | null }>(sql`select public.community_public(${parsed.data}, ${hash}) as v`)).rows[0]?.v ?? null);
 }
 
@@ -62,7 +62,7 @@ export async function enterCommunity(db: Database, userId: string, slug: string,
   const input = enterInput.parse(raw), parsed = communitySlug.parse(slug), answers = JSON.stringify(cleanAnswers(input.answers));
   const outcome = await withUser(db, userId, async (tx) => {
     const o = (await tx.execute<{ o: string }>(sql`select public.community_enter(${parsed}, ${input.rulesVersion},
-    ${input.questionsVersion}, ${answers}::jsonb, ${input.adult}, ${input.invite ? hashSecret(input.invite) : null}, ${input.inviteId ?? null}::uuid) as o`)).rows[0].o;
+    ${input.questionsVersion}, ${answers}::jsonb, ${input.adult}, ${input.invite ? communityInviteHash(input.invite) : null}, ${input.inviteId ?? null}::uuid) as o`)).rows[0].o;
     // C20: a new open join from a QR page's recommended community adds one to that page's count (no person is linked; a failure never blocks the join).
     if (o === "joined" && input.qr && !input.invite && !input.inviteId) await countLandingJoin(tx, input.qr, parsed);
     return o;

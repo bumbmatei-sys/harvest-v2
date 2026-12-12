@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 756 |
-| Role matrix | 673 |
+| Explicit API methods | 762 |
+| Role matrix | 679 |
 | Not covered by ministry roles | 83 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -186,6 +186,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/communities/[slug]/live/[eventId]/prayer/review/[requestId]` | PATCH | PATCH |
 | `/api/communities/[slug]/live/control-room` | GET | GET |
 | `/api/communities/[slug]/live/control-room/[eventId]` | GET, POST | GET, POST |
+| `/api/communities/[slug]/member-invite` | POST, PUT, PATCH | POST, PUT, PATCH |
 | `/api/communities/[slug]/members/[userId]` | GET | GET |
 | `/api/communities/[slug]/moderation` | POST | POST |
 | `/api/communities/[slug]/moderation/appeals` | GET, POST | GET, POST |
@@ -512,6 +513,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/giving/statements` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/giving/statements/review` | POST | POST |
 | `/api/workspaces/[tenantId]/home` | GET | GET |
+| `/api/workspaces/[tenantId]/home-layout` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/workspaces/[tenantId]/home/activity` | GET | GET |
 | `/api/workspaces/[tenantId]/invitations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/invitations/[invitationId]` | POST, DELETE | POST, DELETE |

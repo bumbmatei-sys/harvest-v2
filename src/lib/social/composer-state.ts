@@ -2,7 +2,7 @@ import { platformCharacterCounters, type CharacterCount } from "./characters";
 import type { ComposerInput, ComposerOptions } from "./composer";
 import { mediaKind, mediaRulesFor, type MediaKind } from "./media";
 import type { ConnectionView } from "./api";
-import type { DraftType, SocialPlatform } from "./platforms";
+import { supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
 /** An attachment in the composer. Only `ready` files go to the server: a file that is still uploading or was quarantined is never sent. */
 export type Attachment = {
@@ -22,20 +22,28 @@ export type DestinationOptions = {
   tiktokPrivacy: "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY" | ""; tiktokConfirmed: boolean;
   coverTimeMs: number | null; coverFileId: string | null;
 };
-export type DestinationState = { custom: boolean; content: string; /** null: every attachment. */ mediaKeys: string[] | null; options: DestinationOptions };
+/** A post after the first in a thread; the key only keeps the editor's rows stable. */
+export type ThreadPart = { key: string; text: string };
+export const threadKey = () => globalThis.crypto.randomUUID();
+export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: every attachment. */ mediaKeys: string[] | null; options: DestinationOptions };
 export type ComposerState = {
-  type: DraftType; content: string; connectionIds: string[]; attachments: Attachment[]; shared: SharedOptions;
+  type: DraftType; content: string; /** The shared thread after the first post; only thread platforms publish it. */ thread: ThreadPart[]; connectionIds: string[]; attachments: Attachment[]; shared: SharedOptions;
   /** Per platform, as the draft API keys its variants. */
   destinations: Partial<Record<SocialPlatform, DestinationState>>;
 };
 export const emptyOptions = (): DestinationOptions => ({
   format: "", title: "", subreddit: "", boardId: "", channelId: "", tiktokPrivacy: "", tiktokConfirmed: false, coverTimeMs: null, coverFileId: null,
 });
-export const emptyDestination = (): DestinationState => ({ custom: false, content: "", mediaKeys: null, options: emptyOptions() });
-export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", connectionIds: [], attachments: [], shared: emptyShared(), destinations: {} });
+export const emptyDestination = (): DestinationState => ({ custom: false, content: "", thread: [], mediaKeys: null, options: emptyOptions() });
+export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", thread: [], connectionIds: [], attachments: [], shared: emptyShared(), destinations: {} });
 
 export const destinationOf = (state: ComposerState, platform: SocialPlatform): DestinationState => state.destinations[platform] ?? emptyDestination();
 export const destinationText = (state: ComposerState, platform: SocialPlatform) => { const own = destinationOf(state, platform); return own.custom ? own.content : state.content; };
+/** The thread after the first post that this platform publishes: its own when it has its own text, else the shared one (thread platforms only). */
+export const destinationThread = (state: ComposerState, platform: SocialPlatform): ThreadPart[] => {
+  const own = destinationOf(state, platform);
+  return own.custom ? own.thread : supportsThread(platform) ? state.thread : [];
+};
 export const destinationMedia = (state: ComposerState, platform: SocialPlatform) => {
   const keys = destinationOf(state, platform).mediaKeys;
   return state.attachments.filter(item => item.phase === "ready" && (keys === null || keys.includes(item.key)));
@@ -96,10 +104,12 @@ export function buildDocument(state: ComposerState, connections: readonly (Caps 
     const own = destinationOf(state, platform), items = destinationMedia(state, platform), connection = chosen.find(entry => entry.platform === platform)!;
     const options = buildOptions(connection, state.type, state.shared, own.options, mediaMode(items));
     const customMedia = own.mediaKeys !== null;
-    if (own.custom || customMedia) variants[platform] = { mode: "custom", ...(own.custom ? { content: own.content } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
+    const ownThread = own.custom && state.type === "post" && own.thread.length ? { thread: own.thread.map(part => part.text) } : {};
+    if (own.custom || customMedia) variants[platform] = { mode: "custom", ...(own.custom ? { content: own.content, ...ownThread } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
     else if (options) variants[platform] = { mode: "same", options };
   }
-  return { type: state.type, content: state.content, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants };
+  const thread = state.type === "post" && state.thread.length && platforms.some(supportsThread) ? { thread: state.thread.map(part => part.text) } : {};
+  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants };
 }
 
 /** Whether the post can be sent for review: text or media, at least one destination, and nothing still uploading. */
@@ -115,7 +125,8 @@ export { mediaKind, mediaRulesFor };
 
 /** Restores the editor from a stored document. Attachments come back as placeholders: the draft stores file ids, not names or previews. */
 export function stateFromDocument(document: ComposerInput): ComposerState {
-  const state: ComposerState = { ...emptyComposer(document.type), content: document.content, connectionIds: [...document.connectionIds] };
+  const parts = (texts: readonly string[] | undefined) => (texts ?? []).map(text => ({ key: threadKey(), text }));
+  const state: ComposerState = { ...emptyComposer(document.type), content: document.content, thread: parts(document.thread), connectionIds: [...document.connectionIds] };
   state.attachments = document.media.map((item, index) => ({ key: item.fileId, fileId: item.fileId, name: `Attachment ${index + 1}`, mime: "application/octet-stream", size: 0, kind: "document",
     previewUrl: null, altText: item.altText ?? "", phase: "ready", progress: 100, error: null }));
   for (const [platform, variant] of Object.entries(document.variants) as [SocialPlatform, NonNullable<ComposerInput["variants"][SocialPlatform]>][]) {
@@ -131,7 +142,7 @@ export function stateFromDocument(document: ComposerInput): ComposerState {
       if (source.tiktok) options.tiktokPrivacy = source.tiktok.privacy; // the confirmation is never restored: it is given again before each send
     }
     state.destinations[platform] = variant.mode === "custom"
-      ? { custom: variant.content !== undefined, content: variant.content ?? "", mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options }
+      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options }
       : { ...emptyDestination(), options };
   }
   return state;

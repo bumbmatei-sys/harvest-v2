@@ -31,6 +31,8 @@ export function ReviewDialog({ open, onOpenChange, destinations, expiresAt, onCo
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">{platformLabels[destination.account.platform]} <span className="font-normal text-muted-foreground">{destination.account.displayName}</span></span>
             <span className="text-xs text-muted-foreground">{t("files", { count: destination.attachments.length })}</span></div>
           <p className="whitespace-pre-wrap break-words text-sm">{destination.content || t("noText")}</p>
+          {destination.thread?.map((part, index) => <p key={index} className="whitespace-pre-wrap break-words border-t pt-1 text-sm" data-testid="review-thread-part">
+            <span className="block text-xs text-muted-foreground">{t("threadPart", { index: index + 2, total: (destination.thread?.length ?? 0) + 1 })}</span>{part}</p>)}
           {destination.options?.tiktok && <p className="text-xs text-muted-foreground" data-testid="review-tiktok">{t("tiktok", { privacy: t(`privacy.${destination.options.tiktok.privacy}`) })}</p>}
           {destination.options?.firstComment && <p className="text-xs text-muted-foreground">{t("firstComment", { text: destination.options.firstComment })}</p>}
         </li>)}

@@ -1,6 +1,6 @@
 {
   "id": "24689caf-d93e-4551-9a48-340851393eed",
-  "prevId": "6b130a59-5a69-425f-9cd5-8f3296b9877f",
+  "prevId": "8c4abab4-afa9-4ff8-8a08-f39d935d8afd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13389,6 +13389,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "member_invites_enabled": {
+          "name": "member_invites_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         }
       },
       "indexes": {
@@ -19048,7 +19055,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -37362,6 +37369,93 @@
       },
       "isRLSEnabled": false
     },
+    "public.home_layouts": {
+      "name": "home_layouts",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_order": {
+          "name": "block_order",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hidden_blocks": {
+          "name": "hidden_blocks",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quick_actions": {
+          "name": "quick_actions",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "home_layouts_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
+          "name": "home_layouts_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+          "tableFrom": "home_layouts",
+          "tableTo": "workspace_members",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "home_layouts_tenant_id_user_id_pk": {
+          "name": "home_layouts_tenant_id_user_id_pk",
+          "columns": [
+            "tenant_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "home_layout_blocks": {
+          "name": "home_layout_blocks",
+          "value": "\"home_layouts\".\"block_order\" <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(\"home_layouts\".\"block_order\") = 6"
+        },
+        "home_layout_hidden": {
+          "name": "home_layout_hidden",
+          "value": "\"home_layouts\".\"hidden_blocks\" <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(\"home_layouts\".\"hidden_blocks\") <= 6"
+        },
+        "home_layout_quick": {
+          "name": "home_layout_quick",
+          "value": "\"home_layouts\".\"quick_actions\" <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(\"home_layouts\".\"quick_actions\") <= 8"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.jobs": {
       "name": "jobs",
       "schema": "",
@@ -49840,11 +49934,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "community_calendar_hash": {
-          "name": "community_calendar_hash",
-          "type": "text",
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         },
         "community_calendar_created_at": {
           "name": "community_calendar_created_at",
@@ -49852,12 +49947,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
+        "community_calendar_hash": {
+          "name": "community_calendar_hash",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {
@@ -49897,13 +49991,13 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "user_profile_community_calendar": {
-          "name": "user_profile_community_calendar",
-          "value": "(\"user_profiles\".\"community_calendar_hash\" is null and \"user_profiles\".\"community_calendar_created_at\" is null)\n    or (\"user_profiles\".\"community_calendar_hash\" is not null and \"user_profiles\".\"community_calendar_created_at\" is not null and \"user_profiles\".\"community_calendar_hash\" ~ '^[0-9a-f]{64}$')"
-        },
         "user_profile_city_region": {
           "name": "user_profile_city_region",
           "value": "\"user_profiles\".\"city_region\" is null or length(\"user_profiles\".\"city_region\") between 1 and 200"
+        },
+        "user_profile_community_calendar": {
+          "name": "user_profile_community_calendar",
+          "value": "(\"user_profiles\".\"community_calendar_hash\" is null and \"user_profiles\".\"community_calendar_created_at\" is null)\n    or (\"user_profiles\".\"community_calendar_hash\" is not null and \"user_profiles\".\"community_calendar_created_at\" is not null and \"user_profiles\".\"community_calendar_hash\" ~ '^[0-9a-f]{64}$')"
         }
       },
       "isRLSEnabled": false
@@ -51723,6 +51817,240 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_member_invite_referrals": {
+      "name": "community_member_invite_referrals",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invitee_id": {
+          "name": "invitee_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inviter_id": {
+          "name": "inviter_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "community_member_invite_referral_inviter_idx": {
+          "name": "community_member_invite_referral_inviter_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "community_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inviter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "community_member_invite_referrals_invitee_id_users_id_fk": {
+          "name": "community_member_invite_referrals_invitee_id_users_id_fk",
+          "tableFrom": "community_member_invite_referrals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "invitee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "community_member_invite_referrals_application_id_community_applications_id_fk": {
+          "name": "community_member_invite_referrals_application_id_community_applications_id_fk",
+          "tableFrom": "community_member_invite_referrals",
+          "tableTo": "community_applications",
+          "columnsFrom": [
+            "application_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "community_member_invite_referral_inviter_fk": {
+          "name": "community_member_invite_referral_inviter_fk",
+          "tableFrom": "community_member_invite_referrals",
+          "tableTo": "community_memberships",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "inviter_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_member_invite_referrals_tenant_id_community_id_invitee_id_pk": {
+          "name": "community_member_invite_referrals_tenant_id_community_id_invitee_id_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "invitee_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_member_invite_referral_distinct_people": {
+          "name": "community_member_invite_referral_distinct_people",
+          "value": "\"community_member_invite_referrals\".\"invitee_id\" <> \"community_member_invite_referrals\".\"inviter_id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_member_invite_links": {
+      "name": "community_member_invite_links",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_id": {
+          "name": "community_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "generation": {
+          "name": "generation",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "community_member_invite_hash_idx": {
+          "name": "community_member_invite_hash_idx",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "community_member_invite_membership_fk": {
+          "name": "community_member_invite_membership_fk",
+          "tableFrom": "community_member_invite_links",
+          "tableTo": "community_memberships",
+          "columnsFrom": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_member_invite_links_tenant_id_community_id_user_id_pk": {
+          "name": "community_member_invite_links_tenant_id_community_id_user_id_pk",
+          "columns": [
+            "tenant_id",
+            "community_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_member_invite_token_hash": {
+          "name": "community_member_invite_token_hash",
+          "value": "\"community_member_invite_links\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false

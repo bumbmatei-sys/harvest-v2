@@ -166,7 +166,7 @@ Launch-scope systems (`docs/prd/professional-v1-launch-scope.md`): CRM; Giving (
 | Forum (categories, pinned, post, comments, likes, save) | `personal-connect.js` | 25 | `/communities/[slug]/forum`, `/posts/[postId]` | BUILT-desktop-only | M13 | Communities |
 | Events (upcoming/past, detail, RSVP, calendar sync) | `personal-connect.js` | 22, 24 | `/communities/[slug]/events`, `/events/[eventId]` | BUILT-desktop-only | M13 | Communities |
 | Messages and people (DMs, member profile) | `personal-connect.js` | 23 | `/communities/[slug]/messages`, `/members`, `/members/[userId]` | BUILT-desktop-only | M13/M20 | Communities |
-| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-phone: More menu with Members, Copy link (page address), Rules, Your answers (M20); personal invite link and Leave not in the menu | M20 | Communities |
+| Community menu (members, copy invite link, rules, your answers, leave) | `personal-connect.js` | 21 | `/about`, invites, rules, applications, `member-profile-settings.tsx` | BUILT-phone: More menu with Members, Copy link (page address), Rules, Your answers (M20); personal invite-link API available for the next screen pass; Leave not in the menu | M20 | Communities |
 | Preview, rules and join | `personal-connect.js` | – | `/communities/[slug]`, `join-card.tsx`, `join-dialog.tsx` | BUILT-desktop-only | M13 | Communities |
 
 ### 1.10 Personal app
@@ -473,7 +473,7 @@ Launch scope first. Sizes: S ≈ under 400 changed lines, M ≈ 400–1,000, L �
 10. **People on phones** (M4): contacts, contact detail, new contact, Organizations, pipelines, reports, imports. M. Depends on 1.
 11. **Forms builder on phones** (M4): CRM forms, Connect response forms, newsletter sign-up, one shared frame. M. Depends on 10.
 12. **Connect workspace lists** (M4): QR & Links and response forms across campaigns, responses list with the decrypt audit (server), Connect dashboard. M. Depends on 10.
-13. **Communities on phones** (M13, M20): community bar, chat, forum, events, messages, members, menu. L, two PRs. Depends on 1. M20 private calendar subscription API is covered in [acceptance](../acceptance/m20-calendar-feed.md).
+13. **Communities on phones** (M13, M20): community bar, chat, forum, events, messages, members, menu. L, two PRs. Depends on 1. M20 personal invite-link API is covered in [acceptance](../acceptance/m20-invite-links.md). M20 private calendar subscription API is covered in [acceptance](../acceptance/m20-calendar-feed.md).
 14. **Products and course editor on phones** (M8): list, wizard, lesson editor, sales page, communities. M. Depends on 1.
 15. **Home** (M3): workspace home route and aggregate (server), notifications feed (server). M. Depends on 1, 10.
 16. **Personal phone menu and Home** (M2, M10): personal tabs, create sheet, personal home aggregate. M. Depends on 1.

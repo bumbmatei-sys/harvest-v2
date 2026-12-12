@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { phoneCreateKinds } from "@/lib/navigation";
+import { arrangeHomeBlocks, defaultHomeLayout, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
+
+describe("Edit Home layout (M19)", () => {
+  it("lists every + menu create kind as a quick action, in the same order, and the database checks the same lists", () => {
+    expect([...quickActionIds]).toEqual(phoneCreateKinds.map((kind) => kind.id));
+    const sql = readFileSync("drizzle/0236_home_layouts.sql", "utf8");
+    expect(sql).toContain(`ARRAY[${quickActionIds.map((id) => `'${id}'`).join(",")}]::text[]`);
+    expect(sql).toContain(`ARRAY[${homeBlockIds.map((id) => `'${id}'`).join(",")}]::text[]`);
+  });
+
+  it("accepts only a full block order, known hidden blocks and at most eight distinct actions", () => {
+    const ok = { order: [...homeBlockIds].reverse(), hidden: ["figures"], quick: ["task", "event"] };
+    expect(homeLayoutInput.parse(ok)).toEqual(ok);
+    for (const bad of [
+      { ...ok, order: homeBlockIds.slice(1) },
+      { ...ok, order: [...homeBlockIds.slice(1), "quick"] },
+      { ...ok, hidden: ["figures", "figures"] },
+      { ...ok, hidden: ["kpis"] },
+      { ...ok, quick: quickActionIds.slice(0, maxQuickActions + 1) },
+      { ...ok, quick: ["task", "task"] },
+      { ...ok, quick: ["donation"] },
+      { ...ok, userId: "someone-else" },
+    ]) expect(homeLayoutInput.safeParse(bad).success).toBe(false);
+  });
+
+  it("orders blocks by the saved order and keeps blocks it does not know at the end", () => {
+    expect(homeBlockOrder(defaultHomeLayout)).toEqual([...homeBlockIds]);
+    expect(homeBlockOrder({ ...defaultHomeLayout, order: ["recent", "focus"] })).toEqual(["recent", "focus", "communities", "quick", "figures", "notifications"]);
+    const blocks = ["communities", "quick", "figures", "empty", "kpis", "recent"].map((id) => ({ id }));
+    expect(arrangeHomeBlocks(blocks, { ...defaultHomeLayout, order: ["recent", "figures", "quick", "communities", "notifications", "focus"] }).map((block) => block.id))
+      .toEqual(["recent", "figures", "quick", "communities", "empty", "kpis"]);
+  });
+
+  it("shows the saved tiles the person can still use, else the defaults topped up to four", () => {
+    const all = [...quickActionIds];
+    expect(resolveQuickActions(all, defaultHomeLayout)).toEqual(["task", "event", "person", "socialPost"]);
+    expect(resolveQuickActions(["document", "task", "upload", "course", "community"], defaultHomeLayout)).toEqual(["task", "document", "upload", "course"]);
+    expect(resolveQuickActions(all, { ...defaultHomeLayout, quick: ["course", "task"] })).toEqual(["course", "task"]);
+    expect(resolveQuickActions(["task", "event"], { ...defaultHomeLayout, quick: ["course", "task"] })).toEqual(["task"]);
+    expect(resolveQuickActions(["task", "event"], { ...defaultHomeLayout, quick: ["course"] })).toEqual(["task", "event"]);
+    expect(resolveQuickActions([], defaultHomeLayout)).toEqual([]);
+  });
+
+  it("moves one entry and stops at either end", () => {
+    expect(moveItem(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+    expect(moveItem(["a", "b", "c"], 2, 1)).toEqual(["a", "b", "c"]);
+  });
+});
