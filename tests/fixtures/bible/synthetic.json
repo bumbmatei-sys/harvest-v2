@@ -1,0 +1,39 @@
+{
+  "books": [
+    {
+      "code": "TST",
+      "name": "Sample Book",
+      "chapters": [
+        {
+          "number": 1,
+          "verses": [
+            {
+              "number": 1,
+              "text": "The runners were running beside the silver fence.",
+              "headings": ["Synthetic heading"],
+              "italics": [{ "start": 4, "end": 11 }]
+            },
+            {
+              "number": 3,
+              "text": "The runners run across the courtyard."
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "verses": [{ "number": 1, "text": "An invented bird rests on the roof." }]
+        }
+      ]
+    },
+    {
+      "code": "TS2",
+      "name": "Second Sample",
+      "chapters": [
+        {
+          "number": 1,
+          "verses": [{ "number": 1, "text": "A caretaker closed the wooden gate." }]
+        }
+      ]
+    }
+  ]
+}
