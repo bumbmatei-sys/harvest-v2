@@ -1,4 +1,4 @@
-import { acceptsLegacyCallback, legacyRedirect } from "@/lib/site-address";
+import { legacyRedirect, servesRequestOrigin } from "@/lib/site-address";
 import { apiMutationOriginError } from "@/lib/api-mutation-origin";
 import { apiDenialRoute } from "@/lib/api-denial-route";
 // Explicit entry point for the buffered CF-03 API. Rendering and multipart
@@ -74,7 +74,7 @@ export async function fetchBufferedApi(request: Request, env: WorkerBindings) {
     const settings = readWorkerSettings(env);
     const redirect = legacyRedirect(request, settings.addresses);
     if (redirect) return redirect;
-    if (url.origin !== settings.origin && !acceptsLegacyCallback(request, settings.addresses)) return privateResponse(new Response(null, { status: 421 }));
+    if (!servesRequestOrigin(request, settings.addresses)) return privateResponse(new Response(null, { status: 421 }));
     const route = matchApi(request, url.pathname);
     if (!route && url.pathname !== FILE_TRANSFER_PATH) return privateResponse(new Response(null, { status: 404 }));
     // R2 handles its signed transfer grant and write Origin together below.

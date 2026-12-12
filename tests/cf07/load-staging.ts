@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 // CF-07c load profile against the Cloudflare STAGING Worker only. Signs in two synthetic users through the staging
 // mailbox helper, then runs a fixed number of rendered-page requests at a fixed concurrency and reports p50/p95/p99
@@ -11,8 +12,10 @@ if (process.env.CI || process.env.CF07_RUN_LOAD !== "1") {
   const token = process.env.CF07_HARNESS_TOKEN ?? "";
   const total = Number(process.env.CF07_LOAD_REQUESTS ?? 400);
   const concurrency = Number(process.env.CF07_LOAD_CONCURRENCY ?? 20);
-  if (!origin.endsWith(".workers.dev") || !harness.startsWith("https://") || token.length < 32 || !(total > 0 && concurrency > 0 && concurrency <= 50)) {
-    throw new Error("Set the staging workers.dev origin, the helper origin and token; concurrency 1..50");
+  // Only the committed staging app address (cloudflare/staging.json), never production.
+  const deploy = JSON.parse(readFileSync("cloudflare/staging.json", "utf8")) as Record<string, string>;
+  if (origin !== deploy.CF07_STAGING_ORIGIN || origin === deploy.CF07_PRODUCTION_ORIGIN || !harness.startsWith("https://") || token.length < 32 || !(total > 0 && concurrency > 0 && concurrency <= 50)) {
+    throw new Error("Set the staging app origin from cloudflare/staging.json, the helper origin and token; concurrency 1..50");
   }
   const json = { "content-type": "application/json" };
   const seed = async <T>(path: string, body: object) => {

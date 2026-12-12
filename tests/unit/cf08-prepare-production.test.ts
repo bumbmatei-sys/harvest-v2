@@ -9,12 +9,15 @@ const filled = {
   CF08_PRODUCTION_ORIGIN: "https://app.harvest-fixture.org",
   CF08_PRODUCTION_HYPERDRIVE_ID: "0123456789abcdef0123456789abcdef",
   CF08_PRODUCTION_EMAIL_FROM: "Harvest <no-reply@harvest-fixture.org>",
+  CF08_PRODUCTION_MARKETING_ORIGIN: "",
 };
 const staging = { ...committedStaging, CF07_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN, CF07_PRODUCTION_HYPERDRIVE_ID: filled.CF08_PRODUCTION_HYPERDRIVE_ID };
 
 describe("CF-08 production config", () => {
   it("refuses the committed placeholders", () => {
-    expect(() => productionConfig(committedProduction, committedStaging)).toThrow(/CF08_PRODUCTION_ORIGIN/);
+    // The committed addresses are the planned ones; the placeholder Hyperdrive and sender keep production off.
+    expect(() => productionConfig(committedProduction, committedStaging)).toThrow(/HYPERDRIVE/);
+    expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_ORIGIN: "https://production.example.invalid" }, committedStaging)).toThrow(/CF08_PRODUCTION_ORIGIN/);
     expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN }, staging)).toThrow(/HYPERDRIVE/);
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_FROM: committedProduction.CF08_PRODUCTION_EMAIL_FROM }, staging)).toThrow(/EMAIL_FROM/);
   });
@@ -43,6 +46,16 @@ describe("CF-08 production config", () => {
     const bundled = bundledConfig(config);
     expect(bundled).toMatchObject({ main: "app-worker.js", no_bundle: true, assets: { directory: "./assets" } });
     expect(bundled).not.toHaveProperty("alias");
+  });
+
+  it("accepts the committed site addresses once the production resources are filled", () => {
+    const hyperdrive = filled.CF08_PRODUCTION_HYPERDRIVE_ID;
+    const config = productionConfig({ ...committedProduction, CF08_PRODUCTION_HYPERDRIVE_ID: hyperdrive, CF08_PRODUCTION_EMAIL_FROM: filled.CF08_PRODUCTION_EMAIL_FROM },
+      { ...committedStaging, CF07_PRODUCTION_HYPERDRIVE_ID: hyperdrive });
+    expect(config.vars).toMatchObject({ BETTER_AUTH_URL: committedProduction.CF08_PRODUCTION_ORIGIN, HARVEST_PRODUCTION_ORIGIN: committedProduction.CF08_PRODUCTION_ORIGIN,
+      MARKETING_ORIGIN: committedProduction.CF08_PRODUCTION_MARKETING_ORIGIN });
+    expect(config.vars).not.toHaveProperty("AUTH_COOKIE_DOMAIN");
+    expect(committedStaging.CF07_PRODUCTION_ORIGIN).toBe(committedProduction.CF08_PRODUCTION_ORIGIN);
   });
 
   it("leaves the optional address settings out until they are filled, then passes them through checked", () => {
