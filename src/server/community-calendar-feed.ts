@@ -26,7 +26,7 @@ export function resetCommunityCalendar(db: Database, user: string) {
     const token = randomBytes(32).toString("base64url");
     const { rows: [row] } = await tx.execute<{ created_at: Date | string }>(sql`
       insert into public.user_profiles (user_id, community_calendar_hash, community_calendar_created_at) values (${user}, ${hash(token)}, now())
-      on conflict (user_id) do update set community_calendar_hash = excluded.community_calendar_hash, community_calendar_created_at = now()
+      on conflict (user_id) do update set community_calendar_hash = ${hash(token)}, community_calendar_created_at = now(), updated_at = now()
       returning community_calendar_created_at as created_at`);
     return { active: true, createdAt: new Date(row.created_at).toISOString(), url: appLink(`/api/feeds/communities/${token}.ics`) };
   });
@@ -34,7 +34,8 @@ export function resetCommunityCalendar(db: Database, user: string) {
 
 export function revokeCommunityCalendar(db: Database, user: string) {
   return withUser(db, user, async (tx) => {
-    await tx.execute(sql`update public.user_profiles set community_calendar_hash = null, community_calendar_created_at = null where user_id = ${user}`);
+    await tx.execute(sql`update public.user_profiles set community_calendar_hash = null, community_calendar_created_at = null, updated_at = now()
+      where user_id = ${user} and community_calendar_created_at is not null`);
     return { active: false, createdAt: null };
   });
 }

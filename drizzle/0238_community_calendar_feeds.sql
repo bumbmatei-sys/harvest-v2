@@ -4,12 +4,22 @@ CREATE UNIQUE INDEX "user_profiles_community_calendar_hash_idx" ON "user_profile
 ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profile_community_calendar" CHECK (("user_profiles"."community_calendar_hash" is null and "user_profiles"."community_calendar_created_at" is null)
     or ("user_profiles"."community_calendar_hash" is not null and "user_profiles"."community_calendar_created_at" is not null and "user_profiles"."community_calendar_hash" ~ '^[0-9a-f]{64}$'));
 --> statement-breakpoint
+-- Like social_calendar_feeds.token_hash (0177): the app role may write the credential hash but never read it back. Every other column stays
+-- readable through a column grant; a later column added to user_profiles needs its own SELECT grant.
+DO $$ DECLARE cols text; BEGIN
+  SELECT string_agg(format('%I', column_name), ', ' ORDER BY ordinal_position) INTO cols FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'user_profiles' AND column_name <> 'community_calendar_hash';
+  REVOKE SELECT ON public.user_profiles FROM harvest_app;
+  EXECUTE format('GRANT SELECT (%s) ON public.user_profiles TO harvest_app', cols);
+END $$;
+--> statement-breakpoint
 DO $$ BEGIN
   EXECUTE format($policy$CREATE POLICY community_calendar_feed_lookup ON public.user_profiles FOR SELECT TO %I
     USING (community_calendar_hash = nullif(current_setting('app.community_calendar_feed_hash', true), ''))$policy$, current_user);
 END $$;
 --> statement-breakpoint
 -- The credential belongs to the account. Every event read rechecks current access in its own tenant and community.
+-- Like the social feed, the window is bounded: events that ended up to 90 days ago through those starting within 12 months, at most 500.
 CREATE FUNCTION public.community_calendar_feed_events(p_hash text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -35,17 +45,22 @@ BEGIN
         'id', e.id, 'tenantId', e.tenant_id, 'title', e.title, 'startsAt', e.starts_at, 'endsAt', e.ends_at,
         'updatedAt', e.updated_at, 'version', e.version, 'status', e.status
       ) ORDER BY e.starts_at, e.id), '[]'::jsonb)
-      FROM public.events e
+      FROM (SELECT e.* FROM public.events e
       WHERE e.tenant_id = tenant AND e.published_at IS NOT NULL AND e.status IN ('published', 'cancelled')
+        AND e.ends_at >= now() - interval '90 days' AND e.starts_at < now() + interval '12 months'
         AND EXISTS (
           SELECT FROM public.community_event_links l
           JOIN public.communities c ON c.tenant_id = l.tenant_id AND c.id = l.community_id AND c.status = 'published'
           WHERE l.tenant_id = tenant AND l.event_id = e.id
             AND public.community_user_can_read(tenant, c.id, actor)
         )
+      ORDER BY e.starts_at, e.id LIMIT 500) e
     );
   END LOOP;
   PERFORM public.community_definer_reset();
+  SELECT coalesce(jsonb_agg(x.item ORDER BY x.starts, x.id), '[]'::jsonb) INTO result FROM (
+    SELECT item, (item->>'startsAt')::timestamptz AS starts, item->>'id' AS id FROM jsonb_array_elements(result) item
+    ORDER BY 2, 3 LIMIT 500) x;
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.community_calendar_feed_events(text) FROM PUBLIC;
