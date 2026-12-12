@@ -1606,9 +1606,16 @@
       "breakpoints": true
     },
     {
+      "idx": 236,
+      "version": "7",
+      "when": 1797051868849,
+      "tag": "0236_home_layouts",
+      "breakpoints": true
+    },
+    {
       "idx": 237,
       "version": "7",
-      "when": 1797056820699,
+      "when": 1797051928849,
       "tag": "0237_community_member_invite_links",
       "breakpoints": true
     }

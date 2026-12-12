@@ -4,14 +4,24 @@ import { files, socialConnections } from "../../db/schema";
 import type { ComposerInput, ComposerOptions } from "../../lib/social/composer";
 import { platformCharacterCounters } from "../../lib/social/characters";
 import { mediaFileErrors, mediaKind, mediaRulesFor, mediaRulesVersion, type ReadyMedia } from "../../lib/social/media";
-import { platformCapabilities, type DraftType, type SocialPlatform } from "../../lib/social/platforms";
+import { platformCapabilities, supportsThread, type DraftType, type SocialPlatform } from "../../lib/social/platforms";
 import { unavailable } from "./publish-access";
 
 type Connection = Pick<typeof socialConnections.$inferSelect, "id" | "platform" | "status" | "health" | "displayName" | "version">;
 const normalizeTag = /(^|[^\p{L}\p{N}_])#[\p{L}\p{N}_]+/gu;
 const normalizeMention = /(^|[^\p{L}\p{N}_])@[\p{L}\p{N}_.-]+/gu;
 const mayUseFirstComment = (platform: SocialPlatform) => platformCapabilities[platform].firstComment === "supported";
-export function destinationErrors(platform: SocialPlatform, type: DraftType, text: string, options: ComposerOptions | undefined, media: ReadyMedia[]) {
+/**
+ * The posts after the first that one platform publishes as a thread. A platform with its own text has its own thread (possibly none); otherwise it takes the
+ * shared thread, which platforms without thread support never receive (they publish the first post only).
+ */
+export function threadFor(input: Pick<ComposerInput, "type" | "thread" | "variants">, platform: SocialPlatform): string[] {
+  const variant = input.variants[platform];
+  if (variant?.mode === "custom" && variant.content !== undefined) return variant.thread ?? [];
+  return supportsThread(platform) ? input.thread ?? [] : [];
+}
+
+export function destinationErrors(platform: SocialPlatform, type: DraftType, text: string, options: ComposerOptions | undefined, media: ReadyMedia[], thread: readonly string[] = []) {
   const caps = platformCapabilities[platform];
   const mode = media.some(file => mediaKind(file.mime) === "video") ? "video" : media.length ? "image" : "none";
   const characters = platformCharacterCounters[platform](text, { type, media: mode });
@@ -29,6 +39,13 @@ export function destinationErrors(platform: SocialPlatform, type: DraftType, tex
     if (/https?:\/\//i.test(text)) warnings.push("LINK_NOT_CLICKABLE");
   }
   if (platform === "googlebusiness" && /https?:\/\//i.test(text)) warnings.push("USE_LINK_TARGET");
+  if (thread.length) {
+    // Each post of a thread has its own limit; follow-on posts carry text only (the attachments go with the first).
+    if (type !== "post" || !supportsThread(platform)) errors.push("THREAD_UNAVAILABLE");
+    if (thread.some(part => !part.trim())) errors.push("THREAD_PART_EMPTY");
+    if (thread.some(part => { const used = platformCharacterCounters[platform](part, { type, media: "none" }); return used.remaining !== null && used.remaining < 0; })
+      || (platform === "bluesky" && thread.some(part => new TextEncoder().encode(part).length > 3000))) errors.push("THREAD_PART_TOO_LONG");
+  }
   if (options?.firstComment !== undefined && (type !== "post" || !mayUseFirstComment(platform))) errors.push("FIRST_COMMENT_UNAVAILABLE");
   const commentLimit = platform === "threads" ? 500 : platform === "instagram" ? 2200 : platform === "linkedin" ? 1250 : 8000;
   if (options?.firstComment !== undefined && (!options.firstComment.trim() || [...options.firstComment].length > commentLimit)) errors.push("INVALID_FIRST_COMMENT");
@@ -130,9 +147,10 @@ export async function inspectComposer(tx: Transaction, tenantId: string, input: 
     const attachments = variant?.mode === "custom" ? variant.media ?? input.media : input.media;
     const options = variant?.options;
     const attachmentsResult = inspectAttachments(connection.platform, input.type, options, attachments, filesById);
-    const validation = destinationErrors(connection.platform, input.type, content, options, attachmentsResult.media);
+    const thread = threadFor(input, connection.platform);
+    const validation = destinationErrors(connection.platform, input.type, content, options, attachmentsResult.media, thread);
     if (connection.status !== "active" || connection.health === "failing") validation.errors.push("ACCOUNT_UNAVAILABLE");
-    return { account: connection, content, mode: variant?.mode ?? "same", attachments, options, ...validation,
+    return { account: connection, content, thread, mode: variant?.mode ?? "same", attachments, options, ...validation,
       media: attachmentsResult.results, cover: attachmentsResult.cover, subtitles: attachmentsResult.subtitles, mediaRulesVersion: attachmentsResult.version,
       errors: [...new Set([...validation.errors, ...attachmentsResult.issues, ...attachmentsResult.results.flatMap(result => result.errors), ...attachmentsResult.subtitles.flatMap(result => result.errors), ...(attachmentsResult.cover?.errors ?? [])])],
     };

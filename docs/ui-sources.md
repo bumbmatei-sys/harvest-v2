@@ -1531,6 +1531,18 @@ The phone composer's dictation button (Eden 14; prototype plan: "a dictation but
 
 Reuse: `use-dictation.ts` (Web Speech API, the text area's value is what was there plus everything heard) and `src/lib/social/dictation.ts` (pure rules with unit tests). The composer state, counters and checks are unchanged; dictated text is ordinary shared text.
 
+### Harvest Mobile M17: threads and platform chips in the phone composer (founder approval, 11 Dec 2026, "Approve all mobile kits", area 5)
+
+Threads (Eden 12, 05, 06; prototype `add-thread`) and the chip dot for a platform with its own text. The provider publishes threads (its thread items) on **X, Threads and Bluesky** only, so the composer offers threads only there; other chosen platforms post the first post (one line, "Facebook: first post only"). Substack is not a platform of the social integration, so it has no thread.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `repeater5` (approved 3 Dec, M7 row 5) | premium | not installed | none | Its `components/ui/repeater.tsx` needs `@ui-sdk/core` and `@ui-sdk/react`, which this repository does not install (the same reason `time-picker9` is unused). The row's approved alternative is used: a Harvest list with `@dnd-kit/sortable`, the pattern already in `bio-block-row.tsx` (derived from `list-block26`). No kit code and no new package. |
+
+Harvest-owned, no new kit code: `src/components/social/phone/phone-thread.tsx` (the posts listed with hairlines, a label "1/3" on the shared tab or "Post 1 of 3 · X" on a platform card, each post's own counter, a 44px drag handle that also works from the keyboard, × to remove, a thin ring on the focused post, "+ Add to thread" under the last; shared `Button` and `Textarea`, outline lucide `GripVertical`, `X`, `Plus`) and the toolbar's "Add to thread" icon (outline lucide `ListPlus`, 44px) on the shared tab. The chips row is `phone-chips.tsx` from M7 (`toggle6`, `indicator1`), unchanged: its dot now also marks a platform with its own thread, since an own thread is own text.
+
+Reuse: the composer document (`composerInput`) gains `thread` (shared, posts after the first) and a custom variant's own `thread`; `composer-state.ts` and `phone-composer.ts` keep the parts with stable keys; the server checks each post on its own (`THREAD_PART_EMPTY`, `THREAD_PART_TOO_LONG`, `THREAD_UNAVAILABLE`), stores the thread in the scheduled delivery and the publisher sends it through the existing scheduling path; the provider adapter sends every post as thread items with the attachments on the first. The review dialog lists the posts. No migration. Desktop keeps its composer: a thread made on the phone is kept and sent when the draft is saved on desktop, but desktop has no thread editor yet.
+
 ### Harvest Mobile M10 (partial): personal Home and the account menu on phones (founder approval, 11 Dec 2026, "Approve all mobile kits", area 1)
 
 The free (personal) app's Home tab on phones (below 1024px), from the Harvest Mobile prototype (`personal-account.js` `home()` and `profileMenu()`) and Eden 31 and 38 (Eden wins: community tiles, then the row of four square action tiles, then cards; the account menu as one long grouped list). No new kit item. Desktop keeps the welcome page unchanged.
@@ -1558,3 +1570,17 @@ Reuse (no kit code in a new file):
 - `settings-home.tsx`: the Notifications group is one `SettingsList` card (list-block2 card, list-block3 switch rows, each row its switch's 44px+ tap area): the two task reminders first (where the viewer reads tasks, as before), then one switch per area: Communities, Office, Social, Task assignments, Volunteers, Ministry admin. An area is listed only where its feature is on and the viewer's role reaches it (`notificationAreasFor` in `settings-sections.ts`). Turning an area off also stops that area's email (server behaviour since #473).
 - `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
 - Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
+
+### Harvest Mobile M19: editable phone Home (founder approval, 11 Dec 2026)
+
+The ministry Home on phones (below 1024px) follows Eden 31: a row of square quick-action tiles under Your communities, and an "Edit Home" row at the end. Founder approval of 11 Dec 2026 ("Approve all mobile kits", mobile list row 62, defaults: the quick-action bar is the Home's row of tiles, not the bottom tabs). Desktop is unchanged: the tiles and the Edit Home row are phone blocks, and a block hidden on the phone keeps its desktop place.
+
+| Piece | Kit item | File | Notes |
+| --- | --- | --- | --- |
+| Edit Home trigger and personalize panel | onboarding-screen6 (premium, new, approved 11 Dec) | `src/components/home/edit-home.tsx` | 6 of 115 lines identical (5%). The kit's leading-icon trigger and "choose what belongs on the page" panel, as the shared right Sheet full screen on phones with `PhoneDetailHeader` (back, Save pill). The kit's Questionnaire is replaced by two list-block2 cards with list-block3 switches: Blocks (up/down 44px buttons and a show switch per block the person can see) and Quick actions (the person's + menu kinds; chosen first, in order, one to eight, a muted "n of 8" count). Reset to default (outline, full width). No description line. sortable14 (the alternative) was not used: it needs new `@ui-sdk` packages. |
+| Quick-action tiles | sheet6 / button-group15 (reused) | `src/components/home/quick-action-tiles.tsx` | The personal Home's tiles (M10) moved into a shared component; `personal-quick-actions.tsx` feeds it the fixed personal set, the ministry Home feeds it the person's choice. Four to a row, two rows at most. |
+
+Behaviour:
+- Tiles come from the person's own + menu (`resolvePhoneNavigation(...).create`, same role, area, audience and module switches), so a tile never opens a page they cannot use. With no saved choice: Task, Event, Person, Social post where available, topped up to four from the + menu.
+- Saved per person and ministry in `home_layouts` (migration 0236: row security limits every read and write to the person's own row in the ministry of the transaction; the row goes with the membership; included in Download my data as `homeLayouts`). Route `GET/PUT/DELETE /api/workspaces/{tenantId}/home-layout` (verified session, same-origin writes, no caching). Reset to default deletes the row.
+- Blocks the person cannot see are not listed in the editor and keep their saved place.
