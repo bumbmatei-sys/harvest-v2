@@ -39,9 +39,7 @@ async function immersive(page: Page, width: number, mode: string) {
   const html = page.locator("html"), toolbar = page.locator("[data-reader-toolbar]"), tabs = page.locator("[data-phone-tabs]"), chapter = page.locator('[data-reader-bar=phone] [data-reader-chapter]');
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
-  // The pills and the round buttons share the row without overlapping.
-  const saved = (await page.locator('[data-reader-pill="bookmarks"]').boundingBox())!, search = (await page.locator("[data-reader-search]").boundingBox())!;
-  expect(saved.x + saved.width).toBeLessThanOrEqual(search.x + 1);
+  await rowFits(page, width, mode);
   await shot(page, `immersive-top-${width}-${mode}`);
   const above = (await chapter.boundingBox())!.y, tabTop = (await tabs.boundingBox())!.y;
   await page.mouse.move(width / 2, 400);
@@ -65,6 +63,15 @@ async function immersive(page: Page, width: number, mode: string) {
   await shot(page, `immersive-up-${width}-${mode}`);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
+}
+/** The Read, Plans and Saved pills and the round buttons share the top row without overlapping, and every pill shows in full. */
+async function rowFits(page: Page, width: number, mode: string) {
+  const pills = (await page.locator("[data-reader-pills]").boundingBox())!, saved = (await page.locator('[data-reader-pill="bookmarks"]').boundingBox())!;
+  const search = (await page.locator("[data-reader-search]").boundingBox())!, version = (await page.locator("[data-reader-version]").boundingBox())!;
+  expect(saved.x + saved.width, `${width} ${mode} pills overlap search`).toBeLessThanOrEqual(search.x + 1);
+  expect(pills.x + pills.width, `${width} ${mode} pill group overlaps search`).toBeLessThanOrEqual(search.x + 1);
+  expect(saved.x + saved.width, `${width} ${mode} Saved clipped`).toBeLessThanOrEqual(pills.x + pills.width + 1);
+  expect(version.x + version.width, `${width} ${mode} version pill off screen`).toBeLessThanOrEqual(width);
 }
 /** Scrolls back to the top so the reader's top row is shown (it slides away while reading down). */
 async function reveal(page: Page) {
@@ -313,6 +320,10 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.goto("/bible?v=KJV&ref=JHN.1");
   await expect(verse(page, 14)).toBeVisible();
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader", 360, mode); await shot(page, `reader-360-${mode}`); await immersive(page, 360, mode); }
+  // 320px, the narrowest phone: the top row still fits without overlapping.
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.evaluate(() => window.scrollTo(0, 0)); await rowFits(page, 320, mode); await check(page, "reader", 320, mode); await shot(page, `reader-320-${mode}`); }
+  await page.setViewportSize({ width: 360, height: 844 });
   await reveal(page); await page.locator("[data-reader-more]").click(); await page.getByRole("menuitem", { name: "Fonts & settings" }).click();
   await check(page, "settings sheet", 360, "dark", { scope: "[data-reader-settings]" });
   await shot(page, "settings-sheet-360-dark");
