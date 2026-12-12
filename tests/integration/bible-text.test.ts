@@ -40,7 +40,7 @@ beforeAll(async () => {
   await importBible(importer, metadata("MOCK"), source, true);
   await importBible(importer, metadata("OTHER"), source, true);
   await importBible(importer, metadata("DRAFT", "fr"), source);
-});
+}, 120_000);
 afterAll(async () => { await fixture?.close(); });
 
 it("returns public versions and books without a session and keeps drafts private", async () => {

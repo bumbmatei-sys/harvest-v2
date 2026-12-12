@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/request";
 import { bibleBooks, bibleChapters, bibleLanguages, bibleVersions, bibleVerses } from "../db/schema";
+import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 
 export const bibleCode = z.string().regex(/^[A-Z0-9][A-Z0-9-]{0,15}$/i).transform((code) => code.toUpperCase());
@@ -18,7 +19,7 @@ export const searchQuery = z.object({
   after: searchCursor.optional(),
   limit: positive.pipe(z.number().max(50)).optional(),
 });
-const notFound = () => new AccessError(404, "bible_reference_not_found");
+const notFound = () => new AccessError(404, message("Errors.bibleReferenceNotFound"), { reason: "bible_reference_not_found" });
 
 export async function listBibleVersions(db: Database) {
   const versions = await db.select({
@@ -103,13 +104,13 @@ export async function readBibleRange(db: Database, { version, start, end }: z.ou
   }
   const [first, last] = await Promise.all([resolve(start), resolve(end)]);
   const order = first[0] - last[0] || first[1] - last[1] || first[2] - last[2];
-  if (order > 0) throw new AccessError(400, "bible_range_reversed");
+  if (order > 0) throw new AccessError(400, message("Errors.bibleRangeReversed"), { reason: "bible_range_reversed" });
   const verses = await db.select({ book: bibleBooks.code, chapter: bibleVerses.chapter, ...verseFields })
     .from(bibleVerses).innerJoin(bibleBooks, verseBook)
     .where(and(eq(bibleVerses.versionCode, version),
       sql`${versePosition} between (${first[0]}, ${first[1]}, ${first[2]}) and (${last[0]}, ${last[1]}, ${last[2]})`))
     .orderBy(asc(bibleVerses.bookPosition), asc(bibleVerses.chapter), asc(bibleVerses.number)).limit(BIBLE_RANGE_MAX + 1);
-  if (verses.length > BIBLE_RANGE_MAX) throw new AccessError(400, "bible_range_too_large");
+  if (verses.length > BIBLE_RANGE_MAX) throw new AccessError(400, message("Errors.bibleRangeTooLarge"), { reason: "bible_range_too_large", limit: BIBLE_RANGE_MAX });
   return { version, verses };
 }
 
