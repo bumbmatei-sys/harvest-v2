@@ -5,7 +5,10 @@ import type { FileBucket } from "./storage/r2";
 import { hasQaSignInBindings, type QaSignInBindings } from "./qa-sign-in-gate";
 import { qaPreviewTokenBinding } from "./qa-preview-gate";
 import { crmKeyNames, type CrmKeyEnvironment } from "../lib/crm-key-names";
-import { parseSender, readEmailProvider, type MailConfig, type SendEmailBinding } from "./email-provider";
+import {
+  parseEmailAllowlist, parseSender, readEmailProvider, syntheticTestAddress,
+  type MailConfig, type SendEmailBinding, type StagingRealSignInMail,
+} from "./email-provider";
 
 /** HC-DEC5: CRM_CONTACT_KEK_V<n> and CRM_LOOKUP_KEY_V<n>, a separate key purpose from CONTACT_KEK_* (crm-contact-crypto.ts). */
 export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment, CrmKeyEnvironment {
@@ -20,6 +23,10 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   EMAIL_PROVIDER?: string;
   /** Cloudflare Email Service `send_email` binding; used only when EMAIL_PROVIDER is "cloudflare". */
   SEND_EMAIL?: SendEmailBinding;
+  /** Staging only: Worker secret, comma-separated addresses that receive real sign-in codes; never committed. */
+  STAGING_REAL_EMAIL_ALLOWLIST?: string;
+  /** Staging only: the real sender for those codes, on the onboarded domain (CF07_STAGING_REAL_EMAIL_FROM). */
+  STAGING_REAL_EMAIL_FROM?: string;
   APP_DATABASE_NAME?: string;
   APP_HYPERDRIVE?: { connectionString: string };
   FILES?: FileBucket;
@@ -53,6 +60,19 @@ export function readWorkerSettings(env: WorkerBindings) {
       : { provider, apiKey: RESEND_API_KEY, from: EMAIL_FROM };
   } catch { throw invalid(); }
 
+  // Staging only (founder approval, 12 Dec 2026): real sign-in codes for the allowlisted addresses. Ignored on every
+  // other stage, so production is unaffected even if the secret were set there. Once set on staging it must be complete.
+  let stagingRealSignInMail: StagingRealSignInMail | null = null;
+  if (stage === "staging" && env.STAGING_REAL_EMAIL_ALLOWLIST?.trim()) {
+    try {
+      const allowlist = parseEmailAllowlist(env.STAGING_REAL_EMAIL_ALLOWLIST);
+      const from = env.STAGING_REAL_EMAIL_FROM ?? "";
+      if (!allowlist.length || allowlist.some(syntheticTestAddress) || /\.(?:invalid|test|example|localhost)$/i.test(parseSender(from).email) ||
+          typeof env.SEND_EMAIL?.send !== "function") throw invalid();
+      stagingRealSignInMail = { allowlist, mail: { provider: "cloudflare", binding: env.SEND_EMAIL, from } };
+    } catch { throw invalid(); }
+  }
+
   let addresses: ReturnType<typeof readWorkerSiteAddresses>;
   try { addresses = readWorkerSiteAddresses(env, stage); } catch { throw invalid(); }
   const crmKeys = crmKeyNames.map((name) => env[name]).filter((value): value is string => Boolean(value));
@@ -66,7 +86,7 @@ export function readWorkerSettings(env: WorkerBindings) {
 
   return {
     stage, addresses, origin: addresses.app, qaPreviewToken, authSecret: BETTER_AUTH_SECRET, grantSecret: FILE_GRANT_SECRET,
-    hyperdrive: APP_HYPERDRIVE, databaseName: env.APP_DATABASE_NAME, bucket: FILES, mail,
+    hyperdrive: APP_HYPERDRIVE, databaseName: env.APP_DATABASE_NAME, bucket: FILES, mail, stagingRealSignInMail,
     contactKeys: stage === "production" ? {} : { CONTACT_KEK_V1: env.CONTACT_KEK_V1, CONTACT_KEK_V2: env.CONTACT_KEK_V2 },
     // Hard-off in production until the Gate 5 activation (security review, recovery rehearsal) is approved.
     crmContactKeys: (stage === "production" ? {} : Object.fromEntries(crmKeyNames.map((name) => [name, env[name]]))) as CrmKeyEnvironment,

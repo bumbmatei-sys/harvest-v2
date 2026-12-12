@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  cloudflareSender, emailSender, mailConfigFromEnvironment, parseSender, readEmailProvider, resendSender, sendSignInCode,
-  type SendEmailBinding,
+  cloudflareSender, emailSender, mailConfigFromEnvironment, maskAddress, parseEmailAllowlist, parseSender, readEmailProvider,
+  resendSender, sendSignInCode, signInRoute, type SendEmailBinding, type StagingRealSignInMail,
 } from "../../src/server/email";
 import { readWorkerSettings, type WorkerBindings } from "../../src/server/worker-settings";
 import { bundledConfig, productionConfig } from "../../scripts/cf-prepare-production";
@@ -116,6 +116,64 @@ describe("sign-in code", () => {
   });
 });
 
+describe("staging real sign-in codes", () => {
+  // Synthetic addresses only: the allowlisted one stands in for the founder's mailbox, which is never committed.
+  const allowed = "owner@harvest-fixture.org", synthetic = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b@example.invalid";
+  const mailbox = { provider: "resend" as const, apiKey: "re_fake", from: "fixture@example.invalid" };
+  const staging = (binding = fakeBinding()): StagingRealSignInMail & { mail: { binding: ReturnType<typeof fakeBinding> } } =>
+    ({ allowlist: [allowed], mail: { provider: "cloudflare", binding, from: "Harvest Staging <noreply@harvest-fixture.org>" } });
+
+  it("routes synthetic to the mailbox, the allowlisted address to the real sender, and refuses anyone else", () => {
+    const real = staging();
+    expect(signInRoute(synthetic, real)).toBe("configured");
+    expect(signInRoute(allowed, real)).toBe("real");
+    expect(signInRoute(" Owner@Harvest-Fixture.org ", real)).toBe("real");
+    expect(signInRoute("someone@harvest-fixture.org", real)).toBe("refused");
+    expect(signInRoute("owner@harvest-fixture.org.evil.test", real)).toBe("refused");
+    // Without the setting (production, local, staging with the secret cleared) nothing changes.
+    for (const to of [synthetic, allowed, "someone@harvest-fixture.org"]) {
+      expect(signInRoute(to, null)).toBe("configured");
+      expect(signInRoute(to, undefined)).toBe("configured");
+    }
+  });
+
+  it("sends the allowlisted code through the binding only, and logs a masked address, never the code", async () => {
+    const real = staging();
+    await sendSignInCode(allowed, "482913", "en", mailbox, real);
+    expect(real.mail.binding.send).toHaveBeenCalledTimes(1);
+    expect(real.mail.binding.send.mock.lastCall?.[0]).toMatchObject({ to: allowed, from: { name: "Harvest Staging", email: "noreply@harvest-fixture.org" }, text: expect.stringContaining("482913") });
+    expect(resend.send).not.toHaveBeenCalled();
+    expect(logged()).toContain("staging_real_sign_in_email_sent");
+    expect(logged()).toContain("o***@h***.org");
+    expect(logged()).not.toMatch(/482913|owner@|harvest-fixture/);
+  });
+
+  it("keeps synthetic users on the mailbox and refuses other addresses without sending anything", async () => {
+    const real = staging();
+    await sendSignInCode(synthetic, "482914", "en", mailbox, real);
+    expect(resend.send.mock.lastCall?.[0]).toMatchObject({ to: synthetic, from: "fixture@example.invalid" });
+    await expect(sendSignInCode("someone@harvest-fixture.org", "482915", "en", mailbox, real)).rejects.toThrow();
+    expect(real.mail.binding.send).not.toHaveBeenCalled();
+    expect(resend.send).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("staging_sign_in_email_refused");
+    expect(logged()).not.toMatch(/48291|someone|harvest-fixture/);
+  });
+
+  it("fails closed when the real send is rejected, without logging the address", async () => {
+    const real = staging(fakeBinding(async () => { throw new Error(`rejected ${allowed}`); }));
+    await expect(sendSignInCode(allowed, "482916", "en", mailbox, real)).rejects.toThrow();
+    expect(logged()).not.toMatch(/482916|owner@|harvest-fixture/);
+  });
+
+  it("parses the allowlist and masks addresses", () => {
+    expect(parseEmailAllowlist(" A@Example.org, b@example.org  a@example.org ")).toEqual(["a@example.org", "b@example.org"]);
+    expect(parseEmailAllowlist("")).toEqual([]);
+    expect(() => parseEmailAllowlist("a@example.org, not-an-address")).toThrow("EMAIL_ALLOWLIST_INVALID");
+    expect(maskAddress("someone@mail.example.org")).toBe("s***@m***.org");
+    expect(maskAddress("broken")).toBe("***");
+  });
+});
+
 describe("Worker settings", () => {
   const secret = () => randomBytes(40).toString("hex");
   const production = (): WorkerBindings => ({
@@ -129,6 +187,30 @@ describe("Worker settings", () => {
     expect(readWorkerSettings({ ...production(), EMAIL_PROVIDER: "resend" }).mail.provider).toBe("resend");
     const switched = readWorkerSettings({ ...production(), EMAIL_PROVIDER: "cloudflare" }).mail;
     expect(switched.provider).toBe("cloudflare");
+  });
+  const staging = (): WorkerBindings => ({ ...production(), HARVEST_ENV: "staging", BETTER_AUTH_URL: "https://staging.example.invalid",
+    STAGING_REAL_EMAIL_FROM: "Harvest Staging <noreply@harvest-fixture.org>" });
+  it("enables real sign-in codes on staging only, and only for the sign-in path", () => {
+    expect(readWorkerSettings(staging()).stagingRealSignInMail).toBeNull();
+    const settings = readWorkerSettings({ ...staging(), STAGING_REAL_EMAIL_ALLOWLIST: "Owner@Harvest-Fixture.org" });
+    expect(settings.stagingRealSignInMail?.allowlist).toEqual(["owner@harvest-fixture.org"]);
+    expect(settings.stagingRealSignInMail?.mail).toMatchObject({ provider: "cloudflare", from: "Harvest Staging <noreply@harvest-fixture.org>" });
+    // Every other email kind uses settings.mail, which stays on the configured (mailbox) sender.
+    expect(settings.mail.provider).toBe("resend");
+    // Production (and every non-staging stage) ignores the secret entirely.
+    for (const stage of ["production", "preview"]) {
+      const result = readWorkerSettings({ ...production(), HARVEST_ENV: stage, BETTER_AUTH_URL: `https://${stage}.example.invalid`,
+        ...(stage === "production" && { BETTER_AUTH_URL: "https://production.example.invalid" }),
+        STAGING_REAL_EMAIL_ALLOWLIST: "owner@harvest-fixture.org", STAGING_REAL_EMAIL_FROM: "noreply@harvest-fixture.org" });
+      expect(result.stagingRealSignInMail, stage).toBeNull();
+      expect(result.mail.provider, stage).toBe("resend");
+    }
+  });
+  it("refuses an incomplete staging real-email setting", () => {
+    for (const patch of [{ SEND_EMAIL: undefined }, { STAGING_REAL_EMAIL_FROM: "" }, { STAGING_REAL_EMAIL_FROM: "fixture@example.invalid" },
+      { STAGING_REAL_EMAIL_ALLOWLIST: "not-an-address" }, { STAGING_REAL_EMAIL_ALLOWLIST: "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b@example.invalid" }]) {
+      expect(() => readWorkerSettings({ ...staging(), STAGING_REAL_EMAIL_ALLOWLIST: "owner@harvest-fixture.org", ...patch }), JSON.stringify(patch)).toThrow("WORKER_CONFIGURATION_INVALID");
+    }
   });
   it("refuses an unknown provider, a missing binding, a bad sender and a missing backup key", () => {
     for (const patch of [{ EMAIL_PROVIDER: "ses" }, { EMAIL_PROVIDER: "cloudflare", SEND_EMAIL: undefined }, { EMAIL_FROM: "Harvest" },
@@ -185,5 +267,16 @@ describe("staging Wrangler config", () => {
     expect(switched.vars.EMAIL_PROVIDER).toBe("cloudflare");
     expect(switched.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
     expect(prepare({ CF07_STAGING_EMAIL_PROVIDER: "cloudflare", CF07_STAGING_EMAIL_FROM: "" }).error).toMatch(/CF07_STAGING_EMAIL_FROM/);
+  }, 30_000);
+  it("declares the binding for the real sign-in sender, and the committed sender is on the onboarded domain", () => {
+    const real = prepare({ CF07_STAGING_EMAIL_PROVIDER: "resend", CF07_STAGING_EMAIL_FROM: "", CF07_STAGING_REAL_EMAIL_FROM: "Harvest Staging <noreply@harvest-fixture.org>" }).config;
+    expect(real.vars).toMatchObject({ EMAIL_PROVIDER: "resend", EMAIL_FROM: "fixture@example.invalid", STAGING_REAL_EMAIL_FROM: "Harvest Staging <noreply@harvest-fixture.org>" });
+    expect(real.vars).not.toHaveProperty("STAGING_REAL_EMAIL_ALLOWLIST");
+    expect(real.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
+    expect(prepare({ CF07_STAGING_REAL_EMAIL_FROM: "fixture@example.invalid" }).error).toMatch(/CF07_STAGING_REAL_EMAIL_FROM/);
+    const committedStaging = JSON.parse(readFileSync("cloudflare/staging.json", "utf8"));
+    expect(parseSender(committedStaging.CF07_STAGING_REAL_EMAIL_FROM).email).toBe("noreply@theharvestos.com");
+    // The recipient list is a Worker secret, never in a committed file.
+    expect(Object.keys(committedStaging).some((key) => /ALLOWLIST/.test(key))).toBe(false);
   }, 30_000);
 });

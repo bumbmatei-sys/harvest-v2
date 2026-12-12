@@ -2,7 +2,10 @@ import { message } from "../i18n/messages";
 import type { Locale } from "../i18n/locale";
 import { Resend } from "resend";
 import { requiredEnv } from "../lib/env";
-import { parseSender, readEmailProvider, type EmailProvider, type MailConfig, type SendEmailBinding } from "./email-provider";
+import {
+  maskAddress, parseSender, readEmailProvider, syntheticTestAddress,
+  type EmailProvider, type MailConfig, type SendEmailBinding, type StagingRealSignInMail,
+} from "./email-provider";
 export * from "./email-provider";
 
 /**
@@ -75,11 +78,30 @@ export function mailConfigFromEnvironment(env: Record<string, string | undefined
   return { provider: "resend", apiKey: env.RESEND_API_KEY || requiredEnv("RESEND_API_KEY"), from: env.EMAIL_FROM || requiredEnv("EMAIL_FROM") };
 }
 
-export async function sendSignInCode(email: string, otp: string, locale: Locale = "en", config?: MailConfig) {
+/**
+ * Where a sign-in code goes. Without the staging real-email setting (production, local, staging with the secret
+ * cleared): the configured sender, as before. With it: synthetic test recipients keep the configured sender (the
+ * staging mailbox), an allowlisted address goes to the real Cloudflare sender, and anyone else is refused.
+ */
+export type SignInRoute = "configured" | "real" | "refused";
+export function signInRoute(to: string, staging?: StagingRealSignInMail | null): SignInRoute {
+  if (!staging) return "configured";
+  const address = to.trim().toLowerCase();
+  if (syntheticTestAddress(address)) return "configured";
+  return staging.allowlist.includes(address) ? "real" : "refused";
+}
+
+export async function sendSignInCode(email: string, otp: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
+  const route = signInRoute(email, staging);
   try {
-    await emailSender(config ?? mailConfigFromEnvironment()).send({
+    if (route === "refused") {
+      console.warn("staging_sign_in_email_refused");
+      throw new Error("EMAIL_RECIPIENT_REFUSED");
+    }
+    await emailSender(route === "real" ? staging!.mail : config ?? mailConfigFromEnvironment()).send({
       to: email, subject: message("Email.signInSubject", undefined, locale), text: message("Email.signInBody", { otp }, locale),
     });
+    if (route === "real") console.log("staging_real_sign_in_email_sent", { to: maskAddress(email) });
   } catch {
     throw new Error(message("Errors.emailDeliveryFailedPleaseTryAgainLater"));
   }

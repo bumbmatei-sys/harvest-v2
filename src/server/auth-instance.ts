@@ -15,6 +15,7 @@ export type WorkerRequestEnvironment = Omit<Extract<DatabaseEnvironment, { runti
   AUTH_TRUSTED_PROXIES?: string;
   cookiePrefix?: string;
   mail?: Parameters<typeof makeAuth>[1]["mail"];
+  stagingRealSignInMail?: Parameters<typeof makeAuth>[1]["stagingRealSignInMail"];
 };
 const requestAuth = sharedScope<{ get: () => Auth }>("request-auth");
 let nodeAuth: Auth | undefined;
@@ -27,7 +28,7 @@ export function withWorkerRequest<T>(env: WorkerRequestEnvironment, request: Req
     return siteAddressScope.run(env.addresses, () => requestAuth.run({
       get: () => auth ??= makeAuth(db, {
         secret: env.BETTER_AUTH_SECRET, baseURL: env.addresses.app, trustedOrigins: env.addresses.trustedOrigins, cookieDomain: env.addresses.cookieDomain,
-        cookiePrefix: env.cookiePrefix, mail: env.mail,
+        cookiePrefix: env.cookiePrefix, mail: env.mail, stagingRealSignInMail: env.stagingRealSignInMail,
         ipAddressHeaders: parseList(env.AUTH_IP_ADDRESS_HEADERS), trustedProxies: parseList(env.AUTH_TRUSTED_PROXIES),
       }),
     }, run));

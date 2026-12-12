@@ -8,7 +8,7 @@ only, separate from production). Nothing here deploys production: that is CF-08 
 | Resource | Name | Notes |
 | --- | --- | --- |
 | Worker (whole app) | `harvest-staging` | https://staging.theharvestos.com (Custom Domain, from the deploy after the site-address change; the old https://harvest-staging.bumbmatei-bee.workers.dev answers with a 301 to the same path there, see `docs/runbooks/site-address.md`), `HARVEST_ENV=staging`, minified, no source maps |
-| Worker (synthetic mailbox and seed helper) | `harvest-staging-mailbox` | `tests/cf03/harness-worker.ts`; the app's `MAILBOX` binding uses its `Mailbox` entrypoint, so sign-in codes for `<uuid>@example.invalid` users never leave Cloudflare; no real email |
+| Worker (synthetic mailbox and seed helper) | `harvest-staging-mailbox` | `tests/cf03/harness-worker.ts`; the app's `MAILBOX` binding uses its `Mailbox` entrypoint, so sign-in codes for `<uuid>@example.invalid` users never leave Cloudflare; no real email (only allowlisted addresses get real sign-in codes, see below) |
 | Neon branch | `cf-staging` | schema-only start, all migrations through 0114 applied by the owner; `harvest_app` login for Hyperdrive |
 | Hyperdrive | `harvest-staging-app` | `harvest_app` on the `cf-staging` endpoint, **caching disabled** |
 | R2 | `harvest-staging-files`, `harvest-staging-mailbox-codes` | private |
@@ -16,6 +16,13 @@ only, separate from production). Nothing here deploys production: that is CF-08 
 IDs and names live in `cloudflare/staging.json` (no secrets). Worker secrets (`BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`,
 a synthetic `RESEND_API_KEY`, the helper's `HARNESS_TOKEN`) were generated for staging only and set on the Workers; deploys
 keep them. Rotate by setting new values with `wrangler secret put` (and redeploying the helper for its token).
+
+Optional secret `STAGING_REAL_EMAIL_ALLOWLIST` (founder approval 12 Dec 2026): comma-separated addresses whose sign-in
+codes are sent for real through the `SEND_EMAIL` binding from `CF07_STAGING_REAL_EMAIL_FROM`. Unset by default; never
+committed. Synthetic users keep the mailbox, everyone else is refused, and no other email kind can use it. Set it with
+`cloudflare/tooling/node_modules/.bin/wrangler secret put STAGING_REAL_EMAIL_ALLOWLIST --name harvest-staging` (value at
+the prompt: `<founder-email>`); turn it off with `wrangler secret delete STAGING_REAL_EMAIL_ALLOWLIST --name harvest-staging`.
+Details, the API form and the check: `docs/runbooks/email-sending.md`, "Staging: real sign-in codes".
 
 ## One-time GitHub setup (founder)
 
@@ -126,7 +133,7 @@ production workflow, the fail-closed config generator and the cut-over runbook a
 - [ ] Size the production Neon compute and Hyperdrive for the measured tail, then re-run the load profile against a production-sized throwaway branch.
 - [ ] Create the production token (Workers Scripts Edit only), the `cloudflare-production` GitHub environment, Hyperdrive, R2 bucket and Worker secrets.
 - [ ] Replace the placeholder production origin and Hyperdrive ID in `cloudflare/staging.json` and `cloudflare/production.json` (the generator refuses until both agree).
-- [ ] Send one real sign-in email from Workers to a founder-controlled address (staging only ever used the synthetic mailbox).
+- [ ] Send one real sign-in email from Workers to a founder-controlled address (possible on staging since 12 Dec through `STAGING_REAL_EMAIL_ALLOWLIST`; production still needs its own test).
 - [ ] Deploy with `smoke=false`, attach the custom domain at the cut-over, deploy or smoke again, watch logs for 30 minutes.
 
 ## Limits to watch

@@ -10,7 +10,7 @@ State on 11 December 2026: the founder onboarded `theharvestos.com` in Cloudflar
 |---|---|---|---|
 | `EMAIL_PROVIDER` | `resend` or `cloudflare` | `resend` (also when unset or empty) | Worker variable. Production: `CF08_PRODUCTION_EMAIL_PROVIDER` in `cloudflare/production.json`. Staging: `CF07_STAGING_EMAIL_PROVIDER` in `cloudflare/staging.json` |
 | `EMAIL_FROM` | `Name <address>` or a bare address | none; required | The one sender setting. Both the From and the Reply-To come from it. Production: `CF08_PRODUCTION_EMAIL_FROM`; staging: `CF07_STAGING_EMAIL_FROM` (empty keeps the test fixture sender) |
-| `SEND_EMAIL` | Workers `send_email` binding | absent while on Resend | Emitted in the generated Wrangler config only when the provider setting is `cloudflare`, restricted with `allowed_sender_addresses` to the address in `EMAIL_FROM`. A deploy on Resend therefore never depends on an onboarded sending domain |
+| `SEND_EMAIL` | Workers `send_email` binding | absent while on Resend | Emitted in the generated Wrangler config only when the provider setting is `cloudflare` (or, on staging, when `CF07_STAGING_REAL_EMAIL_FROM` is set, see below), restricted with `allowed_sender_addresses` to the sender addresses in use. A deploy on Resend therefore never depends on an onboarded sending domain |
 | `RESEND_API_KEY` | Worker secret | required | Always required, so the backup is ready to switch back at any time |
 
 The planned sender is `Harvest <noreply@theharvestos.com>`. It is not written into the code: set it in `CF08_PRODUCTION_EMAIL_FROM` when the domain is ready.
@@ -46,6 +46,45 @@ Notes:
 - DMARC is already strict (`p=reject`). If the switch-day test email fails alignment it is rejected, not sent to spam. If that happens, set DMARC to `p=none` temporarily, fix alignment and tighten again.
 - Resend as the backup has no records on `theharvestos.com` yet. Before Resend can send from this domain, add the SPF and DKIM records Resend shows for it (merge SPF mechanisms on a shared name). Until then a rollback to Resend sends from the sender Resend is already verified for.
 - Check SPF, DKIM and DMARC alignment for the sender in `EMAIL_FROM` before switching. The Cloudflare documentation at developers.cloudflare.com/email-service is the source for the record values; recheck it on the day.
+
+## Staging: real sign-in codes for allowlisted addresses (12 December 2026)
+
+Founder approval, 12 December 2026: on **staging only**, sign-in codes for the addresses in one Worker secret are sent for real through the Cloudflare binding, so the founder can sign in on https://staging.theharvestos.com. Nothing else changes:
+
+| Recipient on staging | Where the code goes |
+|---|---|
+| Synthetic test user `<uuid>@example.invalid` | The harness mailbox, as before (no real email) |
+| An address in `STAGING_REAL_EMAIL_ALLOWLIST` | Real email through the `SEND_EMAIL` binding, From `CF07_STAGING_REAL_EMAIL_FROM` |
+| Anyone else | Refused ("Could not send your code"), as before |
+
+- **Sign-in codes only.** Only `sendSignInCode` takes the staging setting; invitations, newsletters and notifications keep the configured sender (the staging mailbox) and can never use this path.
+- **Production is unaffected.** The secret is ignored on every stage except `staging`, and the production config never declares the staging sender.
+- **No address in the repository.** The recipient list is the Worker secret `STAGING_REAL_EMAIL_ALLOWLIST` (comma-separated, case-insensitive), set outside the repository. The sender `CF07_STAGING_REAL_EMAIL_FROM` in `cloudflare/staging.json` is the shared no-reply address on the onboarded domain; the staging generator declares `SEND_EMAIL` restricted to it (`allowed_sender_addresses`). The binding gets no destination list, because that would put the address in the committed config; the app checks the allowlist before calling the binding.
+- **Logging.** A real send logs `staging_real_sign_in_email_sent` with a masked recipient (`f***@g***.com`); a refusal logs `staging_sign_in_email_refused` with no address. The code is never logged. The rate limits above apply unchanged.
+- **Fails closed.** If the secret is set but incomplete (an entry that is not an address, a synthetic address, no `SEND_EMAIL` binding, or a missing or test-domain `STAGING_REAL_EMAIL_FROM`), the staging Worker refuses to start (`WORKER_CONFIGURATION_INVALID`, HTTP 503). Clear the secret to recover.
+
+Set it, after the deploy that carries this change (the order does not matter for safety: older code ignores the secret). Run from a machine with the pinned Wrangler and a staging token; Wrangler prompts for the value, so the address never lands in shell history or the repository:
+
+```sh
+cloudflare/tooling/node_modules/.bin/wrangler secret put STAGING_REAL_EMAIL_ALLOWLIST --name harvest-staging
+# at the prompt: <founder-email>   (several: <a@example.org>,<b@example.org>)
+```
+
+The same through the Cloudflare API (token with Workers Scripts Edit):
+
+```sh
+curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/harvest-staging/secrets" \
+  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+  --data '{"name":"STAGING_REAL_EMAIL_ALLOWLIST","text":"<founder-email>","type":"secret_text"}'
+```
+
+Check: request a code for the allowlisted address on https://staging.theharvestos.com/sign-in, confirm it arrives (not in spam) from `noreply@theharvestos.com`, and that the headers pass SPF, DKIM and DMARC. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"`.
+
+**Turn off / roll back:** delete the secret. Staging then behaves exactly as before (synthetic mailbox only); no deploy needed.
+
+```sh
+cloudflare/tooling/node_modules/.bin/wrangler secret delete STAGING_REAL_EMAIL_ALLOWLIST --name harvest-staging
+```
 
 ## Switch to Cloudflare (switch day)
 

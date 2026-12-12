@@ -34,3 +34,32 @@ export function parseSender(value: string) {
   if (!email || !address.test(email)) throw new Error("EMAIL_FROM_INVALID");
   return { name: match?.[1]?.trim() ?? "", email };
 }
+
+/**
+ * Staging only (founder approval, 12 Dec 2026): sign-in codes for the addresses in the STAGING_REAL_EMAIL_ALLOWLIST
+ * Worker secret are sent for real through the Cloudflare binding. The list is never committed; clearing the secret
+ * turns the path off. No other email kind can use it: only sendSignInCode takes it. Runbook: docs/runbooks/email-sending.md.
+ */
+export interface StagingRealSignInMail {
+  allowlist: readonly string[];
+  mail: Extract<MailConfig, { provider: "cloudflare" }>;
+}
+
+/** The synthetic staging test recipients the harness mailbox accepts (tests/cf03/harness-worker.ts). */
+export const syntheticTestAddress = (to: string) => /^[0-9a-f-]{36}@example\.invalid$/.test(to);
+
+/** Comma- or space-separated addresses, lowercased; any entry that is not an address refuses the whole list. */
+export function parseEmailAllowlist(value: string | undefined): string[] {
+  const entries = (value ?? "").split(/[\s,]+/).map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  if (entries.some((entry) => entry.length > 254 || !address.test(entry))) throw new Error("EMAIL_ALLOWLIST_INVALID");
+  return [...new Set(entries)];
+}
+
+/** For logs: first letter of the mailbox and of the domain, and the top-level domain (`f***@g***.com`). */
+export function maskAddress(to: string) {
+  const at = to.lastIndexOf("@");
+  if (at < 1) return "***";
+  const domain = to.slice(at + 1);
+  const dot = domain.lastIndexOf(".");
+  return `${to[0]}***@${domain[0] ?? ""}***${dot > 0 ? domain.slice(dot) : ""}`;
+}
