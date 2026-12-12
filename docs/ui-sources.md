@@ -1587,6 +1587,23 @@ Reuse (no kit code in a new file):
 - `use-notification-areas.ts`: GET and PUT on the existing `/api/workspaces/{tenantId}/notifications/preferences` route; a switch moves at once and goes back with the route's message if it refuses.
 - Not built, founder defaults of 11 Dec 2026: the App icon row (Harvest is a web app; a phone keeps the icon it was added with) and the assistant language row (ships with M9).
 
+### FA-4: free app account screens on phones (founder approval, 11 and 12 Dec 2026)
+
+The free (personal) app's account screens below 1024px become native phone screens, from the Harvest Mobile prototype (`personal-account.js` profile, preferences, notifications, saved, help and purchases; rendered shots 44 to 49) and Eden 38. No new kit item (`kitApprovals`, "FA-4 free app account screens (phone)"). Desktop (1024px and up) is unchanged for the existing pages (profile, purchases); the new screens use the free app's member shell there.
+
+| Item | Tier | Harvest file | Identical lines | What was kept, what changed |
+| --- | --- | --- | --- | --- |
+| `faq7` | premium (existing row, approved 27 Nov) | `src/components/account/help-faq.tsx` | 16 of 35 (45%) | Kept the single collapsible accordion with the muted answer. No lead line or big heading; one card of divided 56px rows, all closed; fixed answers about screens that exist. |
+
+Reuse (no kit code in a new file):
+- Phone screen frame: `account-phone-header.tsx` is `PhoneDetailHeader` (button-group15's round back button; back returns to the previous Harvest page, else a fixed screen) and `account-screen.tsx` puts it on `DiscoverFrame` with no phone top bar and no dock (the h1 stays for screen readers on phones).
+- Your profile (`/account/profile`): the back bar, the initials avatar with name and email (as the Settings home, profile-block11), the existing form with a full-width Save pill on phones only (`account-profile-form.tsx`), then a `SettingsList` card (list-block2) to Preferences, Saved items and Help (`profile-more.tsx`): the account menu (`free-account-menu.tsx`, outside this PR) does not list them yet. Your data and Account home stay on desktop; on phones they are in Preferences.
+- Preferences (`/account/preferences`, `preferences-hub.tsx`): one `SettingsList` of settings that already exist: Appearance (`/account/preferences/appearance`, the existing `AppearancePanel` without a ministry), Notifications, Response preferences (when intake is on), Language (opens the profile), Download my data (the row runs the export at once; `useDownloadMyData` was extracted from `download-my-data.tsx`, list-block13), Email, Sign out everywhere (`useSignOutEverywhere`, ConfirmDialog) and Delete account.
+- Notifications (`/account/notifications`, `notifications-screen.tsx`): `ChipRow` (product-list5) All and Unread, the unread count with Mark all read (each community's existing read route), and `PersonalNotifications` rows (dashboard-dropdown2 `NoticeRow`). The read is `listPersonalNotices` (`src/server/personal-notices.ts`), now shared with the personal Home, whose Notifications heading gains See all.
+- Saved items (`/account/saved`, `saved-items.tsx`): Discover's own search with saved only, shown as Discover's `CommunityRows` and `ProductRows` (list-block16, avatar5) with the bookmark that unsaves in place; a See all link to Discover's saved view past the first page; Your notes under "Your other saved things".
+- Purchases (`/account/purchases`): phones list courses and downloads as `PhoneItemList` rows (list-block13); desktop keeps `PurchasesGrid`.
+- Not built: the Help message form (no support address decided), paid receipts, payment chips and refunds (payment provider undecided), Learning and Events notices (only community notices exist), the About you field and Timezone (no stored value), Scripture bookmarks (no Bible yet).
+
 ### Free app FA-1 and FA-3: phone navigation and the + create sheet (founder approval, 11 and 12 Dec 2026)
 
 No new kit item and no kit code copied; local changes to the Harvest files already derived from approved items, following the founder's prototype (`bumbmatei-sys/harvest-mobile` `docs/personal-experience.md` "Shared layout" and `integrate.js` `showGlobalCreate`; read only, no prototype code, images or copy taken). Recorded in `kitApprovals` in `src/lib/ui-provenance.ts`.

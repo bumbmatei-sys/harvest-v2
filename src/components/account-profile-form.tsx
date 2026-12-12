@@ -61,8 +61,9 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     </FormSection>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {saved && <Alert role="status"><AlertDescription>{t("saved")}</AlertDescription></Alert>}
+    {/* Profile on phones (FA-4): the Save pill fills the width at the bottom of the screen. */}
     <div className="flex flex-wrap gap-3">
-      <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : mode === "onboarding" ? "saveContinue" : "save")}</Button>
+      <Button className={mode === "profile" ? "min-h-11 max-lg:w-full max-lg:rounded-full" : "min-h-11"} disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : mode === "onboarding" ? "saveContinue" : "save")}</Button>
       {mode === "onboarding" && <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>}
     </div>
   </form>;

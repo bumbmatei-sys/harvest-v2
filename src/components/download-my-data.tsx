@@ -22,8 +22,8 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 
-/** "Download my data": asks the export route for the person's own JSON file and saves it. */
-export function DownloadMyData() {
+/** Asks the export route for the person's own JSON file and saves it; shared by the card below and the phone Preferences row (FA-4). */
+export function useDownloadMyData() {
   const t = useTranslations("YourData"), router = useRouter(), hydrated = useHydrated();
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState(false);
   async function download() {
@@ -40,6 +40,12 @@ export function DownloadMyData() {
     } catch { setError(t("downloadFailed")); }
     finally { setBusy(false); }
   }
+  return { hydrated, busy, error, done, download };
+}
+
+/** "Download my data": asks the export route for the person's own JSON file and saves it. */
+export function DownloadMyData() {
+  const t = useTranslations("YourData"), { hydrated, busy, error, done, download } = useDownloadMyData();
 
   return (
     <div className="flex flex-col gap-3">

@@ -5,12 +5,12 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
-import { listNotifications } from "@/server/community-notifications";
+import { listPersonalNotices } from "@/server/personal-notices";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listMyLearning, listMyPurchases } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { latestNotices, personalHomeRows, personalNoticeCommunities } from "@/lib/personal-home";
+import { personalHomeRows } from "@/lib/personal-home";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { LearningPathCard } from "@/components/catalog/learning/learning-path-card";
@@ -19,7 +19,7 @@ import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { HomeRecent } from "@/components/home/home-recent";
-import { PersonalNotifications, type PersonalNotice } from "@/components/home/personal-notifications";
+import { PersonalNotifications } from "@/components/home/personal-notifications";
 import { PersonalQuickActions } from "@/components/home/personal-quick-actions";
 import { Button } from "@/components/ui/button";
 import { Wheat } from "lucide-react";
@@ -58,12 +58,8 @@ async function personalHome({userId,title,extras,hasExtras}:{userId:string;title
  const db=getDb(),t=await getTranslations("PersonalHome"),kinds=await getTranslations("Catalog.kinds");
  const catalog=freeCatalogEnabled();
  const [joined,courses,purchases]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null,catalog?listMyPurchases(db,userId):null]);
- // Each joined community's own notification list (the community bell's read), newest first across them. A community that refuses (left a moment
- // ago, switched off) adds nothing rather than failing the Home.
- const lists=await Promise.all(joined.slice(0,personalNoticeCommunities).map(async(community)=>{
-  try{return (await listNotifications(db,userId,community.slug)).items.map((item):PersonalNotice=>({...item,slug:community.slug,community:community.name}));}catch{return [];}
- }));
- const notices=latestNotices(lists,personalHomeRows);
+ // Each joined community's own notification list (the community bell's read), newest first across them (shared with the Notifications screen).
+ const notices=await listPersonalNotices(db,userId,personalHomeRows,joined);
  const blocks:HomeBlock[]=[];
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
@@ -74,7 +70,7 @@ async function personalHome({userId,title,extras,hasExtras}:{userId:string;title
   <BlockHeading id="home-learning" title={t("continueLearning")} seeAll={t("seeAll")}/><HomeEmptyCard id="learning" text={t("noCourses")}/>
  </>});
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
-  <BlockHeading id="home-notifications" title={t("notifications")} seeAll={t("seeAll")}/>
+  <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.length?<PersonalNotifications items={notices}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
  if(purchases)blocks.push({id:"purchases",on:"phone",labelledBy:"home-purchases",node:<>

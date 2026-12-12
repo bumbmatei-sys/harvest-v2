@@ -1,0 +1,44 @@
+/** Reuse only: list-block2 rows and list-block3 switches through the shared SettingsList (approved 2026-12-05), the shared ConfirmDialog (alert-dialog1) behind Sign out everywhere. FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
+"use client";
+import { useTranslations } from "next-intl";
+import { Bell, Download, Languages, Mail, Palette, ShieldCheck, Trash2 } from "lucide-react";
+import { useThemeControls } from "@/components/theme-controls";
+import { useDownloadMyData } from "@/components/download-my-data";
+import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
+import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
+
+const modeLabels = { light: "day", dark: "night", system: "system" } as const;
+
+/**
+ * The free app's Preferences (FA-4; prototype personal-account.js `preferences`): one grouped phone list of the settings a personal account already has.
+ * Appearance (this browser's colour mode and theme), notifications, response preferences, language (on the profile), Download my data (the export
+ * route, at once from the row), then Sign out everywhere and Delete account in red. Nothing here is a new setting.
+ */
+export function PreferencesHub({ email, language, rights }: { email: string; language: string; /** Response preferences exist (synthetic intake on). */ rights: boolean }) {
+  const t = useTranslations("AccountScreens.preferences"), modes = useTranslations("ComponentsAppearancePicker"), data = useTranslations("YourData");
+  const { hydrated, modePreference } = useThemeControls();
+  const download = useDownloadMyData(), everywhere = useSignOutEverywhere();
+  const settings: SettingsListRow[] = [
+    { id: "appearance", kind: "link", icon: Palette, label: t("appearance"), value: hydrated ? modes(modeLabels[modePreference]) : undefined, href: "/account/preferences/appearance" },
+    { id: "notifications", kind: "link", icon: Bell, label: t("notifications"), href: "/account/notifications" },
+    ...(rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("rights"), href: "/connect/rights" } as const] : []),
+    { id: "language", kind: "link", icon: Languages, label: t("language"), value: language, href: "/account/profile" },
+  ];
+  const groups: SettingsListGroup[] = [
+    { id: "settings", label: t("groupSettings"), rows: settings },
+    { id: "data", label: t("groupData"), rows: [
+      { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
+    ] },
+    { id: "account", label: t("groupAccount"), rows: [
+      { id: "email", kind: "value", icon: Mail, label: t("email"), value: email },
+      everywhere.row,
+      { id: "delete", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true },
+    ] },
+  ];
+  return <div className="flex flex-col gap-2" data-preferences-hub="">
+    <SettingsList groups={groups} />
+    {download.done && <p role="status" className="px-1 text-xs text-muted-foreground">{data("downloaded")}</p>}
+    {download.error && <p role="alert" className="px-1 text-xs text-destructive">{download.error}</p>}
+    {everywhere.dialog}
+  </div>;
+}

@@ -14356,6 +14356,62 @@
       "viewStore": "View store page"
     }
   },
+  "AccountScreens": {
+    "back": "Back",
+    "more": "More",
+    "preferences": {
+      "title": "Preferences",
+      "groupSettings": "Settings",
+      "groupData": "Your data",
+      "groupAccount": "Account",
+      "appearance": "Appearance",
+      "notifications": "Notifications",
+      "rights": "Response preferences",
+      "language": "Language",
+      "email": "Email",
+      "deleteAccount": "Delete account"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "filters": "Show",
+      "all": "All",
+      "unread": "Unread",
+      "unreadCount": "{count, plural, =0 {Nothing unread} one {# unread} other {# unread}}",
+      "markAllRead": "Mark all read",
+      "markFailed": "Some notifications could not be marked as read. Try again.",
+      "empty": "You are all caught up",
+      "noUnread": "Nothing unread"
+    },
+    "saved": {
+      "title": "Saved items",
+      "communities": "Communities",
+      "growth": "Courses and products",
+      "seeAll": "See all saved in Discover",
+      "other": "Your other saved things",
+      "notes": "Your notes",
+      "empty": "Nothing saved yet",
+      "explore": "Explore Discover",
+      "saveFailed": "Could not change your saved items. Try again."
+    },
+    "help": {
+      "title": "Help",
+      "questions": "Questions",
+      "q": {
+        "find": "Where do I find my courses and downloads?",
+        "communities": "Can I join more than one community?",
+        "notes": "How do my notes work?",
+        "notifications": "How do I change my notifications?",
+        "data": "How do I download or delete my data?"
+      },
+      "a": {
+        "find": "Courses are in Library, under Learning. Downloads and courses are also listed in Purchases, in your account.",
+        "communities": "Yes. Join as many as you like from Discover. Your communities are on Home.",
+        "notes": "Notes you write in a lesson are private to you. Find them all in Library, under Notes.",
+        "notifications": "Each community has its own notification settings, in that community's bell. Your notices from every community are in Notifications.",
+        "data": "Open Preferences. Download my data saves a copy of your data; Delete account removes your account."
+      }
+    }
+  },
   "CatalogPhone": {
     "title": "Discover",
     "back": "Back",

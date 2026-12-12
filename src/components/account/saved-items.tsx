@@ -1,0 +1,50 @@
+/** Reuse only: the rows are Discover's CommunityRows and ProductRows (list-block16 and avatar5, approved 2026-12-03) with their SaveToggle, the other saved things a SettingsList row (list-block2) and the empty state the shared EmptyState (empty-state15). FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Bookmark, NotebookPen } from "lucide-react";
+import { saveKey } from "@/lib/discover-ui";
+import { CommunityRows, ProductRows, type DiscoverRowItem, type SaveControl } from "@/components/discover/discover-rows";
+import { SettingsList } from "@/components/settings/settings-list";
+import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
+
+/**
+ * The free app's Saved items (FA-4; prototype personal-account.js `saved`): the person's Discover saves as phone rows (communities, then courses and
+ * products), each bookmark unsaving in place through the existing saves route, then "Your other saved things" (notes). `more` links to the full
+ * saved view on Discover when there are more than one page.
+ */
+export function SavedItems({ items, more }: { items: readonly DiscoverRowItem[]; more: boolean }) {
+  const t = useTranslations("AccountScreens.saved");
+  const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(items.map(saveKey))), [error, setError] = useState(false);
+  async function toggle(item: DiscoverRowItem) {
+    const key = saveKey(item), on = !saved.has(key);
+    const flip = (value: boolean) => setSaved((current) => { const next = new Set(current); if (value) next.add(key); else next.delete(key); return next; });
+    flip(on); setError(false);
+    try {
+      const response = await fetch("/api/discover/saves", { method: on ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: item.type, id: item.id }) });
+      if (!response.ok) throw new Error("SAVE");
+    } catch { flip(!on); setError(true); }
+  }
+  const control: SaveControl = { saved, signedIn: true, signInHref: "/sign-in?next=%2Faccount%2Fsaved", onToggle: (item) => void toggle(item) };
+  const people = items.filter((item) => item.type === "community"), growth = items.filter((item) => item.type !== "community");
+  return <div className="space-y-5" data-saved-items="">
+    {error && <p role="alert" className="text-xs text-destructive">{t("saveFailed")}</p>}
+    {items.length === 0
+      ? <EmptyState icon={Bookmark} illustration="emptyList" size="compact" headingLevel={2} title={t("empty")}
+        action={<Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button>} />
+      : <>
+        {people.length > 0 && <section aria-labelledby="saved-communities" className="space-y-2">
+          <h2 id="saved-communities" className="px-1 text-xs font-medium text-muted-foreground">{t("communities")}</h2>
+          <CommunityRows items={people} control={control} />
+        </section>}
+        {growth.length > 0 && <section aria-labelledby="saved-growth" className="space-y-2">
+          <h2 id="saved-growth" className="px-1 text-xs font-medium text-muted-foreground">{t("growth")}</h2>
+          <ProductRows items={growth} control={control} />
+        </section>}
+        {more && <Button asChild variant="outline" className="min-h-11 w-full rounded-full lg:w-auto"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}
+      </>}
+    <SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} />
+  </div>;
+}
