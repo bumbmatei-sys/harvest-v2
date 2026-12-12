@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyComposer, destinationText } from "../../src/lib/social/composer-state";
 import { emptyComposerAutoDm } from "../../src/lib/social/auto-dm-composer";
-import { accountLine, attachAccept, customize, editPlatformText, hasOwnText, resetToShared, settingsInUse, titleLimit, titleRequired } from "../../src/lib/social/phone-composer";
+import { accountLine, attachAccept, customize, editPlatformText, hasOwnText, reorderThreadParts, resetToShared, settingsInUse, titleLimit, titleRequired } from "../../src/lib/social/phone-composer";
 
 describe("phone composer state", () => {
   const base = { ...emptyComposer(), content: "Sunday worship at 10am." };
@@ -56,5 +56,25 @@ describe("phone composer state", () => {
     expect(attachAccept.pdf).toBe("application/pdf");
     expect(attachAccept.files).toContain("application/pdf");
     for (const mime of ["text/vtt", "application/zip", "text/plain", "application/x-subrip"]) expect(attachAccept.files.split(",")).not.toContain(mime);
+  });
+});
+
+describe("thread reorder (drag handles, pointer, touch and keyboard)", () => {
+  const parts = [{ key: "root", text: "Advent starts Sunday." }, { key: "a", text: "Week one: hope." }, { key: "b", text: "Week two: peace." }];
+  const texts = (list: { text: string }[] | null) => list?.map((part) => part.text) ?? null;
+  it("moves a post up or down to the place it is dropped on, and the posts between shift by one", () => {
+    expect(texts(reorderThreadParts(parts, "b", "a"))).toEqual(["Advent starts Sunday.", "Week two: peace.", "Week one: hope."]);
+    expect(texts(reorderThreadParts(parts, "b", "root"))).toEqual(["Week two: peace.", "Advent starts Sunday.", "Week one: hope."]);
+    expect(texts(reorderThreadParts(parts, "root", "b"))).toEqual(["Week one: hope.", "Week two: peace.", "Advent starts Sunday."]);
+  });
+  it("keeps the posts' keys and leaves the input untouched", () => {
+    expect(reorderThreadParts(parts, "b", "a")?.map((part) => part.key)).toEqual(["root", "b", "a"]);
+    expect(parts.map((part) => part.key)).toEqual(["root", "a", "b"]);
+  });
+  it("changes nothing when dropped on itself, outside the list or with an unknown post", () => {
+    expect(reorderThreadParts(parts, "a", "a")).toBeNull();
+    expect(reorderThreadParts(parts, "a", null)).toBeNull();
+    expect(reorderThreadParts(parts, "gone", "a")).toBeNull();
+    expect(reorderThreadParts(parts, "a", "gone")).toBeNull();
   });
 });
