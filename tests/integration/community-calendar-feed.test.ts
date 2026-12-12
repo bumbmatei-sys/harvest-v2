@@ -111,6 +111,7 @@ const feedHas = async (url: string, id: string) => {
 };
 
 it("keeps a bounded window: up to 90 days back, 12 months ahead, at most 500 events", async () => {
+  await f.admin.query("update community_memberships set status='active' where tenant_id=$1 and community_id=$2 and user_id=$3", [own.tenantId, own.communityId, member]);
   const { url } = await resetCommunityCalendar(f.db, member);
   const recent = await event(own, "Synthetic recent", true, -80);
   const old = await event(own, "Synthetic old", true, -100);
@@ -140,9 +141,9 @@ it("drops events of a draft, paused or no longer entitled community, and of a pe
     ["paused by Harvest", `insert into community_takedowns (target_type, target_id, tenant_id, community_id, hidden, reason, changed_by) values ('community', $2, $1, $2, true, 'Synthetic', '${owner}')`,
       "delete from community_takedowns where tenant_id=$1 and target_id=$2"],
     ["entitlement revoked", `update entitlements set revoked_at=now() where tenant_id=$1 and resource_id=$2 and user_id='${member}'`,
-      `update entitlements set revoked_at=null where tenant_id=$1 and resource_id=$2 and user_id='${member}'`],
-    ["entitlement expired", `update entitlements set valid_until=now() - interval '1 minute' where tenant_id=$1 and resource_id=$2 and user_id='${member}'`,
-      `update entitlements set valid_until=null where tenant_id=$1 and resource_id=$2 and user_id='${member}'`],
+      `insert into entitlements (tenant_id, user_id, resource_type, resource_id, source) values ($1, '${member}', 'community', $2, 'admin_grant')`],
+    ["entitlement expired", `update entitlements set valid_from=now() - interval '2 minutes', valid_until=now() - interval '1 minute' where tenant_id=$1 and resource_id=$2 and user_id='${member}' and revoked_at is null`,
+      `insert into entitlements (tenant_id, user_id, resource_type, resource_id, source) values ($1, '${member}', 'community', $2, 'admin_grant')`],
     ["pending membership", `update community_memberships set status='pending' where tenant_id=$1 and community_id=$2 and user_id='${member}'`,
       `update community_memberships set status='active' where tenant_id=$1 and community_id=$2 and user_id='${member}'`],
   ];
@@ -158,7 +159,7 @@ it("drops events of a draft, paused or no longer entitled community, and of a pe
 it("never lets the app role read the credential hash", async () => {
   await resetCommunityCalendar(f.db, member);
   await expect(withUser(f.db, member, (tx) => tx.execute(sql`select community_calendar_hash from public.user_profiles where user_id = ${member}`)))
-    .rejects.toThrow(/permission denied/);
+    .rejects.toMatchObject({ cause: { code: "42501" } });
   const { rows: [row] } = await withUser(f.db, member, (tx) => tx.execute<{ created_at: Date }>(sql`
     select community_calendar_created_at as created_at from public.user_profiles where user_id = ${member}`));
   expect(row.created_at).toBeTruthy();
