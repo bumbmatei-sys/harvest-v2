@@ -4,6 +4,6 @@ The free app server exposes published translations to anonymous and signed-in re
 
 Search runs in PostgreSQL for a single translation and orders results by reading order. English translations use the PostgreSQL English stemmer. Search returns a plain-text snippet and a cursor for the next page. The 500-verse range cap and search pagination bound the public responses.
 
-Migration `0241_bible_text` forces RLS on the five Bible text tables. The migration owner imports reviewed translations. The app role can read published text, without a ministry role or session. Edition text and metadata carry no account identifiers and do not enter the account export or erasure. The public endpoints are recorded in the launch-gate route inventory and covered in the Bible integration suite.
+Migration `0241_bible_text` forces RLS on the five Bible text tables. The migration owner imports reviewed translations in a transaction scoped to the selected language and version. The app role can read published text, without a ministry role or session. Edition text and metadata carry no account identifiers and do not enter the account export or erasure. The public endpoints are recorded in the launch-gate route inventory and covered in the Bible integration suite.
 
 The source review, attribution and import contract are documented in [Bible translations](../decisions/bible-translations.md). The only text committed here is an invented test fixture.

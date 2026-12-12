@@ -55,6 +55,8 @@ export async function importBible(db: Database, metadata: unknown, source: Buffe
   const { books } = bundle.parse(JSON.parse(source.toString("utf8")));
 
   return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.bible_import_language', ${language.code}, true),
+      set_config('app.bible_import_version', ${version.code}, true)`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`harvest-bible:${version.code}`}, 0))`);
     const [existing] = await tx.select().from(bibleVersions).where(eq(bibleVersions.code, version.code));
     if (existing) {

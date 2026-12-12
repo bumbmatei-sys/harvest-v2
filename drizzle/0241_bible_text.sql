@@ -56,16 +56,26 @@ CREATE INDEX "bible_verses_english_search_idx" ON "bible_verses" USING gin (to_t
 CREATE INDEX "bible_verses_simple_search_idx" ON "bible_verses" USING gin (to_tsvector('pg_catalog.simple'::regconfig, "text"));--> statement-breakpoint
 CREATE INDEX "bible_versions_language_idx" ON "bible_versions" USING btree ("language_code","code");
 --> statement-breakpoint
--- The migration owner imports reviewed files. The app can only read published translations.
+-- Imports use the migration owner and a transaction-local version and language scope.
 DO $$
-DECLARE relation_name text;
+DECLARE item record;
 BEGIN
-  FOREACH relation_name IN ARRAY ARRAY['bible_languages', 'bible_versions', 'bible_books', 'bible_chapters', 'bible_verses'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', relation_name);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', relation_name);
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, harvest_app', relation_name);
-    EXECUTE format('GRANT SELECT ON public.%I TO harvest_app', relation_name);
-    EXECUTE format('CREATE POLICY bible_import ON public.%I TO %I USING (true) WITH CHECK (true)', relation_name, current_user);
+  FOR item IN SELECT * FROM (VALUES
+    ('bible_languages', 'code', 'app.bible_import_language'),
+    ('bible_versions', 'code', 'app.bible_import_version'),
+    ('bible_books', 'version_code', 'app.bible_import_version'),
+    ('bible_chapters', 'version_code', 'app.bible_import_version'),
+    ('bible_verses', 'version_code', 'app.bible_import_version')
+  ) AS tables(relation_name, scope_column, scope_flag) LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', item.relation_name);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', item.relation_name);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, harvest_app', item.relation_name);
+    EXECUTE format('GRANT SELECT ON public.%I TO harvest_app', item.relation_name);
+    EXECUTE format($policy$
+      CREATE POLICY bible_import ON public.%I TO %I
+      USING (%I = nullif(current_setting(%L, true), ''))
+      WITH CHECK (%I = nullif(current_setting(%L, true), ''))
+    $policy$, item.relation_name, current_user, item.scope_column, item.scope_flag, item.scope_column, item.scope_flag);
   END LOOP;
 END $$;
 --> statement-breakpoint
@@ -84,5 +94,21 @@ BEGIN
         EXISTS (SELECT 1 FROM public.bible_versions v WHERE v.code = %I.version_code AND v.status = 'published')
       )
     $policy$, relation_name, relation_name);
+  END LOOP;
+END $$;
+--> statement-breakpoint
+-- Clear import scopes whenever existing shared definers switch to another scope.
+DO $$
+DECLARE signature text; definition text; patched text;
+  anchor constant text := $anchor$'app.member_invite_community'$anchor$;
+  addition constant text := $flags$,'app.bible_import_language','app.bible_import_version'$flags$;
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(signature::regprocedure);
+    patched := pg_catalog.replace(definition, anchor, anchor || addition);
+    IF pg_catalog.length(patched) - pg_catalog.length(definition) <> pg_catalog.length(addition) THEN
+      RAISE EXCEPTION 'expected one Bible scope reset insertion point in %', signature;
+    END IF;
+    EXECUTE patched;
   END LOOP;
 END $$;

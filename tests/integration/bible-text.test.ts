@@ -107,6 +107,16 @@ it("forces RLS for every Bible table and grants the app read-only access", async
     expect((await fixture.pool.query(`select * from ${table} where version_code = 'DRAFT'`)).rowCount).toBe(0);
   }
   expect((await fixture.pool.query("select * from bible_languages where code = 'fr'")).rowCount).toBe(0);
+  expect((await fixture.admin.query("select * from bible_verses")).rowCount).toBe(0);
+  const app = await fixture.pool.connect();
+  try {
+    await app.query("begin");
+    await app.query("select set_config('app.bible_import_version', 'DRAFT', true)");
+    expect((await app.query("select * from bible_verses where version_code = 'DRAFT'")).rowCount).toBe(0);
+  } finally {
+    await app.query("rollback");
+    app.release();
+  }
 });
 
 it("checks local integrity and publication approval before importing and retries without duplicating verses", async () => {
@@ -116,5 +126,5 @@ it("checks local integrity and publication approval before importing and retries
   await expect(importBible(importer, {
     ...metadata("BAD"), licenseReview: { reference: "Synthetic draft review", globalPublicationApproved: false },
   }, source, true)).rejects.toThrow("licence review");
-  expect((await fixture.admin.query("select count(*)::int from bible_verses where version_code = 'MOCK'")).rows[0].count).toBe(4);
+  expect((await fixture.pool.query("select count(*)::int from bible_verses where version_code = 'MOCK'")).rows[0].count).toBe(4);
 });
