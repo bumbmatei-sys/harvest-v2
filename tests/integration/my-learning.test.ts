@@ -20,7 +20,7 @@ const body = (text: string) => ({ type: "doc", content: [{ type: "paragraph", co
 const lesson = (title: string, published = true) => ({ title, body: body(title), published });
 const course = (slug: string, visibility: string) => ({ kind: "course", slug, title: `Course ${slug}`, summary: `About ${slug}`, visibility,
   sections: [{ title: "Week one", lessons: [lesson("One"), lesson("Two"), lesson("Three"), lesson("Draft", false)] }] });
-const lessonsOf = async (user: string, slug: string) => ((await getCatalogContent(f.db, user, slug)) as unknown as { lessons: { id: string }[] }).lessons;
+const lessonsOf = async (user: string, slug: string) => ((await getCatalogContent(f.db, user, slug)) as unknown as { lessons: { id: string; title: string }[] }).lessons;
 const slugs = async (user: string) => (await listMyLearning(f.db, user)).map((row) => row.slug);
 
 async function published(slug: string, visibility: string, workspace = () => tenant, by = owner) {
@@ -50,13 +50,14 @@ it("lists the caller's own courses across ministries with published lesson count
   const [one, two, three] = await lessonsOf(learner, "ml-first");
   await setLessonComplete(f.db, learner, "ml-first", one.id, { completed: true });
   await setLessonComplete(f.db, learner, "ml-first", two.id, { completed: true });
+  await f.admin.query("update catalog_lessons set duration_minutes=12 where id=$1", [three.id]);
 
   const mine = await listMyLearning(f.db, learner);
   expect(mine.map((row) => row.slug)).toEqual(["ml-first", "ml-second"]);
   // Three published lessons (the draft lesson is not counted), two of them done, the third is next.
-  expect(mine[0]).toMatchObject({ title: "Course ml-first", summary: "About ml-first", hasCover: false, lessons: 3, completed: 2, nextLesson: three.id });
+  expect(mine[0]).toMatchObject({ title: "Course ml-first", summary: "About ml-first", hasCover: false, lessons: 3, completed: 2, nextLesson: three.id, nextLessonTitle: three.title, nextLessonDurationMinutes: 12 });
   const firstOfSecond = (await lessonsOf(learner, "ml-second"))[0];
-  expect(mine[1]).toMatchObject({ title: "Course ml-second", lessons: 3, completed: 0, nextLesson: firstOfSecond.id });
+  expect(mine[1]).toMatchObject({ title: "Course ml-second", lessons: 3, completed: 0, nextLesson: firstOfSecond.id, nextLessonTitle: firstOfSecond.title, nextLessonDurationMinutes: null });
   expect(Date.parse(mine[0].lastActivity)).toBeGreaterThanOrEqual(Date.parse(mine[1].lastActivity));
   // Another learner of the same course sees only their own progress; someone with no grant sees nothing; no caller, nothing.
   expect(await listMyLearning(f.db, peer)).toEqual([expect.objectContaining({ slug: "ml-first", completed: 0, nextLesson: one.id })]);

@@ -75,19 +75,29 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   await expect(learner.getByRole("link", { name: "Open lessons" })).toBeVisible();
   await expect(learner.getByText("You are enrolled.")).toBeVisible();
 
-  // A download lists its files only after enrolment, and each click asks for a fresh signed address.
+  // The download lists its files after enrolment and opens the authorised same-origin stream.
   await learner.goto(`/products/${downloadSlug}`);
   await hydrated(learner);
   await expect(learner.getByRole("list", { name: "Files" })).toHaveCount(0);
-  expect((await learner.request.get(`/api/catalog/${downloadSlug}/files/${fileId}`)).status()).toBe(404);
+  const fileRoute = `/api/catalog/${downloadSlug}/files/${fileId}`;
+  const inlineUrl = new URL(`${fileRoute}/inline`, origin).href;
+  expect((await learner.request.get(fileRoute)).status()).toBe(404);
+  expect((await learner.request.get(inlineUrl)).status()).toBe(404);
   await learner.getByRole("button", { name: "Get for free" }).click();
   const list = learner.getByRole("list", { name: "Files" });
   await expect(list.getByText("welcome-guide.txt")).toBeVisible();
-  const signed = learner.waitForResponse((response) => response.url().includes(`/api/catalog/${downloadSlug}/files/${fileId}`) && response.request().method() === "GET");
-  await list.getByRole("button", { name: "Download welcome-guide.txt" }).click();
-  const response = await signed;
+
+  const link = await learner.request.get(fileRoute);
+  expect(link.status()).toBe(200);
+  expect(await link.json()).toEqual({ url: inlineUrl });
+  const [response] = await Promise.all([
+    learner.waitForResponse((candidate) => candidate.url() === inlineUrl && candidate.request().isNavigationRequest()),
+    list.getByRole("button", { name: "Download welcome-guide.txt" }).click(),
+  ]);
   expect(response.status()).toBe(200);
-  expect((await response.json()).url).toMatch(/^http/);
+  expect(response.headers()["content-disposition"]).toBe("inline");
+  expect(response.headers()["content-type"]).toBe("text/plain");
+  await expect(learner.locator("body")).toContainText("Welcome guide");
 });
 
 test("public and learner screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in light and dark", async ({ page: owner, browser }) => {

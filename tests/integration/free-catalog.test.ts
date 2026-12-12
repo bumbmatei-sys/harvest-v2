@@ -7,7 +7,7 @@ import { communityAccess, createCommunity } from "../../src/server/communities";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { withTenant } from "../../src/server/tenancy";
 import {
-  catalogDownload, createCatalogItem, enrolInCatalogItem, getCatalogContent, getCatalogDraft, listCatalog,
+  catalogDownload, openCatalogDownload, createCatalogItem, enrolInCatalogItem, getCatalogContent, getCatalogDraft, listCatalog,
   getPublicCatalogItem, setCatalogState, setCommunityProductLink, updateCatalogItem,
 } from "../../src/server/free-catalog";
 
@@ -131,7 +131,7 @@ it("links the canonical published item to a same-ministry community without gran
   await expect(getCatalogDraft(f.db, owner, tenant, item.id)).resolves.toMatchObject({ communityIds: [] });
 });
 
-it("checks ready private files at publication and at every signed download", async () => {
+it("checks ready private files at publication and at every same-origin file request", async () => {
   const fileId = randomUUID(), foreignFile = randomUUID();
   await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum)
     values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'lesson.pdf','application/pdf',8,repeat('a',64)),
@@ -143,16 +143,28 @@ it("checks ready private files at publication and at every signed download", asy
   await expect(setCatalogState(f.db, owner, tenant, item.id, { version: 1, state: "published" })).rejects.toMatchObject({ status: 400 });
   await f.admin.query("update files set status='ready' where id=$1", [fileId]);
   await setCatalogState(f.db, owner, tenant, item.id, { version: 1, state: "published" });
-  const storage = vi.fn(() => ({ presignDownload: vi.fn().mockResolvedValue("https://storage.example.test/download") }));
-  await expect(catalogDownload(f.db, learner, draft.slug, fileId, storage)).rejects.toMatchObject(notFound);
-  expect(storage).not.toHaveBeenCalled();
+  const open = vi.fn(async () => new Response("%PDF-1.7").body);
+  await expect(openCatalogDownload(f.db, learner, draft.slug, fileId, open)).rejects.toMatchObject(notFound);
+  expect(open).not.toHaveBeenCalled();
   await enrolInCatalogItem(f.db, learner, draft.slug);
-  await expect(catalogDownload(f.db, learner, draft.slug, foreignFile, storage)).rejects.toMatchObject(notFound);
-  await expect(catalogDownload(f.db, learner, draft.slug, fileId, storage)).resolves.toEqual({ url: "https://storage.example.test/download" });
-  await f.admin.query("update files set status='quarantined' where id=$1", [fileId]);
-  await expect(catalogDownload(f.db, learner, draft.slug, fileId, storage)).rejects.toMatchObject(notFound);
+  await expect(openCatalogDownload(f.db, learner, draft.slug, foreignFile, open)).rejects.toMatchObject(notFound);
+  vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
+  try {
+    await expect(catalogDownload(f.db, learner, draft.slug, fileId)).resolves.toEqual({
+      url: `https://app.example.invalid/api/catalog/${draft.slug}/files/${fileId}/inline`,
+    });
+  } finally { vi.unstubAllEnvs(); }
+  const response = await openCatalogDownload(f.db, learner, draft.slug, fileId, open);
+  expect(response.headers.get("content-type")).toBe("application/pdf");
+  expect(response.headers.get("content-disposition")).toBe("inline");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("content-length")).toBe("8");
+  expect(await response.text()).toBe("%PDF-1.7");
+  await f.admin.query("update entitlements set revoked_at=now() where catalog_item_id=$1 and user_id=$2", [item.id, learner]);
+  await expect(openCatalogDownload(f.db, learner, draft.slug, fileId, open)).rejects.toMatchObject(notFound);
+  await expect(catalogDownload(f.db, learner, draft.slug, fileId)).rejects.toMatchObject(notFound);
   await expect(withTenant(f.db, member, tenant, "workspace:read", (tx) => tx.select().from(catalogFiles))).resolves.toEqual([]);
-  expect(storage).toHaveBeenCalledOnce();
+  expect(open).toHaveBeenCalledExactlyOnceWith(`workspaces/${tenant}/files/${fileId}`);
   expect((await f.admin.query("select visibility from files where id=$1", [fileId])).rows[0].visibility).toBe("private");
   await expect(withTenant(f.db, owner, tenant, "workspace:read", (tx) => tx.select({ id: files.id }).from(files))).resolves.toContainEqual({ id: fileId });
 });

@@ -10,6 +10,10 @@ const profileTables = [users, userProfiles] as const;
 const workspaceName = (actor: Actor) => `Synthetic role matrix workspace ${actor.label}`;
 
 export const accountCases: MatrixCase<Ministries>[] = [
+  { path: "/api/account/learning", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/resources", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/profile", method: "GET", ...account,
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), name: actor.user }) },
   { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,

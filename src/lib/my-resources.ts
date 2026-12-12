@@ -3,7 +3,7 @@ import { resolveFileSource } from "./in-app-files";
 /**
  * Library > Resources and Downloads (Harvest Mobile FA-7): the shape of one file the signed-in person can open, shared by the server read
  * (src/server/my-resources.ts) and the phone screens. A course resource is a file on a published lesson of a course they are enrolled in; a product
- * file is a file of a download they own. Product files carry no type or size (the catalogue's content read gives only their name).
+ * file is a file of a download they own. Both sources provide the stored media type and byte length.
  */
 export type MyResource = {
   /** Stable within the person's library: `lesson:<slug>:<lesson>:<file>` or `product:<slug>:<file>`. */

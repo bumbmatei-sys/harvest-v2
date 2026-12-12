@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 771 |
-| Role matrix | 683 |
-| Not covered by ministry roles | 88 |
+| Explicit API methods | 774 |
+| Role matrix | 687 |
+| Not covered by ministry roles | 87 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -108,8 +108,10 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/delete` | GET, POST | GET, POST |
 | `/api/account/donation-receipts` | GET | GET |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | POST |
+| `/api/account/learning` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
 | `/api/account/profile` | GET, PUT | GET, PUT |
+| `/api/account/resources` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
 | `/api/bible/chapter` | GET | — |
@@ -121,7 +123,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/catalog/[slug]/content` | GET | — |
 | `/api/catalog/[slug]/cover` | GET | — |
 | `/api/catalog/[slug]/enrolment` | POST | — |
-| `/api/catalog/[slug]/files/[fileId]` | GET | — |
+| `/api/catalog/[slug]/files/[fileId]` | GET | GET |
+| `/api/catalog/[slug]/files/[fileId]/inline` | GET | GET |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | — |
 | `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | — |
 | `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | — |
@@ -674,7 +677,6 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
 | `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |
-| `/api/catalog/[slug]/files/[fileId]` | GET | Learner enrolment and attachment to the requested item |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | Learner enrolment and attachment to the requested lesson |
 | `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | Learner enrolment and ownership of the note |
 | `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | Learner enrolment and ownership of the progress record |
