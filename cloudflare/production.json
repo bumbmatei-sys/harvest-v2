@@ -1,11 +1,11 @@
 {
   "CF08_PRODUCTION_WORKER": "harvest-production",
-  "CF08_PRODUCTION_ORIGIN": "https://production.example.invalid",
+  "CF08_PRODUCTION_ORIGIN": "https://app.theharvestos.com",
   "CF08_PRODUCTION_HYPERDRIVE_ID": "00000000000000000000000000000000",
   "CF08_PRODUCTION_DATABASE": "harvest",
   "CF08_PRODUCTION_BUCKET": "harvest-production-files",
   "CF08_PRODUCTION_EMAIL_FROM": "Harvest <no-reply@production.example.invalid>",
-  "CF08_PRODUCTION_MARKETING_ORIGIN": "",
+  "CF08_PRODUCTION_MARKETING_ORIGIN": "https://theharvestos.com",
   "CF08_PRODUCTION_LEGACY_ORIGINS": "",
   "CF08_PRODUCTION_AUTH_COOKIE_DOMAIN": "",
   "CF08_PRODUCTION_EMAIL_PROVIDER": "resend"

@@ -1,4 +1,4 @@
-import { acceptsLegacyCallback, legacyRedirect } from "@/lib/site-address";
+import { legacyRedirect, servesRequestOrigin } from "@/lib/site-address";
 // CF-07: one Worker for the whole app. The explicit buffered API keeps its tested entry; every other request goes to the
 // OpenNext handler inside a request-scoped database and auth context that stays open until the response body has been
 // fully sent or cancelled, so streamed pages never touch a closed connection or another request's handle.
@@ -57,7 +57,7 @@ export function createAppWorker(pages: PageHandler) {
       }
       const redirect = legacyRedirect(request, settings.addresses);
       if (redirect) return redirect;
-      if (new URL(request.url).origin !== settings.origin && !acceptsLegacyCallback(request, settings.addresses)) return new Response(null, { status: 421, headers: { "cache-control": "private, no-store" } });
+      if (!servesRequestOrigin(request, settings.addresses)) return new Response(null, { status: 421, headers: { "cache-control": "private, no-store" } });
       let release!: () => void;
       const released = new Promise<void>((resolve) => { release = resolve; });
       return new Promise<Response>((resolve, reject) => {

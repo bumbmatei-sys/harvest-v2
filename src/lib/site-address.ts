@@ -169,6 +169,11 @@ export function acceptsLegacyCallback(request: Pick<Request, "url" | "method">, 
     (callbackPath.test(url.pathname) || (request.method === "POST" && oneClickPath.test(url.pathname)));
 }
 
+/** The host allow-list: a request is served on the app origin, or on an old origin only for a registered callback or a one-click POST. Old-origin pages get `legacyRedirect` first; every other host is refused. */
+export function servesRequestOrigin(request: Pick<Request, "url" | "method">, addresses: ReturnType<typeof readSiteAddresses>) {
+  return new URL(request.url).origin === addresses.app || acceptsLegacyCallback(request, addresses);
+}
+
 export function legacyRedirect(request: Pick<Request, "url" | "method">, addresses?: ReturnType<typeof readSiteAddresses>) {
   if (request.method !== "GET" && request.method !== "HEAD") return;
   const original = new URL(request.url);
