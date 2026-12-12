@@ -5,13 +5,15 @@ import { getTranslations } from "next-intl/server";
 import { pageSession } from "@/server/page-session";
 import { uiShowcaseEnabled } from "@/lib/ui-showcase";
 import { AppShell } from "@/components/app-shell";
-import { UiShowcase } from "@/components/dev/ui-showcase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const dynamic = "force-dynamic";
 export default async function UiShowcasePage() {
   if (!uiShowcaseEnabled(process.env.NODE_ENV, process.env.HARVEST_UI_SHOWCASE)) notFound();
+  // Development only: a production build replaces NODE_ENV, drops this import and keeps the showcase out of the server
+  // bundle (the page always answers 404 there).
+  const { UiShowcase } = process.env.NODE_ENV === "development" ? await import("@/components/dev/ui-showcase") : { UiShowcase: () => null };
   const session = await pageSession(), t = await getTranslations("UiShowcase.shell");
   // The header slots have no production consumer yet; this development-only page exercises them.
   const header = {
