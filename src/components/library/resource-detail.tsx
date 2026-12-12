@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { offlineCapable, previewable, resourceSourceHref, type MyResource } from "@/lib/my-resources";
-import { handOver, listOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile, type OfflineFile } from "@/lib/offline-files";
+import { forgetOtherPeople, handOver, listOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile, type OfflineFile } from "@/lib/offline-files";
 import { ResourceIcon, useOfflineSupported, useResourceAddress, useSizeText } from "./resource-parts";
 
 /** The phone top bar of the resource screen: back to Resources and the screen's name. */
@@ -74,7 +74,7 @@ export function ResourceDetail({ resource, user }: { resource: MyResource; user:
   const canSave = useOfflineSupported() === true && offlineCapable(resource);
   useEffect(() => {
     let live = true;
-    listOfflineFiles(user).then((files) => { if (live) setCopy(files.find((file) => file.key === resource.key) ?? null); }).catch(() => {});
+    forgetOtherPeople(user).then(() => listOfflineFiles(user)).then((files) => { if (live) setCopy(files.find((file) => file.key === resource.key) ?? null); }).catch(() => {});
     return () => { live = false; };
   }, [resource, user]);
 

@@ -93,7 +93,10 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await shot(page, "resources-empty-390-light");
 
   for (const slug of [course, guide]) expect((await page.request.post(`/api/catalog/${slug}/enrolment`, { headers: { origin } })).status()).toBe(200);
+  // A copy left by an earlier person whose session ended without sign-out: opening the Library deletes it.
+  await page.evaluate(async () => { await (await caches.open("harvest-downloads-earlier-person")).put("/offline-files/old", new Response("old")); });
   await page.goto("/account/resources");
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes("harvest-downloads-earlier-person"))).toBe(false);
   const rows = page.locator("[data-resource]");
   await expect(rows).toHaveCount(3);
   await expect(page.getByText("3 files")).toBeVisible();

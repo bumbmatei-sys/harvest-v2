@@ -12,7 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resourceHref } from "@/lib/my-resources";
-import { pruneOfflineFiles, removeOfflineFile, type OfflineFile } from "@/lib/offline-files";
+import { forgetOtherPeople, pruneOfflineFiles, removeOfflineFile, type OfflineFile } from "@/lib/offline-files";
 import { ResourceFilters, matchesResource, type KindFilter } from "./resources-list";
 import { ResourceIcon, useOfflineSupported, useSizeText } from "./resource-parts";
 
@@ -29,7 +29,7 @@ export function DownloadsList({ available, user }: { available: string[]; user: 
   useEffect(() => {
     let live = true;
     if (supported !== true) return;
-    pruneOfflineFiles(user, new Set(available)).then((kept) => { if (live) setFiles(kept); }).catch(() => { if (live) setFiles([]); });
+    forgetOtherPeople(user).then(() => pruneOfflineFiles(user, new Set(available))).then((kept) => { if (live) setFiles(kept); }).catch(() => { if (live) setFiles([]); });
     return () => { live = false; };
   }, [available, user, supported]);
   async function remove(file: OfflineFile) {

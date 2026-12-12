@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { resourceHref, resourceKind, type MyResource, type ResourceKind } from "@/lib/my-resources";
-import { listOfflineFiles } from "@/lib/offline-files";
+import { forgetOtherPeople, listOfflineFiles } from "@/lib/offline-files";
 import { ResourceIcon, useSizeText } from "./resource-parts";
 
 export type KindFilter = "all" | ResourceKind;
@@ -48,7 +48,7 @@ export function ResourcesList({ resources, user }: { resources: MyResource[]; us
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let live = true;
-    listOfflineFiles(user).then((files) => { if (live) setSaved(new Set(files.map((file) => file.key))); }).catch(() => {});
+    forgetOtherPeople(user).then(() => listOfflineFiles(user)).then((files) => { if (live) setSaved(new Set(files.map((file) => file.key))); }).catch(() => {});
     return () => { live = false; };
   }, [user]);
   if (resources.length === 0) return <EmptyState illustration="emptyFiles" title={t("noResources")} description={t("noResourcesDescription")} headingLevel={2}

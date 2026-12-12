@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { offlineCapable, previewable, resourceHref, resourceKey, resourceKind, resourceSourceHref, type MyResource } from "../../src/lib/my-resources";
-import { deleteOfflineFiles, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
+import { deleteOfflineFiles, forgetOtherPeople, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
 import { signOut } from "../../src/lib/sign-out";
 import { matchesResource } from "../../src/components/library/resources-list";
 
@@ -79,6 +79,21 @@ describe("offline copies", () => {
     stores.set("harvest-offline-v2", new Map());
     await signOut(async () => ({ data: { success: true }, error: null }) as never, { count: async () => 0, ask: null });
     expect([...stores.keys()]).toEqual(["harvest-offline-v2"]);
+  });
+  it("keeps only the signed-in person's copies when a Library screen opens (a session that ended without sign-out)", async () => {
+    const { stores, api } = fakeCaches();
+    vi.stubGlobal("window", { caches: api });
+    vi.stubGlobal("caches", api);
+    await saveOfflineFile("user-a", resource(), new Blob(["a"]));
+    await saveOfflineFile("user-b", resource(), new Blob(["b"]));
+    await saveOfflineFile("user-c", resource(), new Blob(["c"]));
+    stores.set("harvest-offline-v2", new Map());
+    await forgetOtherPeople("user-b");
+    expect([...stores.keys()].sort()).toEqual(["harvest-downloads-user-b", "harvest-offline-v2"]);
+    expect(await (await readOfflineFile("user-b", resource().key))?.text()).toBe("b");
+    expect(await listOfflineFiles("user-a")).toEqual([]);
+    vi.stubGlobal("caches", undefined);
+    await expect(forgetOtherPeople("user-b")).resolves.toBeUndefined();
   });
   it("does nothing where the browser has no Cache Storage", async () => {
     vi.stubGlobal("window", {});

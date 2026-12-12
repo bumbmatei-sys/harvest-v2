@@ -62,6 +62,18 @@ export async function pruneOfflineFiles(user: string, available: ReadonlySet<str
   return kept;
 }
 
+/**
+ * Deletes every other person's copies on this device, keeping only `user`'s. A session can end without sign-out (it expires, Sign out everywhere
+ * from another device, cleared cookies), so the Library screens call this whenever they open for a signed-in person. Never throws.
+ */
+export async function forgetOtherPeople(user: string) {
+  try {
+    if (typeof caches === "undefined") return;
+    const keep = cacheName(user);
+    for (const name of await caches.keys()) if (name.startsWith(prefix) && name !== keep) await caches.delete(name);
+  } catch { /* nothing stored */ }
+}
+
 /** Every person's offline copies on this device (sign-out). Never throws: a device without Cache Storage has nothing to delete. */
 export async function deleteOfflineFiles() {
   try {
