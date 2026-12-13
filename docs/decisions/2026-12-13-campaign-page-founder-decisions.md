@@ -1,0 +1,20 @@
+# Campaign page founder decisions, 13 December 2026
+
+Direction only. These decisions activate nothing, approve no deployment and apply no production migration. Each still goes through its own PR, kit approval list and independent review. Plan: [campaign page](../plans/campaign-page.md).
+
+Background: the founder's 12 Dec staging test (roadmap Phase 7, Ministry: Campaigns) asked for the campaign page to be reworked with tabs and sections, useless blocks dropped (tools turned on) and wrong ones fixed (assigned people), the wizard's Draft, Saved and Discard moved into the top header, and the duplicate Drafts entry removed.
+
+The founder accepted all eight suggested picks in the main chat on 13 December 2026 ("K1,2,3,4,5,6,7,8 yes").
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Tab names and order | Overview, Tasks, Team, Events, Budget, Connect. |
+| 2 | One page switching in place, or each tab its own address | Each tab is its own address under one shared campaign header. |
+| 3 | Team editable after setup | Yes: a campaign team that lives on the campaign, copied from the wizard draft at Finish (needs a server change and a migration). |
+| 4 | Follow-up team | Stays its own list (it grants access to response cases) and is shown as its own section in the Team tab. Not merged into the Counseling department. |
+| 5 | Tools chosen in the wizard | No longer shown on the campaign page; every tab always shows. |
+| 6 | Drafts | One Draft view in the campaigns list: unfinished setups first, then campaigns not yet active. The separate Drafts entries go. |
+| 7 | Edit details after creation | Yes: Edit details in the campaign's ⋯ menu (name, dates, place, cover, description), in its own PR. |
+| 8 | Wizard budget estimate | Shown as one line in the Budget tab until the first real budget line exists. |
+
+Other parts of the plan the founder did not change (the five dropped blocks, the four Overview tiles, the phone and desktop layouts, the wizard header change and the build order) stand as accepted.
