@@ -4,7 +4,7 @@
 import * as React from "react";
 import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, FilePen, Send, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -28,6 +28,7 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
   open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void;
   accounts: number; blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
+  usePreloadCalendar();
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
   const [mode, setMode] = React.useState<"next" | "time">("next");
   const [zone, setZone] = React.useState(browserTimeZone), zones = React.useMemo(() => timeZones(browserTimeZone()), []);

@@ -2,7 +2,7 @@
 import { type LucideIcon } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
-import { StatSparkline, type SparkPoint } from "@/components/stat-sparkline";
+import { StatSparkline, type SparkPoint } from "@/components/charts/lazy-charts";
 
 /** `trend`: the weekly line under the figure (the shared stat-card12 sparkline) in the figure's accent colour; absent, no line. */
 export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string };

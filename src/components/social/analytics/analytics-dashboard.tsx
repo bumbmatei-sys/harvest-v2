@@ -13,12 +13,10 @@ import { Freshness, PartialBanners } from "@/components/social/analytics/banners
 import { useEntrance } from "@/components/social/analytics/entrance";
 import { HeatmapCard } from "@/components/social/analytics/heatmap-card";
 import { PlatformCard } from "@/components/social/analytics/platform-card";
-import { PostSheet } from "@/components/social/analytics/post-sheet";
+import { PostSheet, SeriesCard, StatCard, PhoneViewsChart } from "@/components/charts/lazy-charts";
 import { PostsCard } from "@/components/social/analytics/posts-card";
 import { RangePicker } from "@/components/social/analytics/range-picker";
 import { useNumberFormat } from "@/components/social/analytics/reading-text";
-import { SeriesCard } from "@/components/social/analytics/series-card";
-import { StatCard } from "@/components/social/analytics/stat-card";
 import { useAnalytics } from "@/components/social/analytics/use-analytics";
 import { deltaOf, hasNoData, parseScope, presetRange, scopeValue, todayIn, daysInRange, type PostRow, type Scope, type SeriesMetric } from "@/lib/social/analytics-view";
 import { platformLabels } from "@/lib/social/labels";
@@ -27,7 +25,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { PhonePostLists } from "@/components/social/phone/phone-post-lists";
 import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
-import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 function LoadingState() {

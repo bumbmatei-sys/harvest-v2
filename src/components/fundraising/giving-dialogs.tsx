@@ -9,7 +9,7 @@ import { CalendarIcon, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -192,6 +192,7 @@ function TextField({ name, label, max, defaultValue, hint, placeholder, required
 
 /** The kit's popover date picker; the chosen local day is submitted as YYYY-MM-DD under `name`. */
 function DateField({ name, label, defaultValue, optional }: { name: string; label: string; defaultValue?: string; optional?: boolean }) {
+  usePreloadCalendar();
   const t = useTranslations("Fundraising"), format = useFormatter(), id = useId();
   const [value, setValue] = useState<Date | undefined>(defaultValue ? fromIso(defaultValue) : undefined);
   const [dateOpen, setDateOpen] = useState(false);

@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
-import { ReportBarsCard } from "@/components/crm/reports/report-bars-card";
+import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportExportButton } from "@/components/crm/reports/report-export-button";
 import { ReportPhoneBar, type ReportExport } from "@/components/crm/reports/report-phone-bar";

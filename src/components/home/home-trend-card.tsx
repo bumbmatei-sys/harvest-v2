@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/crm/reports/report-trend-card";
+import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/charts/lazy-charts";
 
 /** Weekly points: the kit's 7D/30D/90D toggle becomes the last 4 or 12 weeks (the Home series are weekly). */
 const ranges = { "4w": 4, "12w": 12 } as const;

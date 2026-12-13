@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
-import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
+import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { fileSize, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
 import { phoneFormDialog } from "@/lib/phone-form";

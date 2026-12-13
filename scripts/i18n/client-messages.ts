@@ -199,7 +199,8 @@ function routeFiles(directory: string, recursive: boolean): string[] {
  */
 export function scopeDirectories(): Map<string, string> {
   const scopes = new Map<string, string>();
-  const add = (directory: string) => scopes.set(toPosix(relative(app, directory)), directory);
+  // A folder of route handlers only (no page or layout) renders no React: it needs no messages and no layout.
+  const add = (directory: string) => { if (routeFiles(directory, true).length) scopes.set(toPosix(relative(app, directory)), directory); };
   for (const entry of readdirSync(app, { withFileTypes: true })) {
     if (!entry.isDirectory() || SKIP_TOP.has(entry.name)) continue;
     if (entry.name !== "workspaces") { add(join(app, entry.name)); continue; }
@@ -250,10 +251,14 @@ export function scopeLayout(scope: string): string {
   ].join("\n");
 }
 
-/** Scope folders whose layout is missing, or does not render <ScopedMessages> with the folder's own scope. */
-export function layoutProblems(): { scope: string; file: string; missing: boolean }[] {
+/**
+ * Scope folders whose browser code reads messages the root layout does not give, and whose layout is missing or does not render
+ * <ScopedMessages> with the folder's own scope. A scope that adds nothing needs no layout.
+ */
+export function layoutProblems(map: ClientMessageMap): { scope: string; file: string; missing: boolean }[] {
   const found: { scope: string; file: string; missing: boolean }[] = [];
   for (const [scope, directory] of scopeDirectories()) {
+    if (!map.scopes[scope]?.length) continue;
     const file = join(directory, "layout.tsx");
     if (!existsSync(file)) { found.push({ scope, file, missing: true }); continue; }
     const text = readFileSync(file, "utf8");
@@ -285,7 +290,7 @@ if (process.argv[1] && resolve(process.argv[1]) === here) {
   for (const { file, rule } of map.problems) console.error(`${file}: ${rule}`);
   if (map.problems.length) process.exit(1);
   const output = render(map);
-  const layouts = layoutProblems();
+  const layouts = layoutProblems(map);
   if (process.argv.includes("--check")) {
     for (const { file, missing } of layouts) console.error(`${rel(file)}: ${missing ? "missing" : "does not render <ScopedMessages> for its scope"}: run npx tsx scripts/i18n/client-messages.ts`);
     if (layouts.length) process.exit(1);

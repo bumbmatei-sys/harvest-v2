@@ -18,7 +18,7 @@ describe("browser message namespaces (Phase 8 speed)", () => {
   });
 
   it("every scope folder's layout hands the browser its scope", () => {
-    expect(layoutProblems(), "run npx tsx scripts/i18n/client-messages.ts").toEqual([]);
+    expect(layoutProblems(map), "run npx tsx scripts/i18n/client-messages.ts").toEqual([]);
   });
 
   it("the shell and a section get far less than the whole catalogue, and every path exists", () => {

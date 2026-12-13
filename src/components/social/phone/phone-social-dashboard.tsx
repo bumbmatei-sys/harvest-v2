@@ -19,7 +19,7 @@ import { useNumberFormat } from "@/components/social/analytics/reading-text";
 import { useAnalytics } from "@/components/social/analytics/use-analytics";
 import { PhoneEmpty, PhoneSectionHead } from "@/components/social/phone/phone-queue";
 import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
-import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
+import { PhoneViewsChart } from "@/components/charts/lazy-charts";
 import { memberInitials } from "@/lib/community-members";
 import { deltaOf, hasNoData, presetRange, todayIn, daysInRange, type Reading, type SeriesMetric } from "@/lib/social/analytics-view";
 import { inboxApi, type InboxItem } from "@/lib/social/inbox";

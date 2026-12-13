@@ -1,6 +1,7 @@
 /** Harvest-owned composition, no kit code of its own: the round button is button-group15's PhoneRoundButton (approved 2026-12-01), the unread dot is indicator1 (approved 2026-12-03), the rows and the delivery menu are dashboard-dropdown2 (approved 2026-12-03, through NotificationRows), the All and Unread pills are product-list5's ChipRow (approved 2026-11-27) and the frame is the shared right Sheet with PhoneDetailHeader. Notes: docs/ui-sources.md. */
 "use client";
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -12,10 +13,12 @@ import { NotificationRows } from "@/components/home/home-notifications";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Indicator, IndicatorBadge } from "@/components/ui/indicator";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { PhoneDetailHeader } from "./detail-header";
 import { PhoneRoundButton } from "./create-button";
+
+// The bell's animated dot needs motion, which nothing else in the shell does: it loads as its own chunk (Phase 8 speed), still rendered on the server.
+const NotificationsBell = dynamic(() => import("./notifications-bell").then((module) => module.NotificationsBell));
 
 /**
  * The phone header's bell (founder, 10 Dec 2026; the prototype's round bell with a dot when something is unread), between the section pills and the
@@ -47,7 +50,7 @@ export function PhoneNotifications({ tenantId }: { tenantId: string }) {
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (value) void load(); }}>
     <PhoneRoundButton label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")} data-phone-notifications="" className="ms-auto lg:hidden"
       onClick={() => { setOpen(true); void load(); }}>
-      <Indicator shape="circle"><Bell aria-hidden="true" className="size-[18px]" /><IndicatorBadge dot size="sm" tone="default" show={unread > 0} position="top-right" data-unread-dot="" /></Indicator>
+      <NotificationsBell unread={unread > 0} />
     </PhoneRoundButton>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-3 pt-0 sm:max-w-none" data-phone-notifications-page="">
       <SheetTitle className="sr-only">{t("notifications")}</SheetTitle>

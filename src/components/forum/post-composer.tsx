@@ -30,7 +30,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@/components/ui/dialog";
-import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
+import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { useCrmRequest } from "@/components/crm/request";
 import { uploadCommunityFile, type UploadError } from "@/components/forum/upload";
 import { ItemPicker, type PickedItem } from "@/components/forum/item-picker";
@@ -85,6 +85,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const [panel, setPanel] = useState<Panel>(null), [pickKind, setPickKind] = useState<ForumItemKind>("event"), [personQuery, setPersonQuery] = useState("");
   const photoInput = useRef<HTMLInputElement>(null), fileInput = useRef<HTMLInputElement>(null);
   const viewport = useVisualViewport(open);
+  usePreloadRichTextEditor();
   const set = <K extends keyof ReturnType<typeof fresh>>(key: K, value: ReturnType<typeof fresh>[K]) => setForm((f) => ({ ...f, [key]: value }));
   const videoValid = !form.videoUrl.trim() || videoEmbed(form.videoUrl.trim()) !== null;
   const uploadError = (e: UploadError) => t(`uploadErrors.${e}`);

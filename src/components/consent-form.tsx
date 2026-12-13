@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CalendarIcon, Plus } from "lucide-react";
 import type { ConsentLabel } from "@/lib/consent-labels";
 import type { ConsentStatus } from "@/lib/consent-controls";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { consentNoticeVersions, consentPurposes } from "@/lib/contact-input";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
  */
 export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: { tenantId: string; contactId: string; statuses: ConsentStatus[];
   preset?: { purpose: string; status: "granted" | "withdrawn"; channel: "email" | "sms" | "social" }; trigger?: React.ReactNode }) {
+  usePreloadCalendar();
   const t = useTranslations("ComponentsConsentForm");
   const format = useFormatter();
   const labels = useTranslations("ConsentLabels");

@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NEWSLETTER_SCHEDULE_HORIZON_MS } from "@/lib/newsletter-schedule";
@@ -20,6 +20,7 @@ const zonedDay = (ms: number, timeZone: string) => new Intl.DateTimeFormat("en-C
 export function ScheduleTimePicker({ id, legend, timeLabel, value, onChange, timeZone, describedBy }: {
   id: string; legend: string; timeLabel: string; value: string; onChange: (value: string) => void; timeZone: string; describedBy?: string;
 }) {
+  usePreloadCalendar();
   const [day, setDay] = React.useState(value.slice(0, 10)), [time, setTime] = React.useState(value.slice(11, 16));
   // A value set from outside (a loaded campaign, a confirmed schedule) replaces the parts shown; "" (an unfinished pick) keeps them.
   const [seen, setSeen] = React.useState(value);

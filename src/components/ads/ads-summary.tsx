@@ -1,6 +1,6 @@
 "use client";
 import { useFormatter, useTranslations } from "next-intl";
-import { StatCard } from "@/components/social/analytics/stat-card";
+import { StatCard } from "@/components/charts/lazy-charts";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { daily, daysBetween, totalsFor, type ResultsRow } from "@/lib/ads/view";
 import type { ResultMetric } from "@/lib/ads/ads";

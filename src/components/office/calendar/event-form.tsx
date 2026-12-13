@@ -20,7 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 const StartHour = 0, EndHour = 24;
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Sheet,
@@ -65,6 +65,7 @@ const roundedNow = () => { const now = new Date(); now.setMinutes(Math.ceil((now
  * While the server says writes are not available every control stays disabled, as before.
  */
 export function EventDialog({ event, isOpen, onClose, onChanged, onGranted, api, connection, noticeVersion }: EventDialogProps) {
+  usePreloadCalendar();
   const t = useTranslations("OfficeCalendar.form"), w = useTranslations("OfficeCalendar");
   const platform = connection.platform!, writes = writesAvailable(connection), granted = (connection.grants & calendarWriteGrant) === calendarWriteGrant;
   const editing = event !== null;
