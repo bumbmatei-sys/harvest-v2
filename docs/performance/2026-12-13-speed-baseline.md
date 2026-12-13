@@ -121,13 +121,14 @@ What a report holds: the metric, its value and rating, the route pattern, the na
 tablet, desktop; no user agent) and the app version (the server's own build: `HARVEST_APP_VERSION`, else the commit GitHub Actions builds, else `dev`). The reporter loads as its own chunk only while the flag is on, so with it off no page downloads any of it. A route pattern
 contains only `[parameter]` placeholders and the fixed folder names under `src/app`, listed at build time by `next.config.ts`; any other segment
 becomes `[other]`, in the browser and again on the server, so no id, slug, name or typed address can be logged. The request is sent without
-cookies and without a referrer. The endpoint writes one log line per metric (`event: "web_vital"`) and stores nothing else; on Cloudflare these
+cookies, and its referrer is only the site's origin (`strict-origin`; with `no-referrer` browsers send `Origin: null` on a POST, which the
+same-origin rule refuses). The endpoint writes one log line per metric (`event: "web_vital"`) and stores nothing else; on Cloudflare these
 land in Workers Logs (`observability.enabled` is already on for staging). No database table, so no migration.
 
 Two costs to know: on Cloudflare every request, this one included, still opens the Worker's usual database connection before any route runs
 (one per page hide, since reports are batched); and Cloudflare's own request logs record the usual request details for it, as for any request.
 The endpoint needs no sign-in and checks only the same-origin rule, so before it is ever on in production it should get a rate-limit rule.
 
-To use it on staging: add `HARVEST_WEB_VITALS: "enabled"` to the staging Worker's `vars` in `tests/cf07/prepare-staging.ts` (not done in this
-PR), deploy, use the app for a day, then in Workers Logs filter `event = web_vital` and compare the 75th percentile of `value` by `name`,
-`route` and `device`, mainly NAV and TTFB per section.
+On staging it is on since 13 Dec 2026 (`HARVEST_WEB_VITALS: "enabled"` in the staging Worker's `vars`, `tests/cf07/prepare-staging.ts`;
+the staging deploy's smoke check posts one report and expects 204). Production stays off. To read it: use the app for a day, then in Workers
+Logs filter `event = web_vital` and compare the 75th percentile of `value` by `name`, `route` and `device`, mainly NAV and TTFB per section.
