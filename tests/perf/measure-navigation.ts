@@ -43,17 +43,19 @@ const flags = {
   // CRM contact details are stored only sealed: random, local-only keys shared by the seed (this process) and the server.
   CRM_CONTACT_KEK_V1: randomBytes(32).toString("hex"), CRM_LOOKUP_KEY_V1: randomBytes(32).toString("hex"), HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
 };
+// Built from an allowlist, so no provider key or other secret from the developer's shell reaches this local server.
+const passThrough = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "TZ"].flatMap((key) => process.env[key] === undefined ? [] : [[key, process.env[key]]]));
+// NODE_ENV=test is what the local test sign-in shortcut requires; it serves the same optimized build (as the browser tests' production mode does).
 const env: NodeJS.ProcessEnv = {
-  ...process.env, ...flags, NODE_ENV: "test", HARVEST_ENV: "test", NEXT_TELEMETRY_DISABLED: "1",
+  ...passThrough, ...flags, NODE_ENV: "test", HARVEST_ENV: "test", NEXT_TELEMETRY_DISABLED: "1",
   DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret, BETTER_AUTH_URL: base, QA_PREVIEW_TOKEN: qaToken,
   RESEND_API_KEY: "re_perf_mock_only", EMAIL_FROM: "Harvest <test@example.invalid>",
   LIVE_PRAYER_KEK_V1: randomBytes(32).toString("hex"),
   FILE_GRANT_SECRET: randomBytes(32).toString("hex"), FILES_REQUIRE_SCAN_PRIVATE: "false",
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
-  HARVEST_PERF_PROBE_PORT: String(probe), NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ./tests/perf/pg-timeline.mjs`.trim(),
+  HARVEST_PERF_PROBE_PORT: String(probe), NODE_OPTIONS: "--import ./tests/perf/pg-timeline.mjs",
 };
-for (const key of ["E2E_SERVER", "VERCEL", "VERCEL_ENV", "VERCEL_TARGET_ENV", "HARVEST_ANALYZE"]) delete env[key];
 for (const [key, value] of Object.entries(flags)) process.env[key] = value;
 
 const email = `perf-${randomUUID()}@example.invalid`, ownerId = randomUUID();

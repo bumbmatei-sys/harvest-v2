@@ -19,8 +19,20 @@ It changes nothing in the app. Raw tables: [bundle report](2026-12-13/bundle-rep
   a request does, not how long the network adds. Turning on the Web Vitals reporter on staging is the way to get those (TTFB and NAV per route).
 - **Phone frame rates and real tap-to-paint times.** Swipe smoothness and how long JavaScript takes to run on Matei's phones need the phones (or
   the reporter's INP and NAV numbers from them). No browser runs on this machine.
-- **The Cloudflare Worker's size.** Not rebuilt here (it needs the separate OpenNext toolchain). The comment in `next.config.ts` from the earlier
-  Worker work records about 7 MB compressed.
+- **The Cloudflare Worker's size and cold start.** Not rebuilt here (it needs the separate OpenNext toolchain). The earlier staging work in
+  the repo is the best evidence so far, below.
+
+## Earlier staging numbers already in the repo
+
+From `docs/setup/cloudflare-staging.md` (not re-measured here):
+
+- **26 Nov load profile, warm, Worker placed next to the database:** p50 649 ms and p95 1,018 ms per request with one user; with 20 at once,
+  p50 627 ms but p95 5,666 ms and p99 8,296 ms (Neon staging compute at its smallest size). The same file notes that each page makes several
+  queries one after another, which is why distance to the database dominated. That was for `/workspaces`, `/sign-in` and `/api/workspaces`,
+  before many of today's sections existed.
+- **12 Dec startup:** the OpenNext server handler (about 40 MB) is now a separate module that "the first page request" of each new Worker
+  instance loads; as one module it took about 1 s just to parse locally. So the first page a phone opens on a cold Worker pays that load on
+  top of the page's own work. How often staging starts a cold Worker is not known here; the reporter's TTFB will show it as outliers.
 
 ## Top findings, in plain words
 
@@ -38,8 +50,9 @@ It changes nothing in the app. Raw tables: [bundle report](2026-12-13/bundle-rep
 3. **Every ministry page downloads and runs 520 kB of JavaScript (brotli) before anything else, 2.0 MB once unpacked.** The median ministry
    page needs 574 kB brotli, 2.26 MB raw. In that shared part: Next and React 469 kB, **the full translation file again, 435 kB**, because
    client code imports `src/i18n/messages.ts` (for example `components/ui/sidebar.tsx`, `lib/theme.ts`, `lib/contact-input.ts`), the app shell
-   113 kB, zod 97 kB, `motion` 123 kB (only for the bell's animated dot, `components/ui/indicator.tsx` in `phone-nav/notifications-button.tsx`),
-   the theme registry 74 kB (all 12 themes), and react-hook-form 39 kB. On a phone, unpacking and running 2 MB is what makes the first open of
+   113 kB, zod 97 kB, `motion` 123 kB (in the shared part only because of the bell's animated dot, `components/ui/indicator.tsx` in `phone-nav/notifications-button.tsx`),
+   the theme registry 74 kB (all 12 themes), and react-hook-form 39 kB. (`motion` is also used by a few pages, such as the home greeting, the
+   social composer and check-in, which would keep it.) On a phone, unpacking and running 2 MB is what makes the first open of
    the app feel slow, before any server time.
 4. **Nothing shows while a section loads.** 10 of the 115 ministry pages have a `loading.tsx` (all in CRM). Without one, Next cannot show
    anything or prefetch anything useful for these dynamic pages, so a tap keeps the old page on screen until the whole new page has come back
@@ -64,7 +77,8 @@ It changes nothing in the app. Raw tables: [bundle report](2026-12-13/bundle-rep
   through refs in `requestAnimationFrame`, no React state while the finger is down), so the drag should be smooth; the lag is the wait after it.
 - **Each section change asks the server for two more sections.** The swipe prefetches both neighbours (`router.prefetch`). With no
   `loading.tsx`, those prefetches cannot prepare the dynamic page, and on Cloudflare each one is a full Worker request that opens a database
-  connection and runs the role check before doing anything (every non-API request goes through `withWorkerRequest`, which connects first).
+  connection and runs the role check before doing anything (every request outside the few buffered API routes goes through
+  `withWorkerRequest`, which connects first).
 - **The whole shell re-renders on every page change.** `AppShell` is one client component that reads the path, so each navigation re-renders
   the sidebar, header, pills and dock. It resolves the navigation registry 3 to 4 times per render (`sectionLabel`, `resolveNavigation` for the
   home link and again for the sidebar, `resolvePhoneNavigation`, and again for the create menu when there is no phone menu), and renders the
@@ -86,24 +100,34 @@ These are named for planning only; nothing here is changed.
 | Stop the translation file reaching the browser twice: pass only the namespaces client components use, and keep `src/i18n/messages.ts` server-side | 435 kB unpacked JS on every page, plus the 552 kB file inside every full page's HTML |
 | Load recharts only where a chart is drawn | about 400 kB unpacked on 29 pages |
 | Import single `@radix-ui/react-*` packages | 99 kB unpacked on 35 pages |
-| Replace the `motion` dot on the bell with CSS | 123 kB unpacked on every page |
+| Replace the `motion` dot on the bell with CSS | 123 kB unpacked in the shared part of every page |
 | Load the theme registry's other themes on demand | 74 kB unpacked on every page |
 | Swipe: show the new section's skeleton instead of freezing up to 1.2 s | up to 1.2 s frozen per swipe |
 | Create campaign: one trip (create the draft and open the wizard together) | 3 trips, 40 queries |
 
 ## Web Vitals (real users, own endpoint)
 
-Off unless `HARVEST_WEB_VITALS=enabled`. When on, the root layout renders `components/web-vitals-reporter.tsx`, which collects LCP, INP, CLS,
-FCP and TTFB where the browser supports them (Next's own `useReportWebVitals`; Safari reports fewer), plus **NAV**: Harvest's own timing of an
-in-app page change, from the click (`src/instrumentation-client.ts`, `onRouterTransitionStart`) to the new page's first paint. That is the
-number for "a section takes a few seconds to open". Reports go in small batches to `POST /api/vitals` on Harvest itself, no third party.
+Off unless `HARVEST_WEB_VITALS=enabled`. When on, the root layout renders `components/web-vitals-reporter.tsx`, which sends, in small
+batches to `POST /api/vitals` on Harvest itself (no third party):
 
-Each metric carries only: the metric, its value and rating, the route pattern (every dynamic part replaced by its name, for example
-`/workspaces/[tenantId]/campaigns/drafts/[draftId]`, and any leftover id-like segment by `[id]`), the navigation type, the device class from
-the viewport width (phone, tablet, desktop; no user agent) and the app version (`HARVEST_APP_VERSION`, else the commit GitHub Actions builds,
-else `dev`). No user, ministry, IP, cookie, query string or page content is sent or stored. The endpoint writes one log line per metric
-(`event: "web_vital"`); on Cloudflare these land in Workers Logs, which staging already has on (`observability.enabled`). No database table,
-so no migration. The proxy's same-origin rule for API POSTs applies to it.
+- **LCP, FCP and TTFB** of the page a visit starts on, and **INP and CLS for the whole visit**, all filed under that landing route (Next's
+  reporter gives INP and CLS once per visit). Safari reports fewer of these. Browsers with soft-navigation entries file those under their own route.
+- **NAV**, Harvest's own timing of an in-app page change: from the click (`src/instrumentation-client.ts`, `onRouterTransitionStart`) to the
+  first paint after the new address has rendered. This is the number for "a section takes a few seconds to open". Limits: where a page has a
+  `loading.tsx`, NAV ends at its skeleton, not its content (so adding skeletons will lower NAV without making content faster; compare TTFB and
+  content timings then); a change of only the query string, or one that crossed a moment the tab was hidden, is not counted.
 
-To read it on staging: turn the flag on, use the app for a day, then in Workers Logs filter `event = web_vital` and group by `name` and
-`route`, looking at the 75th percentile of `value` for NAV, TTFB and INP per route and device.
+What a report holds: the metric, its value and rating, the route pattern, the navigation type, the device class from the viewport width (phone,
+tablet, desktop; no user agent) and the app version (`HARVEST_APP_VERSION`, else the commit GitHub Actions builds, else `dev`). A route pattern
+contains only `[parameter]` placeholders and the fixed folder names under `src/app`, listed at build time by `next.config.ts`; any other segment
+becomes `[other]`, in the browser and again on the server, so no id, slug, name or typed address can be logged. The request is sent without
+cookies and without a referrer. The endpoint writes one log line per metric (`event: "web_vital"`) and stores nothing else; on Cloudflare these
+land in Workers Logs (`observability.enabled` is already on for staging). No database table, so no migration.
+
+Two costs to know: on Cloudflare every request, this one included, still opens the Worker's usual database connection before any route runs
+(one per page hide, since reports are batched); and Cloudflare's own request logs record the usual request details for it, as for any request.
+The endpoint needs no sign-in and checks only the same-origin rule, so before it is ever on in production it should get a rate-limit rule.
+
+To use it on staging: add `HARVEST_WEB_VITALS: "enabled"` to the staging Worker's `vars` in `tests/cf07/prepare-staging.ts` (not done in this
+PR), deploy, use the app for a day, then in Workers Logs filter `event = web_vital` and compare the 75th percentile of `value` by `name`,
+`route` and `device`, mainly NAV and TTFB per section.

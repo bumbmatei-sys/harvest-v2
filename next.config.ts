@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
@@ -16,6 +17,20 @@ const browserOnlyPackages = ["pdfjs-dist"];
 const otpModule = "@/server/auth-otp-hooks";
 const previewOtpModule = "./src/server/auth-otp-hooks-preview.ts";
 
+/** Every fixed folder name under src/app (no [params], (groups) or @slots): the only words a Web Vitals route may contain (src/lib/web-vitals.ts). */
+function routeSegments(): string {
+  const found = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(entry.name)) found.add(entry.name);
+      walk(resolve(dir, entry.name));
+    }
+  };
+  try { walk(resolve("src/app")); } catch { return ""; } // no source tree (a deployed runtime re-reading the config): every word reads [other]
+  return [...found].sort().join(",");
+}
+
 function appVersionFor(env: NodeJS.ProcessEnv) {
   const value = env.HARVEST_APP_VERSION ?? env.GITHUB_SHA?.slice(0, 12) ?? "dev";
   return /^[A-Za-z0-9._-]{1,40}$/.test(value) ? value : "dev";
@@ -30,7 +45,7 @@ export default function config(phase: string): NextConfig {
   const aliasE2eMailer = (development || localE2eBuild) && process.env.HARVEST_E2E_MOCK_EMAIL === "1";
   return withNextIntl({
     // The build the Web Vitals reports name (src/server/web-vitals.ts): HARVEST_APP_VERSION, else the commit GitHub Actions builds, else "dev".
-    env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env) },
+    env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
     devIndicators: false,

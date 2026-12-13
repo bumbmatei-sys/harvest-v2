@@ -1,8 +1,10 @@
-import { MAX_REPORT_BYTES, webVitalsReport } from "../lib/web-vitals";
+import { MAX_REPORT_BYTES, cleanRoute, webVitalMetric, webVitalsReport } from "../lib/web-vitals";
 
 // Phase 8 speed measurement. Off unless HARVEST_WEB_VITALS=enabled: the root layout then renders the browser reporter and POST /api/vitals
 // accepts its reports. Reports are written to the server log only (one structured line per metric, event "web_vital"; on Cloudflare,
-// Workers Logs), with the route pattern, device class and app version. No database, cookie, user, ministry or IP is read or kept.
+// Workers Logs), with the route pattern (checked again here), device class and app version. This handler reads no cookie, user, ministry,
+// IP or database row and keeps nothing else. (On Cloudflare the Worker still opens its usual per-request database connection before any
+// route runs, src/worker/app.ts, including for this one; the browser sends one report per page hide.)
 export function webVitalsEnabled(env: Record<string, string | undefined> = process.env) {
   return env.HARVEST_WEB_VITALS === "enabled";
 }
@@ -30,9 +32,12 @@ export async function receiveWebVitals(request: Request, env: Record<string, str
   try { json = JSON.parse(text); } catch { return empty(400); }
   const parsed = webVitalsReport.safeParse(json);
   if (!parsed.success) return empty(400);
-  const { device, version, metrics } = parsed.data;
+  const { device, version } = parsed.data;
+  // One malformed metric is skipped; the rest of the batch still counts.
+  const metrics = parsed.data.metrics.flatMap((item) => { const metric = webVitalMetric.safeParse(item); return metric.success ? [metric.data] : []; });
+  if (!metrics.length) return empty(400);
   for (const metric of metrics) {
-    log({ event: "web_vital", name: metric.name, value: metric.value, rating: metric.rating ?? null, route: metric.route, navigation: metric.navigation ?? null, device, version });
+    log({ event: "web_vital", name: metric.name, value: metric.value, rating: metric.rating ?? null, route: cleanRoute(metric.route), navigation: metric.navigation ?? null, device, version });
   }
   return empty(204);
 }

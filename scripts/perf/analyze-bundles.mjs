@@ -4,7 +4,7 @@
 //   npm run perf:bundles            builds with webpack (the bundler staging ships) and the analyzer on, then writes the report
 //   npm run perf:bundles -- --no-build   reuses the last analyzed build in .next
 //
-// Output: .next/analyze/route-sizes.json and .next/analyze/report.md (plus client.json/edge.json/nodejs.json from webpack-bundle-analyzer).
+// Output: .next/analyze/route-sizes.json and .next/analyze/report.md (plus client.json, webpack-bundle-analyzer's report of the browser bundle).
 // Sizes are measured from the built files: raw (minified) bytes, and gzip and brotli as the browser downloads them. Module and package
 // shares come from webpack-bundle-analyzer's parsed (minified) sizes. Nothing here changes the app; the analyzer is on only for this build.
 import { spawnSync } from "node:child_process";

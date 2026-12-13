@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * Phase 8 speed measurement: real-user timings sent to Harvest's own endpoint (POST /api/vitals), never to a third party.
- * A report carries only the metric, its value, the route pattern (ids replaced by their parameter names), a device class from the
- * viewport width and the app version. No user, ministry, IP, query string or user agent is sent or kept.
+ * A report carries only the metric, its value, the route pattern, a device class from the viewport width and the app version.
+ * Route patterns contain only `[parameter]` placeholders and the fixed folder names of src/app (listed at build time by next.config.ts),
+ * so no id, slug, name or other value typed into an address can be reported; the server applies the same rule again.
  */
 export const WEB_VITALS_PATH = "/api/vitals";
 /** The five Web Vitals, plus NAV: Harvest's own timing of an in-app page change (click to the new page painted). */
@@ -14,11 +15,12 @@ export type DeviceClass = typeof deviceClasses[number];
 export const navigationTypes = ["navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore", "soft-navigation", "push", "replace", "traverse"] as const;
 export const MAX_METRICS_PER_REPORT = 24;
 export const MAX_REPORT_BYTES = 8 * 1024;
+const MAX_SEGMENTS = 12;
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-// Anything that still looks like an identifier after the route parameters were named: long digit runs and long opaque tokens.
-const OPAQUE_SEGMENT = /^(?:\d{3,}|[A-Za-z0-9_-]{20,})$/;
-const ROUTE = /^\/[A-Za-z0-9/_\-[\].]*$/;
+/** The fixed folder names of src/app, inlined at build time (next.config.ts). Empty outside a Next build, so every word reads [other]. */
+export function knownRouteSegments(list: string | undefined = process.env.NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS): ReadonlySet<string> {
+  return new Set((list ?? "").split(",").filter((word) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(word)));
+}
 
 /** Phone below 768px, tablet below 1024px (the app's lg breakpoint), desktop above. Viewport width only, no user agent. */
 export function deviceClass(viewportWidth: number): DeviceClass {
@@ -26,45 +28,53 @@ export function deviceClass(viewportWidth: number): DeviceClass {
   return viewportWidth < 1024 ? "tablet" : "desktop";
 }
 
+const PARAM = /^\[[A-Za-z][A-Za-z0-9_]{0,39}\]$/;
+
 /**
- * The route pattern of a path: each dynamic parameter's value becomes `[name]` (e.g. `/workspaces/[tenantId]/crm`), and any UUID,
- * long number or long opaque segment left over becomes `[id]`, so no ministry, person or record id can leave the browser.
+ * The route pattern of a path. Each segment becomes one of: a fixed route word (from `known`), `[name]` when it is the value of the
+ * route parameter `name`, or `[other]`. Repeats of one catch-all parameter collapse into one `[name]`. The query string and fragment are dropped.
  */
-export function routePattern(pathname: string, params: Record<string, string | string[] | undefined> = {}): string {
-  const path = (pathname.split(/[?#]/)[0] || "/").slice(0, 300);
-  const names = new Map<string, string>();
+export function routePattern(pathname: string, params: Record<string, string | string[] | undefined> = {}, known: ReadonlySet<string> = knownRouteSegments()): string {
+  const values = new Map<string, string>();
   for (const [name, value] of Object.entries(params)) {
-    for (const part of Array.isArray(value) ? value : value === undefined ? [] : [value]) if (part) names.set(part, name);
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(name)) continue;
+    for (const part of Array.isArray(value) ? value : value === undefined ? [] : [value]) if (part) values.set(part, name);
   }
-  const segments = path.split("/").map((segment) => {
-    if (!segment) return segment;
+  const words: string[] = [];
+  for (const segment of (pathname.split(/[?#]/)[0] ?? "").split("/").filter(Boolean).slice(0, MAX_SEGMENTS)) {
     let decoded = segment;
     try { decoded = decodeURIComponent(segment); } catch { /* keep the raw segment */ }
-    const name = names.get(decoded) ?? names.get(segment);
-    if (name) return `[${name}]`;
-    if (UUID.test(decoded) || OPAQUE_SEGMENT.test(decoded)) return "[id]";
-    return /^[A-Za-z0-9_.-]+$/.test(decoded) ? decoded : "[id]";
-  });
-  const route = segments.join("/") || "/";
-  return route.slice(0, 160);
+    const name = values.get(decoded) ?? values.get(segment);
+    const word = known.has(decoded) ? decoded : name ? `[${name}]` : "[other]";
+    if (word !== "[other]" && word.startsWith("[") && words[words.length - 1] === word) continue;
+    words.push(word);
+  }
+  return `/${words.join("/")}`;
 }
 
-const metric = z.object({
+/** The server's own check of a reported route: any segment that is not a placeholder or a fixed route word becomes `[other]`. */
+export function cleanRoute(route: string, known: ReadonlySet<string> = knownRouteSegments()): string {
+  const words = route.split("/").filter(Boolean).slice(0, MAX_SEGMENTS).map((word) => PARAM.test(word) || known.has(word) ? word : "[other]");
+  return `/${words.join("/")}`;
+}
+
+export const webVitalMetric = z.object({
   name: z.enum(webVitalNames),
   // Milliseconds, or the unitless CLS score. Anything past ten minutes is a broken clock, not a slow page.
   value: z.number().finite().min(0).max(600_000),
   rating: z.enum(["good", "needs-improvement", "poor"]).optional(),
-  route: z.string().max(160).regex(ROUTE),
+  route: z.string().min(1).max(600).startsWith("/"),
   navigation: z.enum(navigationTypes).optional(),
 }).strict();
+export type WebVitalMetric = z.infer<typeof webVitalMetric>;
 
+/** The batch envelope. Metrics are checked one by one on the server, so one bad metric does not drop the others. */
 export const webVitalsReport = z.object({
   device: z.enum(deviceClasses),
   version: z.string().max(40).regex(/^[A-Za-z0-9._-]+$/),
-  metrics: z.array(metric).min(1).max(MAX_METRICS_PER_REPORT),
+  metrics: z.array(z.unknown()).min(1).max(MAX_METRICS_PER_REPORT),
 }).strict();
-export type WebVitalsReport = z.infer<typeof webVitalsReport>;
-export type WebVitalMetric = WebVitalsReport["metrics"][number];
+export type WebVitalsReport = { device: DeviceClass; version: string; metrics: WebVitalMetric[] };
 
 /** Google's published thresholds for the five Web Vitals; NAV uses the INP-style 200ms / 1s split for "feels instant" vs "feels slow". */
 const thresholds: Record<WebVitalName, readonly [number, number]> = {
