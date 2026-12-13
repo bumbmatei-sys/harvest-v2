@@ -2,6 +2,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { splitOptions } from "@/lib/split-options";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -18,7 +19,7 @@ import { PhoneDetailHeader } from "./detail-header";
 import { PhoneRoundButton } from "./create-button";
 
 // The bell's animated dot needs motion, which nothing else in the shell does: it loads as its own chunk (Phase 8 speed), still rendered on the server.
-const NotificationsBell = dynamic(() => import("./notifications-bell").then((module) => module.NotificationsBell));
+const NotificationsBell = dynamic(() => import("./notifications-bell").then((module) => module.NotificationsBell), splitOptions);
 
 /**
  * The phone header's bell (founder, 10 Dec 2026; the prototype's round bell with a dot when something is unread), between the section pills and the

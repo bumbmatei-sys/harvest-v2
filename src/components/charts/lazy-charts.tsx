@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import { splitOptions } from "@/lib/split-options";
 import type { ReportBarsCard as BarsCard } from "@/components/crm/reports/report-bars-card";
 import type { ReportTrendCard as TrendCard } from "@/components/crm/reports/report-trend-card";
 import type { PhoneViewsChart as ViewsChart } from "@/components/social/phone/phone-views-chart";
@@ -15,10 +16,10 @@ export type { ReportBar, ReportSeries } from "@/components/crm/reports/report-ba
 export type { TrendPoint, TrendSeries } from "@/components/crm/reports/report-trend-card";
 export type { SparkPoint } from "@/components/stat-sparkline";
 
-export const ReportBarsCard = dynamic(() => import("@/components/crm/reports/report-bars-card").then((module) => module.ReportBarsCard)) as typeof BarsCard;
-export const ReportTrendCard = dynamic(() => import("@/components/crm/reports/report-trend-card").then((module) => module.ReportTrendCard)) as typeof TrendCard;
-export const PhoneViewsChart = dynamic(() => import("@/components/social/phone/phone-views-chart").then((module) => module.PhoneViewsChart)) as typeof ViewsChart;
-export const PostSheet = dynamic(() => import("@/components/social/analytics/post-sheet").then((module) => module.PostSheet)) as typeof PostSheetType;
-export const SeriesCard = dynamic(() => import("@/components/social/analytics/series-card").then((module) => module.SeriesCard)) as typeof SeriesCardType;
-export const StatCard = dynamic(() => import("@/components/social/analytics/stat-card").then((module) => module.StatCard)) as typeof StatCardType;
-export const StatSparkline = dynamic(() => import("@/components/stat-sparkline").then((module) => module.StatSparkline)) as typeof Sparkline;
+export const ReportBarsCard = dynamic(() => import("@/components/crm/reports/report-bars-card").then((module) => module.ReportBarsCard), splitOptions) as typeof BarsCard;
+export const ReportTrendCard = dynamic(() => import("@/components/crm/reports/report-trend-card").then((module) => module.ReportTrendCard), splitOptions) as typeof TrendCard;
+export const PhoneViewsChart = dynamic(() => import("@/components/social/phone/phone-views-chart").then((module) => module.PhoneViewsChart), splitOptions) as typeof ViewsChart;
+export const PostSheet = dynamic(() => import("@/components/social/analytics/post-sheet").then((module) => module.PostSheet), splitOptions) as typeof PostSheetType;
+export const SeriesCard = dynamic(() => import("@/components/social/analytics/series-card").then((module) => module.SeriesCard), splitOptions) as typeof SeriesCardType;
+export const StatCard = dynamic(() => import("@/components/social/analytics/stat-card").then((module) => module.StatCard), splitOptions) as typeof StatCardType;
+export const StatSparkline = dynamic(() => import("@/components/stat-sparkline").then((module) => module.StatSparkline), splitOptions) as typeof Sparkline;
