@@ -1,15 +1,42 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { qaDatabaseAllowed } from "./src/server/qa-database-allowlist";
 import { isQaPreviewEnvironment, qaSignInMode } from "./src/server/qa-sign-in-gate";
 
 const withNextIntl = createNextIntlPlugin();
+// Phase 8 speed measurement (scripts/perf/analyze-bundles.mjs): HARVEST_ANALYZE=json or =static writes a webpack-bundle-analyzer report of the
+// browser bundle to .next/analyze/client.json or client.html. Browser code only: analyzing the ~750 server routes too ran a 16 GB machine out of
+// memory. Off by default; normal, CI and Cloudflare builds never set it.
+const analyzeMode = process.env.HARVEST_ANALYZE === "json" || process.env.HARVEST_ANALYZE === "static" ? process.env.HARVEST_ANALYZE : undefined;
 // Loaded only in the browser (dynamic import inside an effect); scripts/cf-check-startup.mjs checks they stay out of the Worker.
-const browserOnlyPackages = ["pdfjs-dist"];
+// next/web-vitals (the Web Vitals reporter, src/components/web-vitals-reporter.tsx) calls a bare global addEventListener, which makes Wrangler
+// treat the split server handler as a service worker (scripts/cf-split-server.mjs fails); its hook only runs in the browser.
+const browserOnlyPackages = ["pdfjs-dist", "next/web-vitals"];
 const otpModule = "@/server/auth-otp-hooks";
 const previewOtpModule = "./src/server/auth-otp-hooks-preview.ts";
+
+/** Every fixed folder name under src/app (no [params], (groups) or @slots): the only words a Web Vitals route may contain (src/lib/web-vitals.ts). */
+function routeSegments(): string {
+  const found = new Set<string>();
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(entry.name)) found.add(entry.name);
+      walk(resolve(dir, entry.name));
+    }
+  };
+  try { walk(resolve("src/app")); } catch { return ""; } // no source tree (a deployed runtime re-reading the config): every word reads [other]
+  return [...found].sort().join(",");
+}
+
+function appVersionFor(env: NodeJS.ProcessEnv) {
+  const value = env.HARVEST_APP_VERSION ?? env.GITHUB_SHA?.slice(0, 12) ?? "dev";
+  return /^[A-Za-z0-9._-]{1,40}$/.test(value) ? value : "dev";
+}
 
 export default function config(phase: string): NextConfig {
   const development = phase === PHASE_DEVELOPMENT_SERVER;
@@ -19,6 +46,8 @@ export default function config(phase: string): NextConfig {
     qaDatabaseAllowed(process.env.DATABASE_URL, "local");
   const aliasE2eMailer = (development || localE2eBuild) && process.env.HARVEST_E2E_MOCK_EMAIL === "1";
   return withNextIntl({
+    // The build the Web Vitals reports name (src/server/web-vitals.ts): HARVEST_APP_VERSION, else the commit GitHub Actions builds, else "dev".
+    env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
     devIndicators: false,
@@ -46,6 +75,12 @@ export default function config(phase: string): NextConfig {
       if (aliasQaOtp) {
         // Replace the request before the tsconfig paths plugin can resolve the default implementation.
         config.plugins.push(new webpack.NormalModuleReplacementPlugin(/^@\/server\/auth-otp-hooks$/, resolve(previewOtpModule)));
+      }
+      if (analyzeMode && !isServer && !dev) {
+        const { BundleAnalyzerPlugin } = createRequire(resolve("package.json"))("webpack-bundle-analyzer") as
+          { BundleAnalyzerPlugin: new (options: Record<string, unknown>) => { apply(compiler: unknown): void } };
+        config.plugins.push(new BundleAnalyzerPlugin({ analyzerMode: analyzeMode, openAnalyzer: false, logLevel: "warn",
+          reportFilename: `./analyze/client.${analyzeMode === "json" ? "json" : "html"}` }));
       }
       return config;
     },
