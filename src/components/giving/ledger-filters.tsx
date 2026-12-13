@@ -8,7 +8,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayDate, type LedgerFilters } from "@/lib/ministry-ledger";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Button } from "@/components/ui/button";
-import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
+import { Calendar } from "@/components/ui/calendar";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -59,7 +59,6 @@ export function LedgerFilterButton({ filters, categories, campaigns, onChange }:
 }
 
 function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft; setDraft: (next: Draft) => void; categories: readonly string[]; campaigns: readonly { id: string; name: string }[] }) {
-  usePreloadCalendar();
   const t = useTranslations("Ledger"), f = useTranslations("Fundraising");
   const range: DateRange | undefined = draft.from ? { from: dayDate(draft.from), to: draft.to ? dayDate(draft.to) : undefined } : undefined;
   const select = "min-h-11 w-full rounded-xl lg:min-h-9";

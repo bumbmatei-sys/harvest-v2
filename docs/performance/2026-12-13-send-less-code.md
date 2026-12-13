@@ -33,10 +33,15 @@ re-measured on `709e9b3` with the same script). Method: `npm run perf:bundles`, 
      their own chunk. They were in the first load of 29 ministry pages (Home, Pipelines, every campaign page, Link in bio, the ledger, the
      newsletter and social dashboards); now a page downloads them only when it draws one, and Next preloads that chunk for charts rendered on
      the server.
+   - Every split part passes `loading: () => null`, which gives it its own Suspense boundary: without it, next/dynamic with server rendering
+     adds none, and a part mounting in the browser before its chunk arrived held up the update around it (the newsletter's "Pick a time"
+     radio did not change until the picker's code came).
    - The rich-text editor (tiptap and ProseMirror, about 400 kB unpacked) splits off the forum's post window, newsletter text blocks and course
      lessons (`src/components/rich-text/lazy-rich-text-editor.tsx`); it was in the first load of 10 pages, now 4 (the pages that are an editor:
-     a doc, a blog post, a product's sales page). The date picker (react-day-picker and date-fns) splits off the six forms that open it in a
-     popover, sheet or dialog (`src/components/lazy-calendar.tsx`). Both are fetched when the page is idle (`useIdlePreload`), so opening the
+     a doc, a blog post, a product's sales page). The date picker (react-day-picker and date-fns) splits off the three forms that show it only in
+     a popover opened by a click (consent, a gift's date, a calendar event; `src/components/lazy-calendar.tsx`). Pickers drawn inline as soon as
+     a step or sheet shows (newsletter scheduling, the ledger filters, the phone schedule sheet) keep loading with the page, so they never
+     appear a moment after the rest. Both are fetched when the page is idle (`useIdlePreload`), so opening the
      window does not wait for the download.
    - The ministry shell no longer carries the Settings pop-up's sections (profile, members, church network, appearance, connections; drawn from
      the first opening, fetched when idle) or the phone bell's animated dot (motion, about 120 kB unpacked; `notifications-bell.tsx`).
@@ -58,25 +63,25 @@ re-measured on `709e9b3` with the same script). Method: `npm run perf:bundles`, 
 | `…/communities` | 532.7 kB | 361.7 kB | −32% | 2092.5 → 1397.2 kB |
 | `…/courses` | 538.8 kB | 368.4 kB | −32% | 2105.2 → 1410.2 kB |
 | `…/social/planner` | 574.2 kB | 408.5 kB | −29% | 2234.2 → 1549.6 kB |
-| `…/social/inbox` | 558.7 kB | 383.7 kB | −31% | 2198.0 → 1479.0 kB |
-| `…/social/analytics` | 660.9 kB | 369.8 kB | −44% | 2589.5 → 1417.4 kB |
+| `…/social/inbox` | 558.7 kB | 383.2 kB | −31% | 2198.0 → 1479.1 kB |
+| `…/social/analytics` | 660.9 kB | 370.4 kB | −44% | 2589.5 → 1417.7 kB |
 | `…/newsletter` | 516.7 kB | 340.6 kB | −34% | 2033.4 → 1316.2 kB |
-| `…/newsletter/campaigns/[campaignId]` | 734.5 kB | 432.4 kB | −41% | 2812.8 → 1651.2 kB |
-| `…/calendar` | 583.8 kB | 395.2 kB | −32% | 2277.0 → 1512.5 kB |
+| `…/newsletter/campaigns/[campaignId]` | 734.5 kB | 452.3 kB | −38% | 2812.8 → 1724.4 kB |
+| `…/calendar` | 583.8 kB | 395.7 kB | −32% | 2277.0 → 1513.0 kB |
 | `…/events` | 539.7 kB | 362.9 kB | −33% | 2116.5 → 1396.6 kB |
 | `…/settings` | 529.9 kB | 356.0 kB | −33% | 2078.6 → 1369.8 kB |
 | `…/docs` | 558.6 kB | 389.1 kB | −30% | 2184.0 → 1495.7 kB |
-| `…/docs/[docId]` | 839.5 kB | 666.3 kB | −21% | 3255.9 → 2548.7 kB |
+| `…/docs/[docId]` | 839.5 kB | 667.1 kB | −21% | 3255.9 → 2549.2 kB |
 | `…/link-in-bio` | 717.8 kB | 453.7 kB | −37% | 2796.9 → 1716.3 kB |
-| `…/giving/ledger` | 682.4 kB | 384.9 kB | −44% | 2682.4 → 1484.4 kB |
+| `…/giving/ledger` | 682.4 kB | 405.1 kB | −41% | 2682.4 → 1558.0 kB |
 | `…/discover/communities/[slug]/[[...path]]` | 837.9 kB | 569.8 kB | −32% | 3230.7 → 2151.8 kB |
 | `/communities/[slug]/(member)/forum` | 594.7 kB | 369.4 kB | −38% | 2291.2 → 1373.3 kB |
 | `/workspaces` | 514.1 kB | 337.4 kB | −34% | 2026.7 → 1308.5 kB |
 | `/sign-in` | 315.4 kB | 220.5 kB | −30% | 1285.1 → 865.4 kB |
 
 - **Ministry shell** (what every ministry page shares): 516.7 → **340.1 kB** brotli (−34%), 2033 → 1315 kB unpacked.
-- **Median ministry page**: 571.1 → **376.2 kB** brotli (−34%), 2229 → 1454 kB unpacked. Heaviest: 839.5 → 666.3 kB (a doc, which is an editor).
-- Across all 195 routes the first loads add up to 97.1 MB → 65.1 MB brotli (−33%); the raw report lists every route.
+- **Median ministry page**: 571.1 → **376.5 kB** brotli (−34%), 2229 → 1454 kB unpacked. Heaviest: 839.5 → 667.1 kB (a doc, which is an editor).
+- Across all 195 routes the first loads add up to 97.1 MB → 65.2 MB brotli (−33%); the raw report lists every route.
 
 ## Before and after: translations inside the HTML and the page data
 
