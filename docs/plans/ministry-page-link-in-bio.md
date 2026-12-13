@@ -7,9 +7,9 @@ Status: plan only, 13 Dec 2026. Nothing here is built, activated or deployed. Fo
 Link in bio becomes the ministry page: one editor, one public page at `/l/<handle>`. The separate Ministry page editor (Operations > Ministry > Ministry page, `/church-profile`) is retired.
 
 - **Facts move in, structure stays.** Denomination, service times, locations, website, email and phone move into a new **Ministry details** step of the link-in-bio editor. They stay structured fields in the existing ministry profile tables (migration 0145), because the directory and referrals search and filter them.
-- **Facts show through blocks the owner adds** (About, Service times, Locations, Contact), like courses and products. Open question 2 checks this.
+- **Facts show only through blocks the owner adds** (About, Service times, Locations, Contact), like courses and products.
 - **One handle**, from link in bio, for every public page (link in bio, creator page, directory card).
-- **The directory lists every ministry type** with a type filter.
+- **The directory lists every ministry type** with a type filter, on a public page visitors can browse.
 - **Staging shows every screen.** Anything that reaches real people outside Harvest or moves money stays off.
 - Websites come later as their own product.
 
@@ -25,6 +25,11 @@ Link in bio becomes the ministry page: one editor, one public page at `/l/<handl
 | Courses and products | Only as blocks the owner adds | No automatic Offerings tab |
 | Public address | Keep `/l/<handle>` for now | A shorter address can come at launch |
 | Directory | Every ministry, evangelist and missionary, not churches only | Type filter from the ministry type (`church`, `ministry_nonprofit`, `evangelist_missionary`) |
+| Menu name | "Link in bio", not "Ministry page" | The menu keeps Public > Website > Link in bio |
+| About, service times, locations | Only as blocks the owner adds | Nothing appears under the header unless added |
+| Denomination list | As proposed | Non-denominational, Baptist, Pentecostal, Charismatic, Evangelical, Methodist, Presbyterian, Lutheran, Anglican, Reformed, Adventist, Orthodox, Catholic, Other |
+| Directory page | A public page where visitors browse it | Not only the search inside Harvest used for linking churches |
+| Verifying evangelists and missionaries | Same proof as churches | A document, or a website matching the email domain |
 
 ## Why link in bio looked missing on staging
 
@@ -40,7 +45,7 @@ The link-in-bio editor gains one step, **Ministry details**. Its facts feed the 
 | --- | --- | --- |
 | Name, profile picture, cover, short bio, social links | Profile step (as today) | Page header, always |
 | Longer description | Ministry details | About block, when added |
-| Denomination | Ministry details (list plus Other) | About block; directory filter |
+| Denomination | Ministry details (the list above, plus Other) | About block; directory filter |
 | Service times | Ministry details, per location | Service times block, when added |
 | Locations | Ministry details | Locations block with Open in maps; directory search by city |
 | Website | Ministry details | Header icon row |
@@ -64,8 +69,9 @@ The existing Contact and Location blocks read from Ministry details instead of a
 | Find it | Public > Website > Link in bio, on phone and desktop |
 | Publish | The Publish step already checks the handle and requires a profile picture. Publishing also marks the ministry profile published; there is no second switch |
 | See the link | The editor already shows the link with Copy once published; add Share and QR beside it, reusing the share dialog visitors see (`BioShare`) |
-| Directory | A "List in the directory" switch on the Publish step, with its state (Waiting for review or Verified). Harvest staff verify with proof (4 Dec decision) |
+| Directory | A "List in the directory" switch on the Publish step, with its state (Waiting for review or Verified). Harvest staff verify with proof, a document or a website matching the email domain (4 Dec decision), for every ministry type (13 Dec) |
 | Directory card | Name, picture, type, denomination and city, linking to `/l/<handle>` |
+| Directory page | A public page where visitors browse and filter by type, denomination and city (route chosen in its PR; the Connect PRD's `/churches/[slug]` profile is replaced by `/l/<handle>`) |
 | Creator page | Moves to the same handle (the old `/creators/<tenantId>` redirects); its header reads the same Profile facts. It stays the Discover view of what the ministry offers (5 Dec decision) |
 | `/give` | Unchanged: one page per fundraiser, linked from a block the owner adds |
 
@@ -95,7 +101,7 @@ New or changed visual pieces (Ministry details step, About, Service times and Lo
 
 ## Build order
 
-Five PRs, smallest first. PRs 1 and 2 need no open decision and no migration. The next free migration follows the last entry on main (0243 now); renumber at merge as usual.
+Five PRs, smallest first. PRs 1 and 2 need no migration; every decision the five need is made. The next free migration follows the last entry on main (0243 now); renumber at merge as usual.
 
 | PR | What it does | Migration |
 | --- | --- | --- |
@@ -103,16 +109,10 @@ Five PRs, smallest first. PRs 1 and 2 need no open decision and no migration. Th
 | 2. Save bar | Shared save bar sits above the phone bottom tabs | No |
 | 3. Ministry details server | `bio:manage` may save the facts; owner-only email and phone rule kept; Tradition becomes Denomination with its list; visibility collapses to public plus the two switches; publishing link in bio publishes the facts; one-time copy of empty header facts | Yes |
 | 4. Ministry details screens | The new step; About, Service times and Locations blocks; Contact and Location blocks read the facts; Share and QR beside the link; directory switch; old menu entry removed and its address redirected. Kit list to the founder first | No |
-| 5. One handle | Creator page and directory cards at the link-in-bio handle (old addresses redirect); directory search gets the type filter | Maybe |
+| 5. One handle and directory page | Creator page and directory cards at the link-in-bio handle (old addresses redirect); directory search gets the type filter; the public directory page (kit list first) | Maybe |
 
 Each PR gets a separate independent review. No merge, deployment, production migration or activation without the founder.
 
-## Questions still open
+## Questions
 
-1. In the menu, keep the name "Link in bio", or call it "Ministry page"?
-2. Should About, Service times and Locations appear only when added as blocks, or always under the header?
-3. Denomination list: Non-denominational, Baptist, Pentecostal, Charismatic, Evangelical, Methodist, Presbyterian, Lutheran, Anglican, Reformed, Adventist, Orthodox, Catholic, Other. Keep, add or remove any?
-4. Directory: a public page where visitors browse it, or only search inside Harvest, as today for linking churches?
-5. Directory verification for evangelists and missionaries: the same proof as churches (a document, or a website matching the email domain)?
-
-PRs 1 and 2 need none of these answers.
+None open. The founder answered the last five on 13 Dec (menu name, facts as blocks, denomination list, public directory page, verification proof); they are in the decisions table above.
