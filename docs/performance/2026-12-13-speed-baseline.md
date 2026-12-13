@@ -118,7 +118,7 @@ batches to `POST /api/vitals` on Harvest itself (no third party):
   content timings then); a change of only the query string, or one that crossed a moment the tab was hidden, is not counted.
 
 What a report holds: the metric, its value and rating, the route pattern, the navigation type, the device class from the viewport width (phone,
-tablet, desktop; no user agent) and the app version (`HARVEST_APP_VERSION`, else the commit GitHub Actions builds, else `dev`). A route pattern
+tablet, desktop; no user agent) and the app version (the server's own build: `HARVEST_APP_VERSION`, else the commit GitHub Actions builds, else `dev`). The reporter loads as its own chunk only while the flag is on, so with it off no page downloads any of it. A route pattern
 contains only `[parameter]` placeholders and the fixed folder names under `src/app`, listed at build time by `next.config.ts`; any other segment
 becomes `[other]`, in the browser and again on the server, so no id, slug, name or typed address can be logged. The request is sent without
 cookies and without a referrer. The endpoint writes one log line per metric (`event: "web_vital"`) and stores nothing else; on Cloudflare these

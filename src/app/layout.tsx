@@ -14,7 +14,7 @@ import { getDb } from "@/db/client";
 import { AccessError } from "@/server/permissions";
 import type { BrandTheme } from "@/lib/theme";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
-import { WebVitalsReporter } from "@/components/web-vitals-reporter";
+import { WebVitalsLoader } from "@/components/web-vitals-loader";
 import { appVersion, webVitalsEnabled } from "@/server/web-vitals";
 import { Toaster } from "@/components/ui/sonner";
 import { SignOutConfirmHost } from "@/components/sign-out-confirm";
@@ -40,5 +40,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsReporter version={appVersion()} />}{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

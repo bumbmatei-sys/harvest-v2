@@ -844,3 +844,25 @@ Founder approval of 12 Dec 2026: the open-source PDF renderer pdf.js draws cours
 | --- | --- | --- |
 | `pdfjs-dist` | 6.5.438 | Apache-2.0 |
 | `@napi-rs/canvas` (optional) | 1.2.1 | MIT |
+
+## Phase 8 speed measurement (2026-12-13)
+
+Development dependency only, for `npm run perf:bundles` (never in the app or the Worker): `webpack-bundle-analyzer`, pinned exactly in `package.json`, and the dependencies the lockfile adds for it. `opener` is offered under WTFPL or MIT; Harvest uses it under MIT.
+
+| Package | Version | License |
+| --- | --- | --- |
+| `@discoveryjs/json-ext` | 0.5.7 | MIT |
+| `@polka/url` | 1.0.0-next.29 | MIT |
+| `acorn-walk` | 8.3.5 | MIT |
+| `commander` | 7.2.0 | MIT |
+| `debounce` | 1.2.1 | MIT |
+| `duplexer` | 0.1.2 | MIT |
+| `gzip-size` | 6.0.0 | MIT |
+| `html-escaper` | 2.0.2 | MIT |
+| `is-plain-object` | 5.1.0 | MIT |
+| `mrmime` | 2.0.1 | MIT |
+| `opener` | 1.5.2 | WTFPL OR MIT |
+| `sirv` | 2.0.4 | MIT |
+| `totalist` | 3.0.1 | MIT |
+| `webpack-bundle-analyzer` | 4.10.1 | MIT |
+| `ws` | 7.5.15 | MIT |

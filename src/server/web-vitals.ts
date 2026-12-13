@@ -10,15 +10,16 @@ export function webVitalsEnabled(env: Record<string, string | undefined> = proce
 }
 
 /** The build the browser reports for: a short commit when the build had one, else "dev". Same pattern the endpoint accepts. */
-export function appVersion(env: Record<string, string | undefined> = process.env) {
-  const value = env.NEXT_PUBLIC_HARVEST_APP_VERSION ?? "";
-  return /^[A-Za-z0-9._-]{1,40}$/.test(value) ? value : "dev";
+// The literal `process.env.NEXT_PUBLIC_HARVEST_APP_VERSION` is what next.config.ts's `env` replaces at build time; Next does not copy it into
+// process.env at run time, so it must be read exactly like this.
+export function appVersion(value: string | undefined = process.env.NEXT_PUBLIC_HARVEST_APP_VERSION) {
+  return value && /^[A-Za-z0-9._-]{1,40}$/.test(value) ? value : "dev";
 }
 
 const empty = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function receiveWebVitals(request: Request, env: Record<string, string | undefined> = process.env,
-  log: (line: Record<string, unknown>) => void = (line) => console.log(line)): Promise<Response> {
+  log: (line: Record<string, unknown>) => void = (line) => console.log(line), version: string = appVersion()): Promise<Response> {
   if (!webVitalsEnabled(env)) return empty(404);
   if (request.method !== "POST") return empty(405);
   const type = request.headers.get("content-type") ?? "";
@@ -32,7 +33,8 @@ export async function receiveWebVitals(request: Request, env: Record<string, str
   try { json = JSON.parse(text); } catch { return empty(400); }
   const parsed = webVitalsReport.safeParse(json);
   if (!parsed.success) return empty(400);
-  const { device, version } = parsed.data;
+  // The version logged is this server's own build, not the one the browser sends, so nobody can write other words into that field.
+  const { device } = parsed.data;
   // One malformed metric is skipped; the rest of the batch still counts.
   const metrics = parsed.data.metrics.flatMap((item) => { const metric = webVitalMetric.safeParse(item); return metric.success ? [metric.data] : []; });
   if (!metrics.length) return empty(400);

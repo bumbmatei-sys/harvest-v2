@@ -81,7 +81,7 @@ describe("POST /api/vitals", () => {
     const response = await receiveWebVitals(post(JSON.stringify(report([
       { name: "LCP", value: 2310, rating: "good", route: "/workspaces/[tenantId]/crm", navigation: "navigate" },
       { name: "NAV", value: 2900, rating: "poor", route: `/workspaces/${tenant}/campaigns`, navigation: "push" },
-    ]))), on, (line) => lines.push(line));
+    ]))), on, (line) => lines.push(line), "abc123");
     expect(response.status).toBe(204);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(lines).toEqual([
@@ -97,6 +97,11 @@ describe("POST /api/vitals", () => {
     ]))), on, (line) => lines.push(line));
     expect(response.status).toBe(204);
     expect(lines.map((line) => [line.name, line.value])).toEqual([["TTFB", 410]]);
+  });
+  it("logs the server's own build, not the version the browser sends", async () => {
+    const lines: Record<string, unknown>[] = [];
+    await receiveWebVitals(post(JSON.stringify({ ...report(), version: "anything-else" })), on, (line) => lines.push(line), "1d274a4f0c2b");
+    expect(lines.map((line) => line.version)).toEqual(["1d274a4f0c2b"]);
   });
   it("accepts a report sent as text/plain", async () => {
     expect((await receiveWebVitals(post(JSON.stringify(report()), { "content-type": "text/plain;charset=UTF-8" }), on, () => undefined)).status).toBe(204);
@@ -117,8 +122,8 @@ describe("POST /api/vitals", () => {
 
 describe("app version", () => {
   it("passes a safe build name through and falls back to dev", () => {
-    expect(appVersion({ NEXT_PUBLIC_HARVEST_APP_VERSION: "1d274a4f0c2b" })).toBe("1d274a4f0c2b");
-    expect(appVersion({ NEXT_PUBLIC_HARVEST_APP_VERSION: "<script>" })).toBe("dev");
-    expect(appVersion({})).toBe("dev");
+    expect(appVersion("1d274a4f0c2b")).toBe("1d274a4f0c2b");
+    expect(appVersion("<script>")).toBe("dev");
+    expect(appVersion(undefined)).toBe("dev");
   });
 });
