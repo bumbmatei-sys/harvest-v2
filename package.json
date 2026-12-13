@@ -15,6 +15,8 @@
     "test:rls": "vitest run --project integration",
     "test:e2e": "playwright test",
     "test:pwa": "node scripts/check-pwa.mjs",
+    "perf:bundles": "node scripts/perf/analyze-bundles.mjs",
+    "perf:navigation": "tsx --import ./scripts/server-only-node.mjs tests/perf/measure-navigation.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "test:rls:neon": "HARVEST_NEON_DEV_VERIFY=1 vitest run --project neon",
@@ -127,7 +129,8 @@
     "tailwindcss": "^4.3.4",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "webpack-bundle-analyzer": "4.10.1"
   },
   "type": "module"
 }
