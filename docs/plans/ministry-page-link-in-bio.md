@@ -26,6 +26,7 @@ Link in bio becomes the ministry page: one editor, one public page at `/l/<handl
 | Public address | Keep `/l/<handle>` for now | A shorter address can come at launch |
 | Directory | Every ministry, evangelist and missionary, not churches only | Type filter from the ministry type (`church`, `ministry_nonprofit`, `evangelist_missionary`) |
 | Menu name | "Link in bio", not "Ministry page" | The menu keeps Public > Website > Link in bio |
+| Menu place | "Link in bio in public. With website builder when it will be and blog." | Stays in the Public section's Website group beside Articles (blog) and the website builder when it is built; this is already the `website` group in `src/lib/navigation.ts`, so no move is needed |
 | About, service times, locations | Only as blocks the owner adds | Nothing appears under the header unless added |
 | Denomination list | As proposed | Non-denominational, Baptist, Pentecostal, Charismatic, Evangelical, Methodist, Presbyterian, Lutheran, Anglican, Reformed, Adventist, Orthodox, Catholic, Other |
 | Directory page | A public page where visitors browse it | Not only the search inside Harvest used for linking churches |
