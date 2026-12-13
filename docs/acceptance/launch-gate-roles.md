@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 774 |
+| Explicit API methods | 775 |
 | Role matrix | 687 |
-| Not covered by ministry roles | 87 |
+| Not covered by ministry roles | 88 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -276,6 +276,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | — |
 | `/api/qa/otp` | GET | — |
 | `/api/qa/sign-in` | GET, POST | — |
+| `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
 | `/api/workspaces` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/access` | GET, PUT | GET, PUT |
@@ -737,6 +738,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/public/ministries/[tenantId]/profile/images/[field]` | GET | Public publication or intake contract |
 | `/api/qa/otp` | GET | Synthetic preview or test-secret authorization |
 | `/api/qa/sign-in` | GET, POST | Synthetic preview or test-secret authorization |
+| `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]` | OPTIONS | CORS preflight follows the Origin and Allow policy |
