@@ -76,3 +76,16 @@ Scope: this records direction only. Each step still needs its own explicit go-ah
 - The sending domain is theharvestos.com, with the planned sender `noreply@theharvestos.com`. Its sending records (bounce MX, SPF, DKIM) and DMARC were set up in Cloudflare on 11 Dec 2026; this PR itself changes no DNS.
 - On switch day, one real test sign-in email is sent to confirm delivery. Nothing else is sent for the check.
 - Newsletter and community email stay on Amazon SES. Runbook: `docs/runbooks/email-sending.md`.
+
+## Ministry page is link in bio (founder, 13 Dec 2026)
+
+Answers to the ministry page and link in bio plan, given in chat on 13 Dec 2026. Direction only; nothing is built or activated by this record. Plan: [ministry page is link in bio](../plans/ministry-page-link-in-bio.md).
+
+- **Staging shows every screen:** "Well turn everything on. How am I going to test all features if I don't see them?" Anything that reaches real people outside Harvest (public intake, email beyond the staging allowlist, social posting, webhooks) and payments stay off.
+- **One public page:** "I still don't see the point of a ministry page. Ministry page is the link in bio. Later we will create websites as well." The separate Ministry page editor is retired; its facts move into link in bio and stay structured for the directory and referrals.
+- **Email and phone:** one "Show on public page" switch each, off by default.
+- **Tradition** becomes **Denomination**, with a short list plus Other.
+- **One handle** for every public page, taken from link in bio.
+- **Courses and products** appear on link in bio only as blocks the owner adds: "I add courses and products to link in bio only if I want to as a block/ component." No automatic Offerings tab.
+- **Address:** keep `/l/<handle>` for now; a shorter one can come at launch.
+- **Directory:** lists every ministry, evangelist and missionary, not churches only, with a type filter. This answers the open "churches only or every audience" question of 1 Dec.
