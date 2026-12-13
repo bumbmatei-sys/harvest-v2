@@ -17,4 +17,6 @@ The founder answered ten questions in the main chat on 13 December 2026, from th
 | 9 | Response form per link | Fixed once the link is made, so answers always match the notice the person saw. |
 | 10 | Campaign Connect page | Shows the shared QR & links list, filtered to the campaign. |
 
+**Principle (founder, 13 Dec):** "We need to make a seamless integration of all features not to build the same thing multiple times in multiple sections", "not to reinvent the wheel". The Connect page builder is link in bio's editor with a second page kind; courses come from Courses, the response form from the shared forms builder, and blocks from link in bio's one block catalogue. The plan's "Built once, reused everywhere" table names the shared piece for each part.
+
 Still open, with the plan's proposed defaults: one Connect page can serve many links; no Giving block on Connect pages; the campaign wizard step 7 renames.

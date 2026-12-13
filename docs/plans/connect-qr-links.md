@@ -75,6 +75,29 @@ Decided 13 Dec: each ministry builds its Connect page the way it wants, in its o
 - **Who:** campaign editors build; owners and admins publish, as in today's landing editor.
 - **Preview:** the guest view. Blocks that can't work yet show "Off until launch" to staff only.
 
+### Built once, reused everywhere
+
+Founder principle, 13 Dec: one feature is built once and reused everywhere, "not to reinvent the wheel". The Connect page builder is **link in bio's editor with a second page kind**, not a new editor. Every part uses a piece that already exists:
+
+| Part of the Connect page | Shared piece it uses |
+| --- | --- |
+| Editor, steps, live preview, save bar | The shared editor shell and live preview that link in bio uses, with the save bars decided on 13 Dec |
+| Blocks and their public views | Link in bio's block catalogue (`src/lib/link-in-bio.ts`, `src/components/link-in-bio/blocks`). The three Connect blocks are added to that one catalogue, not copied |
+| Course block | A course from the ministry's own Courses section, through link in bio's courses and products block |
+| Products, files | The same courses and products and files blocks |
+| Community | Link in bio's community block, from Communities |
+| Talk to someone (response form) | A form made in the shared forms builder. Connect keeps only its consent, receipt and follow-up rules on the server |
+| Newsletter | A newsletter sign-up form, through link in bio's newsletter block |
+| Contact the ministry | The facts in Ministry details (#568), through link in bio's contact block |
+| Create a free account | The existing email-code sign-in and free app onboarding |
+| Draft, publish and versions | One publish model shared with link in bio |
+| QR code, Download menu, Share | The Connect QR renderer, one Download menu for every QR code in Harvest, and the share dialog link in bio uses |
+| Lists and badges | The shared table, phone list header, chips and status badges |
+| After a request | The existing follow-up queue and CRM |
+| Scan counts | The existing Connect totals (HC-15), totals only |
+
+Where a shared piece lacks something Connect needs, that piece gets it, so every feature that uses it gains it too.
+
 ### List: Connect > QR & links
 
 - **Phone:** search, chips All, Live, Paused, Drafts, Ended (expired and retired), count line, then one row per link: QR icon, name, status, "short address · campaign". Round + button creates. As today, with the extra chip.
