@@ -21,8 +21,13 @@ export function toRawParams(params: URLSearchParams): RawParams {
  * Source rules are the exception (HC-06C): a rule the caller may not use, or one whose reference is
  * gone, shows an empty locked list with a notice, never the default view and never all people.
  */
-export async function resolveListView<T extends { state: ViewState; locked?: "source_access" | "invalid_source" | null }>(db: Database, userId: string, tenantId: string, objectType: ObjectType, raw: RawParams, writable: boolean, load: (params: RawParams) => Promise<T>) {
-  const all = await listViews(db, userId, tenantId, objectType, { writable, includeLocked: true });
+/**
+ * `writable` may be a promise (the page's own role lookup), so the saved views load at the same time as it (Phase 8 speed). Views come back
+ * editable only where they would with `writable` known up front: a saved view the caller may use, and only when `writable` is true.
+ */
+export async function resolveListView<T extends { state: ViewState; locked?: "source_access" | "invalid_source" | null }>(db: Database, userId: string, tenantId: string, objectType: ObjectType, raw: RawParams, writable: boolean | Promise<boolean>, load: (params: RawParams) => Promise<T>) {
+  const [loaded, canWrite] = await Promise.all([listViews(db, userId, tenantId, objectType, { writable: true, includeLocked: true }), writable]);
+  const all = canWrite ? loaded : loaded.map((view) => ({ ...view, editable: false }));
   const views = all.filter((view) => !view.locked);
   const fallback = views[0];
   const parsed = paramsToState(objectType, raw);

@@ -1,9 +1,9 @@
 import { getTranslations } from "next-intl/server";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
-import { getAuth } from "@/server/auth-instance";
+import { requestSession } from "@/server/request-session";
 import { getDb } from "@/db/client";
 import { listWorkspaces } from "@/server/workspaces";
 import { shellSettings } from "@/server/shell-settings";
@@ -18,7 +18,7 @@ export default async function Workspaces() {
   const t = await getTranslations("AppWorkspacesPage");
   // Collaborator role tokens and the campaign guest role share the Collaborator and Guest labels with the switcher.
   const roleLabel = (role: string) => { const key = switcherRoleKey(role); return key ? t(`roles.${key}`) : role; };
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/sign-in");
   const defaultOpen = (await cookies()).get("sidebar_state")?.value !== "false";
   const [workspaces, settings] = await Promise.all([listWorkspaces(getDb(), session.user.id), shellSettings(getDb(), session.user.id)]);

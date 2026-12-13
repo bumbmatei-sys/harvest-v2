@@ -17,20 +17,27 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
     return run(tx);
   });
 }
+const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * One transaction with the user and ministry context set, entered only by a member whose role has `permission`.
+ *
+ * Speed (Phase 8): the context costs two round trips instead of four. Both settings go in one statement, then one locked read of the
+ * person's own membership row proves they belong to the ministry (row-level security lets it be read only once `app.tenant_id` is that
+ * ministry, and the query also filters by the verified user id). No other statement runs before that check, and a failed check throws,
+ * which rolls the transaction (and both settings, which are SET LOCAL) back.
+ */
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
   run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>) {
-  return withUser(db, userId, async (tx) => {
-    const [membership] = await tx.select(member).from(workspaceMembers).where(and(
-      eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, workspaceHint),
-    ));
-    if (!membership) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
-    if (membership.roleId !== "collaborator") requirePermission(membership.roleId, permission);
+  if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
+  // Not a ministry id: no membership can match, so refuse before any database work.
+  if (typeof workspaceHint !== "string" || !uuidShape.test(workspaceHint)) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+  return db.transaction(async (tx) => {
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
-    await tx.execute(sql`select set_config('app.tenant_id', ${membership.tenantId}, true)`);
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${workspaceHint}, true)`);
     const [locked] = await tx.select(member).from(workspaceMembers).where(and(
-      eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, membership.tenantId),
+      eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, workspaceHint),
     )).for("share");
-    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("membership_lock"));
+    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
     // capability, so callbacks that compare roles see what the database checks see (admin for manage, viewer for view).
     let access: string = locked.roleId, effective: string = locked.roleId;

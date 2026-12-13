@@ -12,6 +12,8 @@ export type DatabaseEnvironment =
   | { runtime: "workers"; role: DatabaseRole; APP_HYPERDRIVE?: HyperdriveBinding; WORKER_HYPERDRIVE?: HyperdriveBinding; database?: string };
 
 const roleNames = { app: "harvest_app", worker: "harvest_worker" } as const;
+/** Cloudflare lets one Worker invocation hold six connections open at once (sockets and fetches together); a request uses at most this many for the database. */
+export const MAX_REQUEST_CONNECTIONS = 3;
 const requestDatabase = sharedScope<Database>("request-database");
 const transactionDatabase = sharedScope<Database>("transaction-database");
 
@@ -54,10 +56,21 @@ async function verifyRole(client: Pick<Client, "query">, role: DatabaseRole, dat
   if (!result?.allowed) throw new Error("DATABASE_PRINCIPAL_INVALID");
 }
 
+type Slot = { client: Pick<Client, "query">; busy: boolean; ready: boolean; close: (discard: boolean) => Promise<void> | void };
+
+/**
+ * Runs `run` with a request-scoped database handle. By default every query and transaction of the request shares one connection, one after
+ * another. With `connections` above 1 (Phase 8 speed: the Worker's page requests), work the request starts side by side, such as the loaders of a
+ * page that awaits them together, may run on up to that many connections at once. Each extra connection opens only when work is waiting for one,
+ * and passes the same principal check as the first before any query runs on it. Every connection still carries one transaction at a time, and
+ * nothing about the access checks inside a transaction changes. With more than one connection the raw `connection` handle is not offered,
+ * because statements sent through it could land on different connections.
+ */
 export async function withDb<T>(env: DatabaseEnvironment, run: (db: Database, connection: Pick<Client, "query">) => Promise<T>,
-  { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
+  { signal, timeoutMs, connections = 1 }: { signal?: AbortSignal; timeoutMs?: number; connections?: number } = {}): Promise<T> {
   if (env.runtime !== "node" && env.runtime !== "workers") throw new Error("DATABASE_RUNTIME_INVALID");
   if (env.role !== "app" && env.role !== "worker") throw new Error("DATABASE_ROLE_INVALID");
+  if (!Number.isInteger(connections) || connections < 1 || connections > MAX_REQUEST_CONNECTIONS) throw new Error("DATABASE_CONNECTIONS_INVALID");
   const deadline = timeoutMs ?? (env.runtime === "workers" ? 15_000 : undefined);
   const cancellation = new AbortController();
   const abort = () => cancellation.abort(signal?.reason);
@@ -66,18 +79,33 @@ export async function withDb<T>(env: DatabaseEnvironment, run: (db: Database, co
   const timer = deadline === undefined ? undefined : setTimeout(() => {
     cancellation.abort(new DOMException("DATABASE_REQUEST_TIMEOUT", "TimeoutError"));
   }, deadline);
-  let close: ((discard: boolean) => Promise<void> | void) | undefined;
+  const slots: Slot[] = [];
+  const waiting: Array<{ resolve: (slot: Slot) => void; reject: (error: unknown) => void }> = [];
+  let limit = connections;
+  let opening = 0;
   let finished = false;
-  let tail = Promise.resolve();
   let pending = 0;
   let rejectOnAbort: (() => void) | undefined;
+  // Closes one connection that failed to open, unless the end of the request has already closed it.
+  const drop = async (slot: Slot) => {
+    const at = slots.indexOf(slot);
+    if (at < 0) return;
+    slots.splice(at, 1);
+    await slot.close(true);
+  };
+  const closeAll = async (discard: boolean) => {
+    const open = slots.splice(0);
+    await Promise.all(open.map((slot) => slot.close(discard)));
+  };
   try {
     cancellation.signal.throwIfAborted();
     const cancelled = new Promise<never>((_, reject) => {
       rejectOnAbort = () => reject(cancellation.signal.reason);
       cancellation.signal.addEventListener("abort", rejectOnAbort, { once: true });
     });
-    const acquired = (async () => {
+    // Connects and checks the principal. The slot is listed as soon as it is connected, so an abort or the end of the request closes it.
+    const openSlot = async (): Promise<Slot> => {
+      let slot: Slot;
       if (env.runtime === "node") {
         const client = await env.pool.connect();
         // The shared pool can deliver a checkout after the caller's deadline.
@@ -88,52 +116,108 @@ export async function withDb<T>(env: DatabaseEnvironment, run: (db: Database, co
         }
         const onError = (error: Error) => cancellation.abort(error);
         client.on("error", onError);
-        close = (discard) => {
+        slot = { client, busy: true, ready: false, close: (discard) => {
           client.release(discard);
           client.removeListener("error", onError);
-        };
-        return client;
+        } };
+        slots.push(slot);
+      } else {
+        const binding = env.role === "app" ? env.APP_HYPERDRIVE : env.WORKER_HYPERDRIVE;
+        const connectionString = runtimeConnectionString(binding?.connectionString, env.role, "hyperdrive");
+        const client = new Client({ connectionString, connectionTimeoutMillis: 15_000 });
+        // Query errors reach the caller. Handle socket errors emitted between queries.
+        client.on("error", (error) => cancellation.abort(error));
+        slot = { client, busy: true, ready: false, close: () => client.end() };
+        slots.push(slot);
+        if (cancellation.signal.aborted || finished) {
+          cancellation.signal.throwIfAborted();
+          throw new Error("DATABASE_REQUEST_ENDED");
+        }
+        try {
+          await Promise.race([client.connect(), cancelled]);
+        } catch (error) {
+          await drop(slot);
+          throw error;
+        }
       }
-      const binding = env.role === "app" ? env.APP_HYPERDRIVE : env.WORKER_HYPERDRIVE;
-      const connectionString = runtimeConnectionString(binding?.connectionString, env.role, "hyperdrive");
-      const client = new Client({ connectionString, connectionTimeoutMillis: 15_000 });
-      // Query errors reach the caller. Handle socket errors emitted between queries.
-      client.on("error", (error) => cancellation.abort(error));
-      close = () => client.end();
-      await client.connect();
-      return client;
-    })();
-    const client = await Promise.race([acquired, cancelled]);
-    await Promise.race([verifyRole(client, env.role, env.database), cancelled]);
+      try {
+        await Promise.race([verifyRole(slot.client, env.role, env.database), cancelled]);
+      } catch (error) {
+        // Never hand out, or keep, a connection whose principal was not proven.
+        await drop(slot);
+        throw error;
+      }
+      slot.ready = true;
+      return slot;
+    };
+    // The first connection opens before `run`, as it always has: a bad binding or principal fails the request before any work.
+    const first = await Promise.race([openSlot(), cancelled]);
+    first.busy = false;
 
-    // A pg connection can carry only one transaction at a time. Queue root
-    // queries and whole transactions so parallel callers cannot interleave them.
     const checkOpen = () => {
       cancellation.signal.throwIfAborted();
       if (finished) throw new Error("DATABASE_REQUEST_ENDED");
     };
-    const schedule = <R>(operation: () => Promise<R>): Promise<R> => {
+    // A connection that is free goes to the longest-waiting operation; otherwise a new one opens while under the limit, else the operation waits.
+    const acquire = async (): Promise<Slot> => {
+      checkOpen();
+      const idle = slots.find((slot) => !slot.busy);
+      if (idle) { idle.busy = true; return idle; }
+      // Connections still opening are counted once, through `opening`.
+      if (slots.filter((slot) => slot.ready).length + opening < limit) {
+        opening += 1;
+        try {
+          return await openSlot();
+        } catch (error) {
+          // A connection that cannot prove its principal fails the whole request. Any other failure to open one more connection
+          // (busy database, network) is not fatal: stop opening more and wait for one already open.
+          if (error instanceof Error && error.message === "DATABASE_PRINCIPAL_INVALID") { cancellation.abort(error); throw error; }
+          checkOpen();
+          limit = Math.max(1, slots.filter((slot) => slot.ready).length);
+        } finally {
+          opening -= 1;
+        }
+        // A connection may have come free while this one was opening: look again before waiting.
+        return acquire();
+      }
+      return new Promise<Slot>((resolve, reject) => { waiting.push({ resolve, reject }); });
+    };
+    const release = (slot: Slot) => {
+      const next = waiting.shift();
+      if (next) next.resolve(slot);
+      else slot.busy = false;
+    };
+    cancellation.signal.addEventListener("abort", () => {
+      for (const waiter of waiting.splice(0)) waiter.reject(cancellation.signal.reason);
+    }, { once: true });
+    // A pg connection can carry only one transaction at a time. Each root query and each whole transaction holds one connection until it ends,
+    // so parallel callers never interleave statements on a connection.
+    const schedule = <R>(operation: (client: Pick<Client, "query">) => Promise<R>): Promise<R> => {
       if (transactionDatabase.getStore() === db) return Promise.reject(new Error("DATABASE_USE_TRANSACTION_HANDLE"));
       pending += 1;
-      const result = tail.then(() => {
-        checkOpen();
-        return operation();
-      }).finally(() => { pending -= 1; });
-      tail = result.then(() => undefined, () => undefined);
-      return result;
+      return (async () => {
+        const slot = await acquire();
+        try {
+          checkOpen();
+          return await operation(slot.client);
+        } finally {
+          release(slot);
+        }
+      })().finally(() => { pending -= 1; });
     };
     // Drizzle and the worker runners use the promise-based pg query protocol.
-    const connection = {
-      query: ((query: string | QueryConfig, values?: unknown[]) => schedule(() => client.query(query, values))) as Client["query"],
+    const query = ((text: string | QueryConfig, values?: unknown[]) => schedule((client) => client.query(text, values))) as Client["query"];
+    const connection = connections === 1 ? { query } : {
+      query: (() => Promise.reject(new Error("DATABASE_RAW_CONNECTION_UNAVAILABLE"))) as unknown as Client["query"],
     };
-    const db: Database = drizzle(connection as Client, { schema });
-    db.transaction = (work, config) => schedule(async () => {
+    const db: Database = drizzle({ query } as Client, { schema });
+    db.transaction = (work, config) => schedule(async (client) => {
       let active = true;
       const transactionDb = drizzle({
-        query: (query: QueryConfig, values?: unknown[]) => {
+        query: (text: QueryConfig, values?: unknown[]) => {
           checkOpen();
           if (!active) throw new Error("DATABASE_TRANSACTION_ENDED");
-          return client.query(query, values);
+          return client.query(text, values);
         },
       } as Client, { schema });
       try {
@@ -145,14 +229,14 @@ export async function withDb<T>(env: DatabaseEnvironment, run: (db: Database, co
     const result = await Promise.race([requestDatabase.run(db, run, db, connection), cancelled]);
     if (pending) throw new Error("DATABASE_WORK_PENDING");
     finished = true;
-    await close?.(false);
-    close = undefined;
+    await closeAll(false);
     return result;
   } finally {
     finished = true;
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
     if (rejectOnAbort) cancellation.signal.removeEventListener("abort", rejectOnAbort);
-    await close?.(true);
+    for (const waiter of waiting.splice(0)) waiter.reject(new Error("DATABASE_REQUEST_ENDED"));
+    await closeAll(true);
   }
 }

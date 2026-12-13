@@ -31,11 +31,13 @@ export default async function CompaniesPage({ params, searchParams }: { params: 
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const raw = await searchParams, db = getDb();
-  const workspace = await getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  // The role lookup and the saved views load together (Phase 8 speed); every loader still checks access on its own.
+  const pending = getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  const [workspace, resolved] = await Promise.all([pending,
+    resolveListView(db, session.user.id, tenantId, "company", raw, pending.then((found) => Boolean(found && can(found.role, "companies:write"))), (query) => listCompanies(db, session.user.id, tenantId, query))
+      .catch((error: unknown) => { if (error instanceof AccessError && error.status !== 400) return null; throw error; })]);
   if (!workspace) return <AccessState />;
   const writable = can(workspace.role, "companies:write");
-  const resolved = await resolveListView(db, session.user.id, tenantId, "company", raw, writable, (query) => listCompanies(db, session.user.id, tenantId, query))
-    .catch((error: unknown) => { if (error instanceof AccessError && error.status !== 400) return null; throw error; });
   if (!resolved) return <AccessState />;
   const { list, views, current, viewId, notice, modified, query } = resolved;
   const parts = listParts(t, "company", list.definitions, list.state, views);
