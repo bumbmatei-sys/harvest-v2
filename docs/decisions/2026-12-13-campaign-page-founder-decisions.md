@@ -23,4 +23,12 @@ Other parts of the plan the founder did not change (the five dropped blocks, the
 
 In the main chat, right after the answers above, the founder wrote: "We need to make a seamless integration of all features not to build the same thing multiple times in multiple sections." and "Not to reinvent the wheel".
 
-So each campaign tab is a filtered view of the ministry's shared feature, never a campaign-only copy. The plan names the shared piece behind every tab and proposes folding three existing copies back: campaign tasks into Tasks in depth, the campaign team into Volunteers (in place of the new team table in decision 3), and campaign spending into the ministry ledger. Those three change stored data and wait for the founder's yes (plan, "Questions still open").
+So each campaign tab is a filtered view of the ministry's shared feature, never a campaign-only copy. The plan names the shared piece behind every tab and proposes folding three existing copies back: campaign tasks into Tasks in depth, the campaign team into Volunteers (in place of the new team table in decision 3), and campaign spending into the ministry ledger. Those three change stored data. Asked in the main chat whether to make all three moves, the founder answered "Ok" on 13 December 2026:
+
+| # | Move | Decision |
+| --- | --- | --- |
+| 9 | Campaign tasks | Campaign boards, tasks and milestones move into the shared Tasks in depth, one project per campaign department. This settles the 5 Dec open question on unifying `campaign_tasks` and CRM tasks. |
+| 10 | Campaign team | The campaign team lives in Volunteers (roles already keyed by the campaign departments), replacing the new campaign team table in decision 3. |
+| 11 | Campaign spending | Each campaign expense is recorded once, in the ministry ledger; `campaign_expenses` is retired after its rows are moved. Campaign budget lines stay as the plan. |
+
+Each move still ships in its own PR with its migration, kit approval list where it touches screens, and independent review.

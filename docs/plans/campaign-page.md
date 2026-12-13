@@ -65,7 +65,7 @@ Founder principle (13 Dec 2026): one feature is built once and reused in every s
 | Tab or block | Shared feature it uses | Today | Plan |
 | --- | --- | --- | --- |
 | Tasks | Tasks in depth: `crm_tasks` with `task_projects`, board and calendar views (`src/server/task-projects.ts`, `crm-tasks.ts`, `src/components/board/kanban-board.tsx`) | **Copy:** its own `campaign_boards`, `campaign_tasks` and `campaign_milestones`; only the Kanban component is shared | One task project per campaign department, linked to the campaign; the Tasks tab is the shared Tasks screen filtered to that campaign. Milestones become tasks marked as milestones, or a shared milestone field. Existing campaign tasks are moved across. Needs a migration |
-| Team | Volunteers: `volunteer_roles` (already keyed by the campaign department list), `volunteers` (a member or a CRM contact), slots and assignments (`src/server/volunteer-roster.ts`, `src/components/volunteers/teams.tsx`) | **Copy:** people live in `campaign_draft_assignments` on the wizard draft | The campaign's departments become volunteer roles linked to the campaign, with a leader flag; the Team tab is the shared Volunteers team view filtered to that campaign. Replaces the new campaign team table in decision 3. Needs a migration |
+| Team | Volunteers: `volunteer_roles` (already keyed by the campaign department list), `volunteers` (a member or a CRM contact), slots and assignments (`src/server/volunteer-roster.ts`, `src/components/volunteers/teams.tsx`) | **Copy:** people live in `campaign_draft_assignments` on the wizard draft | The campaign's departments become volunteer roles linked to the campaign, with a leader flag; the Team tab is the shared Volunteers team view filtered to that campaign. Replaces the new campaign team table in decision 3 (approved 13 Dec). Needs a migration |
 | Budget: spending | Ministry ledger: `ministry_expenses`, which already takes a campaign (`src/server/ministry-ledger.ts`, decision record `ministry-ledger-campaign-budgets.md`) | **Copy:** `campaign_expenses` holds the same kind of spend, kept apart from the ledger | Spending is recorded once, in the ministry ledger, with the campaign set; the Budget tab lists the ledger filtered to the campaign. `campaign_expenses` rows are moved into the ledger and the table retired. `campaign_budget_lines` stay as the plan. Needs a migration |
 | Budget: fundraising | Giving fundraisers (`campaignFundraising`, `fundraising/campaign-fundraising-card.tsx`) | Shared | Unchanged |
 | Events | Events: one event model, linked through `campaign_event_links`, shown with the shared `EventCard` | Shared | Unchanged |
@@ -76,7 +76,7 @@ Founder principle (13 Dec 2026): one feature is built once and reused in every s
 | Charts and tiles | Kit dashboard blocks used across Home and reports | Shared | Unchanged |
 | Setup checklist | Campaign only | Campaign only | Stays; a checklist is not a task list, and its items tick from the shared features (team leaders, events, budget lines) |
 
-The three moves (tasks, team, spending) change stored data, so each waits for the founder's yes before its build PR (questions below).
+The three moves (tasks, team, spending) change stored data; the founder approved all three on 13 Dec 2026 (decision record). Each still ships in its own build PR with its migration and review.
 
 ## Layout on a phone
 
@@ -174,8 +174,6 @@ Each PR gets its kit list, independent review and desktop, phone, day and night 
 
 All eight suggested picks accepted, and the reuse principle recorded; see [the decision record](../decisions/2026-12-13-campaign-page-founder-decisions.md).
 
-## Questions still open
+## Reuse decisions (13 Dec 2026)
 
-1. **Team on Volunteers:** the campaign team is the shared Volunteers roster linked to the campaign, instead of the new campaign team table in decision 3. Suggested: yes.
-2. **Tasks on Tasks in depth:** campaign boards move into the shared Tasks (a project per department), ending the separate campaign task store. This also settles the 5 Dec open question on unifying `campaign_tasks` and CRM tasks. Suggested: yes.
-3. **Spending in the ledger:** campaign spending is recorded once in the ministry ledger and `campaign_expenses` is retired. Suggested: yes.
+The founder said yes to all three moves on 13 Dec 2026: campaign tasks become one project per department in the shared Tasks, the campaign team lives in Volunteers, and campaign spending is recorded once in the ministry ledger. See [the decision record](../decisions/2026-12-13-campaign-page-founder-decisions.md).
