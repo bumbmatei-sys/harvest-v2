@@ -64,7 +64,8 @@ type Slot = { client: Pick<Client, "query">; busy: boolean; ready: boolean; clos
  * page that awaits them together, may run on up to that many connections at once. Each extra connection opens only when work is waiting for one,
  * and passes the same principal check as the first before any query runs on it. Every connection still carries one transaction at a time, and
  * nothing about the access checks inside a transaction changes. With more than one connection the raw `connection` handle is not offered,
- * because statements sent through it could land on different connections.
+ * because statements sent through it could land on different connections. Work started together may then finish in any order (pages and the
+ * buffered API routes alike), so code that needs one write to land before another read must await it first, as it must on the Node pool.
  */
 export async function withDb<T>(env: DatabaseEnvironment, run: (db: Database, connection: Pick<Client, "query">) => Promise<T>,
   { signal, timeoutMs, connections = 1 }: { signal?: AbortSignal; timeoutMs?: number; connections?: number } = {}): Promise<T> {

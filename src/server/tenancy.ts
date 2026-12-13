@@ -31,11 +31,13 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   // Not a ministry id: no membership can match, so refuse before any database work.
   if (typeof workspaceHint !== "string" || !uuidShape.test(workspaceHint)) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+  // The stored form (lowercase): functions that compare app.tenant_id as text must see the same id the database holds.
+  const tenant = workspaceHint.toLowerCase();
   return db.transaction(async (tx) => {
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
-    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${workspaceHint}, true)`);
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true)`);
     const [locked] = await tx.select(member).from(workspaceMembers).where(and(
-      eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, workspaceHint),
+      eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
     if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
@@ -48,7 +50,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
     }
     requirePermission(access, permission);
     const feature = featureAccessFor(permission);
-    if (feature && !canAccessFeature(workspaceHint, { tenantId: locked.tenantId, access }, feature.key, feature.level)) {
+    if (feature && !canAccessFeature(tenant, { tenantId: locked.tenantId, access }, feature.key, feature.level)) {
       throw new AccessError(403, message("Errors.workspaceAccessDenied"));
     }
     return run(tx, locked.tenantId, effective, access);

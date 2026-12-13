@@ -60,6 +60,14 @@ describe("withTenant: one locked membership read proves access", () => {
     } finally { await pool.end(); }
   });
 
+  it("sets the ministry id as the database stores it, even when the address has it in capitals", async () => {
+    const setting = await withTenant(fixture.db, "s-owner", ministry.toUpperCase(), "workspace:read", async (tx, tenantId) => {
+      const { rows: [row] } = await tx.execute<{ tenant_id: string; same: boolean }>(sql`select current_setting('app.tenant_id', true) as tenant_id, ${ministry}::uuid::text = current_setting('app.tenant_id', true) as same`);
+      return { tenantId, ...row };
+    });
+    expect(setting).toEqual({ tenantId: ministry, tenant_id: ministry, same: true });
+  });
+
   it("refuses people who are not members, another ministry's id and ids that are not ministry ids, before any work", async () => {
     const { db, pool, statements } = recorded();
     try {
