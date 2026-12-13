@@ -8,6 +8,8 @@ type NavStart = { at: number; url: string; type: string };
 type Params = Record<string, string | string[] | undefined>;
 type ReportedMetric = Parameters<Parameters<typeof useReportWebVitals>[0]>[0];
 const vitalNames = ["LCP", "INP", "CLS", "FCP", "TTFB"] as const;
+// On the server next/web-vitals is an empty module (next.config.ts browserOnlyPackages): its listeners only run in the browser anyway.
+const useVitals: typeof useReportWebVitals = useReportWebVitals ?? (() => undefined);
 const navigationType = (value: string | undefined) => (navigationTypes as readonly string[]).includes(value ?? "") ? value as WebVitalMetric["navigation"] : undefined;
 
 /**
@@ -49,7 +51,7 @@ export function WebVitalsReporter({ version }: { version: string }) {
     if (soft) { try { at = routePattern(new URL(metric.navigationURL as string, window.location.href).pathname); } catch { /* keep the landing route */ } }
     push({ name, value: Math.round(metric.value * precision) / precision, rating: metric.rating, route: at, navigation: navigationType(metric.navigationType) });
   }, [push]);
-  useReportWebVitals(report);
+  useVitals(report);
 
   // NAV: the page change started in instrumentation-client.ts; once the new path has rendered, wait for the next frame to be painted.
   useEffect(() => {
