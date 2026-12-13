@@ -1,5 +1,6 @@
 import { message } from "../i18n/messages";
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { auditLogs, users, workspaceMembers, workspaces } from "../db/schema";
@@ -10,14 +11,19 @@ import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
 import { isValidTimeZone, timeZoneOrDefault } from "../lib/time-zone";
 
-export function getWorkspace(db: Database, userId: string, workspace: string) {
+/**
+ * The ministry row and the person's role token. Within one page render (root layout, ministry layout and page) React's request cache shares
+ * one lookup for the same database handle, person and ministry (Phase 8 speed); route handlers and jobs are outside that cache and read it each
+ * call. The data each section shows is still read in its own access-checked transaction.
+ */
+export const getWorkspace = cache(function getWorkspace(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, z.uuid().parse(workspace), "workspace:read", async (tx, tenantId, _role, access) => {
     const role = access;
     const [row] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
     if (!row) throw new AccessError(404, message("Errors.workspaceUnavailable"));
     return { ...row, role };
   });
-}
+});
 export function updateWorkspaceTheme(db: Database, userId: string, workspace: string, data: unknown) {
   const { brandTheme } = z.object({ brandTheme: z.enum(BRAND_THEMES) }).strict().parse(data);
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
@@ -61,7 +67,8 @@ export async function createWorkspace(db: Database, userId: string, name: string
     return workspace;
   });
 }
-export async function listWorkspaces(db: Database, userId: string) {
+/** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
+export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
   const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
   return Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
@@ -69,7 +76,7 @@ export async function listWorkspaces(db: Database, userId: string) {
     const [members] = await tx.select({ count: sql<number>`count(*)::int` }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId));
     return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0 };
   })));
-}
+});
 /** Seed/test helper that adds or re-roles a signed-up person directly. No route uses it to add people (invitations are accepted by the invitee, see access.ts). */
 export function putMember(db: Database, actorId: string, workspaceHint: string, email: string, roleId: Exclude<Role, "collaborator" | "guest">) {
   return withTenant(db, actorId, workspaceHint, "members:write", async (tx, tenantId, actorRole) => {

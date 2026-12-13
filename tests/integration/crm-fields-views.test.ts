@@ -253,6 +253,17 @@ describe("list view resolution", () => {
     const changed = await resolveListView(fixture.db, "member-a", tenantA, "person", { view: view.id, q: "boaz" }, true, load("member-a", tenantA));
     expect(changed).toMatchObject({ notice: null, viewId: view.id, modified: true, list: { state: { q: "boaz", columns: null } } });
   });
+  it("marks views editable exactly as before when the write check arrives as a promise alongside the views", async () => {
+    const view = await createView(fixture.db, "member-a", tenantA, { objectType: "person", name: "Promised", state: fullState({ q: "ruth" }) });
+    const editable = (result: Awaited<ReturnType<typeof resolveListView>>) => Object.fromEntries(result.views.map((item) => [item.id, item.editable]));
+    const known = await resolveListView(fixture.db, "member-a", tenantA, "person", { view: view.id }, true, load("member-a", tenantA));
+    const promised = await resolveListView(fixture.db, "member-a", tenantA, "person", { view: view.id }, Promise.resolve(true), load("member-a", tenantA));
+    expect(editable(promised)).toEqual(editable(known));
+    expect(editable(promised)[view.id]).toBe(true);
+    const readOnly = await resolveListView(fixture.db, "member-a", tenantA, "person", { view: view.id }, Promise.resolve(false), load("member-a", tenantA));
+    expect(Object.values(editable(readOnly)).every((value) => value === false)).toBe(true);
+    expect(editable(readOnly)).toEqual(editable(await resolveListView(fixture.db, "member-a", tenantA, "person", { view: view.id }, false, load("member-a", tenantA))));
+  });
   it("falls back to the default view, whole, for missing, foreign or private views and stale state", async () => {
     const foreign = await createView(fixture.db, "owner-b", tenantB, { objectType: "person", name: "B only", shared: true, state: fullState({ q: "naomi" }) });
     const privateView = await createView(fixture.db, "member-a", tenantA, { objectType: "person", name: "Private", state: fullState({ q: "ruth" }) });

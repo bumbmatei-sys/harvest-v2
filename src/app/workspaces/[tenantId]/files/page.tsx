@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { getAuth } from "@/server/auth-instance";
+import { requestSession } from "@/server/request-session";
 import { getDb } from "@/db/client";
 import { listFiles } from "@/server/files/service";
 import { withTenant } from "@/server/tenancy";
@@ -20,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The one Files screen: Harvest's own uploads (always) plus, for owners and admins while the non-production Office gate is open, the person's own connected drives.
 // Drive listings are fetched by the browser from the Office routes; this page reads no drive content and changes nothing about uploads, scanning or roles.
 export default async function FilesPage({ params }: { params: Promise<{ tenantId: string }> }) {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const session = await requestSession();
   if (!session) redirect("/sign-in");
   const parsed = z.uuid().safeParse((await params).tenantId);
   if (!parsed.success) notFound();
