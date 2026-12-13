@@ -18,3 +18,9 @@ The founder accepted all eight suggested picks in the main chat on 13 December 2
 | 8 | Wizard budget estimate | Shown as one line in the Budget tab until the first real budget line exists. |
 
 Other parts of the plan the founder did not change (the five dropped blocks, the four Overview tiles, the phone and desktop layouts, the wizard header change and the build order) stand as accepted.
+
+## Reuse principle (13 December 2026)
+
+In the main chat, right after the answers above, the founder wrote: "We need to make a seamless integration of all features not to build the same thing multiple times in multiple sections." and "Not to reinvent the wheel".
+
+So each campaign tab is a filtered view of the ministry's shared feature, never a campaign-only copy. The plan names the shared piece behind every tab and proposes folding three existing copies back: campaign tasks into Tasks in depth, the campaign team into Volunteers (in place of the new team table in decision 3), and campaign spending into the ministry ledger. Those three change stored data and wait for the founder's yes (plan, "Questions still open").

@@ -43,7 +43,7 @@ The Teams card and the People placed tile read the people chosen in wizard step 
 4. **Two lists for one job.** The Counseling and Discipleship & follow-up departments are a separate list from the follow-up team (`campaign_followup_team`) that actually receives response cases, so the same people are set up twice.
 5. **Hidden from most of the team.** The overview read needs `campaigns:write`, so only people who can edit campaigns see the team at all.
 
-The fix (decision 3) is a campaign team that lives on the campaign, copied from the draft at Finish and backfilled for existing campaigns, with one row per person and their departments and roles. It needs a server change and a migration (next candidate after main's latest, 0244 on 13 Dec; not reserved, renumber at merge). The setup checklist then ticks "Assign department leaders" from the live team. The follow-up team stays its own list (decision 4), because being on it grants access to response cases; the Team tab shows it as its own section for owners and admins.
+The fix (decision 3) is a team that lives on the campaign, copied from the draft at Finish and backfilled for existing campaigns, each person once. Following the founder's reuse principle (next section), that team is the shared Volunteers roster linked to the campaign, not a new campaign-only table. It needs a server change and a migration (next candidate after main's latest, 0244 on 13 Dec; not reserved, renumber at merge). The setup checklist then ticks "Assign department leaders" from the live team. The follow-up team stays its own list (decision 4), because being on it grants access to response cases; the Team tab shows it as its own section for owners and admins.
 
 ## Tabs
 
@@ -52,11 +52,31 @@ Each tab is its own address under one shared header (decision 2), through a shar
 | Tab | What it holds | Who sees it |
 | --- | --- | --- |
 | Overview | 4 tiles: Progress (tasks done of total, overdue count), Setup done, Budget spent of planned, Funding raised of goal (Events count when no fundraiser is linked). Setup checklist while open. Next 3 events. Tasks by department. About card | Everyone who can read the campaign; tiles they may not see are left out |
-| Tasks | Department boards and milestones (today's Boards & tasks page, `campaign-boards.tsx`), Tasks by department chart, overdue count | Everyone who reads campaigns; editors change them |
-| Team | Departments with leader first, then members, each person once; invitations with resend and cancel; follow-up team as its own section | Everyone reads; owners and admins change; follow-up team owners and admins only |
+| Tasks | The shared Tasks screen filtered to the campaign, one project per department (today's Boards & tasks page until the move), Tasks by department chart, overdue count | Everyone who reads campaigns; editors change them |
+| Team | The shared Volunteers team view filtered to the campaign: departments with leader first, then members, each person once; invitations with resend and cancel; follow-up team as its own section | Everyone reads; owners and admins change; follow-up team owners and admins only |
 | Events | Linked events, add or remove, Event sign-ups chart | As today |
-| Budget | Budget chart, budget lines and expenses (today's Budget page, `campaign-budget.tsx`), Fundraising card; the wizard's starting estimate as one line until a budget line exists (decision 8) | Planned and spent for readers; expenses for owners and admins; fundraising with Giving access |
+| Budget | Budget chart, budget lines, spending from the shared ministry ledger filtered to the campaign, Fundraising card; the wizard's starting estimate as one line until a budget line exists (decision 8) | Planned and spent for readers; expenses for owners and admins; fundraising with Giving access |
 | Connect | QR codes and short links (whatever the Connect QR plan decides; its decision 10 is the shared list filtered to this campaign), registration form link, Scans and responses chart, follow-up counts with Open follow-up list | Owners and admins, plus Connect access |
+
+## Built once, reused everywhere
+
+Founder principle (13 Dec 2026): one feature is built once and reused in every section, "not to reinvent the wheel". A campaign tab is a filtered view of the ministry's shared feature, never a campaign-only copy. Read in the code on main `1d274a4`, three campaign pieces today are copies of a shared feature; the plan folds them back.
+
+| Tab or block | Shared feature it uses | Today | Plan |
+| --- | --- | --- | --- |
+| Tasks | Tasks in depth: `crm_tasks` with `task_projects`, board and calendar views (`src/server/task-projects.ts`, `crm-tasks.ts`, `src/components/board/kanban-board.tsx`) | **Copy:** its own `campaign_boards`, `campaign_tasks` and `campaign_milestones`; only the Kanban component is shared | One task project per campaign department, linked to the campaign; the Tasks tab is the shared Tasks screen filtered to that campaign. Milestones become tasks marked as milestones, or a shared milestone field. Existing campaign tasks are moved across. Needs a migration |
+| Team | Volunteers: `volunteer_roles` (already keyed by the campaign department list), `volunteers` (a member or a CRM contact), slots and assignments (`src/server/volunteer-roster.ts`, `src/components/volunteers/teams.tsx`) | **Copy:** people live in `campaign_draft_assignments` on the wizard draft | The campaign's departments become volunteer roles linked to the campaign, with a leader flag; the Team tab is the shared Volunteers team view filtered to that campaign. Replaces the new campaign team table in decision 3. Needs a migration |
+| Budget: spending | Ministry ledger: `ministry_expenses`, which already takes a campaign (`src/server/ministry-ledger.ts`, decision record `ministry-ledger-campaign-budgets.md`) | **Copy:** `campaign_expenses` holds the same kind of spend, kept apart from the ledger | Spending is recorded once, in the ministry ledger, with the campaign set; the Budget tab lists the ledger filtered to the campaign. `campaign_expenses` rows are moved into the ledger and the table retired. `campaign_budget_lines` stay as the plan. Needs a migration |
+| Budget: fundraising | Giving fundraisers (`campaignFundraising`, `fundraising/campaign-fundraising-card.tsx`) | Shared | Unchanged |
+| Events | Events: one event model, linked through `campaign_event_links`, shown with the shared `EventCard` | Shared | Unchanged |
+| Connect | Connect QR codes and short links; the follow-up queue with its `?campaign=` filter | Shared | The shared list filtered to the campaign (Connect QR plan, decision 10) |
+| Follow-up team | Follow-up cases (`campaign_followup_team`) | Shared with Connect | Shown in the Team tab (decision 4) |
+| Registration form | Forms builder (`crm/forms`) | Shared | Link from Connect |
+| Cover | `EventCoverPicker` | Shared | Unchanged |
+| Charts and tiles | Kit dashboard blocks used across Home and reports | Shared | Unchanged |
+| Setup checklist | Campaign only | Campaign only | Stays; a checklist is not a task list, and its items tick from the shared features (team leaders, events, budget lines) |
+
+The three moves (tasks, team, spending) change stored data, so each waits for the founder's yes before its build PR (questions below).
 
 ## Layout on a phone
 
@@ -143,11 +163,19 @@ Every visual piece reuses an item already approved; nothing new is drawn. The bu
 
 1. Wizard header and one Draft view. Small, no migration.
 2. Campaign header and tabs: shared layout, move blocks, drop the five, Overview tiles, budget estimate line. No migration.
-3. Campaign team: server, migration, Team tab, checklist reads the live team.
+3. Campaign team on the shared Volunteers roster: server, migration, Team tab, checklist reads the live team.
 4. Edit details after creation.
+5. Campaign tasks into the shared Tasks in depth (projects per department), with the data move.
+6. Campaign spending into the shared ministry ledger, with the data move.
 
 Each PR gets its kit list, independent review and desktop, phone, day and night screenshots.
 
 ## Decisions (13 Dec 2026)
 
-All eight suggested picks accepted; see [the decision record](../decisions/2026-12-13-campaign-page-founder-decisions.md).
+All eight suggested picks accepted, and the reuse principle recorded; see [the decision record](../decisions/2026-12-13-campaign-page-founder-decisions.md).
+
+## Questions still open
+
+1. **Team on Volunteers:** the campaign team is the shared Volunteers roster linked to the campaign, instead of the new campaign team table in decision 3. Suggested: yes.
+2. **Tasks on Tasks in depth:** campaign boards move into the shared Tasks (a project per department), ending the separate campaign task store. This also settles the 5 Dec open question on unifying `campaign_tasks` and CRM tasks. Suggested: yes.
+3. **Spending in the ledger:** campaign spending is recorded once in the ministry ledger and `campaign_expenses` is retired. Suggested: yes.
