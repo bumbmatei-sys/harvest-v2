@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Label } from "@/components/ui/label";
 import { answersComplete, QuestionFields } from "@/components/forms/question-fields";
 import { useCrmRequest } from "@/components/crm/request";
-import { message } from "@/i18n/messages";
+import { sharedMessage } from "@/i18n/errors";
 import type { Answers, Question } from "@/lib/questions";
 
 /** The join form's fields: the owner's questions, the rules and the confirmations. The dialog passes live state; the editor preview passes inert copies of the draft. */
@@ -64,7 +64,7 @@ export function JoinDialog({ slug, name, rules, rulesVersion, questions, questio
     }
     setBusy(false); setError(result.error);
     // New rules or questions: reload them and ask again.
-    if ([message("Errors.communityRulesChanged"), message("Errors.communityQuestionsChanged")].includes(result.error)) { setRulesOk(false); router.refresh(); }
+    if ([sharedMessage("Errors.communityRulesChanged"), sharedMessage("Errors.communityQuestionsChanged")].includes(result.error)) { setRulesOk(false); router.refresh(); }
   }
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setError(""); }}>
     <DialogTrigger asChild><Button className="min-h-11 w-full">{action}</Button></DialogTrigger>

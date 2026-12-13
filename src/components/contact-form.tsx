@@ -35,7 +35,7 @@ export function ContactForm({ tenantId, company, variant = "default", phoneTrigg
     const parsed = contactInput.safeParse(details);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message && parsed.error.issues[0].code === "custom" ? parsed.error.issues[0].message : t("invalidDetails")); return; }
     setBusy(true);
-    const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: company ? { ...parsed.data, companyId: company.id, title: title.trim() } : parsed.data }, "ComponentsContactForm.couldNotSaveThisContactTryAgain");
+    const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: company ? { ...parsed.data, companyId: company.id, title: title.trim() } : parsed.data }, { text: t("couldNotSaveThisContactTryAgain") });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     setOpen(false);

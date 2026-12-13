@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -39,7 +39,7 @@ export default function SignIn() {
     setBusy(true); setError(""); setMessage(""); setCodeInvalid(false);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
-      if (result.error) setError(errorMessage(result.error, "AppSignInPage.couldNotSendYourCode"));
+      if (result.error) setError(requestError(result.error, { text: t("couldNotSendYourCode") }));
       else { setSent(true); setMessage(t("checkYourEmailForASixDigitCode")); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
@@ -48,7 +48,7 @@ export default function SignIn() {
     event.preventDefault(); setBusy(true); setError(""); setCodeInvalid(false);
     try {
       const result = await authClient.signIn.emailOtp({ email, otp });
-      if (result.error) { setError(errorMessage(result.error, "AppSignInPage.checkYourCodeAndTryAgain")); setCodeInvalid(true); }
+      if (result.error) { setError(requestError(result.error, { text: t("checkYourCodeAndTryAgain") })); setCodeInvalid(true); }
       else {
         // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
         await forgetOthersAfterSignIn(result.data);

@@ -1,4 +1,4 @@
-import { message } from "../i18n/messages";
+import { sharedMessage } from "../i18n/errors";
 import { BRAND_THEMES, DEFAULT_BRAND_THEME, isBrandTheme, RENAMED_BRAND_THEMES, themeRegistry, type BrandTheme, type ColorMode } from "./theme-registry";
 export { BRAND_THEMES, DEFAULT_BRAND_THEME, themeRegistry, type BrandTheme, type ColorMode } from "./theme-registry";
 /** Day (`light`), Night (`dark`) or System (follows the device). Independent of the theme. */
@@ -18,7 +18,7 @@ export function resolveBrandTheme(user: unknown, workspace: unknown): BrandTheme
 
 export function contrastRatio(first: string, second: string) {
   function luminance(hex: string) {
-    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(message("Errors.expectedHexColor"));
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(sharedMessage("Errors.expectedHexColor"));
     const [r, g, b] = [1, 3, 5].map((offset) => {
       const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
       return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Check, FileUp, Trash2, Upload, UserRoundPen } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
-import { errorMessage, message } from "@/i18n/messages";
+import { requestError, sharedMessage } from "@/i18n/errors";
 import { CSV_MAX_BYTES } from "@/lib/csv";
 import { formatCents } from "@/lib/fundraising";
 import { dayDate } from "@/lib/ministry-ledger";
@@ -40,9 +40,9 @@ async function sendStatement(endpoint: string, file: File, action: "inspect" | "
   try {
     const response = await fetch(endpoint, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false as const, status: response.status, error: errorMessage(data.error, "Errors.somethingWentWrongPleaseTryAgain") };
+    if (!response.ok) return { ok: false as const, status: response.status, error: requestError(data.error, "Errors.somethingWentWrongPleaseTryAgain") };
     return { ok: true as const, data };
-  } catch { return { ok: false as const, status: 0, error: message("Errors.couldNotConnectPleaseTryAgain") }; }
+  } catch { return { ok: false as const, status: 0, error: sharedMessage("Errors.couldNotConnectPleaseTryAgain") }; }
 }
 
 /**
@@ -75,7 +75,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   async function inspect(event: React.FormEvent) {
     event.preventDefault(); setError(""); setNotice("");
     if (!file) { setError(t("import.chooseFile")); return; }
-    if (file.size > CSV_MAX_BYTES) { setError(message("Errors.theFileIsLargerThan5Mb")); return; }
+    if (file.size > CSV_MAX_BYTES) { setError(sharedMessage("Errors.theFileIsLargerThan5Mb")); return; }
     setBusy(true);
     const answer = await sendStatement(endpoint, file, "inspect");
     setBusy(false);

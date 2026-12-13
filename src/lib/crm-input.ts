@@ -1,4 +1,4 @@
-import { message } from "../i18n/messages";
+import { sharedMessage } from "../i18n/errors";
 import { z } from "zod";
 import { contactInput, phoneField, socialField } from "./contact-input";
 
@@ -36,7 +36,7 @@ export function normalizeDomain(value: string): string | null | undefined {
 
 const domainField = z.string().max(300).transform((value, context) => {
   const domain = normalizeDomain(value);
-  if (domain === undefined) { context.addIssue({ code: "custom", message: message("Errors.enterAValidCompanyDomain") }); return z.NEVER; }
+  if (domain === undefined) { context.addIssue({ code: "custom", message: sharedMessage("Errors.enterAValidCompanyDomain") }); return z.NEVER; }
   return domain;
 });
 const companyName = z.string().trim().min(1).max(100);

@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations, useFormatter } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +40,7 @@ export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: 
       if (Date.parse(data.occurredAt) > Date.now() + 5 * 60_000) { setError(t("consentTimeCannotBeMoreThanFiveMinutes")); return; }
       const response = await fetch(`/api/workspaces/${tenantId}/contacts/${contactId}/consents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       if (response.status === 401) { router.replace("/sign-in"); return; }
-      if (!response.ok) { setError(errorMessage((await response.json()).error) ?? t("couldNotRecordConsentTryAgain")); return; }
+      if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotRecordConsentTryAgain")); return; }
       setOpen(false); router.refresh();
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }

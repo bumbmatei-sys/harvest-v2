@@ -1,7 +1,9 @@
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { rootNamespaces } from "@/i18n/client-namespaces.generated";
+import { pickMessages } from "@/i18n/pick-messages";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
@@ -29,6 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
+  // Only what the shell's client components read; each section adds its own (src/i18n/scoped-messages.tsx). Server components keep the whole catalogue.
+  const messages = pickMessages(await getMessages(), rootNamespaces);
   let brandTheme: BrandTheme = "original";
   const requestHeaders = await headers();
   const workspace = requestHeaders.get("x-harvest-workspace");
@@ -40,5 +44,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} className={GeistSans.variable} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}{children}<Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

@@ -15,7 +15,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { phoneFormDialog, phoneRadioTap } from "@/lib/phone-form";
 import { CSV_MAX_BYTES } from "@/lib/csv";
 import { cn } from "@/lib/utils";
-import { message } from "@/i18n/messages";
+import { sharedMessage } from "@/i18n/errors";
 import { useCrmRequest } from "../request";
 
 /**
@@ -32,7 +32,7 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     if (!file) { setError(t("chooseAFile")); return; }
-    if (file.file.size > CSV_MAX_BYTES) { setError(message("Errors.theFileIsLargerThan5Mb")); return; }
+    if (file.file.size > CSV_MAX_BYTES) { setError(sharedMessage("Errors.theFileIsLargerThan5Mb")); return; }
     setBusy(true);
     const csv = await file.file.text();
     const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/crm/imports`, { method: "POST", body: { entity, clientKey: file.key, fileName: file.file.name.slice(0, 200) || "import.csv", csv } });

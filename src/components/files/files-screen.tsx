@@ -22,7 +22,7 @@ import { SourcesDialog } from "@/components/files/sources-dialog";
 import { StorageOverview } from "@/components/files/storage-overview";
 import { UploadDialog } from "@/components/files/upload-dialog";
 import { useListings, type ListingRequest } from "@/components/files/use-listings";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { filesApi, type DriveItem } from "@/lib/office/files";
 import { OfficeApiError, type OfficeOverview } from "@/lib/office/mail";
 import { driveEntry, driveSource, groupStats, harvestEntry, harvestFolderEntry, harvestGroups, harvestSource, matchesSearch, orderFolders, orderListing, orderRecent, safeUrl, shownSources, showMarks, toggleSource, type FileEntry, type HarvestFile, type Selection, type Source } from "@/lib/files-screen";
@@ -115,7 +115,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
     try {
       const response = await fetch(`/api/workspaces/${tenantId}/files/${file.id}/${action}`, { method: action === "confirm" ? "POST" : "GET" });
       const data = await response.json();
-      if (!response.ok) throw new Error(errorMessage(data.error));
+      if (!response.ok) throw new Error(requestError(data.error));
       if (action === "download") window.location.assign(data.url); else router.refresh();
     } catch (error) { setActionError(error instanceof Error ? error.message : h("couldNotOpenFilePleaseTryAgain")); }
     finally { setBusyId(null); }

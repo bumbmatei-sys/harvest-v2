@@ -1,6 +1,6 @@
 "use client";
 import { useTranslations, useFormatter } from "next-intl";
-import { message, errorMessage } from "../../i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { putFile, PutError, type PutGrant } from "@/lib/put-file";
@@ -13,15 +13,16 @@ import { Progress } from "@/components/ui/progress";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DropZone } from "@/components/forms/kit-drop-zone";
 
-async function checkedJson(response: Response) {
+type Translate = (key: "requestFailedPleaseTryAgain" | "uploadFailedChooseTheFileAndTryAgain" | "uploadConnectionFailedPleaseTryAgain") => string;
+async function checkedJson(response: Response, t: Translate) {
   const data = await response.json();
-  if (!response.ok) throw new Error(errorMessage(data.error, "ComponentsFilesUploadControl.requestFailedPleaseTryAgain"));
+  if (!response.ok) throw new Error(requestError(data.error, { text: t("requestFailedPleaseTryAgain") }));
   return data;
 }
-async function putGrant(file: File, grant: PutGrant, onProgress: (value: number) => void) {
+async function putGrant(file: File, grant: PutGrant, onProgress: (value: number) => void, t: Translate) {
   try { await putFile(file, grant, onProgress); }
   catch (error) {
-    throw new Error(error instanceof PutError && error.code === "FAILED" ? message("ComponentsFilesUploadControl.uploadFailedChooseTheFileAndTryAgain") : message("ComponentsFilesUploadControl.uploadConnectionFailedPleaseTryAgain"));
+    throw new Error(error instanceof PutError && error.code === "FAILED" ? t("uploadFailedChooseTheFileAndTryAgain") : t("uploadConnectionFailedPleaseTryAgain"));
   }
 }
 export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUpload: boolean }) {
@@ -37,7 +38,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
   const busy = phase !== "";
   const base = `/api/workspaces/${tenantId}/files`;
   async function confirm(id: string) {
-    const result = await checkedJson(await fetch(`${base}/${id}/confirm`, { method: "POST" }));
+    const result = await checkedJson(await fetch(`${base}/${id}/confirm`, { method: "POST" }), t);
     setRetryId(null);
     setMessage(result.status === "quarantined" ? t("fileQuarantinedItIsUnavailableForDownloadOr") : t("fileUploadedAndReady"));
   }
@@ -54,9 +55,9 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       const input = uploadInput.parse({ name: file.name, mime: file.type, size: file.size, checksum, visibility: data.get("visibility") });
-      const result = await checkedJson(await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+      const result = await checkedJson(await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }), t);
       setPhase(t("uploading"));
-      await putGrant(file, result.upload, setProgress);
+      await putGrant(file, result.upload, setProgress, t);
       setProgress(100); setPhase(t("verifyingFile")); setRetryId(result.file.id);
       await confirm(result.file.id); form.reset(); setChosen("");
     } catch (error) { setError(error instanceof Error ? error.message : t("couldNotUploadPleaseTryAgain")); }
