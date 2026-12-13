@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { splitOptions } from "@/lib/split-options";
 import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
@@ -13,7 +12,7 @@ import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Phase 8 speed: the pop-up's sections (profile, members, church network, appearance, connections and more) are their own chunk, fetched while
 // the page is idle and drawn from the first time Settings opens, instead of being part of every ministry page's first load.
 const loadDialog = () => import("@/components/settings/settings-dialog");
-const SettingsDialog = dynamic(() => loadDialog().then((module) => module.SettingsDialog), splitOptions);
+const SettingsDialog = dynamic(() => loadDialog().then((module) => module.SettingsDialog), { loading: () => null });
 
 export type SettingsShell = { email: string; /** The name shown over the phone Settings list. */ name?: string; /** The shell's own sign out (the profile menu's); the phone list offers it. */ onSignOut?: () => void; signingOut?: boolean; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
 
