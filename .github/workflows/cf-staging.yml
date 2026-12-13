@@ -73,6 +73,8 @@ jobs:
         run: |
           cloudflare/tooling/node_modules/.bin/wrangler rollback --name "$CF07_STAGING_WORKER" --message "rollback from ${{ github.sha }}" --yes
       - name: Smoke check
+        env:
+          STAGING_ACTION: ${{ inputs.action }}
         run: |
           for path in /sign-in /manifest.webmanifest; do
             status=$(curl -s -o /dev/null -w '%{http_code}' "$CF07_STAGING_ORIGIN$path")
@@ -88,3 +90,12 @@ jobs:
             echo "legacy $location"
             test "$location" = "301 $CF07_STAGING_ORIGIN/sign-in?check=1"
           done
+          # Speed reports are on for staging (HARVEST_WEB_VITALS in tests/cf07/prepare-staging.ts): one report sent the way the browser
+          # sends it must be accepted (204). Filed under route /api/vitals, which no page ever reports, so it stays apart from real visits.
+          # Deploy only: a rollback can return to a version from before speed reports.
+          if [ "$STAGING_ACTION" = deploy ]; then
+            vitals=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$CF07_STAGING_ORIGIN/api/vitals" -H "Origin: $CF07_STAGING_ORIGIN" \
+              -H 'Content-Type: application/json' --data '{"device":"desktop","version":"smoke","metrics":[{"name":"TTFB","value":1,"route":"/api/vitals"}]}')
+            echo "vitals $vitals"
+            test "$vitals" = 204
+          fi

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_REPORT_BYTES, cleanRoute, deviceClass, knownRouteSegments, rateMetric, routePattern, webVitalMetric, webVitalsReport } from "@/lib/web-vitals";
+import { apiMutationOriginError, requiresApiMutationOrigin } from "@/lib/api-mutation-origin";
+import { MAX_REPORT_BYTES, WEB_VITALS_PATH, cleanRoute, deviceClass, knownRouteSegments, rateMetric, routePattern, webVitalMetric, webVitalsReport } from "@/lib/web-vitals";
 import { appVersion, receiveWebVitals, webVitalsEnabled } from "@/server/web-vitals";
 
 const tenant = "3f2b8c1e-9d4a-4c5b-8e7f-1a2b3c4d5e6f", draft = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -125,5 +127,20 @@ describe("app version", () => {
     expect(appVersion("1d274a4f0c2b")).toBe("1d274a4f0c2b");
     expect(appVersion("<script>")).toBe("dev");
     expect(appVersion(undefined)).toBe("dev");
+  });
+});
+
+describe("browser reports pass the same-origin rule", () => {
+  const origin = "https://staging.example";
+  const from = (header: string) => new Request(`${origin}${WEB_VITALS_PATH}`, { method: "POST", body: "{}", headers: { origin: header } });
+  it("refuses Origin: null, which a POST sent with no-referrer carries, and accepts the app's own origin", () => {
+    expect(requiresApiMutationOrigin("POST", WEB_VITALS_PATH)).toBe(true);
+    expect(apiMutationOriginError(from("null"), WEB_VITALS_PATH, origin)?.status).toBe(403);
+    expect(apiMutationOriginError(from(origin), WEB_VITALS_PATH, origin)).toBeUndefined();
+  });
+  it("sends reports with a referrer policy that keeps the Origin header", () => {
+    const source = readFileSync("src/components/web-vitals-reporter.tsx", "utf8");
+    expect(source).toContain('referrerPolicy: "strict-origin"');
+    expect(source).not.toContain('referrerPolicy: "no-referrer"');
   });
 });

@@ -19,7 +19,8 @@ const navigationType = (value: string | undefined) => (navigationTypes as readon
  *   reporter gives INP and CLS once, for the visit). Browsers that support soft-navigation entries file those under their own route instead.
  * - NAV: an in-app page change, from the click (instrumentation-client.ts) to the first paint after the new path rendered. Where the page has a
  *   loading.tsx, that is its skeleton, not its content. Changes of the query string only, and changes while the tab was hidden, are not counted.
- * The request carries no cookie and no referrer, so the page address never reaches the server.
+ * The request carries no cookie, and its referrer is only the site's origin, so the page address never reaches the server. The origin has to
+ * stay: with "no-referrer" a browser sends `Origin: null` on a POST, and the app's same-origin rule (src/proxy.ts) then refuses the report.
  */
 export function WebVitalsReporter({ version }: { version: string }) {
   const pathname = usePathname(), params = useParams() as Params;
@@ -33,7 +34,7 @@ export function WebVitalsReporter({ version }: { version: string }) {
     if (!metrics.length) return;
     const report: WebVitalsReport = { device: deviceClass(window.innerWidth), version, metrics };
     try {
-      void fetch(WEB_VITALS_PATH, { method: "POST", body: JSON.stringify(report), keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
+      void fetch(WEB_VITALS_PATH, { method: "POST", body: JSON.stringify(report), keepalive: true, credentials: "omit", referrerPolicy: "strict-origin",
         headers: { "content-type": "application/json" } }).catch(() => undefined);
     } catch { /* measurement must never break the page */ }
   }, [version]);

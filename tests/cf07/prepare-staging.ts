@@ -52,6 +52,9 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
       ...deploySiteAddressVars(process.env, "CF07_STAGING", origin),
       APP_DATABASE_NAME: setting("CF07_STAGING_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: emailFrom,
       EMAIL_PROVIDER: emailProvider, NEXT_TELEMETRY_DISABLED: "1", ...(realFrom ? { STAGING_REAL_EMAIL_FROM: realFrom } : {}),
+      // Speed reports from real visits (POST /api/vitals, docs/performance/2026-12-13-speed-baseline.md). Founder, 13 Dec 2026: staging
+      // only; production stays off until it has a rate-limit rule.
+      HARVEST_WEB_VITALS: "enabled",
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) }],
