@@ -111,6 +111,8 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
       const p: Press = { id: event.pointerId, x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY, start, hovered: start, mode: "pressed",
         spans, barTop: bar.getBoundingClientRect().top, samples: [{ t: event.timeStamp, x: event.clientX }], timer: null, item: null, captured: false };
       press.current = p;
+      // A selection left from the last tab change must not jump back in the middle of this press.
+      if (previewTimer.current) { window.clearTimeout(previewTimer.current); previewTimer.current = null; }
       if (hasMenu(live.current.tabs[start])) p.timer = window.setTimeout(() => { p.timer = null; if (press.current === p) openMenuFor(p); }, HOLD_MS);
     };
     const onMove = (event: PointerEvent) => {
@@ -126,6 +128,9 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
         p.mode = "slide";
         clearTimer(p);
         capture(p);
+        // A list kept open by an earlier hold would stay up (a touch dismisses it only at a click, and a slide makes none): a plain swipe
+        // closes it, so only the selection moves.
+        if (live.current.openTab) setOpenTab(null);
         setPreview(live.current.tabs[p.start]?.id ?? null);
       }
       follow(p);
@@ -183,10 +188,12 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
     // After a slide or a hold the browser's click (on the link the finger started on) must not open that link.
     const onClick = (event: MouseEvent) => { if (event.timeStamp < suppressClickUntil.current) { event.preventDefault(); event.stopPropagation(); } };
 
+    // Moves, the release and a cancel are heard on the window: a mouse (no implicit capture) may leave the bar before the press locks, and a
+    // release outside it must still end the press. Captured and touch events bubble there too.
     bar.addEventListener("pointerdown", onDown);
-    bar.addEventListener("pointermove", onMove);
-    bar.addEventListener("pointerup", onUp);
-    bar.addEventListener("pointercancel", onCancel);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     bar.addEventListener("lostpointercapture", onCancel);
     bar.addEventListener("touchmove", onTouchMove, { passive: false });
     bar.addEventListener("contextmenu", onContextMenu);
@@ -195,9 +202,9 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
       const p = press.current;
       if (p) end(p);
       bar.removeEventListener("pointerdown", onDown);
-      bar.removeEventListener("pointermove", onMove);
-      bar.removeEventListener("pointerup", onUp);
-      bar.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       bar.removeEventListener("lostpointercapture", onCancel);
       bar.removeEventListener("touchmove", onTouchMove);
       bar.removeEventListener("contextmenu", onContextMenu);

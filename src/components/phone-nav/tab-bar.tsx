@@ -58,8 +58,8 @@ function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: b
 export function PhoneTabBar({ tabs }: { tabs: PhoneTab[] }) {
   const t = useTranslations("ComponentsAppShell");
   const { attachBar, openTab, setOpenTab, closeTab, preview } = useTabBarGesture(tabs);
-  // touch-pan-y: the page still scrolls from a vertical swipe on the bar; sideways moves come to the bar's own gesture.
-  return <nav ref={attachBar} aria-label={t("phoneMenu")} data-phone-tabs className="h-11 touch-pan-y rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+  // touch-pan-y: the page still scrolls from a vertical swipe on the bar; sideways moves come to the bar's own gesture. Pinch-zoom still starts here.
+  return <nav ref={attachBar} aria-label={t("phoneMenu")} data-phone-tabs className="h-11 touch-pan-y touch-pinch-zoom rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
     <ul className="flex h-full items-center">{tabs.map((tab) => <TabLink key={tab.id} tab={tab} open={openTab === tab.id}
       selected={preview === null ? tab.active : preview === tab.id} onOpenChange={(open) => (open ? setOpenTab(tab.id) : closeTab(tab.id))} />)}</ul>
   </nav>;

@@ -57,7 +57,8 @@ export function decideTabRelease({ mode, start, hovered, count, dx, velocity, ov
   if (mode === "pressed") return { kind: "none" };
   if (item !== null && menuTab >= 0) return { kind: "item", tab: menuTab, section: item };
   if (menuTab >= 0) return overBar ? { kind: "keep" } : { kind: "close" };
-  if (mode === "menu" && !overBar) return { kind: "none" };
+  // Dragging the finger off the bar calls a slide off, as it does a hold.
+  if (!overBar) return { kind: "none" };
   let target = hovered;
   if (mode === "slide" && target === start && Math.abs(dx) >= FLICK_DISTANCE && Math.abs(velocity) >= FLICK_VELOCITY && Math.sign(dx) === Math.sign(velocity)) {
     target = start + Math.sign(dx);

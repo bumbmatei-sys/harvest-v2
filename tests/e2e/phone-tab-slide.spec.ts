@@ -106,17 +106,29 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await f.up();
   await expect(homeMenu).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
-  await page.keyboard.press("Escape");
-  await expect(homeMenu).toBeHidden();
 
-  // A plain sideways swipe (no hold) from People to Publish opens Publish when the finger lifts, and no menu opens on the way.
+  // A plain sideways swipe (no hold) from People to Publish: the list kept open above closes as soon as the swipe starts (only the selection
+  // moves, no list opens on the way), and Publish opens when the finger lifts.
   const peopleAt = await centre(tab("People")), publishAt = await centre(tab("Publish"));
   await f.down(peopleAt);
   await f.move(publishAt, { steps: 10, ms: 150 });
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(tab("Publish")).toHaveAttribute("data-state", "on");
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
   await f.up();
   await expect(tab("Publish")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // A sideways swipe dragged up off the bar and let go in the page is called off: nothing opens.
+  const publishUrl = page.url();
+  const homeAt = await centre(tab("Home"));
+  await f.down(await centre(tab("Publish")));
+  await f.move(homeAt, { steps: 8, ms: 120 });
+  await f.move({ x: homeAt.x, y: homeAt.y - 300 }, { steps: 8, ms: 120 });
+  await f.up();
+  await page.waitForTimeout(700);
+  expect(page.url()).toBe(publishUrl);
+  await expect(tab("Publish")).toHaveAttribute("data-state", "on");
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   // A short fast flick that ends on the same tab moves one tab (to the left here: Publish to the tab before it).

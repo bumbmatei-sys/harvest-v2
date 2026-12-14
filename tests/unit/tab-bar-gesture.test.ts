@@ -30,6 +30,10 @@ describe("what letting go does", () => {
     expect(decideTabRelease({ ...base, hovered: 2, dx: 140 })).toEqual({ kind: "tab", tab: 2 });
     expect(decideTabRelease({ ...base, start: 3, hovered: 1, dx: -140 })).toEqual({ kind: "tab", tab: 1 });
   });
+  it("opens nothing when the finger is dragged off the bar and let go there", () => {
+    expect(decideTabRelease({ ...base, hovered: 2, dx: 140, overBar: false })).toEqual({ kind: "none" });
+    expect(decideTabRelease({ ...base, start: 1, hovered: 1, dx: FLICK_DISTANCE, velocity: FLICK_VELOCITY, overBar: false })).toEqual({ kind: "none" });
+  });
   it("moves one tab on a short fast flick that ends on the start tab", () => {
     expect(decideTabRelease({ ...base, start: 1, hovered: 1, dx: FLICK_DISTANCE, velocity: FLICK_VELOCITY })).toEqual({ kind: "tab", tab: 2 });
     expect(decideTabRelease({ ...base, start: 1, hovered: 1, dx: -FLICK_DISTANCE, velocity: -FLICK_VELOCITY })).toEqual({ kind: "tab", tab: 0 });
