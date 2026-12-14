@@ -121,6 +121,9 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
       if (onOpen === "resume") p.resumed = true;
       else if (onOpen === "close") setOpenTab(null);
       press.current = p;
+      // The click that follows a slide or a hold comes right after its release, before any new press: a new press must not lose its own tap
+      // to the last one's window (a tap soon after letting go of a hold is a normal way to pick a tab).
+      suppressClickUntil.current = 0;
       // A selection left from the last tab change must not jump back in the middle of this press.
       if (previewTimer.current) { window.clearTimeout(previewTimer.current); previewTimer.current = null; }
       if (hasMenu(live.current.tabs[start])) p.timer = window.setTimeout(() => { p.timer = null; if (press.current === p) openMenuFor(p); }, HOLD_MS);
