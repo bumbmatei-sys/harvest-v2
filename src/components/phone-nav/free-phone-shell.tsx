@@ -1,10 +1,11 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverPage, type FreeTabId } from "@/lib/navigation";
 import { FreeAccountMenu } from "./free-account-menu";
 import { PhoneDock } from "./phone-nav";
 import { PhoneSearch } from "./search";
 import { PhoneSectionPills } from "./section-pills";
+import { forgetCommunityReturns } from "@/components/communities/community-return";
 
 /**
  * The free (personal) app's phone menu (Harvest Mobile M2): the M1 pieces configured with the free menu definition (`freeTabs`), not copies.
@@ -28,5 +29,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   </div>;
 }
 export function FreePhoneDock(props: FreePhoneProps) {
+  // In the free app now: its communities go back to My communities, not to a ministry page remembered earlier in this tab.
+  useEffect(() => { forgetCommunityReturns(); }, []);
   return <PhoneDock nav={useFreeNavigation(props).nav} />;
 }

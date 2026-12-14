@@ -21,3 +21,20 @@ export function toEmbedded(href: string, slug: string, base: string): string | n
 export function toOwn(pathname: string, slug: string, base: string) {
   return pathname.startsWith(base) ? `/communities/${encodeURIComponent(slug)}${pathname.slice(base.length)}` : `/communities/${encodeURIComponent(slug)}`;
 }
+
+/**
+ * Where a community's own shell sends "back" when the person came in from the ministry app (founder, 14 Dec 2026: leaving a community opened from
+ * the ministry returns to the ministry, not the free app). A phone forwarded from Joined goes back to Communities > Joined; one forwarded from Discover
+ * goes back to the ministry's Discover. Kept for the browser tab only (sessionStorage), per community; anything else stored there is ignored.
+ */
+export const communityReturnKey = (slug: string) => `harvest-community-return:${slug}`;
+export const communityReturnPrefix = "harvest-community-return:";
+export function ministryReturn(base: string): string | null {
+  const found = base.match(/^\/workspaces\/([0-9A-Za-z-]{1,64})\/(discover\/communities|communities\/joined)\/[^/?#]+$/);
+  if (!found) return null;
+  return found[2] === "discover/communities" ? `/workspaces/${found[1]}/discover?type=community` : `/workspaces/${found[1]}/communities?view=joined`;
+}
+/** A stored return is used only if it is exactly one of the two ministry addresses above. */
+export function validReturn(value: string | null | undefined): string | null {
+  return value && /^\/workspaces\/[0-9A-Za-z-]{1,64}\/(discover\?type=community|communities\?view=joined)$/.test(value) ? value : null;
+}

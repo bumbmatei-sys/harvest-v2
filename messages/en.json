@@ -3792,6 +3792,7 @@
     "skip": "Skip to content",
     "navigation": "Community",
     "myCommunities": "My communities",
+    "backToMinistry": "Back to your ministry",
     "more": "More",
     "toReview": "{count, plural, one {# item to review} other {# items to review}}",
     "manyItems": "99+"

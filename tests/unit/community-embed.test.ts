@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { communityEmbedBase, toEmbedded, toOwn } from "../../src/lib/community-embed";
+import { communityEmbedBase, ministryReturn, toEmbedded, toOwn, validReturn } from "../../src/lib/community-embed";
 
 const base = communityEmbedBase("t1", "discover", "grace");
 describe("communities inside the ministry app", () => {
@@ -19,5 +19,18 @@ describe("communities inside the ministry app", () => {
   it("maps a ministry address back to the community's own for phones", () => {
     expect(toOwn(`${base}/members/u1`, "grace", base)).toBe("/communities/grace/members/u1");
     expect(toOwn("/elsewhere", "grace", base)).toBe("/communities/grace");
+  });
+  it("sends a phone back to the ministry page it came from (14 Dec)", () => {
+    expect(ministryReturn(communityEmbedBase("t1", "joined", "grace"))).toBe("/workspaces/t1/communities?view=joined");
+    expect(ministryReturn(base)).toBe("/workspaces/t1/discover?type=community");
+    expect(ministryReturn("/workspaces/t1/communities/joined/grace/forum")).toBeNull();
+    expect(ministryReturn("/communities/grace")).toBeNull();
+    expect(ministryReturn("/workspaces/../account/communities/joined/grace")).toBeNull();
+  });
+  it("uses only a stored return that is one of the two ministry pages", () => {
+    expect(validReturn("/workspaces/t1/communities?view=joined")).toBe("/workspaces/t1/communities?view=joined");
+    expect(validReturn("/workspaces/t1/discover?type=community")).toBe("/workspaces/t1/discover?type=community");
+    for (const value of [null, undefined, "", "https://example.com/", "//example.com/x", "/workspaces/t1/crm", "/workspaces/t1/communities?view=joined&x=1", "/account/communities"])
+      expect(validReturn(value)).toBeNull();
   });
 });

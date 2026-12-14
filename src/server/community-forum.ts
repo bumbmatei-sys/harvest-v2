@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -23,7 +24,22 @@ const notFound = () => new AccessError(404, message("Errors.communityNotFound"))
 const readable = async (tx: Transaction, tenantId: string, communityId: string) =>
   (await tx.execute<{ ok: boolean }>(sql`select public.community_can_read(${tenantId}::uuid, ${communityId}::uuid) as ok`)).rows[0]?.ok === true;
 
+/**
+ * The member's view of a community, read once per page render (Phase 8 speed, 14 Dec 2026): the member frame, the page and its helpers (warnings,
+ * the member list, notification and moderation counts) each ask for it, and on Cloudflare every one of those reads is its own database round trip.
+ * Within one render React's request cache shares a found context for the same person and community; outside a render (route handlers, actions'
+ * own reads, jobs) the cache does not apply and every call reads again. Only a found context is shared: "not a member" is always read afresh, and
+ * every read and write still runs under the person's row security or a definer that re-checks membership.
+ */
+const contextMemo = cache((): Map<string, ForumContext> => new Map());
 async function context(tx: Transaction, userId: string, slug: string): Promise<ForumContext | null> {
+  const memo = contextMemo(), key = `${userId}\u0000${slug}`, known = memo.get(key);
+  if (known) return known;
+  const found = await readContext(tx, userId, slug);
+  if (found) memo.set(key, found);
+  return found;
+}
+async function readContext(tx: Transaction, userId: string, slug: string): Promise<ForumContext | null> {
   const parsed = communitySlug.safeParse(slug);
   if (!parsed.success) return null;
   // communities_member: visible only through the caller's active membership.

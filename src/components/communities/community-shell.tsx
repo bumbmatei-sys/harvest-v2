@@ -23,6 +23,7 @@ import type { NotificationPrefs } from "@/lib/notifications";
 import { usePolling } from "@/hooks/use-polling";
 import { chatUnreadTotal, type ChatChannel } from "@/lib/chat-view";
 import { cn } from "@/lib/utils";
+import { useCommunityReturn } from "@/components/communities/community-return";
 
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
@@ -43,6 +44,8 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
   const [badge, setBadge] = useState(initialChatUnread);
+  // Back goes to the ministry page the person came from on a phone (Joined or Discover), else My communities in the free app.
+  const back = useCommunityReturn(slug), backLabel = t(back.ministry ? "backToMinistry" : "myCommunities");
   // M20: who is here now, under the community name on phones (exact from 5, "a few" below); the ministry app's desktop view does not ask.
   const presence = useCommunityPresence(slug, !embed);
   const etag = useRef<{ slug: string; tag: string | null }>(null);
@@ -113,12 +116,12 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     >
       <a href="#community-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skip")}</a>
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
-      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: "/account/communities", label: t("myCommunities") }}
+      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
         <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined}
           phone={<>
-            <PhoneRoundButton asChild label={t("myCommunities")} className="-ms-1.5"><Link href="/account/communities" prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>
+            <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>
             <div className="min-w-0 flex-1"><CommunityMenu slug={slug} base={base} link={link} name={name} canLeave={canLeave} invite={invite} here={<HereNow presence={presence} className="text-muted-foreground -mt-1 truncate text-xs" />} /></div>
           </>}
           actions={<>

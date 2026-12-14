@@ -17,6 +17,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { useOpenFromMinistry } from "@/components/communities/community-return";
 
 /** The Created and Joined views as phone pills (the desktop shows them as ViewPills): links, the address is the state. */
 export type CommunityViews = { created: string; joined: string; active: "created" | "joined" };
@@ -89,13 +90,14 @@ export type JoinedCommunity = { slug: string; name: string; role: "owner" | "adm
  */
 export function JoinedCommunitiesTable({ communities: all, explore, openBase, views }: { communities: JoinedCommunity[]; explore: string; openBase: string; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
-  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query));
+  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry();
   const columns: DataTableColumn[] = [{ id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") }, { id: "open", header: t("open"), srOnlyHeader: true, align: "end", card: "actions" }];
   const rows: DataTableRow[] = communities.map((community) => ({ id: community.slug, label: community.name, cells: {
     name: <span className="inline-flex min-h-11 items-center gap-3 font-medium lg:min-h-0">
       <Avatar aria-hidden="true" className="rounded-lg border"><AvatarFallback className="rounded-lg text-xs font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar>{community.name}</span>,
     role: t(`roles.${community.role}`),
-    open: <Button asChild size="sm" variant="outline" className="min-h-11 lg:min-h-9"><Link href={`${openBase}/${encodeURIComponent(community.slug)}/forum`} prefetch={false}>{t("open")}<span className="sr-only"> {community.name}</span></Link></Button>,
+    open: <Button asChild size="sm" variant="outline" className="min-h-11 lg:min-h-9"><Link href={`${openBase}/${encodeURIComponent(community.slug)}/forum`} prefetch={false}
+      onClick={(event) => open(event, community.slug, `${openBase}/${encodeURIComponent(community.slug)}`)}>{t("open")}<span className="sr-only"> {community.name}</span></Link></Button>,
   } }));
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} />

@@ -63,13 +63,18 @@ await database.admin.query("insert into users (id, name, email, email_verified) 
 const seeded = await seedDemoMinistry(database.db, ownerId, { admin: database.admin });
 const tenantId = seeded.tenantId;
 // The editors the founder opens from a list (not in the sidebar): a community's editor, an article's editor and a new course.
-const [community] = (await database.admin.query<{ id: string }>("select id from communities where tenant_id=$1 order by created_at, id limit 1", [tenantId])).rows;
+const [community] = (await database.admin.query<{ id: string; slug: string }>("select id, slug from communities where tenant_id=$1 order by created_at, id limit 1", [tenantId])).rows;
 const { createBlogPost } = await import("../../src/server/blog");
 const article = await createBlogPost(database.db, ownerId, tenantId).catch(() => null);
 const editors = [...(community ? [`/workspaces/${tenantId}/communities/${community.id}/edit`] : []),
   ...(article ? [`/workspaces/${tenantId}/blog/${article.id}`] : []), `/workspaces/${tenantId}/products/new/course`,
   // Sections the founder found slow on 14 Dec that this feature list leaves out of the sidebar.
   ...["discover", "courses", "mail", "giving/ledger", "social/accounts", "newsletter/automations"].map((section) => `/workspaces/${tenantId}/${section}`)];
+// Outside the ministry app (founder, 14 Dec: communities and the free app are slow): the community's own member screens, the ministry's Joined view
+// of it, and the free app's main pages.
+const outside = [...(community ? [...["forum", "chat", "events", "members", "messages", "about"].map((section) => `/communities/${community.slug}/${section}`),
+  `/workspaces/${tenantId}/communities/joined/${community.slug}/forum`] : []),
+  "/account/welcome", "/account/communities", "/account/learning", "/discover", "/coming-soon/events"];
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
@@ -113,7 +118,7 @@ try {
   const draftId = draftResponse.ok ? ((await draftResponse.json()) as { id?: string }).id : undefined;
   if (!draftId) console.log("draft create failed", draftResponse.status, (await draftResponse.text()).slice(0, 200));
   const only = process.env.HARVEST_PERF_ONLY ? new RegExp(process.env.HARVEST_PERF_ONLY) : null;
-  const hrefs = [...new Set([...sidebar, ...phone, `/workspaces/${tenantId}/campaigns/new`, ...editors, ...(draftId ? [`/workspaces/${tenantId}/campaigns/drafts/${draftId}`] : [])])].filter((href) => href.startsWith(`/workspaces/${tenantId}`) && (!only || only.test(href)));
+  const hrefs = [...new Set([...[...sidebar, ...phone, `/workspaces/${tenantId}/campaigns/new`, ...editors, ...(draftId ? [`/workspaces/${tenantId}/campaigns/drafts/${draftId}`] : [])].filter((href) => href.startsWith(`/workspaces/${tenantId}`)), ...outside])].filter((href) => !only || only.test(href));
 
   // The router state the browser sends from the ministry home page: the root, /workspaces and /workspaces/[tenantId] layouts are already on screen.
   // Home itself is measured as a change from the Ministry page, so its section change is not a request for the page already on screen.
@@ -121,7 +126,9 @@ try {
   async function measure(href: string, kind: "document" | "section") {
     await resetProbe();
     const headers: Record<string, string> = { cookie };
-    if (kind === "section") Object.assign(headers, { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(treeFrom(/\/home$/.test(href) ? "church-profile" : "home"))), "next-url": href });
+    // Outside the ministry app the change comes from another part of the app: only the root layout is on screen.
+    const tree = href.startsWith("/workspaces/") ? treeFrom(/\/home$/.test(href) ? "church-profile" : "home") : ["", { children: ["__PAGE__", {}, null, null, 0] }, null, null, 1];
+    if (kind === "section") Object.assign(headers, { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(tree)), "next-url": href });
     // The browser adds an `_rsc` cache key computed from these headers; the server answers a request without it with a redirect to the right one.
     let url = `${base}${href}`;
     if (kind === "section") {
@@ -149,7 +156,7 @@ try {
   mkdirSync(out, { recursive: true });
   const results = [];
   for (const href of hrefs) {
-    const route = href.replace(tenantId, "[tenantId]").replace(draftId ?? "\u0000", "[draftId]").replace(community?.id ?? "\u0000", "[communityId]").replace(article?.id ?? "\u0000", "[postId]");
+    const route = href.replace(tenantId, "[tenantId]").replace(community ? `/${community.slug}/` : "\u0000", "/[slug]/").replace(draftId ?? "\u0000", "[draftId]").replace(community?.id ?? "\u0000", "[communityId]").replace(article?.id ?? "\u0000", "[postId]");
     const entry: Record<string, unknown> = { route };
     for (const kind of ["document", "section"] as const) {
       await measure(href, kind); // warm the route once
