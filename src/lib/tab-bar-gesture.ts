@@ -5,6 +5,9 @@
  * - Hold (HOLD_MS without moving): opens the tab's sections menu (as before). Still holding, slide sideways along the bar: the menu follows the
  *   tab under the finger, only that tab's menu shows. Slide up onto a menu item and let go to open that section. Letting go on the bar keeps
  *   the menu open (as before) so an item can still be tapped.
+ * - Pressing again on the tab whose menu was left open picks the menu back up: it stays up (a press on the bar is not a tap outside it), and
+ *   sliding sideways or up works at once, as during the hold that opened it. A quick tap there closes the menu and opens the tab, as before.
+ *   A press on any other tab closes the menu first.
  * - Plain sideways swipe on the bar: the selection follows the finger; letting go opens the tab under it. A short fast flick moves one tab.
  *   Resting on a tab for HOLD_MS during the swipe opens its menu, as a hold would.
  * The screen never changes while the finger is down; only the release navigates.
@@ -38,6 +41,8 @@ export type TabRelease =
   /** Leave the open menu as it is (a hold let go on the bar, as before this change). */
   | { kind: "keep" }
   | { kind: "close" }
+  /** A plain tap while a menu is open: the menu closes and the link opens itself (a tap outside the menu did this before the bar owned it). */
+  | { kind: "dismiss" }
   /** Not a gesture: a plain tap, the link opens itself. */
   | { kind: "none" };
 
@@ -54,7 +59,7 @@ export type ReleaseInput = {
 };
 
 export function decideTabRelease({ mode, start, hovered, count, dx, velocity, overBar, menuTab, item }: ReleaseInput): TabRelease {
-  if (mode === "pressed") return { kind: "none" };
+  if (mode === "pressed") return menuTab >= 0 ? { kind: "dismiss" } : { kind: "none" };
   if (item !== null && menuTab >= 0) return { kind: "item", tab: menuTab, section: item };
   if (menuTab >= 0) return overBar ? { kind: "keep" } : { kind: "close" };
   // Dragging the finger off the bar calls a slide off, as it does a hold.
@@ -65,4 +70,13 @@ export function decideTabRelease({ mode, start, hovered, count, dx, velocity, ov
   }
   if (target < 0 || target >= count || target === start) return { kind: "none" };
   return { kind: "tab", tab: target };
+}
+
+/**
+ * What a new press does to a menu left open by an earlier hold (openTab: its tab's index, -1 for none). resume: the press is on that menu's own
+ * tab, the menu stays and any move carries it on; close: the press is on another tab, the menu closes; none: no menu is open.
+ */
+export function pressOnOpenMenu(openTab: number, pressed: number): "resume" | "close" | "none" {
+  if (openTab < 0) return "none";
+  return openTab === pressed ? "resume" : "close";
 }
