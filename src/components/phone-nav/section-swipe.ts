@@ -23,7 +23,7 @@ type Drag = {
   pills: Pill[]; scroll0: number; reveal: Map<number, number>; reduced: boolean; frame: number;
 };
 /** One section change in flight: the slide and the new section's arrival, in either order, before the new section is shown. */
-type Change = { path: string; slid: boolean; arrived: boolean; animations: Animation[]; timer: number };
+type Change = { path: string; slid: boolean; arrived: boolean; animations: Animation[]; timer: number; superseded: string[] };
 export type SectionSwipe = {
   enabled: boolean;
   /** Callback refs for the swipe surface (main), the pill row and the sliding highlight. */
@@ -165,6 +165,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   useLayoutEffect(() => {
     const state = change.current;
     if (!state) return;
+    // A section that a pill tap replaced can still render first: keep the placeholder up for the tapped one (GIVE_UP_MS still applies).
+    if (state.path !== pathname && state.superseded.includes(pathname)) return;
     if (state.path !== pathname) { finish(false); return; }
     state.arrived = true;
     // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
@@ -214,7 +216,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
       ? placeholder.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       : placeholder.animate([{ transform: `translate3d(${direction * width + from}px, 0, 0)` }, { transform: "translate3d(0, 0, 0)" }], timing);
     resetSurface();
-    const state: Change = { path: pathOf(section.href), slid: false, arrived: false, animations: [out, into], timer: 0 };
+    const state: Change = { path: pathOf(section.href), slid: false, arrived: false, animations: [out, into], timer: 0, superseded: [] };
     state.timer = window.setTimeout(() => { if (change.current === state) finish(false); }, GIVE_UP_MS);
     change.current = state;
     into.finished.then(() => {
@@ -380,6 +382,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
       return;
     }
     placeIndicator(measure(), target, !matches(REDUCED));
+    state.superseded.push(state.path);
     state.path = path;
     state.arrived = false;
     window.clearTimeout(state.timer);

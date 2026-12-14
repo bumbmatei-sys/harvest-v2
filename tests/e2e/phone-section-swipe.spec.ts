@@ -100,12 +100,19 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
 
   // While a section loads, a pill tap moves the request to the tapped section and the placeholder stays until it arrives; a tap on the section
   // still on screen gives it back at once; losing the connection gives it back at once too.
-  const stalled: (() => void)[] = [];
-  const unstall = () => { for (const resolve of stalled.splice(0)) resolve(); };
+  const stalled: { path: string; resolve: () => void }[] = [];
+  const requests: string[] = [];
+  const unstall = (path?: string) => {
+    for (const entry of [...stalled]) if (!path || entry.path === path) { stalled.splice(stalled.indexOf(entry), 1); entry.resolve(); }
+  };
   const later = (url: URL) => url.pathname === hrefs[1] || url.pathname === hrefs[2];
   await page.route(later, async (route) => {
     const headers = route.request().headers();
-    if (headers.rsc === "1" && !headers["next-router-prefetch"]) await new Promise<void>((resolve) => { stalled.push(resolve); });
+    const path = new URL(route.request().url()).pathname;
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) {
+      requests.push(path);
+      await new Promise<void>((resolve) => { stalled.push({ path, resolve }); });
+    }
     await route.continue();
   });
   await swipeLeft(page, cdp);
@@ -113,8 +120,14 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await pills.getByRole("link").nth(2).tap();
   await expect(placeholder).toBeVisible();
   await expect(current(page)).toHaveAttribute("href", hrefs[0]);
-  unstall();
+  // The tapped section answers first; the request it replaced answers later and must not take the screen back.
+  await expect.poll(() => requests.includes(hrefs[2]), { message: `section requests: ${requests.join(", ")}` }).toBe(true);
+  unstall(hrefs[2]);
   await at(2);
+  unstall();
+  await page.waitForTimeout(800);
+  expect(new URL(page.url()).pathname, `section requests: ${requests.join(", ")}`).toBe(hrefs[2]);
+  await expect(placeholder).toBeHidden();
   await swipeRight(page, cdp);
   await expect(placeholder).toBeVisible();
   await pills.getByRole("link").nth(2).tap();
