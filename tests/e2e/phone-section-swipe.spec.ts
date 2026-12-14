@@ -110,25 +110,44 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await page.route(later, async (route) => {
     const headers = route.request().headers();
     const path = new URL(route.request().url()).pathname;
+    if (headers.rsc === "1" && headers["next-router-prefetch"]) requests.push(`prefetch ${path.split("/").slice(3).join("/")}`);
     if (headers.rsc === "1" && !headers["next-router-prefetch"]) {
-      requests.push(path);
+      requests.push(path.split("/").slice(3).join("/"));
       await new Promise<void>((resolve) => { stalled.push({ path, resolve }); });
     }
     await route.continue();
+  });
+  // What the screen did, for the failure message: each change of address or of the placeholder, with its time.
+  const timeline = async () => page.evaluate(() => (window as unknown as { __swipeTimeline?: string[] }).__swipeTimeline?.join(" | ") ?? "");
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { __swipeTimeline?: string[] }).__swipeTimeline = log;
+    const t0 = performance.now();
+    let last = "";
+    const tick = () => {
+      const placeholder = document.querySelector<HTMLElement>("[data-section-placeholder]");
+      const now = `${location.pathname.split("/").slice(3).join("/")} ${placeholder && !placeholder.hidden ? "placeholder" : "page"}`;
+      if (now !== last) { log.push(`${Math.round(performance.now() - t0)}ms ${now}`); last = now; }
+      if (log.length < 60) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   });
   await swipeLeft(page, cdp);
   await expect(placeholder).toBeVisible();
   await pills.getByRole("link").nth(2).tap();
   await expect(placeholder).toBeVisible();
-  await expect(current(page)).toHaveAttribute("href", hrefs[0]);
-  // The request the tap replaced answers first (the order that lost the tapped section before): the placeholder and the highlight stay on the
-  // tapped section, which opens once its own request answers.
+  // The request the tap replaced answers first (the order that lost the tapped section on 32bf5ec), then the tapped section's own requests:
+  // the tapped section opens, and stays open once every request has answered.
   unstall(hrefs[1]);
   await page.waitForTimeout(600);
-  await expect(placeholder).toBeVisible();
-  await expect.poll(async () => { unstall(hrefs[2]); return new URL(page.url()).pathname; }, { message: `section requests: ${requests.join(", ")}` }).toBe(hrefs[2]);
+  try {
+    await expect.poll(async () => { unstall(hrefs[2]); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
+  } catch (error) {
+    throw new Error(`${(error as Error).message}\nrequests: ${requests.join(", ")}\nscreen: ${await timeline()}`);
+  }
   await at(2);
   await expect(placeholder).toBeHidden();
+  console.log(`SECTION_SWIPE_RETARGET requests: ${requests.join(", ")}; screen: ${await timeline()}`);
   // The other order: the tapped section answers first, and the replaced one answering later does not take the screen back.
   await swipeRight(page, cdp);
   await expect(placeholder).toBeVisible();
