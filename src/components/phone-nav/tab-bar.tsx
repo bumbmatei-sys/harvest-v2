@@ -23,7 +23,7 @@ function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: b
   const menu = tab.sections.length > 1;
   const label = t(tab.label);
   return <li className="relative min-w-0 flex-1">
-    <Link ref={linkRef} href={tab.href} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
+    <Link ref={linkRef} href={tab.href} prefetch={false} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={selected ? "on" : "off"}
       className={cn("group flex h-11 w-full select-none items-center justify-center rounded-full text-xs font-medium outline-none [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "text-control-muted hover:text-control-foreground data-[state=on]:text-control-foreground")}

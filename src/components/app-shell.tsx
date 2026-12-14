@@ -40,13 +40,14 @@ import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
 import { cn } from "@/lib/utils";
 import type { ShellSettings } from "@/lib/settings-sections";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { IntentLink } from "@/components/intent-link";
 
 type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
   const { setOpenMobile, isMobile } = useSidebar();
-  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={isMobile ? undefined : label} className={menuButton}><Link href={href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)}>{icon}<span className="group-data-[collapsible=icon]:sr-only">{label}</span></Link></SidebarMenuButton></SidebarMenuItem>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={isMobile ? undefined : label} className={menuButton}><IntentLink href={href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)}>{icon}<span className="group-data-[collapsible=icon]:sr-only">{label}</span></IntentLink></SidebarMenuButton></SidebarMenuItem>;
 }
 function NavigationGroup({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
   const { state, isMobile } = useSidebar();
@@ -81,7 +82,7 @@ function SectionGroup({ label, icon: Icon, items }: { label: string; icon?: Luci
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48 rounded-[12px]">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{label}</DropdownMenuLabel>
         {items.map((item) => <DropdownMenuItem key={item.id} asChild className={cn("gap-2.5", item.active && "bg-accent text-accent-foreground")}>
-          <Link href={item.href} aria-current={item.active ? "page" : undefined}><SectionDot active={item.active} />{item.label}</Link>
+          <IntentLink href={item.href} aria-current={item.active ? "page" : undefined}><SectionDot active={item.active} />{item.label}</IntentLink>
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -96,7 +97,7 @@ function SectionGroup({ label, icon: Icon, items }: { label: string; icon?: Luci
           {items.map((item) => <SidebarMenuSubItem key={item.id}>
             <SectionDot active={item.active} className="absolute top-1/2 -left-4 -translate-y-1/2" />
             <SidebarMenuSubButton asChild isActive={item.active} className="h-8 rounded-[8px] px-2 text-sm text-sidebar-foreground">
-              <Link href={item.href} aria-current={item.active ? "page" : undefined} onClick={() => setOpenMobile(false)}><span>{item.label}</span></Link>
+              <IntentLink href={item.href} aria-current={item.active ? "page" : undefined} onClick={() => setOpenMobile(false)}><span>{item.label}</span></IntentLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>)}
         </SidebarMenuSub>
@@ -254,10 +255,10 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
     {/* One compact header row: logo left, mode icons right (a single mode needs no switcher). */}
     {!swapped && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
       <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-        <Link href="/workspaces" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <IntentLink href="/workspaces" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
           <span className="truncate text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
-        </Link>
+        </IntentLink>
         {available.length > 1 && <ModeSwitcher modes={available} active={mode} controls={modeNavId} onSelect={(next) => select(next)} />}
       </div>
     </SidebarHeader>}
@@ -360,7 +361,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phone && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
-          {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><Link href={homeHref}>{workspace.name}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
+          {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}

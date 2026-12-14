@@ -8,23 +8,42 @@ export type TaskNotice = { id: string; kind: "task_assigned" | "task_due" | "tas
 export type TaskReminderKey = "due" | "overdue";
 export type TaskNotifications = { items: TaskNotice[]; unread: number; overdue: number; preferences: Record<TaskReminderKey, boolean> };
 
+/** How long a read started by one bell serves the other bell and later page changes (speed, 14 Dec: each section change asked twice). */
+export const noticeReuseMs = 30_000;
+type NoticeRead = Promise<Awaited<ReturnType<ReturnType<typeof useRequest>>>>;
+const recentReads = new Map<string, { at: number; read: NoticeRead }>();
+/** Starts a read of the notices, or reuses one started under `noticeReuseMs` ago that has not failed. `fresh` always reads again (after a change). */
+function readNotices(request: ReturnType<typeof useRequest>, endpoint: string, fresh: boolean): NoticeRead {
+  const recent = recentReads.get(endpoint);
+  if (!fresh && recent && Date.now() - recent.at < noticeReuseMs) return recent.read;
+  const read: NoticeRead = request<TaskNotifications>(endpoint, { method: "GET" });
+  const entry = { at: Date.now(), read };
+  recentReads.set(endpoint, entry);
+  // A failed read is not reused: the next page change asks again.
+  void read.then((result) => { if (!result.ok && recentReads.get(endpoint) === entry) recentReads.delete(endpoint); });
+  return read;
+}
+
 /**
  * My task notices in one ministry (CRM-05) and my due and overdue reminder switches, on the existing notifications routes. Shared by the CRM bell and the
- * phone Settings list. `refresh` reloads when it changes (the bell passes the path, so the badge follows assignments made elsewhere).
- * A switch moves at once and goes back if the route refuses; the route's message is kept in `error`.
+ * phone Settings list. `refresh` reloads when it changes (the bell passes the path, so the badge follows assignments made elsewhere, at most
+ * `noticeReuseMs` late because page changes reuse a recent read). A switch moves at once and goes back if the route refuses; the route's message
+ * is kept in `error`.
  */
 export function useTaskNotifications(tenantId: string, refresh?: unknown) {
   const request = useRequest(), endpoint = `/api/workspaces/${tenantId}/crm/notifications`;
   const [data, setData] = useState<TaskNotifications | null>(null), [error, setError] = useState("");
   const load = useCallback(async () => {
-    const result = await request<TaskNotifications>(endpoint, { method: "GET" });
-    if (result.ok) { setData(result.data); setError(""); } else setError(result.error);
+    const result = await readNotices(request, endpoint, true);
+    if (result.ok) { setData(result.data as TaskNotifications); setError(""); } else setError(result.error);
   }, [request, endpoint]);
   useEffect(() => {
     let cancelled = false;
-    request<TaskNotifications>(endpoint, { method: "GET" }).then((result) => {
+    // The desktop bell and the phone bell are both mounted (one hidden by width) and both follow the address: they share one read, and a page
+    // change reads again only once the last read is `noticeReuseMs` old. Marking read and changing a reminder switch still read at once.
+    readNotices(request, endpoint, false).then((result) => {
       if (cancelled) return;
-      if (result.ok) { setData(result.data); setError(""); } else setError(result.error);
+      if (result.ok) { setData(result.data as TaskNotifications); setError(""); } else setError(result.error);
     });
     return () => { cancelled = true; };
   }, [request, endpoint, refresh]);

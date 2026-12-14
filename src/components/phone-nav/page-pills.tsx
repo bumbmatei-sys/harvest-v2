@@ -50,7 +50,7 @@ export function PillRow({ id, label, items, className, scroll }: { id: string; l
         const inner = <><NavIcon icon={Icon} active={active} aria-hidden="true" strokeWidth={1.7} className={cn("size-[15px]", sectionAccentClasses[sectionAccent(index)].icon)} />{text}</>;
         return <li key={key} className="shrink-0">
           {href !== undefined
-            ? <Link href={href} scroll={scroll} aria-current={active ? "page" : undefined} data-phone-page-button="" className={look}>{inner}</Link>
+            ? <Link href={href} scroll={scroll} prefetch={false} aria-current={active ? "page" : undefined} data-phone-page-button="" className={look}>{inner}</Link>
             : <button type="button" onClick={onSelect} aria-current={active ? "step" : undefined} data-phone-page-button="" className={look}>{inner}</button>}
         </li>;
       })}
