@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PhoneTab } from "@/lib/navigation";
-import { HOLD_MS, decideTabRelease, lockAxis, onBar, releaseVelocity, tabIndexAt, type Sample, type TabSpan } from "@/lib/tab-bar-gesture";
+import { HOLD_MS, decideTabRelease, lockAxis, onBar, pressOnOpenMenu, releaseVelocity, tabIndexAt, type Sample, type TabSpan } from "@/lib/tab-bar-gesture";
 
 /**
  * Bottom bar press-and-slide (interaction only, on the approved toggle6 tab bar and its hold menu; rules in src/lib/tab-bar-gesture.ts).
@@ -12,10 +12,15 @@ import { HOLD_MS, decideTabRelease, lockAxis, onBar, releaseVelocity, tabIndexAt
  * Vertical scrolling is untouched: the bar keeps `touch-action: pan-y`, and a press that moves up or down before a hold is given back to the
  * browser. Only after a hold (a menu is open) or a sideways slide does the bar cancel touch moves, so the finger can slide up onto the menu.
  * The menu items are highlighted by focusing them (Radix highlights the focused item), so a screen reader hears the same item.
+ * The bar owns its menus: a press on a tab is not a tap outside the open menu (tab-bar.tsx keeps Radix from closing it). Pressing the tab whose
+ * menu was left open picks it back up (`resumed`): the menu stays, and the first sideways or upward move carries on as a hold, so a real
+ * finger's small drift cannot close it. A press on another tab closes it, and a quick tap closes it and opens the tab, as a tap outside did.
  */
 type Press = {
   id: number; x0: number; y0: number; start: number; hovered: number; mode: "pressed" | "slide" | "menu";
   spans: TabSpan[]; barTop: number; samples: Sample[]; timer: number | null; item: string | null; x: number; y: number; captured: boolean;
+  /** The press started on the tab whose menu was left open: any move continues the hold instead of a plain swipe or a scroll. */
+  resumed: boolean;
 };
 export type TabBarGesture = {
   attachBar: (node: HTMLElement | null) => void;
@@ -109,8 +114,16 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
       if (start < 0) return;
       const spans = links.map((node) => { const rect = node.getBoundingClientRect(); return { left: rect.left, right: rect.right }; });
       const p: Press = { id: event.pointerId, x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY, start, hovered: start, mode: "pressed",
-        spans, barTop: bar.getBoundingClientRect().top, samples: [{ t: event.timeStamp, x: event.clientX }], timer: null, item: null, captured: false };
+        spans, barTop: bar.getBoundingClientRect().top, samples: [{ t: event.timeStamp, x: event.clientX }], timer: null, item: null, captured: false,
+        resumed: false };
+      const { tabs: list, openTab: open } = live.current;
+      const onOpen = pressOnOpenMenu(open ? list.findIndex((tab) => tab.id === open) : -1, start);
+      if (onOpen === "resume") p.resumed = true;
+      else if (onOpen === "close") setOpenTab(null);
       press.current = p;
+      // The click that follows a slide or a hold comes right after its release, before any new press: a new press must not lose its own tap
+      // to the last one's window (a tap soon after letting go of a hold is a normal way to pick a tab).
+      suppressClickUntil.current = 0;
       // A selection left from the last tab change must not jump back in the middle of this press.
       if (previewTimer.current) { window.clearTimeout(previewTimer.current); previewTimer.current = null; }
       if (hasMenu(live.current.tabs[start])) p.timer = window.setTimeout(() => { p.timer = null; if (press.current === p) openMenuFor(p); }, HOLD_MS);
@@ -124,6 +137,7 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
       if (p.mode === "pressed") {
         const axis = lockAxis(p.x - p.x0, p.y - p.y0);
         if (axis === "pending") return;
+        if (p.resumed) { clearTimer(p); openMenuFor(p); follow(p); return; }
         if (axis === "vertical") { end(p); return; }
         p.mode = "slide";
         clearTimer(p);
@@ -161,7 +175,7 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
           return;
         }
         case "tab": { const tab = list[result.tab]; if (tab) go(tab, tab.href); return; }
-        case "close": setOpenTab(null); setPreview(null); return;
+        case "close": case "dismiss": setOpenTab(null); setPreview(null); return;
         default: setPreview(null);
       }
     };
@@ -174,7 +188,8 @@ export function useTabBarGesture(tabs: PhoneTab[]): TabBarGesture {
     };
     // Touch moves are cancelled only once the press is a hold or a sideways slide, so the page cannot scroll under the finger then; before
     // that the browser may scroll as usual (touch-action: pan-y on the bar).
-    const onTouchMove = (event: TouchEvent) => { const p = press.current; if (p && p.mode !== "pressed" && event.cancelable) event.preventDefault(); };
+    // A press that picked a menu back up cancels them from the start, so its first move goes to the menu, not to a scroll.
+    const onTouchMove = (event: TouchEvent) => { const p = press.current; if (p && (p.mode !== "pressed" || p.resumed) && event.cancelable) event.preventDefault(); };
     // Android fires contextmenu on a long press: the hold opens the menu itself, so only the system menu is stopped. A right-click opens it too.
     const onContextMenu = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest<HTMLElement>("[data-phone-tab]");

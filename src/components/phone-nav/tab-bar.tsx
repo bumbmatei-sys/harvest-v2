@@ -38,6 +38,9 @@ function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: b
     {menu && <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
       <DropdownMenuContent data-hold-menu={tab.id} aria-label={t("phoneTabSections", { tab: label })} side="top" align="center" sideOffset={8} collisionPadding={8} className="w-max min-w-0 rounded-2xl p-1.5"
+        // The bar owns its menus (tab-bar-gesture.ts): a press on a tab is a hold, a slide or a tap there, never a tap outside this menu, or a
+        // new press on the open tab would close its menu at once (founder's 14 Dec 2026 staging report).
+        onInteractOutside={(event) => { const target = event.detail.originalEvent.target; if (target instanceof Element && target.closest("[data-phone-tab]")) event.preventDefault(); }}
         onCloseAutoFocus={(event) => {
           // A slide swaps this menu for the next tab's: focus stays in the new menu, or it would close at once (focus outside closes a menu).
           event.preventDefault();

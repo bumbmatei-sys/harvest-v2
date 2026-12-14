@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLICK_DISTANCE, FLICK_VELOCITY, decideTabRelease, onBar, tabIndexAt, type ReleaseInput } from "@/lib/tab-bar-gesture";
+import { FLICK_DISTANCE, FLICK_VELOCITY, decideTabRelease, onBar, pressOnOpenMenu, tabIndexAt, type ReleaseInput } from "@/lib/tab-bar-gesture";
 
 // Phone bottom bar press-and-slide (Phase 7): the pure rules.
 const spans = [{ left: 14, right: 82 }, { left: 82, right: 150 }, { left: 150, right: 218 }, { left: 218, right: 286 }, { left: 286, right: 354 }];
@@ -25,6 +25,9 @@ describe("what letting go does", () => {
   const base: ReleaseInput = { mode: "slide", start: 0, hovered: 0, count: 5, dx: 0, velocity: 0, overBar: true, menuTab: -1, item: null };
   it("leaves a plain tap to the link", () => {
     expect(decideTabRelease({ ...base, mode: "pressed" })).toEqual({ kind: "none" });
+  });
+  it("closes a menu left open on a plain tap, and the link still opens itself", () => {
+    expect(decideTabRelease({ ...base, mode: "pressed", menuTab: 0 })).toEqual({ kind: "dismiss" });
   });
   it("opens the tab the finger slid to", () => {
     expect(decideTabRelease({ ...base, hovered: 2, dx: 140 })).toEqual({ kind: "tab", tab: 2 });
@@ -55,4 +58,10 @@ describe("what letting go does", () => {
     expect(decideTabRelease({ ...base, mode: "menu", hovered: 2, menuTab: -1 })).toEqual({ kind: "tab", tab: 2 });
     expect(decideTabRelease({ ...base, mode: "menu", hovered: 2, menuTab: -1, overBar: false })).toEqual({ kind: "none" });
   });
+});
+
+describe("a new press while a menu is open", () => {
+  it("picks the menu back up on its own tab", () => expect(pressOnOpenMenu(1, 1)).toBe("resume"));
+  it("closes the menu on another tab", () => expect(pressOnOpenMenu(1, 3)).toBe("close"));
+  it("does nothing without an open menu", () => expect(pressOnOpenMenu(-1, 2)).toBe("none"));
 });

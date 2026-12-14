@@ -107,6 +107,36 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await expect(homeMenu).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
 
+  // Pressing Home again picks that list back up (founder's 14 Dec 2026 staging report: it vanished at the touch and only a slide brought it
+  // back). It must not close for a moment during the press, a real finger's small sideways drift must not close it, and the finger can slide
+  // straight up onto a section without a second hold. A watcher counts every moment the list is not open (an exit animation would hide a
+  // close from a retrying visibility check, and the hold would reopen it).
+  await page.evaluate(() => {
+    const flags = window as unknown as { __holdMenuGaps: number; __holdMenuWatch?: MutationObserver };
+    flags.__holdMenuGaps = 0;
+    const check = () => { if (document.querySelector('[role="menu"][aria-label="Home sections"]')?.getAttribute("data-state") !== "open") flags.__holdMenuGaps++; };
+    flags.__holdMenuWatch = new MutationObserver(check);
+    flags.__holdMenuWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+  });
+  const homeTab = await centre(tab("Home"));
+  await f.down(homeTab);
+  await f.move({ x: homeTab.x + 12, y: homeTab.y + 2 }, { steps: 3, ms: 60 });
+  await page.waitForTimeout(300);
+  const homeItem = homeMenu.getByRole("menuitem").nth(1);
+  await f.move(await centre(homeItem), { steps: 8, ms: 160 });
+  await expect(homeItem).toBeFocused();
+  // Back down onto the bar and let go there: the list stays, nothing opened.
+  await f.move(homeTab, { steps: 6, ms: 120 });
+  await f.up();
+  await expect(homeMenu).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
+  const gaps = await page.evaluate(() => {
+    const flags = window as unknown as { __holdMenuGaps: number; __holdMenuWatch?: MutationObserver };
+    flags.__holdMenuWatch?.disconnect();
+    return flags.__holdMenuGaps;
+  });
+  expect(gaps, "moments the Home list was not open during the second press").toBe(0);
+
   // A plain sideways swipe (no hold) from People to Publish: the list kept open above closes as soon as the swipe starts (only the selection
   // moves, no list opens on the way), and Publish opens when the finger lifts.
   const peopleAt = await centre(tab("People")), publishAt = await centre(tab("Publish"));
@@ -146,7 +176,12 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(page.url()).toBe(here);
 
-  // A plain tap still opens the tab's first page.
+  // A plain tap still opens the tab's first page, and closes the Home list a hold left open (as a tap outside it did before).
+  await f.down(await centre(tab("Home")));
+  await page.waitForTimeout(700);
+  await f.up();
+  await expect(homeMenu).toBeVisible();
+  expect(page.url()).toBe(here);
   await f.down(await centre(tab("Home")));
   await f.up();
   await expect(tab("Home")).toHaveAttribute("aria-current", "page");
