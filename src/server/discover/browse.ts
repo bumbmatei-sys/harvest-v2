@@ -17,9 +17,12 @@ export type DiscoverBrowse = { initial: DiscoverPage; failed: boolean; savedKeys
 export async function loadDiscoverBrowse(filters: DiscoverFilters, user: string | null, limited: boolean): Promise<DiscoverBrowse> {
   const db = getDb(), deps = discoverRouteDeps();
   let initial: DiscoverPage = { items: [], facets: { community: 0, course: 0, product: 0 }, next: null }, failed = limited;
-  if (!limited) try { initial = await searchDiscover(db, filtersToParams(filters), deps, user); } catch { failed = true; }
-  // The viewer's saves mark the bookmarks; a failed read shows them unmarked, never an error.
-  const savedKeys = user && !limited ? await listDiscoverSaveKeys(db, user, deps).catch(() => []) : [];
+  // The viewer's saves mark the bookmarks; a failed read shows them unmarked, never an error. Speed (Phase 8, 14 Dec): read together with the grid.
+  const [search, savedKeys] = await Promise.all([
+    limited ? null : searchDiscover(db, filtersToParams(filters), deps, user).catch(() => { failed = true; return null; }),
+    user && !limited ? listDiscoverSaveKeys(db, user, deps).catch(() => []) : [],
+  ]);
+  if (search) initial = search;
   // Shelves (Picks, New this week, Free to start) show on the plain browse view only (a type chip is allowed), and only when the view holds enough listings that they do
   // not just repeat the grid (src/lib/discover-shelves.ts). Picks is C20's recommendation (approved public listings; for a signed-in person, ranked by what they joined).
   // A failed shelf read hides that shelf, never the page.

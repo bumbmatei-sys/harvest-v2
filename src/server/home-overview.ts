@@ -12,6 +12,7 @@ import { eventsEnabled } from "./events";
 import { canAccessFeature, featureAccessFor } from "./feature-access";
 import { fundraisingEnabled } from "./fundraising";
 import { withTenant } from "./tenancy";
+import { givingLedgerOnce } from "./giving-ledger-once";
 
 /**
  * Whether the member (role token `access`) may read with `permission` in `tenant`: the capability, plus a collaborator's area grant at the level
@@ -121,12 +122,13 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
         from public.giving_ledger_entries l where l.tenant_id=${tenant}::uuid
         group by 1 order by 3 desc, 1 limit 1`);
       if (rows[0]) {
-        // Net given each week in the shown currency; a reversal counts in the week of the gift it corrects (as on the dashboard).
+        // Net given each week in the shown currency; a reversal counts in the week of the gift it corrects (as on the dashboard). The ledger is
+        // read once (givingLedgerOnce): joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
         const trend = trendOf(weeks, firstWeek, await weekly(sql`
+          with ${givingLedgerOnce(tenant)}
           select date_trunc('week', coalesce(original.gift_date, l.gift_date))::date::text as week, sum(l.amount_cents)::text as n
-          from public.giving_ledger_entries l left join public.giving_ledger_entries original
-            on l.kind='reversal' and original.tenant_id=l.tenant_id and original.id=l.correction_of
-          where l.tenant_id=${tenant}::uuid and l.currency=${rows[0].currency} and coalesce(original.gift_date, l.gift_date) >= ${weeks[0]}::date group by 1`));
+          from ledger l left join ledger original on l.kind='reversal' and original.id=l.correction_of
+          where l.currency=${rows[0].currency} and coalesce(original.gift_date, l.gift_date) >= ${weeks[0]}::date group by 1`));
         home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend };
       } else home.giving = null;
     }

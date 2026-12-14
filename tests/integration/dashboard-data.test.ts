@@ -5,7 +5,7 @@ import { testDatabase } from "../database";
 import { crmTasks, users } from "../../src/db/schema";
 import { changeMemberAccess } from "../../src/server/access";
 import { createCampaign } from "../../src/server/campaigns";
-import { campaignSummary, workspaceHome } from "../../src/server/dashboard-data";
+import { campaignSummary, homePageParts, workspaceHome } from "../../src/server/dashboard-data";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
@@ -105,4 +105,30 @@ it("leaves the restricted Connect tables inaccessible and omits the block when i
   await expect(withTenant(f.db, staff, tenant, "workspace:read", tx => tx.execute("select * from campaign_scan_days"))).rejects.toMatchObject({ cause: { code: "42501" } });
   vi.stubEnv("HARVEST_CONNECT_INTAKE", "");
   expect((await campaignSummary(f.db, owner, tenant, campaign, now)).connect).toBeUndefined();
+});
+
+it("reads only the figures the Home page draws, and nets a reversal into the month of the gift it corrects", async () => {
+  const client = await f.admin.connect();
+  try {
+    await client.query("begin");
+    // The ledger's fundraising and pledge links are not under test here.
+    await client.query("set local session_replication_role = replica");
+    await client.query(`insert into giving_ledger_entries(tenant_id,fundraising_id,amount_cents,currency,kind,gift_date,confirmed_by,idempotency_key,fingerprint) values
+      ($1,$2,7000,'EUR','gift',date_trunc('month',$4::date)::date - 3,$3,'dash-k1','dash-f1'),($1,$2,4000,'EUR','gift',$4::date,$3,'dash-k2','dash-f2')`,
+      [tenant, randomUUID(), owner, now.toISOString().slice(0, 10)]);
+    // Recorded this month, correcting last month's gift: it counts in last month.
+    await client.query(`insert into giving_ledger_entries(tenant_id,fundraising_id,amount_cents,currency,kind,correction_of,reason,gift_date,confirmed_by,idempotency_key,fingerprint)
+      values ($1,$2,-7000,'EUR','reversal',(select id from giving_ledger_entries where tenant_id=$1 and idempotency_key='dash-k1'),'entered_in_error',$4::date,$3,'dash-k3','dash-f3')`,
+      [tenant, randomUUID(), owner, now.toISOString().slice(0, 10)]);
+  } finally {
+    await client.query("commit");
+    client.release();
+  }
+  const home = await workspaceHome(f.db, owner, tenant, now, homePageParts);
+  for (const area of ["peopleAdded", "newsletter", "social"]) expect(home).not.toHaveProperty(area);
+  expect(home.tasks).toEqual([{ id: expect.any(String), title: "My assigned task", due: null, source: "crm" }]);
+  expect(home.upcomingEvents).toEqual([]);
+  expect(home.giving).toEqual([{ currency: "EUR", raised: [{ date: expect.any(String), value: "0" }, { date: expect.any(String), value: "4000" }] }]);
+  // Without parts, every permitted figure is read, as the Home API returns.
+  expect(await workspaceHome(f.db, owner, tenant, now)).toHaveProperty("peopleAdded");
 });

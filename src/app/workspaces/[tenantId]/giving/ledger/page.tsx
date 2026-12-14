@@ -22,11 +22,14 @@ export default async function LedgerPage({ params }: { params: Promise<{ tenantI
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const db = getDb(), user = session.user.id, denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const workspace = await getWorkspace(db, user, tenantId).catch(denied);
+  // Speed (Phase 8, 14 Dec): the three reads start together. Each runs its own access-checked transaction with the same permission the page
+  // checks (the ledger giving:record, the campaign list campaigns:read), so a reader without it gets nothing from that read, as before.
+  const [workspace, ledger, campaignList] = await Promise.all([getWorkspace(db, user, tenantId).catch(denied),
+    listMinistryLedger(db, user, tenantId, {}).catch(denied), listCampaigns(db, user, tenantId).catch(denied)]);
   if (!workspace || !can(workspace.role, "giving:record")) return <AccessState />;
-  const initial = await listMinistryLedger(db, user, tenantId, {}).catch(denied) as LedgerPage | null;
+  const initial = ledger as LedgerPage | null;
   if (!initial) return <AccessState />;
   // Campaign names only for viewers who may read campaigns; otherwise the list shows no campaign label.
-  const campaigns = can(workspace.role, "campaigns:read") ? (await listCampaigns(db, user, tenantId).catch(denied))?.campaigns ?? [] : [];
+  const campaigns = can(workspace.role, "campaigns:read") ? campaignList?.campaigns ?? [] : [];
   return <LedgerScreen tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} />;
 }

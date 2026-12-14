@@ -62,6 +62,14 @@ const email = `perf-${randomUUID()}@example.invalid`, ownerId = randomUUID();
 await database.admin.query("insert into users (id, name, email, email_verified) values ($1, 'Perf Sample 01', $2, true)", [ownerId, email]);
 const seeded = await seedDemoMinistry(database.db, ownerId, { admin: database.admin });
 const tenantId = seeded.tenantId;
+// The editors the founder opens from a list (not in the sidebar): a community's editor, an article's editor and a new course.
+const [community] = (await database.admin.query<{ id: string }>("select id from communities where tenant_id=$1 order by created_at, id limit 1", [tenantId])).rows;
+const { createBlogPost } = await import("../../src/server/blog");
+const article = await createBlogPost(database.db, ownerId, tenantId).catch(() => null);
+const editors = [...(community ? [`/workspaces/${tenantId}/communities/${community.id}/edit`] : []),
+  ...(article ? [`/workspaces/${tenantId}/blog/${article.id}`] : []), `/workspaces/${tenantId}/products/new/course`,
+  // Sections the founder found slow on 14 Dec that this feature list leaves out of the sidebar.
+  ...["discover", "courses", "mail", "giving/ledger", "social/accounts", "newsletter/automations"].map((section) => `/workspaces/${tenantId}/${section}`)];
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
 let serverLog = "";
@@ -105,14 +113,15 @@ try {
   const draftId = draftResponse.ok ? ((await draftResponse.json()) as { id?: string }).id : undefined;
   if (!draftId) console.log("draft create failed", draftResponse.status, (await draftResponse.text()).slice(0, 200));
   const only = process.env.HARVEST_PERF_ONLY ? new RegExp(process.env.HARVEST_PERF_ONLY) : null;
-  const hrefs = [...new Set([...sidebar, ...phone, `/workspaces/${tenantId}/campaigns/new`, ...(draftId ? [`/workspaces/${tenantId}/campaigns/drafts/${draftId}`] : [])])].filter((href) => href.startsWith(`/workspaces/${tenantId}`) && (!only || only.test(href)));
+  const hrefs = [...new Set([...sidebar, ...phone, `/workspaces/${tenantId}/campaigns/new`, ...editors, ...(draftId ? [`/workspaces/${tenantId}/campaigns/drafts/${draftId}`] : [])])].filter((href) => href.startsWith(`/workspaces/${tenantId}`) && (!only || only.test(href)));
 
   // The router state the browser sends from the ministry home page: the root, /workspaces and /workspaces/[tenantId] layouts are already on screen.
-  const homeTree = ["", { children: ["workspaces", { children: [["tenantId", tenantId, "d", null], { children: ["home", { children: ["__PAGE__", {}, null, null, 0] }, null, null, 0] }, null, null, 0] }, null, null, 0] }, null, null, 1];
+  // Home itself is measured as a change from the Ministry page, so its section change is not a request for the page already on screen.
+  const treeFrom = (section: string) => ["", { children: ["workspaces", { children: [["tenantId", tenantId, "d", null], { children: [section, { children: ["__PAGE__", {}, null, null, 0] }, null, null, 0] }, null, null, 0] }, null, null, 0] }, null, null, 1];
   async function measure(href: string, kind: "document" | "section") {
     await resetProbe();
     const headers: Record<string, string> = { cookie };
-    if (kind === "section") Object.assign(headers, { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(homeTree)), "next-url": href });
+    if (kind === "section") Object.assign(headers, { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(treeFrom(/\/home$/.test(href) ? "church-profile" : "home"))), "next-url": href });
     // The browser adds an `_rsc` cache key computed from these headers; the server answers a request without it with a redirect to the right one.
     let url = `${base}${href}`;
     if (kind === "section") {
@@ -134,13 +143,13 @@ try {
     const queries = await readProbe();
     const body = Buffer.concat(parts).toString("utf8");
     return { body, status: response.status, ttfb: (first || ended) - started, total: ended - started, bytes, queries: queries.length, rounds: rounds(queries),
-      transactions: queries.filter((query) => /^begin\b/i.test(query.sql)).length, sql: queries.map((query) => query.sql) };
+      transactions: queries.filter((query) => /^begin\b/i.test(query.sql)).length, sql: queries.map((query) => `${Math.round(query.end - query.start)} ms ${query.sql}`) };
   }
   const median = (values: number[]) => { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor(sorted.length / 2)]; };
   mkdirSync(out, { recursive: true });
   const results = [];
   for (const href of hrefs) {
-    const route = href.replace(tenantId, "[tenantId]").replace(draftId ?? "\u0000", "[draftId]");
+    const route = href.replace(tenantId, "[tenantId]").replace(draftId ?? "\u0000", "[draftId]").replace(community?.id ?? "\u0000", "[communityId]").replace(article?.id ?? "\u0000", "[postId]");
     const entry: Record<string, unknown> = { route };
     for (const kind of ["document", "section"] as const) {
       await measure(href, kind); // warm the route once
