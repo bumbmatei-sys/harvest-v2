@@ -19,6 +19,7 @@ import { periodRange } from "../lib/newsletter-analytics";
 import { AccessError } from "./permissions";
 import { SOCIAL_INTEGRATION_ENABLED } from "./social/registry";
 import { withTenant } from "./tenancy";
+import { givingLedgerOnce } from "./giving-ledger-once";
 
 type Point<T = number | null> = { date: string; value: T };
 type UpcomingEvent = { id: string; title: string; startsAt: string; timeZone: string };
@@ -83,7 +84,14 @@ async function newsletterChart(tx: Transaction, tenant: string, now: Date): Prom
   return { campaigns };
 }
 
-export function workspaceHome(db: Database, actor: string, workspace: string, now = new Date()): Promise<WorkspaceHome> {
+/** The figures `workspaceHome` can read, each still behind its own module permission and switch. */
+export type WorkspaceHomePart = "peopleAdded" | "giving" | "upcomingEvents" | "community" | "newsletter" | "tasks" | "social";
+/** What the ministry Home page draws (speed, Phase 8): it skips the newsletter chart, the social week and the people chart, which it takes elsewhere. */
+export const homePageParts: readonly WorkspaceHomePart[] = ["giving", "upcomingEvents", "community", "tasks"];
+
+/** The dashboard figures. `parts` limits the read to the figures the caller shows (all of them by default, as the Home API returns). */
+export function workspaceHome(db: Database, actor: string, workspace: string, now = new Date(), parts?: readonly WorkspaceHomePart[]): Promise<WorkspaceHome> {
+  const wants = (part: WorkspaceHomePart) => !parts || parts.includes(part);
   return withTenant(db, actor, uuidInput.parse(workspace), "workspace:read", async (tx, tenant, _role, access) => {
     const [ministry] = await tx.select({ tz: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
     const timeZone = timeZoneOrDefault(ministry?.tz);
@@ -95,19 +103,20 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     const inWeeks = (column: SQL) => sql`${column} >= (${from}::timestamp at time zone ${timeZone}) and ${column} <= ${now.toISOString()}::timestamptz`;
     const may = (permission: Permission) => mayRead(tenant, access, permission);
     const home: WorkspaceHome = { timeZone, smallGroupLabel: smallGroupLabel() };
-    if (may("contacts:read")) {
+    if (wants("peopleAdded") && may("contacts:read")) {
       home.peopleAdded = await counts(tx, weeks, sql`
         select ${weekOf(sql`created_at`)} as date, count(*)::int as n from ${contacts}
         where tenant_id=${tenant}::uuid and erased_at is null and ${inWeeks(sql`created_at`)} group by 1`);
     }
-    if (fundraisingEnabled() && may("giving:record")) {
+    if (wants("giving") && fundraisingEnabled() && may("giving:record")) {
       const thisMonth = monthStart(today), previousMonth = monthStart(today, -1);
       // A reversal offsets the original gift in the month it was attributed to.
+      // The ledger is read once (givingLedgerOnce), so the row check runs once per entry rather than once per pair of entries.
       const { rows } = await tx.execute<{ currency: string; date: string; value: string }>(sql`
+        with ${givingLedgerOnce(tenant)}
         select l.currency, date_trunc('month',coalesce(original.gift_date,l.gift_date))::date::text as date, sum(l.amount_cents)::text as value
-        from public.giving_ledger_entries l left join public.giving_ledger_entries original
-          on l.kind='reversal' and original.tenant_id=l.tenant_id and original.id=l.correction_of
-        where l.tenant_id=${tenant}::uuid and coalesce(original.gift_date,l.gift_date) between ${previousMonth}::date and ${today}::date
+        from ledger l left join ledger original on l.kind='reversal' and original.id=l.correction_of
+        where coalesce(original.gift_date,l.gift_date) between ${previousMonth}::date and ${today}::date
         group by 1,2 order by 1,2`);
       const currencies = new Map<string, Map<string, string>>();
       for (const row of rows) {
@@ -117,8 +126,8 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
       home.giving = [...currencies].map(([currency, totals]) => ({ currency,
         raised: [previousMonth, thisMonth].map(date => ({ date, value: totals.get(date) ?? "0" })) }));
     }
-    if (eventsEnabled() && may("communities:read")) home.upcomingEvents = await eventsChart<UpcomingEvent[]>(tx, tenant, null, now);
-    if (communitiesEnabled() && may("communities:manage")) {
+    if (wants("upcomingEvents") && eventsEnabled() && may("communities:read")) home.upcomingEvents = await eventsChart<UpcomingEvent[]>(tx, tenant, null, now);
+    if (wants("community") && communitiesEnabled() && may("communities:manage")) {
       home.community = {
         posts: await counts(tx, weeks, sql`select ${weekOf(sql`created_at`)} as date, count(*)::int as n from ${communityPosts}
           where tenant_id=${tenant}::uuid and removed_at is null and held_at is null and ${inWeeks(sql`created_at`)} group by 1`),
@@ -126,21 +135,21 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
           where tenant_id=${tenant}::uuid and ${inWeeks(sql`joined_at`)} group by 1`),
       };
     }
-    if (newsletterEnabled() && may("newsletter:analytics")) home.newsletter = await newsletterChart(tx, tenant, now);
-    if (may("tasks:read")) {
+    if (wants("newsletter") && newsletterEnabled() && may("newsletter:analytics")) home.newsletter = await newsletterChart(tx, tenant, now);
+    if (wants("tasks") && may("tasks:read")) {
       const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt)))
         .orderBy(asc(crmTasks.dueAt), desc(crmTasks.createdAt), asc(crmTasks.id));
       home.tasks = assigned.map(row => ({ ...row, due: row.due?.toISOString() ?? null, source: "crm" }));
     }
-    if (may("campaigns:read")) {
+    if (wants("tasks") && may("campaigns:read")) {
       const assigned = await tx.select({ id: campaignTasks.id, title: campaignTasks.title, due: campaignTasks.dueDate, campaignId: campaignTasks.campaignId }).from(campaignTasks)
         .innerJoin(campaigns, and(eq(campaigns.tenantId, campaignTasks.tenantId), eq(campaigns.id, campaignTasks.campaignId)))
         .where(and(eq(campaignTasks.tenantId, tenant), eq(campaignTasks.assigneeId, actor), ne(campaignTasks.status, "done"), isNull(campaigns.archivedAt)))
         .orderBy(asc(campaignTasks.dueDate), desc(campaignTasks.createdAt), asc(campaignTasks.id));
       home.tasks = [...home.tasks ?? [], ...assigned.map(row => ({ ...row, source: "campaign" as const }))];
     }
-    if (SOCIAL_INTEGRATION_ENABLED && may("social:schedule")) {
+    if (wants("social") && SOCIAL_INTEGRATION_ENABLED && may("social:schedule")) {
       const days = Array.from({ length: 7 }, (_, i) => moveDay(week, i));
       const end = moveDay(week, 7);
       home.social = { scheduled: await counts(tx, days, sql`

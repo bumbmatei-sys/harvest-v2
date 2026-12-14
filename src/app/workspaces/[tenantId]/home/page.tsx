@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
 import { AccessError } from "@/server/permissions";
-import { workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
+import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
 import { enabledNavFeatures } from "@/server/nav-features";
 import { getWorkspace } from "@/server/workspaces";
@@ -53,7 +53,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const [home, recentItems, dash, workspace, savedLayout] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
-    listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId).catch(denied),
+    listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
     getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied)]);
   if (!home || !workspace) return <AccessState />;
   const layout = savedLayout ?? defaultHomeLayout;

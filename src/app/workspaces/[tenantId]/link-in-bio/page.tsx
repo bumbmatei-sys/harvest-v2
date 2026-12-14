@@ -22,10 +22,10 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const db = getDb(), user = session.user.id;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const workspace = await getWorkspace(db, user, tenantId).catch(denied);
+  // Speed (Phase 8, 14 Dec): the three reads start together; each runs its own access-checked transaction, as before.
+  const [workspace, page, choices] = await Promise.all([getWorkspace(db, user, tenantId).catch(denied), getBioPage(db, user, tenantId).catch(denied),
+    bioChoices(db, user, tenantId).catch(() => ({ communities: [], signups: [] }))]);
   if (!workspace) return <AccessState />;
-  const page = await getBioPage(db, user, tenantId).catch(denied);
   if (!page) return <AccessState />;
-  const choices = await bioChoices(db, user, tenantId).catch(() => ({ communities: [], signups: [] }));
   return <BioEditor origin={appOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} />;
 }
