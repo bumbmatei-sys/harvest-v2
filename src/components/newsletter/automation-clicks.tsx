@@ -3,9 +3,8 @@ import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/data-table";
-import { ReportBarsCard } from "@/components/crm/reports/report-bars-card";
+import { ReportBarsCard, ReportTrendCard } from "@/components/charts/lazy-charts";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
-import { ReportTrendCard } from "@/components/crm/reports/report-trend-card";
 import { useCrmRequest } from "@/components/crm/request";
 import type { AutomationStep } from "@/lib/newsletter-automations";
 

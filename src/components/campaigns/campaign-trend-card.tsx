@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/crm/reports/report-trend-card";
+import { ReportTrendCard, type TrendPoint, type TrendSeries } from "@/components/charts/lazy-charts";
 
 /** `swatch`: the series dot beside its total (a theme token class matching the series colour). */
 export type CampaignSeries = TrendSeries & { swatch: string };

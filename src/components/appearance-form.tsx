@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -18,7 +18,7 @@ export function AppearanceForm({ tenantId, current, writable }: { tenantId: stri
     try {
       const response = await fetch(`/api/workspaces/${tenantId}/appearance`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandTheme: theme }) });
       if (response.status === 401) { router.replace("/sign-in"); return; }
-      if (!response.ok) { setError(errorMessage((await response.json()).error) ?? t("couldNotSaveAppearanceTryAgain")); return; }
+      if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveAppearanceTryAgain")); return; }
       applyTheme(theme); setMessage(t("workspaceAppearanceSaved")); router.refresh();
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }

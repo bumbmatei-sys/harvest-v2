@@ -7,7 +7,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { PhoneEmpty, PhoneSectionHead } from "@/components/social/phone/phone-queue";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
-import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
+import { PhoneViewsChart } from "@/components/charts/lazy-charts";
 import { StatusBadge } from "@/components/status-badge";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AnalyticsOverview } from "@/lib/newsletter-analytics";

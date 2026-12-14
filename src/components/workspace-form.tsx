@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,7 @@ export function WorkspaceForm() {
   const onSubmit = submit(async ({ name, audience }) => {
     const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, audience, timeZone: browserTimeZone() }) });
     if (response.status === 401) { router.replace("/sign-in"); return; }
-    if (!response.ok) return { message: errorMessage((await response.json()).error) };
+    if (!response.ok) return { message: requestError((await response.json()).error) };
     reset(); router.refresh();
   });
   return <div className="space-y-6">

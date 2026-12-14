@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
+import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { httpsUrl, type EmailBlock } from "@/lib/email/blocks";
 

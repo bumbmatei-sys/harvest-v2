@@ -11,8 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { RangePicker } from "@/components/social/analytics/range-picker";
-import { SeriesCard } from "@/components/social/analytics/series-card";
-import { StatCard } from "@/components/social/analytics/stat-card";
+import { SeriesCard, StatCard } from "@/components/charts/lazy-charts";
 import { useEntrance } from "@/components/social/analytics/entrance";
 import { AdsAttention } from "@/components/ads/ads-attention";
 import { AdsAccountHealth } from "@/components/ads/ads-account-health";

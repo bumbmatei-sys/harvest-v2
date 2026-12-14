@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
-import { PhoneViewsChart } from "@/components/social/phone/phone-views-chart";
+import { PhoneViewsChart } from "@/components/charts/lazy-charts";
 import { StoreTopItems } from "@/components/store/store-top-items";
 import { storeAnalyticsSummary, type StoreAnalyticsReport } from "@/lib/store-analytics";
 

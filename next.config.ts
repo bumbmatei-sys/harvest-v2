@@ -50,6 +50,10 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
+    // Phase 8 speed: kit components import primitives from the all-in-one "radix-ui" package. Webpack kept every primitive it re-exports
+    // (navigation menu, toast, one-time password field and more, about 99 kB unpacked) on 35 ministry pages; this rewrites each import to the
+    // single @radix-ui/react-* package it names. Same components, less code.
+    experimental: { optimizePackageImports: ["radix-ui"] },
     devIndicators: false,
     // Vercel builds ran out of memory from #220 on: the in-build type check peaks while webpack's memory is still held.
     // The required GitHub Actions `typecheck` job runs the same tsc on every PR head, so skip only the duplicate on Vercel.

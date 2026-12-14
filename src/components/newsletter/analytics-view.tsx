@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
-import { ReportTrendCard } from "@/components/crm/reports/report-trend-card";
+import { ReportTrendCard } from "@/components/charts/lazy-charts";
 import { analyticsPeriods, audienceKeys, percent, sortCampaigns, type AnalyticsOverview, type AnalyticsPeriod, type AnalyticsSort, type Counts } from "@/lib/newsletter-analytics";
 import { defineStatusTones } from "@/lib/status-tone";
 

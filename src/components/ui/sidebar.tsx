@@ -1,5 +1,5 @@
 "use client"
-import { message } from "@/i18n/messages";
+import { sharedMessage } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
@@ -49,7 +49,7 @@ const SidebarContext = React.createContext<SidebarContextProps | null>(null)
 function useSidebar() {
   const context = React.useContext(SidebarContext)
   if (!context) {
-    throw new Error(message("Errors.sidebarProviderRequired"))
+    throw new Error(sharedMessage("Errors.sidebarProviderRequired"))
   }
 
   return context

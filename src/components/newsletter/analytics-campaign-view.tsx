@@ -8,9 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
-import { ReportBarsCard } from "@/components/crm/reports/report-bars-card";
+import { ReportBarsCard, ReportTrendCard } from "@/components/charts/lazy-charts";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
-import { ReportTrendCard } from "@/components/crm/reports/report-trend-card";
 import { percent, type CampaignAnalytics } from "@/lib/newsletter-analytics";
 import { defineStatusTones } from "@/lib/status-tone";
 

@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -27,13 +27,13 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
       if (audience !== saved) {
         const response = await send("audience", { audience });
         if (response.status === 401) { router.replace("/sign-in"); return; }
-        if (!response.ok) { setError(errorMessage((await response.json()).error) ?? t("couldNotSaveTryAgain")); return; }
+        if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveTryAgain")); return; }
         setSaved(audience);
       }
       if (zone !== savedZone) {
         const response = await send("time-zone", { timeZone: zone });
         if (response.status === 401) { router.replace("/sign-in"); return; }
-        if (!response.ok) { setError(errorMessage((await response.json()).error) ?? t("couldNotSaveTryAgain")); return; }
+        if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveTryAgain")); return; }
         setSavedZone(zone);
       }
       notify.success(t("saved")); router.refresh();

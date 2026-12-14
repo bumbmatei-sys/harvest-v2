@@ -1,12 +1,12 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations, useFormatter } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarIcon, Plus } from "lucide-react";
 import type { ConsentLabel } from "@/lib/consent-labels";
 import type { ConsentStatus } from "@/lib/consent-controls";
-import { Calendar } from "@/components/ui/calendar";
+import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { consentNoticeVersions, consentPurposes } from "@/lib/contact-input";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
  */
 export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: { tenantId: string; contactId: string; statuses: ConsentStatus[];
   preset?: { purpose: string; status: "granted" | "withdrawn"; channel: "email" | "sms" | "social" }; trigger?: React.ReactNode }) {
+  usePreloadCalendar();
   const t = useTranslations("ComponentsConsentForm");
   const format = useFormatter();
   const labels = useTranslations("ConsentLabels");
@@ -40,7 +41,7 @@ export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: 
       if (Date.parse(data.occurredAt) > Date.now() + 5 * 60_000) { setError(t("consentTimeCannotBeMoreThanFiveMinutes")); return; }
       const response = await fetch(`/api/workspaces/${tenantId}/contacts/${contactId}/consents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       if (response.status === 401) { router.replace("/sign-in"); return; }
-      if (!response.ok) { setError(errorMessage((await response.json()).error) ?? t("couldNotRecordConsentTryAgain")); return; }
+      if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotRecordConsentTryAgain")); return; }
       setOpen(false); router.refresh();
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }

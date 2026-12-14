@@ -14,6 +14,7 @@ import { BlockSettings } from "@/components/newsletter/block-settings";
 import { blockTypes, moveBlock, newBlock, newId, type BlockType, type EmailBlock } from "@/lib/email/blocks";
 import { plainText } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
+import { usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 
 export const blockIcons: Record<BlockType, LucideIcon> = { header: PanelTop, hero: Sparkles, text: Type, imageText: ImageIcon, columns: Columns2, quote: Quote, event: CalendarDays, giving: HandHeart, video: Play, image: ImageIcon, social: Share2, divider: Minus, spacer: MoveVertical, footer: PenLine };
 
@@ -66,6 +67,8 @@ export function BlockCanvas({ tenantId, suggestions, blocks, change, selected, s
 }) {
   const t = useTranslations("NewsletterCampaigns.editor"), types = useTranslations("NewsletterCampaigns.blocks");
   const [open, setOpen] = useState(false);
+  // A text block's settings show the rich-text editor; its code arrives while the page is idle, before a block is picked.
+  usePreloadRichTextEditor();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const name = (id: string | number) => { const b = blocks.find((x) => x.id === id); return b ? types(b.type) : ""; };
   const ids = useMemo(() => blocks.map((b) => b.id), [blocks]);

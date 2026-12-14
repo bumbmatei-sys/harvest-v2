@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { ReportTrendCard, type TrendPoint } from "@/components/crm/reports/report-trend-card";
+import { ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 
 /** Totals are minor units as decimal strings (the ledger's cents). `weeks`: net given per week in minor units, oldest first; null before the ministry existed. */
 export type HomeGiving = {

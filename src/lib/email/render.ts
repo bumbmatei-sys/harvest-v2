@@ -1,4 +1,4 @@
-import { message } from "../../i18n/messages";
+import { sharedMessage } from "../../i18n/errors";
 import type { RichBlock, RichInline } from "../rich-text";
 import { emailColors as K } from "./email-theme-registry";
 import { fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "./blocks";
@@ -37,7 +37,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const font = fontStacks[brand.font] ?? fontStacks.helvetica;
   const ink = K.ink, muted = K.muted;
   const merge = (value: string) => value.replace(/\{\{(firstName|ministryName)\}\}/g, (_, key: "firstName" | "ministryName") =>
-    context[key]?.trim() || message(key === "firstName" ? "NewsletterEmail.fallbackFirstName" : "NewsletterEmail.fallbackMinistry"));
+    context[key]?.trim() || sharedMessage(key === "firstName" ? "NewsletterEmail.fallbackFirstName" : "NewsletterEmail.fallbackMinistry"));
   const esc = (value: string) => escapeHtml(merge(value));
   const multiline = (value: string) => esc(value).replace(/\r?\n/g, "<br>");
   const radius = radiusPx[brand.buttonRadius] ?? 6;
@@ -186,7 +186,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       case "video": {
         // Email cannot play video: a thumbnail with a play button that links to the video. The button is drawn with table cells (no image), over the thumbnail as a cell background (VML for Outlook).
         const thumb = source(block.fileId, block.thumbnailUrl), validVideo = httpsUrl(block.videoUrl), link = validVideo ? out(validVideo) : null;
-        const label = merge(block.alt).trim() || message("NewsletterEmail.watchVideo");
+        const label = merge(block.alt).trim() || sharedMessage("NewsletterEmail.watchVideo");
         const play = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="64" height="64" style="width:64px;height:64px;border-radius:32px;background:${K.playBackdrop};color:${K.white};font-family:Arial,sans-serif;font-size:28px;line-height:64px;text-align:center">&#x25B6;</td></tr></table>`;
         let picture = "";
         if (thumb) {
@@ -196,9 +196,9 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
           picture = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="em-video" background="${u}" bgcolor="${fallback}" align="center" valign="middle" height="293" title="${escapeHtml(label)}" style="height:293px;background-color:${fallback};background-image:url('${u}');background-size:cover;background-position:center">`
             + `<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:520px;height:293px"><v:fill type="frame" src="${u}" color="${fallback}"/><v:textbox inset="0,0,0,0"><![endif]-->${inner}<!--[if gte mso 9]></v:textbox></v:rect><![endif]--></td></tr></table>`;
         }
-        const watch = link ? `<p style="margin:12px 0 0;font-family:${font};font-size:15px"><a href="${escapeHtml(link)}" style="color:${primary};font-weight:600">${escapeHtml(message("NewsletterEmail.watchVideo"))}</a></p>` : "";
+        const watch = link ? `<p style="margin:12px 0 0;font-family:${font};font-size:15px"><a href="${escapeHtml(link)}" style="color:${primary};font-weight:600">${escapeHtml(sharedMessage("NewsletterEmail.watchVideo"))}</a></p>` : "";
         return { html: pad(`<div style="margin:20px 0">${picture}${block.caption ? para(block.caption, `margin-top:10px;font-size:14px;color:${muted};`) : ""}${watch}</div>`),
-          text: [merge(block.caption), link ? `${message("NewsletterEmail.watchVideo")}: ${link}` : ""].filter(Boolean).join("\n") };
+          text: [merge(block.caption), link ? `${sharedMessage("NewsletterEmail.watchVideo")}: ${link}` : ""].filter(Boolean).join("\n") };
       }
       case "social": {
         const links = block.links.flatMap(link => { const url = httpsUrl(link.url); return url && link.label.trim() ? [{ label: merge(link.label), url: out(url) }] : []; });
@@ -217,9 +217,9 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     text: doc.cover.alt.trim() && !doc.cover.decorative ? `[${merge(doc.cover.alt)}]` : "" } : { html: "", text: "" };
   const rendered = [cover, ...doc.blocks.map(renderBlock)];
   const ministry = merge("{{ministryName}}");
-  const address = brand.address.trim() || message("NewsletterEmail.addressMissing");
-  const unsubscribeLabel = message("NewsletterEmail.unsubscribe");
-  const counted = context.clicksCounted ? message("NewsletterEmail.clicksCounted") : "";
+  const address = brand.address.trim() || sharedMessage("NewsletterEmail.addressMissing");
+  const unsubscribeLabel = sharedMessage("NewsletterEmail.unsubscribe");
+  const counted = context.clicksCounted ? sharedMessage("NewsletterEmail.clicksCounted") : "";
   const countedHtml = counted ? `<p style="margin:0 0 6px;font-family:${font};font-size:13px;line-height:20px;color:${muted}">${escapeHtml(counted)}</p>` : "";
   const footerHtml = `<tr><td class="em-pad" style="padding:28px 40px 36px;text-align:center"><p style="margin:0 0 6px;font-family:${font};font-size:13px;line-height:20px;color:${muted}">${escapeHtml(ministry)}</p><p style="margin:0 0 6px;font-family:${font};font-size:13px;line-height:20px;color:${muted}">${escapeHtml(address).replace(/\r?\n/g, "<br>")}</p>${countedHtml}<p style="margin:0;font-family:${font};font-size:13px;line-height:20px"><a href="${escapeHtml(unsubscribe)}" style="color:${muted};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a></p></td></tr>`;
   const footerText = `${ministry}\n${address}${counted ? `\n${counted}` : ""}\n${unsubscribeLabel}: ${unsubscribe}`;

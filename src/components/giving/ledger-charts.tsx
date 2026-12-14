@@ -9,8 +9,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { formatCents } from "@/lib/fundraising";
 import { categoryBars, monthlySeries, type LedgerAggregates, type LedgerTotal } from "@/lib/ministry-ledger";
-import { ReportBarsCard } from "@/components/crm/reports/report-bars-card";
-import { ReportTrendCard, type TrendPoint } from "@/components/crm/reports/report-trend-card";
+import { ReportBarsCard, ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 import { TrendFigures } from "@/components/home/home-giving-card";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";

@@ -8,7 +8,7 @@ import {
   Card,
   CardContent,
 } from "@/components/ui/card";
-import { StatSparkline } from "@/components/stat-sparkline";
+import { StatSparkline } from "@/components/charts/lazy-charts";
 import { StatusBadge } from "@/components/status-badge";
 import type { Delta, Reading, SeriesPoint } from "@/lib/social/analytics-view";
 

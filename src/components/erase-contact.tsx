@@ -1,5 +1,5 @@
 "use client";
-import { errorMessage } from "@/i18n/messages";
+import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -16,7 +16,7 @@ export function EraseContact({ tenantId, contactId }: { tenantId: string; contac
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "erase" }),
       });
       if (response.status === 401) { router.replace("/sign-in"); return; }
-      if (!response.ok) return errorMessage((await response.json()).error) ?? t("couldNotEraseThisContactTryAgain");
+      if (!response.ok) return requestError((await response.json()).error) ?? t("couldNotEraseThisContactTryAgain");
       router.replace(`/workspaces/${tenantId}/crm/people`); router.refresh();
     } catch { return t("couldNotConnectPleaseTryAgain"); }
   }

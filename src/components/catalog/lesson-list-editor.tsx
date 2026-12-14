@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
-import { RichTextEditor } from "@/components/rich-text/rich-text-editor";
+import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { fileSize, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
 import { phoneFormDialog } from "@/lib/phone-form";
@@ -184,6 +184,8 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void;
 }) {
   const t = useTranslations("Catalog.structure"), names = useNames(value.labels), phone = useMediaQuery("(max-width: 1023.98px)");
+  // A lesson opened later (or added) shows the rich-text editor; its code arrives while the page is idle.
+  usePreloadRichTextEditor();
   const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null), [namesOpen, setNamesOpen] = useState(false);
   // The editor's change callback may outlive a render, so edits are applied to the latest value, not the one the callback was created with.
   const latest = useRef(value);
