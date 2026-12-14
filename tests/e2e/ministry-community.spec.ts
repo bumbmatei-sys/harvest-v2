@@ -119,6 +119,10 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await hydrated(viewer);
   await audit(viewer, "community-joined-forum");
+  // Chat leaves for the community's own full-screen shell; its home button still comes back to Joined, not the free app (14 Dec).
+  await viewer.getByRole("navigation", { name: "Community" }).getByRole("link", { name: "Chat", exact: true }).click();
+  await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/chat`);
+  await expect(viewer.getByRole("link", { name: "Back to your ministry", exact: true })).toHaveAttribute("href", `${root}/communities?view=joined`);
 
   // Phones are unchanged: the ministry address opens the community's own shell (its bottom bar), from Discover and from Joined.
   // Leave the embedded page first: narrowing it would forward it too, and that forward races the goto below (net::ERR_ABORTED).

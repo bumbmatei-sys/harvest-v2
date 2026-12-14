@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ministryReturn, toEmbedded, toOwn } from "@/lib/community-embed";
+import { leavesForOwn, ministryReturn, toEmbedded, toOwn } from "@/lib/community-embed";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 
 /**
@@ -27,8 +27,9 @@ export function CommunityEmbedScope({ slug, base, children }: { slug: string; ba
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as Element | null)?.closest?.("a[href]");
     if (!anchor || (anchor.getAttribute("target") ?? "_self") !== "_self" || anchor.hasAttribute("download")) return;
-    const next = toEmbedded(anchor.getAttribute("href") ?? "", slug, base);
-    if (!next) return;
+    const href = anchor.getAttribute("href") ?? "", next = toEmbedded(href, slug, base);
+    // Chat and messages leave for the community's own shell: remember the ministry page, so its home button comes back here (14 Dec).
+    if (!next) { if (leavesForOwn(href, slug)) rememberCommunityReturn(slug, ministryReturn(base)); return; }
     event.preventDefault();
     router.push(next);
   }

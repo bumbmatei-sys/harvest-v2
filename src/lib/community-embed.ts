@@ -10,11 +10,16 @@ export const communityEmbedBase = (tenantId: string, origin: EmbedOrigin, slug: 
 
 /** The ministry address for a link to the community's own address, or null when the link leaves the screens shown in the ministry shell. */
 export function toEmbedded(href: string, slug: string, base: string): string | null {
-  const own = `/communities/${encodeURIComponent(slug)}`;
-  if (href !== own && !href.startsWith(`${own}/`) && !href.startsWith(`${own}?`) && !href.startsWith(`${own}#`)) return null;
-  const rest = href.slice(own.length), section = rest.match(/^\/([^/?#]+)/)?.[1];
+  if (!leavesForOwn(href, slug)) return null;
+  const own = `/communities/${encodeURIComponent(slug)}`, rest = href.slice(own.length), section = rest.match(/^\/([^/?#]+)/)?.[1];
   if (section !== undefined && !(embeddedSections as readonly string[]).includes(section)) return null;
   return `${base}${rest}`;
+}
+
+/** A link to the community's own address (one of its screens), as opposed to another community or another part of the app. */
+export function leavesForOwn(href: string, slug: string) {
+  const own = `/communities/${encodeURIComponent(slug)}`;
+  return href === own || href.startsWith(`${own}/`) || href.startsWith(`${own}?`) || href.startsWith(`${own}#`);
 }
 
 /** The community's own address for a ministry address (phones open the community in its own shell, as before). */

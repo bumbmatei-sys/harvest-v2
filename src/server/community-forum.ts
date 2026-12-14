@@ -28,16 +28,18 @@ const readable = async (tx: Transaction, tenantId: string, communityId: string) 
  * The member's view of a community, read once per page render (Phase 8 speed, 14 Dec 2026): the member frame, the page and its helpers (warnings,
  * the member list, notification and moderation counts) each ask for it, and on Cloudflare every one of those reads is its own database round trip.
  * Within one render React's request cache shares a found context for the same person and community; outside a render (route handlers, actions'
- * own reads, jobs) the cache does not apply and every call reads again. Only a found context is shared: "not a member" is always read afresh, and
+ * own reads, jobs) the cache does not apply and every call reads again. Only a found context stays shared (a read in flight is shared until it answers): "not a member" is read afresh, and
  * every read and write still runs under the person's row security or a definer that re-checks membership.
  */
-const contextMemo = cache((): Map<string, ForumContext> => new Map());
-async function context(tx: Transaction, userId: string, slug: string): Promise<ForumContext | null> {
+const contextMemo = cache((): Map<string, Promise<ForumContext | null>> => new Map());
+function context(tx: Transaction, userId: string, slug: string): Promise<ForumContext | null> {
   const memo = contextMemo(), key = `${userId}\u0000${slug}`, known = memo.get(key);
   if (known) return known;
-  const found = await readContext(tx, userId, slug);
-  if (found) memo.set(key, found);
-  return found;
+  // The read in flight is shared too (a layout and a page asking at once); "not a member" or an error is dropped, so the next ask reads again.
+  const read = readContext(tx, userId, slug);
+  memo.set(key, read);
+  read.then((found) => { if (!found && memo.get(key) === read) memo.delete(key); }, () => { if (memo.get(key) === read) memo.delete(key); });
+  return read;
 }
 async function readContext(tx: Transaction, userId: string, slug: string): Promise<ForumContext | null> {
   const parsed = communitySlug.safeParse(slug);

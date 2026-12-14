@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { communityEmbedBase, ministryReturn, toEmbedded, toOwn, validReturn } from "../../src/lib/community-embed";
+import { communityEmbedBase, leavesForOwn, ministryReturn, toEmbedded, toOwn, validReturn } from "../../src/lib/community-embed";
 
 const base = communityEmbedBase("t1", "discover", "grace");
 describe("communities inside the ministry app", () => {
@@ -26,6 +26,12 @@ describe("communities inside the ministry app", () => {
     expect(ministryReturn("/workspaces/t1/communities/joined/grace/forum")).toBeNull();
     expect(ministryReturn("/communities/grace")).toBeNull();
     expect(ministryReturn("/workspaces/../account/communities/joined/grace")).toBeNull();
+  });
+  it("tells a link to the community's own screens from other links", () => {
+    expect(leavesForOwn("/communities/grace/chat", "grace")).toBe(true);
+    expect(leavesForOwn("/communities/grace", "grace")).toBe(true);
+    expect(leavesForOwn("/communities/gracefield/chat", "grace")).toBe(false);
+    expect(leavesForOwn("/account/communities", "grace")).toBe(false);
   });
   it("uses only a stored return that is one of the two ministry pages", () => {
     expect(validReturn("/workspaces/t1/communities?view=joined")).toBe("/workspaces/t1/communities?view=joined");
