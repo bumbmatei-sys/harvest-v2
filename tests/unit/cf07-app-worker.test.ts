@@ -49,6 +49,10 @@ describe("privatePage", () => {
   it("keeps a page that sets a cookie private even when it says public", () => {
     expect(cache({ "cache-control": "public, max-age=60", "set-cookie": "a=b; Secure" })).toBe("private, no-store");
   });
+  it("tells search engines to skip a staging page and leaves other stages alone", () => {
+    expect(privatePage(new Response("x"), true).headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(privatePage(new Response("x")).headers.get("x-robots-tag")).toBeNull();
+  });
 });
 
 describe("app worker routing", () => {

@@ -18,6 +18,7 @@ import type { StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
 import { managerGivingPreview } from "./ways-to-give";
 import { can } from "../lib/permissions";
+import { screensOpen } from "./staging-screens";
 
 /**
  * The public fundraising page of a fundraiser (/give/<slug>, founder 26 Nov). Owners and admins set the address, description, cover and whether the amount
@@ -176,7 +177,7 @@ export async function confirmGiveCoverUpload(db: Database, user: string, scope: 
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
+    if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }
   return summary(file);
 }

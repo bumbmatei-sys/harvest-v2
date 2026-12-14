@@ -12,6 +12,7 @@ import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 // The optional cover image or logo of a wizard draft (founder 25 Nov, Q3). The same scanned-upload steps as event covers: a signed slot, the bytes straight
 // to storage, then the server verifies and scans, and only a ready file can be chosen. Nothing here publishes or sends anything.
@@ -64,7 +65,7 @@ export async function confirmDraftCoverUpload(db: Database, user: string, scope:
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // A skipped scan releases an image outside production only; in production it stays unavailable and can be checked again.
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
+    if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }
   return summary(file);
 }

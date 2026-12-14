@@ -11,6 +11,7 @@ import { requireLinkInBioEnabled } from "./link-in-bio";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
 import { withUser } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 // The profile photo goes through the same private upload, verification and scan path as an event cover (events-covers.ts); only the database function differs.
 const uuid = z.uuid();
@@ -52,7 +53,7 @@ export async function confirmBioPhotoUpload(db: Database, user: string, tenantId
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // A skipped scan releases an image outside production only; in production it stays unavailable and can be scanned again.
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
+    if (verdict !== "skipped" || screensOpen(env)) file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }
   return summary(file);
 }

@@ -11,6 +11,7 @@ import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
 import { withEventActor } from "./events";
+import { screensOpen } from "./staging-screens";
 
 const uuid = z.uuid();
 const uploadInput = communityUploadInput.refine(input => input.kind === "cover");
@@ -52,7 +53,7 @@ export async function confirmEventCoverUpload(db: Database, user: string, scope:
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // Same rule as community uploads: a skipped scan releases an image outside production only; in production it stays unavailable and can be scanned again.
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
+    if (verdict !== "skipped" || screensOpen(env)) file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }
   return fileSummary(file);
 }

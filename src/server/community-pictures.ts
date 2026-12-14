@@ -13,6 +13,7 @@ import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 /**
  * A community's optional square picture (0188), shown on the phone Home tiles and the community lists; initials stand in without one. The
@@ -68,7 +69,7 @@ export async function confirmCommunityPictureUpload(db: Database, user: string, 
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
+    if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }
   return summary(file);
 }

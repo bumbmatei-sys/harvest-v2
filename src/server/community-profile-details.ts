@@ -8,6 +8,7 @@ import { communityRoute } from "./community-route";
 import type { DirectoryMember } from "./community-forum";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 export const profileVisibilities = ["members", "unlisted", "private"] as const;
 export type ProfileFields = {
@@ -45,7 +46,7 @@ const saveInput = versionInput.extend({
 });
 
 export function memberProfilesEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
 }
 
 function address(slug: string) {
