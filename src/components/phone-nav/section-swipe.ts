@@ -141,7 +141,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     resetSurface();
     // scrollIntoView during the slide may have scrolled the clipped shell sideways; it must always sit at rest.
     const inset = surface?.parentElement;
-    if (inset && inset.scrollLeft !== 0) inset.scrollLeft = 0;
+    if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
     // Not arrived (given up, redirected or overtaken): the highlight goes back to the pill of the section on screen.
     if (!reveal) placeIndicator(measure(), live.current.index, false);
     if (!placeholder || !placeholderShown.current) return;
@@ -167,8 +167,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
     // off to the side, which also scrolls the clipped shell sideways: put it back before this frame paints.
     const surface = surfaceRef.current, inset = surface?.parentElement;
-    if (surface) surface.scrollTop = 0;
-    if (inset && inset.scrollLeft !== 0) inset.scrollLeft = 0;
+    surface?.scrollTo({ top: 0, behavior: "instant" });
+    if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
     if (state.slid) finish(true);
   }, [pathname, finish]);
 
@@ -199,7 +199,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const width = surface.clientWidth;
     handle.show();
     placeholderShown.current = true;
-    placeholder.style.top = `${surface.offsetTop}px`;
+    placeholder.style.setProperty("top", `${surface.offsetTop}px`);
     // The first keyframe holds the page where the finger left it, so clearing the drag's inline transform shows no jump.
     const timing: KeyframeAnimationOptions = { duration: reduced ? REVEAL_MS : durationMs, easing: reduced ? "linear" : IOS_EASE, fill: "both" };
     const out = reduced

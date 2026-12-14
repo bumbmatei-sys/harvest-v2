@@ -1,7 +1,7 @@
 "use client";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { ListSkeleton } from "@/components/crm/record-skeletons";
+import { ListSkeleton } from "@/components/list-skeleton";
 
 /** What the section swipe drives: the placeholder's element (to place and animate it), and showing or emptying it. */
 export type SectionPlaceholderHandle = { readonly element: HTMLDivElement | null; show: () => void; hide: () => void };
