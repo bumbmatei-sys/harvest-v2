@@ -1,0 +1,144 @@
+import { mkdir } from "node:fs/promises";
+import { expect as base, test, type CDPSession, type Locator, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+
+// Phone bottom bar press-and-slide (Phase 7, founder's 12 Dec 2026 staging test): real touch sequences at 390x844 on the bottom tabs. Hold a tab
+// to open its sections, slide sideways to swap the menu to the tab under the finger, slide up onto a section and let go to open it; a plain
+// sideways swipe on the bar opens the tab under the finger. Nothing navigates while the finger is down. Synthetic data and the local test
+// database only. Screenshots go to audit-shots/ (CI uploads them as an artifact).
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, hasTouch: true, viewport: { width: 390, height: 844 } });
+const dir = "audit-shots";
+
+type Point = { x: number; y: number };
+const centre = async (locator: Locator): Promise<Point> => {
+  const box = await locator.boundingBox();
+  expect(box, "an on-screen target").not.toBeNull();
+  return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+};
+/** One finger: down, moves, up, each step its own call so the test can look at the page while the finger is still down. */
+function finger(page: Page, cdp: CDPSession) {
+  let at: Point = { x: 0, y: 0 };
+  return {
+    down: async (point: Point) => { at = point; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] }); },
+    move: async (to: Point, { steps = 12, ms = 180 } = {}) => {
+      const from = at;
+      for (let i = 1; i <= steps; i++) {
+        const p = i / steps;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p, id: 1 }] });
+        await page.waitForTimeout(ms / steps);
+      }
+      at = to;
+    },
+    up: async () => { await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); },
+  };
+}
+async function shots(page: Page, name: string) {
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await page.screenshot({ path: `${dir}/phone-tab-slide-${name}-390-${mode}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
+}
+
+test("phone bottom bar: hold and slide between tabs, slide up to a section, plain swipe, vertical drag", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  await page.goto(`${root}/home`);
+  const tabs = page.getByRole("navigation", { name: "Main menu" });
+  const tab = (name: string) => tabs.getByRole("link", { name, exact: true });
+  await expect(tab("Home")).toHaveAttribute("aria-current", "page");
+  const cdp = await page.context().newCDPSession(page);
+  const f = finger(page, cdp);
+  const homeMenu = page.getByRole("menu", { name: "Home sections" }), peopleMenu = page.getByRole("menu", { name: "People sections" });
+  const names = (await tabs.getByRole("link").evaluateAll((links) => links.map((link) => link.textContent?.trim() ?? ""))).filter(Boolean);
+  expect(names.slice(0, 2)).toEqual(["Home", "People"]);
+  expect(names).toContain("Publish");
+
+  // Hold Home: its sections open (as before), and the page does not change.
+  await f.down(await centre(tab("Home")));
+  await page.waitForTimeout(700);
+  await expect(homeMenu).toBeVisible();
+  // Still holding, slide right onto People: only People's menu shows, the selection follows the finger, the address stays.
+  await f.move(await centre(tab("People")));
+  await expect(peopleMenu).toBeVisible();
+  await expect(homeMenu).toHaveCount(0);
+  await expect(tab("People")).toHaveAttribute("data-state", "on");
+  await expect(tab("Home")).toHaveAttribute("data-state", "off");
+  await expect(page).toHaveURL((url) => url.pathname === `${root}/home`);
+  // Slide up onto Connect: it is highlighted (focused) and still nothing has navigated.
+  const connect = peopleMenu.getByRole("menuitem", { name: "Connect" });
+  await f.move(await centre(connect), { steps: 8, ms: 160 });
+  await expect(connect).toBeFocused();
+  await expect(page).toHaveURL((url) => url.pathname === `${root}/home`);
+  await shots(page, "slide-up");
+  // Letting go opens Connect, and the menu closes.
+  const released = Date.now();
+  await f.up();
+  await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
+  const addressMs = Date.now() - released;
+  await expect(tab("People")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
+  console.log(`TAB_SLIDE release-to-address ${addressMs}ms`);
+
+  // A hold let go on the bar keeps the menu open (as before), and a tap on an item still works.
+  await f.down(await centre(tab("Home")));
+  await page.waitForTimeout(700);
+  await f.up();
+  await expect(homeMenu).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
+  await page.keyboard.press("Escape");
+  await expect(homeMenu).toBeHidden();
+
+  // A plain sideways swipe (no hold) from People to Publish opens Publish when the finger lifts, and no menu opens on the way.
+  const peopleAt = await centre(tab("People")), publishAt = await centre(tab("Publish"));
+  await f.down(peopleAt);
+  await f.move(publishAt, { steps: 10, ms: 150 });
+  await expect(tab("Publish")).toHaveAttribute("data-state", "on");
+  await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
+  await f.up();
+  await expect(tab("Publish")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // A short fast flick that ends on the same tab moves one tab (to the left here: Publish to the tab before it).
+  const before = names[names.indexOf("Publish") - 1];
+  const publishNow = await centre(tab("Publish"));
+  await f.down(publishNow);
+  await f.move({ x: publishNow.x - 28, y: publishNow.y }, { steps: 4, ms: 40 });
+  await f.up();
+  await expect(tab(before)).toHaveAttribute("aria-current", "page");
+
+  // A vertical drag that starts on the bar is not a tab gesture: no menu, no navigation.
+  const here = page.url();
+  const hereAt = await centre(tab(before));
+  await f.down(hereAt);
+  await f.move({ x: hereAt.x + 4, y: hereAt.y - 160 }, { steps: 10, ms: 150 });
+  await f.up();
+  await page.waitForTimeout(700);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  expect(page.url()).toBe(here);
+
+  // A plain tap still opens the tab's first page.
+  await f.down(await centre(tab("Home")));
+  await f.up();
+  await expect(tab("Home")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await shots(page, "after-tap");
+  // Desktop keeps its sidebar; the bottom bar is phones only.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await page.evaluate((value) => { const r = document.documentElement; r.dataset.theme = value; r.classList.toggle("dark", value === "dark"); }, mode);
+    await page.screenshot({ path: `${dir}/phone-tab-slide-desktop-1440-${mode}.png` });
+  }
+  expect(errors).toEqual([]);
+});
