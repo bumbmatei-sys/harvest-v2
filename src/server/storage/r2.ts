@@ -3,7 +3,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { downloadDisposition } from "../../lib/download-filename";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE } from "../../lib/files";
-import { InvalidStoredFile, downloadExpiry, type StorageAdapter, type UploadObject } from "./adapter";
+import { coverMimes } from "../../lib/forum";
+import { InvalidStoredFile, downloadExpiry, type ImageMime, type StorageAdapter, type UploadObject } from "./adapter";
 import { inspectFileBytes } from "./inspect";
 
 // The subset of the native R2 binding used by the file adapter, also implemented by tests.
@@ -26,7 +27,8 @@ const grantSchema = z.object({
   expires: z.number().int(),
   subject: z.string().min(1).nullable(),
   transfer: z.discriminatedUnion("method", [
-    z.object({ method: z.literal("GET"), name: z.string().max(200) }),
+    // `inline`: an image shown in the page (a cover or picture checked at upload), served with its own type like the S3 adapter's inlineImage.
+    z.object({ method: z.literal("GET"), name: z.string().max(200), inline: z.enum(coverMimes).optional() }),
     z.object({
       method: z.literal("PUT"), mime: z.enum(FILE_MIME_TYPES), size: z.number().int().positive().max(MAX_FILE_SIZE),
       checksum: z.string().regex(/^[a-f0-9]{64}$/),
@@ -56,8 +58,8 @@ export class R2FileStorage implements StorageAdapter {
       headers: { "Content-Type": input.mime, "If-None-Match": "*" }, expiresIn };
   }
 
-  async presignDownload(key: string, name: string, options?: { expiresIn?: number }) {
-    return this.url(key, { method: "GET", name }, downloadExpiry(options?.expiresIn));
+  async presignDownload(key: string, name: string, options?: { inlineImage?: ImageMime; expiresIn?: number }) {
+    return this.url(key, { method: "GET", name, ...(options?.inlineImage ? { inline: options.inlineImage } : {}) }, downloadExpiry(options?.expiresIn));
   }
 
   async inspect(key: string, expected: { size: number; mime: string; name: string }) {
@@ -101,8 +103,8 @@ export class R2FileStorage implements StorageAdapter {
       const object = await this.bucket.get(grant.key);
       if (!object) return new Response(null, { status: 404 });
       return new Response(object.body, { headers: {
-        "Content-Length": String(object.size), "Content-Type": "application/octet-stream",
-        "Content-Disposition": downloadDisposition(transfer.name),
+        "Content-Length": String(object.size), "Content-Type": transfer.inline ?? "application/octet-stream",
+        "Content-Disposition": transfer.inline ? "inline" : downloadDisposition(transfer.name),
       } });
     }
     if (request.headers.get("origin") !== this.origin) {

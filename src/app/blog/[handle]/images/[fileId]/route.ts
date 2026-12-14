@@ -2,7 +2,7 @@ import { getDb } from "@/db/client";
 import { blogEnabled } from "@/server/blog-mode";
 import { publicBlogImage } from "@/server/blog";
 import { throttlePublicRead } from "@/server/public-read-limit";
-import { getStorage } from "@/server/storage";
+import { getFileStorage } from "@/server/storage";
 
 export const runtime = "nodejs";
 const notFound = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -16,7 +16,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   try {
     const file = await publicBlogImage(getDb(), handle, fileId);
     if (!file) return notFound();
-    const url = await getStorage().presignDownload(file.key, file.name, { inlineImage: file.mime as "image/jpeg" | "image/png" | "image/webp" });
+    const url = await getFileStorage(null).presignDownload(file.key, file.name, { inlineImage: file.mime as "image/jpeg" | "image/png" | "image/webp" });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
   } catch { return notFound(); }
 }

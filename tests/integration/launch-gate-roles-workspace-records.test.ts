@@ -4,7 +4,7 @@ import { seedWorkspaceRecords, workspaceRecordCases } from "../helpers/role-matr
 
 vi.mock("@/server/storage", async (original) => {
   const { eventStorage } = await import("../helpers/role-matrix/event-storage");
-  return { ...await original<typeof import("@/server/storage")>(), getStorage: eventStorage, getFileStorage: eventStorage };
+  return { ...await original<typeof import("@/server/storage")>(), getStorage: eventStorage, getFileStorage: eventStorage, imageStorage: () => eventStorage };
 });
 
 runRoleMatrix(workspaceRecordCases, seedWorkspaceRecords);
