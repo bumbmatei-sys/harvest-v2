@@ -89,13 +89,109 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   const placeholder = page.locator("[data-section-placeholder]");
   await expect(placeholder).toBeVisible();
   await expect(placeholder.getByRole("status", { name: "Loading section" })).toBeVisible();
-  await expect(current(page)).toHaveAttribute("href", hrefs[0]);
   await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().right ?? 1)).toBeLessThanOrEqual(0);
   release();
   await at(1);
   await expect(placeholder).toBeHidden();
   await page.unroute(next);
   await swipeRight(page, cdp);
+  await at(0);
+
+  // A pill clicked during a change ends on the clicked section, whichever request answers first; a click on the section the swipe started from
+  // ends there; losing the connection mid-change leaves nothing hidden or shifted. Under Next 16 a prefetched section takes its address about
+  // 70 ms after the release, before its data, so a change normally ends when the slide does.
+  const stalled: { path: string; resolve: () => void }[] = [];
+  const requests: string[] = [];
+  const unstall = (path?: string) => {
+    for (const entry of [...stalled]) if (!path || entry.path === path) { stalled.splice(stalled.indexOf(entry), 1); entry.resolve(); }
+  };
+  const later = (url: URL) => url.pathname === hrefs[0] || url.pathname === hrefs[1] || url.pathname === hrefs[2];
+  await page.route(later, async (route) => {
+    const headers = route.request().headers();
+    const path = new URL(route.request().url()).pathname;
+    if (headers.rsc === "1" && headers["next-router-prefetch"]) requests.push(`prefetch ${path.split("/").slice(3).join("/")}`);
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) {
+      requests.push(path.split("/").slice(3).join("/"));
+      await new Promise<void>((resolve) => { stalled.push({ path, resolve }); });
+    }
+    // A request the router gave up on while it was held is already closed; nothing is left to send.
+    await route.continue().catch(() => undefined);
+  });
+  // What the screen did, for the failure message: each change of address or of the placeholder, with its time.
+  const timeline = async () => page.evaluate(() => (window as unknown as { __swipeTimeline?: string[] }).__swipeTimeline?.join(" | ") ?? "");
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { __swipeTimeline?: string[] }).__swipeTimeline = log;
+    const t0 = performance.now();
+    let last = "";
+    const tick = () => {
+      const placeholder = document.querySelector<HTMLElement>("[data-section-placeholder]");
+      const now = `${location.pathname.split("/").slice(3).join("/")} ${placeholder && !placeholder.hidden ? "placeholder" : "page"}`;
+      if (now !== last) { log.push(`${Math.round(performance.now() - t0)}ms ${now}`); last = now; }
+      if (log.length < 200) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    // Taps on links, before and after the page's own handlers, and how much the content area holds when the address changes.
+    const href = (event: Event) => ((event.target as Element | null)?.closest("a")?.getAttribute("href") ?? "").split("/").slice(3).join("/");
+    document.addEventListener("click", (event) => log.push(`${Math.round(performance.now() - t0)}ms click ${href(event)}`), true);
+    window.addEventListener("click", (event) => log.push(`${Math.round(performance.now() - t0)}ms click handled prevented=${event.defaultPrevented}`));
+    const content = () => document.querySelector("[data-shell-content]")?.textContent?.trim().length ?? -1;
+    let lastPath = location.pathname;
+    setInterval(() => { if (location.pathname !== lastPath) { lastPath = location.pathname; log.push(`${Math.round(performance.now() - t0)}ms content ${content()} chars`); } }, 20);
+  });
+  // A pill clicked while the slide runs. The click is sent to the link itself: in CI a touch tap straight after the swipe produced no click
+  // event at all (the browser's own gesture handling swallowed it; d396fd1's log showed no click), which says nothing about the app.
+  const click = (index: number) => pills.getByRole("link").nth(index).evaluate((link: HTMLElement) => link.click());
+  const failure = async (error: unknown) => new Error(`${(error as Error).message}\nrequests: ${requests.join(", ")}\nscreen: ${await timeline()}`);
+  await swipeLeft(page, cdp);
+  await click(2);
+  // The section the click replaced answers first, then the clicked one: the clicked section opens and stays open once every request has
+  // answered.
+  unstall(hrefs[1]);
+  await page.waitForTimeout(600);
+  try {
+    await expect.poll(async () => { unstall(hrefs[2]); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
+    await at(2);
+    unstall();
+    await page.waitForTimeout(800);
+    expect(new URL(page.url()).pathname).toBe(hrefs[2]);
+  } catch (error) { throw await failure(error); }
+  await expect(placeholder).toBeHidden();
+  console.log(`SECTION_SWIPE_RETARGET requests: ${requests.join(", ")}; screen: ${await timeline()}`);
+  // The other order: the clicked section answers first, and the replaced one answering later does not take the screen back.
+  await swipeRight(page, cdp);
+  await click(0);
+  try {
+    await expect.poll(async () => { unstall(hrefs[0]); return new URL(page.url()).pathname; }).toBe(hrefs[0]);
+    await at(0);
+    unstall();
+    await page.waitForTimeout(800);
+    expect(new URL(page.url()).pathname).toBe(hrefs[0]);
+  } catch (error) { throw await failure(error); }
+  await expect(placeholder).toBeHidden();
+  // A click on the section the swipe started from, while the slide runs: the screen ends on that section, at rest, whatever answers when.
+  await click(2);
+  await expect.poll(async () => { unstall(); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
+  await at(2);
+  await swipeRight(page, cdp);
+  await click(2);
+  try {
+    await expect.poll(async () => { unstall(); await page.waitForTimeout(300); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
+    unstall();
+    await page.waitForTimeout(800);
+    expect(new URL(page.url()).pathname).toBe(hrefs[2]);
+  } catch (error) { throw await failure(error); }
+  await at(2);
+  await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().left ?? -1)).toBe(0);
+  // Losing the connection mid-change leaves nothing hidden or shifted (what the router shows next is its own offline handling).
+  await swipeRight(page, cdp);
+  await page.context().setOffline(true);
+  await expect(placeholder).toBeHidden();
+  await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().left ?? -1)).toBe(0);
+  await page.context().setOffline(false);
+  unstall();
+  await page.unroute(later);
+  await page.goto(hrefs[0]);
   await at(0);
 
   // A short slow drag springs back without navigating.
