@@ -115,4 +115,10 @@ test("phone section swipe: time from release to motion and to the new section (s
   };
   console.log(`SECTION_SWIPE_MEASURE ${JSON.stringify(summary)}`);
   test.info().annotations.push({ type: "section-swipe-measure", description: JSON.stringify(summary) });
+  // The page starts moving within a few frames of the release, whatever the server is doing, and the new section still arrives.
+  for (const result of results) {
+    expect(result.motionMs, "the slide starts").not.toBeNull();
+    expect(result.contentMs, "the new section shows").not.toBeNull();
+  }
+  expect(summary.medianMotionMs).toBeLessThan(150);
 });

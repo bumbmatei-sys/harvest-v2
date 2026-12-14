@@ -36,7 +36,10 @@ const swipeLeft = async (page: Page, cdp: CDPSession, y?: number) => { const at 
 const swipeRight = async (page: Page, cdp: CDPSession, y?: number) => { const at = y ?? await quietY(page); await drag(page, cdp, { x: 70, y: at }, { x: 320, y: at }); };
 /** Waits until no section transition is running and the page sits at rest. */
 async function settled(page: Page) {
-  await expect.poll(() => page.evaluate(() => !document.documentElement.dataset.sectionSwipe && !(document.querySelector("main")?.style.transform ?? "").includes("px"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const main = document.querySelector("main"), placeholder = document.querySelector<HTMLElement>("[data-section-placeholder]");
+    return (!placeholder || placeholder.hidden) && !(main?.style.transform ?? "").includes("px") && !(main?.getAnimations() ?? []).some((animation) => animation.playState === "running");
+  })).toBe(true);
   await page.waitForTimeout(150);
 }
 
@@ -69,6 +72,29 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   // A left swipe opens the next section; a right swipe goes back.
   await swipeLeft(page, cdp);
   await at(1);
+  await swipeRight(page, cdp);
+  await at(0);
+
+  // The release never waits on the server (Phase 8 Step 3): with the next section held back, the placeholder slides in at once, the page is
+  // not frozen, and the new section replaces the placeholder when it arrives.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const next = (url: URL) => url.pathname === hrefs[1];
+  await page.route(next, async (route) => {
+    const headers = route.request().headers();
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) await held;
+    await route.continue();
+  });
+  await swipeLeft(page, cdp);
+  const placeholder = page.locator("[data-section-placeholder]");
+  await expect(placeholder).toBeVisible();
+  await expect(placeholder.getByRole("status", { name: "Loading section" })).toBeVisible();
+  await expect(current(page)).toHaveAttribute("href", hrefs[0]);
+  await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().right ?? 1)).toBeLessThanOrEqual(0);
+  release();
+  await at(1);
+  await expect(placeholder).toBeHidden();
+  await page.unroute(next);
   await swipeRight(page, cdp);
   await at(0);
 
