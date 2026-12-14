@@ -206,3 +206,40 @@ test("phone section swipe: founder demo video", async ({ browser }) => {
   await video.saveAs(join(out!, "phone-section-swipe.webm"));
   await video.delete();
 });
+
+// Screens for the founder (CI uploads audit-shots/): the placeholder mid-change and the settled section on a phone, light and dark, and the
+// desktop page, which this change leaves as it was. Never committed.
+test("phone section swipe: screenshots of the placeholder, light and dark", async ({ page }) => {
+  test.setTimeout(180_000);
+  const dir = process.env.SWIPE_SHOTS ?? "audit-shots/section-swipe";
+  await mkdir(dir, { recursive: true });
+  const { hrefs, cdp } = await setUp(page);
+  const waiting: (() => void)[] = [];
+  const release = () => { for (const resolve of waiting.splice(0)) resolve(); };
+  const next = (url: URL) => url.pathname === hrefs[1] || url.pathname === hrefs[0];
+  await page.route(next, async (route) => {
+    const headers = route.request().headers();
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) await new Promise<void>((resolve) => { waiting.push(resolve); });
+    await route.continue();
+  });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await settled(page);
+    await page.screenshot({ path: join(dir, `phone-${scheme}-section.png`) });
+    const forward = new URL(page.url()).pathname === hrefs[0];
+    if (forward) await swipeLeft(page, cdp); else await swipeRight(page, cdp);
+    await expect(page.locator("[data-section-placeholder]")).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: join(dir, `phone-${scheme}-placeholder.png`) });
+    release();
+    await expect(page).toHaveURL((url) => url.pathname === hrefs[forward ? 1 : 0]);
+    await settled(page);
+  }
+  await page.unroute(next);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(dir, `desktop-${scheme}.png`) });
+  }
+});
