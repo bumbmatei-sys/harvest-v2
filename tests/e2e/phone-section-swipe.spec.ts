@@ -114,7 +114,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
       requests.push(path.split("/").slice(3).join("/"));
       await new Promise<void>((resolve) => { stalled.push({ path, resolve }); });
     }
-    await route.continue();
+    // A request the router gave up on while it was held is already closed; nothing is left to send.
+    await route.continue().catch(() => undefined);
   });
   // What the screen did, for the failure message: each change of address or of the placeholder, with its time.
   const timeline = async () => page.evaluate(() => (window as unknown as { __swipeTimeline?: string[] }).__swipeTimeline?.join(" | ") ?? "");
@@ -188,8 +189,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await expect(placeholder).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().left ?? -1)).toBe(0);
   await page.context().setOffline(false);
-  await page.unroute(later);
   unstall();
+  await page.unroute(later);
   await page.goto(hrefs[0]);
   await at(0);
 
