@@ -14,13 +14,14 @@ import { inspectCommunityUpload } from "./files/community-upload-verification";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { workerSettings } from "./worker-settings";
 import { withUser } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 // PR 4b: member uploads (post covers and attachments). Same verification path as ministry files (presigned PUT,
 // byte inspection, scanner), but readable by the whole community, so a file is released ONLY on a clean scan.
 // Outside production a skipped scan also releases it, so the feature can be developed; production stays closed
 // until a real malware scanner is wired (activation gate).
 export function communityUploadReleased(verdict: "clean" | "infected" | "skipped", env: Record<string, string | undefined> = process.env) {
-  return verdict === "clean" || (verdict === "skipped" && env.NODE_ENV !== "production");
+  return verdict === "clean" || (verdict === "skipped" && screensOpen(env));
 }
 
 type Outcome = { outcome: string; id: string | null };

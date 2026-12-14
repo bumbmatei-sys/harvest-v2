@@ -1,6 +1,6 @@
 import { getDb } from "../db/client";
 import { newsletterSuppressionHealth } from "./newsletter-campaigns/suppression-keys";
-import { newsletterEnabled } from "./newsletter";
+import { newsletterPublicEnabled } from "./newsletter";
 import { confirmNewsletterSignup, newsletterSignupNotice, startNewsletterSignup, unsubscribeNewsletter } from "./newsletter-public";
 
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" };
@@ -28,13 +28,13 @@ async function bodyText(request: Request) {
 }
 
 export function newsletterPublicInfo(kind: "signup" | "unsubscribe") {
-  if (!newsletterEnabled()) return new Response(null, { status: 404, headers });
+  if (!newsletterPublicEnabled()) return new Response(null, { status: 404, headers });
   return Response.json(kind === "signup" ? { purpose: "newsletter", notice: newsletterSignupNotice, confirmationRequired: true } :
     { scopes: ["list", "all"] }, { headers });
 }
 
 export async function newsletterPublicPost(request: Request, kind: "signup" | "confirm" | "unsubscribe") {
-  if (!newsletterEnabled()) return new Response(null, { status: 404, headers });
+  if (!newsletterPublicEnabled()) return new Response(null, { status: 404, headers });
   if (newsletterSuppressionHealth().status === "missing") {
     console.error("NEWSLETTER_SUPPRESSION_KEYS_UNAVAILABLE");
     return new Response(null, { status: 503, headers });

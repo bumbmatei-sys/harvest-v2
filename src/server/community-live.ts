@@ -9,6 +9,7 @@ import { communitiesEnabled } from "./communities-mode";
 import { requireDocsEnabled } from "./docs-access";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
+import { screensOpen } from "./staging-screens";
 
 export type LiveEventRecord = {
   id: string; community_id: string; title: string; provider_video_id: string;
@@ -20,7 +21,7 @@ export type LiveEventRecord = {
 
 /** L1 is synthetic/local only; the existing community enable flag cannot activate Live in production. */
 export function communityLiveEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && communitiesEnabled(env);
 }
 function enabled() { if (!communityLiveEnabled()) throw new AccessError(404, message("Errors.communityNotFound")); }
 export const liveEventInput = z.object({

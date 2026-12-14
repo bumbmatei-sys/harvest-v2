@@ -14,9 +14,10 @@ import { communityRoute } from "./community-route";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 import { harvestDeleteOwn } from "./community-takedown";
+import { screensOpen } from "./staging-screens";
 
 export function communityChatEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && communitiesEnabled(env);
 }
 const notFound = () => new AccessError(404, message("Errors.communityNotFound"));
 function enabled() { if (!communityChatEnabled()) throw notFound(); }

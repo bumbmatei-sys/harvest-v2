@@ -13,6 +13,7 @@ import { noOpScanner, type FileScanner } from "../files/scanner";
 import { AccessError } from "../permissions";
 import type { StorageAdapter } from "../storage/adapter";
 import { audit, unavailable, withNewsletter } from "./access";
+import { screensOpen } from "../staging-screens";
 
 const mimes = [...newsletterImageMimes];
 type Row = typeof files.$inferSelect;
@@ -57,13 +58,13 @@ export async function confirmNewsletterImageUpload(db: Database, storage: Storag
   if (file.status === "pending") file = (await setStatus(await inspectCommunityUpload(storage, file), "pending")) ?? file;
   if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
-    if (verdict !== "skipped" || env.NODE_ENV !== "production") file = (await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined", "uploaded")) ?? file;
+    if (verdict !== "skipped" || screensOpen(env)) file = (await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined", "uploaded")) ?? file;
   }
   return present(file);
 }
 
 /** A thumbnail suggestion from a YouTube link: fetched server side from the fixed image host using only the parsed video id, stored and scanned like any upload. Non-production only. */
-export function thumbnailSuggestionsEnabled(env: Record<string, string | undefined> = process.env) { return env.NODE_ENV !== "production"; }
+export function thumbnailSuggestionsEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env); }
 export async function suggestVideoThumbnail(db: Database, storage: StorageAdapter, actor: string, workspace: string, raw: unknown,
   options: { fetcher?: typeof fetch; scanner?: FileScanner; env?: Record<string, string | undefined> } = {}) {
   const env = options.env ?? process.env, fetcher = options.fetcher ?? fetch;

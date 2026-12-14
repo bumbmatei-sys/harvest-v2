@@ -32,10 +32,12 @@ export function holdUntilDone(response: Response, done: () => void): Response {
 
 /** Tenant pages are never shared-cacheable; public caching needs an explicit policy (PRD section 8). A response that
  * sets a cookie is always private, even if it says public, so the edge can never cache a session cookie. */
-export function privatePage(response: Response) {
+export function privatePage(response: Response, noindex = false) {
   const result = new Response(response.body, response);
   const explicitlyPublic = /\bpublic\b/.test(result.headers.get("cache-control") ?? "");
   if (!explicitlyPublic || result.headers.has("set-cookie")) result.headers.set("Cache-Control", "private, no-store");
+  // Staging shows every screen, public pages included (founder, 13 Dec 2026), so search engines are told to leave the whole staging site alone.
+  if (noindex) result.headers.set("X-Robots-Tag", "noindex, nofollow");
   return result;
 }
 
@@ -72,7 +74,7 @@ export function createAppWorker(pages: PageHandler) {
         const scope = workerSettings.run(settings, () => withScope(runtime, settings, request, async () => {
           const response = await pages.fetch(request, env as never, ctx);
           answered = true;
-          resolve(privatePage(holdUntilDone(response, release)));
+          resolve(privatePage(holdUntilDone(response, release), settings.stage === "staging"));
           await released;
         }));
         ctx.waitUntil(scope.catch(() => { console.error("worker_page_scope_failed"); }));

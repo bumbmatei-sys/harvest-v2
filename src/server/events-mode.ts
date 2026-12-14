@@ -1,5 +1,6 @@
 import { communitiesEnabled } from "./communities-mode";
+import { screensOpen } from "./staging-screens";
 
 export function eventsEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && communitiesEnabled(env);
 }

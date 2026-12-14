@@ -7,6 +7,7 @@ import { seedSyntheticInbox } from "./social/inbox-fixtures";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { defaultSocialDeps, type SocialDeps } from "./social/registry";
+import { screensOpen } from "./staging-screens";
 
 /**
  * Non-production gate for the Social Publish routes and screens, so they can be exercised in development and browser tests.
@@ -17,7 +18,7 @@ import { defaultSocialDeps, type SocialDeps } from "./social/registry";
  * - SOCIAL_INTEGRATION_ENABLED and ZERNIO_LIVE_NETWORK stay the literal `false`, and the registry sender accessor still throws: nothing is sent to a person.
  */
 export function socialPublishGateOpen(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
 }
 /** The synthetic credential and one synthetic account per platform the test provider offers; these are fixed public test values, not secrets. */
 export const SOCIAL_TEST_CREDENTIAL = "harvest-test-credential";

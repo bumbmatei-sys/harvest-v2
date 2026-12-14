@@ -12,6 +12,7 @@ import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { workFingerprint } from "./jobs/primitives";
+import { screensOpen } from "./staging-screens";
 
 /**
  * Fundraising pledge campaigns (docs/superpowers/specs/2026-11-17-fundraising-pledge-campaigns-design.md, slices F1 and F3 for staff).
@@ -20,7 +21,7 @@ import { workFingerprint } from "./jobs/primitives";
  * Audit rows carry ids, states and field names, never names, contact details or amounts.
  */
 export function fundraisingEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production";
+  return screensOpen(env) && env.VERCEL_ENV !== "production";
 }
 
 const PAGE = 200;

@@ -4,9 +4,10 @@ import { communitiesEnabled } from "./communities-mode";
 import type { OfficeDeps } from "./office-provider/connections";
 import { FakeOfficeProvider } from "./office-provider/fake-provider";
 import { OfficeMailReview } from "./office-provider/review";
+import { screensOpen } from "./staging-screens";
 
 export function officeGateOpen(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
+  return screensOpen(env) && env.VERCEL_ENV !== "production" && communitiesEnabled(env);
 }
 
 let synthetic: OfficeDeps | undefined;

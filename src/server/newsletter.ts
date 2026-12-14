@@ -10,7 +10,10 @@ import { loadDefinitions, resolveState } from "./crm-filters";
 import { peopleQuery } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
-export function newsletterEnabled(env: Record<string, string | undefined> = process.env) { return env.NODE_ENV !== 'production'; }
+import { screensOpen } from "./staging-screens";
+export function newsletterEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env); }
+/** Public sign-up, confirmation and unsubscribe collect addresses from anyone, so they keep the plain production check and stay off on staging (public intake). */
+export function newsletterPublicEnabled(env: Record<string, string | undefined> = process.env) { return env.NODE_ENV !== 'production'; }
 export function requireNewsletterEnabled() { if (!newsletterEnabled())
     throw new AccessError(404, message('Errors.thisViewIsNotAvailable')); }
 const missing = () => new AccessError(404, message('Errors.thisContactIsNotAvailableInThisWorkspace'));
