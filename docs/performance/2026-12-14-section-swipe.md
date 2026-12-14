@@ -11,8 +11,8 @@ page, so every section that takes a while on the server looked like a frozen app
 - **The release never waits for the server.** The page carries on from where the finger left it, at the finger's speed (the existing
   momentum-matched 280 to 380 ms slide from `src/lib/section-swipe.ts`), while a placeholder slides in from the same side. The router starts
   fetching the new section at the same moment.
-- **The new section replaces the placeholder once it has rendered and the slide has ended** (a 150 ms cross-fade), so the section's own render
-  never lands in the middle of the slide on screen. The slide runs through the Web Animations API on transform only (opacity only under reduced
+- **The new section replaces the placeholder once its address has changed and the slide has ended** (a 150 ms cross-fade), so the section's
+  own render never lands in the middle of the slide on screen (see "What the logs showed" for what that means for a slow section). The slide runs through the Web Animations API on transform only (opacity only under reduced
   motion), which the browser keeps moving even while the page renders.
 - **The placeholder** is the shared list skeleton (`src/components/list-skeleton.tsx`, the same one the CRM list loading screens use), shown
   by `src/components/phone-nav/section-placeholder.tsx`. It is empty at rest and rendered on demand, so no page carries a second skeleton and
@@ -28,6 +28,20 @@ page, so every section that takes a while on the server looked like a frozen app
   when that happens. A tap on the section still on screen gives it back at once, and returns to it if the replaced request lands anyway.
 - The View Transition CSS is removed from `src/app/globals.css`. Gestures are unchanged: sideways only after a 10 px lock, never in
   sideways scrollers (wide tables), carousels, drag handles, editors, text fields, menus or overlays, and vertical scrolling stays with the browser.
+
+## What the logs showed (PR 578, 14 Dec 2026)
+
+A timeline recorded in CI (`tests/e2e/phone-section-swipe.spec.ts`, every address and placeholder change per frame, every section request and
+every click) showed two things the first measurements did not:
+
+- **A prefetched section takes its address about 70 ms after the release, before its data.** Under Next 16 a section whose route was
+  prefetched (the swipe prefetches both neighbours, and the pills are links that prefetch) commits its address at once with what the prefetch
+  holds (87 characters of text in the test) and fills in the rest when its data arrives. The swipe counts the address as arrival, so the
+  placeholder gives way when the slide ends, and the section's own content appears as its data comes in. The placeholder therefore covers the
+  slide, not the whole server wait. Covering the rest is the job of the per-section loading outlines (Phase 8 step 4), which Next shows in that
+  same moment. This is also why the "content" times above vary between runs: they time the end of the slide, not the section's data.
+- **A touch tap straight after a swipe produced no click at all** in CI's Chromium (logged with a document-level listener), so the earlier
+  failure of the pill-tap test said nothing about the app. The test now sends the click to the link itself.
 
 ## Why not Embla
 
