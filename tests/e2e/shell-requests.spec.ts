@@ -31,6 +31,9 @@ test("the shell sends no burst: sidebar links prefetch on pointing only, and the
   const raw = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href") ?? ""));
   const hrefs = raw.map((href) => new URL(href, origin).pathname);
   expect(hrefs.length).toBeGreaterThan(3);
+  // Next would prefetch every link in view right after load; give it time to (and the streamed page time to show its own links, such as
+  // People's Import button, which arrives after the sidebar), then check none of the sidebar's did.
+  await page.waitForTimeout(3_000);
   // The page itself may link to the same pages (People's Import button goes to Imports) and those page links keep Next's prefetch, so only
   // pages that no link outside the sidebar points to can show that the sidebar's own links stay quiet.
   const outside = await page.locator(`a[href^="${root}/"]:visible`).evaluateAll((nodes) =>
@@ -38,8 +41,6 @@ test("the shell sends no burst: sidebar links prefetch on pointing only, and the
   const elsewhere = new Set(outside.map((href) => new URL(href, origin).pathname));
   const sidebarOnly = hrefs.filter((path) => !elsewhere.has(path));
   expect(sidebarOnly.length).toBeGreaterThan(3);
-  // Next would prefetch every link in view right after load; give it time to, then check none of the sidebar's did.
-  await page.waitForTimeout(3_000);
   expect(seen.prefetched.filter((path) => sidebarOnly.includes(path))).toEqual([]);
 
   // Pointing at a link with the mouse asks for that page ahead.
