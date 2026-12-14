@@ -14,6 +14,12 @@ export function getFileStorage(subject: string | null) {
   return scope ? new R2FileStorage(scope.bucket, scope.origin, scope.grantSecret, subject) : getStorage();
 }
 
+/**
+ * The storage an image route (covers, community pictures, the link-in-bio photo, banner and gallery) passes to its service: R2 inside the
+ * Worker, the S3 singleton on Node. `subject` is the signed-in user an R2 upload grant is bound to; reads and checks pass none.
+ */
+export const imageStorage = (subject: string | null = null) => () => getFileStorage(subject);
+
 /** Streams a private object after the caller authorizes the exact key. */
 export async function openPrivateFile(key: string) {
   const scope = workerSettings.getStore();

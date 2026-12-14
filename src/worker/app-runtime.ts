@@ -4,3 +4,4 @@ export { legacyRedirect, servesRequestOrigin } from "@/lib/site-address";
 export { withWorkerRequest } from "@/server/auth-instance";
 export { readWorkerSettings, workerSettings } from "@/server/worker-settings";
 export { fetchBufferedApi, isBufferedApiRequest } from "./buffered-api";
+export { withPageAfterWork } from "@/server/after-page";

@@ -24,6 +24,19 @@ committed. Synthetic users keep the mailbox, everyone else is refused, and no ot
 the prompt: `<founder-email>`); turn it off with `wrangler secret delete STAGING_REAL_EMAIL_ALLOWLIST --name harvest-staging`.
 Details, the API form and the check: `docs/runbooks/email-sending.md`, "Staging: real sign-in codes".
 
+Test-only secrets for the screens staging shows (founder, 13 Dec: every section on; nothing is sent), each a fresh random value set with
+`wrangler secret put <NAME> --name harvest-staging` and never committed:
+
+| Secret | Value | Needed by |
+| --- | --- | --- |
+| `HARVEST_CONNECT_TEST_KEY` | 64 hex characters (`openssl rand -hex 32`) | Social: linking the in-memory test account (its credential is sealed under this key) |
+| `HARVEST_NEWSLETTER_SUPPRESSION_KEYS` | JSON list with one 64-hex key, e.g. `["<openssl rand -hex 32>"]` | Newsletter recipients and statistics; without it every new isolate logs `newsletter_suppression_key_ring` missing |
+| `HARVEST_NEWSLETTER_TOKEN_KEY` | 64 hex characters | Newsletter confirmation and preference links |
+
+A deploy does not apply database migrations: apply each new migration to `cf-staging` (restore branch first) before deploying code that
+reads it. On 14 Dec main had 0243 while `cf-staging` stopped at 0242, and the product page failed on the missing
+`catalog_lessons.duration_minutes`.
+
 ## One-time GitHub setup (founder)
 
 1. Cloudflare: My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers** (account: Bumbmatei@gmail.com's Account).

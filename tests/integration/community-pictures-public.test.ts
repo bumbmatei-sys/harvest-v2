@@ -3,7 +3,10 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
-vi.mock("../../src/server/storage", () => ({ getStorage: () => ({ presignDownload: async (key: string) => `https://files.example.invalid/signed?object=${encodeURIComponent(key)}` }) }));
+vi.mock("../../src/server/storage", () => {
+  const signed = { presignDownload: async (key: string) => `https://files.example.invalid/signed?object=${encodeURIComponent(key)}` };
+  return { getStorage: () => signed, getFileStorage: () => signed, imageStorage: () => () => signed };
+});
 import { testDatabase } from "../database";
 import { communityPictureFiles, users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";

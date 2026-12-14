@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { getDraftCoverUrl, setDraftCover } from "@/server/campaign-wizard-cover";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
-import { getStorage } from "@/server/storage";
+import { imageStorage } from "@/server/storage";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ tenantId: string; draftId: string }> };
@@ -11,7 +11,7 @@ const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request, context: Context) {
   try {
     const user = await verifiedUser(request);
-    return Response.json(await getDraftCoverUrl(getDb(), user, await context.params, getStorage), { headers });
+    return Response.json(await getDraftCoverUrl(getDb(), user, await context.params, imageStorage()), { headers });
   } catch (error) { return errorResponse(error); }
 }
 

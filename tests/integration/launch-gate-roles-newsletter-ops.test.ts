@@ -4,7 +4,7 @@ import { newsletterOpsCases, newsletterOpsCollaborators, seedNewsletterOps } fro
 
 vi.mock("@/server/storage", async (original) => {
   const { eventStorage } = await import("../helpers/role-matrix/event-storage");
-  return { ...await original<typeof import("@/server/storage")>(), getStorage: eventStorage, getFileStorage: eventStorage };
+  return { ...await original<typeof import("@/server/storage")>(), getStorage: eventStorage, getFileStorage: eventStorage, imageStorage: () => eventStorage };
 });
 
 // Automations run only behind their synthetic switch; the provider stays the in-memory synthetic one.

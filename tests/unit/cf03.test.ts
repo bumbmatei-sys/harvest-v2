@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { getFileStorage, getStorage } from "../../src/server/storage";
+import { getFileStorage, getStorage, imageStorage } from "../../src/server/storage";
 import { R2FileStorage, type FileBucket } from "../../src/server/storage/r2";
-import { readWorkerSettings, type WorkerBindings } from "../../src/server/worker-settings";
+import { readWorkerSettings, workerSettings, type WorkerBindings } from "../../src/server/worker-settings";
 import { checkForLeaks } from "../cf03/leak-scan";
 
 vi.mock("server-only", () => ({}));
@@ -99,6 +99,34 @@ it("rejects expired or wrong-method grants and reads bytes through the fake", as
     mime: "text/plain", size: 12, checksum: createHash("sha256").update("fake storage").digest("hex"),
   });
   await expect(storage.inspect("key", { mime: "application/pdf", size: 12, name: "fixture.pdf" })).rejects.toThrow();
+});
+
+it("serves an image grant inline with its own type and every other grant as an attachment", async () => {
+  const storage = new R2FileStorage(fakeBucket, "https://preview.example.invalid", secret());
+  const image = await storage.transfer(new Request(await storage.presignDownload("k", "cover.png", { inlineImage: "image/png" })), async () => undefined);
+  expect(image.status).toBe(200);
+  expect(image.headers.get("content-type")).toBe("image/png");
+  expect(image.headers.get("content-disposition")).toBe("inline");
+  const file = await storage.transfer(new Request(await storage.presignDownload("k", "notes.txt")), async () => undefined);
+  expect(file.headers.get("content-type")).toBe("application/octet-stream");
+  expect(file.headers.get("content-disposition")).toMatch(/^attachment/);
+});
+
+it("gives image routes R2 inside the Worker (uploads bound to the signed-in user) and the S3 singleton on Node", async () => {
+  vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:1");
+  vi.stubEnv("S3_BUCKET", "node-fixture");
+  vi.stubEnv("S3_ACCESS_KEY_ID", secret());
+  vi.stubEnv("S3_SECRET_ACCESS_KEY", secret());
+  vi.stubEnv("S3_REGION", "auto");
+  expect(imageStorage("uploader")()).toBe(getStorage());
+  const settings = readWorkerSettings({ ...fixture(), HARVEST_ENV: "staging", BETTER_AUTH_URL: "https://staging.example.invalid" });
+  await workerSettings.run(settings, async () => {
+    const upload = imageStorage("uploader")();
+    expect(upload).toBeInstanceOf(R2FileStorage);
+    const grant = await upload.presignUpload("k", { mime: "image/png", size: 4, checksum: "a".repeat(64) });
+    expect(new URL(grant.url).origin).toBe("https://staging.example.invalid");
+    await expect(imageStorage()().presignUpload("k", { mime: "image/png", size: 4, checksum: "a".repeat(64) })).rejects.toThrow("FILE_UPLOAD_SUBJECT_REQUIRED");
+  });
 });
 
 it("fails a leak scan without disclosing its canary", () => {

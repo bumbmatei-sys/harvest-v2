@@ -41,12 +41,13 @@ export function privatePage(response: Response, noindex = false) {
   return result;
 }
 
-function withScope({ withWorkerRequest }: Runtime, settings: WorkerSettings, request: Request, run: () => Promise<void>) {
+function withScope({ withWorkerRequest, withPageAfterWork }: Runtime, settings: WorkerSettings, request: Request, run: () => Promise<void>) {
+  // Work a page queues for after its response (such as "Recently opened") runs once the body has been sent, still inside the database scope.
   return withWorkerRequest({
     APP_HYPERDRIVE: settings.hyperdrive, database: settings.databaseName, BETTER_AUTH_SECRET: settings.authSecret,
     addresses: settings.addresses, AUTH_IP_ADDRESS_HEADERS: "cf-connecting-ip", cookiePrefix: `harvest-${settings.stage}`,
     mail: settings.mail, stagingRealSignInMail: settings.stagingRealSignInMail,
-  }, request, run);
+  }, request, () => withPageAfterWork(run));
 }
 
 export function createAppWorker(pages: PageHandler) {

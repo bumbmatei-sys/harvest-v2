@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { publicBioGalleryPhoto } from "@/server/link-in-bio";
-import { getStorage } from "@/server/storage";
+import { getFileStorage } from "@/server/storage";
 import { throttlePublicRead } from "@/server/public-read-limit";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   try {
     const file = await publicBioGalleryPhoto(getDb(), handle, fileId);
     if (!file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
-    const url = await getStorage().presignDownload(file.key, file.name, { inlineImage: file.mime });
+    const url = await getFileStorage(null).presignDownload(file.key, file.name, { inlineImage: file.mime });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
   } catch { return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } }); }
 }

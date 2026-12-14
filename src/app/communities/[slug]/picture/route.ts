@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { publicCommunityPicture } from "@/server/community-pictures-public";
-import { getStorage } from "@/server/storage";
+import { getFileStorage } from "@/server/storage";
 
 export const runtime = "nodejs";
 const missing = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ slug: 
   try {
     const file = await publicCommunityPicture(getDb(), slug);
     if (!file) return missing();
-    const url = await getStorage().presignDownload(file.key, file.name, { inlineImage: file.mime });
+    const url = await getFileStorage(null).presignDownload(file.key, file.name, { inlineImage: file.mime });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
   } catch { return missing(); }
 }
