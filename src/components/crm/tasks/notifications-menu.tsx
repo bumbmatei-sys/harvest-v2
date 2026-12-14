@@ -22,7 +22,7 @@ export function NotificationsMenu({ tenantId }: { tenantId: string }) {
   const format = useFormatter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  // Refresh on navigation, so the badge follows assignments made elsewhere in the app.
+  // Refresh on navigation, so the badge follows assignments made elsewhere in the app (up to 30 s late: page changes reuse a recent read; opening the bell reads fresh).
   const { data, error, load, markAll, setPreference } = useTaskNotifications(tenantId, pathname);
   const unread = data?.unread ?? 0, overdue = data?.overdue ?? 0;
   const label = unread ? t("notificationsUnread", { count: unread }) : t("notifications");

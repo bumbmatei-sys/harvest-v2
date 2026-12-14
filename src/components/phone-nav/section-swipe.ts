@@ -191,9 +191,10 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     if (state.slid) finish(true);
   }, [pathname, finish, router]);
 
-  // The neighbouring sections load ahead, so a swipe never waits on the network.
+  // The neighbouring sections load ahead, so a swipe never waits on the network. Phones only: the desktop layout has no section swipe, and each
+  // request there could start a fresh server copy for nothing.
   useEffect(() => {
-    if (!enabled || index < 0) return;
+    if (!enabled || index < 0 || !matches(PHONE)) return;
     for (const neighbour of [sections[index - 1], sections[index + 1]]) if (neighbour) router.prefetch(neighbour.href);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` covers the section hrefs
   }, [enabled, index, key, router]);
