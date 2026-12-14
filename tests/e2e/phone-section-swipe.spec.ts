@@ -131,6 +131,13 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
       if (log.length < 60) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+    // Taps on links, before and after the page's own handlers, and how much the content area holds when the address changes.
+    const href = (event: Event) => ((event.target as Element | null)?.closest("a")?.getAttribute("href") ?? "").split("/").slice(3).join("/");
+    document.addEventListener("click", (event) => log.push(`${Math.round(performance.now() - t0)}ms click ${href(event)}`), true);
+    window.addEventListener("click", (event) => log.push(`${Math.round(performance.now() - t0)}ms click handled prevented=${event.defaultPrevented}`));
+    const content = () => document.querySelector("[data-shell-content]")?.textContent?.trim().length ?? -1;
+    let lastPath = location.pathname;
+    setInterval(() => { if (location.pathname !== lastPath) { lastPath = location.pathname; log.push(`${Math.round(performance.now() - t0)}ms content ${content()} chars`); } }, 20);
   });
   await swipeLeft(page, cdp);
   await expect(placeholder).toBeVisible();

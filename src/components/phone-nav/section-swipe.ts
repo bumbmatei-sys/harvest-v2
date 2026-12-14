@@ -172,7 +172,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const dropped = cancelled.current;
     if (dropped && !change.current) {
       if (performance.now() > dropped.until) cancelled.current = null;
-      else if (dropped.paths.includes(pathname)) { router.push(dropped.href, { scroll: false }); return; }
+      else if (dropped.paths.includes(pathname)) { router.replace(dropped.href, { scroll: false }); return; }
       else if (pathname !== pathOf(dropped.href)) cancelled.current = null;
     }
     const state = change.current;
@@ -180,7 +180,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     // A section that a pill tap replaced can render first. Under Next 16 a prefetched section commits its address at once and only waits for its
     // data, while the tapped one (not prefetched) is still being fetched; when the replaced one's data comes back first it commits, and in CI
     // the tapped one then never followed. Keep the placeholder up and ask for the tapped section again, now that nothing else is in flight.
-    if (state.path !== pathname && state.superseded.includes(pathname)) { router.push(state.href); return; }
+    if (state.path !== pathname && state.superseded.includes(pathname)) { router.replace(state.href); return; }
     if (state.path !== pathname) { finish(false); return; }
     state.arrived = true;
     // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
@@ -412,6 +412,14 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     event.preventDefault();
     navigate(target, 0, COMMIT_MAX_MS);
   }, [navigate, retarget]);
+
+  // Any later click or a Back/Forward step is a choice of its own, so a dropped section the person opens deliberately is left alone.
+  useEffect(() => {
+    const chosen = () => { cancelled.current = null; };
+    window.addEventListener("click", chosen, true);
+    window.addEventListener("popstate", chosen);
+    return () => { window.removeEventListener("click", chosen, true); window.removeEventListener("popstate", chosen); };
+  }, []);
 
   // Losing the connection mid-change: the slide ends and the old section shows at once instead of the placeholder. The router's request then
   // fails and the router falls back to a full page load, which shows the offline page as it did before this change.
