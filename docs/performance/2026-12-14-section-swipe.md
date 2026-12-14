@@ -18,8 +18,11 @@ page, so every section that takes a while on the server looked like a frozen app
   by `src/components/phone-nav/section-placeholder.tsx`. It is empty at rest and rendered on demand, so no page carries a second skeleton and
   showing it re-renders only that small part, never the shell.
 - **The pill highlight leaves with the content** at release instead of waiting for the server.
-- **Nothing is left hidden or shifted:** a redirect, the dock, the back button or any other address ends the change at once; a section that has
-  not rendered after 12 s gives the old one back.
+- **Nothing is left hidden or shifted:** a redirect, the dock, the back button or any other address ends the change at once; losing the
+  connection gives the old section back at once, and so does a section that has not rendered after 8 s (staging section changes measured up
+  to 2.4 s on 13 Dec).
+- **The pills keep working while a section loads** (follow-up after review): a tap on another pill moves the request there and keeps the
+  placeholder; a tap on the section still on screen gives it back at once.
 - The View Transition CSS is removed from `src/app/globals.css`. Gestures are unchanged: sideways only after a 10 px lock, never in
   sideways scrollers (wide tables), carousels, drag handles, editors, text fields, menus or overlays, and vertical scrolling stays with the browser.
 
@@ -50,6 +53,10 @@ moving two frames after the release on every swipe and no frame is late. A forwa
 View Transition's own capture and slide no longer come on top of the server wait. A swipe back to a cached section shows it about 120 ms later
 than before (566 instead of about 450 ms), because the new section now waits for the slide to finish instead of appearing mid-slide; the page
 is moving during all of that time.
+
+The content times vary between runs: in the separate review's run on the same head, every swipe showed its section after 565 to 582 ms, so
+the 800 ms hold did not apply to that run's section requests (probably served by a fuller prefetch). The motion and frame figures were the same
+in both runs; the held-response test in `tests/e2e/phone-section-swipe.spec.ts` covers the slow-server case on every run.
 
 What this does not measure: frame rates and touch latency on the founder's phones (no phone here), and staging's real server times (the Web
 Vitals reporter's NAV per section, `2026-12-13-speed-baseline.md`, gives those). The content time still includes the server: making sections

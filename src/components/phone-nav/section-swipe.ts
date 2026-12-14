@@ -40,8 +40,11 @@ const PHONE = "(max-width: 1023.98px)";
 const REDUCED = "(prefers-reduced-motion: reduce)";
 /** The cross-fade from the placeholder to the new section, and the whole change under reduced motion (opacity only). */
 const REVEAL_MS = 150;
-/** A section that has not rendered by then (offline, a stalled request) gives the old section back instead of leaving the placeholder up. */
-const GIVE_UP_MS = 12_000;
+/**
+ * A section that has not rendered by then (a stalled request) gives the old section back instead of leaving the placeholder up. Long enough
+ * for a slow staging section change (up to 2.4 s measured on 13 Dec) with room to spare; losing the connection gives it back at once.
+ */
+const GIVE_UP_MS = 8_000;
 const matches = (query: string) => typeof window !== "undefined" && window.matchMedia?.(query).matches === true;
 const pathOf = (href: string) => href.split(/[?#]/)[0];
 
@@ -142,8 +145,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     // scrollIntoView during the slide may have scrolled the clipped shell sideways; it must always sit at rest.
     const inset = surface?.parentElement;
     if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
-    // Not arrived (given up, redirected or overtaken): the highlight goes back to the pill of the section on screen.
-    if (!reveal) placeIndicator(measure(), live.current.index, false);
+    // Not arrived (given up, offline, redirected or overtaken): the highlight glides back to the pill of the section on screen.
+    if (!reveal) placeIndicator(measure(), live.current.index, !matches(REDUCED));
     if (!placeholder || !placeholderShown.current) return;
     const token = generation.current;
     const hide = () => {
@@ -188,7 +191,9 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const reduced = matches(REDUCED);
     // The highlight leaves for the new pill with the content, not when the server answers.
     placeIndicator(measure(), target, !reduced);
-    if (!surface || !handle || !placeholder || typeof surface.animate !== "function") {
+    // Offline the section cannot arrive: no placeholder, the router's own handling decides what shows.
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (offline || !surface || !handle || !placeholder || typeof surface.animate !== "function") {
       resetSurface();
       router.push(section.href);
       return;
@@ -356,12 +361,46 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     };
   }, [enabled, surface, measure, navigate, resetSurface, springBack]);
 
+  /**
+   * A pill tap while a section is still loading: the placeholder stays where it is, and the highlight and the request move to the tapped pill
+   * (the newer navigation replaces the one in flight). Tapping the section still on screen gives it back at once.
+   */
+  const retarget = useCallback((target: number) => {
+    const state = change.current;
+    const { sections: list, index: current } = live.current;
+    const section = list[target];
+    if (!state || !section) return;
+    const path = pathOf(section.href);
+    if (path === state.path) return;
+    if (target === current) {
+      // Before arrival the old request is still in flight: a navigation to the open section replaces it. After arrival the section on screen
+      // is the one being revealed, so it simply shows.
+      if (!state.arrived) router.push(section.href);
+      finish(state.arrived);
+      return;
+    }
+    placeIndicator(measure(), target, !matches(REDUCED));
+    state.path = path;
+    state.arrived = false;
+    window.clearTimeout(state.timer);
+    state.timer = window.setTimeout(() => { if (change.current === state) finish(false); }, GIVE_UP_MS);
+    router.push(section.href);
+  }, [finish, measure, placeIndicator, router]);
+
   const select = useCallback((target: number, event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (change.current) { event.preventDefault(); retarget(target); return; }
     if (target === live.current.index || transitioning.current) return;
     event.preventDefault();
     navigate(target, 0, COMMIT_MAX_MS);
-  }, [navigate]);
+  }, [navigate, retarget]);
+
+  // Losing the connection mid-change: the section cannot arrive, so the old one comes back now rather than after GIVE_UP_MS.
+  useEffect(() => {
+    const offline = () => { if (change.current) finish(false); };
+    window.addEventListener("offline", offline);
+    return () => window.removeEventListener("offline", offline);
+  }, [finish]);
 
   // Leaving the shell (or the tab losing its sections) mid-change: nothing stays hidden, and no timer outlives the hook.
   useEffect(() => {

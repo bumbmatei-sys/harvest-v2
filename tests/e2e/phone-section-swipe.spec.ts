@@ -98,6 +98,42 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await swipeRight(page, cdp);
   await at(0);
 
+  // While a section loads, a pill tap moves the request to the tapped section and the placeholder stays until it arrives; a tap on the section
+  // still on screen gives it back at once; losing the connection gives it back at once too.
+  const stalled: (() => void)[] = [];
+  const unstall = () => { for (const resolve of stalled.splice(0)) resolve(); };
+  const later = (url: URL) => url.pathname === hrefs[1] || url.pathname === hrefs[2];
+  await page.route(later, async (route) => {
+    const headers = route.request().headers();
+    if (headers.rsc === "1" && !headers["next-router-prefetch"]) await new Promise<void>((resolve) => { stalled.push(resolve); });
+    await route.continue();
+  });
+  await swipeLeft(page, cdp);
+  await expect(placeholder).toBeVisible();
+  await pills.getByRole("link").nth(2).tap();
+  await expect(placeholder).toBeVisible();
+  await expect(current(page)).toHaveAttribute("href", hrefs[0]);
+  unstall();
+  await at(2);
+  await swipeRight(page, cdp);
+  await expect(placeholder).toBeVisible();
+  await pills.getByRole("link").nth(2).tap();
+  await expect(placeholder).toBeHidden();
+  await expect(current(page)).toHaveAttribute("href", hrefs[2]);
+  await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().left ?? -1)).toBe(0);
+  unstall();
+  await at(2);
+  await swipeRight(page, cdp);
+  await expect(placeholder).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(placeholder).toBeHidden();
+  await expect(current(page)).toHaveAttribute("href", hrefs[2]);
+  await page.context().setOffline(false);
+  await page.unroute(later);
+  unstall();
+  await page.goto(hrefs[0]);
+  await at(0);
+
   // A short slow drag springs back without navigating.
   const slow = await quietY(page);
   await drag(page, cdp, { x: 220, y: slow }, { x: 160, y: slow }, { steps: 25, ms: 600, hold: 200 });
