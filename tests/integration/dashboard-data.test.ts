@@ -120,8 +120,11 @@ it("reads only the figures the Home page draws, and nets a reversal into the mon
     await client.query(`insert into giving_ledger_entries(tenant_id,fundraising_id,amount_cents,currency,kind,correction_of,reason,gift_date,confirmed_by,idempotency_key,fingerprint)
       values ($1,$2,-7000,'EUR','reversal',(select id from giving_ledger_entries where tenant_id=$1 and idempotency_key='dash-k1'),'entered_in_error',$4::date,$3,'dash-k3','dash-f3')`,
       [tenant, randomUUID(), owner, now.toISOString().slice(0, 10)]);
-  } finally {
     await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
     client.release();
   }
   const home = await workspaceHome(f.db, owner, tenant, now, homePageParts);
