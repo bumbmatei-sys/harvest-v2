@@ -98,14 +98,15 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await swipeRight(page, cdp);
   await at(0);
 
-  // While a section loads, a pill tap moves the request to the tapped section and the placeholder stays until it arrives; a tap on the section
-  // still on screen gives it back at once; losing the connection gives it back at once too.
+  // While a section loads, a pill tap moves the request to the tapped section and the placeholder stays until it arrives, in either order of
+  // answers; a tap on the section still on screen gives it back at once; losing the connection ends the slide at once (what follows is the
+  // router's own offline handling, not tested here).
   const stalled: { path: string; resolve: () => void }[] = [];
   const requests: string[] = [];
   const unstall = (path?: string) => {
     for (const entry of [...stalled]) if (!path || entry.path === path) { stalled.splice(stalled.indexOf(entry), 1); entry.resolve(); }
   };
-  const later = (url: URL) => url.pathname === hrefs[1] || url.pathname === hrefs[2];
+  const later = (url: URL) => url.pathname === hrefs[0] || url.pathname === hrefs[1] || url.pathname === hrefs[2];
   await page.route(later, async (route) => {
     const headers = route.request().headers();
     const path = new URL(route.request().url()).pathname;
@@ -120,21 +121,38 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await pills.getByRole("link").nth(2).tap();
   await expect(placeholder).toBeVisible();
   await expect(current(page)).toHaveAttribute("href", hrefs[0]);
-  // The tapped section answers first; the request it replaced answers later and must not take the screen back.
-  await expect.poll(() => requests.includes(hrefs[2]), { message: `section requests: ${requests.join(", ")}` }).toBe(true);
-  unstall(hrefs[2]);
+  // The request the tap replaced answers first (the order that lost the tapped section before): the placeholder and the highlight stay on the
+  // tapped section, which opens once its own request answers.
+  unstall(hrefs[1]);
+  await page.waitForTimeout(600);
+  await expect(placeholder).toBeVisible();
+  await expect.poll(async () => { unstall(hrefs[2]); return new URL(page.url()).pathname; }, { message: `section requests: ${requests.join(", ")}` }).toBe(hrefs[2]);
   await at(2);
+  await expect(placeholder).toBeHidden();
+  // The other order: the tapped section answers first, and the replaced one answering later does not take the screen back.
+  await swipeRight(page, cdp);
+  await expect(placeholder).toBeVisible();
+  await pills.getByRole("link").nth(0).tap();
+  await expect.poll(async () => { unstall(hrefs[0]); return new URL(page.url()).pathname; }).toBe(hrefs[0]);
+  await at(0);
   unstall();
   await page.waitForTimeout(800);
-  expect(new URL(page.url()).pathname, `section requests: ${requests.join(", ")}`).toBe(hrefs[2]);
+  expect(new URL(page.url()).pathname, `section requests: ${requests.join(", ")}`).toBe(hrefs[0]);
   await expect(placeholder).toBeHidden();
+  await pills.getByRole("link").nth(2).tap();
+  await expect.poll(async () => { unstall(); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
+  await at(2);
   await swipeRight(page, cdp);
   await expect(placeholder).toBeVisible();
   await pills.getByRole("link").nth(2).tap();
   await expect(placeholder).toBeHidden();
   await expect(current(page)).toHaveAttribute("href", hrefs[2]);
   await expect.poll(() => page.evaluate(() => document.querySelector("main")?.getBoundingClientRect().left ?? -1)).toBe(0);
+  // Whatever answers now, the screen stays on (or comes back to) the open section.
+  await expect.poll(async () => { unstall(); await page.waitForTimeout(300); return new URL(page.url()).pathname; }).toBe(hrefs[2]);
   unstall();
+  await page.waitForTimeout(800);
+  expect(new URL(page.url()).pathname, `section requests: ${requests.join(", ")}`).toBe(hrefs[2]);
   await at(2);
   await swipeRight(page, cdp);
   await expect(placeholder).toBeVisible();

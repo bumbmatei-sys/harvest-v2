@@ -18,11 +18,14 @@ page, so every section that takes a while on the server looked like a frozen app
   by `src/components/phone-nav/section-placeholder.tsx`. It is empty at rest and rendered on demand, so no page carries a second skeleton and
   showing it re-renders only that small part, never the shell.
 - **The pill highlight leaves with the content** at release instead of waiting for the server.
-- **Nothing is left hidden or shifted:** a redirect, the dock, the back button or any other address ends the change at once; losing the
-  connection gives the old section back at once, and so does a section that has not rendered after 8 s (staging section changes measured up
-  to 2.4 s on 13 Dec).
+- **Nothing is left hidden or shifted:** a redirect, the dock, the back button or any other address ends the change at once, and a section
+  that has not rendered after 8 s gives the old one back (staging section changes measured up to 2.4 s on 13 Dec). If its answer comes later
+  still, it opens without the slide. Losing the connection ends the slide and shows the old section at once; the router's request then fails
+  and the router falls back to a full page load, which shows the offline page, as it did before.
 - **The pills keep working while a section loads** (follow-up after review): a tap on another pill moves the request there and keeps the
-  placeholder; a tap on the section still on screen gives it back at once.
+  placeholder and highlight on it. Under Next 16 the section that was replaced can still commit first (a prefetched section commits its
+  address at once and only waits for its data), and in CI the tapped one then never followed, so the swipe asks for the tapped section again
+  when that happens. A tap on the section still on screen gives it back at once, and returns to it if the replaced request lands anyway.
 - The View Transition CSS is removed from `src/app/globals.css`. Gestures are unchanged: sideways only after a 10 px lock, never in
   sideways scrollers (wide tables), carousels, drag handles, editors, text fields, menus or overlays, and vertical scrolling stays with the browser.
 

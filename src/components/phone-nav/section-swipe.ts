@@ -23,7 +23,7 @@ type Drag = {
   pills: Pill[]; scroll0: number; reveal: Map<number, number>; reduced: boolean; frame: number;
 };
 /** One section change in flight: the slide and the new section's arrival, in either order, before the new section is shown. */
-type Change = { path: string; slid: boolean; arrived: boolean; animations: Animation[]; timer: number; superseded: string[] };
+type Change = { path: string; href: string; slid: boolean; arrived: boolean; animations: Animation[]; timer: number; superseded: string[] };
 export type SectionSwipe = {
   enabled: boolean;
   /** Callback refs for the swipe surface (main), the pill row and the sliding highlight. */
@@ -70,6 +70,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   /** The placeholder's fade-out after a change. It holds its end state (transparent) until the next change cancels it, so the placeholder never
    * flashes back between the fade and React hiding it. */
   const fading = useRef<Animation | null>(null);
+  /** After a tap gave the open section back mid-change: the sections whose requests may still land, and the open section to return to. */
+  const cancelled = useRef<{ paths: string[]; href: string; until: number } | null>(null);
   const transitioning = useRef(false);
   const placed = useRef<string | null>(null);
   const suppressClickUntil = useRef(0);
@@ -117,6 +119,9 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
       if (indicator) { indicator.style.transition = "none"; indicator.style.width = ""; indicator.style.transform = ""; }
       return;
     }
+    // During a change the highlight stays on the pill being opened, even when a section a tap replaced renders first.
+    const pending = change.current;
+    if (pending && pathOf(sections[index]?.href ?? "") !== pending.path && pending.superseded.includes(pathname)) return;
     const pills = measure();
     const sameTab = placed.current !== null && placed.current.split(":")[0] === key.split(":")[0];
     // Within a tab the highlight glides; when a change already sent it to this pill, the same target leaves its running glide alone.
@@ -163,10 +168,19 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   // The new section has rendered (before paint): show it once the slide has ended. Any other address (a redirect, the dock, the back button)
   // ends the change at once, so the page is never left hidden or shifted.
   useLayoutEffect(() => {
+    // A section the person tapped away from (back to the open one) landed anyway: return to the open section.
+    const dropped = cancelled.current;
+    if (dropped && !change.current) {
+      if (performance.now() > dropped.until) cancelled.current = null;
+      else if (dropped.paths.includes(pathname)) { router.push(dropped.href, { scroll: false }); return; }
+      else if (pathname !== pathOf(dropped.href)) cancelled.current = null;
+    }
     const state = change.current;
     if (!state) return;
-    // A section that a pill tap replaced can still render first: keep the placeholder up for the tapped one (GIVE_UP_MS still applies).
-    if (state.path !== pathname && state.superseded.includes(pathname)) return;
+    // A section that a pill tap replaced can render first. Under Next 16 a prefetched section commits its address at once and only waits for its
+    // data, while the tapped one (not prefetched) is still being fetched; when the replaced one's data comes back first it commits, and in CI
+    // the tapped one then never followed. Keep the placeholder up and ask for the tapped section again, now that nothing else is in flight.
+    if (state.path !== pathname && state.superseded.includes(pathname)) { router.push(state.href); return; }
     if (state.path !== pathname) { finish(false); return; }
     state.arrived = true;
     // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
@@ -175,7 +189,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     surface?.scrollTo({ top: 0, behavior: "instant" });
     if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
     if (state.slid) finish(true);
-  }, [pathname, finish]);
+  }, [pathname, finish, router]);
 
   // The neighbouring sections load ahead, so a swipe never waits on the network.
   useEffect(() => {
@@ -193,9 +207,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const reduced = matches(REDUCED);
     // The highlight leaves for the new pill with the content, not when the server answers.
     placeIndicator(measure(), target, !reduced);
-    // Offline the section cannot arrive: no placeholder, the router's own handling decides what shows.
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-    if (offline || !surface || !handle || !placeholder || typeof surface.animate !== "function") {
+    if (!surface || !handle || !placeholder || typeof surface.animate !== "function") {
       resetSurface();
       router.push(section.href);
       return;
@@ -216,7 +228,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
       ? placeholder.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       : placeholder.animate([{ transform: `translate3d(${direction * width + from}px, 0, 0)` }, { transform: "translate3d(0, 0, 0)" }], timing);
     resetSurface();
-    const state: Change = { path: pathOf(section.href), slid: false, arrived: false, animations: [out, into], timer: 0, superseded: [] };
+    const state: Change = { path: pathOf(section.href), href: section.href, slid: false, arrived: false, animations: [out, into], timer: 0, superseded: [] };
     state.timer = window.setTimeout(() => { if (change.current === state) finish(false); }, GIVE_UP_MS);
     change.current = state;
     into.finished.then(() => {
@@ -364,8 +376,9 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   }, [enabled, surface, measure, navigate, resetSurface, springBack]);
 
   /**
-   * A pill tap while a section is still loading: the placeholder stays where it is, and the highlight and the request move to the tapped pill
-   * (the newer navigation replaces the one in flight). Tapping the section still on screen gives it back at once.
+   * A pill tap while a section is still loading: the placeholder stays where it is, and the highlight and the request move to the tapped pill.
+   * If the section it replaced renders first, the arrival effect asks for the tapped one again. Tapping the section still on screen gives it back
+   * at once.
    */
   const retarget = useCallback((target: number) => {
     const state = change.current;
@@ -375,15 +388,17 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const path = pathOf(section.href);
     if (path === state.path) return;
     if (target === current) {
-      // Before arrival the old request is still in flight: a navigation to the open section replaces it. After arrival the section on screen
-      // is the one being revealed, so it simply shows.
-      if (!state.arrived) router.push(section.href);
-      finish(state.arrived);
+      // The section on screen (the change has not arrived, or the open section would be its own path): show it again at once, ask for it so the
+      // request in flight is replaced, and if that request still lands, come back here (the layout effect above).
+      cancelled.current = { paths: [state.path, ...state.superseded], href: section.href, until: performance.now() + GIVE_UP_MS };
+      router.push(section.href, { scroll: false });
+      finish(false);
       return;
     }
     placeIndicator(measure(), target, !matches(REDUCED));
     state.superseded.push(state.path);
     state.path = path;
+    state.href = section.href;
     state.arrived = false;
     window.clearTimeout(state.timer);
     state.timer = window.setTimeout(() => { if (change.current === state) finish(false); }, GIVE_UP_MS);
@@ -398,7 +413,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     navigate(target, 0, COMMIT_MAX_MS);
   }, [navigate, retarget]);
 
-  // Losing the connection mid-change: the section cannot arrive, so the old one comes back now rather than after GIVE_UP_MS.
+  // Losing the connection mid-change: the slide ends and the old section shows at once instead of the placeholder. The router's request then
+  // fails and the router falls back to a full page load, which shows the offline page as it did before this change.
   useEffect(() => {
     const offline = () => { if (change.current) finish(false); };
     window.addEventListener("offline", offline);
