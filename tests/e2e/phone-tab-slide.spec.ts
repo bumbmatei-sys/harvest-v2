@@ -31,6 +31,17 @@ function finger(page: Page, cdp: CDPSession) {
       at = to;
     },
     up: async () => { await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); },
+    /** A quick flick: the events carry their own times (16ms apart, like a 60Hz screen), so the speed the page measures does not depend on
+     * how fast the test machine sends them. */
+    flick: async (from: Point, dx: number, steps = 3) => {
+      const t0 = Date.now() / 1000;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...from, id: 1 }], timestamp: t0 });
+      for (let i = 1; i <= steps; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + (dx * i) / steps, y: from.y, id: 1 }], timestamp: t0 + 0.016 * i });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: t0 + 0.016 * steps + 0.004 });
+      at = { x: from.x + dx, y: from.y };
+    },
   };
 }
 async function shots(page: Page, name: string) {
@@ -110,10 +121,7 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
 
   // A short fast flick that ends on the same tab moves one tab (to the left here: Publish to the tab before it).
   const before = names[names.indexOf("Publish") - 1];
-  const publishNow = await centre(tab("Publish"));
-  await f.down(publishNow);
-  await f.move({ x: publishNow.x - 28, y: publishNow.y }, { steps: 4, ms: 40 });
-  await f.up();
+  await f.flick(await centre(tab("Publish")), -32, 2);
   await expect(tab(before)).toHaveAttribute("aria-current", "page");
 
   // A vertical drag that starts on the bar is not a tab gesture: no menu, no navigation.
