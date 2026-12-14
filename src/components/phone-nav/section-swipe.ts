@@ -121,7 +121,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     }
     // During a change the highlight stays on the pill being opened, even when a section a tap replaced renders first.
     const pending = change.current;
-    if (pending && pathOf(sections[index]?.href ?? "") !== pending.path && pending.superseded.includes(pathname)) return;
+    if (pending && pending.superseded.includes(pathname)) return;
     const pills = measure();
     const sameTab = placed.current !== null && placed.current.split(":")[0] === key.split(":")[0];
     // Within a tab the highlight glides; when a change already sent it to this pill, the same target leaves its running glide alone.
