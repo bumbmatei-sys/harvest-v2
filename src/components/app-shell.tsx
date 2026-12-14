@@ -11,6 +11,7 @@ import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { useSectionSwipe } from "@/components/phone-nav/section-swipe";
+import { SectionPlaceholder } from "@/components/phone-nav/section-placeholder";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -305,7 +306,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
   const pills = Boolean(dock?.tab && dock.tab.sections.length > 0);
   const swipe = useSectionSwipe(dock?.tab ?? null, pathname);
-  const { attachSurface, enabled: swipeEnabled } = swipe;
+  const { attachSurface, attachPlaceholder, enabled: swipeEnabled } = swipe;
   async function signOut() {
     setBusy(true); setError("");
     try {
@@ -388,6 +389,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {children}
         </div>
       </main>
+      {/* What a section swipe or pill tap shows until the new section has rendered, so the release never waits on the server. Rendered whenever
+          the phone menu is, so a change never loses it. */}
+      {dock && <SectionPlaceholder handle={attachPlaceholder} label={t("loadingSection")} />}
     </SidebarInset>
     <SidePane />
     {dock && <PhoneDock nav={dock} />}

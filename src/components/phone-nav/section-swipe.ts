@@ -6,36 +6,44 @@ import {
   COMMIT_MAX_MS, IOS_EASE, SPRING_BACK_MS, blockReason, decideRelease, directionOf, dragOffset, dragProgress, hasNeighbour, lerp, lockAxis,
   releaseVelocity, scrollToReveal, type Axis, type Sample, type SwipeNode,
 } from "@/lib/section-swipe";
+import type { SectionPlaceholderHandle } from "./section-placeholder";
 
 /**
  * Phone section swipe (interaction only, on the approved tabs7 section pills of PR 375's phone menu): the main content follows the finger
- * sideways, the pill highlight slides with it, and a release past the thresholds in src/lib/section-swipe.ts opens the neighbouring section with a
- * directional slide (View Transitions where the browser has them, a CSS slide-in otherwise). Every frame writes transforms through refs; React
- * state never changes while a finger is down. Phones only (below lg), and only while the open tab has two or more sections.
+ * sideways, the pill highlight slides with it, and a release past the thresholds in src/lib/section-swipe.ts opens the neighbouring section.
+ * The release never waits for the server (Phase 8 Step 3): the page carries on from where the finger left it at the finger's speed while the
+ * section placeholder (the shared list skeleton) slides in from the same side, and the new section replaces the placeholder once it has rendered
+ * and the slide has ended. Transform and opacity only, through the Web Animations API, so a render during the slide does not stop it. Every
+ * frame writes through refs; React state never changes while a finger is down or a slide runs. Phones only (below lg), and only while the open
+ * tab has two or more sections.
  */
 type Pill = { left: number; width: number };
 type Drag = {
   id: number; x0: number; y0: number; axis: Axis; dx: number; samples: Sample[]; width: number; index: number; count: number;
   pills: Pill[]; scroll0: number; reveal: Map<number, number>; reduced: boolean; frame: number;
 };
-type Pending = { path: string; resolve: () => void };
+/** One section change in flight: the slide and the new section's arrival, in either order, before the new section is shown. */
+type Change = { path: string; slid: boolean; arrived: boolean; animations: Animation[]; timer: number };
 export type SectionSwipe = {
   enabled: boolean;
   /** Callback refs for the swipe surface (main), the pill row and the sliding highlight. */
   attachSurface: (node: HTMLElement | null) => void;
   attachList: (node: HTMLUListElement | null) => void;
   attachIndicator: (node: HTMLLIElement | null) => void;
+  /** The placeholder shown while a section loads (section-placeholder.tsx): the hook shows, places and animates it. */
+  attachPlaceholder: (handle: SectionPlaceholderHandle | null) => void;
   /** A pill tap: the same directional slide as a swipe. Modified clicks (new tab, new window) keep the link's own behaviour. */
   select: (index: number, event: ReactMouseEvent<HTMLAnchorElement>) => void;
 };
 
 const PHONE = "(max-width: 1023.98px)";
 const REDUCED = "(prefers-reduced-motion: reduce)";
-/** How long a View Transition may wait for the new section before the frozen frame is released and the CSS slide-in takes over. */
-const ARRIVAL_TIMEOUT_MS = 1200;
+/** The cross-fade from the placeholder to the new section, and the whole change under reduced motion (opacity only). */
+const REVEAL_MS = 150;
+/** A section that has not rendered by then (offline, a stalled request) gives the old section back instead of leaving the placeholder up. */
+const GIVE_UP_MS = 12_000;
 const matches = (query: string) => typeof window !== "undefined" && window.matchMedia?.(query).matches === true;
 const pathOf = (href: string) => href.split(/[?#]/)[0];
-type ViewTransitionDocument = Document & { startViewTransition?: (update: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void>; skipTransition: () => void } };
 
 export function useSectionSwipe(tab: PhoneTab | null, pathname: string): SectionSwipe {
   const router = useRouter();
@@ -51,8 +59,14 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   useLayoutEffect(() => { live.current = { sections, index, enabled }; });
   const drag = useRef<Drag | null>(null);
   const pointers = useRef(new Set<number>());
-  const pending = useRef<Pending | null>(null);
-  const fallback = useRef<{ path: string; direction: 1 | -1 } | null>(null);
+  const placeholderRef = useRef<SectionPlaceholderHandle | null>(null);
+  const placeholderShown = useRef(false);
+  const change = useRef<Change | null>(null);
+  /** Bumped by every change, so a fade-out that belongs to an earlier change never hides a newer placeholder. */
+  const generation = useRef(0);
+  /** The placeholder's fade-out after a change. It holds its end state (transparent) until the next change cancels it, so the placeholder never
+   * flashes back between the fade and React hiding it. */
+  const fading = useRef<Animation | null>(null);
   const transitioning = useRef(false);
   const placed = useRef<string | null>(null);
   const suppressClickUntil = useRef(0);
@@ -60,6 +74,7 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   const [surface, setSurface] = useState<HTMLElement | null>(null);
   const setList = useCallback((node: HTMLUListElement | null) => { listRef.current = node; }, []);
   const setIndicator = useCallback((node: HTMLLIElement | null) => { indicatorRef.current = node; }, []);
+  const setPlaceholder = useCallback((handle: SectionPlaceholderHandle | null) => { placeholderRef.current = handle; }, []);
 
   /** Pill rects within the row's scrollable content: read once per drag or page change, never inside the move loop. */
   const measure = useCallback((): Pill[] => {
@@ -101,7 +116,8 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     }
     const pills = measure();
     const sameTab = placed.current !== null && placed.current.split(":")[0] === key.split(":")[0];
-    placeIndicator(pills, index, sameTab && !transitioning.current && !matches(REDUCED));
+    // Within a tab the highlight glides; when a change already sent it to this pill, the same target leaves its running glide alone.
+    placeIndicator(pills, index, sameTab && !matches(REDUCED));
     placed.current = key;
   }, [enabled, index, key, measure, placeIndicator, pathname]);
 
@@ -109,30 +125,52 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
   useEffect(() => {
     const list = listRef.current;
     if (!enabled || !list || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => { if (!drag.current) placeIndicator(measure(), live.current.index, false); });
+    // Not during a change either: the highlight already sits on the pill being opened.
+    const observer = new ResizeObserver(() => { if (!drag.current && !change.current) placeIndicator(measure(), live.current.index, false); });
     observer.observe(list);
     return () => observer.disconnect();
   }, [enabled, key, measure, placeIndicator]);
 
-  // The new section has rendered: finish the View Transition, or slide it in when the browser has none.
+  /** Ends a change: the new section replaces the placeholder (a short cross-fade when `reveal`), or the old one comes back at rest. */
+  const finish = useCallback((reveal: boolean) => {
+    const state = change.current;
+    change.current = null;
+    transitioning.current = false;
+    if (state) { window.clearTimeout(state.timer); for (const animation of state.animations) animation.cancel(); }
+    const surface = surfaceRef.current, placeholder = placeholderRef.current, node = placeholder?.element;
+    resetSurface();
+    // scrollIntoView during the slide may have scrolled the clipped shell sideways; it must always sit at rest.
+    const inset = surface?.parentElement;
+    if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
+    // Not arrived (given up, redirected or overtaken): the highlight goes back to the pill of the section on screen.
+    if (!reveal) placeIndicator(measure(), live.current.index, false);
+    if (!placeholder || !placeholderShown.current) return;
+    const token = generation.current;
+    const hide = () => {
+      if (generation.current !== token || change.current) return;
+      placeholderShown.current = false;
+      placeholder.hide();
+    };
+    if (!reveal || !surface || !node || typeof node.animate !== "function") { hide(); return; }
+    surface.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REVEAL_MS, easing: "ease-out" });
+    fading.current = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: "ease-out", fill: "forwards" });
+    fading.current.finished.then(hide, () => undefined);
+  }, [measure, placeIndicator, resetSurface]);
+
+  // The new section has rendered (before paint): show it once the slide has ended. Any other address (a redirect, the dock, the back button)
+  // ends the change at once, so the page is never left hidden or shifted.
   useLayoutEffect(() => {
-    const waiting = pending.current;
-    if (waiting && waiting.path === pathname) { pending.current = null; waiting.resolve(); }
-    const late = fallback.current;
-    if (late && late.path !== pathname) {
-      // Redirected, failed or overtaken by another navigation: never leave the page dimmed or shifted.
-      fallback.current = null;
-      resetSurface();
-    } else if (late) {
-      fallback.current = null;
-      const surface = surfaceRef.current;
-      resetSurface();
-      if (surface && !matches(REDUCED) && typeof surface.animate === "function") {
-        surface.animate([{ transform: `translate3d(${late.direction * 30}%, 0, 0)`, opacity: 0 }, { transform: "translate3d(0, 0, 0)", opacity: 1 }],
-          { duration: COMMIT_MAX_MS - 20, easing: IOS_EASE });
-      }
-    }
-  }, [pathname, resetSurface]);
+    const state = change.current;
+    if (!state) return;
+    if (state.path !== pathname) { finish(false); return; }
+    state.arrived = true;
+    // A new section opens at its top, wherever the old one was scrolled to. The router may have scrolled the new page into view while it sat
+    // off to the side, which also scrolls the clipped shell sideways: put it back before this frame paints.
+    const surface = surfaceRef.current, inset = surface?.parentElement;
+    surface?.scrollTo({ top: 0, behavior: "instant" });
+    if (inset && inset.scrollLeft !== 0) inset.scrollTo({ left: 0, behavior: "instant" });
+    if (state.slid) finish(true);
+  }, [pathname, finish]);
 
   // The neighbouring sections load ahead, so a swipe never waits on the network.
   useEffect(() => {
@@ -146,43 +184,41 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     const section = list[target];
     if (!section || target === current) return;
     const direction: 1 | -1 = target > current ? 1 : -1;
-    const path = pathOf(section.href);
-    const surface = surfaceRef.current;
+    const surface = surfaceRef.current, handle = placeholderRef.current, placeholder = handle?.element;
     const reduced = matches(REDUCED);
-    const doc = document as ViewTransitionDocument;
-    if (typeof doc.startViewTransition !== "function") {
-      // No View Transitions: keep the old page where the finger left it, then slide the new one in from the matching side on arrival.
-      fallback.current = { path, direction };
-      if (surface && !reduced) { surface.style.transition = `opacity 160ms ${IOS_EASE}`; surface.style.opacity = "0.4"; }
+    // The highlight leaves for the new pill with the content, not when the server answers.
+    placeIndicator(measure(), target, !reduced);
+    if (!surface || !handle || !placeholder || typeof surface.animate !== "function") {
+      resetSurface();
       router.push(section.href);
       return;
     }
-    const root = document.documentElement;
-    root.dataset.sectionSwipe = reduced ? "fade" : direction > 0 ? "next" : "prev";
-    root.style.setProperty("--section-swipe-from", `${reduced ? 0 : from}px`);
-    root.style.setProperty("--section-swipe-ms", `${reduced ? 150 : durationMs}ms`);
+    generation.current += 1;
+    fading.current?.cancel(); fading.current = null;
     transitioning.current = true;
-    const transition = doc.startViewTransition(async () => {
-      resetSurface();
-      const arrived = new Promise<boolean>((resolve) => { pending.current = { path, resolve: () => resolve(true) }; });
-      router.push(section.href);
-      const ok = await Promise.race([arrived, new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), ARRIVAL_TIMEOUT_MS))]);
-      if (!ok) {
-        // Slow network: release the frozen frame now and let the CSS slide-in run when the section arrives.
-        pending.current = null;
-        fallback.current = { path, direction };
-        transition.skipTransition();
-      }
-    });
-    const done = () => {
-      transitioning.current = false;
-      if (root.dataset.sectionSwipe) delete root.dataset.sectionSwipe;
-      root.style.removeProperty("--section-swipe-from"); root.style.removeProperty("--section-swipe-ms");
-    };
-    transition.ready.catch(() => undefined);
-    transition.updateCallbackDone.catch(() => undefined);
-    transition.finished.then(done, done);
-  }, [resetSurface, router]);
+    const width = surface.clientWidth;
+    handle.show();
+    placeholderShown.current = true;
+    placeholder.style.setProperty("top", `${surface.offsetTop}px`);
+    // The first keyframe holds the page where the finger left it, so clearing the drag's inline transform shows no jump.
+    const timing: KeyframeAnimationOptions = { duration: reduced ? REVEAL_MS : durationMs, easing: reduced ? "linear" : IOS_EASE, fill: "both" };
+    const out = reduced
+      ? surface.animate([{ opacity: 1 }, { opacity: 0 }], timing)
+      : surface.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${-direction * width}px, 0, 0)` }], timing);
+    const into = reduced
+      ? placeholder.animate([{ opacity: 0 }, { opacity: 1 }], timing)
+      : placeholder.animate([{ transform: `translate3d(${direction * width + from}px, 0, 0)` }, { transform: "translate3d(0, 0, 0)" }], timing);
+    resetSurface();
+    const state: Change = { path: pathOf(section.href), slid: false, arrived: false, animations: [out, into], timer: 0 };
+    state.timer = window.setTimeout(() => { if (change.current === state) finish(false); }, GIVE_UP_MS);
+    change.current = state;
+    into.finished.then(() => {
+      if (change.current !== state) return;
+      state.slid = true;
+      if (state.arrived) finish(true);
+    }, () => undefined);
+    router.push(section.href);
+  }, [finish, measure, placeIndicator, resetSurface, router]);
 
   const springBack = useCallback((state: Drag) => {
     const surface = surfaceRef.current, list = listRef.current;
@@ -327,5 +363,11 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     navigate(target, 0, COMMIT_MAX_MS);
   }, [navigate]);
 
-  return { enabled, attachSurface: setSurface, attachList: setList, attachIndicator: setIndicator, select };
+  // Leaving the shell (or the tab losing its sections) mid-change: nothing stays hidden, and no timer outlives the hook.
+  useEffect(() => {
+    const changes = change;
+    return () => { const state = changes.current; if (state) window.clearTimeout(state.timer); };
+  }, []);
+
+  return { enabled, attachSurface: setSurface, attachList: setList, attachIndicator: setIndicator, attachPlaceholder: setPlaceholder, select };
 }
