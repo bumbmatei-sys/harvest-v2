@@ -3,7 +3,7 @@
 // Mobile-only design reference. No service calls, real data, production routes or persistence.
 import { useState, useRef } from "react";
 import type { ReactNode } from "react";
-import { House, Waypoints, Inbox, Send, LayoutGrid, Sprout, Search, Bell, Plus, Sparkles, ChevronRight, ArrowLeft, Users, FolderKanban, CalendarDays, Wallet, FileText, Mail, MessageCircle, HeartHandshake, Globe, GraduationCap, ClipboardList, QrCode, Zap, Folder, ListChecks, BookOpen, Church, Megaphone, Presentation, Handshake, X, CircleCheck, Circle, ChartNoAxesCombined } from "lucide-react";
+import { House, Waypoints, Inbox, Send, LayoutGrid, Sprout, Search, Bell, Plus, Sparkles, ChevronRight, ArrowLeft, Users, CalendarDays, FileText, HeartHandshake, Globe, Zap, Folder, BookOpen, Church, Megaphone, Presentation, X, CircleCheck, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
