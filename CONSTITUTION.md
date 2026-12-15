@@ -1,6 +1,6 @@
 # The Harvest Product Constitution
 
-**Version:** 1.0 — proposed 15 December 2026 in PR #595; ratified when the founder merges that PR into `main`, and in force from that merge  
+**Version:** 1.0 — proposed 15 December 2026 in PR #595; ratified when that PR is merged into `main` with the founder's explicit approval, and in force from that merge  
 **Owner:** Founder / product leadership  
 **Applies to:** Every builder, designer, reviewer, coding agent and future team member working on Harvest, across personal and ministry experiences, mobile, desktop, public pages, business and infrastructure.  
 **Authority:** Durable product principles. This document does not authorize implementation, merging, deployment, production migration, provider contracts, real collection, messages, payments or feature activation. Applicable law, approved privacy/security policies and explicit activation restrictions remain binding.
@@ -128,7 +128,7 @@ For interpretation of product direction:
 5. Master design system, AGENTS.md, CLAUDE.md and implementation rules — binding engineering/visual practices for the task.
 6. Plans, tasks and acceptance records — specific work and evidence.
 
-Explicit dated founder decisions rank at level 2 wherever they are recorded, including CLAUDE.md, AGENTS.md and `docs/decisions/`. No PRD, ADR, plan or companion design PR overrides a binding rule in CLAUDE.md or AGENTS.md; where they conflict, the founder resolves it. This is not permission to override applicable law, security/privacy policies, higher-authority execution/tool constraints, existing repo-specific engineering rules or activation restrictions. Specific current approved decisions govern specifics (e.g. latest theme registry, payment separation, deployment gates). Historical or proposed specs do not supersede current approvals merely because newer. Verify actual source/current GitHub state and latest approved decisions; flag contradictions with affected requirements and ask for authoritative resolution before disputed work. Continue safe nonconflicting work only if already authorized. No silent choice, retroactive scope expansion, destructive change or security downgrade.
+Explicit dated founder decisions rank at level 2 wherever they are recorded, including CLAUDE.md, AGENTS.md and `docs/decisions/`. No roadmap, PRD, ADR, plan or companion design PR overrides a binding rule in CLAUDE.md or AGENTS.md; where they conflict, the founder resolves it. This is not permission to override applicable law, security/privacy policies, higher-authority execution/tool constraints, existing repo-specific engineering rules or activation restrictions. Specific current approved decisions govern specifics (e.g. latest theme registry, payment separation, deployment gates). Historical or proposed specs do not supersede current approvals merely because newer. Verify actual source/current GitHub state and latest approved decisions; flag contradictions with affected requirements and ask for authoritative resolution before disputed work. Continue safe nonconflicting work only if already authorized. No silent choice, retroactive scope expansion, destructive change or security downgrade.
 
 ## VI. Builder code of conduct
 
