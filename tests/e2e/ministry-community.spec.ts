@@ -119,6 +119,10 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await hydrated(viewer);
   await audit(viewer, "community-joined-forum");
+  // Chat leaves for the community's own full-screen shell; its home button still comes back to Joined, not the free app (14 Dec).
+  await viewer.getByRole("navigation", { name: "Community" }).getByRole("link", { name: "Chat", exact: true }).click();
+  await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/chat`);
+  await expect(viewer.getByRole("link", { name: "Back to your ministry", exact: true })).toHaveAttribute("href", `${root}/communities?view=joined`);
 
   // Phones are unchanged: the ministry address opens the community's own shell (its bottom bar), from Discover and from Joined.
   // Leave the embedded page first: narrowing it would forward it too, and that forward races the goto below (net::ERR_ABORTED).
@@ -130,12 +134,28 @@ test("another ministry's community opens inside the ministry shell on the deskto
     viewer.goto(`${base}/forum`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
   ]);
   await expect(viewer.locator("[data-community-bar]")).toBeVisible();
+  // 14 Dec: the community's back button returns to the ministry page it came from (here Discover), not to the free app.
+  const back = (name: string) => viewer.locator("[data-community-header]").getByRole("link", { name, exact: true });
+  await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/discover?type=community`);
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
   // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.
   await Promise.all([
     viewer.waitForURL((url) => url.pathname === `/communities/${slug}/members`),
     viewer.goto(`${root}/communities/joined/${slug}/members`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
   ]);
+  await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/communities?view=joined`);
+  // Communities > Joined on a phone opens the community's own address straight away, and back returns to Joined.
+  await viewer.goto(`${root}/communities?view=joined`);
+  await hydrated(viewer);
+  await viewer.getByRole("link", { name: "Open Hope Bible Study" }).click();
+  await viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`);
+  await back("Back to your ministry").click();
+  await viewer.waitForURL((url) => url.pathname === `${root}/communities` && url.searchParams.get("view") === "joined");
+  // Once in the free app, its communities go back to My communities again.
+  await viewer.goto("/account/communities");
+  await hydrated(viewer);
+  await viewer.goto(`/communities/${slug}/forum`);
+  await expect(back("My communities")).toHaveAttribute("href", "/account/communities");
   await viewer.setViewportSize({ width: 1440, height: 900 });
 
   // Someone who is not a member of the viewing ministry gets 404 (the host is a member of the community, not of this ministry).

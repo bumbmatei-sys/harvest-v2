@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { copyFetchedText, copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
+import { rememberCommunityReturn, useCommunityReturn } from "@/components/communities/community-return";
 
 /**
  * The community menu on phones (Eden 21): the community's name with a small chevron opens it. Members, Copy link (the community's own page address),
@@ -30,7 +31,7 @@ export function CommunityMenu({ slug, base, link, name, here, canLeave = false, 
   name: string; here?: React.ReactNode; /** Active members other than the owner (the server refuses the owner either way). */ canLeave?: boolean;
 }) {
   const t = useTranslations("CommunityExtras");
-  const [leaving, setLeaving] = useState(false), router = useRouter();
+  const [leaving, setLeaving] = useState(false), router = useRouter(), back = useCommunityReturn(slug);
   const [resetting, setResetting] = useState(false), [invites, setInvites] = useState<{ on: boolean; count: number | null }>({ on: invite, count: null });
   const trigger = useRef<HTMLButtonElement>(null);
   const endpoint = `/api/communities/${encodeURIComponent(slug)}/member-invite`;
@@ -64,7 +65,8 @@ export function CommunityMenu({ slug, base, link, name, here, canLeave = false, 
   async function leave() {
     const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/leave`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
     if (!response?.ok) return t("leaveFailed");
-    router.replace("/account/communities");
+    rememberCommunityReturn(slug, null);
+    router.replace(back.href);
     router.refresh();
   }
   const item = "min-h-11 gap-3 rounded-xl px-3 text-sm";
