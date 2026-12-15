@@ -10,6 +10,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 UI uses shadcn components only (npx shadcn add ...); do not build from scratch anything shadcn provides.
 
+## Harvest Product Constitution
+
+Before significant product, design, architecture or implementation work, read [CONSTITUTION.md](CONSTITUTION.md) and apply its governing principles once ratified (when PR #595 is merged into `main` with the founder's explicit approval). Use [the constitutional PR review checklist](docs/governance/constitutional-pr-review.md) for significant proposals and implementation PRs; record evidence, justified exceptions and blockers. Inspect existing systems and current approved requirements first, coordinate shared contracts, and verify complete user outcomes. The constitution complements all existing instructions in this file, the master design system and CLAUDE.md; it does not override applicable law, security/privacy controls, current approved scope or explicit merge, deployment, migration and activation restrictions. Resolve contradictory requirements with the founder before disputed work. Do not equate a specification, mockup or passed checklist with implementation or release approval.
+
 ## Harvest shared UI architecture
 
 Studio Admin is the founder-approved primary visual reference for the entire application (shell, pages, tables, forms, editors, dashboards and Harvest Studio inbox). Follow `docs/plans/studio-admin-adoption.md`. Use Harvest's existing shadcn primitives and shared architecture; verify upstream file licenses before adaptation. OpenShadcnBlocks (https://openshadcnblocks.pages.dev) was previously excluded because it was inaccessible; the founder lifted that restriction on 22 Nov 2026 for its open-source blocks (stated MIT), starting with the user-profile blocks as the layout reference for link in bio. Before copying, verify the licence file and record the measured provenance in `docs/ui-sources.md` and `src/lib/ui-provenance.ts`; use only blocks you read and verify, and do not restore its nonfunctional registry aliases.
