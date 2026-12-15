@@ -1,6 +1,6 @@
 # Constitutional proposal and PR review checklist
 
-Companion to [the Harvest Product Constitution](../../CONSTITUTION.md). Use for significant product proposals and implementation PRs after ratification. Copy applicable sections into the PR or attach a linked review record. This is not a new runtime feature, automated gate or substitute for existing independent review, security policies, exact-head CI and explicit approvals.
+Companion to [the Harvest Product Constitution](../../CONSTITUTION.md). Use for significant product proposals and implementation PRs once the constitution is ratified (when the founder merges PR #595). Copy applicable sections into the PR or attach a linked review record. This is not a new runtime feature, automated gate or substitute for existing independent review, security policies, exact-head CI and explicit approvals.
 
 ## 1. Proposal and authority
 
@@ -49,7 +49,7 @@ A failed mandatory security, privacy, legal or activation requirement blocks aff
 - [ ] Independent reviewer completed review; unresolved blockers identified.
 - [ ] Documentation, acceptance evidence, migration/rollback and operational ownership updated.
 
-For a docs-only or limited-scope PR, mark non-applicable checks with rationale rather than pretending runtime verification. For gated flows, distinguish synthetic adapter evidence from live behavior. UI PRs still need existing design-system provenance, shared-component and responsive screenshot evidence.
+For a docs-only or limited-scope PR, mark non-applicable checks with rationale rather than pretending runtime verification. For gated flows, distinguish synthetic adapter evidence from live behavior. UI PRs still need the founder's kit item approval (16 Nov 2026 gate), kit provenance, shared-component and responsive screenshot evidence; no visual piece is built from scratch (3 Dec 2026 build rule).
 
 ## 4. Release and activation record (only when applicable)
 
