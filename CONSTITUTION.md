@@ -1,6 +1,6 @@
 # The Harvest Product Constitution
 
-**Version:** 1.0 — proposed for ratification through this PR, 15 December 2026  
+**Version:** 1.0 — proposed 15 December 2026 in PR #595; ratified when that PR is merged into `main` with the founder's explicit approval, and in force from that merge  
 **Owner:** Founder / product leadership  
 **Applies to:** Every builder, designer, reviewer, coding agent and future team member working on Harvest, across personal and ministry experiences, mobile, desktop, public pages, business and infrastructure.  
 **Authority:** Durable product principles. This document does not authorize implementation, merging, deployment, production migration, provider contracts, real collection, messages, payments or feature activation. Applicable law, approved privacy/security policies and explicit activation restrictions remain binding.
@@ -25,7 +25,7 @@ Every capability must serve a meaningful human or ministry purpose. Begin with t
 
 ### Article 2 — One ecosystem, not a collection of applications
 
-CRM, projects, donations, events, courses, communities, publishing and communication are connected capabilities within one product. No unnecessary navigation layers, isolated settings, duplicate identities or disconnected workflows. One personal identity can join authorized ministries without surrendering private information. Personal and organization experiences have separate purposes and data boundaries, but share appropriate infrastructure. Ministry navigation should follow the approved unified architecture; changes to specific tabs remain product decisions, not constitutional amendments.
+CRM, projects, donations, events, courses, communities, publishing and communication are connected capabilities within one product. No unnecessary navigation layers, isolated settings, duplicate identities or disconnected workflows. One personal identity can join authorized ministries without surrendering private information. Personal and ministry experiences have separate purposes and data boundaries, but share appropriate infrastructure. Ministry navigation should follow the approved unified architecture; changes to specific tabs remain product decisions, not constitutional amendments.
 
 ### Article 3 — Build once, reuse everywhere
 
@@ -45,7 +45,7 @@ Relevant next actions should be available from the current record: contact to pe
 
 ### Article 7 — Progressive disclosure
 
-Keep ordinary workflows simple; reveal additional tools when needed. A missionary and a large organization share infrastructure but need different default complexity. Templates/presets, optional advanced project tools and saved views configure the same product; do not permanently exclude eligible tools by audience type. Start from meaningful actions, not compulsory surveys, tours or AI. Never hide consequential constraints, safety controls, current permissions or pricing behind complexity.
+Keep ordinary workflows simple; reveal additional tools when needed. A missionary and a large ministry share infrastructure but need different default complexity. Templates/presets, optional advanced project tools and saved views configure the same product; do not permanently exclude eligible tools by audience type. Start from meaningful actions, not compulsory surveys, tours or AI. Never hide consequential constraints, safety controls, current permissions or pricing behind complexity.
 
 ### Article 8 — Working surfaces before dashboards
 
@@ -57,11 +57,11 @@ Mobile and desktop share information architecture, canonical records, access rul
 
 ### Article 10 — Consistency is a feature
 
-Reuse creation patterns, filters, searches, editors, dialogs, selection, empty/error states, feedback, shared AppShell and semantic tokens. Studio Admin remains the approved visual/layout baseline and shadcn/ui the approved component foundation; follow the current master design system, latest dated founder decisions and provenance/license rules. Original and optional themes use the same registry; theme changes appearance, not functionality, navigation or permissions. Do not override newer approved token decisions with older screenshots. New patterns require concrete reuse/exception rationale, accessibility and responsive light/dark evidence. Respect concise copy, visible focus, touch targets, localization and reduced motion. Do not clone external whole screens or introduce competing UI kits without explicit approval.
+Reuse creation patterns, filters, searches, editors, dialogs, selection, empty/error states, feedback, shared AppShell and semantic tokens. Studio Admin remains the approved visual/layout baseline and shadcn/ui the approved component foundation; follow the current master design system, latest dated founder decisions and provenance/license rules. No visual piece is built from scratch: use only approved paid kit code or Harvest components already derived from approved kit items (founder build rule, 3 December 2026), after the founder approves the kit items for that screen (kit item approval gate, 16 November 2026), and take design from the Eden references and style from Studio Admin (11 November 2026). These rules in CLAUDE.md bind every new pattern. Original and optional themes use the same registry; theme changes appearance, not functionality, navigation or permissions. Do not override newer approved token decisions with older screenshots. New patterns, built within those rules, require concrete reuse/exception rationale, accessibility and responsive light/dark evidence. Respect concise copy, visible focus, touch targets, localization and reduced motion. Do not clone external whole screens or introduce competing UI kits without explicit approval.
 
 ### Article 11 — Performance is non-negotiable
 
-A slow application is not polished. Measure on representative devices and networks, warm and cold paths. Initial proposed engineering targets from the design PRDs: warm interaction feedback p95 <100 ms, gesture animation near 60 FPS, p75 INP <=200 ms, first meaningful onboarding action under five minutes. These are targets, not verified guarantees; validate and revise through actual measurement. Use appropriate lazy loading, prefetch, caching, virtualization, efficient queries, safe optimistic interactions and interruptible transitions. Never trade data integrity, permission checks or privacy for speed. Test memory, long lists, network interruption, failures and reduced motion; no unauthorized confidential caching or offline storage.
+A slow application is not polished. Measure on representative devices and networks, warm and cold paths. Initial proposed engineering targets from the companion design PRDs (#586, #587, #590, #594, not yet merged): warm interaction feedback p95 <100 ms, gesture animation near 60 FPS, p75 INP <=200 ms, first meaningful onboarding action under five minutes. These are targets, not verified guarantees; validate and revise through actual measurement. Use appropriate lazy loading, prefetch, caching, virtualization, efficient queries, safe optimistic interactions and interruptible transitions. Never trade data integrity, permission checks or privacy for speed. Test memory, long lists, network interruption, failures and reduced motion; no unauthorized confidential caching or offline storage.
 
 ### Article 12 — The personal experience remains free
 
@@ -77,7 +77,7 @@ Measure actual operational activity, permitted attendance, enrollment, task comp
 
 ### Article 15 — Privacy and ownership by design
 
-Personal data private by default and controlled appropriately by the individual; ministry records stewarded by authorized organizational roles subject to individual rights; shared records governed by source permissions, consent, entitlement and law. Ownership does not confer ownership of people or blanket access to personal information. Joining a ministry/community does not expose private journals, prayers, reading or conversations. Security, consent, data recovery, tenant isolation and rights handling are not premium features. Apply least privilege, server-side checks, RLS, explicit public publication/listing, purpose limitation, minimization, retention/erasure and reviewed backup recovery. Never resurrect erased data or share across tenants without approved protocol. Preserve existing HC-02 policy pack and activation register: five policies approved 27 November 2026, activation remains off; applicable legal/privacy/security review and implementation evidence still required.
+Personal data private by default and controlled appropriately by the individual; ministry records stewarded by authorized ministry roles subject to individual rights; shared records governed by source permissions, consent, entitlement and law. Ownership does not confer ownership of people or blanket access to personal information. Joining a ministry/community does not expose private journals, prayers, reading or conversations. Security, consent, data recovery, tenant isolation and rights handling are not premium features. Apply least privilege, server-side checks, RLS, explicit public publication/listing, purpose limitation, minimization, retention/erasure and reviewed backup recovery. Never resurrect erased data or share across tenants without approved protocol. Preserve existing HC-02 policy pack and activation register: five policies approved 27 November 2026, activation remains off; applicable legal/privacy/security review and implementation evidence still required.
 
 ### Article 16 — AI serves the user
 
@@ -97,7 +97,7 @@ Distinguish specified, implemented, independently reviewed, verified, deployed-d
 
 ### Article 20 — Simplicity requires discipline
 
-Every feature has maintenance, design, support, security and performance costs. Prefer extending a shared capability, removing a step or improving an existing experience before adding a new system. Build only for meaningful outcomes and approved scope. Following ratification, major launch expansion is proposed frozen under the launch strategy: exceptions require documented security/compliance/reliability/data-integrity risk, incomplete approved workflow or real adoption/payment blocker, minimal solution, impact/dependencies and founder approval. This principle does not silently cancel approved requirements or independently change the launch contract. Preserve future specs; grow power without proportional complexity.
+Every feature has maintenance, design, support, security and performance costs. Prefer extending a shared capability, removing a step or improving an existing experience before adding a new system. Build only for meaningful outcomes and approved scope. The launch scope freeze in [the launch contract](docs/prd/professional-v1-launch-scope.md) ("Scope freeze / exceptions") has been in force since 9 November 2026 and is unchanged by this constitution; exceptions follow the criteria and records stated there. This principle does not silently cancel approved requirements or independently change the launch contract. Preserve future specs; grow power without proportional complexity.
 
 ## IV. Feature decision framework
 
@@ -128,7 +128,7 @@ For interpretation of product direction:
 5. Master design system, AGENTS.md, CLAUDE.md and implementation rules — binding engineering/visual practices for the task.
 6. Plans, tasks and acceptance records — specific work and evidence.
 
-This is not permission to override applicable law, security/privacy policies, higher-authority execution/tool constraints, existing repo-specific engineering rules or activation restrictions. Specific current approved decisions govern specifics (e.g. latest theme registry, payment separation, deployment gates). Historical or proposed specs do not supersede current approvals merely because newer. Verify actual source/current GitHub state and latest approved decisions; flag contradictions with affected requirements and ask for authoritative resolution before disputed work. Continue safe nonconflicting work only if already authorized. No silent choice, retroactive scope expansion, destructive change or security downgrade.
+Explicit dated founder decisions rank at level 2 wherever they are recorded, including CLAUDE.md, AGENTS.md and `docs/decisions/`. No roadmap, PRD, ADR, plan or companion design PR overrides a binding rule in CLAUDE.md or AGENTS.md; where they conflict, the founder resolves it. This is not permission to override applicable law, security/privacy policies, higher-authority execution/tool constraints, existing repo-specific engineering rules or activation restrictions. Specific current approved decisions govern specifics (e.g. latest theme registry, payment separation, deployment gates). Historical or proposed specs do not supersede current approvals merely because newer. Verify actual source/current GitHub state and latest approved decisions; flag contradictions with affected requirements and ask for authoritative resolution before disputed work. Continue safe nonconflicting work only if already authorized. No silent choice, retroactive scope expansion, destructive change or security downgrade.
 
 ## VI. Builder code of conduct
 
