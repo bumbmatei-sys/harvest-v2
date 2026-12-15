@@ -8,6 +8,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Harvest Product Constitution
+
+Before significant product, design, architecture or implementation work, read [CONSTITUTION.md](CONSTITUTION.md) and apply its governing principles once ratified. Use [the constitutional PR review checklist](docs/governance/constitutional-pr-review.md) for significant proposals and implementation PRs; record evidence, justified exceptions and blockers. Inspect existing systems and current approved requirements first, coordinate shared contracts, and verify complete user outcomes. The constitution complements all existing instructions in this file, the master design system and CLAUDE.md; it does not override applicable law, security/privacy controls, current approved scope or explicit merge, deployment, migration and activation restrictions. Resolve contradictory requirements with the founder before disputed work. Do not equate a specification, mockup or passed checklist with implementation or release approval.
+
+
 UI uses shadcn components only (npx shadcn add ...); do not build from scratch anything shadcn provides.
 
 ## Harvest shared UI architecture
