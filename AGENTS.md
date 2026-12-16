@@ -30,3 +30,18 @@ Adapt external UI sources to Harvest's tokens and shadcn primitives, and record 
 
 
 **Mandatory UI architecture rule:** Studio Admin is the visual reference, not a license to copy independent screens. The purpose of this work is reusable Harvest systems. Before implementing any dashboard, list/detail, wizard, form, editor, settings page or inbox, inspect existing shared components and `docs/design-system.md` and `docs/plans/studio-admin-adoption.md`; compose or extend shared AppShell/page templates/creation wizard/EditorShell/form engine and semantic theme tokens rather than duplicate per-module UI. Keep domain logic and permissions in owning services. New abstractions need real consumers; document justified exceptions. Every UI PR must identify reused systems, consumer examples, and responsive/light-dark regression evidence. The 12 founder-selected optional themes are future token-based variants of the same system, not separate UI implementations.
+
+## Token and Execution Efficiency
+
+- Prefer direct implementation over unnecessary agent orchestration.
+- Use MCP servers, plugins, skills and subagents only when they materially improve the result.
+- Read only files relevant to the current task.
+- Avoid repeatedly reading unchanged files or duplicating searches.
+- Reuse existing components, utilities and architectural patterns.
+- Avoid unnecessary analysis, planning and progress reports.
+- Do not perform unrelated refactoring.
+- Run targeted tests during development and broader tests when required by the change.
+- Preserve all security, architectural and multi-tenancy requirements.
+- Continue autonomously until the acceptance criteria are satisfied.
+- Stop once the implementation is complete and adequately verified.
+- Keep final responses concise and focused on results.
