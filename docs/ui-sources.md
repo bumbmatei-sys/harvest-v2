@@ -112,7 +112,7 @@ Owner: Harvest v2 maintainers. Reviewed 2026-11-07.
 | Source | Version/date | License | Dependencies | Changed files | Adaptations |
 | --- | --- | --- | --- | --- | --- |
 | Harvest-owned HC-03 compositions | 2026-11-07 | Private repository code | Existing shadcn Card, Badge, Button, Dialog, AlertDialog, DropdownMenu, Field, Input, NativeSelect, Alert, Empty | `src/components/connect-admin/*`, `src/components/connect/landing-view.tsx`, `src/app/workspaces/[tenantId]/campaigns/[campaignId]/connect/**`, `src/app/s/**` | Original compositions. No new shadcn registry files. The QR is drawn as inline SVG paths from the same renderer as the downloads (no injected markup). |
-| Local Eden reference screenshots `docs/design/reference/26-editor-publish-checklist.jpg` and `28-editor-publish-share-links.jpg` | viewed 2026-11-07 | Visual reference only | None | None | Layout/feel only: a "Before you publish" checklist and share rows with a monospace link, copy and open actions. No code, copy, icons or assets copied; no vendor name in the product. |
+| Eden reference screenshots (publish checklist and share links; removed from this repo 17 Dec 2026, see Harvest-agent `docs/prd/screenshots/`) | viewed 2026-11-07 | Visual reference only | None | None | Layout/feel only: a "Before you publish" checklist and share rows with a monospace link, copy and open actions. No code, copy, icons or assets copied; no vendor name in the product. |
 | [`qrcode`](https://github.com/soldair/node-qrcode) | 1.5.4 (exact pin) | MIT | see [third-party licenses](third-party-licenses.md#hc-03-additions-2026-11-07) | `src/server/connect-qr.ts` | Library use for the module matrix only (error correction Q). |
 
 ## Phase 0A — Studio Admin shell baseline

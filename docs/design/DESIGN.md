@@ -28,7 +28,7 @@ Ground rules:
 1. **Dembrandt 0.39.2 CLI** (real Chromium) against public pages:
    - `https://eden.so` — crawl of `/`, `/pricing`, `/teams`, `/enterprise`, `/features/discover`, `/features/creators`, plus dark-mode and mobile runs.
    - `https://app.eden.so` — sign-in page only, light and dark.
-   - Raw JSON is in `docs/design/tokens/` with logo/favicon fields stripped.
+   - The raw JSON exports were removed from this repo on 17 Dec 2026 (founder decision); only the resulting values below remain.
 2. **Eden app's public CSS bundles** served from `app.eden.so/assets` (no login required). The app's theme custom properties (light `:root`, `.dark`, accent variants) were read from them and only the resulting values (HEX, sizes, radii, shadows) are recorded in the token tables below. The stylesheets themselves are not in the repo; a local reference copy is kept on the box at `/workspace/eden-design-ref/` (outside the repo). This is the most complete source for in-app tokens, because every logged-in page uses these variables.
 
 ### Not reachable
@@ -41,22 +41,13 @@ Logged-in pages were not crawled — there is no auth bypass. The visual referen
 - `/workspace/eden-ref` (25+)
 - `/workspace/reference-shots/eden-*` (63)
 - `/workspace/website-ref/eden-email-themes` (24)
-- `docs/design/eden/` in repo (28)
+- `docs/design/eden/` (removed earlier) and `docs/design/reference/` numbered screenshots (removed 17 Dec 2026)
 
 Note: the marketing site (eden.so) uses a different type system (EB Garamond display + Figtree body, pill radius `9999px` everywhere) than the app. The **app** is the target for Harvest's admin and member app. Marketing values only matter for Harvest's public/marketing pages.
 
 ### Files in `docs/design/tokens/`
 
-- `eden-app-signin.light.dembrandt.json`
-- `eden-app-signin.dark.dembrandt.json`
-- `eden-app-signin.shadcn.css`
-- `eden-app-signin.tailwind-theme.css`
-- `eden-marketing.crawl6.dembrandt.json`
-- `eden-marketing.dark.dembrandt.json`
-- `eden-marketing.mobile.dembrandt.json`
-- `eden-marketing.dtcg.tokens.json`
-- `eden-marketing.shadcn.css`
-- `eden-marketing.tailwind-theme.css`
+Removed 17 Dec 2026 (founder decision: no Eden material copied into this repo).
 
 ## 3. Tokens
 

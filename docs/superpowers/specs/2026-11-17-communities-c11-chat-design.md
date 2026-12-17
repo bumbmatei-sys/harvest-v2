@@ -8,7 +8,7 @@ References:
 - house style: `docs/superpowers/specs/2026-11-11-communities-pr4b-forum-design.md`; polling decision: `docs/superpowers/specs/2026-11-16-community-live-design.md` §7;
 - what exists: acceptance records `communities-c09-c10`, `communities-c12a`, `communities-c12b`, `communities-c15a`, `communities-c15b`, `worker-db-role`;
 - UI sources: `docs/plans/studio-admin-adoption.md`, `docs/plans/shadcnuikit-adoption.md`, `docs/plans/communities-kit-item-list.md` (new, same branch), `docs/design-system.md`;
-- Eden reference screens (read-only, not copied): `docs/design/reference/06-community-chat.jpg`, `02-community-messages.jpg`, and `harvest-agent` `docs/prd/screenshots/05-communities/` comm-008 to comm-019 (chat), comm-038 to comm-041 (messages), comm-048 (channel slow mode).
+- Eden reference screens (read-only, not copied): the community chat and messages screens (formerly `docs/design/reference/06-community-chat.jpg` and `02-community-messages.jpg`, removed 17 Dec 2026), and `harvest-agent` `docs/prd/screenshots/05-communities/` comm-008 to comm-019 (chat), comm-038 to comm-041 (messages), comm-048 (channel slow mode).
 
 Design is Eden's, style is Studio Admin's (CLAUDE.md, 11 Nov).
 
