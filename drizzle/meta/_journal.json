@@ -1674,6 +1674,13 @@
       "when": 1797510983922,
       "tag": "0245_personal_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1797520172279,
+      "tag": "0249_campaign_spend_ledger",
+      "breakpoints": true
     }
   ]
 }

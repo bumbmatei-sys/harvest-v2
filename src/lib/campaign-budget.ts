@@ -46,6 +46,7 @@ export type BudgetExpense = {
 export type BudgetCategoryTotal = { category: BudgetCategory; plannedCents: string; spentCents: string; remainingCents: string; planned: boolean };
 export type BudgetTotals = { plannedCents: string; spentCents: string; remainingCents: string; expenseCount: number };
 export type CampaignBudgetView = {
+  raisedCents: string | null;
   /** Null when the campaign's budget currency is not one the budget supports (then nothing can be recorded). */
   currency: FundraisingCurrency | null;
   /** Owners and admins add, change and remove budget lines and expenses. */

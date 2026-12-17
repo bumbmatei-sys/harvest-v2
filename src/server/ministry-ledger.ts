@@ -95,7 +95,7 @@ export function createMinistryExpense(db: Database, userId: string, workspace: s
     const fingerprint = workFingerprint("giving.expense.create", { amountCents, date, category, currency, campaignId, note });
     await checkCampaign(tx, tenantId, campaignId);
     const [inserted] = await tx.insert(ministryExpenses).values({
-      tenantId, campaignId, spentOn: date, category, currency, note, amountCents: BigInt(amountCents), idempotencyKey, fingerprint,
+      tenantId, recordedBy: userId, campaignId, spentOn: date, category, currency, note, amountCents: BigInt(amountCents), idempotencyKey, fingerprint,
     }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] })
       .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
     if (inserted) {
@@ -165,6 +165,16 @@ function filteredLedger(tenantId: string, filters: Filters) {
     ) ledger
     ${predicates.length ? sql`where ${sql.join(predicates, sql` and `)}` : sql.empty()}
   `;
+}
+
+/** Campaign Budget uses the same direct/fundraiser attribution and signed corrections as Finance. */
+export async function campaignIncome(tx: Transaction, tenantId: string, campaignId: string, currency: string) {
+  const result = await tx.execute<{ cents: string }>(sql`
+    select coalesce(sum(amount_cents), 0)::text as cents
+    from (${filteredLedger(tenantId, { campaignId, type: "income" })}) entries
+    where currency = ${currency}
+  `);
+  return result.rows[0].cents;
 }
 
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",

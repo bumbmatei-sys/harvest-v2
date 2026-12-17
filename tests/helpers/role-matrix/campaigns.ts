@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
   campaignBoards, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
-  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks,
+  campaignDrafts, ministryExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
@@ -121,10 +121,11 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     verify: (text, _, actor) => {
       const result = JSON.parse(text);
       expect(result.totals).toMatchObject({ spentCents: "7301", expenseCount: 1 });
-      if (actor.label === "owner" || actor.label === "admin" || (actor.area === "campaigns" && actor.level === "manage")) {
+      if (actor.label === "owner" || actor.label === "admin") {
         expect(result.expenses).toMatchObject([{ description: localTitle, amountCents: "7301" }]);
       } else {
         expect(result.expenses).toBeNull();
+        expect(result.raisedCents).toBeNull();
       }
     },
   },
@@ -144,17 +145,17 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: updateBudget("line", version),
   },
   {
-    path: campaignPath + "/budget/expenses", method: "POST", ...manage, status: 201, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses", method: "POST", staff: managers, denied: 403, status: 201, tables: [ministryExpenses],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: expense,
     }),
   },
   {
-    path: campaignPath + "/budget/expenses/[expenseId]", method: "PATCH", ...manage, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses/[expenseId]", method: "PATCH", staff: managers, denied: 403, tables: [ministryExpenses],
     prepare: updateBudget("expense", { ...version, description: "Synthetic amended expense" }),
   },
   {
-    path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", ...manage, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", staff: managers, denied: 403, tables: [ministryExpenses],
     prepare: updateBudget("expense", version),
   },
   { path: campaignPath + "/checklist", method: "GET", ...write, prepare: ownCampaign },

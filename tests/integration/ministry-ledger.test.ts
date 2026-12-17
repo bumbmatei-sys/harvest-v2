@@ -1,3 +1,4 @@
+import { getCampaignBudget } from "../../src/server/campaign-budget";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -294,6 +295,8 @@ it("compares only filtered ledger spend with the matching campaign budget curren
     campaignBudgets: [{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1000", actualCents: "180", remainingCents: "820" }],
   });
   const full = await listMinistryLedger(db, owner, tenant, { campaignId: budgetCampaign });
+  const budget = await getCampaignBudget(db, owner, tenant, budgetCampaign);
+  expect(budget.totals).toMatchObject({ plannedCents: "1500", spentCents: full.campaignBudgets[0].actualCents });
   expect(full.campaignBudgets).toEqual([{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1500", actualCents: "210", remainingCents: "1290" }]);
   expect((await listMinistryLedger(db, owner, tenant, { ...filters, type: "income" })).campaignBudgets)
     .toEqual([{ campaignId: budgetCampaign, currency: "EUR", budgetCents: "1000", actualCents: "0", remainingCents: "1000" }]);
