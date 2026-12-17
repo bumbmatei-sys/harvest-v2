@@ -1669,9 +1669,16 @@
       "breakpoints": true
     },
     {
+      "idx": 245,
+      "version": "7",
+      "when": 1797510983922,
+      "tag": "0245_personal_notes",
+      "breakpoints": true
+    },
+    {
       "idx": 246,
       "version": "7",
-      "when": 1797510923923,
+      "when": 1797511043922,
       "tag": "0246_owner_grant_guard",
       "breakpoints": true
     }
