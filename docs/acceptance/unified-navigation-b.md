@@ -37,3 +37,12 @@ See the PR description for the exact results. Specs that asserted the earlier ph
 2. Four-section rows scroll sideways. If the founder prefers a fixed row, the section names must shorten (for example Communities to Groups) or the bell and search move out of
    the header; both are visual decisions for approval.
 3. The + button is on Home's Today only, as before (founder, 4 Dec 2026). Contextual create on the other destinations is a separate decision.
+
+## Differences from the founder's mockup (`mobile-reference.tsx`)
+
+Layout and order are followed; per the founder's later decision the phone reuses the existing approved pieces unchanged (bottom bar and press-and-slide, top pill switcher, search pill, list header, hide-on-scroll, themes, Home screens) and only the areas and sections they show changed.
+
+- The mockup's section row is a plain scrolling chip row; here it is the existing top pill switcher, which now scrolls sideways when four names do not fit (no edge fade yet; deferred).
+- The mockup has no in-screen row; a tab row appears for a section's pages that are not sections (Organizations, Tasks, Reports, Your access ...). Kept for reachability.
+- Inbox: Email and Social only (All and Team have no page; Communities has no inbox list).
+- Nothing visual is new beyond composing existing components; no new kit item.
