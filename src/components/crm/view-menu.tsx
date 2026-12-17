@@ -1,3 +1,4 @@
+/** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -9,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -65,10 +67,11 @@ export function ListTabs({ views, current, modified, peopleTags, className }: { 
     ...(starred ? [{ id: "starred", label: starred.label, onSelect: () => navigate({ filters: starred.filter ? [starred.filter] : [], sources: [] }, { view: null }) }] : []),
     // The ministry's own saved lists; the built-in lists stay in the list menu (they would crowd the row).
     ...views.filter((view) => view.kind !== "system" && view.id !== first?.id).map((view) => ({ id: view.id, label: label(view), onSelect: () => navigate(view.state, { view: view.id }) }))];
-  return <div role="group" aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[55%] items-center gap-1 overflow-x-auto lg:flex", className)}>
-    {tabs.map((tab) => <Button key={tab.id} type="button" variant="ghost" size="responsive" aria-pressed={tab.id === active} onClick={tab.onSelect}
-      className={cn("shrink-0 rounded-md", tab.id === active ? "bg-accent text-foreground" : "text-muted-foreground")}>{tab.label}</Button>)}
-  </div>;
+  // The segment bar of the kit's people directory (tables19): a single-choice toggle group, one item per saved list.
+  return <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={active} aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[55%] overflow-x-auto lg:flex", className)}
+    onValueChange={(value) => { const tab = tabs.find((item) => item.id === value); if (tab) tab.onSelect(); }}>
+    {tabs.map((tab) => <ToggleGroupItem key={tab.id} value={tab.id} className="shrink-0">{tab.label}</ToggleGroupItem>)}
+  </ToggleGroup>;
 }
 
 /** The saved views as rows in the phone More menu, when the People chips take the chip row (one row per view; the open one is checked). */
