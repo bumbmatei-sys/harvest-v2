@@ -9,9 +9,10 @@ import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
 const version = z.number().int().positive().max(2147483647);
-const name = z.string().trim().min(1).max(120);
+const noNul = (v: string) => !v.includes("\u0000");
+const name = z.string().trim().min(1).max(120).refine(noNul);
 const fields = z.object({
-  title: z.string().max(300), body: z.string().max(100000),
+  title: z.string().max(300).refine(noNul), body: z.string().max(100000).refine(noNul),
   folderId: id.nullable(), pinned: z.boolean(),
   source: z.object({ kind: z.enum(["lesson", "event", "post"]), id }).strict().nullable(),
 }).partial();

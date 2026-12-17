@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { checkCapacity, checkNewCommunityMember } from "./plans";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, communities, communityCategories, communityInvites, communityPosts, communityMemberships, discoverListings, entitlements, reservedCommunitySlugs, users, workspaces } from "../db/schema";
@@ -61,7 +62,9 @@ export async function createCommunity(db: Database, userId: string, workspace: s
     return await withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
       const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(communities).where(eq(communities.tenantId, tenantId));
       if (n >= communityLimit) throw new AccessError(409, message("Errors.communityDraftLimit"));
+      await checkCapacity(tx, tenantId, "communities", 1);
       const [row] = await tx.insert(communities).values({ tenantId, slug: input.slug, name: input.name, tagline: input.tagline ?? null, createdBy: userId }).returning();
+      await checkNewCommunityMember(tx, tenantId, userId);
       await tx.insert(communityMemberships).values({ tenantId, communityId: row.id, userId, role: "owner", status: "active", joinedAt: new Date() });
       // Every community starts with a "General" forum category (PR 4b).
       await tx.insert(communityCategories).values({ tenantId, communityId: row.id, name: message("CommunityForum.defaultCategory"), position: 0 });
@@ -145,6 +148,7 @@ export async function grantCommunityAccess(db: Database, userId: string, workspa
     const [membership] = await tx.select().from(communityMemberships).where(where).for("update");
     if (membership?.status === "banned") throw new AccessError(409, message("Errors.communityMemberBanned"));
     const now = new Date();
+    if (membership?.status !== "active") await checkNewCommunityMember(tx, tenantId, input.userId);
     if (!membership) await tx.insert(communityMemberships).values({ tenantId, communityId: id, userId: input.userId, role: "member", status: "active", joinedAt: now });
     // Reactivation never restores a former staff role; staff roles are granted explicitly (review finding on #57).
     else if (membership.status !== "active") await tx.update(communityMemberships).set({ status: "active", role: "member", joinedAt: now, updatedAt: now }).where(where);

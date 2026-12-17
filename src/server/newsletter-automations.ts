@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { checkCapacity } from "./plans";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { contacts, newsletterAutomationLog as logTable, newsletterAutomationRuns as runsTable, newsletterAutomations as automations, newsletterLists, newsletterSettings } from "../db/schema";
@@ -82,6 +83,8 @@ export async function updateAutomation(db: Database, actor: string, workspace: s
     const [current] = await tx.select().from(automations).where(and(eq(automations.tenantId, tenant), eq(automations.id, uuidId(automation)))).for("update");
     if (!current) throw unavailable();
     if (current.version !== input.version) throw conflict("STALE_VERSION");
+    // Turning an automation on is the capacity event for automations; drafts and paused automations do not count.
+    if (input.state === "active" && current.state !== "active") await checkCapacity(tx, tenant, "automations", 1);
     if (input.trigger) await checkTrigger(tx, tenant, input.trigger);
     if (input.steps) await checkImages(tx, tenant, input.steps);
     // Activating re-checks every email step's images against what is ready now.

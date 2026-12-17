@@ -1,0 +1,215 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { testDatabase } from "../database";
+import { users } from "../../src/db/schema";
+import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { createContact, listContacts } from "../../src/server/contacts";
+import { saveEvent, transitionEvent } from "../../src/server/events";
+import { createCommunity, grantCommunityAccess } from "../../src/server/communities";
+import { changeMinistryPlan, checkCapacity, getMinistryUsage, ministryPlan, requireFeature } from "../../src/server/plans";
+import { withTenant } from "../../src/server/tenancy";
+import { planLimit, meterIds, type MeterId } from "../../src/lib/plan-catalog";
+
+vi.mock("server-only", () => ({}));
+
+// The enforcement switch is read at call time, so the suite turns it on for its own calls and restores it afterwards.
+let fixture: Awaited<ReturnType<typeof testDatabase>>;
+let tenantA: string, tenantB: string;
+const previousSwitch = process.env.HARVEST_PLAN_ENFORCEMENT;
+
+beforeAll(async () => {
+  process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
+  fixture = await testDatabase();
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  tenantA = (await createWorkspace(fixture.db, "owner-a", "Plan A")).tenantId;
+  tenantB = (await createWorkspace(fixture.db, "owner-b", "Plan B")).tenantId;
+  // Free has one seat (the owner), so the admin is added as a member here and promoted once the ministry is on Starter.
+  await putMember(fixture.db, "owner-a", tenantA, "admin-a@example.invalid", "member");
+  await putMember(fixture.db, "owner-a", tenantA, "member-a@example.invalid", "member");
+});
+afterAll(async () => {
+  if (previousSwitch === undefined) delete process.env.HARVEST_PLAN_ENFORCEMENT; else process.env.HARVEST_PLAN_ENFORCEMENT = previousSwitch;
+  await fixture?.close();
+});
+
+// Runs one capacity check in an authorized tenant transaction, as the create paths do.
+const capacity = (user: string, tenant: string, meter: MeterId, delta: number) =>
+  withTenant(fixture.db, user, tenant, "workspace:read", (tx, id) => checkCapacity(tx, id, meter, delta));
+
+describe("ministry plan storage and row-level security", () => {
+  it("forces RLS on both plan tables and lets the app role neither delete a plan nor rewrite its history", async () => {
+    const flags = await fixture.admin.query("select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('ministry_plans', 'ministry_plan_changes') order by relname");
+    expect(flags.rows).toEqual([
+      { relname: "ministry_plan_changes", relrowsecurity: true, relforcerowsecurity: true },
+      { relname: "ministry_plans", relrowsecurity: true, relforcerowsecurity: true },
+    ]);
+    const grants = await fixture.admin.query(`select has_table_privilege('harvest_app', 'ministry_plans', 'DELETE') as plan_delete,
+      has_table_privilege('harvest_app', 'ministry_plan_changes', 'UPDATE') as history_update, has_table_privilege('harvest_app', 'ministry_plan_changes', 'DELETE') as history_delete`);
+    expect(grants.rows).toEqual([{ plan_delete: false, history_update: false, history_delete: false }]);
+  });
+
+  it("treats a ministry with no plan row as Free", async () => {
+    expect(await withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => ministryPlan(tx, id))).toEqual({ plan: "free", override: null });
+  });
+
+  it("does not let another ministry's owner write this ministry's plan", async () => {
+    const changed = await withTenant(fixture.db, "owner-b", tenantB, "plan:manage", (tx) =>
+      tx.execute(sql`update ministry_plans set plan = 'organization' where tenant_id = ${tenantA}::uuid`));
+    expect(changed.rowCount).toBe(0);
+    expect(await withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => ministryPlan(tx, id))).toEqual({ plan: "free", override: null });
+  });
+});
+
+describe("Free caps, per meter", () => {
+  it("refuses one record beyond each finite Free limit and accepts exactly the limit", async () => {
+    for (const meter of meterIds) {
+      const limit = planLimit("free", meter);
+      if (limit === "unlimited") continue;
+      if (limit === 0) {
+        // Paid-only on Free: a feature refusal, not a count.
+        await expect(capacity("owner-a", tenantA, meter, 1), meter).rejects.toMatchObject({ status: 403, details: { reason: "plan_feature", meter } });
+        continue;
+      }
+      // The room left is the limit minus what is already used (the owner already holds the one Free seat).
+      const used = (await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters[meter].used;
+      const room = limit - used;
+      await expect(capacity("owner-a", tenantA, meter, room), meter).resolves.toMatchObject({ meter, limit, state: "full" });
+      await expect(capacity("owner-a", tenantA, meter, room + 1), meter).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit", meter, limit } });
+    }
+  });
+
+  it("refuses the 101st contact, keeps the first 100 readable, and reports the meter as full", async () => {
+    for (let index = 0; index < 100; index += 1) await createContact(fixture.db, "owner-a", tenantA, { name: `Synthetic person ${index}` });
+    await expect(createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic person 100" })).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_limit", meter: "contacts", limit: 100 },
+    });
+    const usage = await getMinistryUsage(fixture.db, "owner-a", tenantA);
+    expect(usage.meters.contacts).toMatchObject({ used: 100, limit: 100, state: "full" });
+    // Reading over the cap is never blocked: the list still returns the records that exist.
+    expect(await listContacts(fixture.db, "owner-a", tenantA)).toBeDefined();
+  });
+
+  it("refuses a second community on Free, and leaves the first one in place", async () => {
+    await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-one", name: "Synthetic community one" });
+    await expect(createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-two", name: "Synthetic community two" })).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_limit", meter: "communities", limit: 1 },
+    });
+  });
+});
+
+describe("paid plans allow more", () => {
+  it("lets an owner move to Starter, and refuses anyone else", async () => {
+    await expect(changeMinistryPlan(fixture.db, "admin-a", tenantA, { plan: "starter" })).rejects.toMatchObject({ status: 403 });
+    await expect(changeMinistryPlan(fixture.db, "member-a", tenantA, { plan: "starter" })).rejects.toMatchObject({ status: 403 });
+    await expect(changeMinistryPlan(fixture.db, "owner-a", tenantA, { plan: "starter" })).resolves.toEqual({ plan: "starter", changed: true });
+    const history = await fixture.admin.query("select from_plan, to_plan, actor_id from ministry_plan_changes where tenant_id = $1", [tenantA]);
+    expect(history.rows).toEqual([{ from_plan: "free", to_plan: "starter", actor_id: "owner-a" }]);
+    const audit = await fixture.admin.query("select count(*)::int as n from audit_logs where tenant_id = $1 and action = 'ministry.plan_change'", [tenantA]);
+    expect(audit.rows[0].n).toBe(1);
+  });
+
+  it("allows the higher Starter limits and the Starter features", async () => {
+    await expect(createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-two", name: "Synthetic community two" })).resolves.toBeDefined();
+    await expect(capacity("owner-a", tenantA, "communities", 1)).resolves.toMatchObject({ limit: 5, state: "ok" });
+    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 1, state: "full" });
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "websiteBuilder"))).resolves.toBeUndefined();
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "customRoles"))).rejects.toMatchObject({ status: 403, details: { reason: "plan_feature" } });
+  });
+
+  it("allows a third owner or admin on Starter and refuses a fourth", async () => {
+    // Seats are owner-a and admin-a (promoted here); the third takes the last Starter seat; the fourth is refused and never becomes a member.
+    await putMember(fixture.db, "owner-a", tenantA, "admin-a@example.invalid", "admin");
+    await putMember(fixture.db, "owner-a", tenantA, "outsider@example.invalid", "admin");
+    await expect(putMember(fixture.db, "owner-a", tenantA, "extra@example.invalid", "admin")).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_limit", meter: "seats", limit: 3 },
+    });
+    expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.seats).toMatchObject({ used: 3, limit: 3, state: "full" });
+  });
+
+  it("counts a person in two communities once toward community members", async () => {
+    const first = await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-three", name: "Synthetic community three" });
+    const second = await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-four", name: "Synthetic community four" });
+    const before = (await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used;
+    await grantCommunityAccess(fixture.db, "owner-a", tenantA, first.id, { userId: "member-a" });
+    await grantCommunityAccess(fixture.db, "owner-a", tenantA, second.id, { userId: "member-a" });
+    expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used).toBe(before + 1);
+  });
+
+  it("allows Organization multi-campus and Professional custom roles only on those plans", async () => {
+    await changeMinistryPlan(fixture.db, "owner-a", tenantA, { plan: "pro" });
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "customRoles"))).resolves.toBeUndefined();
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).rejects.toMatchObject({ status: 403 });
+    await changeMinistryPlan(fixture.db, "owner-a", tenantA, { plan: "organization" });
+    await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).resolves.toBeUndefined();
+  });
+});
+
+describe("tenant isolation and counting", () => {
+  it("does not count another ministry's records", async () => {
+    const before = (await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.contacts.used;
+    await createContact(fixture.db, "owner-b", tenantB, { name: "Synthetic other ministry" });
+    await createContact(fixture.db, "owner-b", tenantB, { name: "Synthetic other ministry two" });
+    expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.contacts.used).toBe(before);
+    expect((await getMinistryUsage(fixture.db, "owner-b", tenantB)).meters.contacts.used).toBe(2);
+  });
+
+  it("honours a staff override: every meter and feature unlimited for that ministry only", async () => {
+    await fixture.admin.query("insert into ministry_plans (tenant_id, plan, staff_override) values ($1, 'free', 'all_features') on conflict (tenant_id) do update set staff_override = 'all_features'", [tenantB]);
+    await expect(capacity("owner-b", tenantB, "socialAccounts", 1_000)).resolves.toMatchObject({ limit: "unlimited", state: "ok" });
+    await expect(capacity("owner-b", tenantB, "contacts", 1_000_000)).resolves.toMatchObject({ limit: "unlimited" });
+    await expect(withTenant(fixture.db, "owner-b", tenantB, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).resolves.toBeUndefined();
+    // Tenant A is still on its own plan (Organization by this point in the suite, so six social accounts).
+    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 6 });
+  });
+
+  it("does nothing when the enforcement switch is off, so production stays unchanged until it is turned on", async () => {
+    const result = await withTenant(fixture.db, "owner-a", tenantA, "workspace:read", (tx, id) => checkCapacity(tx, id, "contacts", 1_000_000, {}));
+    expect(result).toBeNull();
+  });
+
+  it("covers every meter in the usage read", async () => {
+    const usage = await getMinistryUsage(fixture.db, "owner-a", tenantA);
+    expect(Object.keys(usage.meters).sort()).toEqual([...meterIds].sort());
+    expect(usage.plan).toBe("organization");
+    expect(usage.enforced).toBe(true);
+  });
+});
+
+describe("publishing an event is the active-events capacity event", () => {
+  it("publishes one event on Free, refuses a second, and frees the slot when the first is cancelled", async () => {
+    const tenantC = (await createWorkspace(fixture.db, "owner-c", "Plan C")).tenantId;
+    const first = randomUUID(), second = randomUUID();
+    const window = { timeZone: "UTC", startsAt: "2027-01-10T10:00:00Z", endsAt: "2027-01-10T11:00:00Z", title: "Synthetic gathering" };
+    const savedFirst = await saveEvent(fixture.db, "owner-c", tenantC, first, { ...window, version: 0 });
+    const savedSecond = await saveEvent(fixture.db, "owner-c", tenantC, second, { ...window, version: 0 });
+    if (savedFirst.outcome !== "ok" || savedSecond.outcome !== "ok") throw new Error("the synthetic events were not saved");
+    const published = await transitionEvent(fixture.db, "owner-c", tenantC, first, { action: "publish", version: savedFirst.event.version });
+    expect(published).toMatchObject({ status: "published" });
+    await expect(transitionEvent(fixture.db, "owner-c", tenantC, second, { action: "publish", version: savedSecond.event.version })).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_limit", meter: "activeEvents", limit: 1 },
+    });
+    await transitionEvent(fixture.db, "owner-c", tenantC, first, { action: "cancel", version: published.version });
+    await expect(transitionEvent(fixture.db, "owner-c", tenantC, second, { action: "publish", version: savedSecond.event.version })).resolves.toMatchObject({ status: "published" });
+  });
+});
+
+describe("external blog connections are not social networks", () => {
+  it("leaves blog connections out of the social-account count and refuses them on Free", async () => {
+    const tenantD = (await createWorkspace(fixture.db, "owner-d", "Plan D")).tenantId;
+    // Created as the signed-in owner, as the app creates connections (a trigger requires the creator to be the signed-in person).
+    const connect = (platform: string, ref: string) => withTenant(fixture.db, "owner-d", tenantD, "social:connect", (tx) => tx.execute(sql`
+      insert into social_connections (tenant_id, id, provider, platform, external_account_ref, credential_envelope, created_by)
+      values (${tenantD}::uuid, gen_random_uuid(), 'fake', ${platform}, ${ref}, ${JSON.stringify({ version: 1, keyId: 'synthetic', binding: 'synthetic', iv: 'aa', tag: 'bb', ciphertext: 'cc' })}::jsonb, 'owner-d')`));
+    await connect("wordpress", "synthetic-blog");
+    await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_feature", feature: "externalBlogs" },
+    });
+    await changeMinistryPlan(fixture.db, "owner-d", tenantD, { plan: "starter" });
+    await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).resolves.toBeUndefined();
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
+    await connect("instagram", "synthetic-account");
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
+  });
+});
+

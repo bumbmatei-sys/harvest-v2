@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "../plans";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
@@ -81,6 +82,7 @@ export async function linkConnection(db: Database, userId: string, workspace: st
   const id = randomUUID(), envelope = sealCredential({ secret: input.credential }, credentialBinding(tenantId, id));
   try {
     return await withTenant(db, userId, tenantId, "social:connect", async (tx) => {
+      await checkCapacity(tx, tenantId, "socialAccounts", 1);
       const [row] = await tx.insert(socialConnections).values({ tenantId, id, provider: input.provider, platform: account.platform, externalAccountRef: account.accountRef,
         displayName: account.displayName, credentialEnvelope: envelope as unknown as Record<string, unknown>, createdBy: userId }).returning();
       await audit(tx, tenantId, userId, "social.connection_link", id, { provider: input.provider, platform: account.platform });

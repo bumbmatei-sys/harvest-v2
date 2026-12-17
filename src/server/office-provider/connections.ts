@@ -1,4 +1,5 @@
 import "server-only";
+import { requireFeature } from "../plans";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -131,6 +132,7 @@ export function officeLifecycle(db: Database, actor: string, workspace: string, 
     const attempts = and(eq(officeConnectAttempts.tenantId, tenant), eq(officeConnectAttempts.ownerUserId, actor));
     const { action, input } = request;
     if (action !== "health") await lockConnections(tx, tenant, actor);
+    if (action === "startConnect") await requireFeature(tx, tenant, "officeIntegrations");
 
     if (action === "startConnect") {
       if (input.access === "write" && !calendarWritesOn(current)) {

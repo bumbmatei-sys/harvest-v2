@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "../plans";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
@@ -86,6 +87,7 @@ export function createSocialUpload(db: Database, user: string, workspace: string
     if (usage.usedBytes + input.size > usage.limitBytes) throw publishInvalid("SOCIAL_UPLOAD_MINISTRY_LIMIT", { usage });
     const id = randomUUID();
     const { name, mime, size, checksum } = input;
+    await checkCapacity(tx, tenantId, "storageBytes", size);
     const [file] = await tx.insert(files).values({ id, name, mime, size, checksum, key: fileKey(tenantId, id), tenantId, ownerId: user, socialUpload: true }).returning();
     await auditPublish(tx, tenantId, user, "social.media_create", id);
     return { file: present(file), destinations: limits, usage: await uploadUsage(tx, tenantId),

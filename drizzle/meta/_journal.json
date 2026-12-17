@@ -1662,9 +1662,16 @@
       "breakpoints": true
     },
     {
+      "idx": 244,
+      "version": "7",
+      "when": 1797510923922,
+      "tag": "0244_ministry_plans",
+      "breakpoints": true
+    },
+    {
       "idx": 245,
       "version": "7",
-      "when": 1797511727996,
+      "when": 1797510983922,
       "tag": "0245_personal_notes",
       "breakpoints": true
     }

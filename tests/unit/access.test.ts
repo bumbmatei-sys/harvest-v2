@@ -14,7 +14,7 @@ function frozen(role: string, p: string): boolean {
   if (p === "social:approvals_settings") return role === "owner";
   return role === "owner" || role === "admin";
 }
-const addedPermissions = new Set(["volunteers:read", "volunteers:participate", "volunteers:manage", "payments:finance", "payments:manage"]);
+const addedPermissions = new Set(["volunteers:read", "volunteers:participate", "volunteers:manage", "payments:finance", "payments:manage", "plan:read", "plan:manage"]);
 
 describe("feature access, code capabilities", () => {
   it("applies the legacy role matrix and the CRM contact visibility rule", () => {
@@ -32,6 +32,13 @@ describe("feature access, code capabilities", () => {
     expect(can("admin", "payments:finance")).toBe(true);
     expect(can("admin", "payments:manage")).toBe(false);
     expect(can("owner", "payments:manage")).toBe(true);
+  });
+  it("keeps ministry plan usage for owners and admins, and plan changes for owners only", () => {
+    expect(can("owner", "plan:manage")).toBe(true);
+    expect(can("admin", "plan:manage")).toBe(false);
+    expect(can("member", "plan:read")).toBe(false);
+    expect(can("admin", "plan:read")).toBe(true);
+    expect(can(roleToken("collaborator", { crm: "manage" }), "plan:manage")).toBe(false);
   });
   it("gives a collaborator the Volunteers level granted: manage manages, view only reads, none nothing", () => {
     const manage = roleToken("collaborator", { volunteers: "manage" }), view = roleToken("collaborator", { volunteers: "view" }), none = roleToken("collaborator", { crm: "manage" });
