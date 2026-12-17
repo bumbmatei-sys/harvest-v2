@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, personalNotes, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import type { MatrixCase } from "./cases";
 
@@ -10,6 +10,11 @@ const profileTables = [users, userProfiles] as const;
 const workspaceName = (actor: Actor) => `Synthetic role matrix workspace ${actor.label}`;
 
 export const accountCases: MatrixCase<Ministries>[] = [
+  { path: "/api/account/notes", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ folders: [], notes: [] }) },
+  { path: "/api/account/notes", method: "POST", ...account, tables: [personalNotes],
+    prepare: () => ({ body: { action: "note", title: "Synthetic draft" } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic draft", version: 1 }) },
   { path: "/api/account/learning", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/resources", method: "GET", ...account,
