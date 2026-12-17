@@ -1,5 +1,7 @@
 # Link in bio: plan (one PR, server and screens)
 
+> **13 Dec 2026:** link in bio is now also the ministry page (founder decision). The next steps are in [ministry page is link in bio](ministry-page-link-in-bio.md).
+
 Status: implementation plan, 24 Nov 2026. Inputs: `docs/superpowers/specs/2026-11-17-link-in-bio-design.md` (draft, earlier), the founder decisions of 22 Nov (layout reference and "Message me", `docs/decisions/founder-decisions-2026-11.md`), the hosted forms server (`/f/:slug`), Connect landing pages, the CRM contacts model and the social inbox. This plan settles what the 17 Nov draft left open and records where the build deliberately differs from it.
 
 ## Decisions made in this plan (flagged for the founder)
