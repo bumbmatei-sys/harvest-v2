@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
+import { openSection, unifiedNavOn } from "./helpers/unified-nav";
 
 // Social Inbox screens against the real Inbox routes with the non-production fake provider (synthetic conversations only). Reply sending is hard-off, so the
 // composer is exercised up to its explained, disabled Send. Failure and partial states are answered by the test through route interception.
@@ -244,10 +245,11 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   } else {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/workspaces/${tenant}/social/planner`);
-    await expect(page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
+    // The three-mode switcher, or with the unified menu its five destinations.
+    await expect(unifiedNavOn ? page.locator("[data-unified-nav]") : page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
     await expect(page.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
     await page.screenshot({ path: `${shots}/sidebar-before-planner-1280-light.png`, animations: "disabled" });
-    await page.getByRole("link", { name: "Inbox", exact: true }).click();
+    if (unifiedNavOn) await openSection(page, "Social"); else await page.getByRole("link", { name: "Inbox", exact: true }).click();
     const inboxSide = page.getByRole("group", { name: "Inbox sidebar" });
     await expect(inboxSide).toBeVisible(); await listReady();
     await expect(page.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
@@ -279,9 +281,11 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await back.click();
     await expect(page).toHaveURL(/\/social\/planner/);
     await expect(inboxSide).toHaveCount(0);
-    await expect(page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
+    await expect(unifiedNavOn ? page.locator("[data-unified-nav]") : page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: /^Ministry navigation/ }).getByRole("link", { name: "Planner", exact: true })).toBeFocused();
+    // Focus returns to the current entry: the Planner row, or with the unified menu Publish's Calendar section.
+    await expect(page.getByRole("navigation", { name: /^Ministry navigation/ }).locator('a[aria-current="page"]')).toBeFocused();
+    await expect(page.getByRole("navigation", { name: /^Ministry navigation/ }).getByRole("link", { name: unifiedNavOn ? "Calendar" : "Planner", exact: true }).last()).toHaveAttribute("aria-current", "page");
     // Phone: the same panel is the drawer's content.
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(base); await listReady();

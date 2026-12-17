@@ -4,6 +4,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
+import { openPage } from "./helpers/unified-nav";
 
 // CRM-04 browser proof: pipelines, deals, Kanban moves (pointer and keyboard), list,
 // deal detail, related deals, pipeline settings, responsive board and isolation.
@@ -84,7 +85,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
 
   // First visit by a writer sets up the default pipeline; the empty board is its own state.
   await page.goto(`${root}/crm/people`);
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Pipelines" }).click();
+  await openPage(page, "Pipelines", { section: "People", tab: "Pipelines" });
   await expect(page).toHaveURL(`${root}/crm/pipelines`);
   await expect(page.getByRole("heading", { name: "No deals yet" })).toBeVisible();
 

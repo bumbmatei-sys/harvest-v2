@@ -8,6 +8,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { AppShell } from "@/components/app-shell";
 import { shellModesEnabled } from "@/server/shell-modes";
 import { phoneMenuEnabled } from "@/server/phone-menu";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { shellSettings } from "@/server/shell-settings";
 import { assistantPanelCookie, assistantPanelEnabled } from "@/server/assistant-panel";
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ tenantId: string }> }) {
@@ -22,5 +23,5 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   if (!valid) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
   if (!workspace) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}>{children}</AppShell>;
+  return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={enabledNavFeatures()} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}>{children}</AppShell>;
 }
