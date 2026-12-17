@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnSpecs, fieldDefinitionInput, filterFields, fullState, operandsByType, paramsToState, parseColumns, parseFilter, recordFieldsPatch, sameState, serializeFilter, slugifyKey, stateToParams, systemViews, validateFilter, valueSchema, viewState } from "../../src/lib/crm-fields";
+import { columnSpecs, defaultColumns, exportDefaultColumns, fieldDefinitionInput, filterFields, fullState, operandsByType, paramsToState, parseColumns, parseFilter, recordFieldsPatch, sameState, serializeFilter, slugifyKey, stateToParams, systemViews, validateFilter, valueSchema, viewState } from "../../src/lib/crm-fields";
 
 const definitions = [
   { key: "stage", label: "Stage", type: "select" as const, options: [{ value: "visitor", label: "Visitor" }, { value: "member", label: "Member" }], relationTarget: null, archivedAt: null },
@@ -75,7 +75,7 @@ describe("columns and view state", () => {
     expect(parseColumns("")).toEqual([]);
     expect(parseColumns("email,email")).toBeNull();
     expect(parseColumns(undefined)).toBeNull();
-    expect(columnSpecs("person", definitions).map((column) => column.key)).toEqual(["source", "company", "email", "phone", "marketing", "created", "updated", "cf:stage", "cf:gifts"]);
+    expect(columnSpecs("person", definitions).map((column) => column.key)).toEqual(["source", "company", "email", "phone", "tags", "marketing", "created", "updated", "cf:stage", "cf:gifts"]);
   });
   it("round-trips a full state through URL parameters", () => {
     const state = fullState({ q: "ruth", sort: "-cf:gifts", filters: [{ field: "cf:stage", op: "any_of", value: ["member"] }], columns: ["email", "cf:stage"], density: "compact" });
@@ -97,5 +97,13 @@ describe("columns and view state", () => {
     expect(systemViews.company.map((view) => view.name)).toEqual(["allCompanies", "withPeople", "noDomain"]);
     for (const view of systemViews.person) for (const filter of fullState(view.state).filters) expect(validateFilter(filter, filterFields("person", []))).not.toBeNull();
     for (const view of systemViews.company) for (const filter of fullState(view.state).filters) expect(validateFilter(filter, filterFields("company", []))).not.toBeNull();
+  });
+});
+
+describe("default columns", () => {
+  it("keeps the source column out of the export default, whatever the display default shows (HC-06)", () => {
+    expect(defaultColumns.person).toContain("source");
+    expect(exportDefaultColumns.person).not.toContain("source");
+    expect(exportDefaultColumns.person).toEqual(["company", "email", "phone", "marketing", "created"]);
   });
 });

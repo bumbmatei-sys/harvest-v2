@@ -1,19 +1,17 @@
+/** Derived from Shadcn UI Kit item signin-form1 (free), registry retrieved 2026-12-17, approved 2026-12-17 (Sign-in page, 17 Dec 2026). Local changes: docs/ui-sources.md. */
 "use client";
 import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { ButtonGroup } from "@/components/ui/button-group";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ThemeControls } from "@/components/theme-controls";
+import { SignInCodeStep } from "@/components/sign-in/code-step";
+// TODO: replace with the shared gold wheat logo component once the logo PR lands (plain gold wheat, no tile).
 import { Wheat } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
 // Discover (and the staff review page, which asks for a fresh sign-in) are also safe return paths: fixed paths with a plain query string.
@@ -32,22 +30,22 @@ export default function SignIn() {
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [codeInvalid, setCodeInvalid] = useState(false);
   async function send() {
-    setBusy(true); setError(""); setMessage(""); setCodeInvalid(false);
+    setBusy(true); setError(""); setCodeInvalid(false);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
       if (result.error) setError(requestError(result.error, { text: t("couldNotSendYourCode") }));
-      else { setSent(true); setMessage(t("checkYourEmailForASixDigitCode")); }
+      else setSent(true);
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
   }
-  async function verify(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setCodeInvalid(false);
+  // The code is passed in: the sixth digit signs in on its own, before the state from that keystroke has rendered.
+  async function verify(code: string, event?: React.SyntheticEvent<HTMLFormElement>) {
+    event?.preventDefault(); setBusy(true); setError(""); setCodeInvalid(false);
     try {
-      const result = await authClient.signIn.emailOtp({ email, otp });
+      const result = await authClient.signIn.emailOtp({ email, otp: code });
       if (result.error) { setError(requestError(result.error, { text: t("checkYourCodeAndTryAgain") })); setCodeInvalid(true); }
       else {
         // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
@@ -67,31 +65,27 @@ export default function SignIn() {
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
     finally { setBusy(false); }
   }
+  // Phone: full screen, no card, the logo at the top and the primary button under the thumb. Desktop: a centred card with the shared shadow-soft and bg-card tokens.
   // overflow-x-clip: input-otp widens its invisible input by 40px for a password manager badge and rechecks the room on a timer, so right after a
   // rotation or resize it can reach past a phone's edge for a moment; clipping at the page keeps the badge room inside the card.
-  return <main className="flex min-h-dvh items-center justify-center overflow-x-clip pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]">
-    <div className="absolute right-5 top-5"><ThemeControls touchTargets /></div>
-    <Card className="w-full max-w-sm">
-      <CardHeader><p className="mb-6 flex items-center gap-2 text-lg font-semibold"><Wheat className="size-6" aria-hidden="true" />{t("harvest")}</p><CardTitle><h1 className="text-page-title font-semibold leading-tight tracking-[-0.7px]">{t("signInToHarvest")}</h1></CardTitle><CardDescription>{t("enterYourEmailToReceiveASignIn")}</CardDescription></CardHeader>
-      <CardContent className="space-y-5">
-        {error && <Alert id="sign-in-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        {message && <Alert id="sign-in-status" role="status"><AlertDescription>{message}</AlertDescription></Alert>}
-        <form className="space-y-4" onSubmit={sent ? verify : (event) => { event.preventDefault(); void send(); }}>
-          <FieldGroup>
-            <Field><FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel><Input className="min-h-11" id="email" type="email" autoComplete="email" required disabled={!hydrated || busy} value={email} readOnly={sent} onChange={(e) => setEmail(e.target.value)} /></Field>
-            {sent && <Field data-invalid={codeInvalid}>
-              <FieldLabel htmlFor="code">{t("sixDigitCode")}</FieldLabel>
-              <InputOTP id="code" inputMode="numeric" autoComplete="one-time-code" pattern={REGEXP_ONLY_DIGITS} minLength={6} maxLength={6} required disabled={busy} value={otp} onChange={setOtp} aria-invalid={codeInvalid} aria-describedby={[message && "sign-in-status", codeInvalid && "sign-in-error"].filter(Boolean).join(" ") || undefined}>
-                <InputOTPGroup>
-                  {Array.from({ length: 6 }, (_, index) => <InputOTPSlot className="min-h-11" key={index} index={index} aria-invalid={codeInvalid} />)}
-                </InputOTPGroup>
-              </InputOTP>
-            </Field>}
-            <Button className="min-h-11 w-full" disabled={!hydrated || busy || (sent && otp.length !== 6)}>{busy ? t("pleaseWait") : sent ? t("signIn") : t("sendSignInCode")}</Button>
-          </FieldGroup>
-        </form>
-        {sent && <ButtonGroup aria-label={t("signInOptions")}><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => void send()}>{t("resendCode")}</Button><Button className="min-h-11" variant="ghost" disabled={busy} onClick={() => { setSent(false); setOtp(""); setMessage(""); setError(""); setCodeInvalid(false); }}>{t("changeEmail")}</Button></ButtonGroup>}
-      </CardContent>
-    </Card>
+  return <main className="flex min-h-dvh flex-col items-center justify-start overflow-x-clip pt-[max(2.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] sm:justify-center">
+    <div className="flex w-full max-w-sm flex-col gap-6 sm:rounded-xl sm:border sm:bg-card sm:px-8 sm:py-8 sm:shadow-soft">
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 text-lg font-semibold"><Wheat className="size-6" aria-hidden="true" />{t("harvest")}</p>
+        <h1 className="text-page-title font-semibold leading-tight tracking-[-0.7px]">{t("signInToHarvest")}</h1>
+      </div>
+      {error && <Alert id="sign-in-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <form className="space-y-5" onSubmit={sent ? (event) => void verify(otp, event) : (event) => { event.preventDefault(); void send(); }}>
+        <FieldGroup>
+          {sent
+            ? <SignInCodeStep email={email} otp={otp} busy={busy} invalid={codeInvalid}
+                onOtpChange={setOtp} onComplete={(code) => { if (!busy) void verify(code); }}
+                onChangeEmail={() => { setSent(false); setOtp(""); setError(""); setCodeInvalid(false); }}
+                onResend={() => void send()} />
+            : <Field><FieldLabel htmlFor="email">{t("emailAddress")}</FieldLabel><Input className="min-h-11" id="email" type="email" autoComplete="email" required disabled={!hydrated || busy} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>}
+          <Button className="min-h-11 w-full" disabled={!hydrated || busy || (sent && otp.length !== 6)}>{busy ? t("pleaseWait") : sent ? t("signIn") : t("sendSignInCode")}</Button>
+        </FieldGroup>
+      </form>
+    </div>
   </main>;
 }
