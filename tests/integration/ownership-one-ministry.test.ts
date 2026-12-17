@@ -14,7 +14,7 @@ import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { createWorkspace, getWorkspace, listWorkspaces, updateWorkspaceAudience } from "../../src/server/workspaces";
 import { ownershipTransfer } from "../../src/server/ownership-transfer";
-import { acceptInvitation, inviteMember } from "../../src/server/access";
+import { acceptInvitation, changeMemberAccess, inviteMember } from "../../src/server/access";
 import { landingPath, ownsMinistry } from "../../src/lib/ministry-landing";
 
 // One owned ministry per account (17 Dec 2026). Synthetic people and ministries only.
@@ -127,4 +127,23 @@ it("still lets an owner of one ministry be invited to another ministry as staff"
   expect((await listWorkspaces(f.db, owner)).find((m) => m.tenantId === inviteMinistry)?.role).toBe("admin");
   // The transfer above moved Grace Church to `staff`; the previous owner is now its admin.
   expect((await getWorkspace(f.db, owner, tenant)).role).toBe("admin");
+});
+
+it("refuses a co-owner grant to someone who already owns another ministry, and allows one to someone who owns nothing else", async () => {
+  // co-a owns Co One; co-b owns Co Two and is staff in Co One; co-c is staff in Co One and owns nothing (17 Dec 2026, migration 0246).
+  for (const id of ["co-a", "co-b", "co-c"]) await f.db.insert(schema.users).values({ id, name: id, email: `${id}@example.invalid`, emailVerified: true });
+  const coOne = (await createWorkspace(f.db, "co-a", "Co One", "church")).tenantId;
+  await createWorkspace(f.db, "co-b", "Co Two", "church");
+  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, 'co-b', 'admin'), ($1, 'co-c', 'admin')", [coOne]);
+
+  await expect(changeMemberAccess(f.db, "co-a", coOne, { userId: "co-b", role: "owner", grants: {}, canManageAdmins: false })).rejects.toMatchObject({
+    status: 409,
+    message: "You already own a ministry. Each account can own one ministry.",
+  });
+  // The refusal writes nothing: co-b stays staff in Co One.
+  expect((await f.admin.query("select role_id from workspace_members where tenant_id = $1 and user_id = 'co-b'", [coOne])).rows).toEqual([{ role_id: "admin" }]);
+
+  expect(await changeMemberAccess(f.db, "co-a", coOne, { userId: "co-c", role: "owner", grants: {}, canManageAdmins: false })).toMatchObject({ role: "owner" });
+  expect((await getWorkspace(f.db, "co-c", coOne)).role).toBe("owner");
+  expect((await getWorkspace(f.db, "co-a", coOne)).role).toBe("owner");
 });

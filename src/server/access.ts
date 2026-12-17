@@ -22,6 +22,8 @@ function fail(outcome: string): never {
   if (outcome === "forbidden") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
   if (outcome === "not_found") throw new AccessError(404, message("Errors.workspaceUnavailable"));
   if (outcome === "conflict") throw new AccessError(409, message("Errors.workspaceMustKeepOwner"));
+  // One owned ministry per account (17 Dec 2026): the person being made owner already owns another ministry.
+  if (outcome === "owned_elsewhere") throw new AccessError(409, message("Errors.oneOwnedMinistryPerAccount"));
   // The acceptance page tells an expired invitation from a closed one; neither reveals anything else about it.
   if (outcome === "expired" || outcome === "closed") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: outcome });
   throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));

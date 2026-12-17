@@ -15,15 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Wheat } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
-// Discover (and the staff review page, which asks for a fresh sign-in) are also safe return paths: fixed paths with a plain query string.
-const discoverReturn=/^\/(?:discover|platform\/discover)(?:\?[a-z0-9=&%_.+-]{0,200})?$/i;
-const communityReturn=/^(?:\/communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])(?:\?(?:invite=[a-f0-9]{64}|qr=(?:[a-f0-9]{32}|[0-9A-HJKMNP-TV-Z]{12})))?|\/campaign-invitations\/[A-Za-z0-9_-]{43})$/;
-// A free course or download page (and a course's lessons) may also be a return path: the learner signs in and lands where they started.
-// The account deletion screen asks for a fresh sign-in and returns there.
-const accountReturn=/^\/account\/delete$/;
-// A ministry invitation returns to its fixed page; the token waits in this tab's session storage, never in the address.
-const invitationReturn=/^\/invitations\/accept$/;
-const catalogReturn=/^\/(?:courses|products)\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?$/;
+import { signInDestination } from "@/lib/sign-in-destination";
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
   const hydrated = useHydrated();
@@ -58,10 +50,8 @@ export default function SignIn() {
           const continuation=await fetch("/api/connect/invitations/continuation",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
           window.location.replace(continuation?.next==="/connect/claim"?"/connect/claim":"/account/welcome");
         }else{
-          const query=new URLSearchParams(window.location.search),next=query.get("next");
-          // Only a community page (optionally with its invitation), a Discover page or a catalogue page may be a return path, never an arbitrary URL.
-          // Without a safe return path, the landing rule decides (founder decisions, 17 Dec 2026): `/` sends the person to their ministry or free Home.
-          window.location.replace(next&&(communityReturn.test(next)||discoverReturn.test(next)||catalogReturn.test(next)||accountReturn.test(next)||invitationReturn.test(next))?next:"/");
+          // Without a safe return path the landing rule decides; `personal=1` keeps its free-app destination (see signInDestination).
+          window.location.replace(signInDestination(new URLSearchParams(window.location.search)));
         }
       }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
