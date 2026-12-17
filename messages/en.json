@@ -352,7 +352,11 @@
     "navSections": "Section pages",
     "navDestinations": "Destinations",
     "navCollapse": "Collapse {section}",
-    "navExpand": "Expand {section}"
+    "navExpand": "Expand {section}",
+    "navSocialDashboard": "Social dashboard",
+    "navSocialAnalytics": "Social analytics",
+    "navNewsletterDashboard": "Newsletter dashboard",
+    "navNewsletterAnalytics": "Newsletter analytics"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",

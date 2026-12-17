@@ -61,6 +61,16 @@ describe("unified navigation: the five destinations", () => {
       }
     }
   });
+  it.each(screens)("never repeats a page name inside one section on the %s (the tab row would show two of the same)", (screen) => {
+    const shell = messages.ComponentsAppShell as unknown as Record<string, string>;
+    for (const role of roles) for (const features of featureSets) {
+      const nav = resolveUnifiedNavigation({ tenantId, role, pathname: root, features, screen });
+      for (const destination of nav.destinations) for (const section of destination.sections) {
+        const names = section.pages.map((page) => shell[page.label]);
+        expect(new Set(names).size, `${role ?? "no role"} ${destination.id}/${section.id}: ${names.join(", ")}`).toBe(names.length);
+      }
+    }
+  });
   it("reserves Inbox All and Team without a page: they are never rendered", () => {
     for (const id of ["all", "team"]) expect(destinationDefs.find((destination) => destination.id === "inbox")!.sections.find((section) => section.id === id)).toMatchObject({ planned: true, pages: [] });
     for (const screen of screens) {

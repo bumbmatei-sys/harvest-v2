@@ -10,8 +10,11 @@ import { navEntries, visibleTo, type NavEntry, type NavFeature, type NavItem, ty
  */
 export type DestinationId = "home" | "connect" | "inbox" | "publish" | "manage";
 export type NavScreen = "desktop" | "phone";
-/** A page of a section: a registry entry id, or one that only one screen lists (the desktop's My tasks and Reports; the phone-only pages). */
-export type PageRef = string | { id: string; screen: NavScreen };
+/**
+ * A page of a section: a registry entry id, or one that only one screen lists (the desktop's My tasks and Reports; the phone-only pages). `label` names the
+ * page in the tab row when the entry's own label would repeat inside the section (the Social and Newsletter dashboards and analytics).
+ */
+export type PageRef = string | { id: string; screen?: NavScreen; label?: NavLabelKey };
 export type SectionDef = {
   id: string; label: NavLabelKey;
   /** In order. A section opens on its first visible page; the others are the in-screen tab row (never a third persistent bar). */
@@ -48,7 +51,8 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
     { id: "pages", label: "navPages", pages: ["linkInBio", "churchProfile"] },
-    { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone" }, { id: "newsletterDashboard", screen: "phone" }, "socialAnalytics", "newsletterAnalytics"] },
+    { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
+      { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
     { id: "finance", label: "navFinance", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
@@ -67,7 +71,8 @@ export const profileMenuEntryIds: readonly string[] = ["socialAccounts", "crmFie
 export const discoverShortcutEntryId = "discoverBrowse";
 
 const refId = (ref: PageRef) => typeof ref === "string" ? ref : ref.id;
-const refOn = (ref: PageRef, screen: NavScreen) => typeof ref === "string" || ref.screen === screen;
+const refOn = (ref: PageRef, screen: NavScreen) => typeof ref === "string" || ref.screen === undefined || ref.screen === screen;
+const refLabel = (section: SectionDef, id: string) => section.pages.map((ref) => typeof ref === "string" ? null : ref).find((ref) => ref?.id === id)?.label;
 /** Whether the registry lists this entry on the screen at all (phone-only entries and desktop-only entries). */
 export const entryOnScreen = (entry: NavEntry, screen: NavScreen) => screen === "phone" ? entry.screen !== "desktop" : !entry.phoneOnly && entry.screen !== "phone";
 /** Section pages for one screen, as entry ids in order. */
@@ -103,7 +108,7 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
     const sections = def.sections.map((sectionDef): UnifiedSection | null => {
       const live = sectionPageIds(sectionDef, screen).flatMap((id) => visible.get(id) ?? []);
       if (!live.length) return null;
-      const pages = live.map((entry) => item(entry, { tenantId, audience, pathname }));
+      const pages = live.map((entry) => ({ ...item(entry, { tenantId, audience, pathname }), ...(refLabel(sectionDef, entry.id) ? { label: refLabel(sectionDef, entry.id)! } : {}) }));
       // A section opens on its first page that keeps the shell: Mail and the social Inbox take the whole sidebar over.
       const landing = live.findIndex((entry) => !entry.exitTo);
       return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: pages.some((page) => page.active), pages };
