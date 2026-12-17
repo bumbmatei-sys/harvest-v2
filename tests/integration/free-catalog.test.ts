@@ -160,6 +160,11 @@ it("checks ready private files at publication and at every same-origin file requ
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.headers.get("content-length")).toBe("8");
   expect(await response.text()).toBe("%PDF-1.7");
+  await expect(getCatalogContent(f.db, learner, draft.slug)).resolves.toMatchObject({ files: [{ id: fileId }] });
+  await f.admin.query("update files set social_upload=true, media_metadata='{}' where id=$1", [fileId]);
+  await expect(getCatalogContent(f.db, learner, draft.slug)).resolves.toMatchObject({ files: [] });
+  await expect(openCatalogDownload(f.db, learner, draft.slug, fileId, open)).rejects.toMatchObject(notFound);
+  await f.admin.query("update files set social_upload=false, media_metadata=null where id=$1", [fileId]);
   await f.admin.query("update entitlements set revoked_at=now() where catalog_item_id=$1 and user_id=$2", [item.id, learner]);
   await expect(openCatalogDownload(f.db, learner, draft.slug, fileId, open)).rejects.toMatchObject(notFound);
   await expect(catalogDownload(f.db, learner, draft.slug, fileId)).rejects.toMatchObject(notFound);

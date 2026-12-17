@@ -109,6 +109,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/donation-receipts` | GET | GET |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | POST |
 | `/api/account/learning` | GET | GET |
+| `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/onboarding` | POST | POST |
 | `/api/account/profile` | GET, PUT | GET, PUT |
 | `/api/account/resources` | GET | GET |

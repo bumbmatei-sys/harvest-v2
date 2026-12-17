@@ -1660,6 +1660,13 @@
       "when": 1797096618310,
       "tag": "0243_learning_files",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1797511727996,
+      "tag": "0245_personal_notes",
+      "breakpoints": true
     }
   ]
 }
