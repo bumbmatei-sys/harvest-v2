@@ -13,7 +13,7 @@ import { withTenant } from "./tenancy";
 import { screensOpen } from "./staging-screens";
 export function newsletterEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env); }
 /** Public sign-up, confirmation and unsubscribe collect addresses from anyone, so they keep the plain production check and stay off on staging (public intake). */
-export function newsletterPublicEnabled(env: Record<string, string | undefined> = process.env) { return env.NODE_ENV !== 'production'; }
+export function newsletterPublicEnabled(env: Record<string, string | undefined> = process.env) { return env.HARVEST_ENV !== 'staging' && env.NODE_ENV !== 'production'; }
 export function requireNewsletterEnabled() { if (!newsletterEnabled())
     throw new AccessError(404, message('Errors.thisViewIsNotAvailable')); }
 const missing = () => new AccessError(404, message('Errors.thisContactIsNotAvailableInThisWorkspace'));

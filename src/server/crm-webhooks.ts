@@ -45,7 +45,7 @@ export function webhookSigningKey(env: NodeJS.ProcessEnv = process.env) {
   return key && key.length >= 32 ? key : null;
 }
 export function webhookDeliveryEnabled(env: NodeJS.ProcessEnv = process.env) {
-  return env.HARVEST_WEBHOOK_DELIVERY === "enabled" && webhookSigningKey(env) !== null;
+  return env.HARVEST_ENV !== "staging" && env.HARVEST_WEBHOOK_DELIVERY === "enabled" && webhookSigningKey(env) !== null;
 }
 const requireKey = (key: string | null) => {
   if (!key) throw new AccessError(409, message("Errors.webhooksAreNotConfigured"));
@@ -158,7 +158,7 @@ export type DeliveryOptions = { transport?: Transport; resolve?: Resolver; dispa
  * cannot take over an item this pass is about to send.
  */
 export async function runWebhookDeliveries(db: Database, userId: string, workspace: string, options: DeliveryOptions = {}) {
-  const enabled = options.enabled ?? webhookDeliveryEnabled(), signingKey = options.signingKey === undefined ? webhookSigningKey() : options.signingKey;
+  const enabled = process.env.HARVEST_ENV !== "staging" && (options.enabled ?? webhookDeliveryEnabled()), signingKey = options.signingKey === undefined ? webhookSigningKey() : options.signingKey;
   const limit = z.number().int().min(1).max(100).parse(options.limit ?? 25), hint = uuidInput.parse(workspace);
   // Membership and permission are checked even when sending is off.
   const tenantId = await withTenant(db, userId, hint, "jobs:operate", async (_tx, tenant) => tenant);

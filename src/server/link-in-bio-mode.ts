@@ -11,6 +11,7 @@ export const BIO_MESSAGES_PRODUCTION_ENABLED = false;
  * repeat the database-name check, so a misconfigured server still cannot store a message.
  */
 export function bioMessagesKey(env: Record<string, string | undefined> = process.env) {
+  if (env.HARVEST_ENV === "staging") return null;
   if (!BIO_MESSAGES_PRODUCTION_ENABLED && [env.NODE_ENV, env.VERCEL_ENV, env.HARVEST_ENV].includes("production")) return null;
   if (env.HARVEST_LINK_IN_BIO_MESSAGES !== "synthetic") return null;
   const key = env.HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY ?? "";
