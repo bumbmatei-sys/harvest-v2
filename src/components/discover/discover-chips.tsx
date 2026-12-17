@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,23 @@ export type Chip = { id: string; label: string; active: boolean; count?: number;
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
  * sideways on a phone and wraps from 1024px.
  */
-export function ChipRow({ label, chips, className, labelHidden = false }: { label: string; chips: Chip[]; className?: string; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean }) {
+export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd = false }: { label: string; chips: Chip[]; className?: string; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean;
+  /** A 24px soft fade on the right edge while the row can scroll further (the CRM phone list, where the count follows the chips). */ fadeEnd?: boolean }) {
+  const ref = useRef<HTMLElement>(null), [more, setMore] = useState(false);
+  useEffect(() => {
+    const row = ref.current;
+    if (!fadeEnd || !row) return;
+    const update = () => setMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+    update();
+    row.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    return () => { row.removeEventListener("scroll", update); observer.disconnect(); };
+  }, [fadeEnd, chips.length]);
   return (
     <nav
+      ref={ref}
+      style={fadeEnd && more ? { maskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)" } : undefined}
       className={cn("-mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden", className)}
       aria-label={label}
     >

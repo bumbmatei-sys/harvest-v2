@@ -130,8 +130,10 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Pray daily", level: 1 })).toBeVisible();
   // At most one image: the plain cover, no gallery, arrows or thumbnails.
   await expect(anon.locator("[data-slot=landing-gallery]")).toHaveCount(0);
-  await expect(anon.getByText("Learn to pray every day, in six weeks")).toBeVisible();
-  await expect(anon.getByText("2 modules")).toBeVisible();
+  // The page ships a phone and a desktop tree (each also carries the subtitle and stats), so check the desktop one this 1440px visitor sees.
+  const desktop = anon.locator("[data-viewport=desktop]");
+  await expect(desktop.getByText("Learn to pray every day, in six weeks")).toBeVisible();
+  await expect(desktop.getByText("2 modules")).toBeVisible();
   await expect(anon.getByText("Fewer than 5 have it")).toBeVisible();
   await expect(anon.getByRole("heading", { name: "What's included", level: 2 })).toBeVisible();
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();

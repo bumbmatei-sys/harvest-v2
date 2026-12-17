@@ -46,9 +46,16 @@ test("PR03: each theme, semantic colors, profile locale persistence, screenshots
     expect(axe.violations, screen).toEqual([]);
     await page.screenshot({ path: `${evidence}/${screen}.png`, fullPage: true, animations: "disabled" });
   }
+  // The sign-in page has no brand or Day/Night controls (17 Dec 2026): it follows the device colour scheme, so both modes are captured by emulation
+  // (reloaded, because the theme is applied on load). The brand sweep runs on the signed-in screens below.
   await page.goto("/sign-in");
-  // The sign-in page has no theme controls (17 Dec 2026): themes are chosen from the account menu once signed in, below. One signed-out capture here.
-  await capture("sign-in");
+  for (const mode of COLOR_MODES) {
+    await page.emulateMedia({ colorScheme: mode });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+    await capture(`sign-in-${mode}`);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
   expect((await request.patch("/api/profile", { headers: { origin }, data: { locale: "en" } })).status()).toBe(401);
   await signIn(page);
   const workspace = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Harvest PR03 workspace" } });
