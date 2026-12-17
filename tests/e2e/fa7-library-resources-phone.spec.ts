@@ -227,8 +227,8 @@ test("signing in removes other people's offline copies", async ({ browser }) => 
     code = lines.map((line) => JSON.parse(line)).find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
     return code.length;
   }).toBe(6);
+  // The sixth digit signs in by itself (decision G8); no second click.
   await page.locator("#code").pressSequentially(code);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 60_000 });
   expect(page.url()).not.toMatch(/\/account\/(resources|downloads)/);
   expect(await page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith("harvest-downloads-")))).toEqual([]);
