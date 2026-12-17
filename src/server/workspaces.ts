@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { checkCapacity, isSeatRole } from "./plans";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, sql } from "drizzle-orm";
@@ -96,6 +97,7 @@ export function putMember(db: Database, actorId: string, workspaceHint: string, 
     }
     // Raw insert: fixtures also run on databases that predate can_manage_admins, and a Drizzle insert would name that column.
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${target.id}, ${roleId}) on conflict (tenant_id, user_id) do update set role_id = excluded.role_id`);
+    if (isSeatRole(roleId) && !isSeatRole(previous?.roleId)) await checkCapacity(tx, tenantId, "seats", 0);
     if (previous?.roleId === "admin" && roleId !== "admin") await tx.update(workspaceMembers).set({ canManageAdmins: false }).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id)));
     await tx.insert(auditLogs).values({ tenantId, actorId, action: previous ? "member.role_change" : "member.add", targetId: target.id, metadata: { role: roleId, ...(previous ? { previousRole: previous.roleId } : {}) } });
     return { userId: target.id, roleId };

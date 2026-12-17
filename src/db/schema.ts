@@ -5763,3 +5763,24 @@ export const bibleVerses = pgTable("bible_verses", {
   index("bible_verses_english_search_idx").using("gin", sql`to_tsvector('pg_catalog.english'::regconfig, ${t.text})`),
   index("bible_verses_simple_search_idx").using("gin", sql`to_tsvector('pg_catalog.simple'::regconfig, ${t.text})`),
 ]);
+
+// Ministry plan (migration 0244, docs/prd/freemium-pricing-business-model.md). A ministry with no row is on the Free plan. Owners change the plan; the
+// staff override is set by operators only (no application route writes it). Read by src/server/plans.ts.
+export const ministryPlans = pgTable("ministry_plans", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
+  plan: text("plan").notNull().default("free"),
+  staffOverride: text("staff_override"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("ministry_plan_value", sql`${t.plan} in ('free', 'starter', 'pro', 'organization')`),
+  check("ministry_plan_override", sql`${t.staffOverride} is null or ${t.staffOverride} in ('all_features')`)]);
+// Append-only history of plan changes (owners only). Written with the ministry_plans row and an audit entry in the same transaction.
+export const ministryPlanChanges = pgTable("ministry_plan_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  fromPlan: text("from_plan").notNull(),
+  toPlan: text("to_plan").notNull(),
+  actorId: text("actor_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("ministry_plan_changes_tenant_idx").on(t.tenantId, t.createdAt),
+  check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
+  check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { checkNewCommunityMember } from "./plans";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { auditLogs, communities, communityApplications, communityMemberships, entitlements, users } from "../db/schema";
@@ -68,6 +69,7 @@ export async function decideApplication(db: Database, userId: string, workspace:
     if (membership?.status === "banned") throw new AccessError(409, message("Errors.communityMemberBanned"));
     const fields = { status: "active" as const, role: "member" as const, joinedAt: now, updatedAt: now, joinAnswers: application.answers,
       rulesVersionAccepted: application.rulesVersion, adultConfirmedAt: application.adultConfirmedAt };
+    if (membership?.status !== "active") await checkNewCommunityMember(tx, tenantId, application.userId);
     if (!membership) await tx.insert(communityMemberships).values({ tenantId, communityId: id, userId: application.userId, ...fields });
     // Re-entry never restores a staff role (ADR 0013 §4a); an already active member keeps their role.
     else if (membership.status !== "active") await tx.update(communityMemberships).set(fields).where(where);

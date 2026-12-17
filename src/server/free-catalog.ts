@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "./plans";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -289,6 +290,7 @@ export function createCatalogItem(db: Database, user: string, tenant: string, ra
   return ministry(db, user, tenant, true, async (tx, scope) => {
     const input = draft.parse(raw);
     if (input.coverFileId) await requireCatalogAssets(tx, scope, [input.coverFileId], true);
+    await checkCapacity(tx, scope, input.kind === "course" ? "courses" : "digitalProducts", 1);
     const [item] = await tx.insert(catalogItems).values({ ...itemFields(input), kind: input.kind, tenantId: scope, createdBy: user }).returning();
     await writeDraft(tx, item, input);
     await audit(tx, scope, user, "catalog.create", item);

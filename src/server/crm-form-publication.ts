@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { checkCapacity } from "./plans";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { auditLogs } from "../db/schema";
@@ -27,6 +28,8 @@ export function transitionCrmForm(db: Database, userId: string, workspace: strin
       ({ slug, revision } = input);
       const { form, draftId } = await loadCrmForm(tx, tenantId, id);
       if (form.definition.revision !== revision) throw new AccessError(409, message("CrmForms.errors.stale"), { reason: "stale" });
+      // A form that is not live becomes live here: that is the capacity event for active forms. A new revision of a live form adds nothing.
+      if (form.publication?.state !== "published") await checkCapacity(tx, tenantId, "activeForms", 1);
       const definition = form.definition;
       if (formIssues(definition).length || definition.blocks.some(block => block.required && block.type === "upload")
         || (definition.destination?.type === "organizations" && !definition.blocks.some(block => block.mapTo === "organization"))) {
