@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "./plans";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -106,6 +107,7 @@ export async function connectExternalBlog(db: Database, user: string, workspace:
     if (account.platform !== attempt.platform) throw unavailable();
     const envelope = sealCredential(connection.credential, credentialBinding(tenant, attempt.id));
     return await withBlogAccess(db, user, tenant, "social:connect", async (tx) => {
+      await checkCapacity(tx, tenant, "socialAccounts", 1);
       const [stored] = await tx.insert(socialConnections).values({
         tenantId: tenant, id: attempt.id, createdBy: user, provider: connection.providerId, platform: attempt.platform,
         credentialEnvelope: { ...envelope }, externalAccountRef: account.accountRef, displayName: account.displayName,

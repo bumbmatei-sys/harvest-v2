@@ -1,4 +1,5 @@
 import { message, type MessageKey } from "../i18n/messages";
+import { checkCapacity } from "./plans";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, companies, contactCompanyLinks, contactIdentifiers, contacts, crmImportRows, crmImports, users, type CrmImportApplied, type CrmImportStats } from "../db/schema";
@@ -284,6 +285,8 @@ export function commitImport(db: Database, userId: string, workspace: string, im
           if (current.entity === "person") {
             // The database function re-derives the row from the stored cells; the sealed bundle must match those values exactly.
             const person = decision.value as PersonRow;
+            // The contact cap: a row that would exceed it is recorded as an error and the rest of the import carries on.
+            if (decision.action === "create") await checkCapacity(sp, tenantId, "contacts", 1);
             await installSealedIdentifiers(sp, { email: person.email || undefined, phone: person.phone || undefined, social: person.social || undefined });
             await sp.execute(sql`select public.apply_person_import_row(${tenantId}::uuid,${id}::uuid,${row.rowNumber}::integer,${decision.companyId ?? null}::uuid)`);
           } else {
@@ -292,6 +295,10 @@ export function commitImport(db: Database, userId: string, workspace: string, im
           }
         });
       } catch (error) {
+        if (error instanceof AccessError && error.details?.reason === "plan_limit") {
+          await mark({ status: "error", action: "error", error: "plan_limit" });
+          continue;
+        }
         if (pgCode(error) !== "23505" && !(error instanceof ChangedSincePreview)) throw error;
         await mark({ status: "error", action: "error", error: pgCode(error) === "23505" ? "identifier_taken" : "changed_since_preview" });
       }

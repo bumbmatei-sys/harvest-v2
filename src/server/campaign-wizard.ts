@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "./plans";
 import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspaceMembers } from "../db/schema";
@@ -205,6 +206,8 @@ export async function setCampaignStatus(db: Database, userId: string, workspace:
       const issues = placeIssues(current);
       if (issues.length) throw new AccessError(409, message("Campaigns.notReady"), { issues: issues.map((issue) => issue.code).join(",") });
     }
+    // Activation is the capacity event for projects; drafts and archives do not count.
+    if (status === "active" && current.status !== "active") await checkCapacity(tx, tenantId, "activeProjects", 1);
     const [row] = await tx.update(campaigns).set({ status, updatedAt: new Date() })
       .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt))).returning({ id: campaigns.id, status: campaigns.status });
     if (!row) throw new AccessError(404, message("Campaigns.notFound"));

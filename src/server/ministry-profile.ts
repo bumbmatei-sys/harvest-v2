@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { requireFeature } from "./plans";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -147,6 +148,8 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
       const existing = await tx.select().from(ministryLocations).where(scope);
       const byId = new Map(existing.map(row => [row.id, row]));
       const submittedIds = new Set(input.locations.flatMap(row => row.id ?? []));
+      // Adding a location that leaves more than one is multi-campus. Saving existing locations is never refused by the plan.
+      if (input.locations.some(row => !row.id) && input.locations.length > 1) await requireFeature(tx, id, "multiCampus");
       if ([...submittedIds].some(locationId => !byId.has(locationId))) throw missing();
 
       const removedIds = existing.filter(row => !submittedIds.has(row.id)).map(row => row.id);
