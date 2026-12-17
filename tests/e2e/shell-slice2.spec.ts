@@ -233,7 +233,7 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
       await expect(tablist(page)).toBeVisible();
       for (const name of ["Operations", "Public"]) await expect(tab(page, name)).toBeVisible();
       // Logo and mode icons share one header row.
-      const logo = (await page.locator("[data-sidebar=\"header\"] a[href=\"/workspaces\"]").boundingBox())!, pill = (await tablist(page).boundingBox())!;
+      const logo = (await page.locator("[data-sidebar=\"header\"] a[href=\"/\"]").boundingBox())!, pill = (await tablist(page).boundingBox())!;
       expect(Math.abs((logo.y + logo.height / 2) - (pill.y + pill.height / 2))).toBeLessThanOrEqual(6);
       expect(pill.x).toBeGreaterThan(logo.x + logo.width);
       await axe(page);

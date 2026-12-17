@@ -20,11 +20,12 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
   const [audience, setAudience] = useState(current), [saved, setSaved] = useState(current), [zone, setZone] = useState(currentZone), [savedZone, setSavedZone] = useState(currentZone), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const dirty = writable && (audience !== saved || zone !== savedZone), formId = inline ? "ministry-settings-form-inline" : "ministry-settings-form";
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!audience || (audience === saved && zone === savedZone)) return;
+    // The ministry type is optional (17 Dec 2026): a ministry without one can still save its other settings.
+    event.preventDefault(); if (audience === saved && zone === savedZone) return;
     setBusy(true); setError("");
     try {
       const send = (path: string, body: object) => fetch(`/api/workspaces/${tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (audience !== saved) {
+      if (audience && audience !== saved) {
         const response = await send("audience", { audience });
         if (response.status === 401) { router.replace("/sign-in"); return; }
         if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveTryAgain")); return; }
@@ -50,8 +51,8 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
     <SettingsSection id={`ministry-zone${suffix}`} title={t("timeZone")} description={t("zoneDescription")} stacked={inline} level={level}>
       <TimeZoneCombobox id={`ministry-time-zone${suffix}`} labelledBy={`ministry-zone${suffix}-title`} value={zone} onChange={setZone} disabled={!hydrated || !writable || busy} />
     </SettingsSection>
-    {writable && inline ? <div className="flex items-center gap-3"><Button type="submit" className="min-h-11" disabled={!hydrated || busy || !dirty || !audience}>{t(busy ? "saving" : "save")}</Button>
+    {writable && inline ? <div className="flex items-center gap-3"><Button type="submit" className="min-h-11" disabled={!hydrated || busy || !dirty}>{t(busy ? "saving" : "save")}</Button>
       <span role="status" className="text-sm text-muted-foreground">{dirty ? t("unsaved") : t("savedState")}</span></div>
-      : writable ? <StickySaveBar form={formId} dirty={dirty} busy={busy} saveDisabled={!audience} onDiscard={() => { setAudience(saved); setZone(savedZone); setError(""); }} /> : null}
+      : writable ? <StickySaveBar form={formId} dirty={dirty} busy={busy} onDiscard={() => { setAudience(saved); setZone(savedZone); setError(""); }} /> : null}
   </form>;
 }

@@ -10,6 +10,7 @@ import { listNotifications, notifyApplicant } from "../../src/server/community-n
 import { notify } from "../../src/server/docs-notify";
 import { getNotificationAreaPreferences, updateNotificationAreaPreferences } from "../../src/server/notification-area-preferences";
 import { withTenant, withUser } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -20,7 +21,7 @@ beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values([owner, member, peer].map((id) => ({ id, name: id, email: email(id) })));
   a = (await createWorkspace(f.db, owner, "Synthetic ministry A")).tenantId;
-  b = (await createWorkspace(f.db, owner, "Synthetic ministry B")).tenantId;
+  b = (await createLegacyWorkspace(f.db, owner, "Synthetic ministry B")).tenantId;
   await putMember(f.db, owner, a, email(member), "member");
   await putMember(f.db, owner, a, email(peer), "member");
   await putMember(f.db, owner, b, email(member), "member");

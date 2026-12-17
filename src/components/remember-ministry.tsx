@@ -1,0 +1,12 @@
+"use client";
+import { useEffect } from "react";
+import { lastMinistryCookie } from "@/lib/ministry-landing";
+
+/** Remembers the ministry that is open on this device, so the landing rule can send the person back to it (17 Dec 2026). Renders nothing. */
+export function RememberMinistry({ tenantId }: { tenantId: string }) {
+  useEffect(() => {
+    // A plain preference (a ministry id the person already belongs to); the landing rule checks membership before using it.
+    document.cookie = `${lastMinistryCookie}=${encodeURIComponent(tenantId)}; path=/; max-age=31536000; samesite=lax`;
+  }, [tenantId]);
+  return null;
+}

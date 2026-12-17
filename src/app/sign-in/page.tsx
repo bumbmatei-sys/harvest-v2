@@ -13,7 +13,6 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ThemeControls } from "@/components/theme-controls";
 import { Wheat } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
 // Discover (and the staff review page, which asks for a fresh sign-in) are also safe return paths: fixed paths with a plain query string.
@@ -61,7 +60,8 @@ export default function SignIn() {
         }else{
           const query=new URLSearchParams(window.location.search),next=query.get("next");
           // Only a community page (optionally with its invitation), a Discover page or a catalogue page may be a return path, never an arbitrary URL.
-          window.location.replace(next&&(communityReturn.test(next)||discoverReturn.test(next)||catalogReturn.test(next)||accountReturn.test(next)||invitationReturn.test(next))?next:query.get("personal")==="1"?"/account/welcome":"/workspaces");
+          // Without a safe return path, the landing rule decides (founder decisions, 17 Dec 2026): `/` sends the person to their ministry or free Home.
+          window.location.replace(next&&(communityReturn.test(next)||discoverReturn.test(next)||catalogReturn.test(next)||accountReturn.test(next)||invitationReturn.test(next))?next:"/");
         }
       }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }
@@ -70,7 +70,6 @@ export default function SignIn() {
   // overflow-x-clip: input-otp widens its invisible input by 40px for a password manager badge and rechecks the room on a timer, so right after a
   // rotation or resize it can reach past a phone's edge for a moment; clipping at the page keeps the badge room inside the card.
   return <main className="flex min-h-dvh items-center justify-center overflow-x-clip pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]">
-    <div className="absolute right-5 top-5"><ThemeControls touchTargets /></div>
     <Card className="w-full max-w-sm">
       <CardHeader><p className="mb-6 flex items-center gap-2 text-lg font-semibold"><Wheat className="size-6" aria-hidden="true" />{t("harvest")}</p><CardTitle><h1 className="text-page-title font-semibold leading-tight tracking-[-0.7px]">{t("signInToHarvest")}</h1></CardTitle><CardDescription>{t("enterYourEmailToReceiveASignIn")}</CardDescription></CardHeader>
       <CardContent className="space-y-5">

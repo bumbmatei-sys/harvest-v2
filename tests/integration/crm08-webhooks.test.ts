@@ -10,6 +10,7 @@ import { crmEnvelope } from "../../src/server/crm-events";
 import { drainJobs } from "../../src/server/jobs/service";
 import { endpointSecret, signDelivery, TransportError, type Transport, type TransportRequest } from "../../src/server/webhooks/destination";
 import { withTenant } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const KEY = "test-signing-key-".padEnd(48, "x");
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB: string;
@@ -84,7 +85,7 @@ describe("tables and access", () => {
     await expect(createWebhookEndpoint(fixture.db, "owner-a", tenantA, { url: "https://hooks.example.org/", eventTypes: ["crm.person.deleted"] }, KEY)).rejects.toThrow();
     await expect(createWebhookEndpoint(fixture.db, "owner-a", tenantA, { url: "https://hooks.example.org/", eventTypes: ["crm.person.created", "crm.person.created"] }, KEY)).rejects.toThrow();
     await expect(createWebhookEndpoint(fixture.db, "owner-a", tenantA, { url: "https://hooks.example.org/", eventTypes: ["crm.person.created"] }, null)).rejects.toMatchObject({ status: 409 });
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 limit")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 limit")).tenantId;
     for (let i = 0; i < MAX_ENDPOINTS_PER_WORKSPACE; i++) await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: `https://hooks.example.org/${i}`, eventTypes: ["crm.person.created"] }, KEY);
     await expect(createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/11", eventTypes: ["crm.person.created"] }, KEY)).rejects.toMatchObject({ status: 409 });
   });
@@ -92,7 +93,7 @@ describe("tables and access", () => {
 
 describe("fan-out and delivery", () => {
   it("queues one delivery per subscribed endpoint, idempotently, and sends nothing while delivery is off", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 fanout")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 fanout")).tenantId;
     const people = await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/people", eventTypes: ["crm.person.created", "crm.person.updated"] }, KEY);
     await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/deals", eventTypes: ["crm.deal.created"] }, KEY);
     const disabled = await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/off", eventTypes: ["crm.person.created"] }, KEY);
@@ -118,7 +119,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("sends a signed envelope to the checked address with a stable event id, then records success without URL or body", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 send")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 send")).tenantId;
     const hook = await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/in?token=abc", eventTypes: ["crm.person.created"] }, KEY);
     const person = await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic SECRET-NAME", email: "sent@example.test" });
     await drainJobs(fixture.db, "owner-a", tenant, "test");
@@ -142,7 +143,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("retries failures with backoff and the same event id, then dead-letters; redirects and timeouts are failures", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 retry")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 retry")).tenantId;
     await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/flaky", eventTypes: ["crm.person.created"] }, KEY);
     await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Retry" });
     await drainJobs(fixture.db, "owner-a", tenant, "test");
@@ -171,7 +172,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("never calls a destination that resolves to a private or metadata address (checked on every attempt)", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 ssrf")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 ssrf")).tenantId;
     await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://rebind.example.org/x", eventTypes: ["crm.person.created"] }, KEY);
     await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic SSRF" });
     await drainJobs(fixture.db, "owner-a", tenant, "test");
@@ -188,7 +189,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("never sends a delivery twice when passes overlap, and retries a failed DNS lookup instead of giving up (review S1, S2)", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 overlap")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 overlap")).tenantId;
     await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/overlap", eventTypes: ["crm.person.created"] }, KEY);
     await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Overlap One" });
     await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Overlap Two" });
@@ -217,7 +218,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("does not send queued deliveries for an event type the endpoint no longer subscribes to", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 unsubscribe")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 unsubscribe")).tenantId;
     const hook = await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/types", eventTypes: ["crm.person.created", "crm.organization.created"] }, KEY);
     await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Unsubscribe" });
     await drainJobs(fixture.db, "owner-a", tenant, "test");
@@ -229,7 +230,7 @@ describe("fan-out and delivery", () => {
   });
 
   it("cancels deliveries for disabled endpoints, recovers expired leases, keeps workspaces apart and sends erased ids as null", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 edges")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 edges")).tenantId;
     const hook = await createWebhookEndpoint(fixture.db, "owner-a", tenant, { url: "https://hooks.example.org/edges", eventTypes: ["crm.person.created"] }, KEY);
     const person = await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Edge" });
     await drainJobs(fixture.db, "owner-a", tenant, "test");

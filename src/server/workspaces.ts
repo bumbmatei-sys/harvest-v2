@@ -1,8 +1,8 @@
 import { message } from "../i18n/messages";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
-import { and, eq, sql } from "drizzle-orm";
-import type { Database } from "../db/client";
+import { and, eq, ne, sql } from "drizzle-orm";
+import type { Database, Transaction } from "../db/client";
 import { auditLogs, users, workspaceMembers, workspaces } from "../db/schema";
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
@@ -55,10 +55,25 @@ export async function updateWorkspaceTimeZone(db: Database, userId: string, work
   });
 }
 
+/**
+ * One owned ministry per account (founder decision, 17 Dec 2026). Refuses when the person already owns one, except `exceptTenant`.
+ * A transaction-scoped advisory lock on the person serializes two requests that would each pass the check. Only the person's own memberships
+ * are readable here (row-level security), so this checks the signed-in account, which is the only one whose ownership a request can see.
+ * Accounts grandfathered with several owned ministries keep them: this only stops a new one.
+ */
+export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string, refusal: string, exceptTenant?: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+  const owned = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(
+    eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"), exceptTenant ? ne(workspaceMembers.tenantId, exceptTenant) : undefined,
+  )).limit(1);
+  if (owned.length) throw new AccessError(409, refusal);
+}
+
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
 export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown) {
   const chosen = z.enum(audiences).nullable().parse(audience);
   return withUser(db, userId, async (tx) => {
+    await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId }).returning();

@@ -8,6 +8,8 @@ const account = { staff: [], allSignedIn: true, denied: 404 } as const;
 const profile = (actor: Actor) => ({ name: `Synthetic profile ${actor.label}`, locale: null, cityRegion: "Synthetic Region" });
 const profileTables = [users, userProfiles] as const;
 const workspaceName = (actor: Actor) => `Synthetic role matrix workspace ${actor.label}`;
+const ministryOwners = ["owner", "other ministry"];
+const ownsMinistry = (actor: Actor) => ministryOwners.includes(actor.label);
 
 export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/learning", method: "GET", ...account,
@@ -41,7 +43,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
       const ids = JSON.parse(text).map(({ tenantId }: { tenantId: string }) => tenantId);
       expect(ids).toEqual(actor.label === "non-member" ? [] : actor.label === "other ministry" ? [records.other] : [records.tenant]);
     } },
+  // One owned ministry per account (17 Dec 2026): the two owners are refused; every other signed-in person creates one.
   { path: "/api/workspaces", method: "POST", ...account, tables: [workspaces, workspaceMembers], status: 201,
+    statusFor: (actor) => (ownsMinistry(actor) ? 409 : undefined),
     prepare: (_, __, actor) => ({ body: { name: workspaceName(actor), audience: "church" } }),
-    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ name: workspaceName(actor) }) },
+    verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject(ownsMinistry(actor) ? { error: "You already own a ministry. Each account can own one ministry." } : { name: workspaceName(actor) }) },
 ];

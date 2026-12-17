@@ -19,6 +19,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { accountDeletionBlockers, deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant } from "../../src/server/tenancy";
 import { listOwnershipNotifications, markOwnershipNotifications, ownershipTransfer } from "../../src/server/ownership-transfer";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "transfer-owner", admin = "transfer-admin", member = "transfer-member", outsider = "transfer-outsider";
 let requestActor = owner;
@@ -52,7 +53,7 @@ it("requires an owner and an admin in the same ministry", async () => {
 });
 
 it("limits offers and cancellations together before the next notification", async () => {
-  const { tenantId: workspace } = await createWorkspace(f.db, owner, "Limited Ministry", "church");
+  const { tenantId: workspace } = await createLegacyWorkspace(f.db, owner, "Limited Ministry", "church");
   await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,'admin')", [workspace, admin]);
   const post = (input: unknown) => POST(new Request("https://app.example.invalid", { method: "POST", body: JSON.stringify(input) }),
     { params: Promise.resolve({ tenantId: workspace }) });

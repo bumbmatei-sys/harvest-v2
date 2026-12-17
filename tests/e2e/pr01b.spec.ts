@@ -30,7 +30,8 @@ async function signIn(page: Page, email: string) {
   }).toBe(6);
   await page.getByLabel("Six-digit code").fill(code);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/workspaces$/);
+  // The landing rule decides (17 Dec 2026): a new account goes to account setup, a person with a ministry to its Home.
+  await expect(page).not.toHaveURL(/\/sign-in/);
 }
 async function selectBrand(page: Page, brand: string) {
   await page.locator('[data-sidebar="footer"]').or(page.getByRole("combobox", { name: "Brand theme", exact: true })).first().waitFor();
@@ -238,15 +239,18 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/sign-in");
-  await matrix(page, "sign-in");
+  // The sign-in page has no theme controls (17 Dec 2026): it follows the device's colour scheme, so only that is captured here.
+  for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `${evidence}/sign-in-${scheme}.png`, fullPage: true }); }
+  await page.emulateMedia({ colorScheme: null });
   const marker = Date.now(), ownerEmail = `pr01b-owner-${marker}@example.test`, viewerEmail = `pr01b-viewer-${marker}@example.test`;
   await signIn(page, ownerEmail);
+  await page.goto("/workspaces/new");
   await page.getByLabel("Ministry name").fill(workspaceName);
   await page.getByRole("radio", { name: "Church", exact: true }).check();
   await page.getByRole("button", { name: "Create ministry" }).click();
-  await expect(page.getByText(workspaceName, { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
   await matrix(page, "workspace");
-  await page.getByRole("link", { name: "Open ministry" }).click();
+  await page.goto(`/workspaces/${new URL(page.url()).pathname.split("/")[2]}/crm/people`);
   await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
   const base = new URL(page.url()).pathname, tenantId = base.split("/")[2], api = `/api/workspaces/${tenantId}/contacts`;
   await matrix(page, "contacts-empty");
@@ -383,11 +387,11 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await viewer.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "original" } })).status()).toBe(403);
   expect((await viewer.request.post(`${api}/${contactId}/erase`, { headers: { origin }, data: { confirm: "erase" } })).status()).toBe(403);
   await capture(viewer, "contacts-viewer-terracotta-light");
-  await viewer.goto("/workspaces");
+  await viewer.goto("/workspaces/new");
   await viewer.getByLabel("Ministry name").fill("PR 01b isolated browser seed");
   await viewer.getByRole("radio", { name: "Church", exact: true }).check();
   await viewer.getByRole("button", { name: "Create ministry" }).click();
-  await expect(viewer.getByText("PR 01b isolated browser seed", { exact: true })).toBeVisible();
+  await expect(viewer).toHaveURL(/\/workspaces\/[^/]+\/home$/);
   const otherWorkspaces = await (await viewer.request.get("/api/workspaces")).json();
   const other = otherWorkspaces.find((workspace: { name: string }) => workspace.name === "PR 01b isolated browser seed");
   await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBe(1);
