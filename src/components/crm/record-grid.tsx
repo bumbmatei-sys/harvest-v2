@@ -1,3 +1,4 @@
+/** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -9,7 +10,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Building2, ChevronRight, UserMinus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -147,12 +147,13 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
       </Link>
       {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</li>)}
   </ul>;
-  return <>{phoneRows}<Card ref={cardRef} className="@container gap-0 overflow-hidden py-0 phone-list:hidden">
+  // The list card (ListPage) frames the grid: on desktop this is the table only, with its own container for the column rules.
+  return <>{phoneRows}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">
     <style>{columnRules(gridId, columns)}</style>
     {hiddenCount > 0 && <p aria-live="polite" className="border-b px-4 py-1.5 text-xs text-muted-foreground max-lg:hidden">{t("columnsHiddenAtThisWidth", { count: hiddenCount })}</p>}
     {error && <p role="alert" className="border-b bg-destructive/5 px-4 py-1.5 text-xs text-destructive">{error}</p>}
-    <Table ref={tableRef} role="grid" aria-label={label} aria-rowcount={rows.length + 1} data-grid={gridId} className="table-fixed" onKeyDown={onGridKeyDown}>
-      <TableHeader><TableRow role="row">
+    <Table ref={tableRef} role="grid" aria-label={label} aria-rowcount={rows.length + 1} data-grid={gridId} className="table-fixed [&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4" onKeyDown={onGridKeyDown}>
+      <TableHeader className="sticky top-0 z-10 bg-card"><TableRow role="row" className="border-t bg-muted/50 hover:bg-muted/50 [&_th]:text-muted-foreground">
         <TableHead role="columnheader" className="pl-3.5 lg:pl-4">{nameLabel}</TableHead>
         {columns.map((column, index) => <TableHead role="columnheader" key={column.key} data-col={index + 1} style={{ width: column.width }} className={cn("truncate", column.numeric && "text-right", index === columns.length - 1 && "pr-4")} title={column.label}>{column.label}</TableHead>)}
       </TableRow></TableHeader>
@@ -190,5 +191,5 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         })}
       </TableRow>)}</TableBody>
     </Table>
-  </Card></>;
+  </div></>;
 }

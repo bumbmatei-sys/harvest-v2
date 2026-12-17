@@ -22,6 +22,6 @@ test('contact source history reuses the responsive CRM record', async ({page})=>
   await page.screenshot({path:`docs/screenshots/hc06a/history-${width}-${colorScheme}.png`,fullPage:true});
  }
  await page.goto(`/workspaces/${tenantId}/crm/people?cols=source`);
- await expect(page.getByRole('columnheader',{name:'Source',exact:true})).toBeVisible();
+ await expect(page.getByRole('columnheader',{name:'How they found us',exact:true})).toBeVisible();
  await expect(page.getByRole('grid')).toContainText('Manual');
 });
