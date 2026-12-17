@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { expect as playwrightExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signIn, origin } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 
 // Kit PR 2: the ministry switcher lives in the profile-picture (account) menu.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -24,15 +25,6 @@ async function openAccountMenu(page: Page) {
   return menu;
 }
 const ministryItem = (page: Page, name: string) => page.getByRole("menuitem").filter({ has: page.locator("[data-workspace-name]", { hasText: name }) });
-/** A ministry someone else owns, with `me` added as an admin: one owned ministry per account (17 Dec 2026), so this person helps it as staff. */
-async function ministryOwnedBy(browser: Browser, me: string, name: string) {
-  const owner = await guest(browser);
-  const id = await createMinistry(owner.page, name);
-  const added = await owner.page.request.put(`/api/workspaces/${id}/members`, { headers: { origin }, data: { email: me, role: "admin" } });
-  expect(added.status()).toBe(200);
-  await owner.context.close();
-  return id;
-}
 async function guest(browser: Browser) {
   const context = await browser.newContext({ baseURL: origin });
   const page = await context.newPage();

@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
 
@@ -43,7 +44,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await mkdir(evidence, { recursive: true });
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await signIn(page);
+  const ownerEmail = await signIn(page);
   const workspace = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest reports browser ministry" });
   expect(workspace.status).toBe(201);
   const tenantId = workspace.body.tenantId as string, root = `/workspaces/${tenantId}`, apiRoot = `/api${root}`;
@@ -145,8 +146,9 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   expect(JSON.stringify(memberReport.body)).not.toMatch(/Synthetic|@example/);
 
   // A ministry with nothing yet: an honest empty state, not a wall of zero charts.
-  const empty = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest reports empty ministry" });
-  await page.goto(`/workspaces/${empty.body.tenantId}/crm/reports`);
+  // One owned ministry per account: a second ministry belongs to someone else, with this person as its admin.
+  const emptyTenant = await ministryOwnedBy(browser, ownerEmail, "Harvest reports empty ministry");
+  await page.goto(`/workspaces/${emptyTenant}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { name: "Nothing to report in this period" })).toBeVisible();
   for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `owner-empty-${mode}`); }
