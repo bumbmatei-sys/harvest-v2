@@ -57,7 +57,9 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
     {notice && <Alert variant={notice === "sourceLocked" ? "default" : "destructive"}><AlertDescription>{t(({ viewUnavailable: "viewUnavailableNotice", invalidView: "invalidViewNotice", sourceLocked: "sourceLockedNotice", sourceInvalid: "sourceInvalidNotice" } as const)[notice])}</AlertDescription></Alert>}
     {viewOnly && <Alert><AlertDescription>{viewOnly}</AlertDescription></Alert>}
     {lens}
-    {/* One card (founder, 17 Dec 2026). On the phone list it has no box of its own (phoneListFlat), so its places keep the phone header order. */}
+    {/* One card (founder, 17 Dec 2026), composed as the kit's people directory card (tables19): CardHeader with the title and an action group,
+        CardContent with the toolbar and table, CardFooter with the page controls. On the phone list the card and its parts have no box of their own
+        (phoneListFlat), so the phone header order holds. */}
     <Card {...phoneListFlat} data-list-card className="gap-0 py-0">
       {/* Header row (kit tables19): the title with its count badge, then Import, Export and the add button in the card action. The phone list reorders these (search and add first). */}
       <CardHeader {...phoneListFlat} className="@container-normal flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap max-lg:px-0 lg:px-4 lg:pt-4 lg:pb-3">
