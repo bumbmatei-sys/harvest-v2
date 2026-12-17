@@ -29,8 +29,8 @@ async function signIn(page: Page, email: string) {
     const mail = lines.map((line) => JSON.parse(line)).find((message) => message.to === email);
     code = mail?.text.match(/\b\d{6}\b/)?.[0] ?? ""; return code.length;
   }).toBe(6);
+  // The sixth digit signs in by itself (decision G8); no second click.
   await page.getByLabel("Six-digit code").fill(code);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/workspaces$/);
 }
 async function selectBrand(page: Page, brand: string) {
@@ -98,6 +98,18 @@ async function surfaces(page: Page, palette: string) {
     cardToPanel: contrastRatio(colors.cards[0].color, colors.panel), foregroundToPanel: contrastRatio(colors.foreground, colors.panel) };
 }
 async function matrix(page: Page, screen: string) {
+  // The sign-in page has no brand or Day/Night controls (17 Dec 2026): it follows the device, so only the device's light and dark are captured.
+  if (screen === "sign-in") {
+    for (const mode of ["light", "dark"] as const) {
+      // The theme is applied on load from the device setting, so reload after the emulated change.
+      await page.emulateMedia({ colorScheme: mode });
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+      await capture(page, `${screen}-${mode}`);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    return;
+  }
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
     if (screen === "contact-detail") await surfaces(page, `${brand}-${mode}`);
@@ -252,7 +264,8 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByText(workspaceName, { exact: true })).toBeVisible();
   await matrix(page, "workspace");
   await page.getByRole("link", { name: "Open ministry" }).click();
-  await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
+  // The People route compiles on its first visit in the dev server (about 20 s cold), which can exceed the 15 s expectation.
+  await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible({ timeout: 60_000 });
   const base = new URL(page.url()).pathname, tenantId = base.split("/")[2], api = `/api/workspaces/${tenantId}/contacts`;
   await matrix(page, "contacts-empty");
   expect((await page.request.get("/api/workspaces/not-a-uuid/contacts")).status()).toBe(400);

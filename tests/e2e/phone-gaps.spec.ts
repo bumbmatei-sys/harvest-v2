@@ -112,8 +112,11 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("[data-phone-rows] li").first()).toContainText("Partner");
   await chips.getByRole("button", { name: "All" }).click();
   const andrei = main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" });
+  // The star is optimistic and saved by a request: wait for the save before reloading, or the reload cancels it.
+  const saved = page.waitForResponse((response) => response.url().includes("/contacts/") && response.url().endsWith("/star") && response.request().method() === "PUT");
   await andrei.getByRole("button", { name: "Star Andrei Pop" }).click();
   await expect(andrei.getByRole("button", { name: "Remove star from Andrei Pop" })).toHaveAttribute("aria-pressed", "true");
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" }).getByRole("button", { name: "Remove star from Andrei Pop" })).toBeVisible();
   // Consent stays on the person page.

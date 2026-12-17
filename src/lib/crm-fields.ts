@@ -158,10 +158,13 @@ export function validateFilter(filter: Filter, fields: FilterField[]): Filter | 
 // Columns. Name is always first and not configurable.
 export type ColumnSpec = { key: string; width: number };
 export const builtinColumns: Record<ObjectType, ColumnSpec[]> = {
-  person: [{ key: "source", width: 160 }, { key: "company", width: 192 }, { key: "email", width: 224 }, { key: "phone", width: 144 }, { key: "marketing", width: 136 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
+  person: [{ key: "source", width: 160 }, { key: "company", width: 192 }, { key: "email", width: 224 }, { key: "phone", width: 144 }, { key: "tags", width: 176 }, { key: "marketing", width: 136 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
   company: [{ key: "domain", width: 240 }, { key: "people", width: 88 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
 };
-export const defaultColumns: Record<ObjectType, string[]> = { person: ["company", "email", "phone", "marketing", "created"], company: ["domain", "people", "created"] };
+// People (founder, 17 Dec 2026, "People screen layout"): email, phone, tags, how they found us and last activity; the other columns stay in the Columns menu.
+export const defaultColumns: Record<ObjectType, string[]> = { person: ["email", "phone", "tags", "source", "updated"], company: ["domain", "people", "created"] };
+/** What an export includes when the request names no columns (HC-06: source columns are opt-in, so Sources appears only when `cols=` asks for it). Kept apart from the display default above. */
+export const exportDefaultColumns: Record<ObjectType, string[]> = { person: ["company", "email", "phone", "marketing", "created"], company: ["domain", "people", "created"] };
 export const NAME_MIN_WIDTH = 224;
 export const customColumnWidth: Record<FieldType, number> = { text: 192, number: 112, date: 120, boolean: 96, select: 144, multi_select: 192, relation: 192 };
 export function columnSpecs(objectType: ObjectType, definitions: Pick<FieldDefinition, "key" | "type" | "archivedAt">[]): ColumnSpec[] {

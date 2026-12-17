@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Building2 } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -56,7 +55,7 @@ export default async function CompaniesPage({ params, searchParams }: { params: 
       summary: { links: [...(company.domain ? [{ kind: "domain" as const, text: company.domain, href: `https://${company.domain}`, external: true }] : []),
         ...(company.peopleCount > 0 ? [{ kind: "people" as const, text: t("peopleCount", { count: company.peopleCount }), href: `${people}?${new URLSearchParams({ f: serializeFilter({ field: "company", op: "is", value: company.id }) })}`, label: t("viewPeopleAtCompany", { count: company.peopleCount, company: company.name }) }] : [])] } };
   });
-  return <ListPage tenantId={tenantId} objectType="company" icon={Building2} title={t("companies")} description={t("companiesDescription")} total={list.total} page={list.page}
+  return <ListPage tenantId={tenantId} objectType="company" title={t("companies")} total={list.total} page={list.page}
     actions={<>{can(workspace.role, "crm:import") && <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=company`}><Upload aria-hidden="true" />{imports("importAction")}</Link></Button>}
       {can(workspace.role, "crm:export") && <ExportDialog tenantId={tenantId} entity="company" query={query} listName={t("companies")} />}</>}
     create={<CompanyForm tenantId={tenantId} />} viewOnly={writable ? null : t("viewOnlyCompanies")} notice={notice} state={list.state} viewId={viewId} query={query}

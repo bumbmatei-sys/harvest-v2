@@ -37,14 +37,19 @@ export function personCaption(tag: string | null, organization: string | null | 
   return parts.length ? parts.join(" · ") : null;
 }
 
-/** A person's first tag (the People row's "role"): the first option they carry in the first tag field, in field and option order. */
-export function firstTag(fields: readonly Pick<FieldDefinition, "key" | "type" | "options" | "archivedAt">[], custom: Record<string, unknown>) {
+/** Every tag a person carries, in field and option order (the People list's tags column). */
+export function personTags(fields: readonly Pick<FieldDefinition, "key" | "type" | "options" | "archivedAt">[], custom: Record<string, unknown>) {
+  const labels: string[] = [];
   for (const field of fields) {
     if (field.archivedAt || (field.type !== "select" && field.type !== "multi_select")) continue;
     const raw = custom[field.key];
     const values = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? [raw] : [];
-    const option = field.options.find((item) => values.includes(item.value));
-    if (option) return option.label;
+    for (const option of field.options) if (values.includes(option.value)) labels.push(option.label);
   }
-  return null;
+  return labels;
+}
+
+/** A person's first tag (the People row's "role"): the first option they carry in the first tag field, in field and option order. */
+export function firstTag(fields: readonly Pick<FieldDefinition, "key" | "type" | "options" | "archivedAt">[], custom: Record<string, unknown>) {
+  return personTags(fields, custom)[0] ?? null;
 }

@@ -1,3 +1,4 @@
+/** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
@@ -11,16 +12,17 @@ import { ColumnsMenu } from "./columns-menu";
 import { FilterBuilder, type FieldMeta, type FilterTarget } from "./filter-builder";
 import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
-import { PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
+import { ListTabs, PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
 import { isChipFilter, type PeopleTag } from "@/lib/people-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { usePhoneList } from "@/hooks/use-phone-list";
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags }: {
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, phoneCount }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
   /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[];
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
   views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
+  /** The phone count line ("40 people"), shown at the end of the chip row (People list, 17 Dec 2026). */ phoneCount?: React.ReactNode;
 }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
@@ -69,6 +71,8 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   return <div {...phoneListFlat} className="space-y-3" data-density="compact">
     {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-1 lg:gap-2">
+      {/* Desktop (17 Dec 2026): the saved lists as tabs, then the list menu that saves, updates and deletes them. */}
+      {!leading && <ListTabs views={views} current={currentView} modified={modified} peopleTags={peopleTags} />}
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
       {/* Phone list: the search on top, then the views (or the People chips) and the filter button; sort sits in the More menu. */}
       {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} className="mx-0 min-w-0 flex-1 px-0" />
@@ -85,12 +89,13 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         </InputGroup>
         </label>
       </form>
-      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{filterBuilder}</span>}
+      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{phoneCount}{filterBuilder}</span>}
       </div>
       <div {...(leading ? {} : phoneListSlot("chips-end"))} className={cn("flex shrink-0 items-center gap-1 lg:gap-2", leading && "phone-list:hidden")}>
+        {!leading && phoneCount}
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" data-phone-icon className="phone-list:hidden"><ArrowDownUp aria-hidden="true" /><span className="sr-only lg:not-sr-only">{t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}</span></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="icon-responsive" data-phone-icon className="phone-list:hidden" aria-label={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })} title={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}><ArrowDownUp aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sortBy")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sortKey} onValueChange={(value) => navigate({ sort: descending ? `-${value}` : value })}>

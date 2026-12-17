@@ -3,10 +3,14 @@ import { customFieldKey } from "@/lib/crm-fields";
 import { consentTone } from "@/lib/crm-consent-tone";
 import type { listContacts } from "@/server/contacts";
 import { customCell } from "./list-parts";
-import { firstTag, personCaption } from "@/lib/people-chips";
+import { firstTag, personCaption, personTags } from "@/lib/people-chips";
 import type { GridRow } from "./record-grid";
 
 type List = Awaited<ReturnType<typeof listContacts>>;
+
+function tagCell(t: Awaited<ReturnType<typeof getTranslations<"Crm">>>, tags: string[]): GridRow["cells"][string] {
+  return { text: tags[0] ?? t("noTags"), muted: tags.length === 0, more: tags.length > 1 ? tags.length - 1 : undefined, title: tags.join(", ") || undefined };
+}
 
 /** People list rows for the grid. Shared by CRM People and the newsletter Audience lens, so a person reads the same in both. */
 export function personRows({ t, format, tenantId, list, sourceAccess }: {
@@ -20,6 +24,8 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
       company: primary ? { text: primary.name, href: `${companies}/${primary.companyId}`, more: others.length, title: [primary, ...others].map((item) => item.name).join(", ") } : { text: t("noCompany"), muted: true },
       email: { text: email ?? t("notProvided"), muted: true, edit: { kind: "email", value: email ?? "", target: "builtin", field: "email", maxLength: 254 } },
       phone: { text: phone ?? t("notProvided"), muted: true, edit: { kind: "tel", value: phone ?? "", target: "builtin", field: "phone", maxLength: 40 } },
+      // Tags (People list, 17 Dec 2026): the first tag, with +N for the rest; the full list is the cell's tooltip.
+      tags: tagCell(t, personTags(list.definitions, person.custom)),
       marketing: { text: t(`marketing.${person.marketingEmail}`), badge: person.marketingEmail },
       ...(sourceAccess ? {source: {text: person.sourceKinds?.length ? person.sourceKinds.map(kind => t(`sourceHistory.${kind}`)).join(", ") : t("sourceHistory.unknown"), muted: true}} : {}),
       created: { text: format.dateTime(person.createdAt, "date"), muted: true },
