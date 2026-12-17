@@ -36,8 +36,15 @@ export function PillRow({ id, label, items, className, scroll }: { id: string; l
     observer.observe(list);
     return () => { list.removeEventListener("scroll", update); observer.disconnect(); };
   }, [id]);
-  // The current page's chip scrolls into view whenever the page changes, so a long row never hides where you are.
-  useEffect(() => { ref.current?.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [id, current]);
+  // The current page's chip scrolls into view whenever the page changes, so a long row never hides where you are. Only the row itself moves, sideways:
+  // scrollIntoView would also scroll the page to bring the row on screen, which pulls a reader back up when the row sits inside the page's own content.
+  useEffect(() => {
+    const list = ref.current, chip = list?.querySelector<HTMLElement>("[aria-current]");
+    if (!list || !chip) return;
+    const row = list.getBoundingClientRect(), box = chip.getBoundingClientRect();
+    if (box.left < row.left) list.scrollLeft -= row.left - box.left;
+    else if (box.right > row.right) list.scrollLeft += box.right - row.right;
+  }, [id, current]);
   const mask = `linear-gradient(to right, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
   // The prototype's dock pill (.hv-secondary in .hv-section-dock): 44px tall with a 1px control border (drawn inset so the row's overflow does not clip
   // the tap areas) and the dock shadow; 34px buttons (6px 10px, 12px medium, radius 24px, 15px icons at stroke 1.7) 3px apart, the open one on the
