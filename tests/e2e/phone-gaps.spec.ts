@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
@@ -66,7 +67,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   const headings = ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
 
   // An empty ministry: every section the owner may read still shows, with a short empty line.
-  const empty = (await (await post(page, "/api/workspaces", { name: "Empty Fellowship", audience: "church" })).json()).tenantId as string;
+  // One owned ministry per account: the empty ministry belongs to someone else (this person is its admin); the demo ministry below is this person's own.
+  const empty = await ministryOwnedBy(browser, email, "Empty Fellowship");
   await page.goto(`/workspaces/${empty}/home`);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(headings);
   await expect(main.locator('[data-home-empty="communities"]')).toHaveText("No communities yet");
@@ -111,7 +113,9 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.locator("[data-phone-rows] li").first()).toContainText("Partner");
   await chips.getByRole("button", { name: "All" }).click();
   const andrei = main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" });
+  const saved = page.waitForResponse((response) => response.url().includes("/star") && response.request().method() === "PUT");
   await andrei.getByRole("button", { name: "Star Andrei Pop" }).click();
+  expect((await saved).status()).toBe(200); // the star is saved before the reload below
   await expect(andrei.getByRole("button", { name: "Remove star from Andrei Pop" })).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(main.locator("[data-phone-rows] li", { hasText: "Andrei Pop" }).getByRole("button", { name: "Remove star from Andrei Pop" })).toBeVisible();

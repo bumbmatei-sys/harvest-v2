@@ -47,9 +47,8 @@ test("PR03: each theme, semantic colors, profile locale persistence, screenshots
     await page.screenshot({ path: `${evidence}/${screen}.png`, fullPage: true, animations: "disabled" });
   }
   await page.goto("/sign-in");
-  for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {
-    await setTheme(page, brand, mode); await capture(`sign-in-${brand}-${mode}`);
-  }
+  // The sign-in page has no theme controls (17 Dec 2026): themes are chosen from the account menu once signed in, below. One signed-out capture here.
+  await capture("sign-in");
   expect((await request.patch("/api/profile", { headers: { origin }, data: { locale: "en" } })).status()).toBe(401);
   await signIn(page);
   const workspace = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Harvest PR03 workspace" } });
