@@ -1,3 +1,5 @@
+import { taskBoardQuery, taskCalendarQuery, taskQuery } from "../../src/lib/crm-tasks";
+import { getTaskBoard, listTaskCalendar, listTasks } from "../../src/server/crm-tasks";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -12,7 +14,7 @@ import {
   createCampaignMilestone, createCampaignTask, deleteCampaignMilestone, deleteCampaignTask, getCampaignBoards, updateCampaignMilestone, updateCampaignTask,
 } from "../../src/server/campaign-boards";
 
-// Campaign boards, tasks and milestones (founder approval, 26 Nov): campaign-scoped department boards; CRM-05 crm_tasks are untouched.
+// Campaign boards, tasks and milestones (founder approval, 26 Nov): campaign-scoped department boards; the campaign routes now project shared tasks.
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, campaign: string, plain: string;
@@ -42,7 +44,7 @@ describe("database shape", () => {
     const grants = await fixture.admin.query(`select has_table_privilege('harvest_app','campaign_boards','UPDATE') as board_update, has_table_privilege('harvest_app','campaign_boards','DELETE') as board_delete,
       has_table_privilege('harvest_app','campaign_tasks','UPDATE') as task_update, has_table_privilege('harvest_app','campaign_tasks','DELETE') as task_delete,
       has_table_privilege('public','campaign_tasks','SELECT') as public_read`);
-    expect(grants.rows).toEqual([{ board_update: false, board_delete: false, task_update: false, task_delete: true, public_read: false }]);
+    expect(grants.rows).toEqual([{ board_update: false, board_delete: false, task_update: false, task_delete: false, public_read: false }]);
     const columns = await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_tasks' and privilege_type='UPDATE' order by 1");
     expect(columns.rows.map((row) => row.column_name)).not.toEqual(expect.arrayContaining(["tenant_id", "campaign_id", "created_by", "id"]));
     expect((await fixture.admin.query("select count(*)::int as n from pg_proc where prosecdef and prosrc ilike '%campaign_tasks%'")).rows[0].n).toBe(0);
@@ -162,7 +164,7 @@ describe("access", () => {
 
   it("enforces the same rules in the database for the application role", async () => {
     const asApp = (user: string, query: ReturnType<typeof sql>) => withTenant(fixture.db, user, tenantA, "workspace:read", (tx) => tx.execute(query));
-    const [{ id: board }] = (await fixture.admin.query("select id from campaign_boards where tenant_id = $1 and campaign_id = $2 and department = 'general'", [tenantA, campaign])).rows;
+    const [{ id: board }] = (await fixture.admin.query("select id from task_projects where tenant_id = $1 and campaign_id = $2 and department = 'general'", [tenantA, campaign])).rows;
     // A viewer cannot add; a member cannot add as someone else or assign a viewer.
     for (const [user, query] of [
       ["viewer-a", sql`insert into campaign_tasks (tenant_id, campaign_id, board_id, title, created_by) values (${tenantA}, ${campaign}, ${board}, 'x', 'viewer-a')`],
@@ -171,10 +173,37 @@ describe("access", () => {
       ["member-a", sql`update campaign_boards set department = 'counseling'`],
     ] as const) await expect(asApp(user, query), user).rejects.toMatchObject({ cause: { code: "42501" } });
     // A viewer's delete matches no row.
-    const deleted = await asApp("viewer-a", sql`delete from campaign_tasks where campaign_id = ${campaign}`);
-    expect(deleted.rowCount ?? 0).toBe(0);
+    await expect(asApp("viewer-a", sql`delete from campaign_tasks where campaign_id = ${campaign}`)).rejects.toMatchObject({ cause: { code: "42501" } });
     // Another ministry sees nothing.
     const foreign = await withTenant(fixture.db, "owner-b", tenantB, "workspace:read", (tx) => tx.execute(sql`select count(*)::int as n from campaign_tasks`));
     expect(foreign.rows[0]).toEqual({ n: 0 });
   });
+});
+
+it("returns the same campaign records on list, board and calendar and excludes another campaign", async () => {
+  const title = "Synthetic campaign filter";
+  const input = { board: "general", title, dueDate: "2027-07-11" };
+  const task = await createCampaignTask(fixture.db, "owner-a", tenantA, plain, input);
+  await createCampaignTask(fixture.db, "owner-a", tenantA, campaign, input);
+  const query = { campaign: plain, assignee: "any", q: title };
+  const list = await listTasks(fixture.db, "viewer-a", tenantA, taskQuery.parse(query));
+  const board = await getTaskBoard(fixture.db, "viewer-a", tenantA, taskBoardQuery.parse(query));
+  const calendar = await listTaskCalendar(fixture.db, "viewer-a", tenantA,
+    taskCalendarQuery.parse({ campaign: plain, from: input.dueDate, to: input.dueDate, scope: "all" }));
+  for (const tasks of [list.tasks, board.columns.flatMap(c => c.tasks), calendar.tasks]) {
+    expect(tasks.map(t => t.id)).toEqual([task.id]);
+  }
+});
+
+it("applies the same Free limit to new tasks and milestones", async () => {
+  const { id } = await createCampaign(fixture.db, "owner-b", tenantB, { name: "Capacity", type: "local_outreach" }, randomUUID());
+  await withTenant(fixture.db, "owner-b", tenantB, "tasks:write", tx => tx.execute(sql`
+    insert into crm_tasks(tenant_id,title,created_by)
+    select ${tenantB},'Synthetic capacity','owner-b' from generate_series(1,50)`));
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    const refusal = { status: 403, details: { reason: "plan_limit", meter: "tasks" } };
+    await expect(createCampaignTask(fixture.db, "owner-b", tenantB, id, { board: "general", title: "Full" })).rejects.toMatchObject(refusal);
+    await expect(createCampaignMilestone(fixture.db, "owner-b", tenantB, id, { title: "Full" })).rejects.toMatchObject(refusal);
+  } finally { vi.unstubAllEnvs(); }
 });

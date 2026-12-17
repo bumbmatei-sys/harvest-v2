@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  campaignBoards, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
-  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks,
+  taskProjects, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
+  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaigns, crmTasks,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
@@ -26,7 +26,7 @@ const write = { staff: writers, grants: ["campaigns", "manage"], denied: 403 } a
 const manage = { ...write, staff: managers };
 const followup = { staff: managers, grants: ["connect", "manage"], denied: 403 } as const;
 const draftTables = [campaignDrafts, campaignDraftAssignments, campaignDraftInvitations] as const;
-const boardTables = [campaignBoards, campaignTasks, campaignMilestones] as const;
+const boardTables = [taskProjects, crmTasks] as const;
 
 async function newCampaign({ db, people }: MatrixFixture, title = localTitle, foreign = false) {
   const { id } = await createCampaign(db, foreign ? people.outsider : people.owner, foreign ? people.other : people.tenant,
@@ -201,7 +201,7 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: async (fixture) => ({ params: { draftId: (await newDraft(fixture)).id }, body: version }),
   },
   {
-    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns],
+    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns, taskProjects],
     prepare: async (fixture) => {
       const { id, version } = await newDraft(fixture);
       const { db, people } = fixture;

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { campaigns, campaignTasks, communities, contacts, crmTasks, workspaces } from "../db/schema";
+import { campaigns, communities, contacts, crmTasks, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { dayKey } from "../lib/event-view";
 import { can, type Permission } from "../lib/permissions";
@@ -135,18 +135,18 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     const focus: OverviewFocus[] = [];
     if (blocks.crmTasks) {
       const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
-        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
+        .where(and(eq(crmTasks.tenantId, tenant), isNull(crmTasks.campaignId), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt),
           sql`(${crmTasks.dueAt} at time zone ${timeZone})::date <= ${today}::date`))
         .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "task", title: row.title, at: row.due?.toISOString() ?? null, allDay: false,
         overdue: row.due !== null && row.due.getTime() < now.getTime(), href: `${root}/crm/tasks?assignee=me` });
     }
     if (blocks.campaignTasks) {
-      const due = await tx.select({ id: campaignTasks.id, title: campaignTasks.title, due: campaignTasks.dueDate, campaignId: campaignTasks.campaignId }).from(campaignTasks)
-        .innerJoin(campaigns, and(eq(campaigns.tenantId, campaignTasks.tenantId), eq(campaigns.id, campaignTasks.campaignId)))
-        .where(and(eq(campaignTasks.tenantId, tenant), eq(campaignTasks.assigneeId, actor), ne(campaignTasks.status, "done"), isNull(campaigns.archivedAt),
-          sql`${campaignTasks.dueDate} <= ${today}::date`))
-        .orderBy(asc(campaignTasks.dueDate), asc(campaignTasks.id)).limit(focusLimit);
+      const due = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+        .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
+        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt),
+          sql`${campaignDay}::date <= ${today}::date`))
+        .orderBy(asc(campaignDay), asc(crmTasks.id)).limit(focusLimit);
       for (const row of due) focus.push({ id: row.id, kind: "campaignTask", title: row.title, at: row.due, allDay: true, overdue: row.due !== null && row.due < today,
         href: `${root}/campaigns/${row.campaignId}` });
     }
@@ -170,3 +170,5 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   }
   return home;
 }
+
+const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
