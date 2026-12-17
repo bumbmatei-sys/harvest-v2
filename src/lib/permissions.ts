@@ -62,7 +62,8 @@ function legacyCan(role: string, permission: Permission): boolean {
   if (permission === "contacts:write" || permission === "companies:write" || permission === "opportunities:write" || permission === "tasks:write" || permission === "notes:write"
     || permission === "campaigns:write" || permission === "crm:import" || permission === "crm:export") return role === "owner" || role === "admin" || role === "member";
   // Approvals: owners and admins submit and decide; only an owner changes the ministry setting.
-  if (permission === "social:approvals_settings" || permission === "payments:manage" || permission === "plan:manage") return role === "owner";
+  // Plan and usage (Settings, 13 Dec 2026 decision: owners only, so admins never see the plan or its usage): the read and the change are both owner only.
+  if (permission === "social:approvals_settings" || permission === "payments:manage" || permission === "plan:manage" || permission === "plan:read") return role === "owner";
   if (permission === "volunteers:read" || permission === "volunteers:participate") return role === "owner" || role === "admin" || role === "member";
   return role === "owner" || role === "admin";
 }

@@ -1733,3 +1733,22 @@ Reading themes: White, Cream, Grey, Sepia, Dark, Navy and Black (`READING_THEMES
 Data: the screens use `BibleClient` (`src/lib/bible/types.ts`). Until the server routes merge, `src/lib/bible/client.ts` returns the fixture adapter (`fixture-client.ts`): a few KJV verses (John 1:1-14, Psalm 23; public domain, Crown rights in the UK) for tests and demos only, and personal data in this browser's local storage, one key per person, deleted for other people on open and sign-in and for everyone at sign-out (`device-store.ts`, `src/lib/sign-out.ts`). The pages are off in production (`bibleScreensEnabled`).
 
 Founder changes (12 Dec 2026, after the first review): the reader's top row starts with compact Read, Plans and Saved pills (ChipRow's look from product-list5 drawn 32px on a ::before inside 44px links; `reader-toolbar.tsx`), the profile button leaves the reader's row and Saved leaves the More menu. Immersive reading: scrolling down slides the top row up and away, slides the tab bar away and moves the chapter pill down into its place above the safe area; scrolling up reverses it through the shared phone scroll chrome (`src/components/phone-nav/scroll-chrome.ts`, PR #560): the top row is `data-scroll-chrome="top"`, the reader's own fixed chapter bar `data-scroll-chrome="bottom"` (outside the dock, so it moves once), and `useScrollChrome()` takes the hidden top row out of the tab order; opening Fonts & settings or the verse actions shows the controls again. Reduced motion keeps the hiding without the slide; desktop is unchanged.
+
+### Plan and usage screens (owners only; founder approval, 17 Dec 2026)
+
+Settings > Plan and usage, the owner's profile-menu line and the "Limit reached" dialog, built on the plan service of PR #601 (migration 0244, `src/server/plans.ts`, `src/lib/plan-catalog.ts`). Free forever: no trial and no card. Billing (Dodo) is not built, so every Upgrade or Change plan action is a disabled "Coming soon" state and links to no checkout.
+
+Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON read with the proxy-injected token on 17 Dec 2026, not committed; each item page on shadcnuikit.com states it belongs to the paid All Access set):
+
+| Kit item | Harvest file | Used for | Identical lines |
+| --- | --- | --- | --- |
+| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
+
+Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
+
+Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`PlanLimitListener`, mounted in `src/components/app-shell.tsx`). A 403 from a same-origin API path that carries `details.reason = "plan_limit"` opens the one dialog, so no screen is wired separately. Feature refusals (`plan_feature`) are not handled here. The usage route is `GET /api/workspaces/{tenantId}/plan`, owner only (`plan:read` is now owner only, admins are refused).
+
+Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.

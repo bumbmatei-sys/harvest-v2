@@ -757,7 +757,61 @@
       "newsletterSends": "Newsletter sends",
       "automations": "Automations",
       "externalBlogs": "External blog connections"
-    }
+    },
+    "names": {
+      "free": "Free",
+      "starter": "Starter",
+      "pro": "Pro",
+      "organization": "Organization"
+    },
+    "current": "Current plan",
+    "comingSoon": "Coming soon",
+    "freeForever": "Free forever. No card needed.",
+    "billing": {
+      "monthly": "Billed monthly",
+      "yearly": "Billed yearly"
+    },
+    "tabs": {
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "usedOf": "{used} of {limit}",
+    "unlimited": "Unlimited",
+    "notIncluded": "Not included",
+    "state": {
+      "warn80": "Getting full",
+      "warn95": "Almost full",
+      "full": "Full"
+    },
+    "sections": {
+      "currentPlan": "Current plan",
+      "usage": "Usage",
+      "plans": "Plans",
+      "limits": "Limits"
+    },
+    "staffOverride": "A staff override lifts every limit for this ministry.",
+    "loadFailed": "Could not load the plan and usage.",
+    "retry": "Try again",
+    "back": "All plans",
+    "units": {
+      "gb": "{value} GB",
+      "mb": "{value} MB"
+    },
+    "menu": {
+      "line": "{plan} · {used} of {limit} {meter}",
+      "lineUnlimited": "{plan} · {used} {meter}",
+      "unavailable": "Plan unavailable"
+    },
+    "dialog": {
+      "title": "Limit reached",
+      "description": "Your ministry's plan allows {limit} {meter}.",
+      "seePlans": "See plans",
+      "notNow": "Not now",
+      "askOwner": "Ask a ministry owner to review the plan."
+    },
+    "pair": "{first} · {second}",
+    "percent": "{value}%",
+    "upgrade": "Upgrade"
   },
   "Errors": {
     "communityDraftLimit": "This ministry has reached its community limit.",
@@ -6152,6 +6206,7 @@
       "account": "Account",
       "appearance": "Appearance",
       "ministry": "Ministry details",
+      "plan": "Plan and usage",
       "members": "Members",
       "churchNetwork": "Church network",
       "referrals": "Referrals",

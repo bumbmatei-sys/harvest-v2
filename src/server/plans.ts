@@ -128,7 +128,7 @@ export function changeMinistryPlan(db: Database, userId: string, workspace: stri
   });
 }
 
-/** The ministry's plan and usage for owners and admins (permission plan:read). */
+/** The ministry's plan and usage, for owners only (permission plan:read; Settings > Plan and usage). Reading refuses nothing. */
 export function getMinistryUsage(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, z.uuid().parse(workspace), "plan:read", (tx, tenantId) => ministryUsage(tx, tenantId));
 }
