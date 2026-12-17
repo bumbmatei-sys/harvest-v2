@@ -20,6 +20,7 @@ import { ChurchNetworkPanel } from "@/components/settings/church-network/church-
 import { ReferralLiaisonsPanel } from "@/components/settings/referral-liaisons-panel";
 import { can } from "@/lib/permissions";
 import { AppearancePanel } from "@/components/appearance-panel";
+import { PlanPanel } from "@/components/plan/plan-panel";
 
 type Props = {
   open: boolean; section: SettingsSectionId | null; /** The phone list is asked for (`?settings=home` or an unknown value). */ home: boolean; sections: readonly SettingsSection[]; shell: SettingsShell;
@@ -62,6 +63,7 @@ export function SettingsDialog({ open, section, home, sections, shell, onSection
           {section === "account" && <AccountPanel />}
           {section === "appearance" && <AppearancePanel tenantId={shell.tenantId} brandTheme={shell.brandTheme} role={shell.role} stacked />}
           {section === "ministry" && shell.tenantId && <MinistryPanel tenantId={shell.tenantId} name={shell.ministryName ?? ""} role={shell.role ?? ""} audience={shell.audience ?? null} timeZone={shell.timeZone} />}
+          {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersPanel tenantId={shell.tenantId} role={shell.role ?? ""} />}
           {section === "churchNetwork" && shell.tenantId && <ChurchNetworkPanel tenantId={shell.tenantId} />}
           {section === "referrals" && shell.tenantId && <ReferralLiaisonsPanel tenantId={shell.tenantId} />}

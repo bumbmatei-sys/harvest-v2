@@ -33,11 +33,12 @@ describe("feature access, code capabilities", () => {
     expect(can("admin", "payments:manage")).toBe(false);
     expect(can("owner", "payments:manage")).toBe(true);
   });
-  it("keeps ministry plan usage for owners and admins, and plan changes for owners only", () => {
+  it("keeps ministry plan and usage to owners only (13 Dec 2026 decision: admins never see the plan), and plan changes for owners only", () => {
     expect(can("owner", "plan:manage")).toBe(true);
     expect(can("admin", "plan:manage")).toBe(false);
     expect(can("member", "plan:read")).toBe(false);
-    expect(can("admin", "plan:read")).toBe(true);
+    expect(can("admin", "plan:read")).toBe(false);
+    expect(can("owner", "plan:read")).toBe(true);
     expect(can(roleToken("collaborator", { crm: "manage" }), "plan:manage")).toBe(false);
   });
   it("gives a collaborator the Volunteers level granted: manage manages, view only reads, none nothing", () => {

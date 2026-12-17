@@ -1,13 +1,13 @@
-import { BookUser, Building2, Cable, Network, Palette, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
+import { BookUser, Building2, Cable, Gauge, Network, Palette, UserRound, UserRoundCog, UsersRound, Waypoints, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
 /**
  * The Settings pop-up (profile menu), founder-approved structure of 20 Nov: You (Profile, Account, Appearance: founder request 3 Dec 2026) and Ministry (Ministry details, Members: 5 Dec 2026, Church network: 10 Dec 2026, owners only, Referrals: 10 Dec 2026, Connections, CRM).
- * A section appears only when it already has a screen: Privacy and data and Billing are not built and are not listed.
+ * A section appears only when it already has a screen: Privacy and data and Plan billing (checkout) are not built and are not listed. Plan and usage (13 Dec 2026, owners only) is listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 export type SettingsGroupId = "you" | "ministry";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon };
@@ -20,6 +20,8 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   // Day/Night/System and the theme for everyone; the ministry theme inside it for owners and admins of an open ministry.
   { id: "appearance", group: "you", icon: Palette, visible: () => true },
   { id: "ministry", group: "ministry", icon: Building2, visible: ({ staff }) => staff },
+  // Plan and usage (13 Dec 2026, owners only): the ministry's plan and each meter's usage; reads refuse everyone else (plan:read is owner only). No purchase yet.
+  { id: "plan", group: "ministry", icon: Gauge, visible: ({ staff, role }) => staff && can(role ?? "", "plan:read") },
   // Members (5 Dec 2026): who is in the ministry and what each person can open; owners and admins only, as every access and invitation route (members:write).
   { id: "members", group: "ministry", icon: UsersRound, visible: ({ staff, role }) => staff && can(role ?? "", "members:write") },
   // Church network (F2 screens, 10 Dec 2026): links with other churches; owners only, as the church network routes (a ministry owner requests, accepts and unlinks).

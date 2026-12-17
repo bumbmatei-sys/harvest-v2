@@ -93,6 +93,8 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Volunteers.
   row("/volunteers/notifications", "GET", p("volunteers:participate", 404), 200),
   row("/volunteers/notifications", "POST", p("volunteers:participate", 404), 400),
+  // Ministry plan and usage (Settings > Plan and usage): owners only, the plan read is plan:read.
+  row("/plan", "GET", p("plan:read", 403), 200),
   // Assistant, church referrals, the Connect intake settings and ministry payments stay switched off.
   ...([["/assistant/conversations", "GET"], ["/assistant/conversations", "POST"], ["/assistant/conversations/[conversationId]", "GET"],
     ["/assistant/conversations/[conversationId]", "PATCH"], ["/assistant/conversations/[conversationId]", "DELETE"],

@@ -34,6 +34,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-switcher";
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { useSettings } from "@/components/settings/settings-context";
+import { PlanUsageMenuLine } from "@/components/plan/plan-usage-menu";
+import { PlanLimitListener } from "@/components/plan/plan-limit-listener";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
 import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-pane";
 import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
@@ -151,6 +153,8 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   const searchPending = useRef(false), settingsPending = useRef(false);
   const settings = useSettings();
   const closeSidebar = () => setOpenMobile(false);
+  // Plan and usage is owners only (the plan read is owner only): the owner's menu carries the plan line and its Coming soon upgrade.
+  const owner = workspaces.find((item) => item.tenantId === selected)?.role === "owner";
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
@@ -161,6 +165,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
       <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
       <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
       <DropdownMenuSeparator />
+      {owner && selected && <><PlanUsageMenuLine tenantId={selected} /><DropdownMenuSeparator /></>}
       <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => { settingsPending.current = true; closeSidebar(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" />{t("settings")}</DropdownMenuItem>
       <DropdownMenuItem asChild className="min-h-11 lg:min-h-0"><Link href="/profile" onClick={closeSidebar}>{t("profile")}</Link></DropdownMenuItem>
       <DropdownMenuSeparator /><BrandThemeMenu /><DropdownMenuSeparator />
@@ -401,5 +406,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
   // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
   const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
-  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>
+    {withPane}
+    {/* The one "Limit reached" handler for every screen (plan-limit refusals from any API call). */}
+    <PlanLimitListener canSeePlans={workspace?.role === "owner"} />
+  </SettingsProvider>;
 }
