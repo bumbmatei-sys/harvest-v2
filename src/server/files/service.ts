@@ -1,4 +1,5 @@
 import { message } from "../../i18n/messages";
+import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -45,6 +46,7 @@ export function createUpload(db: Database, storage: StorageAdapter, userId: stri
     requireWriter(role);
     const id = randomUUID();
     const key = fileKey(tenantId, id);
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const [file] = await tx.insert(files).values({ ...input, id, key, tenantId, ownerId: userId }).returning();
     return { file: present(file), upload: await storage.presignUpload(key, input) };
   });

@@ -6,6 +6,7 @@ Flags are read on the server at request time. Merging a slice never activates it
 |---|---|---|---|
 | `HARVEST_PHONE_MENU` | Harvest Mobile phone menu (top bar with avatar, section pills and search; page pills with the + button; bottom tabs), below 1024px in the ministry app | `disabled` (emergency off switch: the earlier breadcrumb top bar and sidebar toggle come back) | Unset or any other value, in every environment: the default phone layout since the founder approved it on 4 Dec 2026 |
 | `HARVEST_COMMUNITIES` | Communities (ADR 0013 §11) | `NODE_ENV=production` and the variable is unset or any other value | `enabled`, or any non-production `NODE_ENV` (local development, tests) |
+| `HARVEST_PLAN_ENFORCEMENT` | Ministry plan limits and paid-feature gates (PR #589; `docs/setup/plan-enforcement.md`) | Unset or any value other than `enforced`: nothing is refused, in every environment | `enforced`. Staging may set it; production stays off until the founder approves |
 
 ## Staging: every screen on (founder, 13 Dec 2026)
 

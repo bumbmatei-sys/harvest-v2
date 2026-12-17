@@ -97,6 +97,9 @@ const reviewedNotExported = {
     social_inbox_replies: "actor_id",
     social_posts: "created_by",
     social_schedules: "created_by",
+  // Ministry plan history. The actor is the owner who changed the plan (ministry admin audit, the same accountability record as the audit log). It is not
+  // personal export data, and it grants no access to the owner's other records.
+    ministry_plan_changes: "actor_id",
   // Ministry publishing or collaboration records. Creator, editor and access references may identify staff or collaborators.
     bio_files: "uploader_id",
     bio_pages: "created_by",
@@ -298,6 +301,8 @@ const tablesWithoutClassifiedUserColumns = [
   // People, consent and ministry records.
   "ads_leads",
   "bio_messages",
+  // The plan of a ministry: no person is named (the owner who last changed it is in ministry_plan_changes).
+  "ministry_plans",
   "campaign_response_contact_methods",
   "campaign_responses",
   "community_comment_revisions",

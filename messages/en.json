@@ -708,6 +708,37 @@
     "legacyPurposeUnavailable": "Legacy purpose unavailable",
     "legacyWordingUnavailable": "Legacy wording unavailable"
   },
+  "Plans": {
+    "meters": {
+      "seats": "admin seats",
+      "contacts": "contacts",
+      "activeProjects": "active projects",
+      "tasks": "tasks",
+      "communities": "communities",
+      "communityMembers": "community members",
+      "courses": "courses",
+      "digitalProducts": "digital products",
+      "activeEvents": "active events",
+      "activeForms": "active forms",
+      "qrCodes": "QR codes and links",
+      "activeFundraisers": "active fundraisers",
+      "storageBytes": "storage",
+      "socialAccounts": "connected social accounts",
+      "newsletterSends": "newsletter emails this month",
+      "automations": "active automations"
+    },
+    "features": {
+      "websiteBuilder": "The website builder",
+      "customDomain": "A custom domain",
+      "officeIntegrations": "Office integrations",
+      "customRoles": "Custom roles",
+      "multiCampus": "Multi-campus",
+      "socialAccounts": "Connected social accounts",
+      "newsletterSends": "Newsletter sends",
+      "automations": "Automations",
+      "externalBlogs": "External blog connections"
+    }
+  },
   "Errors": {
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
@@ -781,6 +812,8 @@
     "webhookEndpointLimitReached": "This ministry already has the maximum of 10 webhook endpoints. Remove one to add another.",
     "assistantConversationUnavailable": "This conversation is not available.",
     "assistantLimitReached": "You have reached the assistant limit for now. Try again later.",
+    "planLimitReached": "Your ministry's plan allows {limit} {meter}. Remove one, or upgrade to add more.",
+    "planFeatureUnavailable": "{feature} is not included in your ministry's plan.",
     "assistantRunBusy": "Another answer in this conversation is still being written. Try again when it finishes.",
     "assistantToolUnavailable": "This assistant action is not available.",
     "assistantSearchTooBroad": "Too many records match. Use a more specific search.",

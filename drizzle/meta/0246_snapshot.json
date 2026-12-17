@@ -1,6 +1,6 @@
 {
-  "id": "e6f0b0fa-1076-4956-9b0e-9e5ec5bea060",
-  "prevId": "8a45cb8b-b714-4a00-ac2e-516fc20f0339",
+  "id": "4a655fff-6caf-4300-bff0-82bd082ea625",
+  "prevId": "06967a9a-83a0-4139-9dde-9ed83bc7cd88",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -39724,6 +39724,177 @@
         "ministry_payment_price_money": {
           "name": "ministry_payment_price_money",
           "value": "\"ministry_payment_prices\".\"currency\" ~ '^[A-Z]{3}$' and \"ministry_payment_prices\".\"amount_minor\" between 1 and 1000000000000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_plan_changes": {
+      "name": "ministry_plan_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_plan": {
+          "name": "from_plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_plan": {
+          "name": "to_plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ministry_plan_changes_tenant_idx": {
+          "name": "ministry_plan_changes_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ministry_plan_changes_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_plan_changes_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_plan_changes",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ministry_plan_changes_actor_id_users_id_fk": {
+          "name": "ministry_plan_changes_actor_id_users_id_fk",
+          "tableFrom": "ministry_plan_changes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_plan_change_from": {
+          "name": "ministry_plan_change_from",
+          "value": "\"ministry_plan_changes\".\"from_plan\" in ('free', 'starter', 'pro', 'organization')"
+        },
+        "ministry_plan_change_to": {
+          "name": "ministry_plan_change_to",
+          "value": "\"ministry_plan_changes\".\"to_plan\" in ('free', 'starter', 'pro', 'organization')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ministry_plans": {
+      "name": "ministry_plans",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "plan": {
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'free'"
+        },
+        "staff_override": {
+          "name": "staff_override",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_plans_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_plans_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_plans",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_plan_value": {
+          "name": "ministry_plan_value",
+          "value": "\"ministry_plans\".\"plan\" in ('free', 'starter', 'pro', 'organization')"
+        },
+        "ministry_plan_override": {
+          "name": "ministry_plan_override",
+          "value": "\"ministry_plans\".\"staff_override\" is null or \"ministry_plans\".\"staff_override\" in ('all_features')"
         }
       },
       "isRLSEnabled": false

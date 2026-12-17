@@ -36,18 +36,19 @@ BEGIN
 END
 $patch$;
 --> statement-breakpoint
--- The new policy reads app.access_target, so the scope reset that clears every flag an owner-role policy reads (blog_scope_clear, see 0136 and
--- the later patches) must clear it too. The anchor occurs exactly once in the deployed definition.
+-- The new policy reads app.access_target, so every scope reset that clears the definer flags must clear it too: blog_scope_clear, account_self_reset and
+-- community_definer_reset, as 0244 did for app.ministry_plan_count (anchored on the campaign flag 0231 added). The anchor must match exactly once in each definition.
 DO $reset$
-DECLARE
-  definition text := pg_catalog.pg_get_functiondef('public.blog_scope_clear()'::regprocedure);
-  anchor text := '''app.access_tenant'',';
-  patched text;
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.campaign_list_progress') || ',';
+  addition constant text := quote_literal('app.access_target') || ',';
 BEGIN
-  IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
-    RAISE EXCEPTION 'expected one access_tenant entry in public.blog_scope_clear()';
-  END IF;
-  patched := pg_catalog.replace(definition, anchor, anchor || '''app.access_target'',');
-  EXECUTE patched;
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(signature::regprocedure);
+    IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
+      RAISE EXCEPTION 'expected one campaign scope anchor in %', signature;
+    END IF;
+    EXECUTE pg_catalog.replace(definition, anchor, anchor || addition);
+  END LOOP;
 END
 $reset$;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkCapacity } from "./plans";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDrafts, campaigns, contacts, fundraisingCampaigns, fundraisingPledges, givingContactLinks, givingLedgerEntries, users } from "../db/schema";
@@ -170,6 +171,8 @@ export async function updateFundraising(db: Database, userId: string, workspace:
       const [from, to] = transitions[input.action];
       const allowed = input.action === "archive" ? current.status === "draft" || current.status === "closed" : current.status === from;
       if (!allowed) throw fail(409, "Fundraising.invalidTransition");
+      // Opening a fundraiser is the capacity event for active fundraisers.
+      if (input.action === "open") await checkCapacity(tx, tenantId, "activeFundraisers", 1);
       changes.status = to;
       if (to === "published") changes.publishedAt = new Date();
       if (to === "closed") changes.closedAt = new Date();

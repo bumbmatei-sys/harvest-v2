@@ -1,4 +1,5 @@
 import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { checkCapacity } from "./plans";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignResponseLinkCodes, campaignResponseLinks, campaigns, formVersions, forms, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -114,9 +115,11 @@ export async function transitionConnectLink(db: Database, userId: string, worksp
   const campaignId = uuidInput.parse(campaign), linkId = uuidInput.parse(link), input = linkActionInput.parse(data);
   return withTenant(db, userId, uuidInput.parse(workspace), "connect:publish", async (tx, tenantId) => {
     // The link must belong to this campaign as well as this workspace.
-    const [owned] = await tx.select({ id: campaignResponseLinks.id }).from(campaignResponseLinks)
+    const [owned] = await tx.select({ id: campaignResponseLinks.id, status: campaignResponseLinks.status }).from(campaignResponseLinks)
       .where(and(eq(campaignResponseLinks.tenantId, tenantId), eq(campaignResponseLinks.campaignId, campaignId), eq(campaignResponseLinks.id, linkId)));
     if (!owned) throw new AccessError(404, message("Connect.linkNotFound"));
+    // Publishing a link that is not live is the capacity event for QR codes and links.
+    if (input.action === "publish" && owned.status !== "published") await checkCapacity(tx, tenantId, "qrCodes", 1);
     const { rows } = await tx.execute<{ outcome: LinkOutcome }>(sql`select public.connect_link_transition(${tenantId}::uuid, ${linkId}::uuid, ${input.action},
       ${input.expiresAt}::timestamptz, ${input.expectedCode}) as outcome`);
     const outcome = rows[0].outcome;
