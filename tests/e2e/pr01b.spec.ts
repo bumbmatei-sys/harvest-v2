@@ -424,7 +424,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
     await page.goto(base);
-    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();

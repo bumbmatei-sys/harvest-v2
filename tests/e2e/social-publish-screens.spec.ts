@@ -156,17 +156,31 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const scheme of ["light", "dark"] as const) {
     await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    await page.getByRole("tab", { name: "Public" }).click();
-    await expect(sidebar.getByRole("button", { name: "Social media" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Planner" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
-    for (const hidden of ["Compose", "Calendar", "Queue"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
-    await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
-    await page.getByRole("tab", { name: "Operations" }).click();
-    // Social accounts left the Operations sidebar: it lives in the Settings pop-up (Connections) and the Planner button.
-    await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
-    await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
-    await page.getByRole("tab", { name: "Public" }).click();
+    if (unifiedNavOn) {
+      // Unified menu: the Social media group is Publish (its Calendar section is the Planner) and Inbox's Social section; Compose, Calendar and Queue are the Planner page's own tabs, not sidebar rows.
+      // The accounts page is a settings page, so no destination is open: unfold Publish (the Planner is its Calendar section) and Inbox.
+      await sidebar.getByRole("button", { name: "Expand Publish" }).click();
+      await expect(sidebar.getByRole("link", { name: "Calendar", exact: true }).last()).toBeVisible();
+      await sidebar.getByRole("button", { name: "Expand Inbox" }).click();
+      await expect(sidebar.getByRole("link", { name: "Social", exact: true })).toBeVisible();
+      for (const hidden of ["Compose", "Queue", "Planner"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
+      // Social accounts are in the Settings pop-up (Connections) and the Planner button, not the sidebar.
+      await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
+    } else {
+      await page.getByRole("tab", { name: "Public" }).click();
+      await expect(sidebar.getByRole("button", { name: "Social media" })).toBeVisible();
+      await expect(sidebar.getByRole("link", { name: "Planner" })).toBeVisible();
+      await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+      for (const hidden of ["Compose", "Calendar", "Queue"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
+      await page.getByRole("tab", { name: "Operations" }).click();
+      // Social accounts left the Operations sidebar: it lives in the Settings pop-up (Connections) and the Planner button.
+      await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
+      await page.getByRole("tab", { name: "Public" }).click();
+    }
     await page.setViewportSize({ width: 360, height: 800 });
     await sidebarSession.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 2, mobile: false });
     // Phones get the phone menu (founder default, 4 Dec 2026) instead of the sidebar drawer: the Publish tab's page pills list the Planner

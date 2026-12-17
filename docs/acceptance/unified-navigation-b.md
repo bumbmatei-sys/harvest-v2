@@ -1,0 +1,39 @@
+# Unified navigation, PR B: phone shell
+
+Second of two PRs for the founder direction of 17 Dec 2026 (#586 phone, #587 desktop). It branches from PR A (shared registry, desktop sidebar, coverage
+test) and uses the same switch, `HARVEST_UNIFIED_NAV` (on locally and on staging, off on the production Worker until the founder enables it).
+
+## What changed
+
+- **Bottom bar**: the five destinations (Home, Connect, Inbox, Publish, Manage) from the same registry, replacing the earlier four tabs. AI is not a tab (the assistant is
+  the shell's own button, unchanged).
+- **Top row**: the open destination's sections (Home: Today, Calendar, Activity; Connect: People, Projects, Communities, Connections; and so on). With four sections the
+  names no longer fit beside the bell and search, so the row scrolls sideways with every name whole (the founder's reference design does the same).
+- **No third persistent row**: the floating page pill row is not drawn. A section's other pages (Organizations, Pipelines, Tasks, Reports, Your access ...) are the tab row
+  inside the screen (`SectionTabs`, from PR A), which scrolls away with the content.
+- **Kept as they were**: press-and-slide on the bar and its hold menu (now listing the destination's sections), sideways swipe between sections, hide-on-scroll of the
+  bar, the + button (on Home's Today only), the search sheet (it lists every page, so each page also stays reachable by search), the notification bell, the Free app.
+- `resolveUnifiedPhoneNavigation` adapts the PR A resolver to the shape the existing phone pieces draw (`PhoneNavigation`, `pagePills: false`); no second navigation system.
+- The last section opened in a destination is where its bar tap opens next time (shared with the desktop, per ministry and person).
+- Where the earlier phone menu put a page: Tasks and CRM Reports are pages of Connect > People and Projects; Social dashboard and Newsletter dashboard are pages of Publish >
+  Analytics; Your access, Store dashboard and Store analytics are pages of Manage > Products; Scheduled (the Planner) is Publish > Calendar.
+
+## Fixes found on the way (the first two are in PR A)
+
+- Publish > Analytics listed two pages both named "Analytics" (and Dashboard twice on the phone): pages carry their own label and a unit test fails on a repeated name.
+- `PillRow` scrolled the whole page to reveal the current chip. With the row inside the content, a hydration that finished after the reader scrolled pulled the page back up.
+  It now moves only its own row, sideways.
+- The tab row's accessible name is "In this section" so existing role lookups of "Pages" and "Sections" do not also match it.
+
+## Evidence
+
+See the PR description for the exact results. Specs that asserted the earlier phone menu now branch on `unifiedNavOn` and keep the old assertions for the
+`HARVEST_UNIFIED_NAV=disabled` run; `phone-menu.spec.ts`'s page pill test runs only there (the same ground for the unified menu is in `unified-nav-phone.spec.ts`).
+`settleForAxe` now cancels the finished slide animation the section placeholder leaves behind after a section pill tap (hidden element, no colour effect).
+
+## Open questions (nothing built around them)
+
+1. Inbox All and Team still have no page (see PR A). On the phone the Inbox top row shows Email and Social.
+2. Four-section rows scroll sideways. If the founder prefers a fixed row, the section names must shorten (for example Communities to Groups) or the bell and search move out of
+   the header; both are visual decisions for approval.
+3. The + button is on Home's Today only, as before (founder, 4 Dec 2026). Contextual create on the other destinations is a separate decision.
