@@ -32,7 +32,7 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
   const t = useTranslations("Crm");
   const { navigate } = useListState();
   const first = views.find((view) => view.kind === "system");
-  return <ChipRow label={t("phoneViews")} labelHidden className={className} chips={views.map((view) => ({
+  return <ChipRow label={t("phoneViews")} labelHidden fadeEnd className={className} chips={views.map((view) => ({
     id: view.id, active: view.id === current.id, onSelect: () => navigate(view.state, { view: view.id }),
     label: view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name,
   }))} />;
@@ -46,7 +46,7 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
 export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  return <ChipRow label={t("phoneTags")} labelHidden className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
+  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
     id: chip.id, label: chip.label, active: chip.active, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
