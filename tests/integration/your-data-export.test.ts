@@ -1,3 +1,4 @@
+import { listNotes, writeNote } from "../../src/server/personal-notes";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -78,6 +79,15 @@ afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 
 it("exports every section of the caller's own data", async () => {
   await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
+  const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
+  const draft = await writeNote(f.db, me, { action: "note", folderId: folder.id, body: "Synthetic draft" });
+  const save = { action: "save", id: draft.id, version: 1, title: "Synthetic title", pinned: true };
+  await expect(writeNote(f.db, peer, save)).rejects.toMatchObject({ status: 409 });
+  await expect(writeNote(f.db, me, save)).resolves.toMatchObject({ version: 2 });
+  await expect(writeNote(f.db, me, save)).rejects.toMatchObject({ status: 409 });
+  const found = await listNotes(f.db, me, new URLSearchParams("q=synthetic"));
+  expect(found.notes.map(n => n.kind)).toEqual(["note", "lesson"]);
+  await expect(listNotes(f.db, peer, new URLSearchParams("q=Synthetic+draft"))).resolves.toMatchObject({ notes: [] });
   const data = await exportMyData(f.db, ydStorage, me, new Date("2026-11-27T10:00:00Z"));
   expect(data).toMatchObject({ format: "harvest-your-data", version: 1, account: { id: me, email: `${me}@example.invalid`, name: `Name ${me}`, bio: "My private bio", timeZone: "Europe/Paris" } });
   expect(rows(data, "ministries")).toEqual([expect.objectContaining({ ministry: "Grace Example Ministry", role: "viewer" })]);
@@ -91,6 +101,10 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "courseEnrolments")).toEqual([expect.objectContaining({ course: "Synthetic course" })]);
   expect(rows(data, "courseProgress")).toEqual([expect.objectContaining({ course: "Synthetic course", lesson: "Lesson one" })]);
   expect(rows(data, "courseNotes")).toEqual([expect.objectContaining({ lesson: "Lesson one", note: "My private synthetic note" })]);
+  expect(rows(data, "personalNotes")).toMatchObject([{ body: "Synthetic draft" }]);
+  expect(rows(data, "noteFolders")).toMatchObject([{ name: "Synthetic journal" }]);
+  await writeNote(f.db, me, { action: "deleteFolder", id: folder.id });
+  await expect(writeNote(f.db, me, { action: "delete", id: draft.id, version: 3 })).resolves.toEqual({ id: draft.id });
   const attendance = rows(data, "events");
   expect(attendance).toEqual([expect.objectContaining({
     event: "Synthetic gathering", answer: "going", checkedInAt: "2026-11-27T09:00:00+00:00", checkinMethod: "qr",
