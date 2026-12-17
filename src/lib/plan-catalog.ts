@@ -18,7 +18,7 @@ export const meterIds = [
 export type MeterId = (typeof meterIds)[number];
 
 // Feature gates the plan decides. A gate refuses the paid feature on a plan below it; it never switches on anything that is hard-off elsewhere.
-export const featureIds = ["websiteBuilder", "customDomain", "officeIntegrations", "customRoles", "multiCampus"] as const;
+export const featureIds = ["websiteBuilder", "customDomain", "officeIntegrations", "customRoles", "multiCampus", "externalBlogs"] as const;
 export type FeatureId = (typeof featureIds)[number];
 
 export type Limit = number | "unlimited";
@@ -36,7 +36,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
       seats: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1, communityMembers: 50, courses: 1, digitalProducts: 1,
       activeEvents: 1, activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageBytes: 500 * MB, socialAccounts: 0, newsletterSends: 0, automations: 0,
     },
-    features: { websiteBuilder: false, customDomain: false, officeIntegrations: false, customRoles: false, multiCampus: false },
+    features: { websiteBuilder: false, customDomain: false, officeIntegrations: false, customRoles: false, multiCampus: false, externalBlogs: false },
   },
   starter: {
     label: "Starter",
@@ -45,7 +45,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
       digitalProducts: 10, activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageBytes: 10 * GB, socialAccounts: 1,
       newsletterSends: 5_000, automations: 5,
     },
-    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: false, multiCampus: false },
+    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: false, multiCampus: false, externalBlogs: true },
   },
   pro: {
     label: "Professional",
@@ -54,7 +54,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
       activeFundraisers: "unlimited", storageBytes: 50 * GB, socialAccounts: 3, newsletterSends: 20_000, automations: 25,
     },
-    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: false },
+    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: false, externalBlogs: true },
   },
   organization: {
     label: "Organization",
@@ -63,7 +63,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
       activeFundraisers: "unlimited", storageBytes: 150 * GB, socialAccounts: 6, newsletterSends: 50_000, automations: 100,
     },
-    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: true },
+    features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: true, externalBlogs: true },
   },
 };
 

@@ -33,12 +33,12 @@ describe("plan catalog (PR #589 section 3)", () => {
   });
 
   it("gates the paid features the same way as the PRD matrix", () => {
-    const features = ["websiteBuilder", "customDomain", "officeIntegrations", "customRoles", "multiCampus"] as const;
+    const features = ["websiteBuilder", "customDomain", "officeIntegrations", "customRoles", "multiCampus", "externalBlogs"] as const;
     const matrix = {
-      free: [false, false, false, false, false],
-      starter: [true, true, true, false, false],
-      pro: [true, true, true, true, false],
-      organization: [true, true, true, true, true],
+      free: [false, false, false, false, false, false],
+      starter: [true, true, true, false, false, true],
+      pro: [true, true, true, true, false, true],
+      organization: [true, true, true, true, true, true],
     } as const;
     for (const plan of ["free", "starter", "pro", "organization"] as const) {
       features.forEach((feature, index) => expect(planAllowsFeature(plan, feature), `${plan} ${feature}`).toBe(matrix[plan][index]));
@@ -97,5 +97,9 @@ describe("enforcement switch", () => {
     expect(planEnforcementEnabled({ HARVEST_PLAN_ENFORCEMENT: "" })).toBe(false);
     expect(planEnforcementEnabled({ HARVEST_PLAN_ENFORCEMENT: "on" })).toBe(false);
     expect(planEnforcementEnabled({ HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(true);
+  });
+  it("is hard-off in production, whatever the switch says", () => {
+    expect(planEnforcementEnabled({ HARVEST_ENV: "production", HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(false);
+    expect(planEnforcementEnabled({ HARVEST_ENV: "staging", HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(true);
   });
 });

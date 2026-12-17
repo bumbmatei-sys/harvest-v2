@@ -755,7 +755,8 @@
       "multiCampus": "Multi-campus",
       "socialAccounts": "Connected social accounts",
       "newsletterSends": "Newsletter sends",
-      "automations": "Automations"
+      "automations": "Automations",
+      "externalBlogs": "External blog connections"
     }
   },
   "Errors": {

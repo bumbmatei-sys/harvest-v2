@@ -35,8 +35,12 @@ type Scope = Database | Transaction;
 export type MeterUsage = { meter: MeterId; used: number; limit: Limit; state: MeterState };
 export type MinistryUsage = { plan: PlanId; override: "all_features" | null; enforced: boolean; meters: Record<MeterId, MeterUsage> };
 
-/** HARVEST_PLAN_ENFORCEMENT=enforced turns capacity refusals on. Any other value, including unset, leaves every meter unenforced. */
+/**
+ * HARVEST_PLAN_ENFORCEMENT=enforced turns capacity refusals on. Any other value, including unset, leaves every meter unenforced. Production never
+ * enforces, whatever the switch says: HARVEST_ENV=production is hard-off until the founder approves a production activation.
+ */
 export function planEnforcementEnabled(env: Record<string, string | undefined> = process.env) {
+  if (env.HARVEST_ENV === "production") return false;
   return env.HARVEST_PLAN_ENFORCEMENT === "enforced";
 }
 

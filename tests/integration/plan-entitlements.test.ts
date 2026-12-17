@@ -21,7 +21,7 @@ const previousSwitch = process.env.HARVEST_PLAN_ENFORCEMENT;
 beforeAll(async () => {
   process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Plan A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Plan B")).tenantId;
   // Free has one seat (the owner), so the admin is added as a member here and promoted once the ministry is on Starter.
@@ -191,6 +191,25 @@ describe("publishing an event is the active-events capacity event", () => {
     });
     await transitionEvent(fixture.db, "owner-c", tenantC, first, { action: "cancel", version: published.version });
     await expect(transitionEvent(fixture.db, "owner-c", tenantC, second, { action: "publish", version: savedSecond.event.version })).resolves.toMatchObject({ status: "published" });
+  });
+});
+
+describe("external blog connections are not social networks", () => {
+  it("leaves blog connections out of the social-account count and refuses them on Free", async () => {
+    const tenantD = (await createWorkspace(fixture.db, "owner-d", "Plan D")).tenantId;
+    // Created as the signed-in owner, as the app creates connections (a trigger requires the creator to be the signed-in person).
+    const connect = (platform: string, ref: string) => withTenant(fixture.db, "owner-d", tenantD, "social:connect", (tx) => tx.execute(sql`
+      insert into social_connections (tenant_id, id, provider, platform, external_account_ref, credential_envelope, created_by)
+      values (${tenantD}::uuid, gen_random_uuid(), 'fake', ${platform}, ${ref}, ${JSON.stringify({ version: 1, keyId: 'synthetic', binding: 'synthetic', iv: 'aa', tag: 'bb', ciphertext: 'cc' })}::jsonb, 'owner-d')`));
+    await connect("wordpress", "synthetic-blog");
+    await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_feature", feature: "externalBlogs" },
+    });
+    await changeMinistryPlan(fixture.db, "owner-d", tenantD, { plan: "starter" });
+    await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).resolves.toBeUndefined();
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
+    await connect("instagram", "synthetic-account");
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
   });
 });
 

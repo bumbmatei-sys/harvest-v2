@@ -11,7 +11,8 @@ Ministry plans (Free, Starter, Professional, Organization) set how many records 
 | `HARVEST_PLAN_ENFORCEMENT` | unset (default), or any value other than `enforced` | Nothing is refused. Usage is still readable and the plan data is still written. |
 | `HARVEST_PLAN_ENFORCEMENT` | `enforced` | Each create and activate path listed below refuses a change that would pass its meter's limit, and each paid-only feature is refused on a plan that does not include it. |
 
-- Off is the default everywhere, so production behaves as it did before this change. Production stays off until the founder approves turning it on.
+- Off is the default everywhere, so production behaves as it did before this change. Production is hard-off in code: with `HARVEST_ENV=production`,
+  enforcement is refused whatever `HARVEST_PLAN_ENFORCEMENT` says, until the founder approves a production activation (a code change, not a variable).
 - Staging may set `enforced` to test the Free, Starter, Professional and Organization limits end to end.
 - The switch never switches on a feature that is hard-off elsewhere (for example `HARVEST_COMMUNITIES`, the newsletter automation flag or
   `OFFICE_INTEGRATION_ENABLED`). A plan only adds a refusal; it cannot enable anything.
@@ -26,7 +27,8 @@ Refused under enforcement, at creation or activation only:
 - courses and digital products (catalog creation), active events (publishing), active CRM forms (publishing a form that is not live), QR codes and links
   (publishing), active fundraisers (opening), storage (every upload path, by byte size), connected social accounts (including external blog connections),
   newsletter sends (per recipient, in the calendar month UTC), active automations (turning one on), extra locations beyond the first (multi-campus),
-  and the Office connection (`startConnect`).
+  and the Office connection (`startConnect`). External blog connections are refused on a plan without the `externalBlogs` feature (Free), and they are
+  not social networks, so they do not count toward connected social accounts.
 
 Never refused by a plan: reading, exporting, editing an existing record, archiving, unpublishing, erasure, consent withdrawal, unsubscribe, account
 deletion and the data export. A downgrade leaves records over the cap readable; it only blocks new ones.
@@ -41,6 +43,13 @@ deletion and the data export. A downgrade leaves records over the cap readable; 
 Owners change the plan (`plan:manage`, owner only); owners and admins read usage (`plan:read`). Each change writes a `ministry_plan_changes` row and an
 audit entry in the same transaction. No route exposes a plan change yet: an upgrade is a paid change and waits for the billing gate (Dodo, after the LLC
 is open and the founder approves activation).
+
+## Database access
+
+Counts run in `ministry_plan_count` and the event status in `ministry_plan_event_status`, both SECURITY DEFINER. They read the metered tables through the
+owner read policy `ministry_plan_count_read`, which applies only while the definer has set `app.ministry_plan_count` (transaction-local, restored before
+return) for the signed-in ministry (`app.tenant_id`). `blog_scope_clear`, `account_self_reset` and `community_definer_reset` clear that flag with the other
+definer flags, so a scope change cannot leave it set.
 
 ## Concurrency
 

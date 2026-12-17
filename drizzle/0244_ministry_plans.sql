@@ -56,9 +56,9 @@ CREATE POLICY ministry_plan_changes_owner_insert ON public.ministry_plan_changes
     AND EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = ministry_plan_changes.tenant_id
       AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'plan', m.role_id) = 'owner'));
 --> statement-breakpoint
--- Usage counts (src/server/plans.ts). A member's own row visibility can hide records from a count made as that member, so every metered table
--- gets one owner read policy scoped to the signed-in ministry, and the counts run in one definer that accepts only that ministry. Counts stay
--- ministry-wide for every role, and a caller cannot count another ministry.
+-- Usage counts (src/server/plans.ts). A member's own row visibility can hide records from a count made as that member, so the counts run in definers
+-- that read each metered table through one owner read policy. The policy applies only while a definer has set app.ministry_plan_count (transaction
+-- local, restored before the definer returns) for the signed-in ministry (app.tenant_id). Other definers owned by the same role see nothing new.
 DO $$
 DECLARE tbl text;
 BEGIN
@@ -66,17 +66,19 @@ BEGIN
     'crm_form_addresses', 'forms', 'campaign_response_links', 'fundraising_campaigns', 'files', 'social_connections', 'newsletter_automations',
     'events', 'newsletter_deliveries'] LOOP
     EXECUTE format($p$CREATE POLICY ministry_plan_count_read ON public.%I FOR SELECT TO %I
-      USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)$p$, tbl, current_user);
+      USING (current_setting('app.ministry_plan_count', true) = 'on' AND tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)$p$, tbl, current_user);
   END LOOP;
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.ministry_plan_count(p_tenant uuid, p_meter text) RETURNS bigint
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE n bigint;
+DECLARE prior text := coalesce(current_setting('app.ministry_plan_count', true), '');
 BEGIN
   IF p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
     RAISE insufficient_privilege USING MESSAGE = 'Ministry usage is counted for the signed-in ministry only.';
   END IF;
+  PERFORM set_config('app.ministry_plan_count', 'on', true);
   IF p_meter = 'seats' THEN
     SELECT count(*) INTO n FROM public.workspace_members WHERE tenant_id = p_tenant
       AND public.access_role(tenant_id, user_id, 'plan', role_id) IN ('owner', 'admin');
@@ -106,7 +108,8 @@ BEGIN
   ELSIF p_meter = 'storageBytes' THEN
     SELECT coalesce(sum(size), 0) INTO n FROM public.files WHERE tenant_id = p_tenant;
   ELSIF p_meter = 'socialAccounts' THEN
-    SELECT count(*) INTO n FROM public.social_connections WHERE tenant_id = p_tenant AND status = 'active';
+    SELECT count(*) INTO n FROM public.social_connections WHERE tenant_id = p_tenant AND status = 'active'
+      AND platform NOT IN ('wordpress', 'shopify', 'wix', 'webflow');
   ELSIF p_meter = 'newsletterSends' THEN
     SELECT count(*) INTO n FROM public.newsletter_deliveries WHERE tenant_id = p_tenant AND state <> 'skipped'
       AND selected_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc';
@@ -115,6 +118,7 @@ BEGIN
   ELSE
     RAISE invalid_parameter_value USING MESSAGE = 'Unknown ministry plan meter.';
   END IF;
+  PERFORM set_config('app.ministry_plan_count', prior, true);
   RETURN coalesce(n, 0);
 END $$;
 REVOKE ALL ON FUNCTION public.ministry_plan_count(uuid, text) FROM PUBLIC;
@@ -124,9 +128,30 @@ GRANT EXECUTE ON FUNCTION public.ministry_plan_count(uuid, text) TO harvest_app;
 -- not-found answer stays the same. The app role cannot read events directly; this definer reads only the signed-in ministry's row.
 CREATE FUNCTION public.ministry_plan_event_status(p_tenant uuid, p_event uuid) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE status text;
+DECLARE prior text := coalesce(current_setting('app.ministry_plan_count', true), '');
 BEGIN
   IF p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN NULL; END IF;
-  RETURN (SELECT e.status FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = p_event);
+  PERFORM set_config('app.ministry_plan_count', 'on', true);
+  SELECT e.status INTO status FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = p_event;
+  PERFORM set_config('app.ministry_plan_count', prior, true);
+  RETURN status;
 END $$;
 REVOKE ALL ON FUNCTION public.ministry_plan_event_status(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ministry_plan_event_status(uuid, uuid) TO harvest_app;
+--> statement-breakpoint
+-- The flag is cleared with the other definer flags when a definer changes scope (blog_scope_clear, account_self_reset, community_definer_reset),
+-- as 0231 did for campaign_list_progress. The anchor must match exactly once in each definition.
+DO $$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.campaign_list_progress') || ',';
+  addition constant text := quote_literal('app.ministry_plan_count') || ',';
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_get_functiondef(signature::regprocedure);
+    IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN
+      RAISE EXCEPTION 'expected one scope anchor in %', signature;
+    END IF;
+    EXECUTE replace(definition, anchor, anchor || addition);
+  END LOOP;
+END $$;
