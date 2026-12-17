@@ -135,8 +135,8 @@ test("a signed-out visitor is signed in and brought back to the invitation", asy
       code = lines.map((line) => JSON.parse(line)).filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
       return code.length;
     }).toBe(6);
+    // The sixth digit signs in by itself (decision G8); no second click.
     await v.getByLabel("Six-digit code", { exact: true }).fill(code);
-    await v.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(v).toHaveURL(/\/invitations\/accept$/);
     await expect(v.getByRole("heading", { name: "Join this ministry?" })).toBeVisible({ timeout: 60_000 });
