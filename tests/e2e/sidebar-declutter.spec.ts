@@ -176,14 +176,14 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const menu = nav(page);
 
-  // Create first, then the Discover shortcut and Ministries, then the destinations (Home, Communities and the work sections are inside them).
+  // Create first, then Ministries and the destinations (Home, Communities and the work sections are inside them), with the Discover shortcut below them as in the founder's mockup.
   const create = menu.getByRole("button", { name: "Create", exact: true });
   await expect(create).toBeVisible();
   const top = menu.locator("[data-sidebar-top] a");
   await expect(top).toHaveText(["Discover"]);
   await expect(top.first()).toHaveAttribute("href", `${root}/discover`);
   const order = await menu.locator("[data-sidebar-create], [data-sidebar-top] a, [data-mode-entries] > :is(div, ul) a[data-nav-destination-link], [data-mode-entries] a[href='/workspaces']").evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim()));
-  expect(order).toEqual(["Create", "Discover", "Ministries", "Home", "Connect", "Inbox", "Publish", "Manage"]);
+  expect(order).toEqual(["Create", "Ministries", "Home", "Connect", "Inbox", "Publish", "Manage", "Discover"]);
 
   // Destination headers carry the only icons; the sections under the open one have none, only a dot on the line, the open section's dot filled.
   const destinations = menu.locator("[data-nav-destination]");

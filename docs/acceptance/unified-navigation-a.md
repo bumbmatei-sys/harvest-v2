@@ -52,3 +52,23 @@ item and no kit code added.**
    sidebar shows only role-less pages. This predates this PR and is unchanged (role gates are unchanged); the target menu would benefit from fixing it.
 4. **My tasks vs Projects on the phone.** Tasks is Home > My tasks on the desktop and, because the phone's Home has only three sections, a page of Connect > Projects there (PR B).
 5. **Production switch and parity run.** CI runs the default (unified) configuration; the earlier menus are covered by `HARVEST_UNIFIED_NAV=disabled` runs only.
+
+## Differences from the founder's mockup (`docs/design/desktop-unified-workspace/desktop-reference.tsx`)
+
+The mockup is followed for areas, sections, order and flow; its plain styling is not copied (existing shell, cards, header and create menu are reused).
+
+| Mockup | This PR | Why |
+| --- | --- | --- |
+| Logo + collapse at the top | Logo at the top; the existing collapse button stays in the header and footer | Existing shell pieces reused, nothing restyled |
+| Ministry switcher as a card ("My ministry", its type), replacing "Ministries" | Not built: the "Ministries" row and the profile-menu switcher stay | A new visual piece; kit items must be listed and approved first |
+| Create, then the five destinations with sublinks | Same | |
+| Favorites (starred projects) | **Deferred**: no favourites store exists yet | Needs its own data and review |
+| Discover below the destinations | Same (moved below) | |
+| Profile at the bottom | Same (existing footer) | |
+| Header breadcrumb "Connect / Projects" | Same ("Destination / Section") on destination pages | |
+| Header Search button with Ctrl K, bell, AI button | Bell and the shell's assistant button exist (the assistant shows only where its panel is enabled). **Search button deferred**: there is no command dialog yet | No new search backend here |
+| Inbox: All, Email, Social, Team, Communities | Email and Social only. All and Team have no page and stay hidden; Communities messages have no inbox list to point to | Nothing is pointed at a page that does not do the job |
+| No extra row above the page | A tab row appears only for a section's other pages (Organizations, Pipelines, Imports, ...) | Those pages have no sublink in the mockup either; needed for reachability |
+| (not in mockup) | Remembers the last section per ministry **and person**; the open destination is unfolded by default. Fold state is **not** remembered (deferred) | |
+
+CI: `browser_earlier_menus` runs the mode-switcher, earlier-sidebar and flag-off parity specs with `HARVEST_UNIFIED_NAV=disabled`, because production keeps the earlier menus until enabled.

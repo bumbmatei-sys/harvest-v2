@@ -6,7 +6,8 @@ import type { DestinationId, UnifiedNavigation } from "./unified-navigation";
  */
 export type LastSections = Partial<Record<DestinationId, string>>;
 const destinations: readonly DestinationId[] = ["home", "connect", "inbox", "publish", "manage"];
-export const lastSectionKey = (tenantId: string) => `harvest.nav.last.${tenantId}`;
+/** `owner` is the ministry and person together (`tenant.user`), so two people on one device do not share a memory. */
+export const lastSectionKey = (owner: string) => `harvest.nav.last.${owner}`;
 
 export function parseLastSections(value: string | null | undefined): LastSections {
   if (!value) return {};
