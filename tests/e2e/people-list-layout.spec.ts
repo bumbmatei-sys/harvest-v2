@@ -59,7 +59,7 @@ test("People list: the empty state sits inside the list card, desktop and phone,
   await expect(card().getByText(PRIVACY)).toBeVisible();
   await expect(page.getByText(DESCRIPTION)).toHaveCount(0);
   await expect(card().getByText("CRM", { exact: true })).toHaveCount(0);
-  await expect(card().getByRole("group", { name: "Saved lists" }).getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(card().getByRole("radiogroup", { name: "Saved lists" }).getByRole("radio", { name: "All", exact: true })).toHaveAttribute("aria-checked", "true");
   for (const mode of ["light", "dark"] as const) await audit(page, "people-empty", mode, 1440);
 
   // Phone: the search row, the chip row carries the count, and the empty state follows.
@@ -68,7 +68,7 @@ test("People list: the empty state sits inside the list card, desktop and phone,
   await hydrated(page);
   await expect(page.locator("main [data-phone-count]")).toHaveText("0 people");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  await expect(card().getByRole("group", { name: "Saved lists" })).toBeHidden();
+  await expect(card().getByRole("radiogroup", { name: "Saved lists" })).toBeHidden();
   for (const mode of ["light", "dark"] as const) {
     await audit(page, "people-empty", mode, 390);
     expect.soft((await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })), `people empty ${mode} targets under 44px`).toEqual([]);
@@ -119,14 +119,14 @@ test("People list: a filled list with tags, saved lists, filters and the phone c
   await dialog.getByLabel("List name").fill("Partners");
   await dialog.getByRole("button", { name: "Save list", exact: true }).click();
   await expect(page).toHaveURL(/view=/);
-  const tabs = card().getByRole("group", { name: "Saved lists" });
-  await expect(tabs.getByRole("button", { name: "Partners", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(tabs.getByRole("button", { name: "Starred", exact: true })).toHaveAttribute("aria-pressed", "false");
+  const tabs = card().getByRole("radiogroup", { name: "Saved lists" });
+  await expect(tabs.getByRole("radio", { name: "Partners", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(tabs.getByRole("radio", { name: "Starred", exact: true })).toHaveAttribute("aria-checked", "false");
 
   // Starred is a filter tab: it opens the list with the chip for that filter; search narrows the table and the count.
-  await tabs.getByRole("button", { name: "Starred", exact: true }).click();
+  await tabs.getByRole("radio", { name: "Starred", exact: true }).click();
   await expect(page).toHaveURL(/f=/);
-  await expect(tabs.getByRole("button", { name: "Starred", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(tabs.getByRole("radio", { name: "Starred", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(card().getByRole("list", { name: "Active filters" })).toBeVisible();
   await card().getByRole("button", { name: "Clear filters" }).click();
   await expect(card().getByRole("list", { name: "Active filters" })).toBeHidden();

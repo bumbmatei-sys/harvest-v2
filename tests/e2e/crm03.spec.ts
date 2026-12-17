@@ -133,7 +133,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("dialog").getByRole("button", { name: "Save list" }).click();
   await expect(page).toHaveURL(/view=[0-9a-f-]{36}/);
   // The saved list is a tab (17 Dec 2026) and also the list menu's trigger name: scope to the tabs.
-  await expect(page.getByRole("group", { name: "Saved lists" }).getByRole("button", { name: "Core volunteers", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radiogroup", { name: "Saved lists" }).getByRole("radio", { name: "Core volunteers", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("Edited")).toBeHidden();
   await both(page, "people-saved-view");
   const savedUrl = new URL(page.url()), viewId = savedUrl.searchParams.get("view")!;
@@ -143,7 +143,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await expect(grid.getByRole("columnheader", { name: "Volunteer tier" })).toBeVisible();
 
   // Apply a built-in workspace view; Reset returns to the saved state.
-  await page.getByRole("group", { name: "Saved lists" }).getByRole("button", { name: "Core volunteers", exact: true }).click();
+  await page.getByRole("radiogroup", { name: "Saved lists" }).getByRole("radio", { name: "Core volunteers", exact: true }).click();
   // Built-in lists are in the list menu (17 Dec 2026); only the ministry's own lists are tabs.
   await page.locator('button[aria-haspopup="menu"]').filter({ hasText: "Core volunteers" }).click();
   await page.getByRole("menuitem", { name: "No organization" }).click();

@@ -8,7 +8,7 @@ import type { ViewNotice } from "@/server/crm-list-view";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EmptyState } from "@/components/empty-state";
 import type { FieldMeta } from "./filter-builder";
@@ -59,40 +59,39 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
     {lens}
     {/* One card (founder, 17 Dec 2026). On the phone list it has no box of its own (phoneListFlat), so its places keep the phone header order. */}
     <Card {...phoneListFlat} data-list-card className="gap-0 py-0">
-      {/* Header row: the title with its count, then Import, Export and the add button on the right. The phone list reorders these (search and add first). */}
-      <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:px-4 lg:pt-4">
+      {/* Header row (kit tables19): the title with its count badge, then Import, Export and the add button in the card action. The phone list reorders these (search and add first). */}
+      <CardHeader {...phoneListFlat} className="@container-normal flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap max-lg:px-0 lg:px-4 lg:pt-4 lg:pb-3">
         <div {...phoneListFlat} className="min-w-0">
-          <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1>
+          <CardTitle className="text-page-title tracking-tight"><h1 className="flex items-center gap-2.5">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1></CardTitle>
         </div>
-        <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
+        <CardAction data-density="compact" data-list-actions {...phoneListSlot("actions")} className="row-span-1 row-start-auto flex shrink-0 items-center gap-1 lg:gap-2">
           {hasContent(actions) && <div className="hidden lg:contents">{actions}</div>}
           <Popover><PopoverTrigger asChild><PhoneRoundButton label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></PopoverTrigger>
             <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">
               {peopleTags && <ListViewOptions views={views} current={current} />}<ListSortOptions sorts={parts.sorts} />{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
-          {writable && headerCreate}</div>
-      </div>
-      {/* Toolbar: the saved lists as tabs (desktop), search, filter, columns and sort; the phone count sits at the end of the chip row. */}
-      <div {...phoneListFlat} className="lg:px-4 lg:pt-3 lg:pb-3">
-        <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
-          views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags}
-          phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden">{countLabel}</span>} />
-      </div>
-      {/* The table, or the empty state inside the same frame. */}
-      <div className="lg:border-t">
+          {writable && headerCreate}</CardAction>
+      </CardHeader>
+      {/* Content (kit tables19): the toolbar row, then the table frame, or the empty state inside the same frame. */}
+      <CardContent {...phoneListFlat} className="flex flex-col gap-0 px-0">
+        <div {...phoneListFlat} className="lg:px-4 lg:pb-3">
+          <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
+            views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags}
+            phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden">{countLabel}</span>} />
+        </div>
         <ListResults>
           {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} />
-            : <EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
+            : <EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0 lg:border-t" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
               description={filtered ? t("tryAnotherSearchOrRemoveFilters") : page > 1 ? t("returnToTheFirstPage") : copy.emptyDescription}
               action={filtered || page > 1 ? <Button variant="outline" asChild><Link href={base}>{t("resetView")}</Link></Button> : writable ? create : undefined}
               secondary={emptyFirstPage && writable ? emptyImport : undefined} />}
         </ListResults>
-      </div>
-      {/* Footer: the page controls, then the privacy line (desktop). */}
-      <div className="flex flex-col gap-3 lg:border-t lg:px-4 lg:py-3">
-        <RecordPagination base={base} params={query} page={page} total={total} label={copy.pages} />
-        <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground max-lg:hidden"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
-      </div>
+      </CardContent>
+      {/* Footer (kit tables19): the range and page controls, then the privacy line (desktop). */}
+      <CardFooter className="flex-wrap justify-between gap-3 max-lg:px-0 lg:border-t lg:py-3">
+        <RecordPagination card base={base} params={query} page={page} total={total} label={copy.pages} />
+        <p className="flex w-full items-start gap-2 text-xs leading-relaxed text-muted-foreground max-lg:hidden"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
+      </CardFooter>
     </Card>
   </PhoneListHead></ListState>;
 }

@@ -1,3 +1,4 @@
+/** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -151,8 +152,8 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
     <style>{columnRules(gridId, columns)}</style>
     {hiddenCount > 0 && <p aria-live="polite" className="border-b px-4 py-1.5 text-xs text-muted-foreground max-lg:hidden">{t("columnsHiddenAtThisWidth", { count: hiddenCount })}</p>}
     {error && <p role="alert" className="border-b bg-destructive/5 px-4 py-1.5 text-xs text-destructive">{error}</p>}
-    <Table ref={tableRef} role="grid" aria-label={label} aria-rowcount={rows.length + 1} data-grid={gridId} className="table-fixed" onKeyDown={onGridKeyDown}>
-      <TableHeader className="sticky top-0 z-10 bg-card"><TableRow role="row">
+    <Table ref={tableRef} role="grid" aria-label={label} aria-rowcount={rows.length + 1} data-grid={gridId} className="table-fixed [&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4" onKeyDown={onGridKeyDown}>
+      <TableHeader className="sticky top-0 z-10 bg-card"><TableRow role="row" className="border-t bg-muted/50 hover:bg-muted/50 [&_th]:text-muted-foreground">
         <TableHead role="columnheader" className="pl-3.5 lg:pl-4">{nameLabel}</TableHead>
         {columns.map((column, index) => <TableHead role="columnheader" key={column.key} data-col={index + 1} style={{ width: column.width }} className={cn("truncate", column.numeric && "text-right", index === columns.length - 1 && "pr-4")} title={column.label}>{column.label}</TableHead>)}
       </TableRow></TableHeader>
