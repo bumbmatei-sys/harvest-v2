@@ -174,6 +174,12 @@ describe("tenant isolation and counting", () => {
     expect(usage.plan).toBe("organization");
     expect(usage.enforced).toBe(true);
   });
+
+  it("shows the plan and usage to owners only: an admin and a member are refused the read (Settings > Plan and usage)", async () => {
+    await expect(getMinistryUsage(fixture.db, "owner-a", tenantA)).resolves.toMatchObject({ plan: "organization" });
+    await expect(getMinistryUsage(fixture.db, "admin-a", tenantA)).rejects.toMatchObject({ status: 403 });
+    await expect(getMinistryUsage(fixture.db, "member-a", tenantA)).rejects.toMatchObject({ status: 403 });
+  });
 });
 
 describe("publishing an event is the active-events capacity event", () => {

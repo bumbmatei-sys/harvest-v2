@@ -7,7 +7,14 @@ const ids = (v: SettingsViewer) => resolveSettingsSections(v).map((section) => s
 
 describe("settings sections by role", () => {
   it("shows You and Ministry, with Church network, to an owner", () => {
-    expect(ids(viewer("owner"))).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "connections", "crm"]);
+    expect(ids(viewer("owner"))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "connections", "crm"]);
+  });
+  it("shows Plan and usage to owners only: an admin, a collaborator with Settings and a member do not see it (plan:read is owner only)", () => {
+    expect(ids(viewer("owner"))).toContain("plan");
+    expect(ids(viewer("admin"))).not.toContain("plan");
+    expect(ids(viewer("collaborator;settings=manage"))).not.toContain("plan");
+    expect(ids(viewer("member"))).not.toContain("plan");
+    expect(openSection("plan", resolveSettingsSections(viewer("admin")))).toBe("profile");
   });
   it("shows You and Ministry without Church network to an admin (the church network routes are owner only)", () => {
     expect(ids(viewer("admin"))).toEqual(["profile", "account", "appearance", "ministry", "members", "connections", "crm"]);
@@ -15,7 +22,7 @@ describe("settings sections by role", () => {
     expect(openSection("churchNetwork", resolveSettingsSections(viewer("admin")))).toBe("profile");
   });
   it("shows Referrals (liaisons) to owners and admins only while referrals are on", () => {
-    expect(ids(viewer("owner", { features: ["social", "churchReferrals"] }))).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"]);
+    expect(ids(viewer("owner", { features: ["social", "churchReferrals"] }))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"]);
     expect(ids(viewer("admin", { features: ["churchReferrals"] }))).toContain("referrals");
     expect(ids(viewer("collaborator;settings=manage", { features: ["churchReferrals"] }))).not.toContain("referrals");
     expect(ids(viewer("member", { features: ["churchReferrals"] }))).not.toContain("referrals");
@@ -35,16 +42,16 @@ describe("settings sections by role", () => {
   });
   it("hides Profile while the member-profile routes are off, and Connections while Social is off", () => {
     expect(ids(viewer("owner", { communities: false }))).not.toContain("profile");
-    expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "crm"]);
+    expect(ids(viewer("owner", { features: [] }))).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "crm"]);
   });
   it("lists no section that has no screen yet (Privacy and data, Billing)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "members", "churchNetwork", "referrals", "connections", "crm"]);
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "ministry", "plan", "members", "churchNetwork", "referrals", "connections", "crm"]);
     expect(settingsGroups).toEqual(["you", "ministry"]);
   });
   it("gives every section its own icon and puts the groups in order", () => {
     const sections = resolveSettingsSections(viewer("owner"));
     expect(new Set(sections.map((section) => section.icon)).size).toBe(sections.length);
-    expect(sections.map((section) => section.group)).toEqual(["you", "you", "you", "ministry", "ministry", "ministry", "ministry", "ministry"]);
+    expect(sections.map((section) => section.group)).toEqual(["you", "you", "you", "ministry", "ministry", "ministry", "ministry", "ministry", "ministry"]);
   });
 });
 

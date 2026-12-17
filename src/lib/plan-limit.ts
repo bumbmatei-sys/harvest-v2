@@ -1,0 +1,55 @@
+import { meterIds, type MeterId } from "./plan-catalog";
+
+/**
+ * A capacity refusal: the server answers a create (or any write that would pass a plan limit) with status 403 and
+ * `details: { reason: "plan_limit", meter, limit }` (src/server/plans.ts). Feature refusals (`plan_feature`) are not limit refusals and are not handled here.
+ */
+export type PlanLimitRefusal = { meter: MeterId; limit: number };
+/** The window event a limit refusal is announced on; one listener (components/plan/plan-limit-listener.tsx) shows the dialog for every screen. */
+export const planLimitEvent = "harvest:plan-limit";
+
+/** The refusal a response body carries, or null for any other body. Reads the body shape only; nothing else in it is trusted. */
+export function planLimitFromBody(body: unknown): PlanLimitRefusal | null {
+  if (!body || typeof body !== "object" || !("details" in body)) return null;
+  const details = (body as { details: unknown }).details;
+  if (!details || typeof details !== "object") return null;
+  const { reason, meter, limit } = details as Record<string, unknown>;
+  if (reason !== "plan_limit" || typeof meter !== "string" || typeof limit !== "number" || !Number.isSafeInteger(limit)) return null;
+  if (!(meterIds as readonly string[]).includes(meter)) return null;
+  return { meter: meter as MeterId, limit };
+}
+
+/** Same-origin API paths only: the observer never reads another origin's responses. */
+export function isSameOriginApiRequest(input: RequestInfo | URL, base: string) {
+  try {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, base);
+    return url.origin === new URL(base).origin && url.pathname.startsWith("/api/");
+  } catch {
+    return false;
+  }
+}
+
+const installedFlag = Symbol.for("harvest.planLimitObserver");
+type Observed = Window & { [installedFlag]?: true };
+
+/**
+ * The one place that sees plan-limit refusals from every screen, so no screen is wired on its own. It wraps `fetch` once: a 403 from a same-origin
+ * API path is read from a clone and, when it carries a plan limit, announced on the window. The caller's response goes on untouched; other responses
+ * are not read at all.
+ */
+export function installPlanLimitObserver(target: Window = window) {
+  const host = target as Observed;
+  if (host[installedFlag]) return;
+  host[installedFlag] = true;
+  const original = target.fetch.bind(target);
+  target.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await original(input, init);
+    if (response.status === 403 && isSameOriginApiRequest(input, target.location.href)) {
+      response.clone().json().then((body: unknown) => {
+        const refusal = planLimitFromBody(body);
+        if (refusal) target.dispatchEvent(new CustomEvent(planLimitEvent, { detail: refusal }));
+      }, () => undefined);
+    }
+    return response;
+  };
+}
