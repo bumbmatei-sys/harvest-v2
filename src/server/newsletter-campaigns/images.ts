@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "../plans";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
@@ -36,6 +37,7 @@ export async function createNewsletterImageUpload(db: Database, storage: Storage
   const input = newsletterImageInput.parse(raw);
   return withNewsletter(db, actor, workspace, "newsletter:campaigns", async (tx, tenant) => {
     const id = randomUUID(), key = fileKey(tenant, id);
+    await checkCapacity(tx, tenant, "storageBytes", input.size);
     const [file] = await tx.insert(files).values({ ...input, id, key, tenantId: tenant, ownerId: actor, visibility: "public" }).returning();
     await audit(tx, tenant, actor, "newsletter.image.upload", id, 1);
     return { file: present(file), upload: await storage.presignUpload(key, { ...input, visibility: "public" }) };

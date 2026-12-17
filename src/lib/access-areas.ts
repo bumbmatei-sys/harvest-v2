@@ -49,6 +49,8 @@ export const permissionArea = {
   // Giving: a collaborator with Giving can run campaign settings; supporter details, pledges and gifts are owner/admin only (a separate decision).
   "fundraising:read": "giving", "fundraising:manage": "giving", "fundraising:publish": "giving",
   "giving:record": "owner_admin", "giving:correct": "owner_admin", "giving:read_donors": "owner_admin",
+  // Ministry plan: owner only, read and change (no collaborator area grants it; `can` holds the owner-only rule).
+  "plan:read": "owner_admin", "plan:manage": "owner_admin",
 } as const satisfies Record<Permission, AreaOf>;
 
 export const everyPermission = Object.keys(permissionArea) as Permission[];

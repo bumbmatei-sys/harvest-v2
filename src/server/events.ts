@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { checkCapacity, planEnforcementEnabled } from "./plans";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { eventCalendarFile, type CalendarEvent } from "../lib/event-calendar";
@@ -45,8 +46,15 @@ async function operate<T>(db: Database, user: string, tenantId: string, id: stri
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   const tenant = uuid.safeParse(tenantId), eventId = id === null ? null : uuid.safeParse(id);
   if (!tenant.success || (eventId && !eventId.success)) throw new AccessError(404, message("Errors.communityNotFound"));
-  return withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: EventResponse<T> }>(
-    sql`select public.events_operate(${tenant.data}::uuid,${eventId?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result);
+  return withEventActor(db, user, tenant.data, async (tx) => {
+    // Publishing a draft is the capacity event for active events. A cancelled or already published event does not add one.
+    if (action === "publish" && eventId && planEnforcementEnabled()) {
+      const { rows } = await tx.execute<{ status: string | null }>(sql`select public.ministry_plan_event_status(${tenant.data}::uuid, ${eventId.data}::uuid) as status`);
+      if (rows[0]?.status && rows[0].status !== "published") await checkCapacity(tx, tenant.data, "activeEvents", 1);
+    }
+    return (await tx.execute<{ result: EventResponse<T> }>(
+      sql`select public.events_operate(${tenant.data}::uuid,${eventId?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result;
+  });
 }
 
 /** Events also serve community attendees without ministry membership. Resolve feature grants only in a verified ministry membership. */

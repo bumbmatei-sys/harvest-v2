@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { checkCapacity } from "../plans";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
@@ -189,6 +190,11 @@ export function dispatchCampaign(db: Database, actor: string, workspace: string,
     }
     const timezone = input.dispatch.mode === "schedule" ? input.dispatch.schedule.timezone : "UTC";
     const state = review.summary.estimate.eligible ? "scheduled" : "failed";
+    // Each eligible recipient is one billable send this month (skipped recipients are not sent). Refused before any delivery row exists.
+    if (state === "scheduled") {
+      const eligible = review.recipients.filter((recipient) => !recipient.reason).length;
+      if (eligible > 0) await checkCapacity(tx, tenant, "newsletterSends", eligible);
+    }
     const selectedAt = new Date();
     for (let offset = 0; offset < review.recipients.length; offset += 250) {
       const values = review.recipients.slice(offset, offset + 250).map(recipient => {

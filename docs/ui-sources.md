@@ -112,7 +112,7 @@ Owner: Harvest v2 maintainers. Reviewed 2026-11-07.
 | Source | Version/date | License | Dependencies | Changed files | Adaptations |
 | --- | --- | --- | --- | --- | --- |
 | Harvest-owned HC-03 compositions | 2026-11-07 | Private repository code | Existing shadcn Card, Badge, Button, Dialog, AlertDialog, DropdownMenu, Field, Input, NativeSelect, Alert, Empty | `src/components/connect-admin/*`, `src/components/connect/landing-view.tsx`, `src/app/workspaces/[tenantId]/campaigns/[campaignId]/connect/**`, `src/app/s/**` | Original compositions. No new shadcn registry files. The QR is drawn as inline SVG paths from the same renderer as the downloads (no injected markup). |
-| Local Eden reference screenshots `docs/design/reference/26-editor-publish-checklist.jpg` and `28-editor-publish-share-links.jpg` | viewed 2026-11-07 | Visual reference only | None | None | Layout/feel only: a "Before you publish" checklist and share rows with a monospace link, copy and open actions. No code, copy, icons or assets copied; no vendor name in the product. |
+| Eden reference screenshots (publish checklist and share links; removed from this repo 17 Dec 2026, see Harvest-agent `docs/prd/screenshots/`) | viewed 2026-11-07 | Visual reference only | None | None | Layout/feel only: a "Before you publish" checklist and share rows with a monospace link, copy and open actions. No code, copy, icons or assets copied; no vendor name in the product. |
 | [`qrcode`](https://github.com/soldair/node-qrcode) | 1.5.4 (exact pin) | MIT | see [third-party licenses](third-party-licenses.md#hc-03-additions-2026-11-07) | `src/server/connect-qr.ts` | Library use for the module matrix only (error correction Q). |
 
 ## Phase 0A — Studio Admin shell baseline
@@ -1744,3 +1744,22 @@ Two Shadcn UI Kit items, approved by the founder on 17 Dec 2026 under the kit it
 | Code step: email line with Change, six code slots, Resend | `dashboard-modal26` (premium, approved 17 Dec) | `src/components/sign-in/code-step.tsx` | 5% (4 of 79 long lines). Its layout only, inside the page (not a dialog). The shared six-slot `InputOTP` replaces the item's four slots; the sixth digit signs in (decision G8) and the Sign in button stays. |
 
 Copy stays short: no helper paragraph under the title or the fields; the old status box under the title is gone, and the code step's "Code sent to" line is the live status (`role=status`) that the code field points at. Error and cooldown messages are unchanged (`requestError` and the 60-second cooldown). The logo is the existing lucide wheat with a TODO until the shared gold wheat component exists (logo PR). The page follows the device theme; the Day/Night switch and the theme dropdown are removed from this page.
+
+### Plan and usage screens (owners only; founder approval, 17 Dec 2026)
+
+Settings > Plan and usage, the owner's profile-menu line and the "Limit reached" dialog, built on the plan service of PR #601 (migration 0244, `src/server/plans.ts`, `src/lib/plan-catalog.ts`). Free forever: no trial and no card. Billing (Dodo) is not built, so every Upgrade or Change plan action is a disabled "Coming soon" state and links to no checkout.
+
+Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON read with the proxy-injected token on 17 Dec 2026, not committed; each item page on shadcnuikit.com states it belongs to the paid All Access set):
+
+| Kit item | Harvest file | Used for | Identical lines |
+| --- | --- | --- | --- |
+| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
+
+Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
+
+Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`PlanLimitListener`, mounted in `src/components/app-shell.tsx`). A 403 from a same-origin API path that carries `details.reason = "plan_limit"` opens the one dialog, so no screen is wired separately. Feature refusals (`plan_feature`) are not handled here. The usage route is `GET /api/workspaces/{tenantId}/plan`, owner only (`plan:read` is now owner only, admins are refused).
+
+Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.

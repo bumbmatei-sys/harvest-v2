@@ -1,4 +1,5 @@
 import { runtimeEnv } from "../lib/env";
+import { checkCapacity, isSeatRole, requireFeature } from "./plans";
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -35,9 +36,13 @@ async function call(tx: Transaction, query: ReturnType<typeof sql>): Promise<Out
 /** Changes an existing member's role and areas. Owner/admin only; only an owner touches admin/owner; audited by the database function. */
 export function changeMemberAccess(db: Database, actorId: string, workspace: string, data: unknown) {
   const input = accessChangeSchema.parse(data);
-  return withTenant(db, actorId, workspace, "members:write", async (tx) => {
+  return withTenant(db, actorId, workspace, "members:write", async (tx, tenantId) => {
+    if (input.role === "collaborator") await requireFeature(tx, tenantId, "customRoles");
+    const [previous] = await tx.select({ roleId: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, input.userId)));
     const out = await call(tx, sql`select public.workspace_access_change(${input.userId}, ${input.role}, ${JSON.stringify(input.grants)}::jsonb, ${input.canManageAdmins}::boolean) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
+    // A new owner or admin takes a seat. Checked after the change, in this transaction, so a full ministry rolls the change back.
+    if (isSeatRole(input.role) && !isSeatRole(previous?.roleId)) await checkCapacity(tx, tenantId, "seats", 0);
     return { userId: input.userId, role: input.role, areas: out.areas as string };
   });
 }
@@ -47,7 +52,8 @@ const hashInvitationToken = (token: string) => createHash("sha256").update(token
 /** Creates an invitation carrying the intended role and areas. Membership changes only on acceptance. */
 export function inviteMember(db: Database, actorId: string, workspace: string, data: unknown) {
   const input = invitationSchema.parse(data);
-  return withTenant(db, actorId, workspace, "members:write", async (tx) => {
+  return withTenant(db, actorId, workspace, "members:write", async (tx, tenantId) => {
+    if (input.role === "collaborator") await requireFeature(tx, tenantId, "customRoles");
     const token = randomBytes(32).toString("base64url");
     const tokenHash = hashInvitationToken(token);
     const acceptUrl = workspaceInvitationLink(token);
@@ -91,6 +97,11 @@ export function acceptInvitation(db: Database, userId: string, token: unknown) {
   return withUser(db, userId, async (tx) => {
     const out = await call(tx, sql`select public.workspace_invitation_accept(${tokenHash}) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
+    // An accepted owner or admin takes a seat. Checked in the acceptance transaction, so a full ministry refuses it and the invitation stays pending.
+    if (isSeatRole(out.role as string)) {
+      await tx.execute(sql`select set_config('app.tenant_id', ${out.tenantId as string}, true)`);
+      await checkCapacity(tx, out.tenantId as string, "seats", 0);
+    }
     return { tenantId: out.tenantId as string, role: out.role as string, joined: out.joined as boolean };
   });
 }

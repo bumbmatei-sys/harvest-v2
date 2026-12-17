@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { checkCapacity } from "./plans";
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
@@ -138,6 +139,7 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
   await readTaskRelations(tx, tenantId, relations);
   await checkMember(tx, tenantId, input.assigneeUserId);
   await checkProject(tx, tenantId, projectId);
+  await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [task] = await tx.insert(crmTasks).values({
     id, tenantId, title: input.title, body: input.body, priority: input.priority, dueAt: input.dueAt ?? null,
@@ -169,6 +171,8 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
     const [member] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, assigneeUserId)));
     if (!member) assigneeUserId = null;
   }
+  // A repeating task's next occurrence is a new record: it needs room under the tasks cap, and a full ministry refuses the completion.
+  await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [next] = await tx.insert(crmTasks).values({
     id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat), assigneeUserId,

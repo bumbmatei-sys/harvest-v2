@@ -51,7 +51,9 @@ export type Permission = "workspace:read" | "members:write" | "roles:write" | "c
   | "giving:manage"
   | "newsletter:read" | "newsletter:manage" | "newsletter:campaigns" | "newsletter:delivery" | "newsletter:analytics"
   // Fundraising pledge campaigns: owners and admins. Campaign settings follow the Giving area; pledges, gifts and supporter details stay owner/admin only.
-  | "fundraising:read" | "fundraising:manage" | "fundraising:publish" | "giving:record" | "giving:correct" | "giving:read_donors";
+  | "fundraising:read" | "fundraising:manage" | "fundraising:publish" | "giving:record" | "giving:correct" | "giving:read_donors"
+  // Ministry plan (PR #589 entitlements): owners and admins read usage (default rule); only an owner changes the plan.
+  | "plan:read" | "plan:manage";
 function legacyCan(role: string, permission: Permission): boolean {
   if (permission === "contacts:read") return role === "owner" || role === "admin" || role === "member";
   if (permission === "communities:read" || permission === "workspace:read" || permission === "companies:read" || permission === "opportunities:read" || permission === "tasks:read" || permission === "notes:read" || permission === "campaigns:read" || permission === "docs:read" || permission === "catalog:read") return roleIds.includes(role as Role);
@@ -60,7 +62,8 @@ function legacyCan(role: string, permission: Permission): boolean {
   if (permission === "contacts:write" || permission === "companies:write" || permission === "opportunities:write" || permission === "tasks:write" || permission === "notes:write"
     || permission === "campaigns:write" || permission === "crm:import" || permission === "crm:export") return role === "owner" || role === "admin" || role === "member";
   // Approvals: owners and admins submit and decide; only an owner changes the ministry setting.
-  if (permission === "social:approvals_settings" || permission === "payments:manage") return role === "owner";
+  // Plan and usage (Settings, 13 Dec 2026 decision: owners only, so admins never see the plan or its usage): the read and the change are both owner only.
+  if (permission === "social:approvals_settings" || permission === "payments:manage" || permission === "plan:manage" || permission === "plan:read") return role === "owner";
   if (permission === "volunteers:read" || permission === "volunteers:participate") return role === "owner" || role === "admin" || role === "member";
   return role === "owner" || role === "admin";
 }

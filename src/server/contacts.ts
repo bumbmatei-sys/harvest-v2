@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { checkCapacity } from "./plans";
 import { and, asc, count, desc, eq, exists, getTableColumns, gt, ilike, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -227,6 +228,7 @@ export function createContact(db: Database, userId: string, workspace: string, d
   const input = contactInput.parse(rest);
   return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
     if (companyId) await requireCompany(tx, tenantId, companyId);
+    await checkCapacity(tx, tenantId, "contacts", 1);
     const [row] = await tx.insert(contacts).values({ tenantId, name: input.name, notes: input.notes }).returning();
     await insertIdentifiers(tx, tenantId, row.id, input);
     await recordActivity(tx, { tenantId, actorId: userId, action: "contact.create", targetId: row.id });
