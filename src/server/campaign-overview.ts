@@ -1,6 +1,7 @@
+import { rosterOf } from "./campaign-team";
 import { and, eq } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { campaignDraftAssignments, campaignDrafts, campaigns, users } from "../db/schema";
+import { campaignDrafts, campaigns } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { departmentKeys, moduleKeys } from "../lib/campaign-wizard";
 import { outreachKeys } from "../lib/campaign-wizard-form";
@@ -46,28 +47,25 @@ export type CampaignOverview = {
  * the tools that are on) and how far the setup checklist is. Only people who can write campaigns read it, because the draft is theirs to see; it
  * carries no donor, response or Connect data. Tasks, milestones and progress come from the campaign's boards and budget totals from its budget; funding
  * (raised vs goal) comes from the linked fundraiser through campaignFundraising, so only people the fundraising rules let see raised totals get it.
- * Names are shown as stored; an email stands in for a missing name for owners and admins only.
+ * Names are shown as stored.
  */
 export async function getCampaignOverview(db: Database, userId: string, workspace: string, campaign: string): Promise<CampaignOverview> {
   const id = uuidInput.parse(campaign);
-  const overview = await withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, role) => {
+  const overview = await withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId) => {
     const [row] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
     if (!row) throw new AccessError(404, message("Campaigns.notFound"));
-    const checklist = await checklistOf(tx, tenantId, id), manager = role === "owner" || role === "admin";
+    const checklist = await checklistOf(tx, tenantId, id);
     const [draft] = await tx.select({ id: campaignDrafts.id, departments: campaignDrafts.departments, modules: campaignDrafts.modules, outreach: campaignDrafts.outreach, budget: campaignDrafts.budget, registrationFormId: campaignDrafts.registrationFormId }).from(campaignDrafts)
       .where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, id)));
     let configuration: CampaignOverview["configuration"] = null;
     if (draft) {
-      const placed = await tx.select({ userId: campaignDraftAssignments.userId, department: campaignDraftAssignments.department, role: campaignDraftAssignments.role, name: users.name, email: users.email })
-        .from(campaignDraftAssignments).innerJoin(users, eq(users.id, campaignDraftAssignments.userId))
-        .where(and(eq(campaignDraftAssignments.tenantId, tenantId), eq(campaignDraftAssignments.draftId, draft.id))).orderBy(campaignDraftAssignments.userId);
+      const placed = (await rosterOf(tx, tenantId, id)).filter(p => p.userId);
       const pending = (await invitationsOf(tx, tenantId, draft.id)).filter((invitation) => invitation.state === "pending");
-      const name = (person: { name: string; email: string }) => person.name.trim() || (manager ? person.email : "");
       configuration = {
         departments: departmentKeys.filter((key) => draft.departments.includes(key)).map((key) => ({
           key,
-          leaders: placed.filter((p) => p.department === key && p.role === "leader").map(name),
-          members: placed.filter((p) => p.department === key && p.role === "member").map(name),
+          leaders: placed.filter((p) => p.department === key && p.leader).map(p => p.name),
+          members: placed.filter((p) => p.department === key && !p.leader).map(p => p.name),
           pending: pending.filter((invitation) => invitation.department === key).length,
         })),
         modules: moduleKeys.filter((key) => draft.modules.includes(key)),

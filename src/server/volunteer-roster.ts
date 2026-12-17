@@ -129,6 +129,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const data = { name, description, department, archived };
       const key = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
       const [previous] = id ? await tx.select().from(volunteerRoles).where(key) : [];
+      if (previous?.campaignId) throw notFound();
       const [saved] = id ? await tx.update(volunteerRoles).set(data).where(key).returning() :
         await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
       if (!saved) throw notFound();
@@ -138,7 +139,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     if (action === "volunteer") {
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId)));
-      if (!active || (!id && active.archived)) throw notFound();
+      if (!active || active.campaignId || (!id && active.archived)) throw notFound();
       if (contactId) {
         const [person] = await tx.select({ id: contacts.id }).from(contacts).where(and(
           eq(contacts.tenantId, scope), eq(contacts.id, contactId), isNull(contacts.erasedAt),

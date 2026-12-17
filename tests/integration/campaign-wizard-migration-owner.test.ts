@@ -40,6 +40,13 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
       await admin.query("insert into workspaces (tenant_id,name,created_by) values ($1,'Synthetic upgrade','owner-1')", [tenant]);
       await admin.query("insert into workspace_members (tenant_id,user_id,role_id) values ($1,'owner-1','owner')", [tenant]);
       await admin.query(`insert into campaigns (tenant_id,id,owner_user_id,type,name,idempotency_key,fingerprint) values ($1,$2,'owner-1','conference','Existing','e',$3)`, [tenant, campaign, "b".repeat(64)]);
+      await writeFile(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries: journal.entries.filter(({ idx }) => idx < 247) }));
+      await migrate(db, { migrationsFolder: folder });
+      const { rows: [draft] } = await admin.query(`insert into campaign_drafts
+        (tenant_id,created_by,client_key,status,type,name,departments,budget,outreach,campaign_id,finished_at)
+        values ($1,'owner-1','upgrade','finished','conference','Existing','{volunteers,counseling}','{}','{}',$2,now()) returning id`, [tenant, campaign]);
+      await admin.query(`insert into campaign_draft_assignments(tenant_id,draft_id,user_id,department,role)
+        values ($1,$2,'owner-1','volunteers','leader')`, [tenant, draft.id]);
     }
     await migrate(db, { migrationsFolder: "drizzle" });
     await migrate(db, { migrationsFolder: "drizzle" });
@@ -51,13 +58,17 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
     ]);
     expect((await admin.query(`select proname from pg_proc
       where prosecdef and pronamespace='public'::regnamespace and prosrc ilike '%campaign_draft%' order by proname`)).rows)
-      .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_list_progress" }]);
+      .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_list_progress" }, { proname: "campaign_team_sync" }]);
     for (const table of ["campaign_drafts", "campaign_draft_assignments"]) {
       const { rows } = await admin.query("select privilege_type from information_schema.role_table_grants where grantee='harvest_app' and table_name=$1 order by privilege_type", [table]);
       expect(rows.map(({ privilege_type }) => privilege_type)).toEqual(table === "campaign_drafts" ? ["INSERT", "SELECT"] : ["DELETE", "INSERT", "SELECT"]);
     }
     if (scenario === "populated 0088") {
       expect((await admin.query("select status, name from campaigns where id=$1", [campaign])).rows).toEqual([{ status: "draft", name: "Existing" }]);
+      expect((await admin.query(`select r.department,v.user_id,v.leader from volunteer_roles r left join volunteers v
+        on v.tenant_id=r.tenant_id and v.role_id=r.id where r.campaign_id=$1 order by r.department`, [campaign])).rows).toEqual([
+        { department: "counseling", user_id: null, leader: null }, { department: "volunteers", user_id: "owner-1", leader: true },
+      ]);
       // The runtime role, as an owner: reads its campaign, starts a draft, activates through the status policy only.
       await admin.query("set role harvest_app");
       try {

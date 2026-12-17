@@ -108,7 +108,7 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "communityPointAttendance")).toEqual([{ communityId: seed.community, eventId: seed.event }]);
   expect(rows(data, "communityPointVisibility")).toEqual([{ communityId: seed.community, hidden: true }]);
   expect(rows(data, "communityChallenges")).toEqual([expect.objectContaining({ communityId: seed.community, title: "Synthetic challenge" })]);
-  expect(rows(data, "volunteerRoles")).toHaveLength(1);
+  expect(rows(data, "volunteerRoles")).toEqual([expect.objectContaining({ leader: false })]);
   expect(rows(data, "volunteerAssignments")).toHaveLength(1);
   expect(rows(data, "volunteerAvailability")).toEqual([{ ministryId: seed.tenant, unavailableDate: "2026-12-05" }]);
   expect(rows(data, "volunteerRequests")).toEqual([expect.objectContaining({ kind: "swap", participation: "replacement", acceptedAt: null })]);
