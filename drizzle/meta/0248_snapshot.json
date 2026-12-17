@@ -50893,7 +50893,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"task_projects\".\"archived_at\" is null",
+          "where": "\"task_projects\".\"archived_at\" is null and \"task_projects\".\"campaign_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

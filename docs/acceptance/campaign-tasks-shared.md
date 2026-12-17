@@ -4,7 +4,7 @@
 
 A milestone is a task marked isMilestone. It has its own creator, due date, completion and version, and any number of tasks can reference it by milestoneId. A field on each dependent task alone would lose milestones with no tasks. The shared status open maps to todo in the older API. Campaign dates use midnight UTC. A removed task is archived. Removing a milestone unlinks its tasks.
 
-The #601 activeProjects meter counts active campaigns. Provisioning departments checks capacity with zero additional active campaigns. Activation still consumes one. Each new task and milestone checks the tasks meter with delta one. The migration bypasses creation checks. Moved tasks count in subsequent usage reads.
+The #601 activeProjects meter counts active campaigns. Activation is its only check: provisioning departments is never refused, so a ministry over its project limit can still finish a draft or open a board. Each new task checks the tasks meter with delta one. Milestones are not tasks: the tasks meter does not count them (0248 redefines ministry_plan_count) and creating one is never refused. The migration bypasses creation checks. Moved tasks count in subsequent usage reads. Department projects are named "<campaign name> · <label>" from the app's labels (messages/en.json). The one-name rule for active projects covers user projects only, so two campaigns in one ministry can share a name.
 
 ## API for the screens
 

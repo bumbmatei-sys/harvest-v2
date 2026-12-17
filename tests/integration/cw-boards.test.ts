@@ -8,7 +8,9 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { withTenant } from "../../src/server/tenancy";
 import { createCampaign } from "../../src/server/campaigns";
-import { createDraft, finishDraft, saveDraftStep } from "../../src/server/campaign-wizard";
+import { createDraft, finishDraft, saveDraftStep, setCampaignStatus } from "../../src/server/campaign-wizard";
+import { measureMeter } from "../../src/server/plans";
+import { message, type MessageKey } from "../../src/i18n/messages";
 import { getCampaignOverview } from "../../src/server/campaign-overview";
 import {
   createCampaignMilestone, createCampaignTask, deleteCampaignMilestone, deleteCampaignTask, getCampaignBoards, updateCampaignMilestone, updateCampaignTask,
@@ -195,15 +197,69 @@ it("returns the same campaign records on list, board and calendar and excludes a
   }
 });
 
-it("applies the same Free limit to new tasks and milestones", async () => {
+it("counts campaign tasks toward the Free task limit and never counts or refuses milestones", async () => {
   const { id } = await createCampaign(fixture.db, "owner-b", tenantB, { name: "Capacity", type: "local_outreach" }, randomUUID());
   await withTenant(fixture.db, "owner-b", tenantB, "tasks:write", tx => tx.execute(sql`
     insert into crm_tasks(tenant_id,title,created_by)
-    select ${tenantB},'Synthetic capacity','owner-b' from generate_series(1,50)`));
+    select ${tenantB},'Synthetic capacity','owner-b' from generate_series(1,49)`));
+  const meter = () => withTenant(fixture.db, "owner-b", tenantB, "workspace:read", tx => measureMeter(tx, tenantB, "tasks"));
   vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
   try {
-    const refusal = { status: 403, details: { reason: "plan_limit", meter: "tasks" } };
-    await expect(createCampaignTask(fixture.db, "owner-b", tenantB, id, { board: "general", title: "Full" })).rejects.toMatchObject(refusal);
-    await expect(createCampaignMilestone(fixture.db, "owner-b", tenantB, id, { title: "Full" })).rejects.toMatchObject(refusal);
+    expect(await meter()).toBe(49);
+    // A milestone is not a task: it is created at the limit without moving the meter.
+    await createCampaignMilestone(fixture.db, "owner-b", tenantB, id, { title: "Not a task" });
+    expect(await meter()).toBe(49);
+    // A campaign task is a task: it takes the last slot, and the next one is refused.
+    await createCampaignTask(fixture.db, "owner-b", tenantB, id, { board: "general", title: "Last slot" });
+    expect(await meter()).toBe(50);
+    await expect(createCampaignTask(fixture.db, "owner-b", tenantB, id, { board: "general", title: "Full" }))
+      .rejects.toMatchObject({ status: 403, details: { reason: "plan_limit", meter: "tasks" } });
+    // Milestones keep working at the limit.
+    await createCampaignMilestone(fixture.db, "owner-b", tenantB, id, { title: "Still not a task" });
+    expect(await meter()).toBe(50);
   } finally { vi.unstubAllEnvs(); }
+});
+
+describe("department projects", () => {
+  it("names each project after the campaign and the department's label, never a raw ID", async () => {
+    const projects = (await fixture.admin.query("select department, name from task_projects where tenant_id = $1 and campaign_id = $2 order by department", [tenantA, campaign])).rows;
+    expect(projects.map((project) => project.department)).toEqual(expect.arrayContaining(["counseling", "volunteers"]));
+    for (const project of projects) {
+      const label = project.department === "general" ? message("CampaignBoards.general") : message(`CampaignWizard.departments.${project.department}` as MessageKey);
+      expect(project.name).toBe(`Synthetic conference · ${label}`);
+      expect(project.name).not.toContain(campaign);
+    }
+  });
+
+  it("keeps a department name within the 80-character project limit, with the label whole", async () => {
+    const { draft } = await createDraft(fixture.db, "member-a", tenantA, { type: "conference" }, "boards-long-name");
+    let version = (await saveDraftStep(fixture.db, "member-a", tenantA, draft.id, { version: 1, step: "leaders", data: { departments: ["volunteers"] } })).version;
+    version = (await saveDraftStep(fixture.db, "member-a", tenantA, draft.id, { version, step: "basics", data: { name: "L".repeat(150) } })).version;
+    version = (await saveDraftStep(fixture.db, "member-a", tenantA, draft.id, { version, step: "place", data: place })).version;
+    const { campaignId } = await finishDraft(fixture.db, "member-a", tenantA, draft.id, { version });
+    const [project] = (await fixture.admin.query("select name from task_projects where tenant_id = $1 and campaign_id = $2 and department = 'volunteers'", [tenantA, campaignId])).rows;
+    expect(project.name).toBe(`${"L".repeat(67)} · ${message("CampaignWizard.departments.volunteers" as MessageKey)}`);
+    expect(project.name.length).toBeLessThanOrEqual(80);
+  });
+
+  it("never refuses a department: a ministry over its active-campaign limit can finish a draft and open boards, but activation stays metered", async () => {
+    await fixture.db.insert(users).values({ id: "owner-c", name: "owner-c", email: "owner-c@example.test" });
+    const overLimit = (await createWorkspace(fixture.db, "owner-c", "Over limit")).tenantId;
+    for (const name of ["First", "Second"]) await createCampaign(fixture.db, "owner-c", overLimit, { name, type: "local_outreach" }, randomUUID());
+    // Two active campaigns on the Free plan (one project allowed): the ministry is grandfathered over its limit.
+    await fixture.admin.query("update campaigns set status = 'active' where tenant_id = $1", [overLimit]);
+    vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+    try {
+      const { draft } = await createDraft(fixture.db, "owner-c", overLimit, { type: "conference" }, "over-limit-1");
+      let version = (await saveDraftStep(fixture.db, "owner-c", overLimit, draft.id, { version: 1, step: "leaders", data: { departments: ["volunteers"] } })).version;
+      version = (await saveDraftStep(fixture.db, "owner-c", overLimit, draft.id, { version, step: "basics", data: { name: "Over campaign" } })).version;
+      version = (await saveDraftStep(fixture.db, "owner-c", overLimit, draft.id, { version, step: "place", data: place })).version;
+      const finished = await finishDraft(fixture.db, "owner-c", overLimit, draft.id, { version });
+      expect((await getCampaignBoards(fixture.db, "owner-c", overLimit, finished.campaignId)).boards.map((board) => board.key)).toEqual(["general", "volunteers"]);
+      await expect(createCampaignTask(fixture.db, "owner-c", overLimit, finished.campaignId, { board: "volunteers", title: "Still allowed" })).resolves.toBeDefined();
+      // Activation is the capacity event: the ministry already has two active campaigns, so this one is refused.
+      await expect(setCampaignStatus(fixture.db, "owner-c", overLimit, finished.campaignId, { status: "active" }))
+        .rejects.toMatchObject({ status: 403, details: { reason: "plan_limit", meter: "activeProjects" } });
+    } finally { vi.unstubAllEnvs(); }
+  });
 });

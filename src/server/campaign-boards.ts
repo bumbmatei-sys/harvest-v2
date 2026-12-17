@@ -8,7 +8,7 @@ import {
   boardKeys, MAX_MILESTONES_PER_CAMPAIGN, MAX_TASKS_PER_CAMPAIGN, MAX_TASKS_PER_COLUMN, milestoneCreateInput, milestoneUpdateInput, progressOf, taskCreateInput,
   taskStatuses, taskUpdateInput, versionInput, type BoardKey, type TaskStatus,
 } from "../lib/campaign-boards";
-import { message } from "../i18n/messages";
+import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -42,13 +42,22 @@ const dueAt = (day?: string | null) => day ? new Date(day + "T00:00:00Z") : null
 const dueDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
 const activeWork = (milestone: boolean) => and(eq(crmTasks.isMilestone, milestone), isNull(crmTasks.archivedAt));
 
+/** The label the app shows for a board: "Whole campaign" for the campaign-wide board, otherwise the department's name. */
+const boardLabel = (key: string) => key === "general" ? message("CampaignBoards.general") : message(`CampaignWizard.departments.${key}` as MessageKey);
+/** "<campaign> · <label>" within the project name limit (80 characters, task_project_name): the label stays whole, the campaign name is shortened. */
+const projectName = (campaign: string, label: string) => `${campaign.trim().slice(0, Math.max(0, 77 - label.length)).trim()} · ${label}`;
+
+/**
+ * Creates the campaign's department projects. Activation is the capacity event (setCampaignStatus), so this is never refused: a grandfathered
+ * ministry over its project limit can still finish a campaign's draft or open a board. A department adds no active campaign.
+ */
 export async function provisionDepartments(tx: Transaction, tenantId: string, campaignId: string, createdBy: string, keys: string[]) {
   if (!keys.length) return;
-  // #601 meters the umbrella at activation. A department adds zero active campaigns.
-  await checkCapacity(tx, tenantId, "activeProjects", 0);
+  const [campaign] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
+  if (!campaign) throw new AccessError(404, message("Campaigns.notFound"));
   await tx.insert(taskProjects).values(keys.map((department, position) => ({
     tenantId, campaignId, department, createdBy, position,
-    name: department.replaceAll("_", " ") + " · " + campaignId,
+    name: projectName(campaign.name, boardLabel(department)),
   }))).onConflictDoNothing({ target: [taskProjects.tenantId, taskProjects.campaignId, taskProjects.department] });
 }
 
@@ -209,7 +218,7 @@ export function createCampaignMilestone(db: Database, userId: string, workspace:
     const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(and(activeWork(true), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, id)));
     if (total >= MAX_MILESTONES_PER_CAMPAIGN) throw new AccessError(409, message("CampaignBoards.tooManyMilestones"));
     const board = input.board ? await boardId(tx, tenantId, id, userId, allowed, input.board) : null;
-    await checkCapacity(tx, tenantId, "tasks", 1);
+    // A milestone is not a task: the tasks meter does not count it (migration 0248), so creating one is never refused.
     const [row] = await tx.insert(crmTasks).values({ isMilestone: true, tenantId, campaignId: id, projectId: board, title: input.title, dueAt: dueAt(input.dueDate), createdBy: userId })
       .returning({ id: crmTasks.id });
     await audit(tx, tenantId, userId, "campaign.milestone.create", row.id, { campaign: id, board: input.board ?? "campaign" });

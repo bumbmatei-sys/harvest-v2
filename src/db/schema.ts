@@ -729,7 +729,7 @@ export const taskProjects = pgTable("task_projects", {
   unique("task_project_department").on(t.tenantId, t.campaignId, t.department),
   unique("task_project_campaign_identity").on(t.tenantId, t.campaignId, t.id),
   check("task_project_scope", sql`(${t.campaignId} is null) = (${t.department} is null)`),
-  uniqueIndex("task_projects_active_name_idx").on(t.tenantId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null`),
+  uniqueIndex("task_projects_active_name_idx").on(t.tenantId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null and ${t.campaignId} is null`),
   index("task_projects_order_idx").on(t.tenantId, t.position),
   check("task_project_name", sql`length(btrim(${t.name})) between 1 and 80 and ${t.name} = btrim(${t.name})`),
   check("task_project_color", sql`${t.color} in ('accent-support-1', 'accent-support-2', 'accent-support-3')`),

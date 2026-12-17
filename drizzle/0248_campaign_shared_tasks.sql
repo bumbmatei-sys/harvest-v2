@@ -14,23 +14,63 @@ ALTER TABLE "crm_tasks" ADD CONSTRAINT "crm_tasks_tenant_id_campaign_id_campaign
 ALTER TABLE "crm_tasks" ADD CONSTRAINT "task_campaign_project" FOREIGN KEY ("tenant_id","campaign_id","project_id") REFERENCES "public"."task_projects"("tenant_id","campaign_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "crm_tasks" ADD CONSTRAINT "task_campaign_milestone" FOREIGN KEY ("tenant_id","campaign_id","milestone_id") REFERENCES "public"."crm_tasks"("tenant_id","campaign_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "task_projects" ADD CONSTRAINT "task_projects_tenant_id_campaign_id_campaigns_tenant_id_id_fk" FOREIGN KEY ("tenant_id","campaign_id") REFERENCES "public"."campaigns"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
--- Upgrade as a non-bypass owner in the migration transaction. Keep IDs so audit targets still resolve.
+-- Campaign projects are named "<campaign> · <label>", so two campaigns of one ministry can share a name. The one-name rule stays for user projects.
+DROP INDEX "task_projects_active_name_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "task_projects_active_name_idx" ON "task_projects" USING btree ("tenant_id",lower("name")) WHERE "task_projects"."archived_at" is null and "task_projects"."campaign_id" is null;--> statement-breakpoint
+-- Upgrade as a non-bypass owner in the migration transaction. Keep IDs so audit targets still resolve. The backfill reads campaigns for names.
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['campaign_boards','campaign_tasks','campaign_milestones','campaign_drafts','task_projects','crm_tasks'] LOOP
+  FOREACH t IN ARRAY ARRAY['campaigns','campaign_boards','campaign_tasks','campaign_milestones','campaign_drafts','task_projects','crm_tasks'] LOOP
     EXECUTE format('CREATE POLICY shared_task_upgrade ON public.%I TO %I USING (true) WITH CHECK (true)',t,current_user);
   END LOOP;
 END $$;
 ALTER TABLE public.crm_tasks DISABLE TRIGGER crm_task_guard;
 --> statement-breakpoint
+-- Department names: "<campaign name> · <label>", the labels the app shows (messages/en.json). The name holds at most 80 characters (task_project_name):
+-- the campaign name is shortened to fit and the label is kept whole. Keep this list in step with CampaignWizard.departments.
 INSERT INTO public.task_projects(tenant_id,id,campaign_id,department,name,created_by,created_at,updated_at,position)
-SELECT tenant_id,id,campaign_id,department,initcap(replace(department,'_',' ')) || ' · ' || campaign_id,created_by,created_at,created_at,
-  row_number() OVER (PARTITION BY tenant_id,campaign_id ORDER BY created_at,id)-1
-FROM public.campaign_boards;
+SELECT b.tenant_id,b.id,b.campaign_id,b.department,btrim(left(c.name, 77 - char_length(l.label))) || ' · ' || l.label,b.created_by,b.created_at,b.created_at,
+  row_number() OVER (PARTITION BY b.tenant_id,b.campaign_id ORDER BY b.created_at,b.id)-1
+FROM public.campaign_boards b
+JOIN public.campaigns c ON c.tenant_id=b.tenant_id AND c.id=b.campaign_id
+JOIN (VALUES
+  ('general','Whole campaign'),
+  ('campaign_leadership','Campaign Leadership'),
+  ('church_mobilization','Church Mobilization'),
+  ('evangelistic_outreach','Evangelistic Outreach'),
+  ('prayer_intercession','Prayer & Intercession'),
+  ('marketing_media','Marketing & Media'),
+  ('logistics_equipment','Logistics & Equipment'),
+  ('finance_fundraising','Finance & Fundraising'),
+  ('volunteers','Volunteers'),
+  ('counseling','Counseling'),
+  ('discipleship_follow_up','Discipleship & Follow-Up'),
+  ('worship_production','Worship & Production'),
+  ('security_medical','Security & Medical'),
+  ('transportation_hospitality','Transportation & Hospitality')
+) AS l(department,label) ON l.department=b.department;
 INSERT INTO public.task_projects(tenant_id,campaign_id,department,name,created_by,created_at,updated_at,position)
-SELECT d.tenant_id,d.campaign_id,k,initcap(replace(k,'_',' ')) || ' · ' || d.campaign_id,d.created_by,d.finished_at,d.finished_at,ord
-FROM public.campaign_drafts d CROSS JOIN LATERAL unnest(d.departments) WITH ORDINALITY AS x(k,ord)
+SELECT d.tenant_id,d.campaign_id,x.k,btrim(left(c.name, 77 - char_length(l.label))) || ' · ' || l.label,d.created_by,d.finished_at,d.finished_at,x.ord
+FROM public.campaign_drafts d
+JOIN public.campaigns c ON c.tenant_id=d.tenant_id AND c.id=d.campaign_id
+CROSS JOIN LATERAL unnest(d.departments) WITH ORDINALITY AS x(k,ord)
+JOIN (VALUES
+  ('general','Whole campaign'),
+  ('campaign_leadership','Campaign Leadership'),
+  ('church_mobilization','Church Mobilization'),
+  ('evangelistic_outreach','Evangelistic Outreach'),
+  ('prayer_intercession','Prayer & Intercession'),
+  ('marketing_media','Marketing & Media'),
+  ('logistics_equipment','Logistics & Equipment'),
+  ('finance_fundraising','Finance & Fundraising'),
+  ('volunteers','Volunteers'),
+  ('counseling','Counseling'),
+  ('discipleship_follow_up','Discipleship & Follow-Up'),
+  ('worship_production','Worship & Production'),
+  ('security_medical','Security & Medical'),
+  ('transportation_hospitality','Transportation & Hospitality')
+) AS l(department,label) ON l.department=x.k
 WHERE d.status='finished' ON CONFLICT (tenant_id,campaign_id,department) DO NOTHING;
 INSERT INTO public.crm_tasks(tenant_id,id,campaign_id,project_id,is_milestone,title,due_at,status,completed_at,completed_by,version,created_by,created_at,updated_at)
 SELECT tenant_id,id,campaign_id,board_id,true,title,due_date::timestamp AT TIME ZONE 'UTC',
@@ -45,7 +85,7 @@ ALTER TABLE public.crm_tasks ENABLE TRIGGER crm_task_guard;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['campaign_boards','campaign_tasks','campaign_milestones','campaign_drafts','task_projects','crm_tasks'] LOOP
+  FOREACH t IN ARRAY ARRAY['campaigns','campaign_boards','campaign_tasks','campaign_milestones','campaign_drafts','task_projects','crm_tasks'] LOOP
     EXECUTE format('DROP POLICY shared_task_upgrade ON public.%I',t);
   END LOOP;
 END $$;
@@ -102,3 +142,58 @@ END $$;
 REVOKE ALL ON FUNCTION public.link_campaign_task() FROM PUBLIC,harvest_app;
 CREATE TRIGGER task_campaign_link BEFORE INSERT OR UPDATE OF project_id,status,milestone_id,contact_id,company_id,opportunity_id ON public.crm_tasks
  FOR EACH ROW EXECUTE FUNCTION public.link_campaign_task();
+
+--> statement-breakpoint
+-- Only tasks are metered (decision 2026-12-17, #589): campaign tasks count because they are tasks in the one shared system; milestones are not tasks.
+-- Everything else in the function is unchanged from 0244, and CREATE OR REPLACE keeps its owner and grants.
+CREATE OR REPLACE FUNCTION public.ministry_plan_count(p_tenant uuid, p_meter text) RETURNS bigint
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE n bigint;
+DECLARE prior text := coalesce(current_setting('app.ministry_plan_count', true), '');
+BEGIN
+  IF p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
+    RAISE insufficient_privilege USING MESSAGE = 'Ministry usage is counted for the signed-in ministry only.';
+  END IF;
+  PERFORM set_config('app.ministry_plan_count', 'on', true);
+  IF p_meter = 'seats' THEN
+    SELECT count(*) INTO n FROM public.workspace_members WHERE tenant_id = p_tenant
+      AND public.access_role(tenant_id, user_id, 'plan', role_id) IN ('owner', 'admin');
+  ELSIF p_meter = 'contacts' THEN
+    SELECT count(*) INTO n FROM public.contacts WHERE tenant_id = p_tenant AND erased_at IS NULL;
+  ELSIF p_meter = 'activeProjects' THEN
+    SELECT count(*) INTO n FROM public.campaigns WHERE tenant_id = p_tenant AND status = 'active' AND archived_at IS NULL;
+  ELSIF p_meter = 'tasks' THEN
+    SELECT count(*) INTO n FROM public.crm_tasks WHERE tenant_id = p_tenant AND archived_at IS NULL AND NOT is_milestone;
+  ELSIF p_meter = 'communities' THEN
+    SELECT count(*) INTO n FROM public.communities WHERE tenant_id = p_tenant AND status <> 'archived';
+  ELSIF p_meter = 'communityMembers' THEN
+    SELECT count(DISTINCT user_id) INTO n FROM public.community_memberships WHERE tenant_id = p_tenant AND status = 'active';
+  ELSIF p_meter = 'courses' THEN
+    SELECT count(*) INTO n FROM public.catalog_items WHERE tenant_id = p_tenant AND kind = 'course' AND state <> 'archived';
+  ELSIF p_meter = 'digitalProducts' THEN
+    SELECT count(*) INTO n FROM public.catalog_items WHERE tenant_id = p_tenant AND kind = 'download' AND state <> 'archived';
+  ELSIF p_meter = 'activeEvents' THEN
+    SELECT count(*) INTO n FROM public.events WHERE tenant_id = p_tenant AND status = 'published';
+  ELSIF p_meter = 'activeForms' THEN
+    SELECT count(*) INTO n FROM public.crm_form_addresses a JOIN public.forms f ON (f.tenant_id, f.id) = (a.tenant_id, a.form_id)
+      WHERE a.tenant_id = p_tenant AND a.version_id IS NOT NULL AND f.archived_at IS NULL;
+  ELSIF p_meter = 'qrCodes' THEN
+    SELECT count(*) INTO n FROM public.campaign_response_links WHERE tenant_id = p_tenant AND status = 'published';
+  ELSIF p_meter = 'activeFundraisers' THEN
+    SELECT count(*) INTO n FROM public.fundraising_campaigns WHERE tenant_id = p_tenant AND status = 'published';
+  ELSIF p_meter = 'storageBytes' THEN
+    SELECT coalesce(sum(size), 0) INTO n FROM public.files WHERE tenant_id = p_tenant;
+  ELSIF p_meter = 'socialAccounts' THEN
+    SELECT count(*) INTO n FROM public.social_connections WHERE tenant_id = p_tenant AND status = 'active'
+      AND platform NOT IN ('wordpress', 'shopify', 'wix', 'webflow');
+  ELSIF p_meter = 'newsletterSends' THEN
+    SELECT count(*) INTO n FROM public.newsletter_deliveries WHERE tenant_id = p_tenant AND state <> 'skipped'
+      AND selected_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc';
+  ELSIF p_meter = 'automations' THEN
+    SELECT count(*) INTO n FROM public.newsletter_automations WHERE tenant_id = p_tenant AND state = 'active';
+  ELSE
+    RAISE invalid_parameter_value USING MESSAGE = 'Unknown ministry plan meter.';
+  END IF;
+  PERFORM set_config('app.ministry_plan_count', prior, true);
+  RETURN coalesce(n, 0);
+END $$;
