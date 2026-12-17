@@ -71,7 +71,8 @@ if (process.env.CI || process.env.CF07_RUN_STAGING !== "1") {
     const { code } = await seed<{ code: string | null }>("/code", { to: email });
     assert.ok(code, "synthetic mailbox received one code");
     await page.getByLabel("Six-digit code").pressSequentially(code);
-    await Promise.all([page.waitForURL(`${origin}/workspaces`), page.getByRole("button", { name: "Sign in", exact: true }).click()]);
+    // The sixth digit signs in by itself (decision G8); no second click.
+    await page.waitForURL(`${origin}/workspaces`);
     const session = await (await page.request.get(`${origin}/api/auth/get-session`)).json() as { user: { id: string; email: string } };
     assert.equal(session.user.email, email);
     passed.push(step);

@@ -282,7 +282,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await expect(page.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await both(page, "people-no-results");
   await page.goto(`${root}/crm/people?sort=sideways`);
-  await expect(page.getByText("This view has settings that are no longer valid, so the default view is shown.")).toBeVisible();
+  await expect(page.getByText("This list has settings that are no longer valid, so the default list is shown.")).toBeVisible();
 
   // Companies list, duplicate domain conflict and its recovery link.
   await page.goto(`${root}/crm/companies`);
@@ -385,11 +385,11 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
       if (label === "tablet") await both(page, `${name}-tablet`);
     }
     if (label === "tablet") {
-      // At ~688px People keeps Name, Company and Email; lower-priority columns wait for room.
+      // At ~688px People keeps Name, Email and Phone (the tags and later columns wait for room; People list, 17 Dec 2026).
       await page.goto(`${root}/crm/people`);
-      await expect(page.getByRole("columnheader", { name: "Organization" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Email", exact: true })).toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "Email marketing" })).toBeHidden();
+      await expect(page.getByRole("columnheader", { name: "Phone", exact: true })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Tags", exact: true })).toBeHidden();
       await expectFullWidthShell(page);
     }
   }

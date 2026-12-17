@@ -26,7 +26,11 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
     const search = field ? drawn(field.closest('[data-phone-slot="lead"]') ?? undefined) : null;
     const actionButtons = [...head.querySelectorAll('[data-phone-slot="actions"] [data-round], [data-phone-slot="actions"][data-round]')].filter((item) => item.getClientRects().length > 0);
     const add = drawn(actionButtons.at(-1));
-    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), count: box("count"), search, add };
+    // The count line is its own place below the chips, or (People list, 17 Dec 2026) the count at the end of the chip row.
+    const countEl = [...head.querySelectorAll("[data-phone-count]")].find((item) => item.getClientRects().length > 0);
+    const countInChips = !!countEl?.closest('[data-phone-slot="chips-end"]');
+    const count = box("count") ?? (countEl ? (() => { const r = countEl.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, middle: r.top + r.height / 2 }; })() : null);
+    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), count, countInChips, search, add };
   });
   const problems: string[] = [];
   const above = (name: string, a: Box | null, b: Box | null, bName: string) => { if (a && b && a.bottom > b.top + 0.5) problems.push(`${name} is not above ${bName}`); };
@@ -49,6 +53,8 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
   above("search", boxes.lead, boxes.count, "count");
   above("actions", boxes.actions, boxes.chips, "chips");
   above("actions", boxes.actions, boxes.count, "count");
-  above("chips", boxes.chips, boxes.count, "count");
+  if (boxes.countInChips) {
+    if (boxes.chips && boxes.count && Math.abs(boxes.count.middle - boxes.chips.middle) > boxes.chips.bottom - boxes.chips.top) problems.push("the count is not in the chip row");
+  } else above("chips", boxes.chips, boxes.count, "count");
   return problems;
 }

@@ -41,13 +41,14 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await expect(signIn).toBeDisabled();
   await codeField.press("Backspace");
   await expect(codeField).toHaveValue("1234");
+  // The sixth digit signs in by itself (decision G8): this guess is wrong, so the error shows without a click; Sign in stays.
   await codeField.pressSequentially("56");
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(codeField).toHaveValue("123456");
   await expect(signIn).toBeEnabled();
-  // Further typing may replace the selected last slot, but cannot add slots.
-  await codeField.pressSequentially("789");
-  await expect(codeField).toHaveValue(/^\d{6}$/);
-  await codeField.fill("");
+  // Clear the way a person does: focus (a disabled field loses it while the request runs), then Backspace. fill() is not a single keystroke here.
+  await codeField.focus();
+  for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
   await expect(codeField).toHaveValue("");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in-code.png"), fullPage: true });
@@ -77,7 +78,7 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await page.screenshot({ path: testInfo.outputPath("sign-in-code-error.png"), fullPage: true });
   // Focus before clearing: InputOTP selects its last slot when focus returns.
   await codeField.focus();
-  await codeField.fill("");
+  for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
   await expect(codeField).toHaveValue("");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.evaluate((value) => navigator.clipboard.writeText(value), "abc!");
@@ -88,7 +89,7 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await codeField.press("ControlOrMeta+V");
   await expect(codeField).toHaveValue(code);
   await expect(slots).toHaveText(code.split(""));
-  await signIn.click();
+  // The pasted sixth digit signs in on its own (decision G8); a second click would send the same code again.
   await expect(page).toHaveURL(/\/workspaces$/);
   await expect(page.getByText("You don’t have a ministry yet.", { exact: false })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("workspaces-empty.png"), fullPage: true });
@@ -125,7 +126,8 @@ test("resend cooldown keeps the code usable and change email resets the step", a
   await page.getByRole("button", { name: "Send sign-in code" }).click();
   const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
   await expect(codeField).toBeVisible();
-  await expect(page.getByLabel("Email address")).toHaveAttribute("readonly", "");
+  // During the code step the email is shown as text, not as an editable field.
+  await expect(page.getByLabel("Email address")).toHaveCount(0);
   await codeField.fill("123456");
   await page.getByRole("button", { name: "Resend code" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");
