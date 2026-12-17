@@ -118,7 +118,8 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("checkbox", { name: "Phone" }).click();
   await expect(page.getByRole("checkbox", { name: "Phone" })).not.toBeChecked();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/cols=company%2Cemail%2Cmarketing%2Ccreated%2Ccf%3Avolunteer_tier/);
+  // People default columns (17 Dec 2026): email, phone, tags, how they found us, last activity; Phone is hidden and the custom column added at the end.
+  await expect(page).toHaveURL(/cols=email%2Ctags%2Csource%2Cupdated%2Ccf%3Avolunteer_tier/);
   await expect(grid.getByRole("columnheader", { name: "Volunteer tier" })).toBeVisible();
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /Volunteer tier/ }).click();
@@ -127,11 +128,12 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await expect(page.getByRole("listitem").filter({ hasText: "Volunteer tier is any of Core" })).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(page.getByText("Edited")).toBeVisible();
-  await page.getByRole("button", { name: "Save as new view" }).click();
-  await page.getByRole("dialog").getByLabel("View name").fill("Core volunteers");
-  await page.getByRole("dialog").getByRole("button", { name: "Save view" }).click();
+  await page.getByRole("button", { name: "Save as new list" }).click();
+  await page.getByRole("dialog").getByLabel("List name").fill("Core volunteers");
+  await page.getByRole("dialog").getByRole("button", { name: "Save list" }).click();
   await expect(page).toHaveURL(/view=[0-9a-f-]{36}/);
-  await expect(page.getByRole("button", { name: /^Core volunteers/ })).toBeVisible();
+  // The saved list is a tab (17 Dec 2026) and also the list menu's trigger name: scope to the tabs.
+  await expect(page.getByRole("group", { name: "Saved lists" }).getByRole("button", { name: "Core volunteers", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Edited")).toBeHidden();
   await both(page, "people-saved-view");
   const savedUrl = new URL(page.url()), viewId = savedUrl.searchParams.get("view")!;
@@ -141,7 +143,9 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await expect(grid.getByRole("columnheader", { name: "Volunteer tier" })).toBeVisible();
 
   // Apply a built-in workspace view; Reset returns to the saved state.
-  await page.getByRole("button", { name: /^Core volunteers/ }).click();
+  await page.getByRole("group", { name: "Saved lists" }).getByRole("button", { name: "Core volunteers", exact: true }).click();
+  // Built-in lists are in the list menu (17 Dec 2026); only the ministry's own lists are tabs.
+  await page.locator('button[aria-haspopup="menu"]').filter({ hasText: "Core volunteers" }).click();
   await page.getByRole("menuitem", { name: "No organization" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Organization is empty" })).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(3);
@@ -153,17 +157,16 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
 
   // An unknown or foreign view id falls back to the default view with a notice.
   await page.goto(`${root}/crm/people?view=00000000-0000-4000-8000-000000000000`);
-  await expect(page.getByText("That view is not available, so the default view is shown.")).toBeVisible();
+  await expect(page.getByText("That list is not available, so the default list is shown.")).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(5);
   await page.goto(`${root}/crm/people?f=cf:nope~is~x`);
-  await expect(page.getByText("This view has settings that are no longer valid")).toBeVisible();
+  await expect(page.getByText("This list has settings that are no longer valid")).toBeVisible();
 
   // Keyboard: arrow to the Email cell, Enter edits, Escape cancels, Tab commits and moves.
   await page.goto(`${root}/crm/people`);
   await grid.getByRole("gridcell").first().focus();
   await expect(grid.getByRole("gridcell").first()).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(grid.getByRole("gridcell", { name: "Synthetic Riverside Fellowship", exact: true }).first()).toBeFocused();
+  // The People default columns (17 Dec 2026) put Email right after Name.
   await page.keyboard.press("ArrowRight");
   const emailCell = grid.getByRole("gridcell", { name: "person0@example.test", exact: true });
   await expect(emailCell).toBeFocused();
@@ -212,14 +215,14 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   expect((await api(page, "put", `${apiRoot}/members`, { email: viewerEmail, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   // The owner's personal view is private: for the viewer it is simply not available.
   await viewer.goto(`${root}/crm/people?view=${viewId}`);
-  await expect(viewer.getByText("That view is not available, so the default view is shown.")).toBeVisible();
+  await expect(viewer.getByText("That list is not available, so the default list is shown.")).toBeVisible();
   await expect(viewer.getByRole("grid", { name: "People" }).getByRole("row")).toHaveCount(5);
   // Built-in views still apply; viewers can browse but never save.
   await viewer.getByRole("button", { name: /^All people/ }).click();
-  await expect(viewer.getByRole("menuitem", { name: "Save as new view" })).toHaveCount(0);
+  await expect(viewer.getByRole("menuitem", { name: "Save as new list" })).toHaveCount(0);
   await viewer.getByRole("menuitem", { name: "No organization" }).click();
   await expect(viewer.getByRole("grid", { name: "People" }).getByRole("row")).toHaveCount(3);
-  await expect(viewer.getByRole("button", { name: "Save as new view" })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: "Save as new list" })).toHaveCount(0);
   await viewer.goto(`${root}/crm/people`);
   await viewer.getByRole("grid", { name: "People" }).getByRole("link", { name: /Synthetic Ada Mensah/ }).click();
   await expect(viewer.getByText("Northside")).toBeVisible();

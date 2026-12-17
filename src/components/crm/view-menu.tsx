@@ -49,6 +49,28 @@ export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; c
   }))} />;
 }
 
+/**
+ * The desktop saved lists as tabs (founder, 17 Dec 2026, People screen layout): All first, then Starred on People, then the ministry's saved lists.
+ * Each opens its list; Starred is the People chip preset. The phone keeps the chips (PeopleChips, ViewChips) and the More menu rows.
+ */
+export function ListTabs({ views, current, modified, peopleTags, className }: { views: ViewSummary[]; current: ViewSummary; modified: boolean; peopleTags?: readonly PeopleTag[]; className?: string }) {
+  const t = useTranslations("Crm");
+  const { state, navigate } = useListState();
+  const first = views.find((view) => view.kind === "system");
+  const starred = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred") }).find((chip) => chip.kind === "starred") : undefined;
+  const label = (view: ViewSummary) => (view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name);
+  // An edited saved list keeps its tab; filters or a search added to the default list (no saved list open) leave no tab selected.
+  const active = starred?.active ? "starred" : modified && current.id === first?.id ? "" : current.id;
+  const tabs = [...(first ? [{ id: first.id, label: label(first), onSelect: () => navigate(first.state, { view: first.id }) }] : []),
+    ...(starred ? [{ id: "starred", label: starred.label, onSelect: () => navigate({ filters: starred.filter ? [starred.filter] : [], sources: [] }, { view: null }) }] : []),
+    // The ministry's own saved lists; the built-in lists stay in the list menu (they would crowd the row).
+    ...views.filter((view) => view.kind !== "system" && view.id !== first?.id).map((view) => ({ id: view.id, label: label(view), onSelect: () => navigate(view.state, { view: view.id }) }))];
+  return <div role="group" aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[55%] items-center gap-1 overflow-x-auto lg:flex", className)}>
+    {tabs.map((tab) => <Button key={tab.id} type="button" variant="ghost" size="responsive" aria-pressed={tab.id === active} onClick={tab.onSelect}
+      className={cn("shrink-0 rounded-md", tab.id === active ? "bg-accent text-foreground" : "text-muted-foreground")}>{tab.label}</Button>)}
+  </div>;
+}
+
 /** The saved views as rows in the phone More menu, when the People chips take the chip row (one row per view; the open one is checked). */
 export function ListViewOptions({ views, current }: { views: ViewSummary[]; current: ViewSummary }) {
   const t = useTranslations("Crm");
@@ -104,7 +126,7 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
   return <div className={cn("flex min-w-0 flex-wrap items-center gap-1 lg:gap-2", !modified && !(error && !saveOpen && !deleteOpen) && "phone-list:hidden")}>
     <ButtonGroup className="phone-list:hidden">
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button variant="outline" size="responsive" className="max-w-32 lg:max-w-64"><Layers aria-hidden="true" className="max-lg:hidden" /><span className="truncate lg:sr-only">{name(current)}</span>{modified && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("edited")}</Badge>}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
           {groups.map(([kind, heading]) => { const list = views.filter((view) => view.kind === kind); return list.length ? <DropdownMenuGroup key={kind}>
             <DropdownMenuLabel className="text-xs text-muted-foreground">{heading}</DropdownMenuLabel>

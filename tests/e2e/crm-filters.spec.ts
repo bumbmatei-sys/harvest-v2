@@ -78,10 +78,10 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     expect(await csv.text()).toContain("Synthetic North");
     expect(await csv.text()).not.toContain("Synthetic South");
     // Persisted view restores the same predicate.
-    await page.getByRole("button", { name: "Save as new view", exact: true }).click();
+    await page.getByRole("button", { name: "Save as new list", exact: true }).click();
     const viewDialog = page.getByRole("dialog");
-    await viewDialog.getByLabel("View name").fill(`Has ${valueField}`);
-    await viewDialog.getByRole("button", { name: "Save view", exact: true }).click();
+    await viewDialog.getByLabel("List name").fill(`Has ${valueField}`);
+    await viewDialog.getByRole("button", { name: "Save list", exact: true }).click();
     await expect(page).toHaveURL(/view=/);
     const view = new URL(page.url()).searchParams.get("view");
     await page.goto(`${root}/crm/${route}?view=${view}`);
@@ -93,6 +93,8 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
         await page.reload();
         await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+        // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
+        await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
         await trigger.click();
         await expect(panel).toBeVisible();
         const box = await panel.boundingBox();
@@ -139,7 +141,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   await other.getByLabel("Value", { exact: true }).fill("No matches");
   await other.getByRole("button", { name: "Apply filter", exact: true }).click();
   await expect(other.getByRole("heading", { name: "No matching people" })).toBeVisible();
-  await expect(other.getByRole("button", { name: "Save as new view", exact: true })).toHaveCount(0);
+  await expect(other.getByRole("button", { name: "Save as new list", exact: true })).toHaveCount(0);
   await context.close();
   expect(errors).toEqual([]);
 });

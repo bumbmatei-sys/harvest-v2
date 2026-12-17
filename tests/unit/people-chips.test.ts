@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { firstTag, isChipFilter, peopleChips, personCaption, starredFilter, tagFilter } from "../../src/lib/people-chips";
+import { firstTag, isChipFilter, peopleChips, personCaption, personTags, starredFilter, tagFilter } from "../../src/lib/people-chips";
 import { builtinFields } from "../../src/lib/crm-fields";
 import { rankTags } from "../../src/server/crm-stars";
 
@@ -60,6 +60,9 @@ describe("people row caption", () => {
     expect(firstTag(fields, { tags: ["leader"] })).toBe("Leader");
     expect(firstTag(fields, { tags: [] })).toBeNull();
     expect(firstTag(fields, {})).toBeNull();
+    // The People tags column (17 Dec 2026): every live tag in field and option order, archived and non-tag fields left out.
+    expect(personTags(fields, { archived: "x", notes: "Partner", tags: ["leader", "partner"] })).toEqual(["Partner", "Leader"]);
+    expect(personTags(fields, {})).toEqual([]);
   });
 });
 
