@@ -5776,6 +5776,26 @@ export const bibleVerses = pgTable("bible_verses", {
   index("bible_verses_simple_search_idx").using("gin", sql`to_tsvector('pg_catalog.simple'::regconfig, ${t.text})`),
 ]);
 
+export const noteFolders = pgTable("note_folders", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  name: text("name").notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.id] })]);
+
+export const personalNotes = pgTable("personal_notes", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  folderId: uuid("folder_id"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  pinned: boolean("pinned").default(false).notNull(),
+  source: jsonb("source"),
+  version: integer("version").default(1).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.id] }),
+  foreignKey({ columns: [t.userId, t.folderId], foreignColumns: [noteFolders.userId, noteFolders.id] }),
+]);
 // Ministry plan (migration 0244, docs/prd/freemium-pricing-business-model.md). A ministry with no row is on the Free plan. Owners change the plan; the
 // staff override is set by operators only (no application route writes it). Read by src/server/plans.ts.
 export const ministryPlans = pgTable("ministry_plans", {

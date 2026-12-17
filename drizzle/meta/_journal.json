@@ -1669,6 +1669,13 @@
       "breakpoints": true
     },
     {
+      "idx": 245,
+      "version": "7",
+      "when": 1797510983922,
+      "tag": "0245_personal_notes",
+      "breakpoints": true
+    },
+    {
       "idx": 248,
       "version": "7",
       "when": 1797520112279,

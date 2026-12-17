@@ -11,6 +11,8 @@ const exported = {
     blog_posts: "created_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
+    personal_notes: "user_id",
+    note_folders: "user_id",
     catalog_progress: "user_id",
     catalog_reviews: "user_id",
     community_applications: "user_id",
