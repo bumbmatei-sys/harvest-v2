@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect as base, test, type CDPSession, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone section swipe (stacked on PR 375's phone menu): real touch sequences at 390x844 drive the sideways swipe between the open tab's section
 // pills. Synthetic data and the local test database only. The founder demo video is recorded only when SWIPE_DEMO_DIR is set.
@@ -265,9 +266,10 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // Store after Social (Harvest Mobile M8: Selling, Your access and Analytics): the new tab's own sections, the first one current.
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Store", exact: true }).click();
-  await expect(pills.getByRole("link")).toHaveText(["Selling", "Your access", "Analytics"]);
-  await expect(pills.getByRole("link", { name: "Selling" })).toHaveAttribute("aria-current", "page");
+  // With the unified menu the last destination is Manage: Finance, Products, Files, Automations, the first one current.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Manage" : "Store", exact: true }).click();
+  await expect(pills.getByRole("link")).toHaveText(unifiedNavOn ? ["Finance", "Products", "Files", "Automations"] : ["Selling", "Your access", "Analytics"]);
+  await expect(pills.getByRole("link", { name: unifiedNavOn ? "Finance" : "Selling" })).toHaveAttribute("aria-current", "page");
 
   expect(errors).toEqual([]);
 });

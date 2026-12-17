@@ -2,6 +2,7 @@ import { ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet,
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
+import type { DestinationId } from "./unified-navigation";
 
 /** Message keys in `ComponentsAppShell` that the sidebar and breadcrumb may show. */
 export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "people" | "companies" | "pipelines" | "tasks" | "reports" | "imports" | "campaigns" | "followUp" | "files" | "crmFields" | "pipelineSettings" | "appearance" | "ministrySettings" | "profile"
@@ -414,21 +415,22 @@ export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, labe
     .filter((group) => group.items.length > 0);
 }
 export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
-export type PhoneTab = { id: PhoneTabId | FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
+export type PhoneTab = { id: PhoneTabId | FreeTabId | DestinationId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 /**
  * `landing` is true on the open section's own home page (its first page, `section.href`: the Overview dashboard, and for now the first page of
  * Office and of Ministry, which have no dashboard of their own yet). Founder decision of 4 Dec 2026: the floating + shows only on the Home tab's
  * section home pages.
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean;
+  /** false (the unified menu): the dock draws no page pill row; a section's other pages are the in-screen tab row instead. Omitted: the earlier row. */ pagePills?: false;
   /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean };
 /**
  * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
  * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.
  */
-export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab" | "createHere">): { pills: PhoneSection | null; create: boolean } {
+export function phoneDockRow(nav: Pick<PhoneNavigation, "section" | "create" | "landing" | "tab" | "createHere" | "pagePills">): { pills: PhoneSection | null; create: boolean } {
   const create = nav.create.length > 0 && (nav.createHere ?? (nav.landing && nav.tab?.id === "home"));
-  return { pills: nav.section && nav.section.items.length > 1 ? nav.section : null, create };
+  return { pills: nav.pagePills !== false && nav.section && nav.section.items.length > 1 ? nav.section : null, create };
 }
 /** The open section's current page when it is not the section's home page, else null. */
 export const phoneSectionPage = (section: PhoneSection) => section.active ? section.items.find((item) => item.active && item.href !== section.href) ?? null : null;

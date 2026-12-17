@@ -8,6 +8,7 @@ import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { platformLabels } from "../../src/lib/social/labels";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Social Publish screens: accounts, composer (rings, media, options, review), queue, calendar and drafts, against the real Publish routes with the
 // non-production fake provider. Media bytes are not inspected here (no media inspector exists), so the media routes are answered by the test and the
@@ -172,7 +173,8 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // (phone label Scheduled, as in the prototype).
     await page.goto(`/workspaces/${tenant}/crm/people`);
     await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
-    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
+    // Scheduled is Publish's Calendar section with the unified menu (the top row), a page pill of the Social section before.
+    await expect(unifiedNavOn ? page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Calendar" }) : page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();

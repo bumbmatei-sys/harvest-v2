@@ -32,3 +32,8 @@ export async function openPage(page: Page, name: string, where: { section: strin
 export function pageLink(page: Page, name: string, where: { section: string; tab?: string }) {
   return unifiedNavOn ? (where.tab ? sectionTab(page, where.tab) : sidebar(page).getByRole("link", { name: where.section, exact: true })) : sidebar(page).getByRole("link", { name, exact: true });
 }
+
+/** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the tab row inside the screen). */
+export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
+export const phoneTopRow = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+export const phonePages = (page: Page) => unifiedNavOn ? page.getByRole("navigation", { name: "In this section" }) : page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });

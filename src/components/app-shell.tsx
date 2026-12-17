@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
-import { resolveUnifiedNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
+import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionTabs } from "@/components/shell/section-tabs";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
@@ -360,12 +360,12 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-/** The in-screen tab row, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. Desktop only in this PR. */
-function UnifiedSectionTabs({ id, pages }: { id: string; pages: readonly NavItem[] }) {
+/** The in-screen tab row, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. */
+function UnifiedSectionTabs({ id, pages, className }: { id: string; pages: readonly NavItem[]; className?: string }) {
   const editor = useEditorSidebar();
   const portal = useContextualPortal();
   if (editor !== null || portal.spec !== null) return null;
-  return <SectionTabs id={id} pages={pages} className="max-lg:hidden" />;
+  return <SectionTabs id={id} pages={pages} className={className} />;
 }
 export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
@@ -410,11 +410,15 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     const next = withVisited(last, unified);
     if (next !== last) writeLastSections(selected, next);
   }, [unified, selected, last]);
-  const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
+  // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the in-screen tab row.
+  const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last })
+    : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
+  const unifiedPhone = useMemo(() => unifiedNav && phone && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "phone", last }) : null,
+    [unifiedNav, phone, selected, workspace?.role, workspace?.audience, pathname, features, last]);
   const dock = phone?.dock ? phone : null;
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
-  const createGroups = useMemo(() => phone?.create ?? (selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).create : []),
-    [phone, selected, workspace?.role, workspace?.audience, pathname, features]);
+  const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
+    [phone, selected, unifiedNav, workspace?.role, workspace?.audience, pathname, features, last]);
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
@@ -501,7 +505,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
-          {unified && unified.section && unified.tabs.length > 0 && <UnifiedSectionTabs id={`${unified.destination?.id}-${unified.section.id}`} pages={unified.tabs} />}
+          {unified && unified.section && unified.tabs.length > 0 && <UnifiedSectionTabs id={`${unified.destination?.id}-${unified.section.id}`} pages={unified.tabs} className={phone ? "max-lg:hidden" : undefined} />}
+          {unifiedPhone && unifiedPhone.section && unifiedPhone.tabs.length > 0 && <UnifiedSectionTabs id={`phone-${unifiedPhone.destination?.id}-${unifiedPhone.section.id}`} pages={unifiedPhone.tabs} className="lg:hidden" />}
           {children}
         </div>
       </main>

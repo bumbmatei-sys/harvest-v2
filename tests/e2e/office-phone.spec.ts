@@ -4,6 +4,7 @@ import { expect as base, test, type Locator, type Page, type Route } from "./hel
 import { origin, signIn } from "./helpers/session";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { settleForAxe } from "./helpers/settle";
+import { phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M5a (4 Dec 2026): Office Mail and Calendar on phones, from the founder's harvest-mobile prototype (office.js mailbox(), thread(),
 // composer(), calendar(), eventDetail(), eventForm()) with already-approved kit-derived parts, plus the Phase 0 audit fixes in Office (Tasks search
@@ -129,7 +130,8 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const rows = page.getByTestId("row");
   await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
+  // Email is Inbox's first section with the unified menu (the top row), the Office page pill before.
+  await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("list-title")).toHaveText("Inbox");
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");
@@ -191,7 +193,9 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   expect(sent).not.toContain("send");
 
   // ---- Calendar: view chips with New event, the period and round arrows, the calendars sheet, the month and the open day's events ---------------------
-  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Calendar" }).click();
+  // Calendar is Home's second section with the unified menu (the bottom bar's Home, then the top row), an Office page pill before.
+  if (unifiedNavOn) { await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home", exact: true }).click(); await phoneTopRow(page).getByRole("link", { name: "Calendar" }).click(); }
+  else await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Calendar" }).click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   const day = page.getByTestId("phone-day");

@@ -1,6 +1,6 @@
 import { House, Inbox, LayoutGrid, Megaphone, UsersRound, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
-import { navEntries, visibleTo, type NavEntry, type NavFeature, type NavItem, type NavLabelKey } from "./navigation";
+import { navEntries, resolvePhoneCreate, visibleTo, type NavEntry, type NavFeature, type NavItem, type NavLabelKey, type PhoneNavigation, type PhoneTab, type PhoneTabId } from "./navigation";
 
 /**
  * Unified navigation (founder direction, PRs #586 and #587, 17 Dec 2026): five destinations, the same on phone and desktop. This file is only
@@ -122,4 +122,34 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
   const discoverEntry = screen === "desktop" ? visible.get(discoverShortcutEntryId) : undefined;
   const onList = section !== null && section.pages.some((page) => page.href === pathname);
   return { destinations, destination, section, discover: discoverEntry ? item(discoverEntry, { tenantId, audience, pathname }) : null, tabs: section && onList && section.pages.length > 1 ? section.pages : [] };
+}
+
+/**
+ * The create menu groups the + sheet puts first for each destination (the groups are keyed by the earlier tab ids): Connect leads with People, Publish with Publish,
+ * Manage with Store; Home and Inbox keep Home's (Office) group.
+ */
+const createTab: Record<DestinationId, PhoneTabId> = { home: "home", connect: "people", inbox: "home", publish: "publish", manage: "store" };
+
+/**
+ * The phone shell's navigation for the unified menu: the five destinations as the bottom bar, the open destination's sections as the top row, in the shape the
+ * existing phone pieces already draw (the bottom bar and its hold menu, the section pills and their swipe, the search sheet, the + sheet), so those keep their
+ * behaviour. There is no page pill row: `pagePills: false`, and a section's other pages are the in-screen tab row (`resolveUnifiedNavigation().tabs`).
+ */
+export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "screen">, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
+  const { tenantId, role, audience, pathname, features = [] } = viewer;
+  const nav = resolveUnifiedNavigation({ ...viewer, screen: "phone" }, entries);
+  const visible = entries.filter((entry) => entryOnScreen(entry, "phone") && visibleTo(entry, role, audience, features));
+  const tabs: PhoneTab[] = nav.destinations.map((destination) => ({
+    id: destination.id, label: destination.label, icon: destination.icon, href: destination.href, active: destination.active,
+    // The hold menu's icon for a section is its landing page's own icon.
+    sections: destination.sections.map((section) => ({ id: section.id, label: section.label, icon: visible.find((entry) => entry.id === section.pages.find((page) => page.href === section.href)?.id)?.icon,
+      items: section.pages, href: section.href, active: section.active })),
+  }));
+  const tab = tabs.find((candidate) => candidate.active) ?? null;
+  const section = tab?.sections.find((candidate) => candidate.active) ?? null;
+  const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
+  const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
+  // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
+  return { tabs, tab, section, create, pagePills: false, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+    landing: section !== null && pathname === section.href };
 }
