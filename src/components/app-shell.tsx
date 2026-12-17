@@ -335,9 +335,6 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
   const { editor, editing, portal, contextual } = useSidebarSwap(true);
   const entries = <nav id={modeNavId} aria-label={t("workspaceNavigation")} data-unified-nav="">
     <SidebarCreate groups={create} />
-    {nav.discover && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
-      <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<nav.discover.icon aria-hidden="true" />} />
-    </SidebarMenu></SidebarGroup>}
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
         <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
@@ -346,6 +343,9 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
         {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
+    {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
+      <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<nav.discover.icon aria-hidden="true" />} />
+    </SidebarMenu></SidebarGroup>}
   </nav>;
   return <>
     {!(editing || contextual) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
@@ -367,7 +367,7 @@ function UnifiedSectionTabs({ id, pages, className }: { id: string; pages: reado
   if (editor !== null || portal.spec !== null) return null;
   return <SectionTabs id={id} pages={pages} className={className} />;
 }
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, phoneMenu = false, assistant = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -375,6 +375,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   modeSwitcher?: boolean;
   /** Unified menu (src/server/unified-nav.ts): five destinations with their sections in the sidebar instead of the mode switcher and its groups. Off keeps the earlier menus exactly. */
   unifiedNav?: boolean;
+  /** The signed-in person's id, so the remembered sections are theirs on a shared device. */ memoryUser?: string;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
@@ -399,17 +400,17 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
   const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/workspaces";
-  const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
   // Unified menu: the last section opened in each destination is remembered per ministry (storage is a convenience; the server snapshot is empty so the first render matches).
-  const lastRaw = useSyncExternalStore(subscribeLastSections, () => readLastSections(selected ?? ""), () => "");
+  const memoryKey = `${selected ?? ""}.${memoryUser ?? ""}`;
+  const lastRaw = useSyncExternalStore(subscribeLastSections, () => readLastSections(memoryKey), () => "");
   const last = useMemo(() => parseLastSections(lastRaw), [lastRaw]);
-  const unified = useMemo(() => unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null,
-    [unifiedNav, selected, workspace?.role, workspace?.audience, pathname, features, last]);
+  const unified = unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null;
   useEffect(() => {
     if (!unified || !selected) return;
     const next = withVisited(last, unified);
-    if (next !== last) writeLastSections(selected, next);
-  }, [unified, selected, last]);
+    if (next !== last) writeLastSections(memoryKey, next);
+  }, [unified, selected, last, memoryKey]);
+  const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
   // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the in-screen tab row.
   const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last })
     : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
