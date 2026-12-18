@@ -2644,7 +2644,7 @@ export const phoneChrome = {
   light: {
     "--hv-header": "#ffffff", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
     "--hv-nav": "#fffffffa", "--hv-nav-line": "#e0e3e5", "--hv-nav-icon": "#565c61", "--hv-nav-active-bg": "#e3e6e7", "--hv-nav-active": "#181b1e", "--hv-menu": "#ffffff",
-    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
+    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
     "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-count": "#6e737a", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
     "--hv-shade": "#11182735", "--hv-handle": "#d9dcdf", "--hv-fab-shadow": "0 5px 16px #1672eb35",
@@ -2654,7 +2654,7 @@ export const phoneChrome = {
     "--hv-header": "var(--card)", "--hv-line": "var(--border)", "--hv-avatar": "var(--muted)", "--hv-icon-hover": "var(--accent)", "--hv-tab": "var(--muted-foreground)", "--hv-tab-active": "var(--foreground)",
     "--hv-underline": "var(--foreground)", "--hv-nav": "color-mix(in srgb, var(--card) 98%, transparent)", "--hv-nav-line": "var(--border)", "--hv-nav-icon": "var(--muted-foreground)",
     "--hv-nav-active-bg": "var(--accent)", "--hv-nav-active": "var(--foreground)", "--hv-menu": "var(--popover)", "--hv-menu-line": "var(--border)", "--hv-menu-chosen": "var(--accent)",
-    "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
+    "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
     "--hv-search-focus": "var(--ring)", "--hv-search-ring": "color-mix(in srgb, var(--ring) 30%, transparent)", "--hv-search-shadow": "none", "--hv-filter-on": "color-mix(in srgb, var(--primary) 22%, transparent)",
     "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
     "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-shade": "#00000066", "--hv-handle": "var(--border)",

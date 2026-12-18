@@ -71,7 +71,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
-    meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
+    time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
@@ -146,11 +146,11 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   // Not an editable block (the database lists six): it sits just above My tasks, or under the greeting when My tasks is hidden.
   const scheduleBlock: HomeBlock | null = home.focus === undefined ? null : { id: "schedule", on: "phone", labelledBy: "home-schedule", node: <>
     <BlockHeading id="home-schedule" title={t("todaysSchedule")} href={`${root}/calendar`} seeAll={unified ? t("calendarLink") : t("seeAll")} plain={unified} />
-    {scheduleRows.length > 0 ? <HomeFocus rows={scheduleRows} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete") } : undefined} /> : <HomeEmptyCard id="schedule" text={t("noScheduleToday")} />}
+    {scheduleRows.length > 0 ? <HomeFocus rows={scheduleRows} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="schedule" text={t("noScheduleToday")} />}
   </> };
   if (home.focus !== undefined) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
     <BlockHeading id="home-focus" title={t("todaysFocus")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
-    {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
+    {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
@@ -184,8 +184,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
   placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
     <div className="min-w-0">
-      <p className="text-2xl font-semibold">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
-      <p className="text-muted-foreground text-sm">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone: home.timeZone })}</p>
+      <p className="text-2xl font-semibold [[data-unified-phone]_&]:text-[23px] [[data-unified-phone]_&]:font-bold [[data-unified-phone]_&]:tracking-[-0.85px] [[data-unified-phone]_&]:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
+      <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:mt-[3px] [[data-unified-phone]_&]:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone: home.timeZone })}</p>
     </div>
     {unified && editHome}
   </div> });
