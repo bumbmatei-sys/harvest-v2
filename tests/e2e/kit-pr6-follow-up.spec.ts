@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { addMember, api, seedFollowUp, type SeededCase } from "./helpers/follow-up";
 import { signIn } from "./helpers/session";
-import { pageLink, sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { pageLink, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Kit PR 6: the follow-up queue and case detail (HC-13 screens). Presentation only; the case API and the database policy stay the enforcement.
 // Synthetic data, the local mock mailbox and the local intake mode only: nothing is sent.
@@ -59,7 +59,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
 
     await test.step("owner sees every case, every tab and the open button", async () => {
       await page.goto(queue);
-      await expect(pageLink(page, "Follow-up", { section: "Connections", tab: "Follow-up" })).toBeVisible();
+      await expect(await pageLink(page, "Follow-up", { section: "Connections", tab: "Follow-up" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "Follow-up" })).toBeVisible();
       await expect(caseLinks(page)).toHaveCount(5);
       await expect(page.getByRole("main").getByRole("tab")).toHaveText(["All", "Requested", "Needs assignment", "Assigned", "Attempted", "No response", "Connected", "Closed", "Withdrawn"]);
@@ -136,10 +136,16 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       const v = viewer.page;
       await v.goto(`${root}/crm/companies`);
       // Plain viewers read no CRM people (#345), so People is not offered; Organizations shows the sidebar has loaded.
-      await expect(pageLink(v, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
+      await expect(await pageLink(v, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
       // The People page itself (the tab with the earlier menus) is not offered; the section that holds Organizations is.
-      await expect(unifiedNavOn ? sectionTab(v, "People") : nav(v).getByRole("link", { name: "People", exact: true })).toHaveCount(0);
-      await expect(pageLink(v, "Follow-up", { section: "Connections", tab: "Follow-up" })).toHaveCount(0);
+      await expect(unifiedNavOn ? await tabItem(v, "People") : nav(v).getByRole("link", { name: "People", exact: true })).toHaveCount(0);
+      if (unifiedNavOn) {
+        // Follow-up is a page of Connections. A viewer has one page there, so the title has no dropdown at all: the section is open and current, and nothing offers Follow-up.
+        await v.goto(`${root}/connect/links`);
+        await expect(nav(v).getByRole("link", { name: "Connections", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(v.locator("[data-section-page-menu]:visible")).toHaveCount(0);
+        await expect(v.getByRole("link", { name: "Follow-up", exact: true })).toHaveCount(0);
+      } else await expect(await pageLink(v, "Follow-up", { section: "Connections", tab: "Follow-up" })).toHaveCount(0);
       await v.goto(queue);
       await expect(v.getByRole("heading", { level: 1, name: "Ministry access denied" })).toBeVisible();
       await expect(caseLinks(v)).toHaveCount(0);

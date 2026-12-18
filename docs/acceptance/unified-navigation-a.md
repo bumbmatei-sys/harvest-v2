@@ -20,8 +20,10 @@ This PR is the shared registry, the desktop presentation and the coverage test. 
 - Desktop sidebar (`AppShell`, `DestinationGroup`, `UnifiedNavigationView`): Create, the Discover shortcut, Ministries, then the five destinations. A destination header
   is a link to its remembered (else first) section; the chevron folds it. Only the open destination is unfolded by default. The Operations / Public / Assistant mode
   switcher and its shortcuts are not rendered. The editor and Inbox contextual sidebars still take the list over as before (`useSidebarSwap`, extracted from the mode menu).
-- Pages beyond a section's first are the **in-screen tab row** (`SectionTabs`, the shared `PillRow`), drawn at the top of the section's own list pages only, so it scrolls
-  with the content and is never a third persistent bar. Example: People | Organizations | Pipelines | Volunteers | Imports | Audience.
+- Pages beyond a section's first are reached from a **dropdown on the page title** (founder decision, 18 Dec 2026; it replaced the first version's in-screen tab row, which
+  broke the PRD's limit of two persistent layers). The title reads "People ▾"; the menu lists the section's pages with the current one checked; choosing one opens it and
+  its title shows the same menu. One-page sections show the title with no chevron. Built from the shared `DropdownMenu` (`src/components/shell/section-page-menu.tsx`);
+  on desktop it is the second part of the header breadcrumb, on phone the screen's title. Example: People | Organizations | Pipelines | Volunteers | Imports | Audience.
 - Remember the last section per destination, per ministry and person (`unified-nav-memory.ts`, local storage with an in-memory fallback; section ids only, never URLs).
 - Switch: `HARVEST_UNIFIED_NAV` (`src/server/unified-nav.ts`). **On** in local development, tests and the staging Worker (`screensOpen`); **off** on the production Worker
   until the founder approves, by setting `HARVEST_UNIFIED_NAV=enabled` there. `HARVEST_UNIFIED_NAV=disabled` is the emergency switch back to the earlier menus everywhere.
@@ -30,17 +32,18 @@ This PR is the shared registry, the desktop presentation and the coverage test. 
 ## Evidence
 
 - `tests/unit/unified-navigation.test.ts`: the mapping; **coverage**: every live registry entry either screen listed has a place (a failing mutation was checked), and for ten
-  roles x five switch sets the new menu loses no page the old desktop or phone menu showed and shows nothing the old menu hid; resolver, remembered section, tab row, switch.
+  roles x five switch sets the new menu loses no page the old desktop or phone menu showed and shows nothing the old menu hid; resolver, remembered section, title dropdown, switch.
 - `tests/e2e/unified-nav-desktop.spec.ts`: five destinations and no mode switcher; every destination opens a working screen; deep links to old pages open under their
-  section; tab row; remembered section; icon rail flyout; viewer and member role gates; axe light and dark at 1440; the flag-off parity test.
-- Existing specs that clicked the old sidebar now go through `tests/e2e/helpers/unified-nav.ts` (`openPage`, `pageLink`, `sectionTab`), which keeps working with
+  section; title dropdown (closed, open, keyboard); remembered section; icon rail flyout; viewer and member role gates; axe light and dark at 1440; the flag-off parity test.
+- Existing specs that clicked the old sidebar now go through `tests/e2e/helpers/unified-nav.ts` (`openPage`, `pageLink`, `tabItem`, `openTab`), which keeps working with
   `HARVEST_UNIFIED_NAV=disabled`. The mode-switcher specs (`shell-slice2`, the old `sidebar-declutter` test) skip when the unified menu is on and run in that parity run.
 - Screenshots (not committed): `test-results/unified-nav/`.
 
 ## Reuse
 
-`AppShell`, the floating sidebar (`dashboard-shell8`), `SidebarMenuSub` dot lists, `PillRow` (`scroll-shadow11`), the create menu and the typed registry. **No new kit
-item and no kit code added.**
+`AppShell`, the floating sidebar (`dashboard-shell8`), `SidebarMenuSub` dot lists, `PillRow` (`scroll-shadow11`, phone section pills), the create menu and the typed
+registry. The page-title dropdown is the shared shadcn `DropdownMenu` (the one behind "All people" and the account menu) with the existing check mark pattern; no kit code
+copied, so `dashboard-dropdown6` (approved 17 Dec) is not used here either. **No new kit item and no kit code added.**
 
 ## Open questions (nothing built around them)
 
@@ -68,7 +71,7 @@ The mockup is followed for areas, sections, order and flow; its plain styling is
 | Header breadcrumb "Connect / Projects" | Same ("Destination / Section") on destination pages | |
 | Header Search button with Ctrl K, bell, AI button | Bell and the shell's assistant button exist (the assistant shows only where its panel is enabled). **Search button deferred**: there is no command dialog yet | No new search backend here |
 | Inbox: All, Email, Social, Team, Communities | Email and Social only. All and Team have no page and stay hidden; Communities messages have no inbox list to point to | Nothing is pointed at a page that does not do the job |
-| No extra row above the page | A tab row appears only for a section's other pages (Organizations, Pipelines, Imports, ...) | Those pages have no sublink in the mockup either; needed for reachability |
+| No extra row above the page | No row: a section's other pages (Organizations, Pipelines, Imports, ...) are the page title's dropdown | Those pages have no sublink in the mockup either; needed for reachability |
 | (not in mockup) | Remembers the last section per ministry **and person**; the open destination is unfolded by default. Fold state is **not** remembered (deferred) | |
 
 CI: `browser_earlier_menus` runs the mode-switcher, earlier-sidebar and flag-off parity specs with `HARVEST_UNIFIED_NAV=disabled`, because production keeps the earlier menus until enabled.

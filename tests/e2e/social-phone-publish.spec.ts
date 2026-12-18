@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
-import { phonePages, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, phonePages, phoneTopRow, tabNames, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7: the phone Publish, Scheduled, Analytics and Inbox pages as the founder's harvest-mobile prototype, at 390 x 844 in light and
 // dark with the phone menu shell, against the real routes with the non-production fake provider and synthetic analytics rows. Desktop at 1440 keeps the existing screens.
@@ -98,9 +98,10 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await phone(page, scheme);
     await page.goto(publishUrl);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    // The Social page pills in the prototype's order, Publish active; with the unified menu the Content section's tab row (Inbox, Scheduled, Analytics and Auto-DM are sections of their own).
-    expect((await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(unifiedNavOn ? ["Publish", "Campaigns", "Blog", "Ads", "Sender", "Discover"] : ["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
-    await expect(pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
+    // The Social page pills in the prototype's order, Publish active; with the unified menu the Content section's title dropdown (Inbox, Scheduled, Analytics and Auto-DM are sections of their own).
+    expect(unifiedNavOn ? await tabNames(page) : (await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(unifiedNavOn ? ["Publish", "Campaigns", "Blog", "Ads", "Sender", "Discover"] : ["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
+    await expect(unifiedNavOn ? await phonePageEntry(page, "Publish") : pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
+    await closePageMenu(page);
     await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
     await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();
     await expect(publish.getByTestId("publish-accounts").locator("[data-platform-logo]")).toHaveCount(2);
@@ -289,7 +290,7 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
     await expect(page.getByTestId("phone-stat-pair")).toHaveCount(1);
     await expect(page.getByText("More figures")).toHaveCount(0);
     // The Analytics page is the current tab (the Social analytics page of Publish's Analytics section) with the unified menu, the Analytics page pill before.
-    await expect(unifiedNavOn ? phonePages(page).getByRole("link", { name: "Social analytics" }) : page.locator("[data-phone-dock]").getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+    await expect(unifiedNavOn ? await phonePageEntry(page, "Social analytics") : page.locator("[data-phone-dock]").getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
     await check(page, "ministry-publish-social-analytics", scheme, page.getByTestId("analytics-page"));
   }
   // A platform chip narrows the report; Bottom posts from the menu.

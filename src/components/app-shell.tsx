@@ -9,7 +9,7 @@ import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideI
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
 import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
-import { SectionTabs } from "@/components/shell/section-tabs";
+import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
@@ -117,7 +117,7 @@ function SectionDot({ active, className }: { active: boolean; className?: string
 /**
  * A destination of the unified menu (founder direction, 17 Dec 2026): the same section look as SectionGroup (icon header, pages on a thin line with a
  * dot each), but the header is a link that opens the destination's remembered section, and the chevron beside it opens and closes the list. In the icon
- * rail the destination is its icon and opens a flyout of its sections. One level of sections; deeper pages are the in-screen tab row.
+ * rail the destination is its icon and opens a flyout of its sections. One level of sections; deeper pages are the page title's dropdown.
  */
 function DestinationGroup({ destination, label, sections }: { destination: UnifiedDestination; label: string; sections: { id: string; label: string; href: string; active: boolean }[] }) {
   const t = useTranslations("ComponentsAppShell");
@@ -360,13 +360,16 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-/** The in-screen tab row, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. */
-function UnifiedSectionTabs({ id, pages, className }: { id: string; pages: readonly NavItem[]; className?: string }) {
+/** The phone's page title with the section's pages menu, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. */
+function UnifiedPageTitle({ pages, fallback }: { pages: readonly SectionPageItem[]; fallback: string }) {
   const editor = useEditorSidebar();
   const portal = useContextualPortal();
   if (editor !== null || portal.spec !== null) return null;
-  return <SectionTabs id={id} pages={pages} className={className} />;
+  return <div className="mb-3 lg:hidden"><SectionPageMenu pages={pages} fallback={fallback} className="text-xl font-semibold" /></div>;
 }
+type SectionPageItem = Omit<NavItem, "label" | "icon"> & { label: string };
+/** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
+const breadcrumbSlash = "/";
 export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
@@ -411,7 +414,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     if (next !== last) writeLastSections(memoryKey, next);
   }, [unified, selected, last, memoryKey]);
   const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
-  // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the in-screen tab row.
+  // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the screen title's dropdown.
   const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last })
     : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
   const unifiedPhone = useMemo(() => unifiedNav && phone && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "phone", last }) : null,
@@ -481,7 +484,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phone && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
-          <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>
+          {unified?.section && unified.section.pages.length > 1
+            // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
+            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
+            : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
@@ -506,8 +512,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
-          {unified && unified.section && unified.tabs.length > 0 && <UnifiedSectionTabs id={`${unified.destination?.id}-${unified.section.id}`} pages={unified.tabs} className={phone ? "max-lg:hidden" : undefined} />}
-          {unifiedPhone && unifiedPhone.section && unifiedPhone.tabs.length > 0 && <UnifiedSectionTabs id={`phone-${unifiedPhone.destination?.id}-${unifiedPhone.section.id}`} pages={unifiedPhone.tabs} className="lg:hidden" />}
+          {unifiedPhone && unifiedPhone.section && unifiedPhone.tabs.length > 0 && <UnifiedPageTitle pages={unifiedPhone.tabs.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unifiedPhone.section.label)} />}
           {children}
         </div>
       </main>

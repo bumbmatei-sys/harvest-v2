@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Audience: a lens over CRM people (status counts, lists, saved groups), shared filters, list management, consent rules.
@@ -49,7 +49,7 @@ test("audience: lens counts, filters, lists, saved groups, consent rules and the
   if (unifiedNavOn) {
     // Unified menu: Audience is a tab of Connect's People section; Content (Campaigns) is not current.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-    await expect(sectionTab(page, "Audience")).toHaveAttribute("aria-current", "page");
+    await expect(await tabItem(page, "Audience")).toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {

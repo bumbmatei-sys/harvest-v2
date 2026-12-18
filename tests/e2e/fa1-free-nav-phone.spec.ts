@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { pageMenuTrigger, unifiedNavOn } from "./helpers/unified-nav";
 
 // FA-1 + FA-3 (founder approval, 11-12 Dec 2026): the free app's phone navigation (32px text-only section pills, 34px icon and text page pills
 // starting at the left, the small icon-only bottom bar, the hold menu with a check on the open section) and its + create sheet, which lists only
@@ -180,9 +180,9 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   await staff.keyboard.press("Escape");
   await staff.goto(`/workspaces/${tenant}/crm/people`);
   if (unifiedNavOn) {
-    // The unified ministry menu has no dock page row: the top row shows Connect's sections and the section's other pages are the tab row in the screen.
+    // The unified ministry menu has no dock page row: the top row shows Connect's sections and the section's other pages are the screen title's dropdown.
     await expect(staff.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-    await expect(staff.locator("[data-section-tabs]:visible")).toBeVisible();
+    await expect(pageMenuTrigger(staff)).toBeVisible();
     await expect(staff.locator("[data-phone-dock] [data-phone-pages]")).toHaveCount(0);
   } else expect(Math.abs((await box(staff, "[data-phone-dock] [data-phone-pages]")).x - (await box(staff, "[data-phone-tabs]")).x)).toBeLessThanOrEqual(1);
   await staff.goto(`/workspaces/${tenant}/home`);

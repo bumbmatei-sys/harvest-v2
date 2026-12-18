@@ -12,12 +12,12 @@ export type DestinationId = "home" | "connect" | "inbox" | "publish" | "manage";
 export type NavScreen = "desktop" | "phone";
 /**
  * A page of a section: a registry entry id, or one that only one screen lists (the desktop's My tasks and Reports; the phone-only pages). `label` names the
- * page in the tab row when the entry's own label would repeat inside the section (the Social and Newsletter dashboards and analytics).
+ * page in the title dropdown when the entry's own label would repeat inside the section (the Social and Newsletter dashboards and analytics).
  */
 export type PageRef = string | { id: string; screen?: NavScreen; label?: NavLabelKey };
 export type SectionDef = {
   id: string; label: NavLabelKey;
-  /** In order. A section opens on its first visible page; the others are the in-screen tab row (never a third persistent bar). */
+  /** In order. A section opens on its first visible page; the others are the page title's dropdown (never a third persistent bar). */
   pages: readonly PageRef[];
   /** Only this screen lists the section (desktop's My tasks and Reports). */
   screen?: NavScreen;
@@ -50,7 +50,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).
     { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
-    { id: "pages", label: "navPages", // The Ministry page opens first: Link in bio is an editor that takes the sidebar over and hides the tab row, so it could not reach the other.
+    { id: "pages", label: "navPages", // The Ministry page opens first; Link in bio is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
     pages: ["churchProfile", "linkInBio"] },
     { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
@@ -90,7 +90,7 @@ export type UnifiedNavigation = {
   destinations: UnifiedDestination[]; destination: UnifiedDestination | null; section: UnifiedSection | null;
   /** The desktop's pinned Discover row (not a destination). */
   discover: NavItem | null;
-  /** The open section's pages as the in-screen tab row: only on one of the section's own list pages and only when there is more than one. */
+  /** The open section's pages as the page title's dropdown: only on one of the section's own list pages and only when there is more than one. */
   tabs: NavItem[];
 };
 type Viewer = { tenantId: string; role?: string; audience?: Audience | null; features?: readonly NavFeature[] };
@@ -134,7 +134,7 @@ const createTab: Record<DestinationId, PhoneTabId> = { home: "home", connect: "p
 /**
  * The phone shell's navigation for the unified menu: the five destinations as the bottom bar, the open destination's sections as the top row, in the shape the
  * existing phone pieces already draw (the bottom bar and its hold menu, the section pills and their swipe, the search sheet, the + sheet), so those keep their
- * behaviour. There is no page pill row: `pagePills: false`, and a section's other pages are the in-screen tab row (`resolveUnifiedNavigation().tabs`).
+ * behaviour. There is no page pill row: `pagePills: false`, and a section's other pages are the page title's dropdown (`resolveUnifiedNavigation().tabs`).
  */
 export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "screen">, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
   const { tenantId, role, audience, pathname, features = [] } = viewer;

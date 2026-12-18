@@ -5,7 +5,7 @@ import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { seedCampaign } from "../helpers/newsletter-analytics-seed";
-import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Analytics: aggregate figures only. Seeded with synthetic delivery evidence through the disposable test database; nothing is sent.
@@ -72,7 +72,7 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
     // Unified menu: Newsletter analytics is a tab of Publish's Analytics section (current); Content, the home of Campaigns, is not.
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     await expect(sidebar.getByRole("link", { name: "Analytics", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(sectionTab(page, "Newsletter analytics")).toHaveAttribute("aria-current", "page");
+    await expect(await tabItem(page, "Newsletter analytics")).toHaveAttribute("aria-current", "page");
     await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();

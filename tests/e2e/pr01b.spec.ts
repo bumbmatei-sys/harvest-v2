@@ -7,6 +7,7 @@ import { themeRegistry } from "../../src/lib/theme-registry";
 const themeNames = { original: "Original", terracotta: "Terracotta" } as const;
 import AxeBuilder from "@axe-core/playwright";
 import { unifiedNavOn } from "./helpers/unified-nav";
+import { startMinistry } from "./helpers/ministry";
 // First navigation can include development route compilation in the shared browser harness.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/pr01b";
@@ -261,11 +262,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.emulateMedia({ colorScheme: null });
   const marker = Date.now(), ownerEmail = `pr01b-owner-${marker}@example.test`, viewerEmail = `pr01b-viewer-${marker}@example.test`;
   await signIn(page, ownerEmail);
-  await page.goto("/workspaces/new");
-  await page.getByLabel("Ministry name").fill(workspaceName);
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry" }).click();
-  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  await startMinistry(page, workspaceName);
   await matrix(page, "workspace");
   await page.goto(`/workspaces/${new URL(page.url()).pathname.split("/")[2]}/crm/people`);
   // The People route compiles on its first visit in the dev server (about 20 s cold), which can exceed the 15 s expectation.
@@ -405,11 +402,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await viewer.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "original" } })).status()).toBe(403);
   expect((await viewer.request.post(`${api}/${contactId}/erase`, { headers: { origin }, data: { confirm: "erase" } })).status()).toBe(403);
   await capture(viewer, "contacts-viewer-terracotta-light");
-  await viewer.goto("/workspaces/new");
-  await viewer.getByLabel("Ministry name").fill("PR 01b isolated browser seed");
-  await viewer.getByRole("radio", { name: "Church", exact: true }).check();
-  await viewer.getByRole("button", { name: "Create ministry" }).click();
-  await expect(viewer).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  await startMinistry(viewer, "PR 01b isolated browser seed");
   const otherWorkspaces = await (await viewer.request.get("/api/workspaces")).json();
   const other = otherWorkspaces.find((workspace: { name: string }) => workspace.name === "PR 01b isolated browser seed");
   await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBe(1);

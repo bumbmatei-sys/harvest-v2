@@ -144,7 +144,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await page.goto(`${root}/contacts`);
   await expect(page).toHaveURL(`${root}/crm/people`);
   await expect(page.getByRole("heading", { name: "Every connection starts somewhere" })).toBeVisible();
-  await expect(pageLink(page, "People", { section: "People" })).toHaveAttribute("aria-current", "page");
+  await expect(await pageLink(page, "People", { section: "People" })).toHaveAttribute("aria-current", "page");
   await both(page, "people-empty");
   await openPage(page, "Organizations", { section: "People", tab: "Organizations" });
   await expect(page.getByRole("heading", { name: "No organizations yet" })).toBeVisible();

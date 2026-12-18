@@ -16,7 +16,6 @@ import { creatorLink } from "@/lib/site-address";
 import { navEntries, visibleTo, type NavFeature } from "@/lib/navigation";
 import { AccessState } from "@/components/access-state";
 import { EmptyState } from "@/components/empty-state";
-import { ChipRow } from "@/components/discover/discover-chips";
 import { StoreChecklist, type StoreStep } from "@/components/store/store-checklist";
 import { StoreTools, type StoreTool } from "@/components/store/store-tools";
 
@@ -50,10 +49,6 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
     { id: "payments", title: t("steps.payments"), description: t("steps.paymentsLine"), state: "waiting" },
     { id: "product", title: t("steps.product"), description: published > 0 ? t("steps.productDone", { count: published }) : t("steps.productTodo"), state: published > 0 ? "done" : "next", href: `${root}/products` },
   ];
-  const kinds = [
-    { id: "courses", href: `${root}/courses`, entry: "courses" }, { id: "downloads", href: `${root}/products`, entry: "products" },
-    { id: "communities", href: `${root}/communities`, entry: "communities" }, { id: "newsletters", href: `${root}/newsletter/campaigns`, entry: "newsletterCampaigns" },
-  ].filter((kind) => shows(kind.entry));
   const tools: StoreTool[] = [
     { id: "products", label: t("tool.products"), icon: Package, href: `${root}/products`, entry: "products" },
     { id: "courses", label: t("tool.courses"), icon: BookOpen, href: `${root}/courses`, entry: "courses" },
@@ -66,8 +61,7 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
 
   return <div className="min-w-0 space-y-6" data-store-dashboard="">
     <h1 className="sr-only">{t("title")}</h1>
-    {published === 0 && <EmptyState icon={ShoppingBag} solid title={t("startTitle")} description={t("startLine")} headingLevel={2} className="shadow-soft rounded-2xl"
-      action={kinds.length > 0 && <ChipRow label={t("kindsLabel")} labelHidden className="mx-0 flex-wrap justify-center overflow-visible px-0" chips={kinds.map((kind) => ({ id: kind.id, label: t(`kinds.${kind.id}`), active: false, href: kind.href }))} />} />}
+    {published === 0 && <EmptyState icon={ShoppingBag} solid title={t("startTitle")} description={t("startLine")} headingLevel={2} className="shadow-soft rounded-2xl" />}
     <StoreChecklist label={t("stepsLabel")} steps={steps} />
     {tools.length > 0 && <StoreTools title={t("tools")} tools={tools} />}
   </div>;

@@ -4,7 +4,7 @@ import { expect as check, test, type Browser, type Locator, type Page } from "./
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { openSection, sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { openSection, pageMenuTrigger, tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
 
 // Settings pop-up (profile menu) and the regrouped sidebar. Screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
@@ -78,14 +78,14 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
     for (const hidden of ["CRM fields", "Pipeline settings", "Appearance", "Ministry settings", "Social accounts"]) await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
     for (const shown of ["People", "Projects", "Connections"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
-    for (const tab of ["Organizations", "Pipelines", "Imports"]) await expect(sectionTab(page, tab)).toBeVisible();
+    for (const tab of ["Organizations", "Pipelines", "Imports"]) await expect(await tabItem(page, tab)).toBeVisible();
     await openSection(page, "Files");
     await expect(page).toHaveURL(`${base}/files`);
     await openSection(page, "Finance");
     await expect(page).toHaveURL(`${base}/giving/fundraising`);
-    for (const row of ["Fundraising", "Ways to give"]) await expect(sectionTab(page, row)).toBeVisible();
+    for (const row of ["Fundraising", "Ways to give"]) await expect(await tabItem(page, row)).toBeVisible();
     await openSection(page, "Connections");
-    await expect(sectionTab(page, "Follow-up")).toBeVisible();
+    await expect(await tabItem(page, "Follow-up")).toBeVisible();
     await openSection(page, "Projects");
     await expect(page).toHaveURL(`${base}/campaigns`);
     await openSection(page, "My tasks");
@@ -182,22 +182,23 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     // Unified menu: the Planner is Publish's Calendar; the other Public pages are the tab rows of Content, Pages, Products, People and Connections.
     await expect(nav.getByRole("link", { name: "Calendar", exact: true }).last()).toHaveAttribute("aria-current", "page");
     await openSection(page, "Content");
-    for (const tab of ["Campaigns", "Blog", "Ads", "Sender"]) await expect(sectionTab(page, tab)).toBeVisible();
+    for (const tab of ["Campaigns", "Blog", "Ads", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
     // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
     await openSection(page, "Products");
-    for (const tab of ["Courses", "Products"]) await expect(sectionTab(page, tab)).toBeVisible();
+    for (const tab of ["Courses", "Products"]) await expect(await tabItem(page, tab)).toBeVisible();
     await openSection(page, "People");
-    await expect(sectionTab(page, "Audience")).toBeVisible();
+    await expect(await tabItem(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
-    await expect(sectionTab(page, "Sign-up forms")).toBeVisible();
-    // Pages opens the Ministry page first, with its tab row; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps and no tab row.
+    await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
+    // Pages opens the Ministry page first, with its title dropdown; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps; the header title dropdown stays.
     await openSection(page, "Pages");
     await expect(page).toHaveURL(`${base}/church-profile`);
-    await expect(page.locator("[data-section-tabs]:visible")).toBeVisible();
-    await sectionTab(page, "Link in bio").click(); // not openTab: the editor hides the tab row, so there is no current tab to assert
+    await expect(pageMenuTrigger(page)).toBeVisible();
+    await (await tabItem(page, "Link in bio")).click(); // not openTab: the editor takes the page over, so the title is asserted after
     await expect(page).toHaveURL(`${base}/link-in-bio`);
     await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
-    await expect(page.locator("[data-section-tabs]:visible")).toHaveCount(0);
+    await expect(pageMenuTrigger(page)).toHaveText("Link in bio"); // the editor keeps the header, so Pages stays reachable from its title dropdown
+    expect(await tabNames(page)).toEqual(["Ministry page", "Link in bio"]);
     await page.goto(`${base}/social/planner`); await ready(page);
   } else {
     await page.getByRole("tab", { name: "Public", exact: true }).click();
