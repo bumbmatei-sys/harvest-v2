@@ -14,7 +14,7 @@ Reference: `docs/design/public-page/public-page-reference.html` (founder). Synth
 
 - Hidden by decision: languages, "What we do" and hosts (no fields exist).
 - Only listed, published, not cancelled events show; the list is upcoming events, one slug also after the event ended. An online event never shows its place. Going is an aggregate count, never a name.
-- RSVP: signed-out visitors see "Sign in to RSVP" with a return to the event; signed-in visitors who are not admitted to the event get "Only members can RSVP." No email is sent.
+- RSVP: signed-out visitors see "Sign in to RSVP" with a return to the event; any signed-in visitor may RSVP to a listed public event (see `public-event-rsvp.md`). No email is sent.
 - Give: no name, email, card or bank field exists. The currency shows only when a fund's own page shows the amount; it is never assumed. "Where needed most" is the default fund. With no ways to give the second step shows a neutral line.
 - Contacts: the page shows no email or phone.
 

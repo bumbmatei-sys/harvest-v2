@@ -109,23 +109,36 @@ describe("public ministry events", () => {
     expect(await status(setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true }))).toBe(400);
   });
 
-  it("lets only an admitted signed-in visitor RSVP, through the existing event rules", async () => {
-    const id = await event("Members lunch");
+  it("lets any signed-in visitor RSVP to a listed public event, and no one to an unlisted or draft one", async () => {
+    const { rsvpEvent, getEvent, eventRoster } = await import("../../src/server/events");
+    const id = await event("Open lunch", { capacity: 2 });
+    // Not listed: a ministry member without community access and an outsider both get the same 404.
+    for (const user of [people.member, people.outsider]) expect(await status(rsvpPublicEvent(db(), user, handle, "open-lunch-000000", { state: "going" }))).toBe(404);
+    expect(await status(rsvpEvent(db(), people.outsider, people.tenant, id, { state: "going", expectedVersion: 0 }))).toBe(404);
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false });
-    // Not admitted yet: a ministry member without access and an outsider both get the same 404 as an unknown event.
-    for (const user of [people.member, people.outsider]) expect(await status(rsvpPublicEvent(db(), user, handle, page.slug!, { state: "going" }))).toBe(404);
-    expect(await status(rsvpPublicEvent(db(), people.member, handle, "unknown-event", { state: "going" }))).toBe(404);
-    expect(await status(rsvpPublicEvent(db(), people.member, handle, page.slug!, { state: "maybe" }))).toBe(400);
-    // Admitted through a published community the event is placed in.
-    const { id: community } = await createCommunity(db(), people.owner, people.tenant, { name: "Lunch circle", slug: "lunch-circle" });
-    await fixture.admin.query("update communities set status='published' where id=$1", [community]);
-    await fixture.admin.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3)", [people.tenant, id, community]);
-    await fixture.admin.query("insert into community_memberships(tenant_id,community_id,user_id,status) values ($1,$2,$3,'active')", [people.tenant, community, people.member]);
-    await fixture.admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values ($1,$2,'community',$3,'admin_grant')", [people.tenant, people.member, community]);
+    expect(await status(rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "maybe" }))).toBe(400);
+    expect(await status(rsvpPublicEvent(db(), people.outsider, handle, "unknown-event", { state: "going" }))).toBe(404);
+    // A non-member, a member and an admin answer; capacity (2) is enforced for everyone.
+    expect(await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going" })).toEqual({ outcome: "ok", rsvp: "going" });
     expect(await rsvpPublicEvent(db(), people.member, handle, page.slug!, { state: "going" })).toEqual({ outcome: "ok", rsvp: "going" });
+    expect(await rsvpPublicEvent(db(), people.viewer, handle, page.slug!, { state: "going" })).toEqual({ outcome: "full" });
+    expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(2);
+    // The visitor sees only their own answer, cannot read the attendee list, and can cancel their own RSVP.
+    expect((await getEvent(db(), people.outsider, people.tenant, id)).rsvp).toBe("going");
+    expect(await status(eventRoster(db(), people.outsider, people.tenant, id, null))).toBe(404);
+    expect(await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "not_going" })).toEqual({ outcome: "ok", rsvp: "not_going" });
     expect((await publicMinistryEvent(db(), handle, page.slug!))?.going).toBe(1);
-    expect(await rsvpPublicEvent(db(), people.member, handle, page.slug!, { state: "not_going" })).toEqual({ outcome: "ok", rsvp: "not_going" });
+    // Hosts see the visitor in the attendee list; no CRM contact was created for anyone (a visitor RSVP creates no contact, consent or email).
+    expect((await eventRoster(db(), people.owner, people.tenant, id, null)).map((r) => r.userId)).toContain(people.outsider);
+    expect((await fixture.admin.query("select count(*)::int n from contacts where tenant_id=$1", [people.tenant])).rows[0].n).toBe(0);
+    // Unlisting stops visitor access and their row stops counting; another ministry's visitor cannot use this event.
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: false, online: false });
     expect(await status(rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going" }))).toBe(404);
+    expect(await status(getEvent(db(), people.outsider, people.tenant, id))).toBe(404);
+    // A listed draft is not open to visitors.
+    const draft = await event("Draft lunch", {}, false);
+    const dpage = await setEventPublicPage(db(), people.owner, people.tenant, draft, { listed: true, online: false });
+    expect(await status(rsvpPublicEvent(db(), people.outsider, handle, dpage.slug!, { state: "going" }))).toBe(404);
   });
 
   it("returns nothing once the page is unpublished", async () => {

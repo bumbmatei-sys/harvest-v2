@@ -123,11 +123,13 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.getByText("Main Street")).toHaveCount(0);
   expect((await pub.goto(`/l/${handle}/events/no-such-event`))?.status()).toBe(404);
   await pub.goto(`/l/${handle}/ministry`);
-  // The signed-in owner is not admitted to the event through a community, so RSVP answers the members-only line.
+  // A signed-in visitor RSVPs to a listed public event; the answer can be changed.
   const own = await page.context().newPage();
   await own.goto(`/l/${handle}/events/${slugs[0]}`);
   await own.getByRole("button", { name: "Going", exact: true }).click();
-  await expect(own.getByText("Only members can RSVP.")).toBeVisible();
+  await expect(own.getByText("You answered Going.")).toBeVisible();
+  await own.getByRole("button", { name: "Not going", exact: true }).click();
+  await expect(own.getByText("You answered Not going.")).toBeVisible();
   await own.close();
   // Give: the page's Give button opens the two-step flow. Step 1 takes no personal data; the currency comes from the fund; step 2 shows the real ways to give.
   await pub.goto(`/l/${handle}/ministry`);

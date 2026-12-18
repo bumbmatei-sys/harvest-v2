@@ -148,3 +148,35 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.ministry_public_give_pages(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ministry_public_give_pages(text) TO harvest_app;
+--> statement-breakpoint
+-- RSVP for any signed-in visitor on an event the ministry lists publicly. The admission of an RSVP is a "source" (events_sources); listing adds one constant
+-- source while the event is listed and published, so every existing rule applies unchanged to a visitor's row: capacity and waitlist, the visitor's own
+-- row only, roster for managers only, account export and erasure. An unlisted or draft event gives a visitor no source (RSVP refused), and a row stops
+-- counting when the event is unlisted. Body is that of 0059 plus the last branch.
+CREATE OR REPLACE FUNCTION public.events_sources(p_tenant uuid,p_event uuid,p_user text,p_now timestamptz,p_unmuted boolean DEFAULT false)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,pg_temp AS $$
+  SELECT coalesce(jsonb_object_agg(link_id || ':' || grant_key,
+    jsonb_build_object('epoch', epoch, 'until', valid_until)), '{}'::jsonb)
+  FROM (
+    SELECT (l.id::text || ':' || c.event_publication_epoch::text) AS link_id,'staff'::text AS grant_key,m.event_access_epoch AS epoch,NULL::timestamptz AS valid_until
+    FROM public.community_event_links l
+    JOIN public.communities c ON c.tenant_id=l.tenant_id AND c.id=l.community_id AND c.status='published'
+    JOIN public.community_memberships m ON m.tenant_id=l.tenant_id AND m.community_id=l.community_id
+      AND m.user_id=p_user AND (NOT p_unmuted OR NOT m.notifications_muted) AND m.status='active' AND m.role IN ('owner','admin','moderator','contributor')
+    WHERE l.tenant_id=p_tenant AND l.event_id=p_event
+    UNION ALL
+    SELECT l.id::text || ':' || c.event_publication_epoch::text,e.id::text,m.event_access_epoch,e.valid_until
+    FROM public.community_event_links l
+    JOIN public.communities c ON c.tenant_id=l.tenant_id AND c.id=l.community_id AND c.status='published'
+    JOIN public.community_memberships m ON m.tenant_id=l.tenant_id AND m.community_id=l.community_id
+      AND m.user_id=p_user AND (NOT p_unmuted OR NOT m.notifications_muted) AND m.status='active'
+    JOIN public.entitlements e ON e.tenant_id=l.tenant_id AND e.resource_type='community'
+      AND e.resource_id=l.community_id AND e.user_id=p_user AND e.revoked_at IS NULL
+      AND e.valid_from<=p_now AND (e.valid_until IS NULL OR e.valid_until>p_now)
+    WHERE l.tenant_id=p_tenant AND l.event_id=p_event
+    UNION ALL
+    SELECT 'public:' || pp.slug,'visitor'::text,'00000000-0000-0000-0000-000000000000'::uuid,NULL::timestamptz
+    FROM public.event_public_pages pp JOIN public.events ev ON ev.tenant_id=pp.tenant_id AND ev.id=pp.event_id
+    WHERE pp.tenant_id=p_tenant AND pp.event_id=p_event AND pp.listed AND ev.status='published' AND p_user IS NOT NULL
+  ) sources
+$$;
