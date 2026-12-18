@@ -88,9 +88,9 @@ test("member profile: directory link, activity, Message, own settings, sheet lin
     await expect(ruth.getByRole("heading", { name: "Member profile", level: 2 })).toBeVisible();
     await expect(ruth.getByText("Samuel Cole", { exact: true }).first()).toBeVisible();
     await expect(ruth.getByText("Member", { exact: true }).first()).toBeVisible();
-    await expect(ruth.getByText(/^Joined /)).toBeVisible();
+    await expect(ruth.getByText(/^Joined /).filter({ visible: true })).toBeVisible();
     await expect(ruth.getByRole("link", { name: "Thursday study notes" })).toBeVisible();
-    await expect(ruth.getByText("Bring your Bibles and a friend.")).toBeVisible();
+    await expect(ruth.getByText("Bring your Bibles and a friend.").filter({ visible: true })).toBeVisible();
     // Another member's profile has no settings and shows only what the community already shows.
     await expect(ruth.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
     await expect(ruth.getByText(/@example\.test/)).toHaveCount(0);
@@ -112,8 +112,8 @@ test("member profile: directory link, activity, Message, own settings, sheet lin
     await ruth.getByRole("link", { name: "View profile of Ruth Adams" }).click();
     await expect(ruth.getByRole("heading", { name: "Your profile", level: 2 })).toBeVisible();
     await expect(ruth.getByRole("button", { name: "Message", exact: true })).toHaveCount(0);
-    await expect(ruth.getByText("Reply", { exact: true })).toBeVisible();
-    await expect(ruth.getByText("I will be there.")).toBeVisible();
+    await expect(ruth.getByText("Reply", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(ruth.getByText("I will be there.").filter({ visible: true })).toBeVisible();
     await scene(ruth, "own-profile");
     await ruth.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(ruth.getByRole("link", { name: "Name and language" })).toBeVisible();
@@ -134,7 +134,7 @@ test("member profile: directory link, activity, Message, own settings, sheet lin
     await owner.goto(`/communities/${slug}/chat`);
     await owner.getByRole("textbox", { name: "Write a message" }).fill("Welcome, everyone.");
     await owner.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect(owner.locator("article").getByText("Welcome, everyone.", { exact: true })).toBeVisible();
+    await expect(owner.locator("article").getByText("Welcome, everyone.", { exact: true }).filter({ visible: true })).toBeVisible();
     await sam.goto(`/communities/${slug}/chat`);
     await sam.getByRole("button", { name: "View profile of Pastor Daniel Brooks" }).click();
     await sam.getByRole("link", { name: "View full profile" }).click();

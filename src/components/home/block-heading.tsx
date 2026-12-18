@@ -12,6 +12,6 @@ export function BlockHeading({ id, title, href, seeAll, badge, plain, hideLinkOn
     {href && <Link href={href} aria-describedby={id} className={cn(hideLinkOnPhone && "max-lg:hidden", "text-muted-foreground hover:text-foreground [[data-unified-phone]_&]:max-lg:text-[var(--hv-link)] [[data-unified-phone]_&]:max-lg:hover:text-[var(--hv-link)] [[data-unified-phone]_&]:max-lg:text-[13px] [[data-unified-phone]_&]:max-lg:font-semibold [[data-unified-phone]_&_svg]:max-lg:hidden relative inline-flex min-h-8 items-center gap-[5px] rounded-md text-xs whitespace-nowrap outline-none after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50")}>
       {seeAll}{!plain && <ArrowRight aria-hidden="true" className="size-3.5" />}
     </Link>}
-    {badge !== undefined && badge > 0 && <span data-home-badge className="bg-[var(--hv-avatar)] text-foreground inline-flex min-w-5 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-medium">{badge}</span>}
+    {badge !== undefined && badge > 0 && <span data-home-badge className="bg-[var(--hv-avatar)] text-foreground inline-flex min-w-5 items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium">{badge}</span>}
   </div>;
 }

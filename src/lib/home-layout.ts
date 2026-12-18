@@ -37,14 +37,14 @@ export const homeLayoutInput = z.object({
 export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
 
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
-export function homeBlockOrder(layout: HomeLayout): HomeBlockId[] {
+export function homeBlockOrder(layout: HomeLayout, fallback: readonly HomeBlockId[] = defaultBlockOrder): HomeBlockId[] {
   const saved = layout.order ?? [];
-  return [...saved, ...defaultBlockOrder.filter((id) => !saved.includes(id))];
+  return [...saved, ...fallback.filter((id) => !saved.includes(id))];
 }
 
 /** Sorts the page's phone blocks by the person's order. Blocks that are not editable (the page-wide empty state) keep their place at the end. */
-export function arrangeHomeBlocks<T extends { id: string }>(blocks: readonly T[], layout: HomeLayout): T[] {
-  const order = homeBlockOrder(layout) as string[];
+export function arrangeHomeBlocks<T extends { id: string }>(blocks: readonly T[], layout: HomeLayout, fallback: readonly HomeBlockId[] = defaultBlockOrder): T[] {
+  const order = homeBlockOrder(layout, fallback) as string[];
   const rank = (block: T) => { const index = order.indexOf(block.id); return index === -1 ? order.length : index; };
   return blocks.map((block, index) => ({ block, index })).sort((a, b) => rank(a.block) - rank(b.block) || a.index - b.index).map(({ block }) => block);
 }

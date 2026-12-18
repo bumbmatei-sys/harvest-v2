@@ -46,14 +46,17 @@ function Checklist({ legend, items, selected, onChange }: { legend: string; item
  * form and route exist only on Connect events, and Unknown (no recorded source) stands alone, so
  * the editor offers only combinations the server accepts.
  */
-export function SourceRuleEditor({ initial, options, error: loadError, onRetry, onBack, onStage, names, submitLabel }: {
-  initial?: SourceRule; options: SourceOptions | null; error: string; onRetry: () => void; onBack: () => void; submitLabel: string;
+export function SourceRuleEditor({ initial, resume, onChange, options, error: loadError, onRetry, onBack, onStage, names, submitLabel }: {
+  initial?: SourceRule;
+  /** The rule being typed, kept by the parent: the editor starts from it when it is mounted again (the filter panel moves between the popover and the phone sheet on a resize). */
+  resume?: SourceRule | null; onChange?: (rule: SourceRule) => void; options: SourceOptions | null; error: string; onRetry: () => void; onBack: () => void; submitLabel: string;
   /** Returns an error message, or null when the rule was staged. */
   onStage: (rule: SourceRule, names: Record<string, string>) => string | null;
   names: Record<string, string>;
 }) {
   const t = useTranslations("Crm"), id = useId();
-  const [rule, setRule] = useState<SourceRule>(initial ?? empty()), [error, setError] = useState("");
+  const [rule, setRule] = useState<SourceRule>(resume ?? initial ?? empty()), [error, setError] = useState("");
+  useEffect(() => { onChange?.(rule); }, [rule, onChange]);
   const connectOnly = rule.kinds.length === 1 && rule.kinds[0] === "connect", hostedOnly = rule.kinds.length === 1 && rule.kinds[0] === "form", unknown = rule.kinds.includes("unknown");
   const update = (patch: Partial<SourceRule>) => { setRule((current) => ({ ...current, ...patch })); setError(""); };
   function toggleKind(kind: SourceKind, checked: boolean) {

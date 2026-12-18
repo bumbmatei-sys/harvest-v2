@@ -85,8 +85,8 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: "Draft", exact: true }).click();
   await expect(rows).toHaveCount(2);
-  await page.locator("[data-campaigns-more]").click();
-  await expect(page.getByRole("menuitemradio", { name: /status/i })).toBeVisible();
+  await page.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-campaigns-more]").click();
+  await expect(page.getByRole(unifiedNavOn ? "button" : "menuitemradio", { name: /status/i })).toBeVisible();
   await page.keyboard.press("Escape");
   await tapAdd(page);
   const picker = page.getByRole("dialog");

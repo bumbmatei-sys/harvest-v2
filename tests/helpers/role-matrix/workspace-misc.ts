@@ -45,7 +45,9 @@ export const workspaceMiscCases = areaCases<Records>("", [
   row("/communities/[communityId]/catalog", "PUT", p("catalog:manage", 404), 400, {}, [catalogItems, communities]),
   row("/communities/[communityId]/picture", "GET", p("communities:read", 403), 404),
   row("/communities/[communityId]/picture/cover", "GET", p("communities:read", 403), 404),
+  row("/communities/[communityId]/cover-image/cover", "GET", p("communities:read", 403), 404),
   row("/communities/[communityId]/picture/cover/uploads/[fileId]/confirm", "POST", p("communities:manage", 403), 404, {}, [files]),
+  row("/communities/[communityId]/cover-image/cover/uploads/[fileId]/confirm", "POST", p("communities:manage", 403), 404, {}, [files]),
   row("/communities/email-suppressions", "GET", { staff: managers, grants: ["communities"], denied: 403 }, 200),
   // Connect privacy records and Discover listings.
   row("/connect/contact-decrypt-audit", "GET", p("connect:privacy", 404), 200),

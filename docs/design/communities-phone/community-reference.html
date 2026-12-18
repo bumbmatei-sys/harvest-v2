@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--blue:#1672eb;--ink:#202326;--muted:#777e87;--line:#e5e8eb;--bg:#f6f7f8}
+body{margin:0;background:#e6e9ed;color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;padding:0;transition:background .15s,transform .12s}
+button:active{transform:scale(.97)}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.app{height:100dvh;min-height:510px;max-width:460px;margin:auto;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column}
+header{background:#fff;border-bottom:1px solid var(--line);z-index:4}
+.head{padding:12px 14px;display:flex;align-items:center;gap:9px;min-height:66px}
+.icon{width:34px;height:36px;flex-shrink:0;border-radius:12px}
+.icon:hover{background:#f0f2f4}
+.grow{flex:1;min-width:0}
+.left{text-align:left;justify-content:flex-start}
+.logo{width:38px;height:38px;background:#e5eee7;color:#41694d;display:grid;place-items:center;border-radius:12px;flex-shrink:0}
+.logo svg{width:24px;height:24px}
+.title{font-size:16px;font-weight:650;letter-spacing:-.4px;display:flex;align-items:center;gap:4px}
+.title svg{width:15px;height:15px}
+small,.muted{color:var(--muted);font-size:12px;line-height:1.5}
+small{display:block;margin-top:3px}
+.topTabs{display:flex;padding:0 20px;gap:30px}
+.topTabs button{height:42px;font-size:13px;font-weight:500;position:relative;color:#757c85}
+.topTabs .active{color:#1e2329;font-weight:650}
+.topTabs .active:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2.5px;border-radius:4px;background:#202326}
+main{flex:1;overflow-y:auto;padding:17px 15px 115px;scrollbar-width:none;overscroll-behavior:contain}
+main::-webkit-scrollbar,.scroll::-webkit-scrollbar{display:none}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;letter-spacing:-.8px;line-height:1.25;font-weight:680}
+h2{font-size:18px;letter-spacing:-.5px;line-height:1.35}
+h3{font-size:15px;letter-spacing:-.25px;line-height:1.4}
+p{line-height:1.55;font-size:14px}
+.sub{color:var(--muted);margin-top:5px;font-size:13px}
+.row{display:flex;align-items:center;gap:11px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.section{display:flex;align-items:center;justify-content:space-between;margin:23px 1px 11px;font-size:16px;font-weight:650;letter-spacing:-.4px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;overflow:hidden;margin-bottom:12px}
+.pad{padding:16px}
+.item{display:flex;align-items:center;justify-content:flex-start;text-align:left;width:100%;padding:14px 13px;gap:12px;min-height:63px}
+.item+.item{border-top:1px solid #eef0f2}
+.item:hover{background:#f8f9fa}
+.item strong{display:block;font-size:14px;font-weight:600;letter-spacing:-.2px}
+.item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item>svg:last-child{width:17px;color:#a1a7ad}
+.tile{display:grid;place-items:center;width:41px;height:41px;border-radius:13px;flex-shrink:0;background:#f0f2f4;color:#565e67}
+.badge{font-size:11px;color:white;background:var(--blue);min-width:21px;height:21px;display:grid;place-items:center;border-radius:20px;padding:0 6px;font-weight:600}
+.tag{font-size:11px;background:#f1f3f5;border-radius:7px;color:#656c75;padding:5px 8px;white-space:nowrap}
+.ava{display:grid;place-items:center;height:39px;width:39px;border-radius:50%;font-size:13px;letter-spacing:-.4px;font-weight:600;flex-shrink:0;position:relative}
+.online:after{content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;background:#50ac78;border:2px solid white;border-radius:50%}
+.stack{display:flex;padding-left:7px}
+.stack .ava{width:28px;height:28px;font-size:10px;margin-left:-7px;border:2px solid #fff}
+nav{position:absolute;bottom:calc(13px + env(safe-area-inset-bottom));left:13px;right:13px;border:1px solid #dfe3e6;box-shadow:0 5px 22px #1a25300e,0 1px 3px #00000005;background:#fffffff8;backdrop-filter:blur(16px);border-radius:33px;padding:6px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+nav button{width:20%;height:49px;flex-direction:column;gap:3px;border-radius:26px;font-size:10.5px;font-weight:500;color:#737b84;position:relative}
+nav button.active{background:#e8ebed;color:#1c2024;font-weight:600}
+nav button svg{width:21px;height:21px}
+.dot{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:10px;background:var(--blue);border:1.5px solid white}
+.primary,.secondary{padding:0 14px;min-height:39px;border-radius:11px;font-size:13px;font-weight:550;white-space:nowrap}
+.primary{color:#fff;background:var(--blue)}
+.primary svg,.secondary svg{width:17px;height:17px}
+.secondary{background:#f2f4f6;border:1px solid #e8eaed}
+.full{width:100%;margin-top:14px;min-height:44px}
+.link{color:var(--blue);font-size:13px;font-weight:550;letter-spacing:0}
+.link svg{width:16px;height:16px}
+.scroll{overflow-x:auto;display:flex;gap:7px;scrollbar-width:none;margin:17px 0}
+.chip{padding:0 13px;height:33px;border-radius:20px;white-space:nowrap;color:#707780;font-size:13px;font-weight:500;flex-shrink:0}
+.chip.active{background:#e4e7ea;color:#22272b;font-weight:600}
+.cover{height:142px;position:relative;overflow:hidden;background:#d9e3dd}
+.cover svg{width:100%;height:100%;display:block;stroke:none}
+.heroBody{padding:0 16px 17px;position:relative}
+.heroLogo{width:55px;height:55px;border-radius:17px;border:4px solid white;margin-top:-28px;background:#e6eee6;color:#41694d;display:grid;place-items:center;position:relative}
+.heroLogo svg{width:29px;height:29px}
+.heroBody h1{margin-top:10px;font-size:22px}
+.heroBody p{font-size:13px;color:#68717a;margin:6px 0 15px}
+.memberStatus{position:absolute;right:15px;top:39px;display:flex;align-items:center;color:#476d55;gap:4px;font-size:11px;font-weight:550}
+.memberStatus svg{width:14px;height:14px}
+.eyebrow{font-size:10px;font-weight:650;letter-spacing:1px;text-transform:uppercase;color:#7a8490}
+.productRail{display:flex;gap:12px;overflow:auto;scrollbar-width:none;margin:0 -15px;padding:0 15px 3px;scroll-snap-type:x mandatory}
+.productRail::-webkit-scrollbar{display:none}
+.productCard{width:190px;flex-shrink:0;scroll-snap-align:start;scroll-margin-left:15px;display:block;text-align:left;background:#fff;border-radius:15px;border:1px solid var(--line);overflow:hidden}
+.productCard .inner{padding:12px}
+.productCard h3{margin:5px 0;font-size:14px}
+.productCard small{font-size:11px}
+.art{height:113px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.art>svg{width:100%;height:100%;stroke:none}
+.art .artIcon{position:absolute;top:9px;left:9px;background:#ffffffdf;color:#252c33;border-radius:9px;padding:6px;display:flex}
+.art .artIcon svg{width:15px;height:15px}
+.art.big{height:176px;border-radius:14px}
+.art.mini{width:78px;height:65px;border-radius:10px;flex-shrink:0}
+.art.mini .artIcon{display:none}
+.progress{height:5px;background:#edf0f3;border-radius:5px;overflow:hidden;margin-top:9px}
+.progress div{background:#3785ec;height:100%;border-radius:5px}
+.price{font-size:13px;font-weight:650;color:#242b33}
+.included{color:#357052;font-size:11px;font-weight:600}
+.productRow{display:flex;width:100%;align-items:center;text-align:left;justify-content:flex-start;gap:12px;padding:12px}
+.productRow+.productRow{border-top:1px solid #eef0f2}
+.productRow h3{font-size:14px;margin:3px 0}
+.productRow>svg{width:16px;color:#9da4ac}
+.post{padding:16px}
+.post h2{margin:15px 0 7px;font-size:17px}
+.post p{color:#515961;white-space:pre-wrap;overflow-wrap:anywhere}
+.postbody{display:block;text-align:left;width:100%}
+.postfoot{display:flex;align-items:center;gap:20px;padding-top:13px;margin-top:15px;border-top:1px solid #edf0f2}
+.postfoot button{font-size:13px;color:#6b737d}
+.postfoot svg{width:18px;height:18px}
+.postfoot .liked{color:#dc4f63}
+.liked svg{fill:currentColor}
+.pinned{display:flex;gap:5px;color:#8a7047;font-size:11px;font-weight:600;align-items:center;margin-bottom:13px}
+.pinned svg{width:14px;height:14px}
+.date{border:1px solid #e5e9ee;background:#f8f9fa;border-radius:13px;min-width:51px;padding:8px;text-align:center;display:flex;flex-direction:column;font-size:21px;font-weight:650}
+.date span{font-size:10px;color:var(--blue);letter-spacing:.8px;margin-bottom:2px}
+.info{display:flex;gap:10px;align-items:center;color:#646d76;font-size:13px;margin-top:14px}
+.info svg{width:17px;height:17px}
+.shade{position:absolute;inset:0;background:#11182740;z-index:20;display:flex;align-items:flex-end}
+.sheet{width:100%;background:#fff;border-radius:24px 24px 0 0;padding:10px 19px calc(24px + env(safe-area-inset-bottom));max-height:91%;overflow:auto;animation:rise .2s ease-out;scrollbar-width:none}
+.handle{margin:0 auto 15px;width:39px;height:4px;background:#dce0e4;border-radius:5px}
+.sheetHead{margin-bottom:15px}
+.sheet h2{font-size:20px}
+.sheet .item{padding:13px 3px;min-height:54px}
+.sheet .item>svg:first-child{color:#59616a}
+.sheet p{color:#646c75;margin:6px 0 15px}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+input,textarea,select{width:100%;padding:13px;border:1px solid #e1e4e8;border-radius:12px;background:white;outline:none;font-size:15px;min-width:0}
+input:focus,textarea:focus,select:focus{border-color:#85b4f1;box-shadow:0 0 0 3px #1672eb0a}
+textarea{resize:none;line-height:1.55}
+label{display:block;font-size:13px;font-weight:550;margin:15px 0 7px}
+.search{display:flex;gap:8px;align-items:center;background:white;border:1px solid #e2e5e9;border-radius:13px;padding:0 13px;margin:15px 0;color:#8a929a}
+.search input{border:0;padding:12px 0;color:var(--ink);box-shadow:none}
+.search svg{width:18px}
+.switch{width:43px;height:25px;border-radius:18px;background:#d8dce2;padding:3px;justify-content:flex-start;flex-shrink:0}
+.switch:before{content:"";height:19px;width:19px;border-radius:50%;box-shadow:0 1px 4px #0002;background:white}
+.switch.on{background:var(--blue);justify-content:flex-end}
+[hidden]{display:none!important}
+.toast{position:absolute;bottom:95px;left:50%;transform:translateX(-50%);border-radius:14px;background:#252932;color:white;padding:13px 17px;font-size:13px;z-index:40;width:max-content;max-width:90%;text-align:center}
+.roomhead{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.roomhead .icon{background:#fff;border:1px solid var(--line)}
+.bubble{padding:11px 14px;border-radius:5px 17px 17px 17px;background:#fff;border:1px solid #e5e8eb;max-width:83%;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.mine{margin-left:auto;background:#1672eb;color:white;border:0;border-radius:17px 5px 17px 17px}
+.message{margin:15px 0}
+.message small{font-size:11px;margin:0 0 5px}
+.composer{position:absolute;left:13px;right:13px;bottom:calc(87px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;padding:5px 6px 5px 14px;background:white;border-radius:25px;border:1px solid #dde2e7;box-shadow:0 3px 12px #00000008;z-index:4}
+.composer input{border:0;padding:8px 0;box-shadow:none}
+.composer button{width:36px;height:36px;background:var(--blue);border-radius:50%;color:white;flex-shrink:0}
+.composer svg{width:18px;height:18px}
+.empty{text-align:center;padding:32px 16px;color:#7a838e}
+.empty svg{width:31px;height:31px;margin-bottom:12px}
+.empty h3{color:#343b42;margin-bottom:5px}
+.rule{margin:19px 0}
+.rule p{margin:5px 0}
+.reader{font:18px/1.8 Georgia,serif;color:#3b3b38;padding:15px 2px}
+.reader p{font:inherit;color:inherit;white-space:pre-wrap}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.slots button{border:1px solid #e0e5eb;border-radius:10px;padding:12px 5px;font-size:13px}
+.slots .selected{color:var(--blue);border-color:var(--blue);background:#edf5ff}
+.tick{width:24px;height:24px;border:1.5px solid #dce1e6;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.tick.on{color:white;background:#3c9265;border-color:#3c9265}
+.tick svg{width:15px;height:15px}
+@media(max-width:350px){.head{padding-inline:9px;gap:5px}.title{font-size:14px}main{padding-inline:12px}.item{gap:9px;padding-inline:10px}.topTabs{gap:22px}.productRow{gap:8px}.art.mini{width:66px}nav button{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header id="head"></header>
+<main id="main"></main>
+<form class="composer" id="composer" hidden onsubmit="send(event)"></form>
+<nav id="nav"></nav>
+<div class="shade" id="shade" hidden onclick="if(event.target===this)closeSheet()">
+<div class="sheet"><div class="handle"></div><div class="between sheetHead"><h2 id="sheetTitle"></h2><button class="icon" onclick="closeSheet()" aria-label="Close" id="close"></button></div><div id="sheetBody"></div></div>
+</div>
+<div class="toast" hidden id="toast"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const paths={
+back:'M20 12H4m7-7-7 7 7 7',right:'m9 5 7 7-7 7',down:'m6 9 6 6 6-6',close:'M6 6l12 12M6 18 18 6',plus:'M12 5v14M5 12h14',check:'m5 12 4 4L19 6',
+search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+leaf:'M12 22v-8C12 6 17 4 22 4c0 8-4 10-10 10ZM12 17C12 10 8 8 2 8c0 7 4 9 10 9ZM6 22h12',
+chat:'M21 11a9 9 0 0 1-12 8.5L3 21l1.5-6A9 9 0 1 1 21 11Z',
+forum:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM7 9h10M7 13h7',
+calendar:'M5 5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 2v6m10-6v6M3 11h18M8 15h2m4 0h2M8 18h2',
+mail:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 6l9 7 9-7',
+heart:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z',
+people:'M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2a7 7 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6',
+book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v15',
+announce:'M3 8h5l12-5v17L8 15H3ZM8 8v7m-3 0 2 6h4l-2-6',
+bell:'M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
+shield:'M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6ZM8 12l3 3 5-6',
+link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+pen:'M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4L11 17l-5 1 1-5ZM15 5l4 4',
+pin:'m14 3 7 7-3 1-4 4 1 4-10-10 4 1 4-4ZM9 15l-6 6',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+map:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+send:'M22 2 7 17M22 2l-7 20-4-9-9-4Z',
+copy:'M9 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2ZM15 5V3H3v13h1',
+home:'M3 10l9-8 9 8v10H15v-7H9v7H3Z',
+course:'M2 9l10-5 10 5-10 5ZM6 11v6q6 5 12 0v-6m4-2v8',
+video:'M4 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM17 10l5-3v10l-5-3',
+box:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7 5l9 5',
+download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+play:'M8 5v14l11-7Z',
+more:'M5 12h.2M12 12h.2M19 12h.2',
+globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3q-8 9 0 18 8-9 0-18Z',
+edit:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h4m4 0h10M8 4v4m9 2v4M7 16v4'
+};
+const I=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path ${n==='more'?'stroke-width="3.6"':''} d="${paths[n]||paths.chat}"/></svg>`;
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('close').innerHTML=I('close');
+const names=['Paul Grant','Daniel Pop','Maria Ionescu','Andrei Stan','Ruth Lane','Esther Wilson','Alex David','Community support'];
+const roles=['Host','Moderator','Member','Member','Host','Member','Member','Support'];
+const colors=[['#dfe9f8','#375984'],['#e3eee4','#447154'],['#f5e6da','#996445'],['#e9e3f6','#775aa6'],['#f7e0e8','#a85578'],['#dceef0','#357780'],['#f3ead4','#8d702d'],['#e5e9ee','#536170']];
+const ava=i=>`<span class="ava ${[1,2,4].includes(i)?'online':''}" style="background:${colors[i][0]};color:${colors[i][1]}">${names[i].split(' ').map(s=>s[0]).join('')}</span>`;
+const tabs=['Home','Chat','Forum','Events','Messages'],icons=['home','chat','forum','calendar','mail'];
+const groups=[['Harvest Community',148,'leaf','harvest','A place to grow in faith, build meaningful relationships and put the Gospel into practice.'],['Prayer Room',48,'heart','prayer','A space to pray together, share requests and celebrate answered prayers.'],['Discipleship',32,'book','discipleship','Follow Jesus together through Scripture, friendship and practical discipleship.']];
+const products=[
+{title:'Foundations of faith',type:'Course',icon:'course',meta:'4 lessons · 24 min',price:0,desc:'Build a steady foundation through Scripture, prayer and everyday practice.',action:'Start course'},
+{title:'Bible study guide',type:'E-book',icon:'book',meta:'4 chapters · Digital guide',price:0,desc:'A practical study companion with reading prompts, reflection questions and space to apply Scripture.',action:'Read e-book'},
+{title:'Leadership coaching',type:'Coaching',icon:'video',meta:'45 min · One-to-one',price:49,desc:'A focused conversation with Paul to clarify your next step in ministry and leadership.',action:'Book a session'},
+{title:'The Growth Circle',type:'Membership',icon:'people',meta:'Monthly membership',price:9,desc:'Monthly conversations, thoughtful resources and a smaller group to grow alongside.',action:'Join membership'},
+{title:'Stories that connect',type:'Workshop',icon:'calendar',meta:'90 min · Live online',price:25,desc:'Learn to tell clear, meaningful stories and share your testimony with confidence.',action:'Reserve a place'},
+{title:'A life of prayer',type:'Course',icon:'course',meta:'4 lessons · 24 min',price:0,desc:'Develop a prayer rhythm you can return to every day.',action:'Start course'}
+];
+const lessons=[
+['A foundation of faith','Read John 1:1–18. Notice the words light, life and grace. What do these words tell you about Jesus?\n\nWrite one phrase that stands out. Ask God to help you live in the light of that truth today.'],
+['Building a rhythm of prayer','Pause and become aware of God’s presence. Give thanks for one good thing. Bring a need before Him and leave room for quiet reflection.\n\nChoose a time you can return to tomorrow.'],
+['Living in community','Read Acts 2:42–47. What did the believers share with one another?\n\nChoose one person in your community and send them a word of encouragement today.'],
+['Putting faith into practice','Read James 1:22–25. Consider one practical way to respond to what you have learned.\n\nWrite down your next step and share it with someone you trust.']
+];
+const prayerLessons=[['Making room for prayer','Read Mark 1:35. Find a quiet place and set aside ten minutes to be with God.'],['Learning to listen','Read 1 Samuel 3. Pause after you pray and reflect on the passage.'],['Praying for others','Read 1 Timothy 2:1–4. Write down three people to pray for this week.'],['A lasting rhythm','Choose a place and a time for prayer. Invite a friend to join you once a week.']];
+const chapters=[
+['Before you begin','Find a quiet place. Open your Bible and begin with a simple prayer for understanding.\n\nChoose a short passage. Read it slowly twice. The goal is to pay attention to what the passage actually says.'],
+['Observe the passage','Who is speaking? Who is the audience? What happens before and after the passage?\n\nUnderline repeated words and write a one-sentence summary in your own words.'],
+['Understand the meaning','Consider the historical setting and the author’s purpose. What would the first readers have understood?\n\nCompare your observations with the surrounding verses.'],
+['Respond in faith','What does this passage reveal about God? Is there a command to follow, a promise to trust or an attitude to change?\n\nChoose one response you can put into practice this week.']
+];
+const library=products.map((p,i)=>({done:i===0?[0]:[],notes:{},page:0,booking:null,joined:false}));
+const categories=['All','Announcements','Discussion','Prayer'];
+function seed(g){
+return {attached:[[0,1,2,3,4],[5,1,2],[0,2,4,5]][g],filter:'All',productFilter:'All',notify:true,unread:[1,2],drafts:{},eventFilter:0,
+channels:[['General','chat',2,'#e7effc','#4775b7'],['Prayer requests','heart',1,'#f9e8ec','#b35b75'],['Introductions','people',0,'#eae6f8','#8063b7'],['Bible study','book',0,'#e4f0e9','#4f8564'],['Announcements','announce',0,'#f6eddc','#a17b36']],
+messages:{c0:[[1,'Good morning, everyone. What are you grateful for today?','09:12'],[2,'A quiet morning and time with my family.','09:18']],c1:[[2,'Please pray for our outreach team this Saturday.','08:45'],[1,'Praying with you, Maria.','09:03']],c2:[[3,'Hi everyone! I’m Andrei from Cluj. Happy to be here.','Yesterday']],c3:[[0,'This week we’re reading John 15.','Yesterday']],c4:[[1,'Sunday gathering at 6 PM. RSVP in Events.','Yesterday']],d1:[[1,'How has your week been?','10:24']],d2:[[2,'Looking forward to Sunday!','Yesterday']],d7:[[7,'We are here to help.','Monday']]},
+posts:[{author:0,title:'Growing together in faith',body:'Welcome to '+groups[g][0]+'. What brought you here? We would love to get to know you.',cat:'Announcements',pin:true,likes:12,time:'Yesterday',comments:[[2,'So glad to be part of this community.','Yesterday']]},{author:1,title:'What are you reading this week?',body:'I am spending time in the Gospel of John. What has encouraged you recently?',cat:'Discussion',likes:5,time:'2 hours ago',comments:[[4,'John 15 has been on my heart all week.','1 hour ago']]},{author:2,title:'Pray for our city',body:'This Saturday we’re sharing the Gospel. Would you pray for open hearts?',cat:'Prayer',likes:8,time:'4 hours ago',comments:[]}],
+events:[{title:g===1?'Advent prayer evening':'Sunday community gathering',day:'20',month:'DEC',date:'Sunday, December 20, 2026',time:'18:00–19:00',place:'Online · '+groups[g][0],host:1,going:48,cap:150,desc:'An hour to connect, share encouragement and reflect on the week together.'},{title:'Christmas prayer evening',day:'23',month:'DEC',date:'Wednesday, December 23, 2026',time:'19:30–20:15',place:'Online · Prayer Room',host:2,going:24,cap:80,desc:'A quiet evening of Scripture, worship and prayer for families and friends.'},{title:'New year Bible study',day:'03',month:'JAN',date:'Sunday, January 3, 2027',time:'17:00–18:30',place:'Community hall · Cluj-Napoca',host:0,going:16,cap:40,desc:'Bring your Bible and join us as we begin the new year in John.'}]}}
+const states=groups.map((_,i)=>seed(i));
+let g=0,S=states[0],tab=0,sub=0,room=null,thread=null,home=false,timer,selectedDay=0,selectedTime=0;
+const section=(s,r='')=>`<div class="section"><span>${s}</span>${r}</div>`;
+const item=(ico,title,action,desc='')=>`<button class="item" onclick="${action}">${I(ico)}<span class="grow"><strong>${title}</strong>${desc?`<small>${desc}</small>`:''}</span>${I('right')}</button>`;
+const empty=(title,desc,icon='chat')=>`<div class="card empty">${I(icon)}<h3>${title}</h3><p>${desc}</p></div>`;
+const stack=()=>`<span class="stack">${[2,1,3,4].map(ava).join('')}</span>`;
+function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,2400)}
+function sheet(t,b){$('sheetTitle').textContent=t;$('sheetBody').innerHTML=b;$('shade').hidden=false;document.querySelector('.sheet').scrollTop=0}
+function closeSheet(){$('shade').hidden=true}
+function go(i){closeSheet();home=false;tab=i;room=null;thread=null;if(i===0)sub=0;render()}
+function homeTab(i){closeSheet();tab=0;sub=i;room=null;thread=null;home=false;render()}
+function render(keep=false){
+let pos=$('main').scrollTop;
+$('composer').hidden=true;$('main').style.paddingBottom='115px';$('nav').hidden=home;
+if(home){
+$('head').innerHTML=`<div class="head"><div class="logo">${I('leaf')}</div><div><div class="title">Harvest</div><small>Connect</small></div></div>`;
+$('main').innerHTML=`<h1>Communities</h1><p class="sub">Your spaces to connect and grow.</p>${section('Your communities')}<div class="card">${groups.map((a,i)=>`<button class="item" onclick="openGroup(${i})"><span class="logo">${I(a[2])}</span><span class="grow"><strong>${a[0]}</strong><small>${a[1]} members · ${states[i].attached.length} products</small></span>${I('right')}</button>`).join('')}</div>`;return}
+$('head').innerHTML=`<div class="head"><button class="icon" aria-label="Back to Harvest" onclick="leave()">${I('back')}</button><button class="left grow" onclick="menu()"><span class="logo">${I(groups[g][2])}</span><span class="grow"><span class="title">${groups[g][0]}${I('down')}</span><small>${groups[g][1]} members</small></span></button><button class="icon" aria-label="Search" onclick="search()">${I('search')}</button><button class="icon" aria-label="Community menu" onclick="menu()">${I('more')}</button></div>${tab===0?`<div class="topTabs">${['Overview','Products','About'].map((x,i)=>`<button class="${sub===i?'active':''}" onclick="homeTab(${i})">${x}${i===1?` <span style="font-size:11px;color:#9299a1">${S.attached.length}</span>`:''}</button>`).join('')}</div>`:''}`;
+$('nav').innerHTML=tabs.map((x,i)=>`<button class="${tab===i?'active':''}" onclick="go(${i})" aria-label="${x}">${I(icons[i])}${x}${((i===4&&S.unread.length)||(i===1&&S.channels.some(c=>c[2])))&&i!==tab?'<span class="dot"></span>':''}</button>`).join('');
+$('main').innerHTML=room!==null?conversation():thread!==null?postDetail():[community,chat,forum,events,messages][tab]();
+$('main').scrollTop=keep?pos:0;
+if(room!==null||thread!==null){
+$('composer').hidden=false;$('main').style.paddingBottom='160px';
+let key=room??'p'+thread;
+$('composer').innerHTML=`<input id="draft" placeholder="${room!==null?'Write a message…':'Write a comment…'}" value="${E(S.drafts[key]||'')}" autocomplete="off" oninput="S.drafts[room??'p'+thread]=this.value"><button type="submit" aria-label="Send">${I('send')}</button>`;
+if(room!==null)$('main').scrollTop=$('main').scrollHeight;
+}}
+function openGroup(i){g=i;S=states[i];go(0)}
+function leave(){closeSheet();home=true;room=null;thread=null;render()}
+function landscape(){
+let palette=[['#a8c9da','#f7e4bf','#98afa3','#738e7d','#405c4c'],['#9baccd','#f2d5bf','#a4a8ba','#777f9b','#48536e'],['#bed6cb','#f1e9cb','#a1bba4','#76967c','#466958']][g];
+return `<div class="cover"><svg viewBox="0 0 360 142" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${palette[0]}"/><stop offset="1" stop-color="${palette[1]}"/></linearGradient></defs><rect width="360" height="142" fill="url(#sky)"/><circle cx="252" cy="50" r="25" fill="#fff5d8" opacity=".92"/><g fill="#fff" opacity=".48"><path d="M25 42q10-14 23-6Q62 14 81 33q18-4 25 9Z"/><path d="M180 31q8-11 17-6 12-18 27 3l13 3Z"/></g><path d="M0 94 48 62 81 80 128 46 163 75 188 63 223 85 277 53 310 81 360 64V142H0" fill="${palette[2]}"/><path d="M0 85Q80 66 163 104T360 83V142H0" fill="${palette[3]}"/><path d="M0 120Q78 85 155 108T360 92V142H0" fill="${palette[4]}"/><path d="M146 142q-9-16 32-27t28-17q35 9-8 21t-12 23" fill="#d9cfac" opacity=".75"/><g fill="${palette[4]}">${[12,25,42,59,75,297,315,331,346].map((x,i)=>`<path d="M${x} 117v-${24+i%3*10}l-9 18h5l-8 11h24l-8-11h5l-9-${18}Z"/>`).join('')}</g><g stroke="#526a6b" fill="none" stroke-width="1.25"><path d="M133 27q5-5 10 0 5-5 10 0M155 37q4-4 8 0 4-4 8 0M113 36q3-3 6 0 3-3 6 0"/></g></svg></div>`}
+function hero(){return `<div class="card">${landscape()}<div class="heroBody"><div class="heroLogo">${I(groups[g][2])}</div><span class="memberStatus">${I('check')}Joined</span><h1>${groups[g][0]}</h1><p>${groups[g][4]}</p><div class="between"><button class="row" onclick="members()">${stack()}<span class="muted">${groups[g][1]} members</span></button><button class="secondary" style="min-height:34px" onclick="invite()">${I('plus')}Invite</button></div></div></div>`}
+function community(){
+if(sub===1)return catalog();
+if(sub===2)return about();
+return `${hero()}${section('Featured products',`<button class="link" onclick="homeTab(1)">View all ${I('right')}</button>`)}
+${S.attached.length?`<div class="productRail">${S.attached.map(productCard).join('')}</div>`:empty('No featured products','Attach a resource to this community.','box')}
+${section('Upcoming event',`<button class="link" onclick="go(3)">All events</button>`)}
+<div class="card"><button class="item" onclick="eventDetail(0)">${dateBox(S.events[0])}<span class="grow"><strong>${S.events[0].title}</strong><small>${S.events[0].time} · Online</small></span>${I('right')}</button></div>
+${section('Latest activity',`<button class="link" onclick="go(2)">Forum ${I('right')}</button>`)}
+${article(S.posts[0],0)}
+${section('Join the conversation')}<div class="card">${S.channels.slice(0,2).map(channelRow).join('')}</div>`}
+function about(){return `${hero()}${section('A little about us')}<div class="card pad"><p>There is space for your story here. Meet people, ask honest questions, join a gathering and find encouragement for everyday life.</p><div class="info">${I('globe')}English</div><div class="info">${I('people')}${groups[g][1]} members · Free community</div><div class="info">${I('box')}${S.attached.length} attached products</div></div>
+${section('Your hosts')}<div class="card">${[0,4].map(i=>`<button class="item" onclick="profile(${i})">${ava(i)}<span class="grow"><strong>${names[i]}</strong><small>${roles[i]}</small></span>${I('right')}</button>`).join('')}</div>
+${section('Inside this community')}<div class="card">${item('chat','Everyday conversation','go(1)','Channels and prayer requests')}${item('forum','Stories and discussions','go(2)')}${item('calendar','Gather together','go(3)')}${item('box','Learning and resources','homeTab(1)')}</div>
+${section('Community information')}<div class="card">${item('shield','Community rules','rules()')}${item('people','Members','members()')}${item('bell','Notifications','notifications()')}${item('link','Invite link','invite()')}</div>`}
+function art(i,size=''){
+let pal=[['#c9dded','#7397b7','#324e6d'],['#e9dcc0','#b89c6d','#755b36'],['#e8d9d4','#bf8e79','#784c40'],['#d9e6d7','#8fae8a','#48674b'],['#ded8ee','#998bc3','#5b4b8c'],['#cce2e0','#74a6a2','#376e69']][i];
+let drawing=i===0||i===5?`<circle cx="143" cy="34" r="18" fill="#fff7df"/><path d="M0 94 39 61 66 74 105 36 148 79 174 51 210 90V120H0" fill="${pal[1]}"/><path d="M0 88Q58 67 114 94T210 73V120H0" fill="${pal[2]}"/><path d="M102 114V63m-15 13h30" fill="none" stroke="#f4ead1" stroke-width="4"/>`:i===1?`<g transform="translate(70 12) rotate(-8 35 50)"><rect x="5" y="6" width="70" height="94" rx="4" fill="${pal[2]}" opacity=".35"/><rect width="70" height="94" rx="4" fill="#f8f2e4"/><path d="M7 0v94M18 21h37M18 25h28M18 73h34" stroke="${pal[1]}" stroke-width="1.4"/><path d="M35 36v26m-10-17h20" stroke="${pal[2]}" stroke-width="2.5"/></g>`:i===2?`<circle cx="105" cy="55" r="45" fill="${pal[1]}" opacity=".45"/><circle cx="84" cy="48" r="15" fill="${pal[2]}"/><circle cx="129" cy="48" r="15" fill="#faf2e8"/><path d="M52 105q0-42 32-42t32 42" fill="${pal[2]}"/><path d="M99 105q0-42 30-42t30 42" fill="#faf2e8"/><path d="M98 31q12-12 23 0" fill="none" stroke="white" stroke-width="2"/>`:i===3?`<circle cx="105" cy="58" r="39" fill="none" stroke="${pal[2]}" stroke-width="2"/>${[0,1,2,3,4,5].map(k=>`<circle cx="${105+39*Math.cos(k*Math.PI/3)}" cy="${58+39*Math.sin(k*Math.PI/3)}" r="11" fill="${k%2?pal[1]:pal[2]}"/>`).join('')}<circle cx="105" cy="58" r="12" fill="#fff"/>`:`<rect x="48" y="20" width="115" height="72" rx="7" fill="${pal[2]}"/><rect x="54" y="26" width="103" height="60" rx="3" fill="#f8f6ff"/><path d="M95 41v30l25-15Z" fill="${pal[1]}"/><path d="M105 92v13m-29 0h58" stroke="${pal[2]}" stroke-width="4"/>`;
+return `<div class="art ${size}" style="background:${pal[0]}"><svg viewBox="0 0 210 120" preserveAspectRatio="xMidYMid slice">${drawing}</svg><span class="artIcon">${I(products[i].icon)}</span></div>`}
+function price(i){let p=products[i],d=library[i];return !p.price?'<span class="included">Included</span>':d.joined||d.booking?'<span class="included">Access granted</span>':`<span class="price">$${p.price}${i===3?'/mo':''}</span>`}
+function productCard(i){let p=products[i],d=library[i];return `<button class="productCard" onclick="product(${i})">${art(i)}<div class="inner"><div class="between"><span class="eyebrow">${p.type}</span>${price(i)}</div><h3>${p.title}</h3><small>${p.type==='Course'&&d.done.length?d.done.length+' of 4 lessons complete':p.meta}</small>${p.type==='Course'?`<div class="progress"><div style="width:${d.done.length*25}%"></div></div>`:''}</div></button>`}
+function catalog(){
+let types=['All','Course','E-book','Coaching','Membership','Workshop'];
+return `<div class="between"><h1>Products</h1><button class="secondary" onclick="manage()">${I('edit')}Manage</button></div><p class="sub">Learn and grow with ${groups[g][0]}.</p>
+<div class="search">${I('search')}<input placeholder="Search products" oninput="filterProducts(this.value)"></div>
+<div class="scroll">${types.map(t=>`<button class="chip ${S.productFilter===t?'active':''}" onclick="S.productFilter='${t}';render()">${t==='All'?'All':t==='Coaching'?t:t+'s'}</button>`).join('')}</div>
+<div id="products">${productRows('')}</div><button class="secondary full" onclick="manage()">${I('plus')}Attach products</button>`}
+function filterProducts(q){$('products').innerHTML=productRows(q)}
+function productRows(q){let a=S.attached.filter(i=>(S.productFilter==='All'||products[i].type===S.productFilter)&&products[i].title.toLowerCase().includes(q.toLowerCase()));return a.length?`<div class="card">${a.map(i=>`<button class="productRow" onclick="product(${i})">${art(i,'mini')}<span class="grow"><span class="eyebrow">${products[i].type}</span><h3>${products[i].title}</h3><small>${products[i].meta}</small>${price(i)}</span>${I('right')}</button>`).join('')}</div>`:empty('No matching products','Try another category or attach a product.','box')}
+let pending=[];
+function manage(){pending=[...S.attached];sheet('Manage products',`<p>Choose which products appear in ${groups[g][0]}. Your other communities keep their own selections.</p><div id="manageList"></div><button class="primary full" id="saveProducts" onclick="saveProducts()">Save changes</button><button class="secondary full" onclick="closeSheet()">Cancel</button>`);drawManage()}
+function drawManage(){$('manageList').innerHTML=products.map((p,i)=>`<button class="item" onclick="toggleProduct(${i})"><span class="tile">${I(p.icon)}</span><span class="grow"><strong>${p.title}</strong><small>${p.type} · ${p.price?'$'+p.price:'Included'}</small></span><span class="switch ${pending.includes(i)?'on':''}" role="switch" aria-checked="${pending.includes(i)}"></span></button>`).join('');$('saveProducts').textContent='Save changes · '+pending.length+' products'}
+function toggleProduct(i){pending=pending.includes(i)?pending.filter(n=>n!==i):[...pending,i];drawManage()}
+function saveProducts(){S.attached=[...pending];S.productFilter='All';closeSheet();render(true);toast('Community products updated')}
+function product(i){
+let p=products[i],d=library[i];
+let extra='';
+if(p.type==='Course')extra=`${section('Course curriculum',`<span class="muted">${d.done.length}/4 complete</span>`)}<div class="progress"><div style="width:${d.done.length*25}%"></div></div>${(i===5?prayerLessons:lessons).map((l,j)=>`<button class="item" onclick="lesson(${i},${j})"><span class="tick ${d.done.includes(j)?'on':''}">${d.done.includes(j)?I('check'):j+1}</span><span class="grow"><strong>${l[0]}</strong><small>Reading · 6 min</small></span>${I('right')}</button>`).join('')}`;
+if(i===1)extra=`${section('Chapters')}${chapters.map((c,j)=>item('book',c[0],`read(${j})`)).join('')}<button class="secondary full" onclick="downloadGuide()">${I('download')}Download sample guide</button>`;
+if(i===2)extra=`<button class="item" onclick="profile(0)">${ava(0)}<span class="grow"><strong>Paul Grant</strong><small>Your coach</small></span>${I('right')}</button>${d.booking?`<div class="card pad"><h3>Session booked</h3><p>${d.booking}</p><button class="link" onclick="cancelBooking()">Cancel booking</button></div>`:''}`;
+if(i===3)extra=`<div class="info">${I('check')}Monthly group coaching</div><div class="info">${I('check')}Member resources and discussions</div><div class="info">${I('check')}Community access</div>`;
+if(i===4)extra=`<div class="info">${I('calendar')}January 9, 2027 · 17:00</div><div class="info">${I('video')}Live online workshop</div><div class="info">${I('people')}${18+Number(d.joined)} of 30 registered</div>`;
+let action=p.type==='Course'?`lesson(${i},${[0,1,2,3].find(j=>!d.done.includes(j))??0})`:i===1?`read(${d.page})`:i===2?'booking()':d.joined?`access(${i})`:`checkout(${i})`;
+let label=p.type==='Course'&&d.done.length?(d.done.length===4?'Review course':'Continue course'):i===1&&d.page?'Continue reading':i===2&&d.booking?'Reschedule session':d.joined?'Open '+p.type.toLowerCase():p.action;
+sheet(p.type,`${art(i,'big')}<div class="between" style="margin-top:17px"><h2>${p.title}</h2>${price(i)}</div><small>${p.meta}</small><p>${p.desc}</p><button class="primary full" onclick="${action}">${label}</button>${extra}<button class="secondary full" onclick="closeSheet()">Done</button>`)}
+function lesson(i,j){
+let l=(i===5?prayerLessons:lessons)[j],d=library[i];
+sheet('Lesson '+(j+1)+' of 4',`<button class="link" onclick="product(${i})">${I('back')}Course overview</button><h2 style="margin:22px 0 12px">${l[0]}</h2><p style="white-space:pre-wrap;line-height:1.8">${l[1]}</p><label>My notes</label><textarea rows="4" placeholder="Write a reflection…" oninput="library[${i}].notes[${j}]=this.value">${E(d.notes[j]||'')}</textarea><small>Notes are kept during this preview.</small><button class="primary full" onclick="complete(${i},${j})">${I('check')}${d.done.includes(j)?'Continue':'Mark complete & continue'}</button>${j?`<button class="secondary full" onclick="lesson(${i},${j-1})">Previous lesson</button>`:''}`)}
+function complete(i,j){let d=library[i];if(!d.done.includes(j))d.done.push(j);render(true);if(j<3)lesson(i,j+1);else{product(i);toast(d.done.length===4?'Course completed!':'Lesson completed')}}
+function read(j){library[1].page=j;sheet('Bible study guide',`<div class="between"><button class="link" onclick="product(1)">${I('back')}Contents</button><span class="muted">Chapter ${j+1} of 4</span></div><div class="progress"><div style="width:${(j+1)*25}%"></div></div><div class="reader"><h2 style="font:600 25px Georgia;margin-bottom:16px">${chapters[j][0]}</h2><p>${chapters[j][1]}</p></div><div class="between">${j?`<button class="secondary" onclick="read(${j-1})">Previous</button>`:'<span></span>'}<button class="primary" onclick="${j<3?'read('+(j+1)+')':'product(1)'}">${j<3?'Next chapter':'Finish reading'}${I('right')}</button></div>`)}
+function downloadGuide(){let blob=new Blob(['Bible study guide\n\n'+chapters.map((c,i)=>(i+1)+'. '+c[0]+'\n\n'+c[1]).join('\n\n')],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Bible-study-guide-sample.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+const days=['Dec 21','Dec 22','Dec 28'],times=['10:00','14:00','17:00'];
+function booking(){sheet('Book coaching',`<p>Leadership coaching · 45 minutes</p><h3>Choose a day</h3><div class="slots">${days.map((d,i)=>`<button class="${selectedDay===i?'selected':''}" onclick="selectedDay=${i};booking()">${d}</button>`).join('')}</div><h3 style="margin-top:22px">Choose a time</h3><div class="slots">${times.map((t,i)=>`<button class="${selectedTime===i?'selected':''}" onclick="selectedTime=${i};booking()">${t}</button>`).join('')}</div><small>December 2026 · Bucharest time</small><button class="primary full" onclick="checkout(2)">Continue · $49</button><button class="secondary full" onclick="product(2)">Back</button>`)}
+function checkout(i){let p=products[i];sheet('Review order',`<div class="card pad"><div class="row">${art(i,'mini')}<div><h3>${p.title}</h3><small>${i===2?days[selectedDay]+' · '+times[selectedTime]:p.meta}</small></div></div></div><div class="between"><h3>Total</h3><h2>$${p.price}${i===3?'/month':''}</h2></div><p style="margin-top:18px">Demo checkout. No payment, reservation or subscription will be processed.</p><button class="primary full" onclick="confirmOrder(${i})">Confirm demo ${i===2?'booking':i===3?'membership':'reservation'}</button><button class="secondary full" onclick="${i===2?'booking()':'product('+i+')'}">Back</button>`)}
+function confirmOrder(i){if(i===2)library[i].booking=days[selectedDay]+' · '+times[selectedTime]+' · 45 min';else library[i].joined=true;render(true);if(i===2)product(i);else access(i);toast('Confirmed in preview')}
+function cancelBooking(){library[2].booking=null;render(true);product(2);toast('Booking cancelled')}
+function access(i){sheet(products[i].title,`<div class="card pad"><div class="row"><span class="tick on">${I('check')}</span><h3>${i===3?'Membership active':'Your place is reserved'}</h3></div><p style="margin-top:12px">${i===3?'Your monthly member resources are available.':'January 9, 2027 · 17:00 · Online'}</p></div>${i===3?item('book','Member reading guide','read(0)')+item('chat','Community conversation',"openRoom('c0')"):item('book','Workshop preparation','workshopPrep()')}<button class="secondary full" onclick="library[${i}].joined=false;render(true);product(${i});toast('Cancelled in preview')">Cancel ${i===3?'membership':'reservation'}</button>`)}
+function workshopPrep(){sheet('Workshop preparation','<h3>Prepare your story</h3><p>Write three short paragraphs about your life before meeting Jesus, how you encountered Him and what changed afterward.</p><label>Your draft</label><textarea rows="6" oninput="library[4].notes.draft=this.value">'+E(library[4].notes.draft||'')+'</textarea><button class="primary full" onclick="access(4)">Save and return</button>')}
+function channelRow(c,i){return `<button class="item" onclick="openRoom('c${i}')"><span class="tile" style="background:${c[3]};color:${c[4]}">${I(c[1])}</span><span class="grow"><strong>${c[0]}</strong><small>${E(S.messages['c'+i]?.at(-1)?.[1])}</small></span>${c[2]?`<span class="badge">${c[2]}</span>`:I('right')}</button>`}
+function chat(){return `<h1>Chat</h1><p class="sub">Connect, encourage and grow together.</p>${section('Your channels',`<button class="link" onclick="S.channels.forEach(c=>c[2]=0);render(true);toast('All channels marked as read')">Mark all read</button>`)}<div class="card">${S.channels.map(channelRow).join('')}</div>${section('Community')}<div class="card">${item('people','Members','members()')}${item('shield','Community rules','rules()')}${item('link','Invite someone','invite()')}</div>`}
+function openRoom(k){closeSheet();room=k;thread=null;tab=k[0]==='c'?1:4;let n=+k.slice(1);if(tab===1)S.channels[n][2]=0;else S.unread=S.unread.filter(x=>x!==n);S.messages[k]??=[];render()}
+function conversation(){
+let i=+room.slice(1),direct=room[0]==='d',title=direct?names[i]:S.channels[i][0];
+return `<div class="roomhead"><button class="icon" onclick="go(${tab})" aria-label="Back">${I('back')}</button>${direct?ava(i):`<span class="tile">${I(S.channels[i][1])}</span>`}<div class="grow"><h3>${title}</h3><small>${direct?'Direct conversation':'Community channel'}</small></div><button class="icon" onclick="${direct?'profile('+i+')':'members()'}">${I('people')}</button></div>${S.messages[room].length?S.messages[room].map(m=>`<div class="message"><small style="text-align:${m[0]===-1?'right':'left'}">${m[0]===-1?'You':names[m[0]]} · ${m[2]}</small><div class="bubble ${m[0]===-1?'mine':''}">${E(m[1])}</div></div>`).join(''):empty('Start a conversation','Write the first message below.')}`}
+function send(e){e.preventDefault();let v=$('draft').value.trim();if(!v)return;let key=room??'p'+thread;S.drafts[key]='';if(room!==null)S.messages[room].push([-1,v,new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})]);else S.posts[thread].comments.push([-1,v,'Just now']);render();$('main').scrollTop=$('main').scrollHeight;$('draft').focus()}
+function forum(){let rows=S.posts.map((p,i)=>({p,i})).filter(({p})=>S.filter==='All'||p.cat===S.filter).sort((a,b)=>Number(!!b.p.pin)-Number(!!a.p.pin));return `<div class="between"><div><h1>Forum</h1><p class="sub">Stories, questions and encouragement.</p></div><button class="primary" onclick="editor()">${I('pen')}Write</button></div><div class="scroll">${categories.map((s,i)=>`<button class="chip ${S.filter===s?'active':''}" onclick="S.filter=categories[${i}];render()">${s}</button>`).join('')}</div>${rows.map(({p,i})=>article(p,i)).join('')||empty('No posts yet','Start the first discussion.','forum')}`}
+function article(p,i,detail=false){return `<article class="card post">${p.pin?`<div class="pinned">${I('pin')}Pinned</div>`:''}<div class="row">${ava(p.author)}<div class="grow"><h3>${names[p.author]}</h3><small>${p.time} · ${p.cat}</small></div>${p.own?`<button class="icon" onclick="editor(${i})">${I('pen')}</button>`:''}</div>${detail?'<div>':`<button class="postbody" onclick="openPost(${i})">`}<h2>${E(p.title)}</h2><p>${E(p.body)}</p>${detail?'</div>':'</button>'}<div class="postfoot"><button class="${p.liked?'liked':''}" onclick="like(${i})">${I('heart')}${p.likes}</button><button onclick="${detail?"$('draft').focus()":'openPost('+i+')'}">${I('chat')}${p.comments.length} comments</button>${detail?'':`<button style="margin-left:auto" onclick="openPost(${i})">${I('right')}</button>`}</div></article>`}
+function like(i){let p=S.posts[i];p.liked=!p.liked;p.likes+=p.liked?1:-1;render(true)}
+function openPost(i){closeSheet();tab=2;room=null;thread=i;render()}
+function postDetail(){let p=S.posts[thread];return `<div class="roomhead"><button class="icon" onclick="go(2)">${I('back')}</button><h2>Discussion</h2></div>${article(p,thread,true)}${section('Comments · '+p.comments.length)}${p.comments.map(m=>`<div class="card pad"><div class="row">${ava(m[0]===-1?0:m[0])}<div class="grow"><h3>${m[0]===-1?'You':names[m[0]]}</h3><small>${m[2]}</small></div></div><p style="margin-top:12px;overflow-wrap:anywhere">${E(m[1])}</p></div>`).join('')||empty('No comments yet','Share your thoughts below.')}`}
+function editor(i=-1){let p=S.posts[i];sheet(p?'Edit post':'Write a post',`<form onsubmit="savePost(event,${i})"><label>Category</label><select id="category">${categories.slice(1).map(c=>`<option ${c===(p?.cat||(S.filter==='All'?'Discussion':S.filter))?'selected':''}>${c}</option>`).join('')}</select><label>Title</label><input id="postTitle" placeholder="Give your post a title" required maxlength="120" value="${E(p?.title||'')}"><label>Message</label><textarea id="postBody" rows="6" required>${E(p?.body||'')}</textarea><button class="primary full">${p?'Save changes':'Publish post'}</button><button type="button" class="secondary full" onclick="closeSheet()">Cancel</button></form>`)}
+function savePost(e,i){e.preventDefault();let title=$('postTitle').value.trim(),body=$('postBody').value.trim(),cat=$('category').value;if(!title||!body)return toast('Add a title and message');if(i<0){S.posts.unshift({title,body,cat,author:0,own:true,likes:0,time:'Just now',comments:[]});S.filter='All';go(2)}else{Object.assign(S.posts[i],{title,body,cat});S.filter='All';closeSheet();render()}toast('Post saved in preview')}
+const dateBox=e=>`<span class="date"><span>${e.month}</span>${e.day}</span>`;
+function events(){return `<h1>Gather together</h1><p class="sub">Make room for connection.</p><div class="scroll">${['Upcoming','Going'].map((x,i)=>`<button class="chip ${S.eventFilter===i?'active':''}" onclick="S.eventFilter=${i};render()">${x}${i?' · '+S.events.filter(e=>e.yes).length:''}</button>`).join('')}</div>${S.events.map((e,i)=>S.eventFilter&&!e.yes?'':`<div class="card pad"><button class="row left" onclick="eventDetail(${i})">${dateBox(e)}<span><h2 style="font-size:16px">${e.title}</h2><small>${e.date}</small></span></button><div class="info">${I('clock')}${e.time}</div><div class="info">${I('map')}${e.place}</div><div class="info">${I('people')}${e.going+Number(!!e.yes)} going · ${e.cap} places</div><div class="progress"><div style="width:${(e.going+Number(!!e.yes))/e.cap*100}%"></div></div><div class="between" style="margin-top:17px"><button class="link" onclick="eventDetail(${i})">View details ${I('right')}</button><button class="${e.yes?'secondary':'primary'}" onclick="rsvp(${i})">${e.yes?I('check')+'Going':'RSVP'}</button></div></div>`).join('')||(S.eventFilter?empty('No RSVPs yet','Find a gathering in Upcoming.','calendar'):'')}`}
+function eventDetail(i){let e=S.events[i];sheet('Event details',`<div class="row">${dateBox(e)}<h2>${e.title}</h2></div><div class="info">${I('calendar')}${e.date}</div><div class="info">${I('clock')}${e.time}</div><div class="info">${I('map')}${e.place}</div><div class="info">${I('people')}${e.going+Number(!!e.yes)} of ${e.cap} attending</div><div class="rule"><h3>About this gathering</h3><p>${e.desc}</p></div><button class="item" onclick="profile(${e.host})">${ava(e.host)}<span class="grow"><strong>${names[e.host]}</strong><small>Event host</small></span>${I('right')}</button><button class="${e.yes?'secondary':'primary'} full" onclick="rsvp(${i},true)">${e.yes?'Cancel RSVP':'RSVP to gathering'}</button>`)}
+function rsvp(i,detail=false){let e=S.events[i];if(!e.yes&&e.going>=e.cap)return toast('This gathering is full');e.yes=!e.yes;render(true);if(detail)eventDetail(i);toast(e.yes?'You’re going!':'RSVP cancelled')}
+function messages(){return `<div class="between"><div><h1>Messages</h1><p class="sub">Your private conversations.</p></div><button class="primary" onclick="members(true)">${I('pen')}New</button></div><div class="search">${I('search')}<input placeholder="Search messages" oninput="$('dmList').innerHTML=dmList(this.value)"></div><div id="dmList">${dmList('')}</div>`}
+function dmList(q){let list=Object.keys(S.messages).filter(k=>k[0]==='d').filter(k=>(names[+k.slice(1)]+' '+S.messages[k].map(m=>m[1]).join(' ')).toLowerCase().includes(q.toLowerCase()));return list.length?`<div class="card">${list.map(k=>{let i=+k.slice(1),m=S.messages[k].at(-1);return `<button class="item" onclick="openRoom('${k}')">${ava(i)}<span class="grow"><strong>${names[i]}</strong><small>${E(m?.[1]||'Start a conversation')}</small></span><span style="display:flex;align-items:flex-end;flex-direction:column;gap:5px"><small style="font-size:10px">${m?.[2]||''}</small>${S.unread.includes(i)?'<span class="badge">1</span>':''}</span></button>`}).join('')}</div>`:empty('No conversations found','Try another name.','mail')}
+function menu(){sheet(groups[g][0],`${item('home','Community page','homeTab(0)')}${item('box','Products','homeTab(1)',S.attached.length+' attached products')}${item('people','Members','members()')}${item('shield','Community rules','rules()')}${item('link','Invite link','invite()')}${item('bell','Notifications','notifications()',S.notify?'Mentions and announcements':'Off')}${item('edit','Manage products','manage()','Host controls')}${item('back','Back to Harvest','leave()')}`)}
+function members(newMessage=false){sheet(newMessage?'New message':'Members',`<div class="search">${I('search')}<input placeholder="Search members" oninput="memberRows(this.value,${newMessage})"></div><div id="mem"></div><small>Showing sample members in this preview.</small>`);memberRows('',newMessage)}
+function memberRows(q,direct){$('mem').innerHTML=names.map((n,i)=>n.toLowerCase().includes(q.toLowerCase())&&!(direct&&i===0)?`<button class="item" onclick="${direct?`openRoom('d${i}')`:`profile(${i})`}">${ava(i)}<span class="grow"><strong>${n}</strong></span><span class="tag">${roles[i]}</span>${I('right')}</button>`:'').join('')||'<p>No members found.</p>'}
+function profile(i){sheet('Member profile',`<div class="row" style="margin:22px 0">${ava(i)}<div><h2>${names[i]}</h2><small>${roles[i]} · ${groups[g][0]}</small></div></div>${i===0?'<p>This is your preview profile.</p>':`<button class="primary full" onclick="openRoom('d${i}')">${I('mail')}Send message</button>`}<button class="secondary full" onclick="members()">View all members</button>`)}
+function rules(){sheet('Community guidelines',`<div class="rule"><h3>Be welcoming</h3><p>Make space for different stories and perspectives.</p></div><div class="rule"><h3>Protect privacy</h3><p>Keep personal prayer requests and private conversations within the community.</p></div><div class="rule"><h3>Speak with care</h3><p>Encourage one another, disagree respectfully, and ask a moderator for help when needed.</p></div><button class="primary full" onclick="closeSheet()">Done</button>`)}
+function invite(){sheet('Invite someone in',`<p>Preview of your community invite address.</p><input readonly id="invitePath" value="/communities/${groups[g][3]}" onclick="this.select()"><button class="primary full" onclick="copyInvite()">${I('copy')}Copy invite path</button><small style="margin-top:15px">This is a demo path. No invitation will be sent.</small>`)}
+async function copyInvite(){let a=$('invitePath');a.select();try{await navigator.clipboard.writeText(a.value);toast('Copied')}catch{try{if(document.execCommand('copy'))return toast('Copied')}catch{}toast('Path selected. Hold to copy.')}}
+function notifications(){sheet('Notifications',`<div class="between"><div class="grow"><h3>Mentions and announcements</h3><small>${S.notify?'Notifications are enabled.':'Notifications are muted.'}</small></div><button role="switch" aria-label="Enable notifications" aria-checked="${S.notify}" class="switch ${S.notify?'on':''}" onclick="S.notify=!S.notify;notifications()"></button></div><button class="secondary full" onclick="menu()">Back to community menu</button>`)}
+function search(){sheet('Search community',`<div class="search">${I('search')}<input id="q" oninput="results(this.value)" placeholder="Products, posts, members, events…"></div><div id="results"></div>`);results('');$('q').focus()}
+function results(q){q=q.toLowerCase().trim();let s='';const match=v=>v.toLowerCase().includes(q);function add(t,rows){if(rows)s+=section(t)+rows}
+add('Products',S.attached.map(i=>match(products[i].title+' '+products[i].type)?item(products[i].icon,products[i].title,`product(${i})`):'').join(''));
+add('Channels',S.channels.map((c,i)=>match(c[0]+' '+S.messages['c'+i].map(m=>m[1]).join(' '))?item(c[1],c[0],`openRoom('c${i}')`):'').join(''));
+add('Forum',S.posts.map((p,i)=>match(p.title+' '+p.body+' '+p.comments.map(c=>c[1]).join(' '))?item('forum',E(p.title),`openPost(${i})`):'').join(''));
+add('Events',S.events.map((e,i)=>match(e.title+' '+e.place)?item('calendar',e.title,`eventDetail(${i})`):'').join(''));
+add('Members',names.map((n,i)=>match(n)?item('people',n,`profile(${i})`):'').join(''));
+$('results').innerHTML=s||'<p>No results found.</p>'}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('shade').hidden)closeSheet();else if(room!==null||thread!==null)go(tab)}});
+let touch;
+$('main').addEventListener('touchstart',e=>{touch=e.touches[0];if(e.target.closest('.scroll,.productRail,input,textarea'))touch=null},{passive:true});
+$('main').addEventListener('touchend',e=>{if(!touch||room!==null||thread!==null||home||!$('shade').hidden)return;let dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;if(Math.abs(dx)>80&&Math.abs(dx)>Math.abs(dy)*2){let i=tab+(dx<0?1:-1);if(i>=0&&i<5)go(i)}touch=null},{passive:true});
+render();
+</script>
+</body>
+</html>

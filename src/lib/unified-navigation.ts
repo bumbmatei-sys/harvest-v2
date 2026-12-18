@@ -36,7 +36,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
   ] },
   { id: "connect", label: "connect", icon: UsersRound, sections: [
-    { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", "volunteers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
+    { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", { id: "volunteers", screen: "phone", label: "volunteersRota" }, { id: "volunteers", screen: "desktop" }, "volunteersTeams", "volunteersRequests", "volunteersAvailability", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
     // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
     { id: "communities", label: "communities", pages: ["communities"] },
@@ -75,7 +75,7 @@ export const discoverShortcutEntryId = "discoverBrowse";
 
 const refId = (ref: PageRef) => typeof ref === "string" ? ref : ref.id;
 const refOn = (ref: PageRef, screen: NavScreen) => typeof ref === "string" || ref.screen === undefined || ref.screen === screen;
-const refLabel = (section: SectionDef, id: string) => section.pages.map((ref) => typeof ref === "string" ? null : ref).find((ref) => ref?.id === id)?.label;
+const refLabel = (section: SectionDef, id: string, screen: NavScreen) => section.pages.map((ref) => typeof ref === "string" ? null : ref).find((ref) => ref?.id === id && refOn(ref, screen))?.label;
 /** Whether the registry lists this entry on the screen at all (phone-only entries and desktop-only entries). */
 export const entryOnScreen = (entry: NavEntry, screen: NavScreen) => screen === "phone" ? entry.screen !== "desktop" : !entry.phoneOnly && entry.screen !== "phone";
 /** Section pages for one screen, as entry ids in order. */
@@ -111,7 +111,7 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
     const sections = def.sections.map((sectionDef): UnifiedSection | null => {
       const live = sectionPageIds(sectionDef, screen).flatMap((id) => visible.get(id) ?? []);
       if (!live.length) return null;
-      const pages = live.map((entry) => ({ ...item(entry, { tenantId, audience, pathname }), ...(refLabel(sectionDef, entry.id) ? { label: refLabel(sectionDef, entry.id)! } : {}) }));
+      const pages = live.map((entry) => ({ ...item(entry, { tenantId, audience, pathname }), ...(refLabel(sectionDef, entry.id, screen) ? { label: refLabel(sectionDef, entry.id, screen)! } : {}) }));
       // A section opens on its first page that keeps the shell: Mail and the social Inbox take the whole sidebar over.
       const landing = live.findIndex((entry) => !entry.exitTo);
       return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: pages.some((page) => page.active), pages };
@@ -150,7 +150,8 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
   }));
   const tab = tabs.find((candidate) => candidate.active) ?? null;
   const section = tab?.sections.find((candidate) => candidate.active) ?? null;
-  const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
+  const bare = pathname.split("?")[0]; // a Volunteers view is told apart by ?tab=, but it is the same screen
+  const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path.split("?")[0]}` === bare);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
   return { tabs, tab, section, create, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,

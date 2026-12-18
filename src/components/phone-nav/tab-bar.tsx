@@ -16,21 +16,24 @@ import { useTabBarGesture } from "./tab-bar-gesture";
  * more than one. The menu is anchored to a hidden trigger so a plain tap never opens it. Pressing and sliding across the bar (tab-bar-gesture.ts)
  * moves the selection and the menu between tabs; the bar owns which menu is open and which tab the selection shows on while a finger slides.
  */
-function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: boolean; selected: boolean; onOpenChange: (open: boolean) => void }) {
+function TabLink({ tab, open, selected, onOpenChange, unified }: { tab: PhoneTab; open: boolean; selected: boolean; onOpenChange: (open: boolean) => void; unified: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   const router = useRouter();
   const linkRef = useRef<HTMLAnchorElement>(null);
   const menu = tab.sections.length > 1;
   const label = t(tab.label);
-  return <li className="relative w-[17%] min-w-0">
+  return <li className={unified ? "relative w-[17%] min-w-0" : "relative min-w-0 flex-1"}>
     <Link ref={linkRef} href={tab.href} prefetch={false} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={selected ? "on" : "off"}
-      className={cn("group relative flex h-11 w-full select-none items-center justify-center rounded-[24px] text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:inset-y-[2.5px] before:rounded-[24px] before:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "text-[var(--hv-nav-icon)] hover:text-[var(--hv-nav-active)] data-[state=on]:before:bg-[var(--hv-nav-active-bg)] data-[state=on]:text-[var(--hv-nav-active)]")}
+      className={unified ? cn("group relative flex h-11 w-full select-none items-center justify-center rounded-[24px] text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:inset-y-[2.5px] before:rounded-[24px] before:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "text-[var(--hv-nav-icon)] hover:text-[var(--hv-nav-active)] data-[state=on]:before:bg-[var(--hv-nav-active-bg)] data-[state=on]:text-[var(--hv-nav-active)]")
+        : cn("group flex h-11 w-full select-none items-center justify-center rounded-full text-xs font-medium outline-none [-webkit-touch-callout:none] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "text-control-muted hover:text-control-foreground data-[state=on]:text-control-foreground")}
       onKeyDown={(event) => { if (menu && event.key === "ArrowUp") { event.preventDefault(); onOpenChange(true); } }}>
       {/* Sizes measured from Instagram's floating bar (founder, 10 Dec 2026), at a 360 px wide phone: the whole 44 px row is the tap
           target; the visible selection pill is 56 x 30 with an 18 px icon. Icons only; the label stays for screen readers. */}
-      <NavIcon icon={tab.icon} active={selected} aria-hidden="true" className="relative size-[23px]" />
+      {unified ? <NavIcon icon={tab.icon} active={selected} aria-hidden="true" className="relative size-[23px]" />
+        : <span className="flex h-[30px] w-14 items-center justify-center rounded-full transition-colors group-data-[state=on]:bg-control-selected group-data-[state=on]:shadow-[inset_0_0_0_1px_var(--control-ring)]"><NavIcon icon={tab.icon} active={selected} aria-hidden="true" className="size-[18px]" /></span>}
       <span className="sr-only">{label}</span>
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
@@ -56,12 +59,13 @@ function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: b
   </li>;
 }
 /** The bottom tabs: a floating pill bar on the prototype's control surface and border (.hv-nav); the open tab on the control selection fill with its inset ring. */
-export function PhoneTabBar({ tabs }: { tabs: PhoneTab[] }) {
+export function PhoneTabBar({ tabs, unified = false }: { tabs: PhoneTab[]; unified?: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   const { attachBar, openTab, setOpenTab, closeTab, preview } = useTabBarGesture(tabs);
   // touch-pan-y: the page still scrolls from a vertical swipe on the bar; sideways moves come to the bar's own gesture. Pinch-zoom still starts here.
-  return <nav ref={attachBar} aria-label={t("phoneMenu")} data-phone-tabs className="h-[58px] touch-pan-y touch-pinch-zoom rounded-[32px] border border-[var(--hv-nav-line)] bg-[var(--hv-nav)] px-[5px] shadow-[var(--hv-nav-shadow)]">
-    <ul className="flex h-full items-center justify-around">{tabs.map((tab) => <TabLink key={tab.id} tab={tab} open={openTab === tab.id}
+  return <nav ref={attachBar} aria-label={t("phoneMenu")} data-phone-tabs className={unified ? "h-[58px] touch-pan-y touch-pinch-zoom rounded-[32px] border border-[var(--hv-nav-line)] bg-[var(--hv-nav)] px-[5px] shadow-[var(--hv-nav-shadow)]"
+    : "h-11 touch-pan-y touch-pinch-zoom rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80"}>
+    <ul className={unified ? "flex h-full items-center justify-around" : "flex h-full items-center"}>{tabs.map((tab) => <TabLink key={tab.id} tab={tab} unified={unified} open={openTab === tab.id}
       selected={preview === null ? tab.active : preview === tab.id} onOpenChange={(open) => (open ? setOpenTab(tab.id) : closeTab(tab.id))} />)}</ul>
   </nav>;
 }

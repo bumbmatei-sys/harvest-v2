@@ -1793,6 +1793,12 @@ Differences from the kit: the kit's `questionnaire` primitive (a registry depend
 
 Structure, grouping, order and screens follow `docs/design/settings/settings-reference.html` (founder-supplied layout reference); the visual style follows the #617 phone pieces. No new kit item. Reuse only: the settings list rows (`SettingsList`, list-block2 and list-block3 family, approved 2026-12-05), the shared Sheet (the search sheet), Card, Badge, Input, ConfirmDialog (alert-dialog1) and the profile card pieces of `profile-block11` already recorded above. Harvest-owned: `settings-view-tabs.tsx` (Ministry / Personal underline tabs), `settings-search.tsx`, `settings-more-panels.tsx`, `saved-status.tsx` and `use-settings-autosave.ts` (the "Changes saved" status). Appearance keeps the existing theme picker unchanged (founder exception). See `docs/acceptance/settings-layout.md`.
 
+## Community phone screens (founder mockup, December 2026)
+
+`docs/design/communities-phone/community-reference.html` is the founder's exact target for the phone community screens. `src/components/communities/phone/` ports its sizes, radii, weights, shadows and copy as Harvest-owned code (no kit code); its colours are aliases in `src/lib/theme-registry.ts` (`communityPhone`) of the shared theme tokens (text, surface, border, primary, accent, status), shaded with `color-mix`, so the mockup is the look of the Original theme and every other theme recolours these screens (founder decision, 18 Dec 2026). The link blue is mixed slightly toward the text colour for axe contrast. The bottom sheet is the shared dialog primitive. Not applied to these screens: the Phase 0 "no text under 12px" rule (the mockup's own 10 to 11px labels).
+
+**Founder mockup, approved source, 18 Dec.** The founder's HTML mockups count as approved sources for these screens; no paid kit code is needed or copied, and the kit approval gate is waived for them by the founder's decision of 18 Dec 2026. Later modules not built here: E-book, Coaching, Membership and Workshop products (Products shows Courses and Downloads only).
+
 ### Public ministry page and Give flow (founder decisions, 18 Dec 2026)
 
 Source: the founder's own HTML mockup, `docs/design/public-page/public-page-reference.html`. **Kit approval waiver:** under the founder's decision of 18 Dec 2026 the founder's HTML mockups count as approved sources for this screen, so no Shadcn UI Kit item was requested and none was copied. The mockup supplies layout, spacing, type sizes and weights only; no mockup code is used.

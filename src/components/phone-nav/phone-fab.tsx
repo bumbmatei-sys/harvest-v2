@@ -26,8 +26,8 @@ export function PhoneFab({ groups }: { groups: PhoneCreateGroup[] }) {
   useEffect(() => {
     const read = () => {
       const add = document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-add]");
-      // Only an empty state that carries its own action (People: Add and Import) takes the add over; one without keeps the button.
-      const empty = [...document.querySelectorAll("main [data-slot='empty']")].some((element) => element.querySelector("button, a") !== null);
+      // An empty list shows no floating button: its empty state carries its own Add, or (when it has none) the header's add is shown.
+      const empty = document.querySelector("main [data-slot='empty']") !== null;
       setList((current) => (current.add === add && current.empty === empty ? current : { add, empty }));
     };
     queueMicrotask(read);
