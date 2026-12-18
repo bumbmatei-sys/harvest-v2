@@ -5,6 +5,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createContact, eraseContact, recordConsent, updateContact } from "../../src/server/contacts";
 import { withTenant } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 const proof = { channel: "email", status: "granted", purpose: "marketing", noticeVersion: "notice-v1", source: "Form", evidence: "Reference", occurredAt: "2026-10-01T12:30:00Z" } as const;
@@ -16,7 +17,7 @@ afterAll(async () => { await fixture?.close(); });
 
 it("unlinks every audit reference and breaks ID, timestamp, day/status and erasure-xmin paths", async () => {
   const tenant = (await createWorkspace(fixture.db, "audit-owner", "Audit unlinking")).tenantId;
-  const otherTenant = (await createWorkspace(fixture.db, "audit-owner", "Unrelated audit")).tenantId;
+  const otherTenant = (await createLegacyWorkspace(fixture.db, "audit-owner", "Unrelated audit")).tenantId;
   const contact = await createContact(fixture.db, "audit-owner", tenant, { name: "Erase me", email: "erase@example.test" });
   const other = await createContact(fixture.db, "audit-owner", tenant, { name: "Keep me" });
   await recordConsent(fixture.db, "audit-owner", tenant, other.id, { ...proof, status: "unknown" });
@@ -80,7 +81,7 @@ it("unlinks every audit reference and breaks ID, timestamp, day/status and erasu
 });
 
 it("keeps audit UPDATE privileges and all other mutation paths closed", async () => {
-  const tenant = (await createWorkspace(fixture.db, "audit-owner", "Audit guard")).tenantId;
+  const tenant = (await createLegacyWorkspace(fixture.db, "audit-owner", "Audit guard")).tenantId;
   const contact = await createContact(fixture.db, "audit-owner", tenant, { name: "Live" });
   await expect(withTenant(fixture.db, "audit-owner", tenant, "contacts:write", async (tx) => {
     await tx.execute(sql`select set_config('app.audit_redaction','true',true)`);
@@ -103,8 +104,8 @@ it("keeps audit UPDATE privileges and all other mutation paths closed", async ()
 
 
 it("allows only exact owner unlinking of a still-linked erased row in its tenant", async () => {
-  const tenant = (await createWorkspace(fixture.db, "audit-owner", "Narrow guard")).tenantId;
-  const otherTenant = (await createWorkspace(fixture.db, "audit-owner", "Foreign guard")).tenantId;
+  const tenant = (await createLegacyWorkspace(fixture.db, "audit-owner", "Narrow guard")).tenantId;
+  const otherTenant = (await createLegacyWorkspace(fixture.db, "audit-owner", "Foreign guard")).tenantId;
   const contact = await createContact(fixture.db, "audit-owner", tenant, { name: "Guard fixture" });
   const client = await fixture.admin.connect();
   try {

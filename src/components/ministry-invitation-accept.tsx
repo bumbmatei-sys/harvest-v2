@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { request } from "@/hooks/use-request";
 import { holdInvitationToken, invitationTokenFromHash, takeInvitationToken } from "@/lib/workspace-invitation-token";
 import { notify } from "@/lib/toast";
+import { ministryHomePath } from "@/lib/ministry-landing";
 
 type Accepted = { tenantId: string; role: string; joined: boolean };
 type State = { step: "loading" | "ready" | "notFound" | "expired" | "closed" } | { step: "accepted"; tenantId: string };
@@ -102,7 +103,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
         </DialogFooter>}
         {state.step === "accepted" && <DialogFooter>
           <Button asChild className="min-h-11 w-full">
-            <Link href={`/workspaces/${state.tenantId}`}>{t("open")}</Link>
+            <Link href={ministryHomePath(state.tenantId)}>{t("open")}</Link>
           </Button>
         </DialogFooter>}
       </DialogContent>

@@ -11,9 +11,17 @@ import { exportCrmReportTable } from "../../src/server/crm-reports-export";
 import { withTenant } from "../../src/server/tenancy";
 import { AccessError } from "../../src/server/permissions";
 import { createCompany } from "../../src/server/companies";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
+let zonedOwners = 0;
+/** A new person for each ministry created with a time zone at creation: one owned ministry per account (17 Dec 2026). */
+async function zonedOwner() {
+  const id = `zone-owner-${++zonedOwners}`;
+  await f.db.insert(users).values({ id, name: id, email: `${id}@example.invalid`, emailVerified: true });
+  return id;
+}
 vi.mock("@/db/client", () => ({ getDb: () => f.db }));
 vi.mock("@/server/http", async (original) => ({
   ...await original<typeof import("../../src/server/http")>(),
@@ -99,9 +107,14 @@ describe("migration 0091 as a restricted owner", () => {
 describe("ministry time zone", () => {
   it("defaults to UTC, takes a valid browser zone at creation and falls back to UTC for anything else", async () => {
     expect((await getWorkspace(f.db, "owner", tenant)).timeZone).toBe("UTC");
-    const berlin = (await createWorkspace(f.db, "owner", "Berlin church", "church", "Europe/Berlin")).tenantId;
-    expect((await getWorkspace(f.db, "owner", berlin)).timeZone).toBe("Europe/Berlin");
-    for (const bad of ["Mars/Olympus", "EST", "", 42, undefined]) expect((await getWorkspace(f.db, "owner", (await createWorkspace(f.db, "owner", "Fallback", "church", bad)).tenantId)).timeZone).toBe("UTC");
+    const berlinOwner = await zonedOwner();
+    const berlin = (await createWorkspace(f.db, berlinOwner, "Berlin church", "church", "Europe/Berlin")).tenantId;
+    expect((await getWorkspace(f.db, berlinOwner, berlin)).timeZone).toBe("Europe/Berlin");
+    for (const bad of ["Mars/Olympus", "EST", "", 42, undefined]) {
+      const fallbackOwner = await zonedOwner();
+      const fallback = (await createWorkspace(f.db, fallbackOwner, "Fallback", "church", bad)).tenantId;
+      expect((await getWorkspace(f.db, fallbackOwner, fallback)).timeZone).toBe("UTC");
+    }
   });
   it("lets owners and admins change it, validates it, audits it and keeps ministries apart", async () => {
     const result = await updateWorkspaceTimeZone(f.db, "admin", tenant, { timeZone: "Pacific/Auckland" });
@@ -115,8 +128,10 @@ describe("ministry time zone", () => {
     await updateWorkspaceTimeZone(f.db, "owner", tenant, { timeZone: "UTC" });
   });
   it("computes the periods in the ministry zone: a deal made late on 30 November UTC is in December in Auckland", async () => {
-    const auckland = (await createWorkspace(f.db, "owner", "Auckland church", "church", "Pacific/Auckland")).tenantId;
-    const utc = (await createWorkspace(f.db, "owner-b", "UTC church", "church")).tenantId;
+    // Owned by `owner` (one owned ministry per account); the zone is then set by its owner, as a change would be.
+    const auckland = (await createLegacyWorkspace(f.db, "owner", "Auckland church", "church")).tenantId;
+    await updateWorkspaceTimeZone(f.db, "owner", auckland, { timeZone: "Pacific/Auckland" });
+    const utc = (await createLegacyWorkspace(f.db, "owner-b", "UTC church", "church")).tenantId;
     const at = (ministry: string, user: string) => async () => {
       const owned = await createCompany(f.db, user, ministry, { name: "Synthetic" });
       for (let n = 0; n < 5; n++) { const deal = await createDeal(f.db, user, ministry, { name: `Late ${n}`, companyId: owned.id }); await backdate("update opportunities set created_at = '2026-11-30T20:00:00Z' where id = $1", [deal.id]); }
@@ -202,7 +217,7 @@ describe("durable first source", () => {
     expect(await read("owner-b", other)).toBe(0);
   });
   it("credits the report with the durable kind and date after the evidence is gone, and reports Unknown only for people who never had a source", async () => {
-    const ministry = (await createWorkspace(f.db, "owner-b", "Durable report")).tenantId;
+    const ministry = (await createLegacyWorkspace(f.db, "owner-b", "Durable report")).tenantId;
     for (let n = 0; n < 5; n++) {
       const person = await createContact(f.db, "owner-b", ministry, { name: `Synthetic durable ${n}` });
       await run("update contact_first_sources set kind = 'connect' where contact_id = $1", [person.id]);
@@ -325,7 +340,8 @@ describe("export", () => {
     expect(await count("select count(*) as n from audit_logs where tenant_id = $1 and action = 'crm.report.export'", [tenant])).toBe(before + 5);
   });
   it("applies the small-cohort rule and the ministry time zone", async () => {
-    const zoned = (await createWorkspace(f.db, "owner", "Export zone", "church", "Pacific/Auckland")).tenantId;
+    const zoned = (await createLegacyWorkspace(f.db, "owner", "Export zone", "church")).tenantId;
+    await updateWorkspaceTimeZone(f.db, "owner", zoned, { timeZone: "Pacific/Auckland" });
     const owned = await createCompany(f.db, "owner", zoned, { name: "Synthetic" });
     for (let n = 0; n < 3; n++) {
       const deal = await createDeal(f.db, "owner", zoned, { name: `Few ${n}`, companyId: owned.id });

@@ -4,6 +4,7 @@ import { testDatabase } from "../database";
 import { auditLogs, users, workspaceMembers, workspaces } from "../../src/db/schema";
 import { createWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
 import { withTenant } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string; let tenantB: string;
 beforeAll(async () => {
@@ -92,7 +93,7 @@ describe("PostgreSQL tenant isolation with the real application role", () => {
     await fixture.admin.query("create function test_reject_audit() returns trigger language plpgsql as $$ begin raise exception 'test audit failure'; end $$");
     await fixture.admin.query("create trigger test_audit_failure before insert on audit_logs for each row execute function test_reject_audit()");
     try {
-      await expect(createWorkspace(fixture.db, "alice", "Must roll back")).rejects.toThrow();
+      await expect(createLegacyWorkspace(fixture.db, "alice", "Must roll back")).rejects.toThrow();
       expect((await listWorkspaces(fixture.db, "alice")).map((w) => w.name)).toEqual(["Workspace A"]);
     } finally { await fixture.admin.query("drop trigger test_audit_failure on audit_logs"); }
   });

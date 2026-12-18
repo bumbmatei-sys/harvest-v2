@@ -6,6 +6,7 @@ import { setAccess } from "../../src/server/docs-sharing";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "docs-owner", admin = "docs-admin", member = "docs-member", member2 = "docs-member2", viewer = "docs-viewer", other = "docs-other";
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
@@ -207,7 +208,7 @@ describe("docs", () => {
   });
 
   it("keeps the per-ministry doc cap when duplicating", async () => {
-    const full = (await createWorkspace(db(), owner, "Full ministry", "church")).tenantId;
+    const full = (await createLegacyWorkspace(db(), owner, "Full ministry", "church")).tenantId;
     const source = await createDoc(db(), owner, full, { title: "Source" });
     await fixture.admin.query("insert into docs(tenant_id,title,owner_id) select $1,'bulk '||g,$2 from generate_series(1,4999) g", [full, owner]);
     expect(await status(duplicateDoc(db(), owner, full, source.id))).toBe(400);
