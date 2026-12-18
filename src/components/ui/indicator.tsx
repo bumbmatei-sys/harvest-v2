@@ -88,7 +88,7 @@ const toneClasses: Record<
 
 const sizeClasses: Record<IndicatorSize, { pill: string; dot: string }> = {
   sm: {
-    pill: "h-4 min-w-4 px-1 text-[0.625rem] [&_svg]:size-2",
+    pill: "h-4 min-w-4 px-1 text-xs [&_svg]:size-2",
     dot: "size-2",
   },
   default: {

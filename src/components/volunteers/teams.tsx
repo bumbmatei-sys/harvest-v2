@@ -63,7 +63,7 @@ export function TeamsView({ context, onCreate }: { context: RosterContext; onCre
                 <ItemTitle className="truncate">{item.name}</ItemTitle>
                 <ItemDescription className="flex items-center gap-2 text-xs">
                   <span className="tabular-nums">{t("teams.count", { count: people.length })}</span>
-                  {item.archived && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">{t("teams.archived")}</Badge>}
+                  {item.archived && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("teams.archived")}</Badge>}
                 </ItemDescription>
               </ItemContent>
               <ItemActions>

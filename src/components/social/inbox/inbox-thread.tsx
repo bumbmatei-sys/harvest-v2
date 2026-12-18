@@ -184,7 +184,7 @@ function MessageRow({ message, name, format, phone = false }: { message: ThreadM
           {message.attachments.length > 0 && <span className="mt-1 flex flex-wrap gap-1.5">{message.attachments.map((attachment, index) => <span key={index} className="inline-flex items-center gap-1 rounded-md bg-background/60 px-1.5 py-0.5 text-xs text-foreground"><Paperclip className="size-3" aria-hidden="true" />{attachment.name ?? t(`attachment.${attachment.type in { image: 1, video: 1, audio: 1 } ? attachment.type : "file"}`)}</span>)}</span>}
         </BubbleContent>
       </Bubble>
-      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground tabular-nums", phone ? "text-[11px]" : "text-xs")}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground tabular-nums text-xs">
         {when && <time dateTime={message.at ?? undefined}>{when}</time>}
         {message.storyReply && <span>{t("thread.storyReply")}</span>}{message.storyMention && <span>{t("thread.storyMention")}</span>}
         {mine && message.deliveryStatus && <span className="inline-flex items-center gap-1"><Check className="size-3" aria-hidden="true" />{t(`delivery.${message.deliveryStatus}`)}</span>}
@@ -199,7 +199,7 @@ function CommentRow({ message, kind, selected, describedBy, onTarget, phone = fa
   const replyMode = kindAction(kind) === "mention" ? "mention" : "comment";
   const canReply = replyMode === "mention" ? !!caps?.mentionReply : !!caps?.commentReply;
   return <article className={cn("rounded-lg border bg-card", phone ? "px-3 py-2.5" : "p-3", selected && "border-primary ring-1 ring-primary/40")} data-testid="comment" data-selected={selected}>
-    <div className={cn("flex flex-wrap items-center justify-between gap-2 text-muted-foreground", phone ? "text-[11px]" : "text-xs")}><span className="font-medium text-foreground">{t(`kind.${kind}`)}</span>{when && <time dateTime={message.at ?? undefined} className="tabular-nums">{when}</time>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs"><span className="font-medium text-foreground">{t(`kind.${kind}`)}</span>{when && <time dateTime={message.at ?? undefined} className="tabular-nums">{when}</time>}</div>
     <p className={cn("mt-1.5 whitespace-pre-wrap break-words", phone ? "text-[13px] leading-[1.6]" : "text-sm", message.deleted && "italic text-muted-foreground")}>{message.deleted ? t("thread.deleted") : message.text ?? ""}</p>
     {message.attachments.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1.5">{message.attachments.map((attachment, index) => <span key={index} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs"><Paperclip className="size-3" aria-hidden="true" />{attachment.name ?? t(`attachment.${attachment.type in { image: 1, video: 1, audio: 1 } ? attachment.type : "file"}`)}</span>)}</p>}
     {!message.deleted && <div className={cn("flex flex-wrap items-center", phone ? "mt-1 gap-1 [&>button]:h-11 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:text-xs [&>button]:shadow-none [&>button]:underline-offset-2 [&>button:not(:disabled)]:underline" : "mt-2 gap-2")}>

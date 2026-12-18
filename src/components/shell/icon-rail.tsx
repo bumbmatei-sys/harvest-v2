@@ -82,7 +82,7 @@ function NavMain({ items, isActive, label, labels, navLabel }: { items: RailItem
 function RailBadge({ item, labels }: { item: RailItem; labels: RailLabels }) {
   if (!item.badge) return null;
   return <>
-    <span aria-hidden="true" className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium ring-2">{item.badge > 99 ? labels.many : item.badge}</span>
+    <span aria-hidden="true" className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 min-w-4 rounded-full px-1 text-center text-xs leading-4 font-medium ring-2">{item.badge > 99 ? labels.many : item.badge}</span>
     <span className="sr-only">{labels.badge(item)}</span>
   </>;
 }

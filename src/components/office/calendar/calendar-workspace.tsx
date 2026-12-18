@@ -154,7 +154,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
   const chipText = (event: CalendarEvent, post?: PlannerItem) => <>{post && !marks && post.platform && <PlatformLogo platform={post.platform} className="size-3.5 shrink-0" />}<span className="truncate">{!event.allDay && <span className="font-normal opacity-70">{time.format(event.start)} </span>}{event.title}</span></>;
   const monthChip = (event: CalendarEvent) => { const entry = entries.get(event.id); if (!entry) return null; return <>{mark(event.id, entry.item, entry.post)}{chipText(event, entry.post)}</>; };
   const weekChip = (event: CalendarEvent) => { const entry = entries.get(event.id); if (!entry) return null;
-    return <><span className="flex items-center gap-1 text-[11px] text-muted-foreground max-lg:text-xs">{mark(event.id, entry.item, entry.post) ?? (entry.post?.platform && <PlatformLogo platform={entry.post.platform} className="size-3.5 shrink-0" />)}<span className="truncate">{time.format(event.start)}</span></span>
+    return <><span className="flex items-center gap-1 text-xs text-muted-foreground max-lg:text-xs">{mark(event.id, entry.item, entry.post) ?? (entry.post?.platform && <PlatformLogo platform={entry.post.platform} className="size-3.5 shrink-0" />)}<span className="truncate">{time.format(event.start)}</span></span>
       <span className="truncate font-medium">{event.title}</span></>; };
   const rowChip = (event: CalendarEvent) => { const entry = entries.get(event.id); return <>{entry && mark(event.id, entry.item, entry.post)}<span className="truncate">{event.title}</span></>; };
 

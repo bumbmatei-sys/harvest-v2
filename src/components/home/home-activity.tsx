@@ -90,7 +90,7 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
                       <Icon aria-hidden="true" className="size-[19px]" />
                     </span>
                     <div className="flex min-w-0 flex-col">
-                      <span className="text-muted-foreground text-[11px]">{group.label}</span>
+                      <span className="text-muted-foreground text-xs">{group.label}</span>
                       <p className="text-[15px] font-semibold leading-snug">{t(`kinds.${row.kind}`)}</p>
                       <p className="text-muted-foreground mt-1 text-sm break-words">{line(row)}</p>
                     </div>
