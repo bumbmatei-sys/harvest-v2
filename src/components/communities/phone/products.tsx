@@ -2,10 +2,9 @@
 /** Products on the community phone screens (founder mockup): art, cards, rows, the Products tab and the product and manage sheets. Courses and downloads only. */
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Ic, PhoneSheet, Section, type IconName } from "./ui";
+import { Ic, Section, type IconName } from "./ui";
 import { SheetButton, useCommunityPhone, type SheetName } from "./phone-chrome";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { publicCoverSrc, publicPath } from "@/lib/catalog";

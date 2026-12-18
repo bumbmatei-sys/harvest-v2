@@ -1,6 +1,5 @@
 /** Server-rendered pieces of the community phone screens (founder mockup): product art and cards, the date box, post cards, channel rows and the hero. Styles: community-phone.css. */
 import Image from "next/image";
-import Link from "next/link";
 import { Ava, Ic } from "./ui";
 import { Logo, SheetButton } from "./phone-chrome";
 import type { DirectoryMember } from "@/server/community-forum";
