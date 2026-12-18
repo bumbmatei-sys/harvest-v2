@@ -2722,7 +2722,7 @@ const communityPhoneAliases: Record<string, string> = {
   "--cp-online": "var(--success)"
 };
 export const communityPhone = {
-  tokens: <Record<"light" | "dark", Record<string, string>>>{ light: communityPhoneAliases, dark: communityPhoneAliases },
+  tokens: <Record<"light" | "dark", Record<string, string>>>{ light: communityPhoneAliases, dark: { ...communityPhoneAliases, "--cp-blue": "color-mix(in srgb, var(--primary) 55%, var(--text-strong))" } },
   /** Avatar tints (background, initials), picked by a stable hash of the person; shared accent tokens, so every theme recolours them. */
   avatars: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-support-1-soft)", "var(--accent-support-1)"],["var(--accent-support-2-soft)", "var(--accent-support-2)"],["var(--accent-support-3-soft)", "var(--accent-support-3)"]] as const,
   avatarsNight: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-support-1-soft)", "var(--accent-support-1)"],["var(--accent-support-2-soft)", "var(--accent-support-2)"],["var(--accent-support-3-soft)", "var(--accent-support-3)"]] as const,
@@ -2733,7 +2733,7 @@ export const communityPhone = {
   channels: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"]] as const,
 };
 
-export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}`;
+export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
 
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";

@@ -17,6 +17,7 @@ import { PostComment, PostComments, PostThread } from "@/components/forum/post-t
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ReportDialog } from "@/components/communities/report-dialog";
+import { Ic } from "@/components/communities/phone/ui";
 import { EditHistory } from "@/components/communities/edit-history";
 
 // A missing or removed post is not found; a non-member never gets here (the member layout redirects).
@@ -43,8 +44,11 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const footer = post.held ? null : post.commentsOff ? <p className="text-sm text-muted-foreground">{t("commentsClosed")}</p>
     : muted ? <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(muted, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>
     : <ReplyForm slug={context.slug} postId={post.id} me={myName} />;
-  return <div data-surface="sunken" className="min-w-0 p-4 lg:p-6"><div className="mx-auto w-full min-w-0 space-y-3 lg:max-w-2xl">
-    <Link href={`/communities/${context.slug}/forum`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground/80 hover:text-foreground">
+  const tp = await getTranslations("CommunityPhone.forum");
+  return <div className="cp"><div data-surface="sunken" data-cp-thread="" className="min-w-0 p-4 max-lg:p-0 lg:p-6"><div className="mx-auto w-full min-w-0 space-y-3 lg:max-w-2xl">
+    {/* Phones (founder mockup): the room header "Discussion" with a back button, then the post and its comments as cards. */}
+    <div className="cp-roomhead lg:hidden"><Link href={`/communities/${context.slug}/forum`} prefetch={false} className="cp-btn cp-icon" aria-label={t("backToForum")}><Ic name="back" /></Link><h2 className="cp-h2">{tp("discussion")}</h2></div>
+    <Link href={`/communities/${context.slug}/forum`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground/80 hover:text-foreground max-lg:hidden">
       <ArrowLeft className="size-4" aria-hidden="true" />{t("backToForum")}</Link>
     <PostThread slug={context.slug} category={category} footer={footer}
       post={{ ...post, excerpt: "", comments: comments.length, hasVideo: Boolean(post.video) }}
@@ -71,5 +75,5 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           </>} />; })}
       </PostComments>
     </PostThread>
-  </div></div>;
+  </div></div></div>;
 }

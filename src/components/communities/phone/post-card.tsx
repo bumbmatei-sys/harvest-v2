@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export type PhonePost = { id: string; title: string; excerpt: string; authorId: string | null; authorName: string; pinned: boolean; likes: number; liked: boolean; likesOff: boolean; comments: number; when: string; category: string };
 
-export function PostCard({ slug, post }: { slug: string; post: PhonePost }) {
+export function PostCard({ slug, post, menu }: { slug: string; post: PhonePost; /** The post actions menu (copy link, edit, pin, report) on the right of the header. */ menu?: React.ReactNode }) {
   const t = useTranslations("CommunityPhone.post");
   const [state, setState] = React.useState({ likes: post.likes, liked: post.liked }), [busy, setBusy] = React.useState(false);
   const href = `/communities/${encodeURIComponent(slug)}/posts/${post.id}`;
@@ -23,6 +23,7 @@ export function PostCard({ slug, post }: { slug: string; post: PhonePost }) {
     <div className="cp-row">
       <Ava id={post.authorId ?? post.authorName} name={post.authorName} />
       <div className="cp-grow"><h3 className="cp-h3">{post.authorName}</h3><small className="cp-small">{t("meta", { when: post.when, category: post.category })}</small></div>
+      {menu}
     </div>
     <Link href={href} prefetch={false} className="cp-postbody" aria-label={t("open", { title: post.title })}>
       <h2 className="cp-h2">{post.title}</h2><p className="cp-p">{post.excerpt}</p>

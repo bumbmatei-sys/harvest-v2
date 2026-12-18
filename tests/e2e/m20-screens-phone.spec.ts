@@ -118,7 +118,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     // 2. Calendar sync from the Events menu: a full-screen phone screen; the address shows only right after it is issued.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/events`);
-    await phone.locator("[data-events-filter]").click();
+    await phone.locator("[data-events-filter]:visible").click();
     await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
     await phone.getByRole("menuitem", { name: "Calendar sync" }).click();
     await expect(phone).toHaveURL(new RegExp(`/account/preferences/calendar\\?from=${slug}$`));
@@ -178,15 +178,19 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     const mistake = phone.locator("article").filter({ hasText: "Sent by mistake" });
     await expect(mistake).toBeVisible();
-    await mistake.getByRole("button", { name: "Message actions" }).click();
+    // Founder mockup: the actions sit behind the message's ••• toggle.
+    await mistake.locator("[data-cp-toggle]").click();
+    await mistake.locator("[data-cp-actions]").getByRole("button", { name: "Message actions" }).click();
     await phone.getByRole("menuitem", { name: "Edit message" }).click();
     const edits = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "PATCH");
     await phone.getByRole("textbox", { name: "Edit message" }).fill("Sent by mistake, sorry");
     await phone.getByRole("button", { name: "Save edit" }).click();
     expect((await edits).ok()).toBe(true);
     const edited = phone.locator("article").filter({ hasText: "Sent by mistake, sorry" });
-    await expect(edited.getByText("Edited")).toBeVisible();
-    await edited.getByRole("button", { name: "Message actions" }).click();
+    await expect(edited.getByText("Edited").filter({ visible: true })).toBeVisible();
+    // Founder mockup: the actions sit behind the message's ••• toggle.
+    if (await edited.locator("[data-cp-actions][data-open]").count() === 0) await edited.locator("[data-cp-toggle]").click();
+    await edited.locator("[data-cp-actions]").getByRole("button", { name: "Message actions" }).click();
     await phone.getByRole("menuitem", { name: "Delete message" }).click();
     const deletes = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "DELETE");
     await phone.getByRole("alertdialog").getByRole("button", { name: "Delete message" }).click();
@@ -227,7 +231,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect(host.getByRole("menuitem", { name: "Block" })).toHaveCount(0);
     await audit(host, "support-host-menu-390", { scope: "[role=menu]" });
     await host.getByRole("menuitem", { name: "Assign to me" }).click();
-    await expect(host.locator("[data-phone-fullscreen]").getByText("Assigned to you")).toBeVisible();
+    await expect(host.locator("[data-community-chrome]").getByText("Assigned to you").filter({ visible: true }).first()).toBeVisible();
     await host.getByRole("button", { name: "Conversation actions" }).click();
     await host.getByRole("menuitem", { name: "Close conversation" }).click();
     await expect(host.getByRole("status").filter({ hasText: "This conversation is closed." })).toBeVisible();

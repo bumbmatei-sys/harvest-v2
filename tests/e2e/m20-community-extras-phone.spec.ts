@@ -81,15 +81,14 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       const header = phone.locator("[data-community-phone-header]");
       // Founder mockup (docs/design/communities-phone): the name with its member count opens the community menu sheet.
       await expect(header.getByRole("button", { name: `${name}, open the community menu` })).toContainText("2 members");
-      const row = phone.locator("[data-forum-phone-filters]");
+      // Founder mockup: Forum title, the sort menu and Write on one row, then the category chips (each a 44px tap area).
+      const row = phone.locator("[data-forum-phone]");
       await expect(row.getByRole("button", { name: "Sort posts: New" })).toBeVisible();
-      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(48);
-      const pill = await row.getByRole("link", { name: "All", exact: true }).evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
-      expect(pill).toBeLessThanOrEqual(34);
+      expect((await row.getByRole("link", { name: "All", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(phone.getByRole("button", { name: "What's on your mind?" })).toBeHidden();
       await expect(phone.getByRole("button", { name: "Choose notifications" })).toBeHidden();
       await expect(phone.locator("[data-forum-pinned]")).toHaveCount(0);
-      await expect(phone.getByRole("button", { name: "New post", exact: true })).toBeVisible();
+      await expect(phone.getByRole("button", { name: "Write", exact: true })).toBeVisible();
       const dock = phone.locator("[data-community-phone-bar]");
       await expect(dock.locator("[data-community-tab]")).toHaveText(["Home", "Chat", "Forum", "Events", "Messages"]);
       for (const tab of await dock.locator("[data-community-tab]").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -100,7 +99,7 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["New", "Best this week"]);
     await phone.getByRole("menuitem", { name: "Best this week" }).click();
     await expect(phone).toHaveURL(/sort=best/);
-    await phone.getByRole("button", { name: "New post", exact: true }).click();
+    await phone.getByRole("button", { name: "Write", exact: true }).click();
     const composer = phone.getByRole("dialog", { name: "New post" });
     await expect.poll(async () => await composer.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 844 });
     await composer.getByRole("button", { name: "Close", exact: true }).click();

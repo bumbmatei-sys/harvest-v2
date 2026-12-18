@@ -16,7 +16,7 @@
 
 /* Header */
 .cp-header { background: var(--cp-card); border-bottom: 1px solid var(--cp-line); z-index: 4; position: sticky; top: 0; }
-.cp-head { padding: 12px 14px; display: flex; align-items: center; gap: 9px; min-height: 66px; }
+.cp-head { padding: 11px 14px; display: flex; align-items: center; gap: 9px; min-height: 66px; }
 .cp-icon { width: 34px; height: 36px; flex-shrink: 0; border-radius: 12px; }
 .cp-icon:hover { background: var(--cp-hover); }
 .cp-grow { flex: 1; min-width: 0; }
@@ -39,7 +39,7 @@
 .cp-h2 { margin: 0; font-size: 18px; letter-spacing: -.5px; line-height: 1.35; font-weight: 700; }
 .cp-h3 { margin: 0; font-size: 15px; letter-spacing: -.25px; line-height: 1.4; font-weight: 700; }
 .cp-p { margin: 0; line-height: 1.55; font-size: 14px; }
-.cp-sub { color: var(--cp-muted); margin: 5px 0 0; font-size: 13px; }
+.cp-sub { color: var(--cp-muted); margin: 5px 0 0; font-size: 13px; line-height: 1.55; }
 .cp-row { display: flex; align-items: center; gap: 11px; }
 .cp-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cp-section { display: flex; align-items: center; justify-content: space-between; margin: 23px 1px 11px; font-size: 16px; font-weight: 650; letter-spacing: -.4px; }
@@ -131,7 +131,7 @@
 .cp-pinned { display: flex; gap: 5px; color: var(--cp-pinned); font-size: 11px; font-weight: 600; align-items: center; margin-bottom: 13px; }
 .cp-pinned .cp-svg { width: 14px; height: 14px; }
 .cp-date { border: 1px solid var(--cp-date-line); background: var(--cp-date-bg); border-radius: 13px; min-width: 51px; padding: 8px; text-align: center; display: flex; flex-direction: column; font-size: 21px; font-weight: 650; }
-.cp-date span { font-size: 10px; color: var(--cp-blue); letter-spacing: .8px; margin-bottom: 2px; }
+.cp-date span { font-size: 10px; color: color-mix(in srgb, var(--cp-blue) 70%, var(--cp-ink)); letter-spacing: .8px; margin-bottom: 2px; }
 .cp-info { display: flex; gap: 10px; align-items: center; color: var(--cp-info); font-size: 13px; margin-top: 14px; }
 .cp-info .cp-svg { width: 17px; height: 17px; }
 
@@ -170,7 +170,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 
 /* Chat */
 .cp-roomhead { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-.cp-roomhead .cp-icon { background: var(--cp-card); border: 1px solid var(--cp-line); }
+.cp-roomhead .cp-icon { background: var(--cp-card); border: 5px solid transparent; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--cp-line); box-sizing: border-box; margin: -4px -5px; }
 .cp-bubble { padding: 11px 14px; border-radius: 5px 17px 17px 17px; background: var(--cp-card); border: 1px solid var(--cp-bubble-line); max-width: 83%; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .cp-mine { margin-left: auto; background: var(--cp-btn); color: var(--cp-on-accent); border: 0; border-radius: 17px 5px 17px 17px; }
 .cp-message { margin: 15px 0; }
@@ -188,9 +188,12 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 /* 44px tap areas: the mockup's compact controls keep their drawn layout; the control itself is 44px tall and its negative margin gives the space back, so nothing moves (the shared touch-target rule). */
 .cp-icon { width: 44px; height: 44px; margin: -4px -5px; }
 .cp-topTabs .cp-btn { height: 44px; margin-block: -1px; min-width: 44px; }
-.cp-chip { height: 44px; margin-block: -5.5px; }
+.cp-chip, .cp-chip.cp-active { height: 44px; box-sizing: border-box; border-block: 5.5px solid transparent; background-clip: padding-box; }
+.cp-scroll { margin-block: 11.5px; }
 .cp-primary, .cp-secondary { min-height: 44px; margin-block: -2.5px; }
-.cp-primary.cp-full, .cp-secondary.cp-full { margin-block: 0; }
+.cp-primary { box-sizing: border-box; border-block: 2.5px solid transparent; background-clip: padding-box; }
+.cp-primary.cp-full, .cp-secondary.cp-full { margin-block: 14px 0; }
+.cp-primary.cp-full { border-block-width: 0; }
 .cp-link { min-height: 44px; margin-block: -12px; }
 .cp-tap { min-height: 44px; margin-block: -8px; }
 .cp-postfoot .cp-tap { margin-block: -13px; }
@@ -224,3 +227,10 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 }
 }
 .cp-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cp-blue); flex-shrink: 0; }
+
+/* The post page on phones: the post and each comment are the mockup's cards. */
+@media (max-width: 1023.98px) {
+  [data-cp-thread] { background: var(--cp-bg); padding: 17px 15px 115px; min-height: 100dvh; }
+  [data-cp-thread] [data-slot="card"] { background: var(--cp-card); border: 1px solid var(--cp-line); border-radius: 18px; box-shadow: none; color: var(--cp-ink); }
+  [data-cp-thread] .cp-roomhead { margin-bottom: 12px; }
+}

@@ -37,7 +37,7 @@ export function DmMessageRow({ message, slug, conversationId, mine, name, canEdi
   return <article id={`dm-message-${message.id}`} data-cp-message="" data-cp-mine={mine ? "" : undefined} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
     {!mine && <span data-cp-hide="" className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>}
     <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
-      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: format.dateTime(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{(!mine && !removed || mine) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
+      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: format.dateTime(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{!!message.editedAt && !removed && <span style={{ marginInlineStart: 6 }}>{t("edited")}</span>}{(!mine && !removed || mine) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
       <Bubble align={mine ? "end" : "start"} variant={mine ? "default" : "muted"} className="max-w-full">
         <BubbleContent className={cn("whitespace-pre-wrap", removed && "italic")}>{removed ? t("deleted") : links(message.body ?? "")}</BubbleContent>
       </Bubble>

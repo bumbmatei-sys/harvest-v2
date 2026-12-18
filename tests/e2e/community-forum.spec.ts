@@ -204,12 +204,12 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
 
     // Forum list: pinned first, categories column, sorts.
     await a.goto(`/communities/${slug}/forum`);
-    const first = a.getByRole("main").locator("article").first();
+    const first = a.getByRole("main").locator("article:visible").first();
     await expect(first.getByText("Pinned", { exact: true })).toBeVisible();
     await a.getByRole("link", { name: "Best this week", exact: true }).click();
     await expect(a).toHaveURL(/sort=best/);
     await a.getByRole("link", { name: /Announcements/ }).click();
-    await expect(a.getByText("No posts yet", { exact: true })).toBeVisible();
+    await expect(a.getByText("No posts yet", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(a.getByRole("button", { name: /^(What's on your mind\?|New post)$/ })).toBeVisible();
     await a.goto(`/communities/${slug}/forum`);
     await shoot(a, "forum");
@@ -322,7 +322,7 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
       ["feed", `/communities/${slug}/forum`],
       ["post", `/communities/${slug}/posts/${post.id}`],
       ["menu", `/communities/${slug}/posts/${post.id}`, async () => { await r.getByRole("button", { name: "More actions for Thursday study notes" }).click(); await expect(r.getByRole("menuitem", { name: "Report", exact: true })).toBeVisible(); }],
-      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
+      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: /^(What's on your mind\?|Write)$/ }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
     ];
     for (const [name, url, prepare] of scenes) for (const scheme of ["light", "dark"] as const) {
       await r.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -339,8 +339,8 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
             r.getByRole("button", { name: "Write a reply" }), r.getByRole("button", { name: "Reply", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         if (label === "phone" && name === "feed") {
-          // Eden 25: the pencil button opens the composer; one compact row holds the sort and the category chips.
-          for (const target of [r.getByRole("button", { name: "New post", exact: true }), r.getByRole("button", { name: /^Sort posts/ }),
+          // Founder mockup: the Write button opens the composer; the sort menu and the category chips are 44px tap areas.
+          for (const target of [r.getByRole("button", { name: "Write", exact: true }), r.getByRole("button", { name: /^Sort posts/ }),
             r.getByRole("link", { name: "All", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await r.screenshot({ path: `${shots}/${name}-${label}-${scheme}.png`, fullPage: true });

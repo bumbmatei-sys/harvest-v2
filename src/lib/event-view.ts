@@ -8,6 +8,8 @@ export type EventItem = {
   rsvp: EventState | null; rsvpVersion: number; canClaimSeat: boolean; reminderMinutes: number | null;
   /** Set by the cover routes; the picture itself is only ever read through the signed address the cover route returns. */
   coverFileId?: string | null;
+  /** Where it happens (a place or an online note); returned by the same read, so it follows the same visibility as the event. */
+  location?: string | null;
 };
 export type EventPhase = "draft" | "cancelled" | "ended" | "live" | "upcoming";
 
