@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, events, outboxEvents } from "@/db/schema";
 import { createCommunity } from "@/server/communities";
 import { confirmEventCoverUpload, createEventCoverUpload, setEventCover } from "@/server/event-covers";
+import { setEventPublicPage } from "@/server/public-events";
 import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
 import { areaCases, managers, type MatrixFixture } from "./cases";
 import { coverIntent, eventStorage } from "./event-storage";
@@ -54,6 +55,8 @@ export async function seedEvents(fixture: MatrixFixture) {
   const otherCover = await addCover(fixture, other);
   await transitionEvent(db, own.owner, own.tenant, own.eventId, { action: "publish", version: 2 });
   await transitionEvent(db, other.owner, other.tenant, other.eventId, { action: "publish", version: 2 });
+  // The event is also listed on the public page: the generic routes must stay closed to a visitor who is not admitted (visitors RSVP only through the public path).
+  await setEventPublicPage(db, own.owner, own.tenant, own.eventId, { listed: true, online: false, showLocation: false });
   await rsvpEvent(db, people.member, people.tenant, own.eventId, { state: "going", expectedVersion: 0 });
   return { own: own.eventId, other: other.eventId, ownCover, otherCover, communityId, member: people.member };
 }
@@ -113,7 +116,7 @@ export const eventCases = areaCases<Records>("/events", [
   },
   {
     path: event + "/public-page", method: "GET", ...manage, prepare: own, foreign: otherEvent,
-    verify: (text) => expect(JSON.parse(text)).toEqual({ listed: false, online: false, showLocation: false, slug: null }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ listed: true, online: false, showLocation: false }),
   },
   {
     path: event + "/public-page", method: "PUT", ...manage, tables: stateTables,

@@ -2989,6 +2989,7 @@ export const eventPublicPages = pgTable("event_public_pages", {
   slug: text("slug").notNull(),
   listed: boolean("listed").notNull().default(false),
   online: boolean("online").notNull().default(false),
+  showLocation: boolean("show_location").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.eventId] }),

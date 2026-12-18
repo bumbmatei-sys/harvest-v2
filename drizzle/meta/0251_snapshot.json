@@ -1,6 +1,6 @@
 {
-  "id": "15f2da51-6df0-4740-9e9d-dfdf62510b6b",
-  "prevId": "c38ba110-2d52-4e68-a376-f1c5499bdc9b",
+  "id": "b00c018c-40f4-4111-aff4-5cf80a85226b",
+  "prevId": "4473c82b-441e-4ad3-8a01-49939b367e59",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19722,7 +19722,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false
@@ -34017,7 +34017,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "false"
+          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -38880,6 +38880,31 @@
       "name": "ministry_expenses",
       "schema": "",
       "columns": {
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payee": {
+          "name": "payee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "tenant_id": {
           "name": "tenant_id",
           "type": "uuid",
@@ -39033,6 +39058,19 @@
         }
       },
       "foreignKeys": {
+        "ministry_expenses_recorded_by_users_id_fk": {
+          "name": "ministry_expenses_recorded_by_users_id_fk",
+          "tableFrom": "ministry_expenses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "ministry_expenses_tenant_id_workspaces_tenant_id_fk": {
           "name": "ministry_expenses_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "ministry_expenses",

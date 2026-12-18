@@ -83,13 +83,13 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
           {model.location && <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{model.location}</span></div>}
         </div>
       </div>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-        <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 mb-4 border-b border-border bg-background px-4">
-          <TabsList variant="line" aria-label={t("tabsLabel")} className="w-full gap-6 max-lg:-my-0">
-            {tabs.map((id) => <TabsTrigger key={id} value={id} className="min-w-11 px-px text-[13px] font-semibold">{t(id)}</TabsTrigger>)}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-0">
+        <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 border-b border-border bg-background px-4">
+          <TabsList variant="line" aria-label={t("tabsLabel")} className="h-11 w-full gap-6 p-0 max-lg:my-0">
+            {tabs.map((id) => <TabsTrigger key={id} value={id} className="my-0 h-11 min-w-11 text-[13px] font-semibold max-lg:my-0 [&_[data-slot=tabs-trigger-pill]]:px-0">{t(id)}</TabsTrigger>)}
           </TabsList>
         </div>
-        {tabs.map((id) => <TabsContent key={id} value={id} className="outline-none">
+        {tabs.map((id) => <TabsContent key={id} value={id} className="mt-1 outline-none">
           {id !== "events" && Boolean(model.about) && <section className={cn(card, "my-3 p-4 sm:p-6")}><h2 className="font-bold text-[19px] tracking-[-.6px]">{t("aboutUs")}</h2>
             <p className={cn("my-2.5 whitespace-pre-line text-muted-foreground", id === "overview" && longAbout && "line-clamp-4")}>{model.about}</p>
             {id === "overview" && longAbout && <button type="button" className={link} onClick={() => go("about")}>{t("readMore")}<ChevronRight className="size-4" aria-hidden="true" /></button>}</section>}
