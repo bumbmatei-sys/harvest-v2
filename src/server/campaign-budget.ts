@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm";
+import { campaignIncome } from "./ministry-ledger";
+import { and, asc, count, isNull, desc, eq, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaignBudgetLines, campaignDrafts, campaignExpenses, campaigns, users } from "../db/schema";
+import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetTotals, budgetVersionInput, expenseCreateInput, expenseUpdateInput, MAX_EXPENSES_PER_CAMPAIGN,
+  budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput, MAX_EXPENSES_PER_CAMPAIGN,
   type BudgetCategory, type BudgetCategoryTotal, type BudgetTotals, type CampaignBudgetView,
 } from "../lib/campaign-budget";
 import type { FundraisingCurrency } from "../lib/fundraising";
@@ -47,25 +48,15 @@ async function campaignOf(tx: Transaction, tenantId: string, campaignId: string,
 async function writableCurrency(tx: Transaction, tenantId: string, campaignId: string): Promise<FundraisingCurrency> {
   const currency = await campaignOf(tx, tenantId, campaignId, true);
   if (!currency) throw fail(409, "CampaignBudget.currencyUnsupported");
-  const other = (table: typeof campaignBudgetLines | typeof campaignExpenses) => tx.select({ id: table.id }).from(table)
+  const other = (table: typeof campaignBudgetLines) => tx.select({ id: table.id }).from(table)
     .where(and(eq(table.tenantId, tenantId), eq(table.campaignId, campaignId), ne(table.currency, currency))).limit(1);
-  if ((await other(campaignBudgetLines)).length || (await other(campaignExpenses)).length) throw fail(409, "CampaignBudget.currencyMismatch");
+  if ((await other(campaignBudgetLines)).length) throw fail(409, "CampaignBudget.currencyMismatch");
   return currency;
-}
-
-/** Planned and spent totals for the campaign (all readers). */
-async function totalsOf(tx: Transaction, tenantId: string, campaignId: string) {
-  const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
-    .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
-  const spent = await tx.select({ category: campaignExpenses.category, cents: sql<string>`coalesce(sum(${campaignExpenses.amountCents}), 0)::text`, count: sql<number>`count(*)::int` })
-    .from(campaignExpenses).where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.campaignId, campaignId))).groupBy(campaignExpenses.category);
-  const typed = lines.map((line) => ({ ...line, category: line.category as BudgetCategory }));
-  return { lines: typed, ...budgetTotals(typed, spent.map((row) => ({ ...row, category: row.category as BudgetCategory }))) };
 }
 
 /**
  * Totals for anyone who can read campaigns, from public.campaign_budget_totals (a definer that sums per category and never returns a row): members and
- * viewers cannot read campaign_expenses themselves (founder decision, 26 Nov). Categories come back in the display order.
+ * viewers cannot read ministry_expenses themselves (founder decision, 26 Nov). Categories come back in the display order.
  */
 async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: string): Promise<{ categories: BudgetCategoryTotal[]; totals: BudgetTotals }> {
   type Result = { outcome: "ok"; categories: (BudgetCategoryTotal & { expenseCount: number })[]; totals: BudgetTotals } | { outcome: "not_found" };
@@ -81,18 +72,21 @@ async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: s
 
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, manage: boolean): Promise<CampaignBudgetView> {
   const currency = await campaignOf(tx, tenantId, campaignId, false);
-  if (!manage) return { currency, manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
-  const { lines, categories, totals } = await totalsOf(tx, tenantId, campaignId);
-  const order = new Map(lines.map((line) => [line.category, line]));
+  if (!manage) return { currency, raisedCents: null, manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
+  const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
+    .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
+  const raisedCents = currency ? await campaignIncome(tx, tenantId, campaignId, currency) : null;
+  const { categories, totals } = await totalsViaDefiner(tx, tenantId, campaignId);
+  const order = new Map(lines.map((line) => [line.category, { ...line, category: line.category as BudgetCategory }]));
   const expenses = manage ? (await tx.select({
-    id: campaignExpenses.id, spentOn: campaignExpenses.spentOn, amountCents: sql<string>`${campaignExpenses.amountCents}::text`, category: campaignExpenses.category,
-    description: campaignExpenses.description, payee: campaignExpenses.payee, reference: campaignExpenses.reference, recordedByName: users.name,
-    version: campaignExpenses.version, createdAt: campaignExpenses.createdAt,
-  }).from(campaignExpenses).innerJoin(users, eq(users.id, campaignExpenses.recordedBy))
-    .where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.campaignId, campaignId)))
-    .orderBy(desc(campaignExpenses.spentOn), desc(campaignExpenses.createdAt), asc(campaignExpenses.id)))
-    .map((row) => ({ ...row, category: row.category as BudgetCategory, recordedByName: row.recordedByName.trim(), createdAt: row.createdAt.toISOString() })) : null;
-  return { currency, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
+    id: ministryExpenses.id, spentOn: ministryExpenses.spentOn, amountCents: sql<string>`${ministryExpenses.amountCents}::text`, category: ministryExpenses.category,
+    description: ministryExpenses.note, payee: ministryExpenses.payee, reference: ministryExpenses.reference, recordedByName: users.name,
+    version: ministryExpenses.version, createdAt: ministryExpenses.createdAt,
+  }).from(ministryExpenses).leftJoin(users, eq(users.id, ministryExpenses.recordedBy))
+    .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, campaignId), isNull(ministryExpenses.voidedAt), eq(ministryExpenses.currency, currency ?? "")))
+    .orderBy(desc(ministryExpenses.spentOn), desc(ministryExpenses.createdAt), asc(ministryExpenses.id)))
+    .map((row) => ({ ...row, description: row.description ?? "", category: budgetCategories.find(key => key === row.category) ?? "other", recordedByName: row.recordedByName?.trim() ?? "", createdAt: row.createdAt.toISOString() })) : null;
+  return { currency, raisedCents, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
 }
 
 /** Totals only, for the campaign dashboard and the setup checklist. Null when the campaign has neither a budget line nor an expense. */
@@ -105,31 +99,31 @@ export async function budgetSummaryOf(tx: Transaction, tenantId: string, campaig
 
 export async function getCampaignBudget(db: Database, userId: string, workspace: string, campaign: string) {
   const id = uuidInput.parse(campaign);
-  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", (tx, tenantId, role) => viewOf(tx, tenantId, id, managers.includes(role)));
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", (tx, tenantId, _role, access) => viewOf(tx, tenantId, id, managers.includes(access)));
 }
 
 /** Owners and admins only, whatever the caller's campaign permission: budgets are finance records. */
-function asManager<T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string) => Promise<T>) {
-  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", (tx, tenantId, role) => {
-    if (!managers.includes(role)) throw new AccessError(403, message("CampaignBudget.managersOnly"));
-    return run(tx, tenantId);
+function asManager<T>(db: Database, userId: string, workspace: string, run: (tx: Transaction, tenantId: string, finance: boolean) => Promise<T>, expense = false) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", (tx, tenantId, role, access) => {
+    if (!managers.includes(expense ? access : role)) throw new AccessError(403, message("CampaignBudget.managersOnly"));
+    return run(tx, tenantId, managers.includes(access));
   });
 }
 
 export async function createBudgetLine(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
   const id = uuidInput.parse(campaign), input = budgetLineCreateInput.parse(raw);
-  return asManager(db, userId, workspace, async (tx, tenantId) => {
+  return asManager(db, userId, workspace, async (tx, tenantId, finance) => {
     const currency = await writableCurrency(tx, tenantId, id);
     const [row] = await mapped(tx.insert(campaignBudgetLines).values({ tenantId, campaignId: id, category: input.category, plannedCents: BigInt(input.plannedCents), currency, createdBy: userId })
       .returning({ id: campaignBudgetLines.id }), "CampaignBudget.lineExists");
     await audit(tx, tenantId, userId, "campaign.budget_line.create", row.id, { campaign: id, category: input.category });
-    return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
+    return { id: row.id, ...(await viewOf(tx, tenantId, id, finance)) };
   });
 }
 
 export async function updateBudgetLine(db: Database, userId: string, workspace: string, campaign: string, line: string, raw: unknown) {
   const id = uuidInput.parse(campaign), lineId = uuidInput.parse(line), input = budgetLineUpdateInput.parse(raw);
-  return asManager(db, userId, workspace, async (tx, tenantId) => {
+  return asManager(db, userId, workspace, async (tx, tenantId, finance) => {
     await writableCurrency(tx, tenantId, id);
     const [current] = await tx.select({ version: campaignBudgetLines.version }).from(campaignBudgetLines)
       .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, id), eq(campaignBudgetLines.id, lineId)));
@@ -139,14 +133,14 @@ export async function updateBudgetLine(db: Database, userId: string, workspace: 
       .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.id, lineId), eq(campaignBudgetLines.version, input.version))).returning({ id: campaignBudgetLines.id });
     if (!row) throw fail(409, "CampaignBudget.versionConflict");
     await audit(tx, tenantId, userId, "campaign.budget_line.update", lineId, { campaign: id, fields: "plannedCents" });
-    return viewOf(tx, tenantId, id, true);
+    return viewOf(tx, tenantId, id, finance);
   });
 }
 
 /** Removes a budget line. Expenses in that category stay and show as unplanned spending. */
 export async function deleteBudgetLine(db: Database, userId: string, workspace: string, campaign: string, line: string, raw: unknown) {
   const id = uuidInput.parse(campaign), lineId = uuidInput.parse(line), { version } = budgetVersionInput.parse(raw);
-  return asManager(db, userId, workspace, async (tx, tenantId) => {
+  return asManager(db, userId, workspace, async (tx, tenantId, finance) => {
     await campaignOf(tx, tenantId, id, true);
     const [current] = await tx.select({ version: campaignBudgetLines.version }).from(campaignBudgetLines)
       .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, id), eq(campaignBudgetLines.id, lineId)));
@@ -155,7 +149,7 @@ export async function deleteBudgetLine(db: Database, userId: string, workspace: 
       .returning({ id: campaignBudgetLines.id });
     if (!row) throw fail(409, "CampaignBudget.versionConflict");
     await audit(tx, tenantId, userId, "campaign.budget_line.delete", lineId, { campaign: id });
-    return viewOf(tx, tenantId, id, true);
+    return viewOf(tx, tenantId, id, finance);
   });
 }
 
@@ -163,47 +157,47 @@ export async function createExpense(db: Database, userId: string, workspace: str
   const id = uuidInput.parse(campaign), input = expenseCreateInput.parse(raw);
   return asManager(db, userId, workspace, async (tx, tenantId) => {
     const currency = await writableCurrency(tx, tenantId, id);
-    const [{ total }] = await tx.select({ total: count() }).from(campaignExpenses).where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.campaignId, id)));
+    const [{ total }] = await tx.select({ total: count() }).from(ministryExpenses).where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, id), isNull(ministryExpenses.voidedAt)));
     if (total >= MAX_EXPENSES_PER_CAMPAIGN) throw fail(409, "CampaignBudget.tooManyExpenses");
-    const [row] = await mapped(tx.insert(campaignExpenses).values({
+    const [row] = await mapped(tx.insert(ministryExpenses).values({
       tenantId, campaignId: id, spentOn: input.spentOn, category: input.category, amountCents: BigInt(input.amountCents), currency,
-      description: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
-    }).returning({ id: campaignExpenses.id }), "CampaignBudget.conflict");
+      idempotencyKey: "budget:" + crypto.randomUUID(), fingerprint: crypto.randomUUID(), note: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
+    }).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
     await audit(tx, tenantId, userId, "campaign.expense.create", row.id, { campaign: id, category: input.category });
     return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
-  });
+  }, true);
 }
 
 export async function updateExpense(db: Database, userId: string, workspace: string, campaign: string, expense: string, raw: unknown) {
   const id = uuidInput.parse(campaign), expenseId = uuidInput.parse(expense), input = expenseUpdateInput.parse(raw);
   return asManager(db, userId, workspace, async (tx, tenantId) => {
     await writableCurrency(tx, tenantId, id);
-    const [current] = await tx.select({ version: campaignExpenses.version }).from(campaignExpenses)
-      .where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.campaignId, id), eq(campaignExpenses.id, expenseId)));
+    const [current] = await tx.select({ version: ministryExpenses.version }).from(ministryExpenses)
+      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, id), isNull(ministryExpenses.voidedAt), eq(ministryExpenses.id, expenseId)));
     if (!current) throw fail(404, "CampaignBudget.expenseNotFound");
     if (current.version !== input.version) throw fail(409, "CampaignBudget.versionConflict");
-    const { version, amountCents, ...rest } = input;
-    const [row] = await mapped(tx.update(campaignExpenses).set({ ...rest, ...(amountCents !== undefined ? { amountCents: BigInt(amountCents) } : {}), version: version + 1, updatedAt: new Date() })
-      .where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.id, expenseId), eq(campaignExpenses.version, version))).returning({ id: campaignExpenses.id }), "CampaignBudget.conflict");
+    const { version, amountCents, description, ...rest } = input;
+    const [row] = await mapped(tx.update(ministryExpenses).set({ ...rest, note: description, ...(amountCents !== undefined ? { amountCents: BigInt(amountCents) } : {}), version: version + 1 })
+      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.id, expenseId), eq(ministryExpenses.campaignId, id), eq(ministryExpenses.version, version))).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
     if (!row) throw fail(409, "CampaignBudget.versionConflict");
     await audit(tx, tenantId, userId, "campaign.expense.update", expenseId, { campaign: id, fields: Object.keys(input).filter((key) => key !== "version").sort().join(",") });
     return viewOf(tx, tenantId, id, true);
-  });
+  }, true);
 }
 
 export async function deleteExpense(db: Database, userId: string, workspace: string, campaign: string, expense: string, raw: unknown) {
   const id = uuidInput.parse(campaign), expenseId = uuidInput.parse(expense), { version } = budgetVersionInput.parse(raw);
   return asManager(db, userId, workspace, async (tx, tenantId) => {
     await campaignOf(tx, tenantId, id, true);
-    const [current] = await tx.select({ version: campaignExpenses.version }).from(campaignExpenses)
-      .where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.campaignId, id), eq(campaignExpenses.id, expenseId)));
+    const [current] = await tx.select({ version: ministryExpenses.version }).from(ministryExpenses)
+      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, id), isNull(ministryExpenses.voidedAt), eq(ministryExpenses.id, expenseId)));
     if (!current) throw fail(404, "CampaignBudget.expenseNotFound");
-    const [row] = await tx.delete(campaignExpenses).where(and(eq(campaignExpenses.tenantId, tenantId), eq(campaignExpenses.id, expenseId), eq(campaignExpenses.version, version)))
-      .returning({ id: campaignExpenses.id });
+    const [row] = await tx.update(ministryExpenses).set({ voidedAt: new Date(), version: version + 1 }).where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.id, expenseId), eq(ministryExpenses.campaignId, id), eq(ministryExpenses.version, version)))
+      .returning({ id: ministryExpenses.id });
     if (!row) throw fail(409, "CampaignBudget.versionConflict");
     await audit(tx, tenantId, userId, "campaign.expense.delete", expenseId, { campaign: id });
     return viewOf(tx, tenantId, id, true);
-  });
+  }, true);
 }
 
 /** Whether the campaign has at least one budget line (the "Define budget" checklist item ticks itself then). */

@@ -1,6 +1,6 @@
 {
   "id": "6e350b42-a83c-4307-8f5a-9b8f0c745a07",
-  "prevId": "c38ba110-2d52-4e68-a376-f1c5499bdc9b",
+  "prevId": "b00c018c-40f4-4111-aff4-5cf80a85226b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19741,7 +19741,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -33995,6 +33995,110 @@
       },
       "isRLSEnabled": false
     },
+    "public.event_public_pages": {
+      "name": "event_public_pages",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "listed": {
+          "name": "listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "online": {
+          "name": "online",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_location": {
+          "name": "show_location",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_public_pages_tenant_id_event_id_events_tenant_id_id_fk": {
+          "name": "event_public_pages_tenant_id_event_id_events_tenant_id_id_fk",
+          "tableFrom": "event_public_pages",
+          "tableTo": "events",
+          "columnsFrom": [
+            "tenant_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_public_pages_tenant_id_event_id_pk": {
+          "name": "event_public_pages_tenant_id_event_id_pk",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "event_public_pages_slug": {
+          "name": "event_public_pages_slug",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "event_public_slug": {
+          "name": "event_public_slug",
+          "value": "\"event_public_pages\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(\"event_public_pages\".\"slug\") <= 80"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.event_rsvps": {
       "name": "event_rsvps",
       "schema": "",
@@ -38795,6 +38899,31 @@
       "name": "ministry_expenses",
       "schema": "",
       "columns": {
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payee": {
+          "name": "payee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "tenant_id": {
           "name": "tenant_id",
           "type": "uuid",
@@ -38948,6 +39077,19 @@
         }
       },
       "foreignKeys": {
+        "ministry_expenses_recorded_by_users_id_fk": {
+          "name": "ministry_expenses_recorded_by_users_id_fk",
+          "tableFrom": "ministry_expenses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "ministry_expenses_tenant_id_workspaces_tenant_id_fk": {
           "name": "ministry_expenses_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "ministry_expenses",

@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 785 |
-| Role matrix | 697 |
+| Explicit API methods | 787 |
+| Role matrix | 699 |
 | Not covered by ministry roles | 88 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -40,7 +40,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 ## Area matrices
 
 - Account profiles, onboarding, exports, deletion blockers, and workspace discovery and creation. [Account cases](../../tests/helpers/role-matrix/account.ts)
-- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that member, viewer and view-granted collaborators receive totals without expense details. [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
+- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that members, viewers and collaborators (including Campaigns manage) receive plan and spend totals without expense rows or gift totals. Only owners and admins can record, change or void expenses. [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
 - Catalog item drafts, publication settings, learner access, and progress. [Catalog cases](../../tests/helpers/role-matrix/catalog.ts)
 - Events staff and community attendees, including calendar, RSVP, and private meeting preview. [Event cases](../../tests/helpers/role-matrix/events.ts)
 - Community settings, categories, applications, and invitations. [Community cases](../../tests/helpers/role-matrix/communities.ts)
@@ -495,6 +495,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/events/[eventId]/join` | POST | POST |
 | `/api/workspaces/[tenantId]/events/[eventId]/pass` | GET | GET |
+| `/api/workspaces/[tenantId]/events/[eventId]/public-page` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | PUT |
 | `/api/workspaces/[tenantId]/files` | GET, POST | GET, POST |

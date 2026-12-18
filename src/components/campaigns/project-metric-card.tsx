@@ -11,7 +11,7 @@ const ticks = 24;
  */
 export function ProjectMetricCard({ label, icon: Icon, value, of, percent, "data-metric": metric }: { label: string; icon: LucideIcon; value: string; of?: string; percent?: number | null; "data-metric"?: string }) {
   const filled = percent == null ? 0 : Math.round((Math.min(100, Math.max(0, percent)) / 100) * ticks);
-  return <Card className="gap-3 py-4" data-metric={metric}>
+  return <Card className="w-full gap-3 py-4" data-metric={metric}>
     <CardContent className="space-y-3 px-4">
       <p className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{label}</span></p>
       <p className="text-xl font-semibold tracking-tight tabular-nums">{value}{of && <span className="text-sm font-normal text-muted-foreground"> {of}</span>}</p>
