@@ -5,6 +5,8 @@ import { isBrandTheme } from "@/lib/theme-registry";
 import { getPublicBio } from "@/server/link-in-bio";
 import { bioGivingMethods } from "@/server/ways-to-give";
 import { ministryModel } from "@/server/public-ministry";
+import { publicMinistryEvents } from "@/server/public-events";
+import { optionalSession } from "@/server/page-session";
 import { MinistryPage } from "@/components/public-ministry/ministry-page";
 
 // The public ministry page (founder mockup, docs/design/public-page). A handle that is missing or unpublished answers the same 404.
@@ -22,7 +24,8 @@ export default async function MinistryPublicPage({ params }: Props) {
   const view = await getPublicBio(db, handle);
   if (!view) notFound();
   const hasWays = (await bioGivingMethods(db, handle)).length > 0;
-  const model = await ministryModel(db, view, handle, { giveHref: hasWays ? `/l/${encodeURIComponent(handle)}/give` : null });
+  const session = await optionalSession().catch(() => null);
+  const model = await ministryModel(db, view, handle, { giveHref: hasWays ? `/l/${encodeURIComponent(handle)}/give` : null, events: await publicMinistryEvents(db, handle), signedIn: session !== null });
   // Light or dark follows the visitor's device unless the owner fixed it, as on the link in bio page. Only validated values are written.
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
   const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;

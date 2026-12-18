@@ -39,12 +39,51 @@ test("public ministry page", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Publish", exact: true }).first().click();
   await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
 
+  // Two public events, one in person and one online, and one that stays private.
+  const day = (days: number, hour: number) => new Date(Date.now() + days * 86_400_000 + hour * 3_600_000).toISOString();
+  const slugs: string[] = [];
+  for (const [title, online, listed] of [["Sunday gathering", false, true], ["Christmas prayer night", true, true], ["Staff retreat", false, false]] as const) {
+    const id = crypto.randomUUID();
+    const base = { version: 0, title, description: `${title}: worship together and share a meal.`, timeZone: "America/New_York", startsAt: day(slugs.length + 3, 10), endsAt: day(slugs.length + 3, 12), capacity: 40, joinUrl: null, location: "12 Main Street, Orlando" };
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: base })).status()).toBe(200);
+    expect((await page.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).status()).toBe(200);
+    const listing = await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed, online } });
+    expect(listing.status()).toBe(200);
+    if (listed) slugs.push((await listing.json()).slug);
+  }
+
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
   await expect(async () => { expect((await pub.goto(`/l/${handle}/ministry`))?.status()).toBe(200); }).toPass();
   await expect(pub.getByRole("heading", { name: "Open Fields Ministry", level: 1 })).toBeVisible();
   await expect(pub.getByText(`@${handle}`).first()).toBeVisible();
   await expect(pub.getByRole("tab")).toHaveCount(3);
+  // Events: date-box rows (listed events only), the All / In person / Online chips and the detail sheet. A signed-out visitor is sent to sign in to RSVP.
+  await expect(pub.getByRole("button", { name: /Sunday gathering/ })).toBeVisible();
+  await expect(pub.getByText("Staff retreat")).toHaveCount(0);
+  await pub.getByRole("tab", { name: "Events" }).click();
+  await pub.getByRole("button", { name: "Online", exact: true }).click();
+  await expect(pub.getByRole("button", { name: /Christmas prayer night/ })).toBeVisible();
+  await expect(pub.getByRole("button", { name: /Sunday gathering/ })).toHaveCount(0);
+  await pub.getByRole("button", { name: "In person", exact: true }).click();
+  await expect(pub.getByRole("button", { name: /Sunday gathering/ })).toBeVisible();
+  await pub.getByRole("button", { name: /Sunday gathering/ }).click();
+  await expect(pub.getByRole("dialog").getByText("12 Main Street, Orlando")).toBeVisible();
+  await expect(pub.getByRole("dialog").getByRole("link", { name: "Sign in to RSVP" })).toHaveAttribute("href", new RegExp(`/sign-in\\?next=.*events%2F${slugs[0]}`));
+  await pub.keyboard.press("Escape");
+  await pub.getByRole("tab", { name: "Overview" }).click();
+  // The event's own page: the online event never shows a place.
+  expect((await pub.goto(`/l/${handle}/events/${slugs[1]}`))?.status()).toBe(200);
+  await expect(pub.getByRole("heading", { name: "Christmas prayer night", level: 1 })).toBeVisible();
+  await expect(pub.getByText("Main Street")).toHaveCount(0);
+  expect((await pub.goto(`/l/${handle}/events/no-such-event`))?.status()).toBe(404);
+  await pub.goto(`/l/${handle}/ministry`);
+  // The signed-in owner is not admitted to the event through a community, so RSVP answers the members-only line.
+  const own = await page.context().newPage();
+  await own.goto(`/l/${handle}/events/${slugs[0]}`);
+  await own.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(own.getByText("Only members can RSVP.")).toBeVisible();
+  await own.close();
   // Share dialog shows the public link with Copy.
   await pub.getByRole("button", { name: "Share" }).click();
   await expect(pub.getByRole("dialog").getByRole("textbox")).toHaveValue(new RegExp(`/(?:@|l/)${handle}$`));

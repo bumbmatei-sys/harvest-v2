@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { communityEventLinks, eventFiles, eventJoinLinks, eventRsvps, events, outboxEvents } from "@/db/schema";
+import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, events, outboxEvents } from "@/db/schema";
 import { createCommunity } from "@/server/communities";
 import { confirmEventCoverUpload, createEventCoverUpload, setEventCover } from "@/server/event-covers";
 import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
@@ -14,7 +14,7 @@ const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOStr
 const input = (title: string) => ({ version: 0, title, timeZone: "UTC", startsAt: at(15), endsAt: at(90), joinUrl });
 const manage = { staff: managers, grants: ["communities", "manage"], denied: 404 } as const;
 const event = "/[eventId]";
-const stateTables = [events, eventFiles, eventJoinLinks, eventRsvps, communityEventLinks, outboxEvents] as const;
+const stateTables = [events, eventFiles, eventJoinLinks, eventRsvps, communityEventLinks, outboxEvents, eventPublicPages] as const;
 const coverTables = [events, eventFiles, outboxEvents] as const;
 
 export async function makeDraftEvent(fixture: MatrixFixture, title: string, other = false) {
@@ -110,6 +110,14 @@ export const eventCases = areaCases<Records>("/events", [
     prepare: (fixture, records, actor) => ({
       ...own(fixture, records), body: { state: "maybe", expectedVersion: actor.label === "member" ? 1 : 0 },
     }),
+  },
+  {
+    path: event + "/public-page", method: "GET", ...manage, prepare: own, foreign: otherEvent,
+    verify: (text) => expect(JSON.parse(text)).toEqual({ listed: false, online: false, slug: null }),
+  },
+  {
+    path: event + "/public-page", method: "PUT", ...manage, tables: stateTables,
+    prepare: (fixture, records) => ({ ...own(fixture, records), body: { listed: false, online: false } }),
   },
   {
     path: event + "/cover", method: "GET", ...manage, staff: ["owner", "admin", "member", "viewer"],

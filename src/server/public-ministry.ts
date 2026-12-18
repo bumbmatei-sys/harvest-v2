@@ -20,7 +20,7 @@ async function bioFacts(db: Database, handle: string): Promise<Facts | null> {
 const place = (l: Facts["locations"][number] | undefined) => l ? [l.city, l.region, l.country].filter(Boolean).join(", ") : null;
 
 /** The page's view model from the published link-in-bio page, the public facts and the ministry's public events. */
-export async function ministryModel(db: Database, view: BioView, handle: string, opts: { giveHref: string | null; events?: PublicEvent[] }): Promise<PublicMinistryModel> {
+export async function ministryModel(db: Database, view: BioView, handle: string, opts: { giveHref: string | null; events?: PublicEvent[]; signedIn?: boolean }): Promise<PublicMinistryModel> {
   const facts = await bioFacts(db, handle);
   const description = typeof facts?.fields.description === "string" ? facts.fields.description : "";
   const primary = facts?.locations.find((l) => l.primary ?? l.is_primary) ?? facts?.locations[0];
@@ -28,6 +28,6 @@ export async function ministryModel(db: Database, view: BioView, handle: string,
   return {
     handle, name: view.name || view.ministryName, tagline: view.bio || taglineOf(description), about: description || view.bio,
     location: place(primary), logoUrl: view.hasPhoto ? `${base}/photo` : null, coverUrl: view.hasCover ? `${base}/banner` : null,
-    shareUrl: shareBioLink(handle), giveHref: opts.giveHref, events: opts.events ?? [],
+    shareUrl: shareBioLink(handle), giveHref: opts.giveHref, events: opts.events ?? [], signedIn: opts.signedIn ?? false,
   };
 }

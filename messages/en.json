@@ -4982,7 +4982,9 @@
     "moreActions": "More",
     "eventActions": "Event actions",
     "attendees": "Attendees",
-    "calendarSync": "Calendar sync"
+    "calendarSync": "Calendar sync",
+    "publicListed": "Show on public page",
+    "publicOnline": "Online event"
   },
   "SocialPublish": {
     "nav": {
@@ -14946,9 +14948,6 @@
     "partnerBody": "Your gift supports the work of {name}.",
     "exploreGiving": "Explore giving options",
     "poweredBy": "Powered by Harvest",
-    "goingCount": "{count} going",
-    "capacity": "{count} places",
-    "openEvent": "Open event page",
     "signInRsvp": "Sign in to RSVP",
     "rsvpMembers": "Only members can RSVP.",
     "coverAlt": "{name} cover",
@@ -14957,6 +14956,14 @@
     "back": "Back",
     "eventsOf": "Events of {name}",
     "eventMeta": "{time} · {place}",
-    "handle": "@{handle}"
+    "handle": "@{handle}",
+    "rsvpGoing": "Going",
+    "rsvpNotGoing": "Not going",
+    "rsvpSaved": "You answered {answer}.",
+    "rsvpFull": "This event is full.",
+    "rsvpFailed": "Could not save your answer.",
+    "backToMinistry": "Back to {name}",
+    "eventEnded": "This event has ended.",
+    "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}"
   }
 }

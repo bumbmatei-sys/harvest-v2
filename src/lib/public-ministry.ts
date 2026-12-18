@@ -5,7 +5,7 @@ export type PublicEvent = {
 };
 export type PublicMinistryModel = {
   handle: string; name: string; tagline: string; about: string; location: string | null;
-  logoUrl: string | null; coverUrl: string | null; shareUrl: string; giveHref: string | null; events: PublicEvent[];
+  logoUrl: string | null; coverUrl: string | null; shareUrl: string; giveHref: string | null; events: PublicEvent[]; signedIn: boolean;
 };
 export type EventFilter = "all" | "inPerson" | "online";
 

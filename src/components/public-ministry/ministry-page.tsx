@@ -5,8 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2, Sprout } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/copy-button";
+import { PublicRsvp } from "@/components/public-ministry/public-rsvp";
 import { eventMatches, eventParts, initialsOf, type EventFilter, type PublicEvent, type PublicMinistryModel } from "@/lib/public-ministry";
 import { publicPageTokens } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
@@ -109,12 +109,23 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
   </PublicFrame>;
 }
 
-function EventSheet({ event, locale, model }: { event: PublicEvent; locale: string; model: PublicMinistryModel }) {
-  const t = useTranslations("PublicMinistry"), p = eventParts(event, locale);
+/** The event's description, counts and RSVP: the body of the sheet on the page and of the event page. */
+export function EventBody({ event, model, ended = false }: { event: PublicEvent; model: PublicMinistryModel; ended?: boolean }) {
+  const t = useTranslations("PublicMinistry");
+  const path = `/l/${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
-    <DialogHeader><DialogTitle className="text-[19px] tracking-[-.6px]">{event.title}</DialogTitle><DialogDescription className="text-[--pm-body]">{p.full}<br />{event.online ? t("online") : event.location}</DialogDescription></DialogHeader>
     {event.description && <p className="whitespace-pre-line text-[--pm-body]">{event.description}</p>}
-    {(event.going !== null || event.capacity !== null) && <small className="text-xs text-[--pm-muted]">{[event.going !== null && t("goingCount", { count: event.going }), event.capacity !== null && t("capacity", { count: event.capacity })].filter(Boolean).join(" · ")}</small>}
-    <Button asChild className="min-h-11 w-full bg-[--pm-blue] text-[--pm-on-blue] hover:bg-[--pm-blue]"><a href={`/l/${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`}>{t("openEvent")}</a></Button>
+    {(event.going !== null || event.capacity !== null) && <small className="block text-xs text-[--pm-muted]">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
+    {ended ? <p className="text-[--pm-muted]">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} />}
+  </>;
+}
+/** "December 20, 2026 at 10:00 AM EST" and the place, as the sheet and the page show them. */
+export const eventWhen = (event: PublicEvent, locale: string, online: string) => ({ when: eventParts(event, locale).full, where: event.online ? online : event.location });
+
+function EventSheet({ event, locale, model }: { event: PublicEvent; locale: string; model: PublicMinistryModel }) {
+  const t = useTranslations("PublicMinistry"), w = eventWhen(event, locale, t("online"));
+  return <>
+    <DialogHeader><DialogTitle className="text-[19px] tracking-[-.6px]">{event.title}</DialogTitle><DialogDescription className="text-[--pm-body]">{w.when}<br />{w.where}</DialogDescription></DialogHeader>
+    <EventBody event={event} model={model} />
   </>;
 }
