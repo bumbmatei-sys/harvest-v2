@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Ava, Ic, PhoneSheet, Row, Section, type IconName } from "./ui";
+import { ManageSheet, ProductSheet } from "./products";
 import { EmailFrequencyDialog } from "@/components/communities/email-frequency-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { copyFetchedText, copyText } from "@/lib/copy-text";
@@ -19,7 +20,7 @@ import { rememberCommunityReturn } from "@/components/communities/community-retu
 import type { NotificationPrefs } from "@/lib/notifications";
 import type { CommunityPhone } from "@/server/community-phone";
 
-export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "search" | `profile:${string}`;
+export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
   slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean;
   back: { href: string; label: string }; chatBadge: number; messagesBadge: number; notifications?: { unread: number; prefs: NotificationPrefs };
@@ -95,7 +96,7 @@ export function PhoneBar({ section }: { section: string | null }) {
 type SearchResult = { products: { id: string; title: string; href: string; icon: IconName }[]; channels: { id: string; name: string }[]; posts: { id: string; title: string }[]; events: { id: string; title: string }[]; members: { id: string; name: string }[] };
 
 function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet: SheetName | null; setSheet: (sheet: SheetName | null) => void }) {
-  const t = useTranslations("CommunityPhone"), n = useTranslations("CommunityNotifications.email"), x = useTranslations("CommunityExtras"), roles = useTranslations("CommunityEditor.roles"), router = useRouter();
+  const t = useTranslations("CommunityPhone"), o = useTranslations("CommunityPhone.overview"), n = useTranslations("CommunityNotifications.email"), x = useTranslations("CommunityExtras"), roles = useTranslations("CommunityEditor.roles"), router = useRouter();
   const [filter, setFilter] = React.useState(""), [query, setQuery] = React.useState(""), [found, setResults] = React.useState<SearchResult | null>(null);
   // Leaving a sheet clears its filter or search, so the next opening starts empty.
   const setSheet = (next: SheetName | null) => { if (next !== "members") setFilter(""); if (next !== "search") { setQuery(""); setResults(null); } setSheetRaw(next); };
@@ -147,6 +148,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
     if (!response?.ok) { setPrefs(before); notify.error(t("saveFailed")); } else router.refresh();
   }
 
+  const productId = sheet?.startsWith("product:") ? sheet.slice(8) : null, product = productId ? phone.products.find((item) => item.id === productId) : null;
   const profileId = sheet?.startsWith("profile:") ? sheet.slice(8) : null, person = profileId ? phone.members.find((member) => member.userId === profileId) : null;
   const rows = phone.members.filter((member) => member.name.toLowerCase().includes(filter.toLowerCase()));
   const roleLabel = (role: string) => roles(role as "owner");
@@ -162,9 +164,17 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {(invites.on || phone.link) && <Row icon="link" title={t("sheet.invite")} onClick={() => setSheet("invite")} />}
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
-      {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => go(`${phone.base}/products?manage=1`)} />}
+      {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
       {phone.canLeave && <Row icon="close" title={x("leave")} onClick={() => { close(); setLeaving(true); }} trailing={<span />} />}
       <Row icon="back" title={phone.back.label} onClick={() => go(phone.back.href)} />
+    </PhoneSheet>
+
+    <PhoneSheet open={Boolean(productId)} onOpenChange={(open) => !open && close()} title={product ? o(product.kind) : ""} closeLabel={t("close")}>
+      {productId && <ProductSheet key={productId} id={productId} setSheet={setSheet} />}
+    </PhoneSheet>
+
+    <PhoneSheet open={sheet === "manage"} onOpenChange={(open) => !open && close()} title={t("manageProducts")} closeLabel={t("close")}>
+      {sheet === "manage" && <ManageSheet setSheet={setSheet} />}
     </PhoneSheet>
 
     <PhoneSheet open={sheet === "members"} onOpenChange={(open) => !open && close()} title={t("sheet.members")} closeLabel={t("close")}>
@@ -214,7 +224,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       <div aria-live="polite">
         {results && (() => {
           const groups = [
-            [t("groups.products"), results.products.map((item) => <Row key={item.id} icon={item.icon} title={item.title} onClick={() => go(item.href)} />)],
+            [t("groups.products"), results.products.map((item) => <Row key={item.id} icon={item.icon} title={item.title} onClick={() => setSheet(`product:${item.id}`)} />)],
             [t("groups.channels"), results.channels.map((item) => <Row key={item.id} icon="chat" title={item.name} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/chat?channel=${item.id}`)} />)],
             [t("groups.forum"), results.posts.map((item) => <Row key={item.id} icon="forum" title={item.title} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/posts/${item.id}`)} />)],
             [t("groups.events"), results.events.map((item) => <Row key={item.id} icon="calendar" title={item.title} onClick={() => go(`${phone.base}/events/${item.id}`)} />)],

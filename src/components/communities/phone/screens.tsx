@@ -8,33 +8,23 @@ import { listEvents, eventsEnabled } from "@/server/events";
 import { serverNow, upcomingRange } from "@/server/event-page";
 import { communityPhoneCached } from "@/server/community-phone-cache";
 import { Empty, Ic, Row, Section } from "./ui";
-import { DateBox, Hero, ProductCard, type ProductLabels } from "./parts";
+import { DateBox, Hero } from "./parts";
+import { ProductCard } from "./products";
 import { PostCard } from "./post-card";
 import { InfoRows, ProfileRow } from "./about-actions";
 import { communityPhone } from "@/lib/theme-registry";
 import type { EventItem } from "@/lib/event-view";
-import type { ShelfItem } from "@/server/community-shelf";
 
-
-/** Product labels for the cards (the mockup's eyebrow, Included and meta line). */
-export async function productLabels(): Promise<ProductLabels> {
-  const t = await getTranslations("CommunityPhone.overview");
-  return { included: t("included"), kind: (kind) => t(kind), meta: (item: ShelfItem) => item.kind === "course"
-    // Lesson counts are shared only with enrolled members (the shelf's own rule); everyone else sees the item's summary.
-    ? (item.enrolled && (item.lessonCount ?? 0) > 0 ? ((item.completedCount ?? 0) > 0 ? t("lessonsDone", { done: item.completedCount ?? 0, total: item.lessonCount ?? 0 }) : t("lessons", { count: item.lessonCount ?? 0 })) : item.summary)
-    : item.summary || t("fileGuide") };
-}
 
 export async function OverviewScreen({ userId, slug }: { userId: string; slug: string }) {
   const db = getDb(), t = await getTranslations("CommunityPhone.overview"), format = await getFormatter(), locale = await getLocale();
   const ctx = await forumContext(db, userId, slug), phone = await communityPhoneCached(db, userId, slug);
   if (!ctx || !phone) return null;
   const now = serverNow();
-  const [posts, events, state, labels] = await Promise.all([
+  const [posts, events, state] = await Promise.all([
     listPosts(db, userId, slug, {}).then((result) => result.posts, () => []),
     eventsEnabled() ? listEvents(db, userId, ctx.tenantId, upcomingRange(now)).then((list) => list as EventItem[], () => [] as EventItem[]) : Promise.resolve([] as EventItem[]),
     communityChatEnabled() && ctx.chatEnabled ? chatState(db, userId, slug).catch(() => null) : Promise.resolve(null),
-    productLabels(),
   ]);
   const channels = state && "channels" in state ? state.channels.filter((channel) => !channel.archived).slice(0, 2) : [];
   const previews = await channelPreviews(db, userId, slug, channels.map((channel) => channel.id));
@@ -45,7 +35,7 @@ export async function OverviewScreen({ userId, slug }: { userId: string; slug: s
     <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members} cover={phone.cover}
       labels={{ joined: t("joined"), invite: t("invite"), members: t("membersLabel", { count: phone.memberCount }), membersSheet: t("membersLabel", { count: phone.memberCount }) }} />
     <Section title={t("featured")} right={<Link href={`${base}/products`} prefetch={false} className="cp-btn cp-link">{t("viewAll")}<Ic name="right" /></Link>} />
-    {phone.products.length ? <div className="cp-rail">{phone.products.slice(0, 12).map((item) => <ProductCard key={item.id} item={item} labels={labels} />)}</div>
+    {phone.products.length ? <div className="cp-rail">{phone.products.slice(0, 12).map((item) => <ProductCard key={item.id} item={item} />)}</div>
       : <Empty icon="box" title={t("noFeatured")} desc={t("noFeaturedBody")} />}
     {event && <>
       <Section title={t("upcoming")} right={<Link href={`${base}/events`} prefetch={false} className="cp-btn cp-link">{t("allEvents")}</Link>} />

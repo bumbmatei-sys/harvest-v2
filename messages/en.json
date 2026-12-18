@@ -15042,7 +15042,8 @@
       "membersLabel": "{count, plural, one {# member} other {# members}}",
       "eventTime": "{time} · Online",
       "noMessages": "No messages yet.",
-      "unnamed": "A member"
+      "unnamed": "A member",
+      "progressLabel": "Progress in {title}"
     },
     "about": {
       "little": "A little about us",
@@ -15075,6 +15076,48 @@
       "like": "Like: {title}",
       "unlike": "Remove like: {title}",
       "comments": "{count, plural, one {# comment} other {# comments}}"
+    },
+    "products": {
+      "title": "Products",
+      "manage": "Manage",
+      "subtitle": "Learn and grow with {name}.",
+      "search": "Search products",
+      "types": "Product type",
+      "kinds": {
+        "all": "All",
+        "course": "Courses",
+        "download": "Downloads"
+      },
+      "noMatch": "No matching products",
+      "noMatchBody": "Try another category or attach a product.",
+      "attach": "Attach products"
+    },
+    "product": {
+      "start": "Start course",
+      "continue": "Continue course",
+      "get": "Get download",
+      "details": "View details",
+      "added": "Added to your library",
+      "failed": "This could not be added. Try again.",
+      "openFailed": "This file could not be opened. Try again.",
+      "curriculum": "Course curriculum",
+      "complete": "{done}/{total} complete",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "files": "Files",
+      "downloadNamed": "Download {name}",
+      "done": "Done"
+    },
+    "manage": {
+      "intro": "Choose which products appear in {name}. Your other communities keep their own selections.",
+      "kind": {
+        "course": "Course",
+        "download": "Download"
+      },
+      "none": "There are no published products yet.",
+      "save": "Save changes · {count, plural, one {# product} other {# products}}",
+      "cancel": "Cancel",
+      "saved": "Community products updated",
+      "failed": "Some changes could not be saved. Try again."
     }
   }
 }
