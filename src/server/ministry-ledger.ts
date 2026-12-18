@@ -141,7 +141,7 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
 }
 
 /** Preserve the canonical signed gift and reversal entries and their original ledger dates. */
-function filteredLedger(tenantId: string, filters: Filters) {
+export function filteredLedger(tenantId: string, filters: Filters) {
   const predicates = [
     filters.from && sql`entry_date >= ${filters.from}::date`,
     filters.to && sql`entry_date <= ${filters.to}::date`,

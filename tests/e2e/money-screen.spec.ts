@@ -1,0 +1,143 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// Finance and Project budget (founder mockup docs/design/money/money-reference.html): both views read one ledger, so the totals match exactly; owners record a
+// gift and an expense, edit and void an expense and save the plan; a viewer sees plan, spent and remaining only. Light and dark, 1440 and 390, axe, 44px targets.
+// Synthetic data only; no payment is taken. Screenshots go to MONEY_SHOTS (default under test-results); they are never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 1400 } });
+const dir = process.env.MONEY_SHOTS ?? "test-results/money-shots";
+const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+const post = (page: Page, url: string, data: unknown, headers: Record<string, string> = {}) => page.request.post(url, { headers: { origin, ...headers }, data, timeout: 120_000 });
+const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("[data-money-screen] button"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
+const stat = (page: Page, index: number) => page.locator(`[data-money-stat="${index}"]`);
+const figures = (page: Page) => Promise.all([0, 1, 2, 3].map((index) => stat(page, index).innerText()));
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+  await settleForAxe(page);
+}
+async function audit(page: Page, name: string, phone: boolean) {
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
+    if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-money-screen]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `${dir}/${name}-${mode}.png`, fullPage: true });
+  }
+  await scheme(page, "light");
+}
+
+test("money: one ledger in both views; record, edit, void, plan; viewer sees totals only; 1440 and 390, light and dark", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const key = () => ({ "Idempotency-Key": randomUUID() });
+  const project = (await (await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Tanzania outreach", type: "conference" }, key())).json()).id as string;
+  await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Orlando youth nights", type: "local_outreach" }, key());
+  const budget = `/api/workspaces/${tenant}/campaigns/${project}/budget`;
+  for (const [category, plannedCents] of [["travel_transport", "500000"], ["accommodation", "400000"], ["equipment_production", "100000"]]) expect((await post(page, `${budget}/lines`, { category, plannedCents })).status()).toBe(201);
+  for (const [amountCents, giftDate, supporterName, methodLabel] of [["250000", "2026-12-10", "Grace Church", "Bank transfer"], ["80000", "2026-12-14", "", "Cash"]]) {
+    expect((await post(page, `/api/workspaces/${tenant}/giving/gifts`, { amountCents, giftDate, supporterName: supporterName || undefined, methodLabel, currency: "USD", campaignId: project, confirmed: true }, key())).ok()).toBe(true);
+  }
+  expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-12", amountCents: "125000", category: "travel_transport", description: "Flight deposit" })).status()).toBe(201);
+  expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-16", amountCents: "34000", category: "equipment_production", description: "Sound equipment" })).status()).toBe(201);
+
+  await page.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
+  await hydrated(page);
+  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
+  // Raised 3,300; expenses 1,590; planned 10,000; remaining 8,410: the same in both views.
+  const finance = await figures(page);
+  expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
+  await expect(page.locator("[data-money-list] button")).toHaveCount(4);
+  await audit(page, "finance-1440", false);
+  await page.getByRole("tab", { name: "Project budget" }).click();
+  await expect(page.getByRole("heading", { name: "Project budget", level: 1 })).toBeVisible();
+  expect(await figures(page)).toEqual(finance);
+  await expect(page.locator("[data-money-screen] b", { hasText: "Travel and transport" })).toBeVisible();
+  await audit(page, "budget-1440", false);
+
+  // Record a gift: the live hint, then both views change together.
+  await page.getByRole("button", { name: "Record gift" }).click();
+  const sheet = page.locator("[data-money-sheet]");
+  await sheet.getByLabel(/^Amount/).fill("100");
+  await expect(sheet.locator("[data-money-hint]")).toHaveText("Funds raised after gift · $3,400");
+  await sheet.getByLabel("Donor name (optional)").fill("Hope Fellowship");
+  await sheet.getByRole("button", { name: "Record gift" }).click();
+  await expect(page.getByText("✓ $100 gift recorded in both views.")).toBeVisible();
+  await expect(stat(page, 0)).toHaveText("$3,400");
+  await page.getByRole("button", { name: "View in Finance →" }).click();
+  await expect(stat(page, 0)).toHaveText("$3,400");
+
+  // Record an expense over the Travel plan: remaining hint, over-budget line in the budget view.
+  await page.getByRole("button", { name: "Record expense" }).click();
+  await sheet.getByLabel(/^Amount/).fill("4000");
+  await sheet.getByLabel("Expense description").fill("Bus rental");
+  await sheet.getByLabel("Budget category").selectOption("travel_transport");
+  await expect(sheet.locator("[data-money-hint]")).toHaveText("Budget remaining after expense · $4,410");
+  await sheet.getByRole("button", { name: "Record expense" }).click();
+  await expect(page.getByText("✓ $4,000 expense recorded in both views.")).toBeVisible();
+  await expect(stat(page, 1)).toHaveText("$5,590");
+  await page.getByRole("tab", { name: "Project budget" }).click();
+  await expect(page.getByText("Over by $250")).toBeVisible();
+
+  // Edit the plan; transactions stay.
+  await page.getByRole("button", { name: "Edit plan" }).click();
+  await sheet.getByLabel(/^Travel and transport/).fill("6000");
+  await sheet.getByRole("button", { name: "Save budget" }).click();
+  await expect(page.getByText("Budget updated. Transactions unchanged.")).toBeVisible();
+  await expect(stat(page, 2)).toHaveText("$11,000");
+  await expect(page.getByText("Over by")).toHaveCount(0);
+
+  // Void the bus rental: gone from both views, listed under the voided expenses.
+  await page.locator("[data-money-list] button", { hasText: "Bus rental" }).click();
+  await sheet.getByRole("button", { name: "Void expense" }).click();
+  await sheet.getByRole("button", { name: "Confirm void" }).click();
+  await expect(page.getByText("Expense voided in both views.")).toBeVisible();
+  await expect(stat(page, 1)).toHaveText("$1,590");
+  await page.getByRole("button", { name: /How totals work/ }).click();
+  await sheet.getByRole("button", { name: "View voided expenses" }).click();
+  await expect(sheet.getByText("Bus rental")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A viewer sees plan, spent and remaining; no raised figure, no transactions, no Record buttons.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1400 } });
+  try {
+    const other = await context.newPage();
+    const viewerMail = await signIn(other);
+    expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email: viewerMail, role: "viewer" } })).status()).toBe(200);
+    await other.goto(`/workspaces/${tenant}/giving/ledger?tab=budget&project=${project}`);
+    await expect(other.getByRole("heading", { name: "Project budget", level: 1 })).toBeVisible();
+    await expect(stat(other, 0)).toHaveText("—");
+    await expect(stat(other, 2)).toHaveText("$11,000");
+    await expect(other.getByRole("button", { name: "Record gift" })).toHaveCount(0);
+    await expect(other.locator("[data-money-list]")).toHaveCount(0);
+  } finally { await context.close(); }
+
+  // Phone (390): bottom sheets, 44px targets, light and dark.
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  try {
+    const cookies = await page.context().cookies();
+    await phoneContext.addCookies(cookies);
+    const phone = await phoneContext.newPage();
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
+    await hydrated(phone);
+    await audit(phone, "finance-390", true);
+    await phone.getByRole("tab", { name: "Project budget" }).click();
+    await audit(phone, "budget-390", true);
+    await phone.getByRole("button", { name: "Record gift" }).click();
+    await expect(phone.locator("[data-money-sheet]")).toBeVisible();
+    await audit(phone, "gift-sheet-390", true);
+  } finally { await phoneContext.close(); }
+  expect(errors).toEqual([]);
+});
