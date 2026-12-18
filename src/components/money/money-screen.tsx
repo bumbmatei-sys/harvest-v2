@@ -58,7 +58,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   };
   const recordHere = initialData.view.manage && initialData.view.currency !== null;
   // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
-  useCreateIntent("expense", () => setSheet({ kind: "record" }), recordHere);
+  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
   const money = (cents: string) => wholeMoney(cents, currency, locale);
@@ -225,7 +225,11 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         {manage && <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "voided" })}>{t("info.voidedButton")}</Button>}
       </div>}
       {sheet.kind === "voided" && (voided.length ? voided.map((row) => <Line key={row.id} label={row.name || t(`categories.${row.detail}`)} value={money(row.amountCents)} />) : <p>{t("info.none")}</p>)}
-      {sheet.kind === "record" && <div className="space-y-2">
+      {sheet.kind === "record" && !recordable && <div className="space-y-2">
+        <p>{t("noProjects")}</p>
+        <Button asChild className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>
+      </div>}
+      {sheet.kind === "record" && recordable && <div className="space-y-2">
         <Button type="button" className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")} onClick={() => setSheet({ kind: "gift" })}><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>
         <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "expense" })}><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
       </div>}
