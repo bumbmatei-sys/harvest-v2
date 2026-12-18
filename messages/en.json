@@ -15193,6 +15193,7 @@
       "invite": "Invite someone"
     },
     "messages": {
+      "directSubtitle": "Direct conversation",
       "support": "Community support",
       "supportHost": "{count, plural, =0 {Questions from members} one {# conversation needs you} other {# conversations need you}}",
       "backToMessages": "Back to messages",

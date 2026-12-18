@@ -189,7 +189,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
           onRead={support.refresh} onUnblock={() => {}}
           support={{ closed: tSupport("closed"), authorName: id => id === supportThread.memberId && support.host ? supportTitle : directory.find(entry => entry.userId === id)?.name || tSupport(support.host ? "formerMember" : "host") }} />
       </> : view === "chats" && conversation ? <>
-        <ChatHeader person={name} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
+        <ChatHeader person={name} phoneSubtitle={tPhone("directSubtitle")} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
           headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden">
           <Button variant="ghost" size="icon" className="size-11" aria-pressed={conversation.muted} aria-label={t(conversation.muted ? "unmute" : "mute")}
             onClick={() => mute(conversation, !conversation.muted)}>{conversation.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</Button>
