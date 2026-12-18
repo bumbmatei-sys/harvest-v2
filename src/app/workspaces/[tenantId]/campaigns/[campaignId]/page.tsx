@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, CalendarDays, CircleCheck, Flag, HandCoins, QrCode, UsersRound } from "lucide-react";
+import { ArrowLeft, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
@@ -27,17 +27,17 @@ import { CampaignChecklist } from "@/components/campaigns/campaign-checklist";
 import { CampaignStatusAction } from "@/components/campaigns/campaign-status-action";
 import { CampaignBoards } from "@/components/campaigns/campaign-boards";
 import { CampaignBudget } from "@/components/campaigns/campaign-budget";
-import { ProjectMetricCard } from "@/components/campaigns/project-metric-card";
 import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card";
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
-import { ProjectTeam } from "@/components/campaigns/project-team";
+import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
+import { ProjectOverview } from "@/components/campaigns/project-overview";
+import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
 import { listCampaignTeam } from "@/server/campaign-team";
 import { eventPhase } from "@/lib/event-view";
 import { formatCents } from "@/lib/fundraising";
 import { initials } from "@/lib/volunteer-roster-ui";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { uuidInput } from "@/lib/contact-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,8 +89,15 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const raised = fundraising?.fundraising?.totals ? fundraising.fundraising : null;
   const raisedCents = raised?.totals?.raisedCents ?? null;
   const milestones = (boardsView?.milestones ?? []).filter((milestone) => !milestone.reached).sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")).slice(0, 5);
-  const day = (value: string) => format.dateTime(new Date(`${value}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
   const teamPeople = team?.people ?? [];
+  const boardsT = await getTranslations("CampaignBoards");
+  const departmentOf = (board: string | null) => board === null || board === "general" ? boardsT("general") : departmentNames(board as "volunteers");
+  const nameOf = new Map(teamPeople.map((person) => [person.userId, person.name]));
+  const members: TeamMember[] = [...new Set(team?.departments.flatMap((department) => department.placements.map((placement) => placement.userId)) ?? [])].map((userId) => ({
+    userId, name: nameOf.get(userId) ?? "", roles: (team?.departments ?? []).flatMap((department) => department.placements.filter((placement) => placement.userId === userId).map((placement) => ({ department: departmentNames(department.key as "volunteers"), leader: placement.leader }))),
+    tasks: allTasks.filter((task) => task.assigneeId === userId).map((task) => ({ id: task.id, title: task.title, status: task.status })),
+  }));
+  const upcoming = campaignEvents ? campaignEvents.events.filter((event) => eventPhase(event, serverNow()) === "upcoming").map((event) => ({ id: event.id, title: event.title, startsAt: event.startsAt, timeZone: event.timeZone })) : null;
   const details = [
     [t("location"), [campaign.cityRegion, campaign.country].filter(Boolean).join(", ") || t("notSet")],
     [t("dates"), [campaign.startDate, campaign.endDate].filter((date) => date !== null).map((date) => format.dateTime(new Date(`${date}T00:00:00Z`), { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })).join(" – ") || t("notSet")],
@@ -98,27 +105,22 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     [t("structure"), campaign.structure ? t(`structures.${campaign.structure}`) : t("notSet")],
     [t("owner"), campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")],
   ];
-  // Phones: the shell top bar has the back button, so the in-page back link is desktop only.
   const money = (cents: string, currency: string) => formatCents(cents, currency, locale);
+  const available = (tab: string) => tab === "tasks" ? boardsView !== null : tab === "team" ? team !== null : budgetView !== null;
   const overview = <>
     <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
-    {canActivate && <CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} />}
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-project-metrics="">
-      <ProjectMetricCard data-metric="tasks" label={project("tasksCompleted")} icon={CircleCheck} value={boardsView ? format.number(tasksDone, "integer") : "—"}
-        of={boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined} percent={boardsView && allTasks.length ? (tasksDone / allTasks.length) * 100 : boardsView ? 0 : null} />
-      <ProjectMetricCard data-metric="team" label={project("teamMembers")} icon={UsersRound} value={team ? format.number(teamPeople.length, "integer") : "—"} />
-      <ProjectMetricCard data-metric="raised" label={project("fundsRaised")} icon={HandCoins} value={raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—"}
-        of={raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined}
-        percent={raised && raisedCents !== null && BigInt(raised.goalCents) > 0n ? Math.min(100, Number((BigInt(raisedCents) * 100n) / BigInt(raised.goalCents))) : null} />
-      <ProjectMetricCard data-metric="events" label={project("upcomingEvents")} icon={CalendarDays} value={upcomingEvents === null ? "—" : format.number(upcomingEvents, "integer")} />
-    </div>
-    {boardsView && <Card data-project-milestones=""><CardHeader><CardTitle><h2 className="text-base font-semibold">{project("upcomingMilestones")}</h2></CardTitle></CardHeader><CardContent className="px-2">
-      {milestones.length ? <ItemGroup>{milestones.map((milestone) => <div key={milestone.id} role="listitem"><Item size="sm">
-        <ItemMedia variant="icon"><Flag aria-hidden="true" /></ItemMedia>
-        <ItemContent><ItemTitle className="break-words">{milestone.title}</ItemTitle>
-          <ItemDescription className="tabular-nums">{[milestone.dueDate ? day(milestone.dueDate) : project("noDate"), milestone.tasks ? project("milestoneTasks", { done: milestone.tasksDone, total: milestone.tasks }) : ""].filter(Boolean).join(" · ")}</ItemDescription></ItemContent>
-      </Item></div>)}</ItemGroup> : <p className="px-2 py-3 text-sm text-muted-foreground">{project("noMilestones")}</p>}
-    </CardContent></Card>}
+    {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
+    <ProjectOverview
+      tiles={[
+        { id: "tasks", value: boardsView ? format.number(tasksDone, "integer") : "—", of: boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined, percent: boardsView ? (allTasks.length ? (tasksDone / allTasks.length) * 100 : 0) : null },
+        { id: "team", value: team ? format.number(teamPeople.length, "integer") : "—" },
+        { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined,
+          percent: raised && raisedCents !== null && BigInt(raised.goalCents) > 0n ? Math.min(100, Number((BigInt(raisedCents) * 100n) / BigInt(raised.goalCents))) : null },
+        { id: "events", value: upcomingEvents === null ? "—" : format.number(upcomingEvents, "integer") },
+      ]}
+      events={upcoming} tabs={projectTabIds.filter((id) => id !== "overview" && available(id))}
+      milestones={milestones.map((milestone) => ({ id: milestone.id, title: milestone.title, dueDate: milestone.dueDate, department: departmentOf(milestone.board), tasks: milestone.tasks, tasksDone: milestone.tasksDone }))}
+      description={campaign.description ?? ""} lead={campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")} />
     {dashboard && <CampaignDashboard overview={dashboard} connectHref={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
     {summary && <CampaignCharts summary={summary} />}
     {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={campaignEvents} candidates={eventCandidates} now={serverNow()} />}
@@ -140,15 +142,17 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team ? { team: <ProjectTeam data={{ tenantId, me: session.user.id, today, timeZone: workspace?.timeZone ?? "UTC", departments: team.departments.map((department) => ({
-      key: department.key, name: departmentNames(department.key as "volunteers"), people: department.placements.map((placement) => ({ userId: placement.userId, leader: placement.leader, name: teamPeople.find((person) => person.userId === placement.userId)?.name ?? "" })) })) }} /> } : {}),
-    ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={budgetView} raisedCents={raisedCents} /> } : {}),
+    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:read") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} /> } : {}),
+    ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));
+  const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} done={tasksDone} total={allTasks.length}
-      progressLabel={project("tasksProgress", { done: tasksDone, total: allTasks.length })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))} moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} moreNames={teamPeople.slice(4).map((person) => person.name || initials(null)).join(", ")} />
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
+      progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
+      moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />
     <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />
   </div>;
 }
