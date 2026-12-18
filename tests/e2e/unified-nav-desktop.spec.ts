@@ -14,6 +14,7 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const dir = process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav";
 
 const axe = async (page: Page) => {
+  await expect(page).not.toHaveTitle(""); // the document title streams in after the shell
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
 };

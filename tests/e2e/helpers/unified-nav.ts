@@ -47,8 +47,11 @@ export async function tabHrefs(page: Page) {
   return hrefs;
 }
 export async function openTab(page: Page, name: string) {
-  const item = await tabItem(page, name);
-  await item.click();
+  // A late render (hide-on-scroll chrome, the remembered section) can remount the open menu under the click, so open and choose again until it lands.
+  await expect(async () => {
+    const item = await tabItem(page, name);
+    await item.click({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
   await expect(pageMenuTrigger(page).first()).toHaveText(name);
 }
 /**

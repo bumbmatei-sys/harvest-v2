@@ -368,6 +368,8 @@ function UnifiedPageTitle({ pages, fallback }: { pages: readonly SectionPageItem
   return <div className="mb-3 lg:hidden"><SectionPageMenu pages={pages} fallback={fallback} className="text-xl font-semibold" /></div>;
 }
 type SectionPageItem = Omit<NavItem, "label" | "icon"> & { label: string };
+/** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
+const breadcrumbSlash = "/";
 export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
@@ -484,7 +486,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
           {unified?.section && unified.section.pages.length > 1
             // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
-            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} / <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
+            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} />}
