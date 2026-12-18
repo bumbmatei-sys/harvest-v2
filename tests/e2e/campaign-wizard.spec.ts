@@ -633,7 +633,8 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await expect(page.getByText("Not available yet")).toHaveCount(1);
     await expect(stats.getByText("Budget spent")).toBeVisible();
     await expect(stats.getByText("No budget yet")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open budget" })).toBeVisible();
+    // The Budget tab replaces the old "Open budget" link card.
+    await expect(page.getByRole("navigation", { name: "Project sections" }).getByRole("button", { name: "Budget", exact: true })).toBeVisible();
     await expect(page.locator("#main-content").getByText("Funding", { exact: true })).toBeVisible();
     await expect(stats.getByText("Tasks done")).toBeVisible();
     await expect(stats.getByText("No tasks yet")).toBeVisible(); // progress with no tasks is never 0%

@@ -11700,7 +11700,29 @@
       "security_medical": "Security & medical",
       "administration": "Administration",
       "other": "Other"
-    }
+    },
+    "raised": "Raised"
+  },
+  "CampaignProject": {
+    "tabsLabel": "Project sections",
+    "tabs": {
+      "overview": "Overview",
+      "tasks": "Tasks",
+      "team": "Team",
+      "budget": "Budget"
+    },
+    "tasksProgress": "{done} of {total} tasks completed",
+    "tasksCompleted": "Tasks completed",
+    "teamMembers": "Team members",
+    "fundsRaised": "Funds raised",
+    "upcomingEvents": "Upcoming events",
+    "of": "of {total}",
+    "notShown": "Not shown",
+    "upcomingMilestones": "Upcoming milestones",
+    "noMilestones": "No upcoming milestones",
+    "milestoneTasks": "{done} of {total} tasks",
+    "noDate": "No date",
+    "morePeople": "+{count}"
   },
   "CampaignDashboard": {
     "title": "Campaign overview",

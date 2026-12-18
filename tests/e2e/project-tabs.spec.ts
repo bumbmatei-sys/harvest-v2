@@ -1,0 +1,147 @@
+import { mkdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { expectFullWidthShell } from "./helpers/layout";
+
+test.use({ reducedMotion: "reduce" });
+const shots = process.env.PROJECT_SHOTS ?? "test-results/project-tabs";
+const sizes = [{ name: "phone", width: 390, height: 844 }, { name: "desktop", width: 1440, height: 1000 }] as const;
+const tabNames = ["Overview", "Tasks", "Team", "Budget"] as const;
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+async function post(page: Page, url: string, data: unknown, headers: Record<string, string> = {}) {
+  return page.request.post(url, { headers: { origin, ...headers }, data });
+}
+async function member(browser: Browser, name: string) {
+  const context = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" }), page = await context.newPage();
+  const email = await signIn(page, `${name}-${randomUUID()}@example.test`);
+  return { context, page, email };
+}
+async function colorMode(page: Page, mode: "light" | "dark") {
+  await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
+  await page.reload();
+}
+async function clean(page: Page) {
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await expectFullWidthShell(page);
+  expect((await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
+}
+async function tapTargets(page: Page, width: number) {
+  if (width >= 1024) return;
+  const small = await page.locator("[data-project-summary] ~ div nav button, [data-project-summary] ~ div [data-chip]").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).filter((box) => box.height < 43.5).length);
+  expect(small).toBe(0);
+}
+
+test("project screen: summary, four tabs, light and dark at 390 and 1440, owner, admin and member", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(shots, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const admin = await member(browser, "admin"), plain = await member(browser, "member");
+  try {
+    await signIn(page);
+    const tenantId = (await (await post(page, "/api/workspaces", { audience: "church", name: "Synthetic Grace Church" })).json()).tenantId as string;
+    for (const [email, role] of [[admin.email, "admin"], [plain.email, "member"]] as const) expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email, role } })).status()).toBe(200);
+    const api = `/api/workspaces/${tenantId}`, root = `/workspaces/${tenantId}`;
+    // Finish a wizard draft, so the campaign has its department boards and teams, as every real campaign does.
+    const drafts = `${api}/campaigns/drafts`;
+    const draft = await (await post(page, drafts, { type: "local_outreach" }, { "Idempotency-Key": randomUUID() })).json();
+    const step = async (version: number, name: string, data: unknown) => (await (await page.request.patch(`${drafts}/${draft.id}`, { headers: { origin }, data: { version, step: name, data } })).json()).version as number;
+    let version = await step(draft.version, "basics", { name: "Synthetic Spring Outreach", description: "A shared plan for our local outreach team.", mission: null });
+    version = await step(version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
+    version = await step(version, "leaders", { departments: ["prayer_intercession"] });
+    const finished = await post(page, `${drafts}/${draft.id}/finish`, { version });
+    expect(finished.status(), await finished.text()).toBe(200);
+    const campaign = { id: (await finished.json()).campaignId as string };
+    const capi = `${api}/campaigns/${campaign.id}`, url = `${root}/campaigns/${campaign.id}`;
+    for (const [title, status] of [["Book the hall", "done"], ["Print the flyers", "done"], ["Recruit greeters", "in_progress"], ["Plan the prayer walk", "todo"]] as const) {
+      const created = await post(page, `${capi}/boards/tasks`, { board: "prayer_intercession", title, status });
+      expect(created.status(), await created.text()).toBe(201);
+    }
+    expect((await post(page, `${capi}/boards/milestones`, { board: "prayer_intercession", title: "Launch weekend", dueDate: day(20) })).status()).toBe(201);
+    const me = ((await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { members: { id: string }[] }).members[0].id;
+    expect((await post(page, `${capi}/team`, { action: "add", department: "prayer_intercession", userId: me, leader: true })).status()).toBe(200);
+    expect((await post(page, `${capi}/budget/lines`, { category: "venue", plannedCents: "500000" })).status()).toBe(201);
+    expect((await post(page, `${capi}/budget/expenses`, { spentOn: day(-1), amountCents: "125000", category: "venue", description: "Synthetic hall deposit" })).status()).toBe(201);
+
+    for (const mode of ["light", "dark"] as const) for (const size of sizes) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto(url);
+      await colorMode(page, mode);
+      const name = `${size.name}-${mode}`;
+      const heading = page.getByRole("heading", { level: 1, name: "Synthetic Spring Outreach" });
+      await expect(heading).toBeVisible();
+      const summary = page.locator("[data-project-summary]");
+      await expect(summary).toContainText("Local Outreach");
+      await expect(summary).toContainText("2 of 4 tasks completed");
+      await expect(summary.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+      // The record tabs: four pills, no hidden later tabs, and no section pills in the screen.
+      const tabs = page.getByRole("navigation", { name: "Project sections" });
+      for (const label of tabNames) await expect(tabs.getByRole("button", { name: label, exact: true })).toBeVisible();
+      for (const later of ["Events", "People", "Content", "Files"]) await expect(tabs.getByRole("button", { name: later, exact: true })).toHaveCount(0);
+      await expect(tabs.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await tapTargets(page, size.width);
+
+      // Overview: four figures (2x2 on a phone) and the upcoming milestones.
+      const metrics = page.locator("[data-project-metrics]");
+      await expect(metrics.locator("[data-metric=tasks]")).toContainText("2 of 4");
+      await expect(metrics.locator("[data-metric=team]")).toContainText("1");
+      await expect(metrics.locator("[data-metric=raised]")).toContainText("—");
+      await expect(metrics.locator("[data-metric=events]")).toContainText("0");
+      if (size.width < 640) {
+        const [first, third] = await Promise.all([metrics.locator("[data-metric=tasks]").boundingBox(), metrics.locator("[data-metric=raised]").boundingBox()]);
+        expect(third!.y).toBeGreaterThan(first!.y + first!.height - 1);
+        const second = await metrics.locator("[data-metric=team]").boundingBox();
+        expect(Math.abs(second!.y - first!.y)).toBeLessThan(2);
+      }
+      await expect(page.locator("[data-project-milestones]")).toContainText("Launch weekend");
+      await clean(page);
+      await page.screenshot({ path: `${shots}/${name}-overview.png`, fullPage: true });
+
+      for (const label of ["Tasks", "Team", "Budget"] as const) {
+        await tabs.getByRole("button", { name: label, exact: true }).click();
+        await expect(tabs.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+        const panel = page.locator(`[data-project-panel=${label.toLowerCase()}]`);
+        await expect(panel).toBeVisible();
+        await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
+        if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
+        if (label === "Team") await expect(panel.locator("[data-team-row]")).toContainText("Prayer & Intercession");
+        if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); }
+        await clean(page);
+        await page.screenshot({ path: `${shots}/${name}-${label.toLowerCase()}.png`, fullPage: true });
+      }
+      // A reload or shared link lands on the tab in the address.
+      await expect(page).toHaveURL(/tab=budget/);
+      await page.reload();
+      await expect(tabs.getByRole("button", { name: "Budget", exact: true })).toHaveAttribute("aria-pressed", "true");
+    }
+
+    // Admin sees what an owner sees; a member reads every tab but changes no budget.
+    for (const [who, canManage] of [[admin, true], [plain, false]] as const) {
+      for (const size of sizes) {
+        await who.page.setViewportSize({ width: size.width, height: size.height });
+        await who.page.goto(`${url}?tab=budget`);
+        const tabs = who.page.getByRole("navigation", { name: "Project sections" });
+        for (const label of tabNames) await expect(tabs.getByRole("button", { name: label, exact: true })).toBeVisible();
+        const panel = who.page.locator("[data-project-panel=budget]");
+        await expect(panel).toContainText("Planned");
+        await expect(panel.getByRole("button", { name: "Add expense" })).toHaveCount(canManage ? 1 : 0);
+        await who.page.screenshot({ path: `${shots}/${who === admin ? "admin" : "member"}-${size.name}-budget.png`, fullPage: true });
+        await clean(who.page);
+        await tabs.getByRole("button", { name: "Tasks", exact: true }).click();
+        await expect(who.page.locator("[data-project-panel=tasks]")).toContainText("Recruit greeters");
+        await tabs.getByRole("button", { name: "Team", exact: true }).click();
+        await expect(who.page.locator("[data-project-panel=team] [data-team-row]")).toContainText("Prayer & Intercession");
+        await tabs.getByRole("button", { name: "Overview", exact: true }).click();
+        await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
+        await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage ? 1 : 0);
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await admin.context.close();
+    await plain.context.close();
+  }
+});
