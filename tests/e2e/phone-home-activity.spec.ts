@@ -5,7 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M3b (4 Dec 2026): trend lines on the Home figure cards (stat-card12 sparkline), Recently opened (list-block16), the Activity
 // page (timeline-block3) and the community picture on the Home tiles (avatar5). The phone menu is the default phone layout; the desktop
@@ -123,8 +123,9 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
   });
 
   await test.step("the Activity pill opens the feed, newest first, grouped by day", async () => {
-    const pages = page.getByRole("navigation", { name: "Pages" });
-    await expect(pages.getByRole("link")).toHaveText(["Dashboard", "Activity"]);
+    // Activity is Home's third section with the unified menu (the top row), the Overview page pill before.
+    const pages = unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" });
+    await expect(pages.getByRole("link")).toHaveText(unifiedNavOn ? ["Today", "Calendar", "Activity"] : ["Dashboard", "Activity"]);
     await pages.getByRole("link", { name: "Activity" }).click();
     await expect(page).toHaveURL(new RegExp(`${root}/home/activity$`));
     await expect(pages.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");

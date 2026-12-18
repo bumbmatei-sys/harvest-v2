@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M3 (4 Dec 2026): the ministry Home › Overview on phones, from the founder's prototype and the approved kit items (kpi-card1,
 // avatar5, dashboard-dropdown2, list-block30). The default phone layout. Synthetic data and the local test database only.
@@ -47,9 +48,10 @@ test("phone Home overview: communities, figures, notifications and today's focus
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/home$`));
   const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveText(["Overview", "Office", "Ministry"]);
-  await expect(sections.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  await expect(sections.getByRole("link")).toHaveText(unifiedNavOn ? ["Today", "Calendar", "Activity"] : ["Overview", "Office", "Ministry"]);
+  await expect(sections.getByRole("link", { name: unifiedNavOn ? "Today" : "Overview" })).toHaveAttribute("aria-current", "page");
+  // The page pill row is gone with the unified menu: Today is the section itself.
+  if (!unifiedNavOn) await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
 
   // The prototype's order: communities, figures, notifications, today's focus.
   const main = page.locator("main");

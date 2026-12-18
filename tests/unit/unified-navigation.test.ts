@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { navEntries, navModes, resolveModeNavigation, resolvePhoneNavigation, resolveSidebarTop, type NavFeature } from "../../src/lib/navigation";
-import { destinationDefs, discoverShortcutEntryId, entryOnScreen, profileMenuEntryIds, resolveUnifiedNavigation, sectionPageIds, unifiedPlacement, type NavScreen } from "../../src/lib/unified-navigation";
+import { filterPhoneSearch, navEntries, navModes, phoneDockRow, resolveModeNavigation, resolvePhoneNavigation, resolveSidebarTop, type NavFeature } from "../../src/lib/navigation";
+import { destinationDefs, discoverShortcutEntryId, entryOnScreen, profileMenuEntryIds, resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, sectionPageIds, unifiedPlacement, type NavScreen } from "../../src/lib/unified-navigation";
 import { parseLastSections, withVisited, readLastSections, writeLastSections } from "../../src/lib/unified-nav-memory";
 import { unifiedNavEnabled } from "../../src/server/unified-nav";
 import messages from "../../messages/en.json";
@@ -212,5 +212,54 @@ describe("unified navigation switch", () => {
     expect(unifiedNavEnabled({ NODE_ENV: "production", HARVEST_ENV: "production", HARVEST_UNIFIED_NAV: "yes" })).toBe(false);
     expect(unifiedNavEnabled({ NODE_ENV: "development", HARVEST_UNIFIED_NAV: "disabled" })).toBe(false);
     expect(unifiedNavEnabled({ NODE_ENV: "production", HARVEST_ENV: "staging", HARVEST_UNIFIED_NAV: "disabled" })).toBe(false);
+  });
+});
+
+describe("unified phone shell (bottom bar and top row, no page pill row)", () => {
+  const phone = (role: string | undefined = "owner", pathname = `${root}/crm/people`, features: readonly NavFeature[] = allFeatures, last = {}) => resolveUnifiedPhoneNavigation({ tenantId, role, pathname, features, last });
+  const label = (key: string) => (messages.ComponentsAppShell as unknown as Record<string, string>)[key];
+  it("draws the five destinations as the bottom bar and the open destination's sections as the top row", () => {
+    const nav = phone();
+    expect(nav.tabs.map((tab) => label(tab.label))).toEqual(["Home", "Connect", "Inbox", "Publish", "Manage"]);
+    expect(nav.tab?.id).toBe("connect");
+    expect(nav.tab?.sections.map((section) => label(section.label))).toEqual(["People", "Projects", "Communities", "Connections"]);
+    expect(nav.section?.id).toBe("people");
+    expect(phone("owner", `${root}/home`).tab?.sections.map((section) => label(section.label))).toEqual(["Today", "Calendar", "Activity"]);
+    expect(phone("owner", `${root}/giving/ledger`).tab?.sections.map((section) => label(section.label))).toEqual(["Finance", "Products", "Files", "Automations"]);
+  });
+  it("has no page pill row: the dock keeps the + only, on Home's Today", () => {
+    const nav = phone("owner", `${root}/crm/people`);
+    expect(nav.pagePills).toBe(false);
+    expect(nav.section!.items.length).toBeGreaterThan(1);
+    expect(phoneDockRow(nav).pills).toBeNull();
+    expect(phoneDockRow(nav).create).toBe(false);
+    const home = phone("owner", `${root}/home`);
+    expect(home.landing).toBe(true);
+    expect(phoneDockRow(home).create).toBe(true);
+    // The earlier phone menu still draws its pills (the switch is off): same section, same pages.
+    expect(phoneDockRow(resolvePhoneNavigation({ tenantId, role: "owner", pathname: `${root}/crm/people`, features: allFeatures })).pills).not.toBeNull();
+  });
+  it("opens a destination on the section last used there, and a tab on its section's landing page", () => {
+    expect(phone("owner", `${root}/home`, allFeatures, { connect: "connections" }).tabs.find((tab) => tab.id === "connect")?.href).toBe(`${root}/connect/links`);
+    expect(phone("owner", `${root}/home`).tabs.find((tab) => tab.id === "manage")?.sections.map((section) => section.href)[0]).toBe(`${root}/giving/fundraising`);
+  });
+  it("shows the dock on a section's own list pages only, Email and Social included", () => {
+    expect(phone("owner", `${root}/crm/people`).dock).toBe(true);
+    expect(phone("owner", `${root}/crm/people/00000000-0000-4000-8000-000000000009`).dock).toBe(false);
+    expect(phone("owner", `${root}/mail`).dock).toBe(true);
+    expect(phone("owner", `${root}/social/inbox`).dock).toBe(true);
+    expect(phone("owner", `${root}/profile-nothing`).tab).toBeNull();
+  });
+  it("keeps every page searchable from the phone header (the search sheet reads the same tabs)", () => {
+    const nav = phone();
+    const found = filterPhoneSearch(nav.tabs, "organizations", label as never).flatMap((group) => group.items.map((item) => item.id));
+    expect(found).toEqual(["companies"]);
+    expect(filterPhoneSearch(nav.tabs, "", label as never).flatMap((group) => group.items.map((item) => item.id))).toEqual(nav.tabs.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.id))));
+  });
+  it("leads the + sheet with the open destination's group", () => {
+    expect(phone("owner", `${root}/crm/people`).create[0]?.id).toBe("people");
+    expect(phone("owner", `${root}/giving/ledger`).create[0]?.id).toBe("store");
+    expect(phone("owner", `${root}/home`).create[0]?.id).toBe("office");
+    expect(phone("viewer", `${root}/home`).create).toEqual([]);
   });
 });

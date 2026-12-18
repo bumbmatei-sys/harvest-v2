@@ -13,7 +13,7 @@ export async function openSection(page: Page, name: string) {
   await link.first().click();
 }
 /** A page of the open section: the in-screen tab row at the top of the screen (People | Organizations | Pipelines ...). */
-export const sectionTab = (page: Page, name: string) => page.locator("[data-section-tabs]").getByRole("link", { name, exact: true });
+export const sectionTab = (page: Page, name: string) => page.locator("[data-section-tabs]:visible").getByRole("link", { name, exact: true });
 export async function openTab(page: Page, name: string) {
   const tab = sectionTab(page, name);
   await tab.click();
@@ -32,3 +32,8 @@ export async function openPage(page: Page, name: string, where: { section: strin
 export function pageLink(page: Page, name: string, where: { section: string; tab?: string }) {
   return unifiedNavOn ? (where.tab ? sectionTab(page, where.tab) : sidebar(page).getByRole("link", { name: where.section, exact: true })) : sidebar(page).getByRole("link", { name, exact: true });
 }
+
+/** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the tab row inside the screen). */
+export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
+export const phoneTopRow = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+export const phonePages = (page: Page) => unifiedNavOn ? page.getByRole("navigation", { name: "In this section" }) : page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });

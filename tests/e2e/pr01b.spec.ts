@@ -134,6 +134,8 @@ async function matrix(page: Page, screen: string) {
 }
 
 async function shellMatrix(page: Page) {
+  // The collapsed rail shows one icon per section (the earlier menu) or per destination (the unified menu): People lives under Connect there.
+  const railSection = unifiedNavOn ? "Connect" : "People";
   await page.setViewportSize({ width: 1280, height: 800 });
   const sidebar = page.locator('[data-slot="sidebar"][data-variant="floating"]');
   const inset = page.locator('[data-slot="sidebar-inset"]');
@@ -193,7 +195,7 @@ async function shellMatrix(page: Page) {
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await expect(logo).toBeVisible();
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
-    await expect(sidebar.getByRole("button", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
     if (brand === "terracotta" && mode === "dark") {
@@ -206,14 +208,13 @@ async function shellMatrix(page: Page) {
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
     await capture(page, `shell-collapsed-${brand}-${mode}`);
     // A closed section still opens its pages from the collapsed rail's flyout.
-    // Expanded, the earlier menu's section header is the folding button; the unified menu's is a link beside a Hide/Show chevron. In the rail both are one icon button.
-    const railName = unifiedNavOn ? "Connect" : "People";
-    const folder = unifiedNavOn ? sidebar.getByRole("button", { name: /^(Hide|Show) Connect sections$/ }) : sidebar.getByRole("button", { name: "People", exact: true });
+    // Expanded, the earlier menu's section header is the folding button; the unified menu's is a link beside a Collapse/Expand chevron. In the rail both are one icon button.
+    const folder = unifiedNavOn ? sidebar.getByRole("button", { name: /^(Hide|Show) Connect sections$/ }) : sidebar.getByRole("button", { name: railSection, exact: true });
     await trigger.click();
     await folder.click();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeHidden();
     await page.keyboard.press("Control+b");
-    await sidebar.getByRole("button", { name: railName, exact: true }).click();
+    await sidebar.getByRole("button", { name: railSection, exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "People", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+b");
@@ -227,7 +228,7 @@ async function shellMatrix(page: Page) {
     await expect(tabs).toBeVisible();
     await capture(page, `shell-mobile-${brand}-${mode}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await tabs.getByRole("link", { name: "People", exact: true }).click();
+    await tabs.getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true }).click();
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   }
@@ -440,7 +441,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
     await page.goto(base);
-    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();

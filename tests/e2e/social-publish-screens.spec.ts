@@ -187,7 +187,8 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // (phone label Scheduled, as in the prototype).
     await page.goto(`/workspaces/${tenant}/crm/people`);
     await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
-    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
+    // Scheduled is Publish's Calendar section with the unified menu (the top row), a page pill of the Social section before.
+    await expect(unifiedNavOn ? page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Calendar" }) : page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();

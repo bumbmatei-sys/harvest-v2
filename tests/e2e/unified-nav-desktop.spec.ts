@@ -39,7 +39,7 @@ test("flag off: the earlier three-mode menu renders exactly as before", async ({
   await settled(page);
   await expect(page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
   await expect(page.locator("[data-unified-nav]")).toHaveCount(0);
-  await expect(page.locator("[data-section-tabs]")).toHaveCount(0);
+  await expect(page.locator("[data-section-tabs]:visible")).toHaveCount(0);
   await expect(sidebar(page).getByRole("link", { name: "Organizations", exact: true })).toBeVisible();
 });
 
@@ -106,7 +106,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   // The section's other pages are the in-screen tab row, shown on the section's own list page.
   await page.goto(`${root}/crm/people`);
   await expectScreen(page);
-  const tabs = page.locator("[data-section-tabs]");
+  const tabs = page.locator("[data-section-tabs]:visible");
   await expect(tabs.getByRole("link")).toHaveText(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
   await expect(sectionTab(page, "People")).toHaveAttribute("aria-current", "page");
   await openTab(page, "Organizations");
@@ -182,18 +182,7 @@ test("desktop screenshots: each destination's first screen, light and dark, with
     }
     await scheme(page, "light");
   }
-  // The phone is not changed by this PR (the phone shell is the next one): the same destinations' first screens at 390px, for the record.
-  const hrefs = await menu.locator("[data-nav-destination-link]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")!));
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const [index, href] of hrefs.entries()) {
-    await page.goto(href);
-    await expectScreen(page);
-    for (const mode of ["light", "dark"] as const) {
-      await scheme(page, mode);
-      await page.screenshot({ path: `${dir}/phone-390-${destinations[index].toLowerCase()}-${mode}.png` });
-    }
-    await scheme(page, "light");
-  }
+  // The phone screenshots are taken by unified-nav-phone.spec.ts.
 });
 
 test("desktop widths: 1920, 1440, 1280 and 1024 with the unified sidebar, no overflow, axe, light and dark", async ({ page }) => {
@@ -206,7 +195,7 @@ test("desktop widths: 1920, 1440, 1280 and 1024 with the unified sidebar, no ove
     await page.goto(`/workspaces/${tenant}/crm/people`);
     await expectScreen(page);
     await expect(page.locator("[data-unified-nav]")).toBeVisible();
-    await expect(page.locator("[data-section-tabs]")).toBeVisible();
+    await expect(page.locator("[data-section-tabs]:visible")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px overflow`).toBeLessThanOrEqual(0);
     for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await axe(page); }
     await scheme(page, "light");
@@ -234,7 +223,7 @@ test("desktop role gates: a viewer and a member see only what the earlier menu s
   for (const name of ["Finance", "Automations", "Reports", "Email", "Social", "Content"]) await expect(viewerMenu.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   await viewer.page.goto(`${root}/crm/companies`);
   await settled(viewer.page);
-  await expect(viewer.page.locator("[data-section-tabs]").getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
+  await expect(viewer.page.locator("[data-section-tabs]:visible").getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
   await expect(viewerMenu.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
   await viewer.context.close();
 

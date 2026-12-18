@@ -69,7 +69,7 @@ test("sender: addresses, domain verification, mailing address, readiness and the
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
     await expect(sectionTab(page, "Campaigns")).not.toHaveAttribute("aria-current", "page");
-    const hrefs = await page.locator("[data-section-tabs] a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+    const hrefs = await page.locator("[data-section-tabs]:visible a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
     expect(hrefs.at(-1)).toBe(base);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();

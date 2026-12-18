@@ -55,7 +55,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   if (unifiedNavOn) {
     // Unified menu: Sign-up forms is a tab of Connect's Connections section (current), after Forms; Content (Campaigns) is not current.
     await expect(sectionTab(page, "Sign-up forms")).toHaveAttribute("aria-current", "page");
-    const order = await page.locator("[data-section-tabs] a").allInnerTexts();
+    const order = await page.locator("[data-section-tabs]:visible a").allInnerTexts();
     expect(order.indexOf("Sign-up forms")).toBe(order.indexOf("Forms") + 1);
     await expect(page.locator('[data-sidebar="sidebar"]').first().locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {

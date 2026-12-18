@@ -8,6 +8,7 @@ import { ministryOwnedBy } from "./helpers/ministry";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Founder decisions of 4 Dec 2026 on phones (390px): list pages keep the title row with the count and round actions; People rows read
 // "role · organization" with a star; People chips are All, the two most used tags and Starred; Home always shows its four sections, empty or
@@ -88,7 +89,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   // organization" rows with a star.
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(unifiedNavOn ? ["People", "Projects", "Communities", "Connections"] : ["CRM", "Connect", "Giving"]);
   await expect(main.locator("[data-phone-count]")).toHaveText("40 people");
   const chips = main.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
@@ -142,7 +143,10 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
 
   // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
   // Every phone list header follows the same order (founder rule, 5 Dec 2026), audited light and dark with axe.
-  for (const [path, name, sections] of [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]] as const) {
+  for (const [path, name, sections] of (unifiedNavOn
+    // With the unified menu Organizations is a page of Connect's People and Tasks a page of its Projects: both show Connect's four sections.
+    ? [["crm/companies", "organizations", ["People", "Projects", "Communities", "Connections"]], ["crm/tasks", "tasks", ["People", "Projects", "Communities", "Connections"]]]
+    : [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]]) as readonly (readonly [string, string, readonly string[]])[]) {
     await page.goto(`${root}/${path}`);
     await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([...sections]);
     await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");

@@ -7,6 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone batch 1 (founder approval, 10 Dec 2026): the phone header bell with its unread dot and full-screen notifications, Giving on phones (M4c:
 // Fundraising cards and the fundraiser detail, Ways to give, Recurring gifts) and the phone list header (PhoneListHead) on Communities, Docs, Files and
@@ -83,7 +84,7 @@ test("phone header bell: between the section pills and search, unread dot, full-
     }
     await page.goto(`${root}/crm/people`);
     // The section pill names the sections and the page title stays hidden.
-    await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
+    await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(unifiedNavOn ? ["People", "Projects", "Communities", "Connections"] : ["CRM", "Connect", "Giving"]);
     expect(await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
   }
   await audit(page, "bell-header", [360, 390]);

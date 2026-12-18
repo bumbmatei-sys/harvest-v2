@@ -215,7 +215,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   await expect(other.getByRole("button", { name: "Export" })).toHaveCount(0);
   await expect(other.getByRole("link", { name: "Import", exact: true })).toHaveCount(0);
   // With the unified menu Imports is a tab of People's row, which a viewer sees on Organizations (the row is drawn, so the missing tab is real).
-  if (unifiedNavOn) { await gotoHydrated(other, `${root}/crm/companies`); await expect(other.locator("[data-section-tabs]")).toBeVisible(); }
+  if (unifiedNavOn) { await gotoHydrated(other, `${root}/crm/companies`); await expect(other.locator("[data-section-tabs]:visible")).toBeVisible(); }
   await expect(pageLink(other, "Imports", { section: "People", tab: "Imports" })).toHaveCount(0);
   expect((await api(other, "get", `${apiRoot}/crm/imports`)).status).toBe(403);
   expect((await api(other, "post", `${apiRoot}/crm/imports`, { entity: "person", clientKey: randomUUID(), fileName: "v.csv", csv: "Name\nX" })).status).toBe(403);
