@@ -103,7 +103,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/unified-nav-phone.spec.ts tests/e2e/phone-menu.spec.ts tests/e2e/m4-people-phone.spec.ts tests/e2e/phone-home-activity.spec.ts tests/e2e/phone-home-overview.spec.ts tests/e2e/phone-create-menu.spec.ts tests/e2e/phone-gaps.spec.ts tests/e2e/office-phone.spec.ts tests/e2e/m8-store-phone.spec.ts tests/e2e/m7b-publish-phone.spec.ts tests/e2e/m7b-website-phone.spec.ts tests/e2e/m22-store-start-phone.spec.ts
+      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/unified-nav-phone.spec.ts tests/e2e/phone-menu.spec.ts tests/e2e/m4-people-phone.spec.ts tests/e2e/phone-home-activity.spec.ts tests/e2e/phone-home-overview.spec.ts tests/e2e/phone-create-menu.spec.ts tests/e2e/phone-gaps.spec.ts tests/e2e/office-phone.spec.ts tests/e2e/m8-store-phone.spec.ts tests/e2e/m7b-publish-phone.spec.ts tests/e2e/m7b-website-phone.spec.ts tests/e2e/m22-store-start-phone.spec.ts tests/e2e/fa1-free-nav-phone.spec.ts
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
 

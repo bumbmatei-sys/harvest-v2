@@ -29,7 +29,7 @@ test) and uses the same switch, `HARVEST_UNIFIED_NAV` (on locally and on staging
 
 See the PR description for the exact results. Specs that asserted the earlier phone menu now branch on `unifiedNavOn` and keep the old assertions for the
 `HARVEST_UNIFIED_NAV=disabled` run; `phone-menu.spec.ts`'s page pill test runs only there (the same ground for the unified menu is in `unified-nav-phone.spec.ts`).
-`settleForAxe` now cancels the finished slide animation the section placeholder leaves behind after a section pill tap (hidden element, no colour effect).
+The section swipe now releases the placeholder's finished fade-out (it kept its fill, so `document.getAnimations()` listed it for ever and colour checks never settled); the test helper is unchanged.
 
 ## Open questions (nothing built around them)
 

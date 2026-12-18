@@ -245,12 +245,13 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await at(0);
 
   // Tapping a pill navigates (same slide); aria-current follows.
-  await pills.getByRole("link").nth(2).tap();
-  await at(2);
-  // At the last section a left swipe stays put.
+  const lastIndex = hrefs.length - 1;
+  await pills.getByRole("link").nth(lastIndex).tap();
+  await at(lastIndex);
+  // At the last section a left swipe stays put (the unified menu's Connect has four sections, the earlier tabs three).
   await swipeLeft(page, cdp);
   await page.waitForTimeout(600);
-  await at(2);
+  await at(lastIndex);
   // Keyboard: Enter on a pill still navigates and focus stays on the pill row.
   await pills.getByRole("link").nth(1).focus();
   await page.keyboard.press("Enter");

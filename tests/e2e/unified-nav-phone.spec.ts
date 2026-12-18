@@ -58,7 +58,7 @@ test("phone: five destinations in the bottom bar, their sections on top, no page
   await expect(page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
   await expect(page.locator("[data-phone-dock] nav")).toHaveCount(1);
   // The section's other pages are tabs inside the screen, which scroll away with it.
-  const tabs = page.locator("[data-section-tabs]");
+  const tabs = page.locator("[data-section-tabs]:visible");
   await expect(tabs.getByRole("link")).toHaveText(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience", "Reports"]);
   await expect(page.locator("[data-phone-dock]").locator("[data-section-tabs]")).toHaveCount(0);
   await expect(page.locator("[data-shell-header]").locator("[data-section-tabs]")).toHaveCount(0);
@@ -156,5 +156,5 @@ test("flag off: the earlier phone menu keeps its page pills", async ({ page }) =
   await expectScreen(page);
   await expect(topRow(page).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(page.locator("[data-phone-dock] [data-phone-pages]")).toBeVisible();
-  await expect(page.locator("[data-section-tabs]")).toHaveCount(0);
+  await expect(page.locator("[data-section-tabs]:visible")).toHaveCount(0);
 });

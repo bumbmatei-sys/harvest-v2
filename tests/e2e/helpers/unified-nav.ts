@@ -13,7 +13,7 @@ export async function openSection(page: Page, name: string) {
   await link.first().click();
 }
 /** A page of the open section: the in-screen tab row at the top of the screen (People | Organizations | Pipelines ...). */
-export const sectionTab = (page: Page, name: string) => page.locator("[data-section-tabs]").getByRole("link", { name, exact: true });
+export const sectionTab = (page: Page, name: string) => page.locator("[data-section-tabs]:visible").getByRole("link", { name, exact: true });
 export async function openTab(page: Page, name: string) {
   const tab = sectionTab(page, name);
   await tab.click();
