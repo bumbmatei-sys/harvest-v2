@@ -61,7 +61,13 @@ test("phone Home overview: communities, figures, notifications and today's focus
 
   // The prototype's order: communities, figures, notifications, today's focus.
   const main = page.locator("main");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"]);
+  if (unifiedNavOn) await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"]);
+  else {
+    // The earlier Home is restored exactly: its own block order, one focus list, no greeting and no schedule block.
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"]);
+    await expect(main.locator("[data-home-greeting]")).toHaveCount(0);
+    await expect(main.locator("#home-schedule")).toHaveCount(0);
+  }
   await expect(main.locator("[data-home-communities] a > span:last-child")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
   await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");

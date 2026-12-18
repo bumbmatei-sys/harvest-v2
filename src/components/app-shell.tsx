@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
@@ -380,7 +380,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   name?: string; brandTheme?: BrandTheme; defaultOpen?: boolean;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const pathname = usePathname(), router = useRouter();
+  const pathname = usePathname(), router = useRouter(), searchParams = useSearchParams();
+  // The phone menu tells Volunteers' views apart by ?tab= (they are pages of its dropdown); every other page is matched by its path alone.
+  const navPath = pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname;
   const hydrated = useHydrated();
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -407,14 +409,14 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   }, [unified, selected, last, memoryKey]);
   const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
   // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the screen title's dropdown.
-  const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last })
+  const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last })
     : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
   const unifiedPhone = useMemo(() => unifiedNav && phone && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "phone", last }) : null,
     [unifiedNav, phone, selected, workspace?.role, workspace?.audience, pathname, features, last]);
   const dock = phone?.dock ? phone : null;
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
-  const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
-    [phone, selected, unifiedNav, workspace?.role, workspace?.audience, pathname, features, last]);
+  const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
+    [phone, selected, unifiedNav, workspace?.role, workspace?.audience, pathname, navPath, features, last]);
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.

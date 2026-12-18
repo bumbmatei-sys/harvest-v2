@@ -16,7 +16,7 @@ test("no registry page shows a second tab row on the phone", async ({ page }) =>
     if (entry.screen === "desktop" || !entry.path || entry.path.includes("[")) continue;
     await page.goto(`/workspaces/${tenant}${entry.path}`, { waitUntil: "domcontentloaded" }).catch(() => undefined);
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
-    const rows = await page.evaluate(() => [...document.querySelectorAll("main [role='tablist'], main nav[aria-label='Pages']")].filter((el) => (el as HTMLElement).offsetParent !== null)
+    const rows = await page.evaluate(() => [...document.querySelectorAll("main [role='tablist'], main nav[aria-label='Pages'], main [data-volunteers-tabs]")].filter((el) => (el as HTMLElement).offsetParent !== null)
       .map((el) => `${el.getAttribute("role") ?? "nav"}:${el.getAttribute("aria-label") ?? ""}:${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60)}`));
     if (rows.length > 0) found.push(`${entry.id} ${entry.path} -> ${rows.join(" | ")}`);
   }
@@ -47,7 +47,7 @@ test("a detail page never shows the section tabs together with its own tab row",
     const state = await page.evaluate(() => {
       const visible = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
       const sections = visible(document.querySelector("[data-phone-sections]"));
-      const tabRows = [...document.querySelectorAll("[role='tablist'], nav[aria-label='Pages']")].filter(visible).length;
+      const tabRows = [...document.querySelectorAll("[role='tablist'], nav[aria-label='Pages'], [data-volunteers-tabs]")].filter(visible).length;
       return { sections, tabRows };
     });
     console.log(`DETAIL ${name} sectionTabs=${state.sections} ownTabRows=${state.tabRows}`);
