@@ -2982,6 +2982,22 @@ export const events = pgTable("events", {
   check("event_status", sql`${t.status} in ('draft','published','cancelled') and ${t.version} > 0`),
 ]);
 
+/** An event the ministry lists on its public page (/l/<handle>, /@handle). Created and read only through the definers of migration 0251; the slug is fixed at first listing. */
+export const eventPublicPages = pgTable("event_public_pages", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  slug: text("slug").notNull(),
+  listed: boolean("listed").notNull().default(false),
+  online: boolean("online").notNull().default(false),
+  showLocation: boolean("show_location").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.eventId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  unique("event_public_pages_slug").on(t.tenantId, t.slug),
+  check("event_public_slug", sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(${t.slug}) <= 80`),
+]);
+
 export const eventFiles = pgTable("event_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
