@@ -25,12 +25,12 @@ function TabLink({ tab, open, selected, onOpenChange }: { tab: PhoneTab; open: b
   return <li className="relative w-[17%] min-w-0">
     <Link ref={linkRef} href={tab.href} prefetch={false} aria-current={tab.active ? "page" : undefined} aria-keyshortcuts={menu ? "ArrowUp" : undefined} aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} draggable={false}
       data-phone-tab={tab.id} data-state={selected ? "on" : "off"}
-      className={cn("group relative flex h-[39px] w-full select-none items-center justify-center rounded-[24px] text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "text-[var(--hv-nav-icon)] hover:text-[var(--hv-nav-active)] data-[state=on]:bg-[var(--hv-nav-active-bg)] data-[state=on]:text-[var(--hv-nav-active)]")}
+      className={cn("group relative flex h-11 w-full select-none items-center justify-center rounded-[24px] text-xs font-medium outline-none transition-colors [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:inset-y-[2.5px] before:rounded-[24px] before:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "text-[var(--hv-nav-icon)] hover:text-[var(--hv-nav-active)] data-[state=on]:before:bg-[var(--hv-nav-active-bg)] data-[state=on]:text-[var(--hv-nav-active)]")}
       onKeyDown={(event) => { if (menu && event.key === "ArrowUp") { event.preventDefault(); onOpenChange(true); } }}>
       {/* Sizes measured from Instagram's floating bar (founder, 10 Dec 2026), at a 360 px wide phone: the whole 44 px row is the tap
           target; the visible selection pill is 56 x 30 with an 18 px icon. Icons only; the label stays for screen readers. */}
-      <NavIcon icon={tab.icon} active={selected} aria-hidden="true" className="size-[23px]" />
+      <NavIcon icon={tab.icon} active={selected} aria-hidden="true" className="relative size-[23px]" />
       <span className="sr-only">{label}</span>
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>

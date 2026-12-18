@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { pressHidden } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -181,7 +182,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(people.rows).toEqual([expect.objectContaining({ id: contact.id, sourceKinds: expect.arrayContaining(["form", "connect"]) })]);
 
         await staff.goto(queue);
-        await staff.getByRole("button", { name: "Open cases", exact: true }).click();
+        await pressHidden(staff.getByRole("button", { name: "Open cases", exact: true }));
         const caseLink = staff.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
         await expect(caseLink).toHaveCount(1);
         const listing = await json<{ items: Case[] }>(staff, "get", cases, 200);

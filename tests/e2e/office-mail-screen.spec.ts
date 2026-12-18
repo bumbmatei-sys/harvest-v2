@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { pressHidden } from "./helpers/unified-nav";
 import { expect as base, test, type Browser, type Page, type Route } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -219,7 +220,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not available yet/);
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("delete-draft")).toBeVisible();
-  await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => { if (!(await composer.isVisible())) await page.getByTestId("compose-new").click(); await expect(composer).toBeVisible(); });
+  await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => { if (!(await composer.isVisible())) await pressHidden(page.getByTestId("compose-new")); await expect(composer).toBeVisible(); });
 
   // Invalid recipients are refused before any request.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -248,7 +249,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.getByTestId("delete-draft").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("list-empty")).toContainText("No drafts");
-  await page.getByTestId("compose-new").click();
+  await pressHidden(page.getByTestId("compose-new"));
   await expect(page.locator("#mail-to")).toBeFocused();
   await page.getByTestId("composer-close").click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
