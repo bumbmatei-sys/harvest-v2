@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
-import { phonePages, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone batch 2, area 2 (M8 Store on phones, founder approval 10 Dec 2026): the course and download editor (form-layout21 rail and footer, lesson
 // rows full screen, More menu), Communities (list-block29 rows, full-screen New community, the editor's steps as pills and its More menu), and the
@@ -91,7 +91,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     // Your access is a page of Manage's Products section with the unified menu (a tab), the Store tab's own section before.
     if (unifiedNavOn) {
       await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Products");
-      await expect(phonePages(phone).getByRole("link", { name: "Your access" })).toHaveAttribute("aria-current", "page");
+      await expect(await phonePageEntry(phone, "Your access")).toHaveAttribute("aria-current", "page");
     } else {
       await expect(phone.locator("[data-phone-sections] [data-phone-section-segment]")).toHaveText(["Selling", "Your access", "Analytics"]);
       await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Your access");

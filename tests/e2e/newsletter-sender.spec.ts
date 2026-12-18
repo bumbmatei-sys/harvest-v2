@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { tabHrefs, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Sender: sender addresses, sending-domain verification (synthetic provider only), mailing address, readiness. Sending itself is off.
@@ -65,12 +65,11 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await expect(page.locator('[data-ready-item="sender"]')).toHaveAttribute("data-ok", "false");
   if (unifiedNavOn) {
     // Unified menu: Sender is the last tab of Publish's Content section (current); Campaigns, a tab beside it, is not.
-    const sender = sectionTab(page, "Sender");
+    const sender = await tabItem(page, "Sender");
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
-    await expect(sectionTab(page, "Campaigns")).not.toHaveAttribute("aria-current", "page");
-    const hrefs = await page.locator("[data-section-tabs]:visible a").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-    expect(hrefs.at(-1)).toBe(base);
+    await expect(await tabItem(page, "Campaigns")).not.toHaveAttribute("aria-current", "page");
+    expect((await tabHrefs(page)).at(-1)).toBe(base);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     const sender = sidebar.getByRole("link", { name: "Sender", exact: true });

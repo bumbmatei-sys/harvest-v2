@@ -61,7 +61,7 @@ describe("unified navigation: the five destinations", () => {
       }
     }
   });
-  it.each(screens)("never repeats a page name inside one section on the %s (the tab row would show two of the same)", (screen) => {
+  it.each(screens)("never repeats a page name inside one section on the %s (the title dropdown would show two of the same)", (screen) => {
     const shell = messages.ComponentsAppShell as unknown as Record<string, string>;
     for (const role of roles) for (const features of featureSets) {
       const nav = resolveUnifiedNavigation({ tenantId, role, pathname: root, features, screen });
@@ -126,7 +126,7 @@ describe("unified navigation: resolver", () => {
     expect(nav({ pathname: `${root}/giving/ledger` }).section?.id).toBe("finance");
     expect(nav({ pathname: `${root}/crm/people/00000000-0000-4000-8000-000000000009` }).section?.id).toBe("people");
   });
-  it("shows the tab row only on a section's own list page and only with more than one page", () => {
+  it("offers the title dropdown only on a section's own list page and only with more than one page", () => {
     expect(nav({ pathname: `${root}/crm/people` }).tabs.map((tab) => tab.id)).toEqual(["people", "companies", "pipelines", "volunteers", "imports", "newsletterAudience"]);
     expect(nav({ pathname: `${root}/crm/companies` }).tabs.length).toBeGreaterThan(1);
     expect(nav({ pathname: `${root}/crm/people/00000000-0000-4000-8000-000000000009` }).tabs).toEqual([]);

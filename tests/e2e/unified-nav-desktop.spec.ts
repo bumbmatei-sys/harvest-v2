@@ -4,7 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
-import { openSection, openTab, sectionTab, sidebar, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, openPageMenu, openSection, openTab, pageMenuTrigger, tabItem, tabNames, sidebar, unifiedNavOn } from "./helpers/unified-nav";
 
 // Unified menu on the desktop (founder direction, 17 Dec 2026): five destinations in the floating sidebar, each with its sections; deeper pages are the
 // in-screen tab row. No mode switcher. Synthetic data and the local test database only. Screenshots go to UNIFIED_NAV_SHOTS (default
@@ -14,6 +14,7 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const dir = process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav";
 
 const axe = async (page: Page) => {
+  await expect(page).not.toHaveTitle(""); // the document title streams in after the shell
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
 };
@@ -39,7 +40,7 @@ test("flag off: the earlier three-mode menu renders exactly as before", async ({
   await settled(page);
   await expect(page.getByRole("tablist", { name: "Menu mode" })).toBeVisible();
   await expect(page.locator("[data-unified-nav]")).toHaveCount(0);
-  await expect(page.locator("[data-section-tabs]:visible")).toHaveCount(0);
+  await expect(page.locator("[data-section-page-menu]:visible")).toHaveCount(0);
   await expect(sidebar(page).getByRole("link", { name: "Organizations", exact: true })).toBeVisible();
 });
 
@@ -103,18 +104,20 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
     await expect(menu.getByRole("link", { name: section, exact: true }), `${path} sits under ${section}`).toHaveAttribute("aria-current", "page");
   }
 
-  // The section's other pages are the in-screen tab row, shown on the section's own list page.
+  // The section's other pages are the page header title's dropdown ("People ▾"), shown on the section's own list page.
   await page.goto(`${root}/crm/people`);
   await expectScreen(page);
-  const tabs = page.locator("[data-section-tabs]:visible");
-  await expect(tabs.getByRole("link")).toHaveText(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
-  await expect(sectionTab(page, "People")).toHaveAttribute("aria-current", "page");
+  const title = pageMenuTrigger(page);
+  await expect(title).toHaveText("People");
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
+  await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
+  await closePageMenu(page);
   await openTab(page, "Organizations");
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(menu.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
   await openTab(page, "Pipelines");
   await expect(page).toHaveURL(new RegExp(`${root}/crm/pipelines$`));
-  await expect(tabs).toBeVisible();
+  await expect(title).toHaveText("Pipelines");
 
   // The last section opened in a destination is the one its header opens next time.
   await openSection(page, "Connections");
@@ -195,12 +198,12 @@ test("desktop widths: 1920, 1440, 1280 and 1024 with the unified sidebar, no ove
     await page.goto(`/workspaces/${tenant}/crm/people`);
     await expectScreen(page);
     await expect(page.locator("[data-unified-nav]")).toBeVisible();
-    await expect(page.locator("[data-section-tabs]:visible")).toBeVisible();
+    await expect(pageMenuTrigger(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px overflow`).toBeLessThanOrEqual(0);
     for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await axe(page); }
     await scheme(page, "light");
   }
-  // Below 1024px the sidebar is the phone drawer and the phone menu owns navigation; the in-screen tab row is a desktop piece in this PR.
+  // Below 1024px the sidebar is the phone drawer and the phone menu owns navigation; the page title dropdown is the same piece.
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto(`/workspaces/${tenant}/crm/people`);
   await expectScreen(page);
@@ -223,7 +226,7 @@ test("desktop role gates: a viewer and a member see only what the earlier menu s
   for (const name of ["Finance", "Automations", "Reports", "Email", "Social", "Content"]) await expect(viewerMenu.getByRole("link", { name, exact: true }), name).toHaveCount(0);
   await viewer.page.goto(`${root}/crm/companies`);
   await settled(viewer.page);
-  await expect(viewer.page.locator("[data-section-tabs]:visible").getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
+  await expect(await tabItem(viewer.page, "Imports")).toHaveCount(0);
   await expect(viewerMenu.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
   await viewer.context.close();
 
@@ -234,6 +237,45 @@ test("desktop role gates: a viewer and a member see only what the earlier menu s
   await expect(memberMenu.getByRole("link", { name: "Finance", exact: true })).toHaveCount(0);
   await expect(memberMenu.getByRole("link", { name: "Email", exact: true })).toHaveCount(0);
   await expect(memberMenu.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sectionTab(member.page, "Imports")).toBeVisible();
+  await expect(await tabItem(member.page, "Imports")).toBeVisible();
   await member.context.close();
+});
+
+test("desktop title dropdown: People closed and open, light and dark, keyboard, axe", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier menu is on");
+  test.setTimeout(420_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expectScreen(page);
+  const title = pageMenuTrigger(page);
+  await expect(title).toHaveAttribute("aria-haspopup", "menu");
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.mouse.move(900, 600);
+    await page.screenshot({ path: `${dir}/desktop-1440-people-menu-closed-${mode}.png` });
+    await openPageMenu(page);
+    await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
+    await axe(page);
+    await page.screenshot({ path: `${dir}/desktop-1440-people-menu-open-${mode}.png` });
+    await closePageMenu(page);
+  }
+  await scheme(page, "light");
+  // Keyboard: Enter opens, arrows move, Enter on an entry goes there; Escape closes and keeps focus on the title.
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "People", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Organizations", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/crm/companies$`));
+  await expect(title).toHaveText("Organizations");
 });

@@ -6,7 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePages, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePageEntry, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M22 (founder approval of 11 Dec 2026, area 10, reuse only): the Store Dashboard on phones, first pill of Selling, with the Start selling
 // card, the three start steps (Payments greyed) and the Tools grid, at 390 and 360, light and dark (axe, 44px targets, no sideways scroll); desktop at 1440
@@ -54,16 +54,16 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(phoneTopRow(phone).getByRole("link", { name: "Products", exact: true })).toHaveAttribute("href", `${root}/store`);
   } else await expect(phone.locator("[data-phone-tab=store]")).toHaveAttribute("href", `${root}/store`);
   await phone.goto(`${root}/store`);
-  await expect(phonePages(phone).getByRole("link").first()).toHaveText("Dashboard");
-  await expect(phonePages(phone).locator('[aria-current="page"]')).toHaveText("Dashboard");
+  await expect(await phonePageEntry(phone)).toHaveText("Dashboard");
+  await expect(await phonePageEntry(phone, "Dashboard")).toHaveAttribute("aria-current", "page");
 
-  // Nothing set up yet: the Start selling card with the kinds that exist, every step to do (Payments greyed, not a link), and the Tools.
+  // Nothing set up yet: the Start selling card (no row of page links: the kinds are the Tools below), every step to do (Payments greyed, not a link), and the Tools.
   for (const width of [390, 360]) {
     await phone.setViewportSize({ width, height: 844 });
     await phone.goto(`${root}/store`);
     const start = phone.locator("[data-store-dashboard]");
     await expect(start.getByRole("heading", { name: "Start selling" })).toBeVisible();
-    await expect(start.getByRole("navigation", { name: "What you can offer" }).getByRole("link")).toHaveText(["Courses", "Downloads", "Communities", "Newsletters"]);
+    await expect(start.getByRole("navigation", { name: "What you can offer" })).toHaveCount(0); // founder rule 18 Dec: no in-screen row of links to other pages
     await expect(start).not.toContainText(/Coaching|Membership|Workshop/);
     await expect(phone.locator("[data-store-step]")).toHaveCount(3);
     await expect(phone.locator("[data-store-step=page]")).toHaveAttribute("data-state", "next");

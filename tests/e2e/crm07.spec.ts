@@ -230,7 +230,7 @@ test("CRM-07 copy: organizations wording and vendor-free screens at 390 and 1440
   // The sidebar and breadcrumb say Organizations too.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoHydrated(page, `${root}/crm/companies`);
-  await expect(pageLink(page, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
-  // The breadcrumb names the section ("Connect / People") with the unified menu; the Organizations tab above carries the wording there.
-  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText(unifiedNavOn ? "Connect / People" : "Organizations")).toBeVisible();
+  await expect(await pageLink(page, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
+  // With the unified menu the breadcrumb reads "Connect / Organizations": the section, then the page title's dropdown naming the open page.
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" })).toContainText(unifiedNavOn ? "Connect / Organizations" : "Organizations");
 });

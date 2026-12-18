@@ -330,6 +330,7 @@
     "navFiles": "Files",
     "navAutomations": "Automations",
     "navSections": "In this section",
+    "navChoosePage": "{page}, choose a page",
     "navDestinations": "Destinations",
     "navCollapse": "Hide {section} sections",
     "navExpand": "Show {section} sections",
