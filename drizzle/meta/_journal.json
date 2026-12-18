@@ -1702,6 +1702,13 @@
       "when": 1797511223922,
       "tag": "0249_campaign_spend_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1797600403976,
+      "tag": "0251_event_public_pages",
+      "breakpoints": true
     }
   ]
 }
