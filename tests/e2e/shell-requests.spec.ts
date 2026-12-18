@@ -46,7 +46,8 @@ test("the shell sends no burst: sidebar links prefetch on pointing only, and the
   // Pointing at a link with the mouse asks for that page ahead.
   // Plain page links only (no query), other than the page on screen.
   const others = [...new Set(raw)].filter((href) => !href.includes("?") && href !== `${root}/crm/people`);
-  const targetHref = others[0];
+  // A link only the sidebar points to (the page on screen links some others itself, and those are already prefetched).
+  const targetHref = others.find((href) => sidebarOnly.includes(new URL(href, origin).pathname)) ?? others[0];
   const target = sidebar.locator(`a[href="${targetHref}"]:visible`).first();
   const ahead = page.waitForRequest((request) => new URL(request.url()).pathname === targetHref && request.headers()["next-router-prefetch"] === "1");
   await target.hover();
@@ -54,7 +55,12 @@ test("the shell sends no burst: sidebar links prefetch on pointing only, and the
 
   // Three page changes inside 30 seconds: the bells' one read from the first load serves them all.
   expect(seen.notices).toHaveLength(1);
-  for (const href of others.slice(0, 3)) {
+  // Each click takes the next sidebar link that is visible now (the unified menu folds the other destinations, so the list changes as the page does).
+  const visited = new Set<string>([`${root}/crm/people`]);
+  for (let step = 0; step < 3; step++) {
+    const hrefsNow = await sidebar.locator(`a[href^="${root}/"]:visible`).evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href") ?? ""));
+    const href = hrefsNow.find((candidate) => !candidate.includes("?") && !visited.has(candidate))!;
+    visited.add(href);
     await sidebar.locator(`a[href="${href}"]:visible`).first().click();
     await expect(page).toHaveURL((url) => url.pathname === href);
   }

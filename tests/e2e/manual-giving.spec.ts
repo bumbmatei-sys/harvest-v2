@@ -5,6 +5,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
 
 // Manual giving screens (founder approval 10 Dec 2026): Gifts (record, correct and refund a general gift), the printable receipt and yearly statement
 // with their PDFs, the person's Giving tab (profile-block6), Recurring gifts (add, not recorded yet, settle by recording, the bell), the bank statement
@@ -85,7 +86,8 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(page.getByRole("heading", { name: "Gifts", level: 1 })).toBeVisible();
   await hydrated(page);
   const sidebar = page.locator("[data-sidebar=sidebar]").first();
-  for (const name of ["Gifts", "Recurring gifts", "Import statement", "Receipts"]) await expect(sidebar.getByRole("link", { name, exact: true })).toBeVisible();
+  // With the unified menu these are tabs of Manage's Finance section.
+  for (const name of ["Gifts", "Recurring gifts", "Import statement", "Receipts"]) await expect(unifiedNavOn ? sectionTab(page, name) : sidebar.getByRole("link", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Record gift" }).first().click();
   const record = page.getByRole("dialog", { name: "Record a gift" });
   await record.getByRole("combobox", { name: "Currency" }).click();

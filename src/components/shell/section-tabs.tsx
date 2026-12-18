@@ -11,5 +11,5 @@ import { cn } from "@/lib/utils";
  */
 export function SectionTabs({ id, pages, className }: { id: string; pages: readonly NavItem[]; className?: string }) {
   const t = useTranslations("ComponentsAppShell");
-  return <div data-section-tabs="" className={cn("mb-4 flex max-w-full", className)}><PillRow id={id} label={t("navSections")} className="w-fit max-w-full" items={pages.map((page) => ({ ...page, label: t(page.label) }))} /></div>;
+  return <div data-section-tabs="" className={cn("mb-4 flex max-w-full", className)}><PillRow id={id} dock={false} label={t("navSections")} className="w-fit max-w-full" items={pages.map((page) => ({ ...page, label: t(page.label) }))} /></div>;
 }

@@ -199,9 +199,9 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(menu.locator('[data-nav-dot="active"]')).toHaveCount(1);
   expect(await menu.locator("[data-nav-dot]").count()).toBe(await pages.count());
   // A destination folds and unfolds with its chevron.
-  await menu.getByRole("button", { name: "Collapse Connect" }).click();
+  await menu.getByRole("button", { name: "Hide Connect sections" }).click();
   await expect(people).toHaveCount(0);
-  await menu.getByRole("button", { name: "Expand Connect" }).click();
+  await menu.getByRole("button", { name: "Show Connect sections" }).click();
   await expect(people).toBeVisible();
   await page.mouse.move(900, 500);
   for (const mode of ["light", "dark"] as const) {
