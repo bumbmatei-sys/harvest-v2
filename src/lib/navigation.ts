@@ -414,7 +414,7 @@ export function filterPhoneSearch(tabs: readonly PhoneTab[], query: string, labe
     items: section.items.filter((item) => !wanted || `${label(tab.label)} ${label(section.label)} ${label(item.label)}`.toLocaleLowerCase().includes(wanted)) })))
     .filter((group) => group.items.length > 0);
 }
-export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean };
+export type PhoneSection = { id: string; label: NavLabelKey; icon?: LucideIcon; items: NavItem[]; href: string; active: boolean; /** The page the page menu draws a divider before (unified menu). */ toolsFrom?: string };
 export type PhoneTab = { id: PhoneTabId | FreeTabId | DestinationId; label: NavLabelKey; icon: LucideIcon; sections: PhoneSection[]; href: string; active: boolean };
 /**
  * `landing` is true on the open section's own home page (its first page, `section.href`: the Overview dashboard, and for now the first page of

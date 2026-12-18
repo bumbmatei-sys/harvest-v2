@@ -1,42 +1,67 @@
 /** Derived from Shadcn UI Kit item tabs7 (free), registry retrieved 2026-12-01, approved 2026-12-01 (Harvest Mobile M1). Local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { PhoneTab } from "@/lib/navigation";
+import { Building2, ChartColumn, Check, ChevronDown, Heart, Table, Target, Upload, UsersRound, type LucideIcon } from "lucide-react";
+import type { PhoneSection, PhoneTab } from "@/lib/navigation";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { SectionSwipe } from "./section-swipe";
 
 /**
- * The open tab's sections as rounded pills in the middle of the phone header (phones only); each pill opens its section's first page. With `swipe`,
- * one highlight slides between the pills (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open
- * pill carries its own fill, so the bar reads the same before scripts run. A destination with more sections than fit (Connect's four, Publish's and Manage's)
- * keeps each name whole and the row scrolls sideways (the founder's reference design does the same); the open section is scrolled into view.
+ * The open destination's sections as the phone's underline tabs (founder's People reference, 18 Dec 2026): 45px tall, 13px, muted; the open one in the text colour at
+ * weight 650 with a 2.5px bar under it. The row is spaced across the width and scrolls sideways when the names do not fit. With `swipe`, one bar slides between the
+ * tabs (it follows a sideways swipe of the content, see section-swipe.ts); until it is measured the open tab carries its own bar. A section with other pages makes its
+ * open tab the page menu ("People ▾"): tapping it lists the section's pages with an icon each, the open one checked; tapping another tab switches section.
  */
-/**
- * The pills always name the sections ("Overview", "CRM", "Giving"), on section home pages and feature pages alike (founder decision, 4 Dec 2026,
- * replacing the page-name segment of the same day); the floating page pills name the open page. Every segment starts from its own text width
- * and the spare width is shared (founder 4 Dec 2026, instead of the prototype's equal widths), so a long name fits at 360px with 12px text.
- */
-export function PhoneSectionPills({ tab, swipe, className }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string }) {
+const tab = "relative flex h-[45px] shrink-0 items-center gap-1 px-px text-[13px] font-medium tracking-[-0.2px] whitespace-nowrap text-[var(--hv-tab)] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[15px]";
+const tabOpen = "font-[650] text-[var(--hv-tab-active)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-[4px] after:bg-[var(--hv-underline)] group-data-[indicator=ready]/pills:after:hidden";
+
+/** The page menu's icons from the founder's reference (the registry's own icons stay for every other menu). */
+const menuIcons: Record<string, LucideIcon> = { people: UsersRound, companies: Building2, pipelines: Table, volunteers: Heart, imports: Upload, newsletterAudience: Target, crmReports: ChartColumn };
+
+function SectionTab({ section, index, pageMenu, select }: { section: PhoneSection; index: number; pageMenu: boolean; select?: SectionSwipe["select"] }) {
   const t = useTranslations("ComponentsAppShell");
-  if (!tab.sections.length) return null;
+  const [open, setOpen] = useState(false);
+  const menu = pageMenu && section.active && section.items.length > 1;
+  const current = section.items.find((item) => item.active);
+  const name = t(menu ? (current?.label ?? section.label) : section.label);
+  const toolsAt = section.toolsFrom ? section.items.findIndex((item) => item.id === section.toolsFrom) : -1;
+  // One element for every state of the tab (a link; the open one with a page menu also opens it on a tap), so a keyboard user keeps focus when the tab becomes the open one.
+  return <li className="relative shrink-0">
+    <Link href={section.href} prefetch={false} aria-current={section.active ? "page" : undefined} data-phone-section-segment="" data-section-pill={index} data-section-page-menu={menu ? "" : undefined}
+      aria-haspopup={menu ? "menu" : undefined} aria-expanded={menu ? open : undefined} aria-label={menu ? t("navChoosePage", { page: name }) : undefined} data-state={menu ? (open ? "open" : "closed") : undefined}
+      onClick={(event) => { if (menu) { event.preventDefault(); setOpen((value) => !value); } else select?.(index, event); }} className={cn(tab, section.active && tabOpen, "group/tab")}>
+      <span>{name}</span>{menu && <ChevronDown aria-hidden="true" className="transition-transform duration-200 group-data-[state=open]/tab:rotate-180" />}
+    </Link>
+    {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
+        onInteractOutside={(event) => { const target = event.detail.originalEvent.target; if (target instanceof Element && target.closest("[data-section-page-menu]")) event.preventDefault(); }}>
+        {section.items.map((item, at) => <div key={item.id}>
+          {at === toolsAt && at > 0 && <DropdownMenuSeparator className="mx-2 my-[5px] bg-[var(--hv-line)]" />}
+          <DropdownMenuItem asChild className={cn("h-[45px] gap-3 rounded-[10px] px-3 text-sm focus:bg-[var(--hv-menu-chosen)]", item.active && "bg-[var(--hv-menu-chosen)] font-semibold")}>
+            <Link href={item.href} prefetch={false} aria-current={item.active ? "page" : undefined}>
+              {(() => { const Icon = menuIcons[item.id] ?? item.icon; return <Icon aria-hidden="true" className="!size-[18px] text-[var(--hv-menu-icon)]" />; })()}<span className="flex-1">{t(item.label)}</span>
+              {item.active && <Check aria-hidden="true" className="!size-[18px] text-[var(--hv-blue)]" />}
+            </Link>
+          </DropdownMenuItem>
+        </div>)}
+      </DropdownMenuContent>
+    </DropdownMenu>}
+  </li>;
+}
+
+export function PhoneSectionPills({ tab: destination, swipe, className, pageMenu = false }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string; /** The unified menu: the open tab is the section's page menu. */ pageMenu?: boolean }) {
+  const t = useTranslations("ComponentsAppShell");
+  if (!destination.sections.length) return null;
   const { attachList, attachIndicator, select } = swipe ?? {};
-  // The prototype's top pill (.hv-primary, founder 3 Dec 2026: "match the prototype exactly"): a 40px bar with 4px padding and a 1px inset control
-  // border; text-only 32px segments (each from its text width plus an equal share, see above) (5px 10px, 12px medium, radius 25px), the open one on the control selection fill with a 1px inset
-  // ring (the sliding highlight once measured). Each segment keeps a 44px tap area through an invisible extension (::after, 6px above and below).
-  // Under 370px: 5px 7px (text stays 12px).
   return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
-    <ul ref={attachList} className="group/pills relative flex h-11 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ul ref={attachList} className="group/pills relative flex h-[45px] items-stretch justify-between gap-4 overflow-x-auto [scrollbar-width:none] max-[365px]:gap-3 [&::-webkit-scrollbar]:hidden">
       {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
-        className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 origin-left rounded-[25px] bg-control-selected opacity-0 shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:opacity-100" />}
-      {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-fit flex-auto">
-        <Link href={section.href} prefetch={false} aria-current={section.active ? "page" : undefined} data-phone-section-segment="" data-section-pill={index}
-          onClick={select ? (event) => select(index, event) : undefined}
-          className={cn("relative flex h-8 w-full items-center justify-center overflow-visible whitespace-nowrap rounded-[25px] px-2.5 py-[5px] text-xs font-medium outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-[6px] after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 max-[399.98px]:px-[7px]",
-            section.active ? "bg-control-selected text-control-foreground shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:bg-transparent group-data-[indicator=ready]/pills:shadow-none" : "text-control-muted hover:text-control-foreground")}>
-          <span className="truncate">{t(section.label)}</span>
-        </Link>
-      </li>)}
+        className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] origin-left rounded-[4px] bg-[var(--hv-underline)] opacity-0 group-data-[indicator=ready]/pills:opacity-100" />}
+      {destination.sections.map((section, index) => <SectionTab key={section.id} section={section} index={index} pageMenu={pageMenu} select={select} />)}
     </ul>
   </nav>;
 }

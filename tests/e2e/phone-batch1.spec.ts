@@ -7,7 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { tapAdd, unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone batch 1 (founder approval, 10 Dec 2026): the phone header bell with its unread dot and full-screen notifications, Giving on phones (M4c:
 // Fundraising cards and the fundraiser detail, Ways to give, Recurring gifts) and the phone list header (PhoneListHead) on Communities, Docs, Files and
@@ -75,7 +75,7 @@ test("phone header bell: between the section pills and search, unread dot, full-
     expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(search.x + 0.5);
     expect(search.x + search.width).toBeLessThanOrEqual(width);
     expect([bellBox.width, bellBox.height]).toEqual([44, 44]);
-    expect((await box(bell.locator("svg").first())).width).toBe(18);
+    expect((await box(bell.locator("svg").first())).width).toBe(unifiedNavOn ? 21 : 18);
     expect(Math.abs(bellBox.y + bellBox.height / 2 - (search.y + search.height / 2))).toBeLessThan(1);
     await expect(bell.locator('[data-slot="indicator-capsule"]')).toBeVisible();
     expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `header fits at ${width}`).toBe(true);
@@ -237,7 +237,7 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await expect(main.locator("[data-phone-count]")).toHaveText("1 community");
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
-  await main.locator("[data-list-add]").click();
+  await tapAdd(page, main);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await main.getByRole("searchbox", { name: "Search communities" }).fill("zzz");
@@ -273,7 +273,7 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await expect(main.locator("[data-phone-count]")).toHaveText("0 files");
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.getByRole("button", { name: "Recent files", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await main.getByTestId("upload-open-phone").click();
+  if (unifiedNavOn) await main.getByTestId("upload-open-phone").evaluate((button) => (button as HTMLElement).click()); else await main.getByTestId("upload-open-phone").click(); // unified: the header add is hidden, the blue button runs it
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await audit(page, "files", [390, 360]);

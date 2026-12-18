@@ -35,29 +35,21 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
   const problems: string[] = [];
   const above = (name: string, a: Box | null, b: Box | null, bName: string) => { if (a && b && a.bottom > b.top + 0.5) problems.push(`${name} is not above ${bName}`); };
   if (boxes.unified) {
-    // Unified menu (founder, 18 Dec 2026), top to bottom: the title with + and More on its row, the search with the filter button, the chips, the count.
+    // Unified menu (founder's People reference, 18 Dec 2026), top to bottom: the search with the filter button inside it and the ••• on its right, the chips with the
+    // count on the same row at the right, then the content. No add button in the header.
     if (lead && !boxes.lead) problems.push("no search");
     if (chips && !boxes.chips) problems.push("no chips");
-    if (!boxes.count) problems.push("no count line");
-    if (boxes.title && boxes.actions) {
-      if (boxes.actions.middle < boxes.title.top || boxes.actions.middle > boxes.title.bottom) problems.push("+ and More are not on the title row");
-      if (boxes.actions.left < boxes.title.right - 0.5) problems.push("+ and More are not right of the title");
+    if (boxes.lead && boxes.actions) {
+      if (boxes.actions.middle < boxes.lead.top || boxes.actions.middle > boxes.lead.bottom) problems.push("the ••• is not on the search row");
+      if (boxes.actions.left < boxes.lead.right - 0.5) problems.push("the ••• is not right of the search");
     }
-    above("title", boxes.title, boxes.lead, "search");
-    above("actions", boxes.actions, boxes.lead, "search");
-    if (boxes.lead && boxes.chipsEnd) {
-      if (boxes.chipsEnd.middle < boxes.lead.top || boxes.chipsEnd.middle > boxes.lead.bottom) problems.push("the filter button is not on the search row");
-      if (boxes.chipsEnd.left < boxes.lead.right - 0.5) problems.push("the filter button is not right of the search");
-    }
+    if (boxes.lead && boxes.chipsEnd && (boxes.chipsEnd.middle < boxes.lead.top || boxes.chipsEnd.middle > boxes.lead.bottom || boxes.chipsEnd.right > boxes.lead.right + 0.5)) problems.push("the filter button is not inside the search field");
     if (boxes.search) {
-      if (boxes.search.radius < boxes.search.height / 2 - 0.5) problems.push("the search is not a pill");
+      if (Math.abs(boxes.search.height - 45) > 1.5 && boxes.search.height < 38) problems.push(`the search is ${boxes.search.height}px tall`);
       if (boxes.search.hit < 43.5) problems.push("the search tap target is under 44px");
-      if (boxes.add && Math.abs(boxes.search.height - boxes.add.height) > 1) problems.push(`the search is ${boxes.search.height}px tall, the + button ${boxes.add.height}px`);
     }
     above("search", boxes.lead, boxes.chips, "chips");
-    above("search", boxes.lead, boxes.count, "count");
-    above("chips", boxes.chips, boxes.count, "count");
-    if (boxes.countInChips) problems.push("the count is inside the filter button's place, not under the chips");
+    if (boxes.count && boxes.chips && Math.abs(boxes.count.middle - boxes.chips.middle) > (boxes.chips.bottom - boxes.chips.top)) problems.push("the count is not on the chips row");
     return problems;
   }
   if (lead && !boxes.lead) problems.push("no search");

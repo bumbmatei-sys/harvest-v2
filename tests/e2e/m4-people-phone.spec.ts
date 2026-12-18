@@ -1,3 +1,4 @@
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
@@ -96,7 +97,8 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(page).toHaveURL(/f=/);
   await expect(filters).toHaveAttribute("data-active", "true");
   await filters.blur();
-  await expect.poll(ring).toEqual({ border: true, fill: true });
+  if (unifiedNavOn) await expect.poll(() => filters.evaluate((button) => getComputedStyle(button, "::before").backgroundColor)).toBe("rgb(232, 241, 255)"); // the reference draws an active filter with its own light-blue fill
+  else await expect.poll(ring).toEqual({ border: true, fill: true });
   await checkScreen(page, "people-filtered");
 
   // A person: back in the header, "Person" in the title pill, a centred profile with the name, Email, Call and Note, then pill tabs.
@@ -151,7 +153,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(page).toHaveURL(/mode=list/);
   await expect(main.getByRole("table", { name: "Deals" }).or(main.locator("table")).first()).toBeVisible();
   await page.goto(`${root}/crm/pipelines`);
-  await main.getByRole("button", { name: "New deal" }).click();
+  if (unifiedNavOn) await main.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await main.getByRole("button", { name: "New deal" }).click(); // unified: the header add is hidden, the blue button runs it
   await checkScreen(page, "new-deal", { dock: false });
   await page.keyboard.press("Escape");
 

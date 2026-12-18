@@ -35,11 +35,12 @@ test("phone create menu: every kind from any tab, search, create intent and role
   // The round + floats above the bottom bar on the screens without an add of their own (founder, 18 Dec 2026); a list with its own add control keeps that one.
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-  if (unifiedNavOn) await expect(page.locator("[data-phone-create]")).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0); // the list has its own add, so the floating + gives way
-  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add person");
+  // Unified menu: the list header's add is hidden (the ••• sheet and the blue button run it); the empty state carries its own Add. The earlier menu shows the header add.
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toHaveAttribute("aria-label", "Add person"); else await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add person");
   await page.goto(`${root}/crm/tasks`);
-  if (unifiedNavOn) await expect(page.locator("[data-phone-create]")).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0); // the list has its own add, so the floating + gives way
-  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toHaveAttribute("aria-label", "Add task"); else await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
   // From the Home dashboard the sheet offers several groups, Office first, and kinds from every other section too.
   await page.goto(`${root}/home`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();

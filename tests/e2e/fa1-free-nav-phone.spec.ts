@@ -78,9 +78,9 @@ test("free app phone navigation and create sheet (FA-1, FA-3); ministry phone me
   const sections = header.getByRole("navigation", { name: "Sections" });
   await expect(sections.getByRole("link")).toHaveText(["Overview", "Communities"]);
   await expect(sections.locator("svg")).toHaveCount(0);
-  expect([(await box(member, "[data-phone-sections] ul")).height, (await box(member, "[data-phone-sections] a[aria-current=page]")).height]).toEqual([44, 32]);
+  expect([(await box(member, "[data-phone-sections] ul")).height, (await box(member, "[data-phone-sections] a[aria-current=page]")).height]).toEqual([45, 45]); // the reference's 45px underline tabs
   const tabs = dock.getByRole("navigation", { name: "Main menu" });
-  expect((await box(member, "[data-phone-tabs]")).height).toBeLessThanOrEqual(46);
+  expect((await box(member, "[data-phone-tabs]")).height).toBeLessThanOrEqual(unifiedNavOn ? 58 : 46); // the reference's 58px bottom bar
   await expect(tabs.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   expect(await tabs.locator("a").evaluateAll((links) => links.every((link) => [...link.querySelectorAll("span")].every((span) => span.classList.contains("sr-only") || !span.textContent?.trim())))).toBe(true);
   const plus = dock.locator("[data-phone-create]");

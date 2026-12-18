@@ -1,6 +1,5 @@
 /** Harvest-owned layout, no kit code: it only orders existing kit-derived parts (the tables12 search InputGroup, the product-list5 ChipRow and the button-group15 PhoneRoundButton). Notes in docs/ui-sources.md. */
 import { cn } from "@/lib/utils";
-import { PhoneTitleSlot } from "./phone-title";
 
 /**
  * The places of the phone list header (founder rule, 5 Dec 2026), top to bottom: `lead` (the search box, or a screen's own picker when it has no
@@ -26,5 +25,5 @@ export const phoneListFlat = { "data-phone-flat": "" } as const;
  */
 export function PhoneListHead({ className, children, ...props }: React.ComponentProps<"div">) {
   // The empty `title` place is where the unified menu draws the screen's title with its page dropdown (`PhoneTitleSlot` draws it here), so the title shares a row with the round buttons.
-  return <div data-phone-list-head="" className={cn(className)} {...props}><PhoneTitleSlot />{children}</div>;
+  return <div data-phone-list-head="" className={cn(className)} {...props}>{children}</div>;
 }
