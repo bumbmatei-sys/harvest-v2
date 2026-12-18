@@ -115,7 +115,7 @@ export function KanbanBoard<T extends KanbanItem>({ columns, items, writable, co
           onDragEnd: ({ over }) => { const hit = over ? target(String(over.id)) : null; return hit ? copy.dropped(hit.column) : copy.cancelled; },
           onDragCancel: () => copy.cancelled,
         } }}>
-      <div role="region" aria-label={copy.board} className="-mx-1 flex min-w-0 snap-x gap-3 overflow-x-auto px-1 pb-3">
+      <div role="region" aria-label={copy.board} className="-mx-1 flex min-w-0 snap-x snap-mandatory gap-3 sm:snap-proximity overflow-x-auto px-1 pb-3">
         {columns.map((column, columnIndex) => {
           const cards = cardsOf(column.id);
           return <Column key={column.id} column={column} index={columnIndex} empty={cards.length === 0}>
@@ -148,7 +148,7 @@ function ActionsMenu({ label, actions }: { label: string; actions: KanbanAction[
 function Column({ column, index, empty, children }: { column: KanbanColumn; index: number; empty: boolean; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return <div ref={setNodeRef} data-board-column={index} role="group" aria-label={column.label}
-    className={cn("flex w-72 shrink-0 snap-start flex-col rounded-xl bg-muted/50 text-sm ring-1 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
+    className={cn("flex w-72 shrink-0 snap-start max-sm:w-[85%] flex-col rounded-xl bg-muted/50 text-sm ring-1 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
     <div className="flex items-center gap-2 px-3 pt-3 pb-1 font-medium">
       {column.marker}
       <h2 className="min-w-0 truncate text-sm font-medium">{column.title}</h2>

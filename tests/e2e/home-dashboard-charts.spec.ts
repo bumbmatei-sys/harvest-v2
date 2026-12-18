@@ -114,7 +114,7 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await page.setViewportSize(desktop);
   await page.goto(`${root}/campaigns/${campaign.id}`);
   const charts = page.locator("[data-campaign-charts]");
-  await expect(charts.getByRole("heading", { name: "Campaign charts" })).toBeVisible();
+  await expect(charts.getByRole("heading", { name: "Project charts" })).toBeVisible();
   const budget = charts.locator('[data-campaign-card="budget"]');
   await expect(budget).toContainText("$1,250.00");
   await expect(budget).toContainText("of $5,000.00 planned");

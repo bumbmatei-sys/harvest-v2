@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { startMinistry } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
 
@@ -47,11 +48,7 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   await signIn(page);
 
   // A ministry made in the browser takes the browser's time zone; one made through the API with no zone reads UTC.
-  await page.goto("/workspaces/new");
-  await page.getByLabel("Ministry name").fill("Harvest follow-ups browser ministry");
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry", exact: true }).click();
-  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  await startMinistry(page, "Harvest follow-ups browser ministry");
   const list = (await (await page.request.get("/api/workspaces")).json()) as { name: string; tenantId: string; timeZone: string }[];
   const created = list.find((item) => item.name === "Harvest follow-ups browser ministry")!;
   expect(created.timeZone).toBe("Pacific/Auckland");
