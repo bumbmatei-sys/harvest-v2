@@ -44,6 +44,11 @@ test("phone Home overview: communities, figures, notifications and today's focus
   expect((await post(page, `${api}/crm/tasks`, { title: "Prepare Sunday update", assigneeUserId: me, dueAt: ago(5) })).status()).toBe(201);
   expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: ago(26 * 60) })).status()).toBe(201);
 
+  for (const [title, minutes] of [["Prayer gathering", 20], ["Team planning", 45]] as const) {
+    const id = randomUUID(), start = Date.now() + minutes * 60_000;
+    expect((await page.request.put(`${api}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "", timeZone: "UTC", capacity: 40, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() } })).ok()).toBe(true);
+    expect((await page.request.patch(`${api}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+  }
   // The Home tab opens its first section, Overview, on the Dashboard page.
   await page.goto(`${root}/crm/people`);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home" }).click();
@@ -61,8 +66,10 @@ test("phone Home overview: communities, figures, notifications and today's focus
   await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");
   await expect(main.locator('[data-home-figure="giving"]')).toContainText("3 recorded gifts");
-  await expect(main.locator("[data-home-focus] li")).toHaveText([/Call the new family.*Overdue/, /Prepare Sunday update.*Overdue/]);
-  await expect(main.locator("[data-home-notifications] [data-unread-dot]").first()).toBeVisible();
+  const focusRows = main.locator("[data-home-focus] li");
+  await expect(focusRows).toHaveCount(4);
+  for (const [title, meta] of [["Call the new family", /Overdue/], ["Prepare Sunday update", /Overdue/], ["Prayer gathering", /Event/], ["Team planning", /Event/]] as const) await expect(focusRows.filter({ hasText: title })).toContainText(meta);
+  await expect(main.locator("[data-home-notifications] [data-unread]").first()).toBeVisible(); // a notice row is unread (its dot is drawn only on the earlier phone menu)
 
   // Every link and button on the page is a 44px target (the See all links reach it through an invisible extension).
   for (const target of await main.locator("a, button").all()) {
@@ -90,7 +97,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
   const twin = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 398, height: 804 }, deviceScaleFactor: 2, colorScheme: "dark", reducedMotion: "reduce" });
   const phone = await twin.newPage();
   await phone.goto(`${root}/home`);
-  await expect(phone.locator("[data-home-focus]")).toBeVisible();
+  await expect(phone.locator("[data-home-focus]").first()).toBeVisible();
   await scheme(phone, "dark");
   await phone.screenshot({ path: `${dir}/home-overview-398x2-dark.png` });
   await twin.close();

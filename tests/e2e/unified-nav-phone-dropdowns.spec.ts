@@ -23,10 +23,11 @@ test("each phone section tab with other pages opens the shared title dropdown, l
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
   const dock = page.getByRole("navigation", { name: "Main menu" });
-  const seen: string[] = [];
+  const seen: string[] = [], skipped: string[] = [];
   for (const destination of ["Connect", "Publish", "Manage"]) {
     await page.goto(`${root}/home`);
     await dock.getByRole("link", { name: destination }).click();
+    await expect(page).not.toHaveURL(/\/home(\?|$)/);
     await expect(page.locator("main#main-content")).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
     const count = await tabs.count();
@@ -38,10 +39,14 @@ test("each phone section tab with other pages opens the shared title dropdown, l
       await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
       await page.waitForTimeout(500);
       await expect(page.locator("main [data-slot='skeleton']")).toHaveCount(0, { timeout: 20_000 }); // capture after the content has loaded
-      if ((await tab.getAttribute("data-section-page-menu")) === null) continue; // a tab with one page has no ▾
+      if ((await tab.getAttribute("data-section-page-menu")) === null) { skipped.push(`${destination}-${index + 1}-${(await tab.innerText()).trim()}`); continue; } // a tab with one page has no ▾
       if (!(await page.getByRole("menu").isVisible())) await tab.click(); // tapping the open section opens its dropdown
       await expect(page.getByRole("menu")).toBeVisible();
       const label = (await tab.innerText()).trim();
+      // The menu is centred under its tab, clamped to the 16px gutters only when centring would overflow (People, at the left edge, stays left).
+      const tabBox = (await tab.boundingBox())!, menuBox = (await page.getByRole("menu").boundingBox())!;
+      const clamped = menuBox.x <= 16.5 || menuBox.x + menuBox.width >= 390 - 16.5;
+      if (!clamped) expect(Math.abs(menuBox.x + menuBox.width / 2 - (tabBox.x + tabBox.width / 2)), `${destination} ${label} menu centre`).toBeLessThanOrEqual(4);
       const name = `${destination}-${index + 1}-${label}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       seen.push(name);
       for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); }
@@ -49,5 +54,6 @@ test("each phone section tab with other pages opens the shared title dropdown, l
       await page.keyboard.press("Escape");
     }
   }
+  console.log(`DROPDOWNS seen=${seen.join(",")} single-page=${skipped.join(",")}`);
   expect(seen.length).toBeGreaterThan(2);
 });
