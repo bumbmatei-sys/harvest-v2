@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { phonePages, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
@@ -228,13 +229,13 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   expect(errors).toEqual([]);
 });
 
-test("phone analytics: period chips, stat pair, views per day, best and top posts, empty state; desktop unchanged", async ({ page }) => {
+test("phone analytics: period chips, stat pair, views per day, best and top posts, empty state; desktop unchanged", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const email = await signIn(page);
-  const tenant = await workspace(page, "Grace Community Church"), empty = await workspace(page, "Hope Fellowship");
+  const tenant = await workspace(page, "Grace Community Church"), empty = await ministryOwnedBy(browser, email, "Hope Fellowship"); // one owned ministry per account
   const admin = await adminDb();
   const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
   // Accounts through the test provider, renamed in the database so the shared test account is released (as social-analytics-screens.spec.ts).

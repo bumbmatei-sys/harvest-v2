@@ -14,6 +14,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { ministryProfileImage, publicMinistryProfile, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
 import { withTenant, withUser } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "profile-owner", admin = "profile-admin", member = "profile-member", outsider = "profile-outsider";
 const miss = { status: 404 };
@@ -82,7 +83,7 @@ it("validates the single primary location and switches it atomically", async () 
 });
 
 it("audits a mixed profile save once, without recording values or logging refusals", async () => {
-  const scope = (await createWorkspace(f.db, owner, "Profile audit", "church")).tenantId;
+  const scope = (await createLegacyWorkspace(f.db, owner, "Profile audit", "church")).tenantId;
   await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,'admin')", [scope, admin]);
   const { version } = await saveMinistryProfile(f.db, owner, scope, {
     version: 0, locations: [location, { ...location, name: "Secondary location", primary: false }],
@@ -136,7 +137,7 @@ it("resolves only a visible ready image and never exposes its storage key in the
 });
 
 it("keeps unchanged location rows, removes missing IDs and inserts new locations under the page version", async () => {
-  const scope = (await createWorkspace(f.db, owner, "Location reconciliation", "church")).tenantId;
+  const scope = (await createLegacyWorkspace(f.db, owner, "Location reconciliation", "church")).tenantId;
   const firstSave = await saveMinistryProfile(f.db, owner, scope, { version: 0, locations: [
     location, { ...location, name: "Keep", primary: false }, { ...location, name: "Remove", primary: false },
   ] });

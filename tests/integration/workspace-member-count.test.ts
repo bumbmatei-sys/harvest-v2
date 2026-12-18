@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {
@@ -23,7 +24,7 @@ it("counts members per ministry for the people who belong to it, without crossin
 });
 
 it("counts everyone with access, collaborators and guests included, and returns their own role", async () => {
-  const c = (await createWorkspace(fixture.db, "owner", "Ministry C")).tenantId;
+  const c = (await createLegacyWorkspace(fixture.db, "owner", "Ministry C")).tenantId;
   // Collaborators and guests join by accepting an invitation; insert the accepted rows directly (a collaborator with one area grant).
   await fixture.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, 'partner', 'collaborator'), ($1, 'visitor', 'guest')", [c]);
   expect((await listWorkspaces(fixture.db, "visitor")).map((item) => [item.name, item.role, item.memberCount])).toEqual([["Ministry C", "guest", 3]]);

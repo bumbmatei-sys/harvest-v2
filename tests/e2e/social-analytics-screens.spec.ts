@@ -4,6 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 import { settleForAxe } from "./helpers/settle";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 
@@ -131,7 +132,7 @@ test("social analytics: cards, series, platforms, posts, heatmap, detail, states
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/social/")) writes.push(`${request.method()} ${request.url()}`); });
   const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const empty = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Hope Fellowship", audience: "church" } })).json()).tenantId as string;
+  const empty = await ministryOwnedBy(browser, email, "Hope Fellowship"); // one owned ministry per account: this one belongs to someone else, with this person as admin
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;

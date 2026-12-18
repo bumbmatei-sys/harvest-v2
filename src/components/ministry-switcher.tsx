@@ -4,8 +4,9 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Building2, Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { ministryHref, ministryInitials, ministryMatches, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { ownsMinistry } from "@/lib/ministry-landing";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -40,6 +41,8 @@ export function MinistrySwitcher({ ministries, selected, onNavigate, onOpenSearc
   const searchable = shouldShowMinistrySearch(ministries.length);
   const current = ministries.find((item) => item.tenantId === selected);
   const listed = searchable ? (current ? [current] : []) : ministries;
+  // One owned ministry per account (17 Dec 2026): an owner is not offered another one.
+  const owns = ownsMinistry(ministries);
   return <>
     <DropdownMenuLabel>{t("workspaces")}</DropdownMenuLabel>
     <DropdownMenuGroup aria-label={t("workspaces")}>
@@ -49,9 +52,10 @@ export function MinistrySwitcher({ ministries, selected, onNavigate, onOpenSearc
       {searchable && <DropdownMenuItem className={itemClass} onSelect={onOpenSearch}><ChevronsUpDown aria-hidden="true" />{t("switchMinistry")}</DropdownMenuItem>}
     </DropdownMenuGroup>
     {ministries.length === 0 && <DropdownMenuItem disabled className={itemClass}>{t("noMinistries")}</DropdownMenuItem>}
-    <DropdownMenuSeparator />
-    <DropdownMenuItem asChild className={itemClass}><Link href="/workspaces" onClick={onNavigate}><Building2 aria-hidden="true" />{t("yourWorkspaces")}</Link></DropdownMenuItem>
-    <DropdownMenuItem asChild className={itemClass}><Link href="/workspaces#create-workspace" onClick={onNavigate}><Plus aria-hidden="true" />{t("createMinistry")}</Link></DropdownMenuItem>
+    {!owns && <>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild className={itemClass}><Link href="/workspaces/new" onClick={onNavigate}><Plus aria-hidden="true" />{t("createMinistry")}</Link></DropdownMenuItem>
+    </>}
   </>;
 }
 

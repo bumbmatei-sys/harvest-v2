@@ -166,7 +166,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   const rows: [string, string][] = [["Your profile", "/account/profile"], ["Purchases", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
     ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Preferences", "/account/preferences"], ["Notifications", "/account/notifications"],
     ["Help", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
-    ["Switch to ministry", "/workspaces"], ["Delete account", "/account/delete"]];
+    ["Start a ministry", "/workspaces/new"], ["Delete account", "/account/delete"]];
   for (const [name, href] of rows) await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
   const box = await menu.boundingBox();

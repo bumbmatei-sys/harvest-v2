@@ -15,6 +15,7 @@ import { mergeContacts, previewMerge } from "../../src/server/crm-merge";
 import { setContactStar } from "../../src/server/crm-stars";
 import { withTenant } from "../../src/server/tenancy";
 import { parseCsvRecords } from "../../src/lib/csv";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB: string;
 const later = (fn: () => unknown) => Promise.resolve().then(fn);
@@ -315,7 +316,7 @@ describe("erasure", () => {
 
 describe("export", () => {
   it("exports exactly the filtered list, formula-safe, without erased people, notes only for owners and admins", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "Export A")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "Export A")).tenantId;
     await putMember(fixture.db, "owner-a", tenant, "member-a@example.test", "member");
     const church = await createCompany(fixture.db, "owner-a", tenant, { name: "Synthetic Export Chapel", domain: "export.example" });
     const formula = await createContact(fixture.db, "owner-a", tenant, { name: "=SUM(A1:A9)", email: "formula@example.test", notes: "Private pastoral note" });
@@ -363,7 +364,7 @@ describe("export", () => {
 
 describe("merge", () => {
   it("previews, then moves every child to the kept person, keeps all consent events and erases the merged one", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "Merge A")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "Merge A")).tenantId;
     await putMember(fixture.db, "owner-a", tenant, "member-a@example.test", "member");
     await listPipelines(fixture.db, "owner-a", tenant);
     const companyOne = await createCompany(fixture.db, "owner-a", tenant, { name: "Synthetic Merge One" });
@@ -489,7 +490,7 @@ describe("definers without superuser or BYPASSRLS", () => {
         await fixture.admin.query(`alter function public.${name}(uuid,uuid,uuid) owner to ${role}`);
       }
       await fixture.admin.query(`alter function public.rollback_crm_import(uuid,uuid) owner to ${role}`);
-      const tenant = (await createWorkspace(fixture.db, "owner-a", "Restricted definers")).tenantId;
+      const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "Restricted definers")).tenantId;
       const field = await createFieldDefinition(fixture.db, "owner-a", tenant, { objectType: "person", label: "Group", type: "text" });
       const kept = await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Kept", email: "kept@example.test" });
       const dup = await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Dup", phone: "+4915155555555" });

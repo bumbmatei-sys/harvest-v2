@@ -15,6 +15,7 @@ import { changeMinistryExpense, createMinistryExpense, exportMinistryLedger, lis
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -179,7 +180,7 @@ it("enforces role and ministry isolation at the routes, service, and PostgreSQL 
 
 it("sends chart figures under the list's filters, per currency, counting voids and corrections like the totals", async () => {
   const db = fixture.db;
-  const ministry = (await createWorkspace(db, owner, "Ledger charts")).tenantId;
+  const ministry = (await createLegacyWorkspace(db, owner, "Ledger charts")).tenantId;
   await putMember(db, owner, ministry, `${member}@example.invalid`, "member");
   const outreach = (await createCampaign(db, owner, ministry, { name: "Charts outreach", type: "conference" }, randomUUID())).id;
   const fundEur = (await createFundraising(db, owner, ministry, { title: "Charts EUR", campaignId: outreach, goalCents: "1000", currency: "EUR" }, randomUUID())).id;
