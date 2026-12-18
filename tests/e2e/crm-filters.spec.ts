@@ -97,6 +97,8 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
         // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
         await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+        // Measured while closed: the unified phone's open sheet is a modal that hides the button from the accessibility tree.
+        const triggerWidth = width < 1024 ? (await trigger.boundingBox())!.width : null;
         await trigger.click();
         await moreFilters(page);
         await expect(panel).toBeVisible();
@@ -105,7 +107,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
         if (width < 1024) {
-          expect((await trigger.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+          expect(triggerWidth!).toBeGreaterThanOrEqual(44);
           expect((await panel.getByRole("button", { name: "Apply filter", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await page.screenshot({ path: `${evidence}/${route}-${width}-${mode}-panel.png` });

@@ -71,11 +71,12 @@ export function FilterBuilder(props: FilterBuilderProps) {
   const active = props.filters.length + props.sources.length > 0;
   const unified = phone && Boolean(container?.closest("[data-unified-phone]"));
   const [menuOpen, setMenuOpen] = useState(false);
+  const session = useFilterSession(props, props.open);
   // The unified phone (founder's People reference): the filter button opens the "Sort & filter" bottom sheet, and "More filters" turns the same sheet into this builder (a full-height page, no popover).
   if (unified) return <div ref={setContainer} className="inline-flex"><PhoneSheet open={menuOpen || props.open} onOpenChange={(value) => { setMenuOpen(value); if (!value) props.onOpenChange(false); }}>
     <PhoneSheetTrigger asChild><PhoneRoundButton plain label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" /></PhoneRoundButton></PhoneSheetTrigger>
     <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={t("cancel")} className={props.open ? "h-[94dvh] px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
-      {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
+      {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} session={session} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
         : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
     </PhoneSheetContent>
   </PhoneSheet></div>;
@@ -86,12 +87,13 @@ export function FilterBuilder(props: FilterBuilderProps) {
         <Button variant="outline" size="icon-responsive" aria-label={t("filters")} data-active={active} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><ListFilter aria-hidden="true" /></Button>
       </PopoverTrigger></TooltipTrigger><TooltipContent container={container}>{t("filters")}</TooltipContent></Tooltip>}
     <PopoverContent aria-label={t("filters")} align="end" collisionPadding={16} className="flex max-h-[min(38rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden p-0">
-      {props.open && <FilterSession {...props} />}
+      {props.open && <FilterSession {...props} session={session} />}
     </PopoverContent>
   </Popover></div>;
 }
 
-function FilterSession({ fields, tenantId, filters, sources, sourceAccess, editing, relatedNames, onOpenChange, onApply, chipText, sourceChipText }: FilterBuilderProps) {
+/** The staged draft of the filter panel. Held by FilterBuilder (not by the panel) so the popover and the phone sheet share it across a resize. */
+function useFilterSession({ fields, tenantId, filters, sources, sourceAccess, editing, relatedNames }: FilterBuilderProps, open: boolean) {
   const t = useTranslations("Crm"), id = useId();
   const initial = editing?.kind === "filter" ? filters[editing.index] : undefined;
   const [draft, setDraft] = useState(filters), [index, setIndex] = useState<number | null>(editing?.kind === "filter" ? editing.index : null);
@@ -103,6 +105,21 @@ function FilterSession({ fields, tenantId, filters, sources, sourceAccess, editi
   const [op, setOp] = useState<Operand>(initial?.op ?? "contains"), [text, setText] = useState(typeof initial?.value === "string" ? initial.value : "");
   const [choices, setChoices] = useState<string[]>(Array.isArray(initial?.value) ? initial.value : initial?.value ? initial.value.split(",") : []);
   const [names, setNames] = useState<Record<string, string>>({}), [relatedName, setRelatedName] = useState(typeof initial?.value === "string" ? relatedNames[initial.value] ?? "" : ""), [error, setError] = useState("");
+  // The draft lives here, in the builder, so switching between the popover and the phone sheet (a resize while it is open) keeps what was staged; it starts again from the URL state each time the panel opens.
+  // The source rule being typed survives the same switch; a different rule (another source place) starts fresh.
+  const [sourceDraft, setSourceDraft] = useState<SourceRule | null>(null), [draftFor, setDraftFor] = useState(sourceAt);
+  if (draftFor !== sourceAt) { setDraftFor(sourceAt); setSourceDraft(null); }
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      const first = editing?.kind === "filter" ? filters[editing.index] : undefined;
+      setDraft(filters); setIndex(editing?.kind === "filter" ? editing.index : null); setDraftSources(sources); setSourceAt(editing?.kind === "source" ? editing.index : null);
+      setField(fields.find((item) => item.key === first?.field) ?? null); setOp(first?.op ?? "contains"); setText(typeof first?.value === "string" ? first.value : "");
+      setChoices(Array.isArray(first?.value) ? first.value : first?.value ? first.value.split(",") : []);
+      setNames({}); setRelatedName(typeof first?.value === "string" ? relatedNames[first.value] ?? "" : ""); setError(""); setSourceDraft(null);
+    }
+  }
   function pick(next: FieldMeta) { setField(next); setOp(operandsByType[next.type][0]); setText(""); setChoices([]); setRelatedName(""); setError(""); }
   function edit(at: number) {
     const filter = draft[at];
@@ -123,12 +140,6 @@ function FilterSession({ fields, tenantId, filters, sources, sourceAccess, editi
     const next = candidate(); if (!next) return;
     setDraft(next); setField(null); setIndex(null); setError("");
   }
-  function apply() {
-    // A source rule still being edited is staged by its own form; Apply keeps what is staged.
-    const next = sourceAt === null ? candidate() : draft; if (!next) return;
-    if (next.some((filter) => !validateFilter(filter, fields))) { setError(t("completeTheFilter")); return; }
-    onApply(next, draftSources, names); onOpenChange(false);
-  }
   function stageSource(rule: SourceRule, picked: Record<string, string>) {
     if (sourceAt === "new" && draftSources.length >= MAX_SOURCE_RULES) return t("sourceFilters.limit", { max: MAX_SOURCE_RULES });
     setDraftSources((list) => sourceAt === "new" || sourceAt === null ? [...list, rule] : list.map((item, at) => at === sourceAt ? rule : item));
@@ -142,6 +153,17 @@ function FilterSession({ fields, tenantId, filters, sources, sourceAccess, editi
     { label: t("customFields"), fields: fields.filter((item) => !item.builtin) },
   ];
   const inputType: Partial<Record<FieldType, string>> = { number: "number", date: "date" };
+  return { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, total, groups, inputType };
+}
+
+function FilterSession({ session, fields, tenantId, sourceAccess, relatedNames, onOpenChange, onApply, chipText, sourceChipText }: FilterBuilderProps & { session: ReturnType<typeof useFilterSession> }) {
+  const { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, total, groups, inputType } = session;
+  function apply() {
+    // A source rule still being edited is staged by its own form; Apply keeps what is staged.
+    const next = sourceAt === null ? candidate() : draft; if (!next) return;
+    if (next.some((filter) => !validateFilter(filter, fields))) { setError(t("completeTheFilter")); return; }
+    onApply(next, draftSources, names); onOpenChange(false);
+  }
   return <>
     <div className="flex items-center justify-between border-b px-4 py-3"><h2 className="text-sm font-semibold">{t("filters")}</h2><Badge variant="secondary" className="tabular-nums">{t("filterCount", { count: total })}</Badge></div>
     <div className="min-h-0 overflow-y-auto">
@@ -159,7 +181,7 @@ function FilterSession({ fields, tenantId, filters, sources, sourceAccess, editi
           <Button variant="ghost" size="icon-responsive" aria-label={t("sourceFilters.removeRule", { rule: label })} onClick={() => { setDraftSources(draftSources.filter((_, item) => item !== at)); setSourceAt(null); setError(""); }}><X aria-hidden="true" /></Button>
         </li>;
       })}</ul>}
-      {sourceAt !== null ? <SourceRuleEditor key={String(sourceAt)} initial={sourceAt === "new" ? undefined : draftSources[sourceAt]} options={sourceChoices.options} error={sourceChoices.error} onRetry={sourceChoices.retry}
+      {sourceAt !== null ? <SourceRuleEditor key={String(sourceAt)} resume={sourceDraft} onChange={setSourceDraft} initial={sourceAt === "new" ? undefined : draftSources[sourceAt]} options={sourceChoices.options} error={sourceChoices.error} onRetry={sourceChoices.retry}
         names={{ ...relatedNames, ...names }} submitLabel={t(sourceAt === "new" ? "sourceFilters.addRule" : "sourceFilters.updateRule")} onBack={() => { setSourceAt(null); setError(""); }} onStage={stageSource} />
       : !field ? <Command label={t("filterBy")}>
         <CommandInput aria-label={t("searchFields")} placeholder={t("searchFields")} />
