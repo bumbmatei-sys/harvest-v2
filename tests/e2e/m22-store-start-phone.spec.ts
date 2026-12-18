@@ -6,7 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePages, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M22 (founder approval of 11 Dec 2026, area 10, reuse only): the Store Dashboard on phones, first pill of Selling, with the Start selling
 // card, the three start steps (Payments greyed) and the Tools grid, at 390 and 360, light and dark (axe, 44px targets, no sideways scroll); desktop at 1440
@@ -54,8 +54,8 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(phoneTopRow(phone).getByRole("link", { name: "Products", exact: true })).toHaveAttribute("href", `${root}/store`);
   } else await expect(phone.locator("[data-phone-tab=store]")).toHaveAttribute("href", `${root}/store`);
   await phone.goto(`${root}/store`);
-  await expect(phone.locator("[data-phone-pages] [data-phone-page-button]").first()).toHaveText("Dashboard");
-  await expect(phone.locator('[data-phone-pages] [aria-current="page"]')).toHaveText("Dashboard");
+  await expect(phonePages(phone).getByRole("link").first()).toHaveText("Dashboard");
+  await expect(phonePages(phone).locator('[aria-current="page"]')).toHaveText("Dashboard");
 
   // Nothing set up yet: the Start selling card with the kinds that exist, every step to do (Payments greyed, not a link), and the Tools.
   for (const width of [390, 360]) {
