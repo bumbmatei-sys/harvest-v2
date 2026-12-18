@@ -55,7 +55,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/social": ["Ads","Blog.external","Blog.planner","Blog.status","Calendar","ComponentsPhoneDrawer","CrmForms","CrmReports","Events","OfficeCalendar.month","SocialAnalytics","SocialAutoDm","SocialInbox","SocialPhone.analytics","SocialPhone.dashboard","SocialPhone.inbox","SocialPhone.publish","SocialPhone.queue","SocialPhone.slots","SocialPublish.composer","SocialPublish.destination","SocialPublish.drafts","SocialPublish.media","SocialPublish.nav","SocialPublish.options","SocialPublish.phone","SocialPublish.planner","SocialPublish.preview","SocialPublish.results","SocialPublish.review","SocialPublish.schedule","SocialPublish.schedules","SocialPublish.status","Volunteers.availability"],
   "workspaces/[tenantId]/store": ["CatalogPublic","CrmReports","DiscoverScreens","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","StoreAnalytics"],
   "workspaces/[tenantId]/volunteers": ["CampaignWizard.departments","Events","OfficeCalendar.month","SocialPublish.planner","Volunteers"],
-  "workspaces/new": ["ComponentsForm","ComponentsWorkspaceForm"],
+  "workspaces/new": ["ComponentsStartMinistryWizard"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type MessageScope = keyof typeof scopeNamespaces;

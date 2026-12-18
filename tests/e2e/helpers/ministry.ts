@@ -1,4 +1,4 @@
-import { expect, type Browser } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { origin, signIn } from "./session";
 
 /**
@@ -19,4 +19,15 @@ export async function ministryOwnedBy(browser: Browser, me: string, name: string
   } finally {
     await context.close();
   }
+}
+
+/** Walks the Start a ministry wizard (type, name, goal) on /workspaces/new and waits for the new ministry's Home. `type` null skips the type step. */
+export async function startMinistry(page: Page, name: string, type: string | null = "Church") {
+  await page.goto("/workspaces/new");
+  if (type) { await page.getByRole("radio", { name: type, exact: true }).check(); await page.getByRole("button", { name: "Next", exact: true }).click(); }
+  else await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByLabel("Ministry name").fill(name);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Create ministry", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
 }
