@@ -99,7 +99,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     AND EXISTS (
       SELECT 1 FROM public.workspace_members m
       WHERE m.tenant_id = p_tenant AND m.user_id = nullif(current_setting('app.user_id', true), '')
-        AND m.role_id IN ('owner', 'admin')
+        AND public.access_role(m.tenant_id, m.user_id, 'social', m.role_id) IN ('owner', 'admin')
     )
 $$;
 --> statement-breakpoint
