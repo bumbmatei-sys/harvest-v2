@@ -29,7 +29,7 @@ async function audit(page: Page, name: string, phone: boolean) {
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
     if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-money-screen]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
-    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ") + " " + (n.any[0]?.message ?? "")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/${name}-${mode}.png`, fullPage: true });
   }
   await scheme(page, "light");

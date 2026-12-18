@@ -2741,24 +2741,3 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
-
-/**
- * Finance and Project budget screen (founder mockup docs/design/money/money-reference.html): the mockup's light values, with muted text, the link blue and the
- * dark mirror adjusted only as far as WCAG AA contrast needs. Scoped to the screen; MoneyScreen renders `moneyStyles` beside its markup.
- */
-export const moneyTokens = {
-  light: {
-    "--money-page": "#f6f7f8", "--money-card": "#ffffff", "--money-line": "#e3e7ea", "--money-soft": "#edf0f2", "--money-text": "#202729", "--money-muted": "#5e6970",
-    "--money-green": "#217252", "--money-green-bg": "#e9f4ed", "--money-red": "#b24c37", "--money-red-bg": "#fbeee8", "--money-blue": "#176ee7", "--money-link": "#1463d3",
-    "--money-on-blue": "#ffffff", "--money-bar": "#4586dd", "--money-over": "#c16a49", "--money-track": "#e9edf0", "--money-hint-bg": "#edf3fb", "--money-hint": "#36597e",
-    "--money-chip": "#e2e7ea", "--money-avatar-bg": "#e5edf9", "--money-avatar": "#315b86", "--money-input": "#e0e5e9", "--money-pill": "#fffffff5", "--money-shadow": "0 5px 25px #15202e17",
-  },
-  dark: {
-    "--money-page": "#12171a", "--money-card": "#1a2024", "--money-line": "#2a3237", "--money-soft": "#242b30", "--money-text": "#e6eaec", "--money-muted": "#94a0a8",
-    "--money-green": "#5cc59a", "--money-green-bg": "#1b3a2e", "--money-red": "#e58b73", "--money-red-bg": "#3b2520", "--money-blue": "#1d6fd8", "--money-link": "#6aa7f5",
-    "--money-on-blue": "#ffffff", "--money-bar": "#5b9bec", "--money-over": "#e08a68", "--money-track": "#2a3237", "--money-hint-bg": "#1c2a3b", "--money-hint": "#a9c6ea",
-    "--money-chip": "#2a3237", "--money-avatar-bg": "#1f2e44", "--money-avatar": "#a9c6ea", "--money-input": "#343d43", "--money-pill": "#1a2024f5", "--money-shadow": "0 5px 25px #00000066",
-  },
-} as const;
-const moneyBlock = (tokens: Record<string, string>) => Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(";");
-export const moneyStyles = `[data-money-screen]{${moneyBlock(moneyTokens.light)}}:root.dark [data-money-screen],:root[data-theme="dark"] [data-money-screen]{${moneyBlock(moneyTokens.dark)}}`;

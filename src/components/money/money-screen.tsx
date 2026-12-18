@@ -13,7 +13,7 @@ import {
   barFill, isIncome, moneyFilters, netFunds, overBy, percentSpent, shownCategories, visibleTransactions, voidedTransactions,
   type MoneyFilter, type MoneyTransaction,
 } from "@/lib/money-screen";
-import { moneyStyles } from "@/lib/theme-registry";
+import { moneyStyles } from "./money-styles";
 import { Button } from "@/components/ui/button";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
 
