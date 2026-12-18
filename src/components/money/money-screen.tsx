@@ -119,7 +119,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const otherView = () => { setSheet(null); changeTab(budgetTab ? "finance" : "budget"); };
   const recordable = manage && view.currency !== null;
 
-  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-[calc(var(--phone-dock-space,6rem)+6rem)] text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
+  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-[calc(var(--phone-dock-space,6rem)+8.5rem)] text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
     <style>{moneyStyles}</style>
     <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3 max-lg:hidden">
       <span aria-hidden="true" className="max-lg:hidden grid size-9 place-items-center rounded-full bg-[var(--money-avatar-bg)] text-xs font-semibold text-[var(--money-avatar)]">{avatarInitial}</span>
@@ -193,7 +193,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </Tabs>
     </main>
 
-    {recordable && <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--phone-dock-space,0px)+12px+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 lg:sticky lg:bottom-3 lg:mt-4 lg:px-0">
+    {recordable && <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--phone-dock-space,0px)+36px+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 lg:sticky lg:bottom-3 lg:mt-4 lg:px-0">
       <div className="pointer-events-auto flex w-full max-w-[534px] gap-2.5 rounded-[30px] border border-[var(--money-line)] bg-[var(--money-pill)] p-[7px] shadow-[var(--money-shadow)] backdrop-blur-md" data-money-footer="">
         <Button type="button" onClick={() => setSheet({ kind: "gift" })} className="min-h-11 flex-1 rounded-3xl border border-[var(--money-blue)] bg-[var(--money-blue)] px-1 text-[13px] font-semibold text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90"><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "expense" })} className="min-h-11 flex-1 rounded-3xl border-[var(--money-input)] bg-[var(--money-card)] px-1 text-[13px] font-semibold"><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
