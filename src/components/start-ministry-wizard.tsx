@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item onboarding-screen3 (premium), registry retrieved 2026-12-18, approved 2026-12-17 (Start a ministry wizard). Local changes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -88,10 +89,13 @@ export function StartMinistryWizard() {
 
   const title = t(`${step}Title`), selected = step === "type" ? audience : goal;
   const options = step === "type" ? types.map((value) => [value, t(`types.${value}`)] as const) : goals.map((value) => [value, t(`goals.${value}`)] as const);
-  return <section className="flex min-h-[calc(100dvh-8rem)] w-full flex-col" aria-label={t("startAMinistry")} data-slot="start-ministry-wizard">
-    <header className="flex items-center justify-between gap-4 pb-4">
-      <p className="text-sm font-semibold">{t("startAMinistry")}</p>
-      <p className="text-xs font-medium tabular-nums text-muted-foreground">{t("stepCount", { step: at + 1, total: steps.length })}</p>
+  return <section className="flex min-h-dvh w-full flex-col px-4 pt-[env(safe-area-inset-top)] lg:px-8" aria-label={t("startAMinistry")} data-slot="start-ministry-wizard">
+    <header className="flex items-center justify-between gap-4 py-4">
+      <p className="flex items-center gap-2 font-semibold"><Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />{t("brand")}</p>
+      <div className="flex items-center gap-2 sm:gap-4">
+        <p className="text-xs font-medium tabular-nums text-muted-foreground">{t("stepCount", { step: at + 1, total: steps.length })}</p>
+        <Button asChild variant="ghost" size="responsive"><Link href="/profile">{t("account")}</Link></Button>
+      </div>
     </header>
     <Progress value={((at + 1) / steps.length) * 100} aria-label={t("progress")} className="h-1 rounded-none" />
     <form noValidate onSubmit={(event) => { event.preventDefault(); next(); }} className="flex flex-1 flex-col">
@@ -126,7 +130,7 @@ export function StartMinistryWizard() {
         </div>
       </div>
     </form>
-    <div className="hidden flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-6 text-xs text-muted-foreground lg:flex">
+    <div className="hidden flex-wrap items-center justify-center gap-x-4 gap-y-2 pb-6 pt-6 text-xs text-muted-foreground lg:flex">
       {choices.length > 0 && <span className="flex items-center gap-1.5"><KbdGroup><Kbd><ArrowUpIcon aria-hidden="true" /></Kbd><Kbd><ArrowDownIcon aria-hidden="true" /></Kbd></KbdGroup>{t("hintMove")}</span>}
       <span className="flex items-center gap-1.5"><Kbd><CornerDownLeftIcon aria-hidden="true" /></Kbd>{t("hintContinue")}</span>
       {choices.length > 0 && <span className="flex items-center gap-1.5"><Kbd>{1}</Kbd>{t("hintTo")}<Kbd>{choices.length}</Kbd>{t("hintPick")}</span>}

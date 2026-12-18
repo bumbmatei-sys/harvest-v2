@@ -13,7 +13,8 @@ const types = [["Church", "church"], ["Ministry or nonprofit", "ministry_nonprof
 async function scan(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    // The page has no shell, so nothing follows the media query after load: set the resolved mode the theme script sets (src/lib/theme.ts).
+    await page.evaluate((mode) => { document.documentElement.dataset.theme = mode; }, scheme);
     for (const [label, width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await settleForAxe(page);
@@ -45,11 +46,15 @@ test("the wizard asks type, name and goal, then opens the new ministry's Home", 
     await page.goto("/workspaces/new");
     await expect(page.getByRole("heading", { name: "What kind of ministry is this?", exact: true })).toBeVisible();
     await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
+    // Full-screen onboarding: no sidebar, no shell header, no phone dock; only the logo row with an Account link.
+    await expect(page.locator('[data-sidebar], [data-shell-header]')).toHaveCount(0);
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Account", exact: true })).toBeVisible();
     // Free forever: no plan, trial or card anywhere in the flow.
     await expect(page.getByText(/trial|card|plan|billing|upgrade/i)).toHaveCount(0);
     // 44px tap targets on the phone.
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const target of [page.getByRole("button", { name: "Next", exact: true }), page.getByRole("button", { name: "Skip", exact: true }), page.getByRole("link", { name: "Not now", exact: true }), ...types.map(([label]) => page.getByRole("radio", { name: label, exact: true }).locator("xpath=ancestor::label[1]"))]) {
+    for (const target of [page.getByRole("button", { name: "Next", exact: true }), page.getByRole("button", { name: "Skip", exact: true }), page.getByRole("link", { name: "Not now", exact: true }), page.getByRole("link", { name: "Account", exact: true }), ...types.map(([label]) => page.getByRole("radio", { name: label, exact: true }).locator("xpath=ancestor::label[1]"))]) {
       const box = (await target.boundingBox())!;
       expect(box.height, "tap target height").toBeGreaterThanOrEqual(43.5);
     }

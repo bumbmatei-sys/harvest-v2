@@ -711,6 +711,8 @@
   },
   "ComponentsStartMinistryWizard": {
     "startAMinistry": "Start a ministry",
+    "brand": "Harvest",
+    "account": "Account",
     "stepCount": "Step {step} of {total}",
     "progress": "Progress",
     "typeTitle": "What kind of ministry is this?",
