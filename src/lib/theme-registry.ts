@@ -2741,14 +2741,3 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
-
-/** The public ministry page and give flow (founder reference, docs/design/public-page): fixed palette, light values exact, dark mirrored. Set as CSS variables on the page root. */
-export const publicPageTokens = {
-  "--pm-bg": "light-dark(#f6f7f8, #11171a)", "--pm-card": "light-dark(#ffffff, #1a2226)", "--pm-line": "light-dark(#e3e7ea, #2b363b)", "--pm-rule": "light-dark(#edf0f2, #243035)",
-  "--pm-text": "light-dark(#202729, #edf1f2)", "--pm-body": "light-dark(#505b60, #b4bec3)", "--pm-muted": "light-dark(#66737b, #8f9ba1)", "--pm-tab": "light-dark(#66737b, #9ba7ad)",
-  "--pm-chevron": "light-dark(#8e9ba4, #8f9ba1)", "--pm-blue": "light-dark(#176ee7, #2f6fe0)", "--pm-on-blue": "#ffffff", "--pm-link": "light-dark(#1468d7, #6aa6f5)",
-  "--pm-date-bg": "light-dark(#f1f5fb, #1c2a3b)", "--pm-date-fg": "light-dark(#225698, #9cc2f2)", "--pm-soft-bg": "light-dark(#edf3f0, #1b2b25)", "--pm-soft-fg": "light-dark(#315d4d, #a8d3bf)",
-  "--pm-soft-body": "light-dark(#486659, #8fb8a4)", "--pm-pale": "light-dark(#eff2f5, #222c31)", "--pm-seg": "light-dark(#f1f3f5, #20292e)", "--pm-seg-shadow": "light-dark(#0000001a, #00000066)",
-  "--pm-sel-bg": "light-dark(#edf5ff, #18304f)", "--pm-sel-line": "light-dark(#2578eb, #3b86ee)", "--pm-sel-fg": "light-dark(#1265cf, #8fbcf6)", "--pm-logo": "light-dark(#204b43, #2d6a5d)",
-  "--pm-logo-fg": "#fff4d8", "--pm-pill": "light-dark(#fffffff5, #1a2226f5)", "--pm-pill-shadow": "light-dark(#152a4117, #00000066)", "--pm-sky": "light-dark(#93bfd9, #2b4a5e)", "--pm-dawn": "light-dark(#ffe4ba, #5a4a38)",
-} as const;

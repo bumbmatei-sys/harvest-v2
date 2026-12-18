@@ -1784,3 +1784,16 @@ Harvest-owned, no new kit item: `src/components/campaigns/project-tabs.tsx` (the
 | Full-height wizard: step count, thin progress bar, one question per step, choice cards with number-key shortcuts, actions row, keyboard hint row | `onboarding-screen3` | `src/components/start-ministry-wizard.tsx` | Steps are type (optional, with Skip), name and goal. Desktop shows the keyboard hint row; phones show a sticky bottom action bar with safe-area padding and 44px targets. |
 
 Differences from the kit: the kit's `questionnaire` primitive (a registry dependency) is not published at `https://shadcnuikit.com/r/questionnaire.json` (404, checked 18 Dec 2026), so the steps are plain React state on Harvest's own `Progress`, `Kbd`, `RadioGroup`, `Field`, `Input` and `Button`. The kit's plan, modules, invite and workspace-URL questions are not used (free forever: no plan, trial, card or billing UI); no description paragraph sits under a title or field; "Skip setup" became "Not now" (back to the landing rule at `/`); the page is a standalone full-screen onboarding page with no AppShell (founder feedback, 18 Dec 2026): Harvest logo top left, step count and a Sign out button top right, then the kit's progress bar, question and footer; the sidebar appears only once the ministry exists and its Home opens. Reuse: `useHydrated`, `requestError`, existing `POST /api/workspaces` (one owned ministry per account, PR #603). `WorkspaceForm` had no other consumer and was removed. The goal answer is not stored anywhere (no field exists and no migration was authorised); it chooses the page the new ministry opens on. Measured share (UI reviewer): about 9% (11 of 122 lines identical).
+
+### Public ministry page and Give flow (founder decisions, 18 Dec 2026)
+
+Source: the founder's own HTML mockup, `docs/design/public-page/public-page-reference.html`. **Kit approval waiver:** under the founder's decision of 18 Dec 2026 the founder's HTML mockups count as approved sources for this screen, so no Shadcn UI Kit item was requested and none was copied. The mockup supplies layout, spacing, type sizes and weights only; no mockup code is used.
+
+Colours follow the ministry's chosen theme: the page uses the shared semantic tokens (`background`, `card`, `border`, `foreground`, `muted-foreground`, `primary`, `secondary`, `muted`, `selected`, `shadow-soft`) and the mockup's palette is only what the default theme already gives.
+
+| Piece | Harvest file | Reuses |
+| --- | --- | --- |
+| Page, sheet, share dialog, floating pill | `src/components/public-ministry/ministry-page.tsx` | shared `Dialog`, `CopyButton` |
+| Event page, RSVP | `src/components/public-ministry/event-page.tsx`, `public-rsvp.tsx` | shared `Button` |
+| Give flow | `src/components/public-ministry/give-flow.tsx` | `WaysToGive` (payment-methods1 family, already approved) |
+| Event editor switches | `src/components/events/event-public-page-field.tsx` | shared `Switch`, `tapArea` |

@@ -8,7 +8,19 @@ const expect = baseExpect.configure({ timeout: 20000 });
 // The public ministry page (founder reference docs/design/public-page): header, hero, tabs, share dialog and floating pill, at 390 and 1440 px in both schemes.
 test.use({ actionTimeout: 20000, reducedMotion: "reduce" });
 const evidence = process.env.FOUNDER_SHOTS ?? "docs/screenshots/public-ministry";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+/** A neutral generated picture (never a real photo): a landscape cover or a square logo, so screenshots look like a real page. */
+async function drawn(page: Page, kind: "cover" | "logo") {
+  const data = await page.evaluate((what) => {
+    const c = document.createElement("canvas"), w = what === "cover" ? 1200 : 256, h = what === "cover" ? 444 : 256, g = c.getContext("2d")!;
+    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#93bfd9"); sky.addColorStop(0.76, "#ffe4ba"); g.fillStyle = what === "cover" ? sky : "#204b43"; g.fillRect(0, 0, w, h);
+    if (what === "cover") { g.fillStyle = "#fff5d5"; g.beginPath(); g.arc(w * 0.71, h * 0.41, h * 0.2, 0, 7); g.fill();
+      for (const [color, base, amp] of [["#92afa9", 0.62, 0.18], ["#728e79", 0.78, 0.12], ["#355f51", 0.9, 0.08]] as const) { g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
+        for (let x = 0; x <= w; x += 20) g.lineTo(x, h * base - Math.sin(x / 140 + base * 9) * h * amp); g.lineTo(w, h); g.fill(); } }
+    else { g.fillStyle = "#fff4d8"; g.beginPath(); g.arc(128, 150, 54, Math.PI, 0); g.fill(); g.fillRect(40, 150, 176, 6); }
+    return c.toDataURL("image/png").split(",")[1];
+  }, kind);
+  return Buffer.from(data, "base64");
+}
 const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
 const step = (page: Page, name: string) => { const label = new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`);
   return page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).or(page.getByRole("tab", { name: label })).first(); };
@@ -48,9 +60,9 @@ test("public ministry page", async ({ page, browser }) => {
     expect((await post(page, `/api/workspaces/${tenant}/giving/methods`, { ...method, enabled: true })).ok()).toBe(true);
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.getByLabel("Short bio (one line)").fill("Preaching the Gospel. Making disciples.");
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png });
+  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: await drawn(page, "cover") });
   await expect(page.getByText("Cover updated.").first()).toBeVisible({ timeout: 90_000 });
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await drawn(page, "logo") });
   await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
   await step(page, "Links and blocks").click();
   await page.getByRole("button", { name: "Add link", exact: true }).click();

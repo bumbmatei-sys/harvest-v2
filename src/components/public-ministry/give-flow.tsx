@@ -32,50 +32,50 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
   const base = `/l/${encodeURIComponent(model.handle)}`;
   const next = () => { if (!valid) { setError(t("amountError")); return; } setError(""); setStep(2); scrollTo(0, 0); };
   const pill = <>
-    <div className="min-w-0 flex-1"><small className="block text-xs text-(--pm-muted)">{currency ? t("giftIn", { currency }) : t("giftAmount")}</small><b className="block text-[13px]" data-give-total>{total}</b></div>
-    {step === 1 ? <button type="button" onClick={next} className="inline-flex min-h-11 min-w-[108px] items-center justify-center rounded-3xl bg-(--pm-blue) px-5 font-semibold text-(--pm-on-blue) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("continue")}</button>
-      : <a href={base} className="inline-flex min-h-11 min-w-[108px] items-center justify-center rounded-3xl bg-(--pm-blue) px-5 font-semibold text-(--pm-on-blue) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("backToMinistry")}</a>}
+    <div className="min-w-0 flex-1"><small className="block text-xs text-muted-foreground">{currency ? t("giftIn", { currency }) : t("giftAmount")}</small><b className="block text-[13px]" data-give-total>{total}</b></div>
+    {step === 1 ? <button type="button" onClick={next} className="inline-flex min-h-11 min-w-[108px] items-center justify-center rounded-3xl bg-primary px-5 font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("continue")}</button>
+      : <a href={base} className="inline-flex min-h-11 min-w-[108px] items-center justify-center rounded-3xl bg-primary px-5 font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("backToMinistry")}</a>}
   </>;
   return <PublicFrame title={t("title")} back={step === 2 ? () => setStep(1) : base} share={t("title")} shareUrl={`${model.shareUrl}/give`} handle={model.handle} pill={pill}>
     <main id="main-content">
-      <div className="mt-3 mb-2.5 flex items-center gap-2.5"><Logo model={model} size="size-11 text-sm" /><div><small className="block text-xs text-(--pm-muted)">{t("givingTo")}</small><h2 className="text-[19px] tracking-[-.6px]">{model.name}</h2></div></div>
-      <section className="my-3 overflow-hidden rounded-[19px] border border-(--pm-line) bg-(--pm-card) p-4 sm:p-6">
+      <div className="mt-3 mb-2.5 flex items-center gap-2.5"><Logo model={model} size="size-11 text-sm" /><div><small className="block text-xs text-muted-foreground">{t("givingTo")}</small><h2 className="font-bold text-[19px] tracking-[-.6px]">{model.name}</h2></div></div>
+      <section className="my-3 overflow-hidden rounded-[19px] border border-border bg-card p-4 sm:p-6">
         {step === 1 ? <>
-          <h1 className="text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("chooseGift")}</h1>
-          <small className="block text-xs text-(--pm-muted)">{t("stepAmount")}</small>
-          <div role="group" aria-label={t("frequency")} className="my-3 flex gap-1 rounded-[14px] bg-(--pm-seg) p-1">
+          <h1 className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("chooseGift")}</h1>
+          <small className="block text-xs text-muted-foreground">{t("stepAmount")}</small>
+          <div role="group" aria-label={t("frequency")} className="my-3 flex gap-1 rounded-[14px] bg-muted p-1">
             {([false, true] as const).map((isMonthly) => <button key={String(isMonthly)} type="button" aria-pressed={monthly === isMonthly} onClick={() => setMonthly(isMonthly)}
-              className={cn(segment, monthly === isMonthly && "border-(--pm-line) bg-(--pm-card) shadow-[0_1px_5px_var(--pm-seg-shadow)]")}>{t(isMonthly ? "monthly" : "oneTime")}</button>)}
+              className={cn(segment, monthly === isMonthly && "border-border bg-card shadow-xs")}>{t(isMonthly ? "monthly" : "oneTime")}</button>)}
           </div>
           <div role="group" aria-label={t("amounts")} className="grid grid-cols-2 gap-[9px] sm:grid-cols-4">
             {presets.map((preset) => <button key={preset} type="button" aria-pressed={value === preset} onClick={() => { setAmount(String(preset)); setError(""); }}
-              className={cn("min-h-11 rounded-xl border border-(--pm-line) bg-(--pm-card) font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", value === preset && "border-(--pm-sel-line) bg-(--pm-sel-bg) text-(--pm-sel-fg)")}>{money.text(preset)}</button>)}
+              className={cn("min-h-11 rounded-xl border border-border bg-card font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", value === preset && "border-primary bg-selected text-primary")}>{money.text(preset)}</button>)}
           </div>
           <label htmlFor="give-amount" className="mt-4 mb-1.5 block text-[13px] font-semibold">{t("enterAmount")}</label>
-          <div className="flex items-center gap-1.5 rounded-[14px] border border-(--pm-line) px-3.5 py-1.5 text-[25px] font-semibold">
+          <div className="flex items-center gap-1.5 rounded-[14px] border border-border px-3.5 py-1.5 text-[25px] font-semibold">
             {money.symbol && <span aria-hidden="true">{money.symbol}</span>}
             <input id="give-amount" type="text" inputMode="decimal" autoComplete="off" value={amount} aria-invalid={error ? true : undefined} aria-describedby={error ? "give-error" : undefined}
               onChange={(e) => { setAmount(e.target.value); setError(""); }} className="min-h-11 w-full min-w-0 bg-transparent py-1.5 text-[26px] outline-none" />
-            {currency && <small className="text-xs font-normal text-(--pm-muted)">{currency}</small>}
+            {currency && <small className="text-xs font-normal text-muted-foreground">{currency}</small>}
           </div>
           {error && <p id="give-error" role="alert" className="mt-2 text-[13px] text-destructive">{error}</p>}
           {give.funds.length > 0 && <>
             <label htmlFor="give-fund" className="mt-4 mb-1.5 block text-[13px] font-semibold">{t("directTo")}</label>
-            <select id="give-fund" value={fund} onChange={(e) => setFund(e.target.value)} className="min-h-11 w-full rounded-xl border border-(--pm-line) bg-(--pm-card) px-3 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <select id="give-fund" value={fund} onChange={(e) => setFund(e.target.value)} className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <option value="">{t("whereNeeded")}</option>{give.funds.map((f) => <option key={f.slug} value={f.slug}>{f.title}</option>)}
             </select>
-            {chosen?.description && <p className="my-2.5 whitespace-pre-line text-(--pm-body)">{chosen.description}</p>}
+            {chosen?.description && <p className="my-2.5 whitespace-pre-line text-muted-foreground">{chosen.description}</p>}
           </>}
-          <small className="mt-3 block text-xs text-(--pm-muted)">{t(monthly ? "monthlyNote" : "oneTimeNote")}</small>
+          <small className="mt-3 block text-xs text-muted-foreground">{t(monthly ? "monthlyNote" : "oneTimeNote")}</small>
         </> : <>
-          <h1 className="text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("waysTitle")}</h1>
-          <small className="block text-xs text-(--pm-muted)">{t("stepWays")}</small>
+          <h1 className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("waysTitle")}</h1>
+          <small className="block text-xs text-muted-foreground">{t("stepWays")}</small>
           {give.methods.length > 0 ? <>
-            <p className="my-2.5 text-(--pm-body)">{t("waysIntro")}</p>
+            <p className="my-2.5 text-muted-foreground">{t("waysIntro")}</p>
             {chosen && <p className="mb-3 text-[13px] font-semibold">{t("reference", { fund: chosen.title })}</p>}
             <WaysToGive methods={give.methods} title={t("giveVia")} ministryName={model.name} headingLevel={2} reportUrl={`${base}/report`} />
-          </> : <p className="my-2.5 text-(--pm-body)">{t("noWays")}</p>}
-          <button type="button" onClick={() => setStep(1)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-(--pm-link)">{t("editGift")}</button>
+          </> : <p className="my-2.5 text-muted-foreground">{t("noWays")}</p>}
+          <button type="button" onClick={() => setStep(1)} className="mt-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-primary">{t("editGift")}</button>
         </>}
       </section>
     </main>
