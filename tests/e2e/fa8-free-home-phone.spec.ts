@@ -101,11 +101,13 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
 
   await member.goto("/account/welcome");
-  // The prototype's order, with no daily Scripture card (Bible is not built) and no Purchases block.
+  // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.
   expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
-    .toEqual(["communities", "greeting", "learning", "notifications", "quick", "events"]);
-  await expect(home.getByText("For your day")).toHaveCount(0);
-  await expect(home.locator("[data-home-communities] a")).toHaveAttribute("href", `/communities/${slug}/forum`);
+    .toEqual(["communities", "greeting", "learning", "verse", "notifications", "quick", "events"]);
+  await expect(home.getByRole("heading", { name: "For your day" })).toBeVisible();
+  await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
+  await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
+  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
   // The bell: a dot and the unread count in its name; it opens the notifications on the page.
   await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
   await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();

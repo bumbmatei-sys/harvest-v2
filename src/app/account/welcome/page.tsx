@@ -20,6 +20,9 @@ import { BlockHeading } from "@/components/home/block-heading";
 import { CommunityShortcuts } from "@/components/home/community-shortcuts";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
+import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
+import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
 import { PersonalNotifications } from "@/components/home/personal-notifications";
@@ -71,7 +74,7 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
  const blocks:HomeBlock[]=[];
  blocks.push({id:"communities",on:"phone",labelledBy:"home-communities",node:<>
   <BlockHeading id="home-communities" title={t("yourCommunities")} href="/account/communities" seeAll={t("seeAll")}/>
-  {joined.length?<CommunityShortcuts communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
+  {joined.length?<CommunityShortcuts join={{href:"/discover?type=community",label:t("join")}} communities={joined.map((community)=>({id:community.slug,name:community.name,picture:null,href:`/communities/${community.slug}/forum`}))}/>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>}
  </>});
  blocks.push({id:"greeting",on:"phone",node:<HomeGreeting title={first?t("greeting",{name:first}):t("greetingNoName")} description={t("greetingLine")}
   bell={{href:"/account/notifications",label:notices.unread?t("bellUnread",{count:notices.unread}):t("bell"),unread:notices.unread}}/>});
@@ -82,6 +85,11 @@ async function personalHome({userId,name,title,extras,hasExtras}:{userId:string;
    {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
   </>});
  }
+ const verse=bibleScreensEnabled()?verseOfTheDay(now):null;
+ if(verse)blocks.push({id:"verse",on:"phone",labelledBy:"home-verse",node:<>
+  <BlockHeading id="home-verse" title={t("forYourDay")} seeAll={t("seeAll")}/>
+  <VerseOfTheDayCard verse={verse}/>
+ </>});
  blocks.push({id:"notifications",on:"phone",labelledBy:"home-notifications",node:<>
   <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}

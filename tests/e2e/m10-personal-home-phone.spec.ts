@@ -108,8 +108,8 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
 
   await member.goto("/account/welcome");
   // Your communities: one tile, opening the community.
-  await expect(home.locator("[data-home-communities] a")).toHaveAttribute("href", `/communities/${slug}/forum`);
-  await expect(home.locator("[data-home-communities] a")).toContainText("Youth Group");
+  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toContainText("Youth Group");
   await expect(home.getByRole("link", { name: "See all", exact: true }).first()).toHaveAttribute("href", "/account/communities");
   // The four quick actions (fixed default set), as the prototype's pill buttons since FA-8 (fa8-free-home-phone.spec.ts).
   const quick = home.locator("[data-personal-quick] a");
