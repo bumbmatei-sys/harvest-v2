@@ -56,7 +56,6 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const target = opener.current?.isConnected && opener.current !== document.body ? opener.current : transactionsHeading.current ?? mainRef.current;
     target?.focus();
   };
-  const recordHere = initialData.view.manage && initialData.view.currency !== null;
   // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
   useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
