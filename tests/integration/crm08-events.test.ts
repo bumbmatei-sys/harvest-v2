@@ -11,6 +11,7 @@ import { crmEventContracts, crmEventTypes, emitCrmEvent } from "../../src/server
 import { buildJobHandlers, type CrmEventSubscriber } from "../../src/server/jobs/handlers";
 import { claimJob, flushOutbox, runClaimedJob } from "../../src/server/jobs/service";
 import { withTenant } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB: string;
 const events = async (tenant: string) => (await fixture.admin.query("select id, kind, payload, created_at from outbox_events where tenant_id = $1 and kind like 'crm.%' order by created_at, id", [tenant])).rows as
@@ -107,7 +108,7 @@ describe("CRM lifecycle events (contracts and emission)", () => {
 
 describe("consumer boundary", () => {
   it("hands each subscriber a validated envelope whose id is the outbox event id, inside the job transaction", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 consumers")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 consumers")).tenantId;
     const person = await createContact(fixture.db, "owner-a", tenant, { name: "Synthetic Consumer" });
     const [outbox] = (await events(tenant)).filter((row) => row.kind === "crm.person.created");
     const seen: unknown[] = [];
@@ -121,7 +122,7 @@ describe("consumer boundary", () => {
   });
 
   it("retries and finally dead-letters an event whose payload no longer matches its contract, without calling subscribers", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 invalid")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 invalid")).tenantId;
     await createCompany(fixture.db, "owner-a", tenant, { name: "Synthetic Invalid Org" });
     await flushOutbox(fixture.db, "owner-a", tenant);
     await fixture.admin.query("update jobs set payload = payload || '{\"name\":\"leak\"}', max_attempts = 2 where tenant_id = $1 and kind = 'crm.organization.created'", [tenant]);
@@ -139,7 +140,7 @@ describe("consumer boundary", () => {
   });
 
   it("refuses CRM jobs that did not come from the outbox", async () => {
-    const tenant = (await createWorkspace(fixture.db, "owner-a", "CRM-08 forged")).tenantId;
+    const tenant = (await createLegacyWorkspace(fixture.db, "owner-a", "CRM-08 forged")).tenantId;
     await fixture.admin.query(`insert into jobs (tenant_id, kind, idempotency_key, fingerprint, payload, max_attempts) values ($1, 'crm.person.created', 'forged:1', repeat('a', 64), $2, 1)`,
       [tenant, JSON.stringify({ tenantId: tenant, actorId: "owner-a", contactId: null })]);
     const claim = await claimJob(fixture.db, "owner-a", tenant, "test");

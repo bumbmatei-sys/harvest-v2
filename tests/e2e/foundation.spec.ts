@@ -41,13 +41,14 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await expect(signIn).toBeDisabled();
   await codeField.press("Backspace");
   await expect(codeField).toHaveValue("1234");
+  // The sixth digit signs in by itself (decision G8): this guess is wrong, so the error shows without a click; Sign in stays.
   await codeField.pressSequentially("56");
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(codeField).toHaveValue("123456");
   await expect(signIn).toBeEnabled();
-  // Further typing may replace the selected last slot, but cannot add slots.
-  await codeField.pressSequentially("789");
-  await expect(codeField).toHaveValue(/^\d{6}$/);
-  await codeField.fill("");
+  // Clear the way a person does: focus (a disabled field loses it while the request runs), then Backspace. fill() is not a single keystroke here.
+  await codeField.focus();
+  for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
   await expect(codeField).toHaveValue("");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in-code.png"), fullPage: true });
@@ -77,7 +78,7 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await page.screenshot({ path: testInfo.outputPath("sign-in-code-error.png"), fullPage: true });
   // Focus before clearing: InputOTP selects its last slot when focus returns.
   await codeField.focus();
-  await codeField.fill("");
+  for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
   await expect(codeField).toHaveValue("");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.evaluate((value) => navigator.clipboard.writeText(value), "abc!");
@@ -88,31 +89,36 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await codeField.press("ControlOrMeta+V");
   await expect(codeField).toHaveValue(code);
   await expect(slots).toHaveText(code.split(""));
-  await signIn.click();
-  await expect(page).toHaveURL(/\/workspaces$/);
-  await expect(page.getByText("You don’t have a ministry yet.", { exact: false })).toBeVisible();
+  // The pasted sixth digit signs in on its own (decision G8); a second click would send the same code again.
+  // A brand-new account goes through account setup first (HC-08); wait for that redirect, then open the start page.
+  await expect(page).toHaveURL(/\/account\/onboarding$/);
+  await page.goto("/workspaces/new");
+  await expect(page).toHaveURL(/\/workspaces\/new$/);
+  await expect(page.getByRole("heading", { name: "Start a ministry", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("workspaces-empty.png"), fullPage: true });
   expect((await page.request.post("/api/workspaces", { headers: { origin: "https://untrusted.example.test" }, data: { audience: "church", name: "Forbidden origin" } })).status()).toBe(403);
   expect((await page.request.post("/api/workspaces", { headers: { origin: "http://127.0.0.1:3100" }, data: { audience: "church", name: "Injected", tenantId: "client-controlled" } })).status()).toBe(400);
   await page.getByLabel("Ministry name").fill("Browser workspace");
   await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry" }).click();
-  await expect(page.getByText("Browser workspace", { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("Browser workspace", { exact: true })).toBeVisible();
-  await expect(page.getByText("Role: owner")).toBeVisible();
   // Before hydration the form button is disabled (50% opacity) and then fades in;
   // scan once it has settled, or axe measures a half-transparent button.
   const create = page.getByRole("button", { name: "Create ministry" });
   await expect(create).toBeEnabled();
   await expect.poll(() => create.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Create ministry" }).click();
+  // Creating a ministry opens its Home; a reload keeps the person there (the landing rule sends them back to it).
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
   await page.screenshot({ path: testInfo.outputPath("workspaces-created.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("workspaces-mobile.png"), fullPage: true });
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  await page.getByRole("button", { name: "Account menu" }).click();
+  // Home on a phone uses the phone shell: the account button is in its header, or behind the sidebar trigger on a narrower layout.
+  const account = page.getByRole("button", { name: "Account menu", exact: true });
+  if (!(await account.isVisible())) await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
+  await account.click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/workspaces"); await expect(page).toHaveURL(/\/sign-in$/);
@@ -125,7 +131,8 @@ test("resend cooldown keeps the code usable and change email resets the step", a
   await page.getByRole("button", { name: "Send sign-in code" }).click();
   const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
   await expect(codeField).toBeVisible();
-  await expect(page.getByLabel("Email address")).toHaveAttribute("readonly", "");
+  // During the code step the email is shown as text, not as an editable field.
+  await expect(page.getByLabel("Email address")).toHaveCount(0);
   await codeField.fill("123456");
   await page.getByRole("button", { name: "Resend code" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");

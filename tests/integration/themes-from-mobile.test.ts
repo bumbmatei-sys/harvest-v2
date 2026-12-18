@@ -18,8 +18,10 @@ it("moves dropped ministry themes to Original, defaults new ministries to Origin
     const rows = (await fixture.admin.query("select tenant_id, brand_theme from workspaces where tenant_id = any($1) order by tenant_id", [[gold, studio]])).rows;
     expect(rows).toEqual([{ tenant_id: gold, brand_theme: "original" }, { tenant_id: studio, brand_theme: "original" }]);
     expect((await fixture.admin.query("select column_default from information_schema.columns where table_name='workspaces' and column_name='brand_theme'")).rows[0].column_default).toBe("'original'::text");
-    const created = await createWorkspace(fixture.db, "themes-owner", "New ministry", "church");
-    expect((await getWorkspace(fixture.db, "themes-owner", created.tenantId)).brandTheme).toBe("original");
+    // `themes-owner` already owns the two migrated ministries (one owned ministry per account, 17 Dec 2026): the new one is another person's.
+    await fixture.admin.query("insert into users (id,name,email) values ('themes-new','New','themes-new@example.test')");
+    const created = await createWorkspace(fixture.db, "themes-new", "New ministry", "church");
+    expect((await getWorkspace(fixture.db, "themes-new", created.tenantId)).brandTheme).toBe("original");
     for (const theme of BRAND_THEMES) {
       await updateWorkspaceTheme(fixture.db, "themes-owner", gold, { brandTheme: theme });
       expect((await getWorkspace(fixture.db, "themes-owner", gold)).brandTheme).toBe(theme);

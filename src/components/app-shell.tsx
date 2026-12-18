@@ -34,6 +34,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-switcher";
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { useSettings } from "@/components/settings/settings-context";
+import { PlanUsageMenuLine } from "@/components/plan/plan-usage-menu";
+import { PlanLimitListener } from "@/components/plan/plan-limit-listener";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
 import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-pane";
 import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
@@ -151,6 +153,8 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   const searchPending = useRef(false), settingsPending = useRef(false);
   const settings = useSettings();
   const closeSidebar = () => setOpenMobile(false);
+  // Plan and usage is owners only (the plan read is owner only): the owner's menu carries the plan line and its Coming soon upgrade.
+  const owner = workspaces.find((item) => item.tenantId === selected)?.role === "owner";
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
@@ -161,6 +165,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
       <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
       <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
       <DropdownMenuSeparator />
+      {owner && selected && <><PlanUsageMenuLine tenantId={selected} /><DropdownMenuSeparator /></>}
       <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => { settingsPending.current = true; closeSidebar(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" />{t("settings")}</DropdownMenuItem>
       <DropdownMenuItem asChild className="min-h-11 lg:min-h-0"><Link href="/profile" onClick={closeSidebar}>{t("profile")}</Link></DropdownMenuItem>
       <DropdownMenuSeparator /><BrandThemeMenu /><DropdownMenuSeparator />
@@ -237,7 +242,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
       </SidebarMenu></SidebarGroup>}
       <div data-mode-entries="">
       {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>}
       {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {groups.filter((group) => !group.pinned).map((group) => <SectionGroup key={group.id} label={t(group.label)} icon={group.icon} items={group.items.map((item) => ({ ...item, label: t(item.label) }))} />)}
@@ -255,7 +260,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
     {/* One compact header row: logo left, mode icons right (a single mode needs no switcher). */}
     {!swapped && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
       <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-        <IntentLink href="/workspaces" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <IntentLink href="/" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
           <span className="truncate text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
         </IntentLink>
@@ -295,7 +300,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const displayName = name?.trim() || email.split("@")[0];
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
-  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/workspaces";
+  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/";
   const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
   const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
   const dock = phone?.dock ? phone : null;
@@ -326,7 +331,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     <Sidebar variant="floating" collapsible="icon" className="p-[8px]">
       <div ref={setNavigationContainer} role="complementary" aria-label={t("workspaceSidebar")} className="flex h-full min-h-0 flex-col">
         {!(modeSwitcher && selected) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
-          <SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" asChild className="h-[52px] rounded-none hover:bg-transparent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!"><Link href="/workspaces" className="flex h-[52px] items-center gap-1.5 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" asChild className="h-[52px] rounded-none hover:bg-transparent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!"><Link href="/" className="flex h-[52px] items-center gap-1.5 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
@@ -334,7 +339,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-            <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+            <SidebarMenu className="gap-px"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
           </SidebarGroup>
           {selected && resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
             {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
@@ -401,5 +406,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
   // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
   const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
-  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>
+    {withPane}
+    {/* The one "Limit reached" handler for every screen (plan-limit refusals from any API call). */}
+    <PlanLimitListener canSeePlans={workspace?.role === "owner"} />
+  </SettingsProvider>;
 }

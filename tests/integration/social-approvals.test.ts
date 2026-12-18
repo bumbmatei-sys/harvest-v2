@@ -13,7 +13,8 @@ import { changeApprovalSettings, decideApproval, listApprovalNotices, listApprov
 import { readPublishingStatus } from "../../src/server/social/publishing-status";
 import { withTenant } from "../../src/server/tenancy";
 import { users } from "../../src/db/schema";
-import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { putMember } from "../../src/server/workspaces";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const fake = new FakeProvider({ validSecret: CANARY, accounts: socialPlatforms.map(platform => ({ platform, accountRef: platform, displayName: platform })) });
 let f: Awaited<ReturnType<typeof testDatabase>>, p: Awaited<ReturnType<typeof seedPeople>>, admin2: string;
@@ -260,7 +261,7 @@ it("keeps one ministry's approvals invisible to another", async () => {
   await setMode("required");
   const draft = await scheduled();
   await request(draft.id);
-  const other = (await createWorkspace(f.db, p.outsider, "approvals other")).tenantId;
+  const other = (await createLegacyWorkspace(f.db, p.outsider, "approvals other")).tenantId;
   expect((await listApprovals(f.db, p.outsider, other, {}, deps)).approvals).toEqual([]);
   await expect(requestApproval(f.db, p.outsider, other, { draftId: draft.id }, deps)).rejects.toMatchObject({ status: 404 });
   expect((await status({}, p.outsider).catch(() => ({ items: [] }))).items).toEqual([]);

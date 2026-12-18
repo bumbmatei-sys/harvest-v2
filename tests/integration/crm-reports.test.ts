@@ -12,6 +12,7 @@ import { mergeContacts } from "../../src/server/crm-merge";
 import { getCrmReport, type CrmReport } from "../../src/server/crm-reports";
 import { reportPeriods, type ReportPeriod } from "../../src/lib/crm-reports";
 import { AccessError } from "../../src/server/permissions";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
@@ -180,7 +181,7 @@ describe("source performance and contact growth", () => {
 
 describe("source evidence expiry", () => {
   it("keeps crediting the first source after the evidence expires: only the kind and the first-seen date outlive it", async () => {
-    const ministry = (await createWorkspace(fixture.db, "owner-b", "Reports expiry")).tenantId;
+    const ministry = (await createLegacyWorkspace(fixture.db, "owner-b", "Reports expiry")).tenantId;
     const people: string[] = [];
     for (let n = 0; n < 10; n++) {
       const person = await createContact(fixture.db, "owner-b", ministry, { name: `Synthetic form person ${n}` });

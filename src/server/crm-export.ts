@@ -4,7 +4,7 @@ import type { Database } from "../db/client";
 import { auditLogs, companies, contactCompanyLinks, contactFormSources, contactSourceEvents, contacts } from "../db/schema";
 import { readIdentifiers } from "./crm-identifiers";
 import { uuidInput } from "../lib/contact-input";
-import { defaultColumns, paramsToState, type FieldDefinition, type FieldValue, type RawParams, type ViewState } from "../lib/crm-fields";
+import { exportDefaultColumns, paramsToState, type FieldDefinition, type FieldValue, type RawParams, type ViewState } from "../lib/crm-fields";
 import { CSV_BOM, csvLine } from "../lib/csv";
 import { invalidView, loadDefinitions, marketingEmailState, peopleCountExpr, resolveSourceReferences, resolveState, sourceAccessDenied } from "./crm-filters";
 import type { Transaction } from "../db/client";
@@ -39,7 +39,7 @@ async function sourcePolicy(tx: Transaction, tenantId: string, role: Parameters<
     if (!access) throw sourceAccessDenied();
     await resolveSourceReferences(tx, tenantId, state.sources);
   }
-  return { access, column: access && (state.columns ?? defaultColumns.person).includes("source") };
+  return { access, column: access && (state.columns ?? exportDefaultColumns.person).includes("source") };
 }
 
 /**

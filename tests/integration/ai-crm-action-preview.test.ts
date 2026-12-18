@@ -7,6 +7,7 @@ import { createDeal, createPipeline, getDeal, listPipelines, moveDeal, updateSta
 import { createTask } from "../../src/server/crm-tasks";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 vi.mock("server-only", () => ({}));
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
   fixture = await testDatabase();
   await fixture.db.insert(users).values([owner, member, downgraded].map((id) => ({ id, email: email(id), name: id })));
   ministry = (await createWorkspace(fixture.db, owner, "Synthetic preview ministry")).tenantId;
-  foreign = (await createWorkspace(fixture.db, owner, "Synthetic foreign ministry")).tenantId;
+  foreign = (await createLegacyWorkspace(fixture.db, owner, "Synthetic foreign ministry")).tenantId;
   for (const actor of [member, downgraded]) await putMember(fixture.db, owner, ministry, email(actor), "member");
   person = (await createContact(fixture.db, owner, ministry, { name: "Synthetic Ana", email: "private-person@example.invalid", notes: "SECRET-NOTE" })).id;
   foreignPerson = (await createContact(fixture.db, owner, foreign, { name: "Synthetic foreign person" })).id;
