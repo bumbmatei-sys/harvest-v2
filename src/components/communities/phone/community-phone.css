@@ -31,7 +31,7 @@
 .cp-topTabs .cp-btn { height: 42px; font-size: 13px; font-weight: 500; position: relative; color: var(--cp-tab); }
 .cp-topTabs .cp-active { color: var(--cp-tab-on); font-weight: 650; }
 .cp-topTabs .cp-active::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2.5px; border-radius: 4px; background: var(--cp-underline); }
-.cp-count { font-size: 11px; color: var(--cp-time); }
+.cp-count { font-size: 12px; color: var(--cp-time); }
 
 /* Page */
 .cp-main { background: var(--cp-bg); padding: 17px 15px 115px; min-height: 100dvh; }
@@ -52,17 +52,17 @@
 .cp-item .cp-small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-item > .cp-svg:last-child { width: 17px; color: var(--cp-chev); }
 .cp-tile { display: grid; place-items: center; width: 41px; height: 41px; border-radius: 13px; flex-shrink: 0; background: var(--cp-tile); color: var(--cp-tile-fg); }
-.cp-badge { font-size: 11px; color: var(--cp-on-accent); background: var(--cp-btn); min-width: 21px; height: 21px; display: grid; place-items: center; border-radius: 20px; padding: 0 6px; font-weight: 600; }
-.cp-tag { font-size: 11px; background: var(--cp-tag); border-radius: 7px; color: var(--cp-tag-fg); padding: 5px 8px; white-space: nowrap; }
+.cp-badge { font-size: 12px; color: var(--cp-on-accent); background: var(--cp-btn); min-width: 21px; height: 21px; display: grid; place-items: center; border-radius: 20px; padding: 0 6px; font-weight: 600; }
+.cp-tag { font-size: 12px; background: var(--cp-tag); border-radius: 7px; color: var(--cp-tag-fg); padding: 5px 8px; white-space: nowrap; }
 .cp-ava { background: var(--a-bg); color: var(--a-fg); display: grid; place-items: center; height: 39px; width: 39px; border-radius: 50%; font-size: 13px; letter-spacing: -.4px; font-weight: 600; flex-shrink: 0; position: relative; overflow: hidden; }
 .dark .cp-ava, [data-theme="dark"] .cp-ava { background: var(--a-dbg); color: var(--a-dfg); }
 .cp-online::after { content: ""; position: absolute; bottom: 0; right: 0; width: 8px; height: 8px; background: var(--cp-online); border: 2px solid var(--cp-card); border-radius: 50%; }
 .cp-stack { display: flex; padding-left: 7px; }
-.cp-stack .cp-ava { width: 28px; height: 28px; font-size: 10px; margin-left: -7px; border: 2px solid var(--cp-card); }
+.cp-stack .cp-ava { width: 28px; height: 28px; font-size: 12px; margin-left: -7px; border: 2px solid var(--cp-card); }
 
 /* Bottom bar */
 .cp-nav { position: fixed; bottom: calc(13px + env(safe-area-inset-bottom)); left: 13px; right: 13px; max-width: 434px; margin-inline: auto; border: 1px solid var(--cp-nav-line); box-shadow: var(--cp-shadow-nav); background: var(--cp-nav-bg); backdrop-filter: blur(16px); border-radius: 33px; padding: 6px; display: flex; align-items: center; justify-content: space-between; z-index: 40; }
-.cp-nav .cp-btn { width: 20%; height: 49px; flex-direction: column; gap: 3px; border-radius: 26px; font-size: 10.5px; font-weight: 500; color: var(--cp-nav-fg); position: relative; text-decoration: none; }
+.cp-nav .cp-btn { width: 20%; height: 49px; flex-direction: column; gap: 3px; border-radius: 26px; font-size: 12px; font-weight: 500; color: var(--cp-nav-fg); position: relative; text-decoration: none; }
 .cp-nav .cp-btn.cp-active { background: var(--cp-nav-on); color: var(--cp-nav-on-fg); font-weight: 600; }
 .cp-nav .cp-svg { width: 21px; height: 21px; }
 .cp-dot { position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 10px; background: var(--cp-blue); border: 1.5px solid var(--cp-card); }
@@ -88,16 +88,16 @@
 .cp-heroLogo .cp-svg { width: 29px; height: 29px; }
 .cp-heroBody .cp-h1 { margin-top: 10px; font-size: 22px; }
 .cp-heroBody .cp-p { font-size: 13px; color: var(--cp-sub); margin: 6px 0 15px; }
-.cp-memberStatus { position: absolute; right: 15px; top: 39px; display: flex; align-items: center; color: var(--cp-joined); gap: 4px; font-size: 11px; font-weight: 550; }
+.cp-memberStatus { position: absolute; right: 15px; top: 39px; display: flex; align-items: center; color: var(--cp-joined); gap: 4px; font-size: 12px; font-weight: 550; }
 .cp-memberStatus .cp-svg { width: 14px; height: 14px; }
-.cp-eyebrow { font-size: 10px; font-weight: 650; letter-spacing: 1px; text-transform: uppercase; color: var(--cp-eyebrow); }
+.cp-eyebrow { font-size: 12px; font-weight: 650; letter-spacing: 1px; text-transform: uppercase; color: var(--cp-eyebrow); }
 
 /* Products */
 .cp-rail { display: flex; gap: 12px; overflow: auto; scrollbar-width: none; margin: 0 -15px; padding: 0 15px 3px; scroll-snap-type: x mandatory; }
 .cp-productCard { width: 190px; flex-shrink: 0; scroll-snap-align: start; scroll-margin-left: 15px; display: block; text-align: left; background: var(--cp-card); border-radius: 15px; border: 1px solid var(--cp-line); overflow: hidden; color: inherit; text-decoration: none; }
 .cp-productCard .cp-inner { padding: 12px; }
 .cp-productCard .cp-h3 { margin: 5px 0; font-size: 14px; }
-.cp-productCard .cp-small { font-size: 11px; }
+.cp-productCard .cp-small { font-size: 12px; }
 .cp-art { background: var(--t-bg); height: 113px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cp-art > svg, .cp-art > img { width: 100%; height: 100%; stroke: none; object-fit: cover; }
 .cp-art .cp-artIcon { position: absolute; top: 9px; left: 9px; background: var(--cp-art-chip); color: var(--cp-art-ink); border-radius: 9px; padding: 6px; display: flex; }
@@ -112,7 +112,7 @@
 .cp-progress { height: 5px; background: var(--cp-track); border-radius: 5px; overflow: hidden; margin-top: 9px; }
 .cp-progress div { background: var(--cp-fill); height: 100%; border-radius: 5px; }
 .cp-price { font-size: 13px; font-weight: 650; color: var(--cp-price); }
-.cp-included { color: var(--cp-included); font-size: 11px; font-weight: 600; }
+.cp-included { color: var(--cp-included); font-size: 12px; font-weight: 600; }
 .cp-productRow { display: flex; width: 100%; align-items: center; text-align: left; justify-content: flex-start; gap: 12px; padding: 12px; color: inherit; text-decoration: none; }
 .cp-productRow + .cp-productRow { border-top: 1px solid var(--cp-line-soft); }
 .cp-productRow .cp-h3 { font-size: 14px; margin: 3px 0; }
@@ -128,10 +128,10 @@
 .cp-postfoot .cp-svg { width: 18px; height: 18px; }
 .cp-postfoot .cp-liked { color: var(--cp-liked); }
 .cp-liked .cp-svg { fill: currentColor; }
-.cp-pinned { display: flex; gap: 5px; color: var(--cp-pinned); font-size: 11px; font-weight: 600; align-items: center; margin-bottom: 13px; }
+.cp-pinned { display: flex; gap: 5px; color: var(--cp-pinned); font-size: 12px; font-weight: 600; align-items: center; margin-bottom: 13px; }
 .cp-pinned .cp-svg { width: 14px; height: 14px; }
 .cp-date { border: 1px solid var(--cp-date-line); background: var(--cp-date-bg); border-radius: 13px; min-width: 51px; padding: 8px; text-align: center; display: flex; flex-direction: column; font-size: 21px; font-weight: 650; }
-.cp-date span { font-size: 10px; color: color-mix(in srgb, var(--cp-blue) 70%, var(--cp-ink)); letter-spacing: .8px; margin-bottom: 2px; }
+.cp-date span { font-size: 12px; color: color-mix(in srgb, var(--cp-blue) 70%, var(--cp-ink)); letter-spacing: .8px; margin-bottom: 2px; }
 .cp-info { display: flex; gap: 10px; align-items: center; color: var(--cp-info); font-size: 13px; margin-top: 14px; }
 .cp-info .cp-svg { width: 17px; height: 17px; }
 
@@ -174,7 +174,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-bubble { padding: 11px 14px; border-radius: 5px 17px 17px 17px; background: var(--cp-card); border: 1px solid var(--cp-bubble-line); max-width: 83%; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .cp-mine { margin-left: auto; background: var(--cp-btn); color: var(--cp-on-accent); border: 0; border-radius: 17px 5px 17px 17px; }
 .cp-message { margin: 15px 0; }
-.cp-message .cp-small { font-size: 11px; margin: 0 0 5px; }
+.cp-message .cp-small { font-size: 12px; margin: 0 0 5px; }
 .cp-composer { position: fixed; left: 13px; right: 13px; max-width: 434px; margin-inline: auto; bottom: calc(87px + env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; padding: 5px 6px 5px 14px; background: var(--cp-card); border-radius: 25px; border: 1px solid var(--cp-composer-line); box-shadow: var(--cp-shadow-composer); z-index: 4; }
 .cp-composer .cp-field { border: 0; padding: 8px 0; box-shadow: none; background: transparent; }
 .cp-composer .cp-btn { width: 36px; height: 36px; background: var(--cp-btn); border-radius: 50%; color: var(--cp-on-accent); flex-shrink: 0; }
@@ -182,7 +182,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-reader { font: 18px/1.8 Georgia, serif; color: var(--cp-reader); padding: 15px 2px; }
 @media (max-width: 350px) {
   .cp-head { padding-inline: 9px; gap: 5px; } .cp-title { font-size: 14px; } .cp-main { padding-inline: 12px; } .cp-item { gap: 9px; padding-inline: 10px; }
-  .cp-topTabs { gap: 22px; } .cp-productRow { gap: 8px; } .cp-art.cp-mini { width: 66px; } .cp-nav .cp-btn { font-size: 10px; }
+  .cp-topTabs { gap: 22px; } .cp-productRow { gap: 8px; } .cp-art.cp-mini { width: 66px; } .cp-nav .cp-btn { font-size: 12px; }
 }
 
 /* 44px tap areas: the mockup's compact controls keep their drawn layout; the control itself is 44px tall and its negative margin gives the space back, so nothing moves (the shared touch-target rule). */
@@ -205,7 +205,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 @media (max-width: 1023.98px) {
   [data-cp-room] [role="presentation"][aria-live] { padding: 17px 15px 170px !important; }
   [data-cp-hide] { display: none !important; }
-  [data-cp-meta] { display: flex !important; align-items: center; gap: 4px; color: var(--cp-muted); font-size: 11px; line-height: 1.5; margin: 0 0 5px; }
+  [data-cp-meta] { display: flex !important; align-items: center; gap: 4px; color: var(--cp-muted); font-size: 12px; line-height: 1.5; margin: 0 0 5px; }
   [data-cp-mine] [data-cp-meta] { justify-content: flex-end; }
   [data-cp-toggle] { display: flex !important; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; margin-block: -16px; color: var(--cp-muted); background: none; border: 0; }
   [data-cp-toggle] svg { width: 16px; height: 16px; }
