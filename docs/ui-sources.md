@@ -1764,6 +1764,10 @@ Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`Plan
 
 Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.
 
+## Founder mockup, approved source, 18 Dec
+
+The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-reference.html` and `home-reference.html`) count as approved sources for the phone chrome (founder decision, 18 Dec 2026): the kit approval gate is waived for them and no new kit item is used. Their colours are the Original theme's default values (`phoneChrome` in `src/lib/theme-registry.ts`, `--hv-*`); every other palette, and Original in dark, maps the same tokens onto its own semantic tokens (`--primary`, `--card`, `--border`, `--muted-foreground`, `--accent`), so the phone chrome follows the chosen theme. Accepted contrast deviations: caption/count `#858a91` to `#6e737a`, tab text `#73777d` to `#6b7076`.
+
 ### Project screens with tabs (founder approval, `todo-app4` 18 Dec 2026, `kpi-card2` 17 Dec 2026)
 
 The campaign page (`/workspaces/[tenantId]/campaigns/[campaignId]`) becomes a project record: a summary card, then in-screen tab pills Overview, Tasks, Team and Budget (Events, People, Content and Files stay hidden until they are built). Registry JSON read with the proxy-injected token on 18 Dec 2026, not committed.

@@ -65,7 +65,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const main = page.locator("main");
-  const headings = ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
+  const headings = unifiedNavOn ? ["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
 
   // An empty ministry: every section the owner may read still shows, with a short empty line.
   // One owned ministry per account: the empty ministry belongs to someone else (this person is its admin); the demo ministry below is this person's own.
@@ -89,7 +89,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   // organization" rows with a star.
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(unifiedNavOn ? ["People", "Projects", "Communities", "Connections"] : ["CRM", "Connect", "Giving"]);
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(unifiedNavOn ? [/^(People|Organizations)$/, "Projects", "Communities", "Connections"] : ["CRM", "Connect", "Giving"]); // the open tab names the open page
   await expect(main.locator("[data-phone-count]")).toHaveText("40 people");
   const chips = main.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Starred"]);
@@ -144,8 +144,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
   // Every phone list header follows the same order (founder rule, 5 Dec 2026), audited light and dark with axe.
   for (const [path, name, sections] of (unifiedNavOn
-    // With the unified menu Organizations is a page of Connect's People and Tasks a page of its Projects: both show Connect's four sections.
-    ? [["crm/companies", "organizations", ["People", "Projects", "Communities", "Connections"]], ["crm/tasks", "tasks", ["People", "Projects", "Communities", "Connections"]]]
+    // With the unified menu Organizations is a page of Connect's People and Tasks a page of its Projects: both show Connect's four sections, the open one named by its open page.
+    ? [["crm/companies", "organizations", ["Organizations", "Projects", "Communities", "Connections"]], ["crm/tasks", "tasks", ["People", "Tasks", "Communities", "Connections"]]]
     : [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]]) as readonly (readonly [string, string, readonly string[]])[]) {
     await page.goto(`${root}/${path}`);
     await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([...sections]);

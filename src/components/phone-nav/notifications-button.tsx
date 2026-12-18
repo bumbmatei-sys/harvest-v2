@@ -48,7 +48,7 @@ export function PhoneNotifications({ tenantId }: { tenantId: string }) {
   </DropdownMenu> : undefined;
 
   return <Sheet open={open} onOpenChange={(value) => { setOpen(value); if (value) void load(); }}>
-    <PhoneRoundButton label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")} data-phone-notifications="" className="ms-auto lg:hidden"
+    <PhoneRoundButton plain label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")} data-phone-notifications="" className="ms-auto lg:hidden"
       onClick={() => { setOpen(true); void load(); }}>
       <NotificationsBell unread={unread > 0} />
     </PhoneRoundButton>

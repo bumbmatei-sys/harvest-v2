@@ -79,3 +79,24 @@ export async function phonePageEntry(page: Page, name?: string) {
   const items = page.getByRole("menuitem");
   return name ? page.getByRole("menuitem", { name, exact: true }) : items.first();
 }
+
+/**
+ * The phone's add action for a list screen. With the unified menu the header's own add is hidden and the blue square button runs it: that button is tapped when it
+ * shows (a list with items), else the empty state's own Add is the way and the hidden header add is clicked as the button would. With the earlier menus the header add is tapped.
+ */
+export async function tapAdd(page: Page, scope: ReturnType<Page["locator"]> = page.locator("main")) {
+  if (!unifiedNavOn) { await scope.locator("[data-list-add]:visible").first().click(); return; }
+  const fab = page.locator("[data-phone-fab]");
+  if (await fab.isVisible()) { await fab.click(); return; }
+  await scope.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
+}
+
+/** The unified phone's filter button opens the Sort & filter sheet first; its "More filters" row then opens the builder. A no-op where the builder opened directly. */
+export async function moreFilters(page: Page) {
+  const more = page.getByRole("button", { name: "More filters", exact: true });
+  if (await more.isVisible({ timeout: 1_500 }).catch(() => false)) await more.click();
+}
+/** A control the unified phone hides behind its floating button (the list header's add): clicks it like the floating button does. */
+export async function pressHidden(locator: ReturnType<Page["locator"]>) {
+  if (await locator.isVisible().catch(() => false)) await locator.click(); else await locator.evaluate((el) => (el as HTMLElement).click());
+}

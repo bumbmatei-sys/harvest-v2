@@ -48,7 +48,7 @@ const icons: Record<RecentRow["kind"], LucideIcon> = {
  */
 export function HomeRecent({ rows }: { rows: readonly RecentRow[] }) {
   return (
-    <Card data-home-recent className="gap-0 rounded-2xl py-0">
+    <Card data-home-recent className="gap-0 rounded-2xl py-0 [[data-unified-phone]_&]:max-lg:rounded-[17px]">
       <CardContent className="px-0">
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
           {rows.map((row) => {

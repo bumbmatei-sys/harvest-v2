@@ -182,7 +182,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(rows).toHaveCount(5);
 
   // ---- New message is full screen: Send stays off in the top bar, one-line To and Subject, Save draft at the bottom ---------------------------------
-  await page.getByTestId("compose-new").click();
+  if (unifiedNavOn) await page.getByTestId("compose-new").evaluate((button) => (button as HTMLElement).click()); else await page.getByTestId("compose-new").click(); // the unified header add is hidden; the blue button runs it
   const composer = page.getByTestId("composer");
   await expect(composer.getByTestId("send")).toBeDisabled();
   await expect(composer.getByTestId("send-off")).toBeVisible();
@@ -257,7 +257,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await scheme(scaled, "dark");
   await scaled.screenshot({ path: `${dir}/mail-thread-398x2-dark.png` });
   await scaled.getByTestId("phone-detail-back").click();
-  await scaled.getByTestId("compose-new").click();
+  if (unifiedNavOn) await scaled.getByTestId("compose-new").evaluate((button) => (button as HTMLElement).click()); else await scaled.getByTestId("compose-new").click();
   await scheme(scaled, "dark");
   await scaled.screenshot({ path: `${dir}/mail-compose-398x2-dark.png` });
   await scaled.goto(`${root}/calendar`);

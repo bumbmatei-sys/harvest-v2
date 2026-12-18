@@ -184,7 +184,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await audit(phone, "ledger-390", true);
   // The phone's currency choice sits in the More menu.
   await phone.getByRole("button", { name: "More actions" }).click();
-  await phone.getByRole("menuitemradio", { name: "EUR" }).click();
+  await phone.getByRole(unifiedNavOn ? "button" : "menuitemradio", { name: "EUR" }).click();
   await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90");
   await phone.getByRole("navigation", { name: "Entry type" }).getByRole("button", { name: "Expenses" }).click();
   await expect(phone.locator("[data-phone-count]")).toHaveText("3 entries");

@@ -100,7 +100,8 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   const addressMs = Date.now() - released;
   await expect(tab(peopleTab)).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: connectSection })).toHaveAttribute("aria-current", "page");
+  if (unifiedNavOn) await expect(page.getByRole("navigation", { name: "Sections" }).locator("a[aria-current='page']")).toHaveCount(1); // the open tab is named for the open page, so only its place is checked
+  else await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: connectSection })).toHaveAttribute("aria-current", "page");
   console.log(`TAB_SLIDE release-to-address ${addressMs}ms`);
 
   // A hold let go on the bar keeps the menu open (as before), and a tap on an item still works.

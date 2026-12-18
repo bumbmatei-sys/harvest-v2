@@ -3,7 +3,8 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -149,7 +150,11 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{exportButton}{addButton}</div>
-        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+          { id: "export", label: t("export"), icon: Download, href: exportHref },
+          ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
+        ]} />
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><a href={exportHref} download><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
             {/* The charts' currency, as a compact menu control on phones (the desktop overview has its own select). */}
