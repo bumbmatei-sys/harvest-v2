@@ -21,6 +21,7 @@ import { RecordPagination } from "../record-pagination";
 import { DealBoard } from "./deal-board";
 import { DealForm } from "./deal-form";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DealToolbar } from "./deal-toolbar";
 import { StaleBadge, StageBadge } from "./stage-badge";
 
@@ -69,7 +70,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
           {result.staleCount > 0 && <span className="text-warning">{t("staleCount", { count: result.staleCount })}</span>}
         </div> : <p className="mt-1 text-sm text-muted-foreground">{t("pipelinesDescription")}</p>}
       </div>
-      {writable && pipeline && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} phoneTrigger /></div>}
+      {writable && pipeline && <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><PhoneMoreSheet title={t("pipelines")} /><DealForm tenantId={tenantId} pipelineId={pipeline.id} stages={pipeline.stages.map((stage) => ({ id: stage.id, name: stage.name }))} members={result.members} phoneTrigger /></div>}
     </div>
     {pipeline && <div className="hidden phone-list:block"><HomeFigures figures={[
       { id: "open", label: t("phoneOpenValue"), value: money(result.openTotal), note: t("phoneOpenNote"), icon: WalletCards },

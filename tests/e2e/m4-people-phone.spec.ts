@@ -90,6 +90,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(filters).toHaveAttribute("data-active", "false");
   expect(await ring()).toEqual({ border: false, fill: false });
   await filters.click();
+  if (unifiedNavOn) await page.getByRole("button", { name: "More filters" }).click(); // the unified phone: Sort & filter sheet first, then the existing builder as a sheet page
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
   await panel.getByRole("option", { name: /^Email\s*Text$/ }).click();
   await panel.getByLabel("Condition").selectOption("is_not_empty");
@@ -97,7 +98,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(page).toHaveURL(/f=/);
   await expect(filters).toHaveAttribute("data-active", "true");
   await filters.blur();
-  if (unifiedNavOn) await expect.poll(() => filters.evaluate((button) => getComputedStyle(button, "::before").backgroundColor)).toBe("rgb(232, 241, 255)"); // the reference draws an active filter with its own light-blue fill
+  if (unifiedNavOn) await expect.poll(() => filters.evaluate((button) => getComputedStyle(button, "::before").backgroundColor)).not.toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/); // the reference draws an active filter with its own tinted fill (light and dark)
   else await expect.poll(ring).toEqual({ border: true, fill: true });
   await checkScreen(page, "people-filtered");
 

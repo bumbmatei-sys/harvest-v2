@@ -40,7 +40,11 @@ test("reference screens at 390: People empty and with items, the menu, the â€¢â€
   await page.keyboard.press("Escape");
   await page.locator("[data-phone-slot=chips-end] button").first().click();
   await page.waitForTimeout(500);
+  await expect(page.locator("[data-slot=phone-sheet]").getByText("Sort & filter")).toBeVisible();
   await shoot("people-filter-open");
+  await page.getByRole("button", { name: "More filters" }).click();
+  await page.waitForTimeout(500);
+  await shoot("people-filter-builder");
   await page.keyboard.press("Escape");
 
   await page.goto(`${root}/giving/fundraising`); await ready(); await shoot("fundraising");

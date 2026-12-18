@@ -54,6 +54,7 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { FundraisingFormDialog } from "@/components/fundraising/giving-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { FundraiserCard } from "@/components/fundraising/fundraiser-card";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { formatCents, fundraisingStatuses, progressPercent, type FundraisingRow, type FundraisingStatus } from "@/lib/fundraising";
@@ -209,6 +210,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
       </div>
       {canManage && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneMoreSheet title={t("title")} />
         <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>}
       <div {...phoneListSlot("chips")}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={phoneChips} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: rows.length })}</p>
