@@ -206,7 +206,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
-        <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[34px] [[data-phone-account]_&]:border-0 [[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-phone-account]_&]:text-[15px] [[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
+        <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
       </Button>
     </DropdownMenuTrigger><DropdownMenuContent container={container ?? undefined} side={side} align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
       onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
@@ -470,11 +470,11 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} data-unified-phone={unifiedPhone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:flex-wrap max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && pills && "max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:border-b max-lg:border-[var(--hv-line)] max-lg:bg-[var(--hv-header)] max-lg:px-[17px] max-[399.98px]:px-[17px]! max-lg:pt-[13px] max-lg:pb-0 max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px] max-[365px]:px-[13px]!")}>
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && pills && unifiedPhone && "max-lg:flex-wrap max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:border-b max-lg:border-[var(--hv-line)] max-lg:bg-[var(--hv-header)] max-lg:px-[17px] max-[399.98px]:px-[17px]! max-lg:pt-[13px] max-lg:pb-0 max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px] max-[365px]:px-[13px]!")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
         {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && pills && dock?.tab && <span data-phone-destination className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px] lg:hidden">{t(dock.tab.label)}</span>}
+        {phone && pills && dock?.tab && unifiedPhone && <span data-phone-destination className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px] lg:hidden">{t(dock.tab.label)}</span>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phone && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
@@ -483,7 +483,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
-        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} pageMenu={Boolean(unifiedPhone)} className="order-last mt-2 basis-full" />}
+        {pills && dock?.tab && <PhoneSectionPills tab={dock.tab} swipe={swipe} pageMenu={Boolean(unifiedPhone)} className={unifiedPhone ? "order-last mt-2 basis-full" : undefined} />}
         {phone && !pills && <PhonePageTitle pathname={pathname} />}
         <ShellHeaderSlot className={phone ? "max-lg:empty:hidden" : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
@@ -495,7 +495,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* The bell (founder, 10 Dec 2026) sits between the section pills and the search, on the pages that show the pills. Below 370px the header's
             gaps narrow to 4px so the longest section names (Overview, Office, Ministry) still fit beside the four round buttons. */}
         {phone && pills && workspace && <PhoneNotifications tenantId={workspace.tenantId} />}
-        {phone && pills && workspace && <SidePaneAssistantButton phone />}
+        {phone && pills && workspace && unifiedPhone && <SidePaneAssistantButton phone />}
         {phone && pills && <PhoneSearch tabs={phone.tabs} className={workspace ? "" : undefined} />}
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {phone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}

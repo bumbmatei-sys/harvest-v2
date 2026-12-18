@@ -29,14 +29,14 @@ export function PhoneDock({ nav }: { nav: PhoneNavigation }) {
   useScrollChrome();
   const pathname = usePathname();
   useEffect(() => { resetScrollChrome(); }, [pathname]);
-  return <div data-phone-dock data-dock-row={row ? "" : undefined} data-unified-dock={unified ? "" : undefined} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 pt-2 pb-[calc(14px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">
+  return <div data-phone-dock data-dock-row={row ? "" : undefined} data-unified-dock={unified ? "" : undefined} className={unified ? "pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 pt-2 pb-[calc(14px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden" : "pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 px-3.5 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.875rem+env(safe-area-inset-left))] pr-[calc(0.875rem+env(safe-area-inset-right))] lg:hidden"}>
     {row && <div className="pointer-events-auto flex items-center gap-2">
       {/* The prototype's dock is a grid (pills, then the + in its own column), so the + stays at the right edge even with one page pill. */}
       <div className="flex min-w-0 flex-1">{pills && <PhonePagePills section={pills} />}</div>
       {create && !unified && <PhoneCreateMenu groups={nav.create} />}
     </div>}
     {create && unified && <div className="pointer-events-none absolute right-5 bottom-[calc(89px+env(safe-area-inset-bottom))]"><PhoneFab groups={nav.create} /></div>}
-    <div data-phone-tabs-slot className="pointer-events-auto"><PhoneTabBar tabs={nav.tabs} /></div>
+    <div data-phone-tabs-slot className="pointer-events-auto"><PhoneTabBar tabs={nav.tabs} unified={unified} /></div>
   </div>;
 }
 export { phoneDockPadding } from "./dock-padding";

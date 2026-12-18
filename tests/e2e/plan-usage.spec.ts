@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { tapAdd } from "./helpers/unified-nav";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -124,7 +125,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
     ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
   await page.goto(`${base}/crm/people`);
-  await page.getByRole("button", { name: "Add person", exact: true }).first().click();
+  await tapAdd(page);
   await page.getByLabel("Full name").fill("Synthetic Phone Limit");
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(limitDialog(page)).toBeVisible();

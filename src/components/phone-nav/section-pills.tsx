@@ -8,6 +8,7 @@ import type { PhoneSection, PhoneTab } from "@/lib/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { SectionSwipe } from "./section-swipe";
+import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
 
 /**
  * The open destination's sections as the phone's underline tabs (founder's People reference, 18 Dec 2026): 45px tall, 13px, muted; the open one in the text colour at
@@ -56,6 +57,8 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
 export function PhoneSectionPills({ tab: destination, swipe, className, pageMenu = false }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string; /** The unified menu: the open tab is the section's page menu. */ pageMenu?: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   if (!destination.sections.length) return null;
+  // The earlier menus (HARVEST_UNIFIED_NAV=disabled) keep their own pill row, as before.
+  if (!pageMenu) return <PhoneSectionPillsEarlier tab={destination} swipe={swipe} />;
   const { attachList, attachIndicator, select } = swipe ?? {};
   return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
     <ul ref={attachList} className={cn("group/pills relative flex h-[45px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", destination.sections.length > 3 ? "justify-between gap-2" : "justify-start gap-6")}>
