@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CornerDownLeftIcon } from "lucide-react";
 import { requestError } from "@/i18n/errors";
 import { audiences, type Audience } from "@/lib/audience";
-import { startGoals, startMinistryPath, type GoalPaths, type StartGoal } from "@/lib/start-ministry";
+import { startGoals, startMinistryPath, type GoalPathsByType, type StartGoal } from "@/lib/start-ministry";
 import { signOut } from "@/lib/sign-out";
 import { browserTimeZone } from "@/lib/time-zone";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -33,7 +33,7 @@ type Goal = StartGoal;
  * choice steps and a keyboard hint row on desktop. It always creates through POST /api/workspaces and then opens the page for the chosen goal (Home when
  * the goal is skipped). Free forever: nothing here asks for a plan or a card. The type can be skipped; nothing stores the goal, it only picks the landing page.
  */
-export function StartMinistryWizard({ goalPaths }: { goalPaths: GoalPaths }) {
+export function StartMinistryWizard({ goalPaths }: { goalPaths: GoalPathsByType }) {
   const t = useTranslations("ComponentsStartMinistryWizard"), router = useRouter(), hydrated = useHydrated();
   const [at, setAt] = useState(0), [audience, setAudience] = useState<Audience | null>(null), [name, setName] = useState(""), [goal, setGoal] = useState<Goal | null>(null);
   const [nameError, setNameError] = useState(""), [failure, setFailure] = useState(""), [busy, setBusy] = useState(false);
@@ -69,7 +69,7 @@ export function StartMinistryWizard({ goalPaths }: { goalPaths: GoalPaths }) {
       if (response.status === 401) { router.replace("/sign-in"); return; }
       if (!response.ok) { setFailure(requestError((await response.json().catch(() => ({}))).error)); setBusy(false); return; }
       // The page for the chosen goal opens (Home when skipped); the ministry shell then remembers the ministry as the one last opened.
-      router.replace(startMinistryPath((await response.json()).tenantId, chosen, goalPaths));
+      router.replace(startMinistryPath((await response.json()).tenantId, chosen, goalPaths[audience ?? "none"]));
     } catch { setFailure(t("couldNotConnect")); setBusy(false); }
   }
   function next() {
