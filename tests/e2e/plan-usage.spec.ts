@@ -81,7 +81,8 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   // The owner's profile menu carries the plan line and a disabled Coming soon action.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await expect(page.locator("[data-plan-usage]")).toContainText("Free · 81 of 100 contacts");
+  await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
+  await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 contacts");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toContainText("Coming soon");
   await page.keyboard.press("Escape");

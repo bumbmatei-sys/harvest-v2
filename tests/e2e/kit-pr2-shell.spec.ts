@@ -58,7 +58,7 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   const current = ministryItem(page, "Grace Church"), other1 = ministryItem(page, "Hope Outreach");
   await expect(current).toHaveAttribute("aria-current", "true");
   await expect(current).toContainText("Owner · 2 members");
-  await expect(current.locator('[data-slot="avatar"]')).toHaveText("GC");
+  await expect(current.locator("span.grid")).toHaveText("GC");
   await expect(current.locator("svg.lucide-check")).toHaveCount(1);
   await expect(other1).not.toHaveAttribute("aria-current", "true");
   await expect(other1).toContainText("Admin · 2 members");

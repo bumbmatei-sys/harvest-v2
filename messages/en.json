@@ -15061,5 +15061,12 @@
     "pillPlans": "Plans",
     "pillSaved": "Saved",
     "biblePages": "Bible pages"
+  },
+  "AccountMenu": {
+    "harvestAccount": "Harvest account",
+    "personalApp": "Personal app",
+    "plan": "{plan} plan",
+    "contacts": "{used} of {limit} contacts",
+    "contactsUnlimited": "{used} contacts"
   }
 }

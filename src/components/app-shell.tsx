@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, CirclePlusIcon, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
 import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
@@ -26,18 +26,14 @@ import { signOut as signOutDevice } from "@/lib/sign-out";
 import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { BrandThemeMenu, ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
+import { ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
 import type { BrandTheme } from "@/lib/theme";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-switcher";
+import { AccountMenu } from "@/components/account-menu";
 import { SettingsProvider } from "@/components/settings/settings-host";
-import { useSettings } from "@/components/settings/settings-context";
-import { PlanUsageMenuLine } from "@/components/plan/plan-usage-menu";
 import { PlanLimitListener } from "@/components/plan/plan-limit-listener";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
 import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-pane";
@@ -187,41 +183,10 @@ function SidebarCreate({ groups }: { groups: PhoneCreateGroup[] }) {
     </SidebarGroup>
   );
 }
-/** Up to two initials from a display name (or the first letter of an email). */
-function initials(name: string) {
-  const words = (/\s/u.test(name.trim()) ? name : name.split("@")[0]).split(/\s+/u).filter(Boolean);
-  return words.length > 1 ? `${[...words[0]][0]}${[...words[words.length - 1]][0]}` : [...(words[0] ?? name)][0] ?? "";
-}
-/** The profile-picture menu: ministry switcher first, then profile, appearance and sign out. */
-function AccountMenu({ email, name, workspaces, selected, busy, container, onSignOut, side = "top" }: { email: string; name: string; workspaces: Workspace[]; selected?: string; busy: boolean; container: HTMLElement | null; onSignOut: () => void; side?: "top" | "bottom" }) {
-  const t = useTranslations("ComponentsAppShell");
-  const { setOpenMobile } = useSidebar();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const searchPending = useRef(false), settingsPending = useRef(false);
-  const settings = useSettings();
-  const closeSidebar = () => setOpenMobile(false);
-  // Plan and usage is owners only (the plan read is owner only): the owner's menu carries the plan line and its Coming soon upgrade.
-  const owner = workspaces.find((item) => item.tenantId === selected)?.role === "owner";
-  return <>
-    <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
-      <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
-        <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[34px] [[data-phone-account]_&]:border-0 [[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-phone-account]_&]:text-[15px] [[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
-      </Button>
-    </DropdownMenuTrigger><DropdownMenuContent container={container ?? undefined} side={side} align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] rounded-[12px]"
-      onCloseAutoFocus={(event) => { if (searchPending.current || settingsPending.current) { searchPending.current = false; settingsPending.current = false; event.preventDefault(); } }}>
-      <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
-      <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
-      <DropdownMenuSeparator />
-      {owner && selected && <><PlanUsageMenuLine tenantId={selected} /><DropdownMenuSeparator /></>}
-      <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => { settingsPending.current = true; closeSidebar(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" />{t("settings")}</DropdownMenuItem>
-      <DropdownMenuItem asChild className="min-h-11 lg:min-h-0"><Link href="/profile" onClick={closeSidebar}>{t("profile")}</Link></DropdownMenuItem>
-      <DropdownMenuSeparator /><BrandThemeMenu /><DropdownMenuSeparator />
-      <DropdownMenuItem className="min-h-11 lg:min-h-0" disabled={busy} onSelect={onSignOut}><LogOut aria-hidden="true" />{t("signOut")}</DropdownMenuItem>
-    </DropdownMenuContent></DropdownMenu>
-    <MinistrySearchDialog ministries={workspaces} selected={selected} open={searchOpen} onOpenChange={setSearchOpen} onNavigate={closeSidebar}
-      onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.focus(); }} />
-  </>;
+/** The profile-picture menu (founder mockup, 18 Dec 2026): the shared AccountMenu, closing the mobile sidebar when it navigates. */
+function ShellAccountMenu(props: Omit<React.ComponentProps<typeof AccountMenu>, "onNavigate" | "ministries"> & { workspaces: Workspace[] }) {
+  const { setOpenMobile } = useSidebar(), { workspaces, ...rest } = props;
+  return <AccountMenu {...rest} ministries={workspaces} onNavigate={() => setOpenMobile(false)} />;
 }
 const modeNavId = "shell-mode-navigation";
 /**
@@ -457,7 +422,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         <SidebarFooter className="gap-1 border-t border-sidebar-border p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
           <div className="flex h-[52px] items-center gap-1 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
             <div className="flex min-w-0 flex-1 items-center gap-2 group-data-[collapsible=icon]:flex-none">
-            <AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={navigationContainer} onSignOut={() => void signOut()} />
+            <ShellAccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={navigationContainer} onSignOut={() => void signOut()} />
             <span className="truncate text-[13px] font-medium text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{displayName}</span>
             </div>
             <ThemeToggle />
@@ -472,7 +437,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
       <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:flex-wrap max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && pills && "max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:border-b max-lg:border-[var(--hv-line)] max-lg:bg-[var(--hv-header)] max-lg:px-[17px] max-[399.98px]:px-[17px]! max-lg:pt-[13px] max-lg:pb-0 max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px] max-[365px]:px-[13px]!")}>
         {phone && !pills && <PhoneBackButton fallback={phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}`} />}
-        {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><AccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
+        {phone && pills && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
         {phone && pills && dock?.tab && <span data-phone-destination className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px] lg:hidden">{t(dock.tab.label)}</span>}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phone && "max-lg:hidden")} />
