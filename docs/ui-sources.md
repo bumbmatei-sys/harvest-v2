@@ -1764,6 +1764,17 @@ Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`Plan
 
 Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.
 
+### Project screens with tabs (founder approval, `todo-app4` 18 Dec 2026, `kpi-card2` 17 Dec 2026)
+
+The campaign page (`/workspaces/[tenantId]/campaigns/[campaignId]`) becomes a project record: a summary card, then in-screen tab pills Overview, Tasks, Team and Budget (Events, People, Content and Files stay hidden until they are built). Registry JSON read with the proxy-injected token on 18 Dec 2026, not committed.
+
+| Kit item | Harvest file | Used for | Identical lines |
+| --- | --- | --- | --- |
+| `todo-app4` | `src/components/campaigns/project-summary-card.tsx` | The summary card: logo tile, title, status badge, type, progress bar with "X of Y tasks completed" and the team avatar group | 5 of 34 header lines (15%); 6 of 173 (3%) |
+| `kpi-card2` | `src/components/campaigns/project-metric-card.tsx` | The four Overview figures (tasks completed, team members, funds raised, upcoming events); the plan screens' `UsageMeter` is the earlier consumer | 2 of 36 (6%) |
+
+Harvest-owned, no new kit item: `src/components/campaigns/project-tabs.tsx` (the shared shadcn `Tabs` (tablist, tab, tabpanel, arrow keys); the open tab is kept in `?tab=` and follows it), `project-team.tsx` (the shared Volunteers `TeamsView` with only this project's departments, read only), the Tasks tab (the existing `CampaignBoards` over the shared tasks, board and list) and the Budget tab (the existing `CampaignBudget`, with the funds raised as a fourth figure for owners and admins).
+
 ### Start a ministry wizard (founder approval, 17 Dec 2026)
 
 `/workspaces/new` for an account that owns no ministry. One Shadcn UI Kit item, approved by the founder on 17 Dec 2026 under the kit item approval gate (`kitApprovals`, "Start a ministry wizard"): `onboarding-screen3` (premium, registry `@shadcnuikit`, preview https://shadcnuikit.com/blocks/dashboard-ui/onboarding-screens#onboarding-screen-3). The registry JSON was read on 18 Dec 2026 from `https://shadcnuikit.com/r/onboarding-screen3.json` into a scratch folder outside the repository and is not committed.

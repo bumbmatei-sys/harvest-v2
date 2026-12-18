@@ -70,7 +70,7 @@ function CategoryField({ options, defaultValue }: { options: readonly BudgetCate
  * and admins, the expenses list with add, edit and remove. Everyone else sees the totals only. Records only: no money moves through Harvest.
  * Shared components only (Card, DataTable, Dialog, Field, Progress, EmptyState, StatusBadge, ConfirmDialog); theme tokens; 44px targets on phones.
  */
-export function CampaignBudget({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: CampaignBudgetView }) {
+export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = null }: { tenantId: string; campaignId: string; initial: CampaignBudgetView; /** Funds raised by the campaign's fundraiser (owners and admins with Giving), a fourth figure beside planned, spent and remaining. */ raisedCents?: string | null }) {
   const t = useTranslations("CampaignBudget"), locale = useLocale(), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/campaigns/${campaignId}/budget`;
@@ -172,8 +172,8 @@ export function CampaignBudget({ tenantId, campaignId, initial }: { tenantId: st
     {!currency && <Alert role="status"><AlertDescription>{t("currencyUnsupported")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <Card><CardContent className="space-y-3">
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label={t("pageTitle")}>
-        {([[t("planned"), totals.plannedCents], [t("spent"), totals.spentCents], [t("remaining"), totals.remainingCents]] as const).map(([label, cents]) => <li key={label} className="min-w-0 rounded-lg border p-3">
+      <ul className={raisedCents === null ? "grid grid-cols-1 gap-3 sm:grid-cols-3" : "grid grid-cols-2 gap-3 lg:grid-cols-4"} aria-label={t("pageTitle")}>
+        {([[t("planned"), totals.plannedCents], [t("spent"), totals.spentCents], [t("remaining"), totals.remainingCents], ...(raisedCents === null ? [] : [[t("raised"), raisedCents] as const])] as const).map(([label, cents]) => <li key={label} className="min-w-0 rounded-lg border p-3">
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className={BigInt(cents) < 0n ? "truncate text-2xl font-semibold tabular-nums text-destructive" : "truncate text-2xl font-semibold tabular-nums"}>{money(cents)}</p>
         </li>)}
