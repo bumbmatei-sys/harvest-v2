@@ -5,6 +5,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectBackLinkAligned, expectFullWidthShell } from "./helpers/layout";
+import { openPage, pageLink } from "./helpers/unified-nav";
 
 // CRM-01/02 browser proof: real database, real routes, mocked email only.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -143,9 +144,9 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await page.goto(`${root}/contacts`);
   await expect(page).toHaveURL(`${root}/crm/people`);
   await expect(page.getByRole("heading", { name: "Every connection starts somewhere" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pageLink(page, "People", { section: "People" })).toHaveAttribute("aria-current", "page");
   await both(page, "people-empty");
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Organizations", exact: true }).click();
+  await openPage(page, "Organizations", { section: "People", tab: "Organizations" });
   await expect(page.getByRole("heading", { name: "No organizations yet" })).toBeVisible();
   await both(page, "companies-empty");
 

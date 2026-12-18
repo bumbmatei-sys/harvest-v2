@@ -1,6 +1,7 @@
 import { test, type Page } from "./helpers/test";
 import { adsWorkspace, audit, expect, releaseAfterEach } from "./helpers/ads";
 import { signIn } from "./helpers/session";
+import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
 
 // Ads manager against the real Ads routes and the in-memory test provider with invented accounts, campaigns and numbers. Nothing leaves the process: no network, no spend.
 test.use({ actionTimeout: 30_000, timezoneId: "UTC", reducedMotion: "reduce" });
@@ -21,7 +22,9 @@ test("ads manager: accounts, three-level table, filters, switches, columns, edit
   // Sidebar: Ads sits in Social media between Auto-DM and Analytics.
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-    await expect(sidebar.getByRole("link", { name: "Ads", exact: true })).toHaveAttribute("data-active", "true");
+    // With the unified menu Ads is a tab of Publish's Content section.
+    if (unifiedNavOn) await expect(sectionTab(page, "Ads")).toHaveAttribute("aria-current", "page");
+    else await expect(sidebar.getByRole("link", { name: "Ads", exact: true })).toHaveAttribute("data-active", "true");
   }
 
   // No ad accounts yet: find them through the connected social account.

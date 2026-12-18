@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M3b (4 Dec 2026): trend lines on the Home figure cards (stat-card12 sparkline), Recently opened (list-block16), the Activity
 // page (timeline-block3) and the community picture on the Home tiles (avatar5). The phone menu is the default phone layout; the desktop
@@ -156,7 +157,8 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     await page.goto(`${root}/home`);
     await expect(page.locator("[data-ministry-home]")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
-    await expect(page.locator("[data-sidebar] a", { hasText: /^Activity$/ })).toHaveCount(0);
+    // The earlier desktop sidebar had no Activity row; with the unified menu Activity is Home's fourth section on the desktop too (founder direction, 17 Dec 2026).
+    await expect(page.locator("[data-sidebar] a", { hasText: /^Activity$/ })).toHaveCount(unifiedNavOn ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `${dir}/home-m3b-1280-light.png` });
   });

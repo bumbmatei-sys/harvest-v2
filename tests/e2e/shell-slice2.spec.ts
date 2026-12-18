@@ -7,6 +7,8 @@ import { signIn, origin } from "./helpers/session";
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/shell-slice2";
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
+// The unified menu (five destinations) replaced the three-mode switcher these tests describe; a HARVEST_UNIFIED_NAV=disabled run still exercises it.
+const unified = process.env.HARVEST_UNIFIED_NAV !== "disabled";
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 
 async function createMinistry(page: Page, name: string) {
@@ -51,7 +53,7 @@ test("flag off: the single sidebar renders exactly as before", async ({ page }) 
 });
 
 test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persistence, keyboard", async ({ page }) => {
-  test.skip(off, "flag off");
+  test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(240_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -126,7 +128,7 @@ test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persi
 });
 
 test("mode switcher keyboard: arrows, Home/End and Ctrl/Cmd+Alt shortcuts", async ({ page }) => {
-  test.skip(off, "flag off");
+  test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
@@ -172,7 +174,7 @@ test("mode switcher keyboard: arrows, Home/End and Ctrl/Cmd+Alt shortcuts", asyn
 });
 
 test("icon rail: icons only with tooltips, vertical tablist", async ({ page }) => {
-  test.skip(off, "flag off");
+  test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(180_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -199,7 +201,7 @@ test("icon rail: icons only with tooltips, vertical tablist", async ({ page }) =
 });
 
 test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, phone menu", async ({ page }) => {
-  test.skip(off, "flag off");
+  test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
   await signIn(page);
@@ -247,7 +249,7 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
 });
 
 test("role matrix: every role sees only modes with visible entries and today's items", async ({ page, browser }) => {
-  test.skip(off, "flag off");
+  test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);

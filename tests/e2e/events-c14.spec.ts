@@ -119,7 +119,7 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(owner.getByLabel("Capacity")).toHaveValue("1");
       await audit(owner, "owner-form");
       await place(mainId);
-      await owner.getByRole("button", { name: "Publish" }).click();
+      await owner.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(owner.getByText("Published.")).toBeVisible();
       await tall(owner.getByRole("main").locator("button"));
     });

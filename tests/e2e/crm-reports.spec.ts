@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
+import { openPage } from "./helpers/unified-nav";
 
 // CRM reports browser proof: figures from seeded data, role scopes, period switching by keyboard, the "fewer than 5" display, access denial,
 // and axe plus overflow checks at 360, 768 and 1280 in light and dark. Run it with and without HARVEST_SHELL_MODES=disabled.
@@ -73,7 +74,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
 
   // Owner: sidebar entry, ministry totals, real numbers.
   await page.goto(`${root}/crm/tasks`);
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Reports", exact: true }).click();
+  await openPage(page, "Reports", { section: "Reports" });
   await expect(page).toHaveURL(`${root}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { level: 1, name: /Reports/ })).toBeVisible();

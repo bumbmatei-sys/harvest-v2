@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { kitScale, kitShots } from "./helpers/kit-shots";
+import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Sign-up forms: the shared forms builder with the newsletter preset, publish, share panel, the public page, double opt-in
@@ -51,7 +52,13 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Sign-up forms", level: 1 })).toBeVisible();
   await expect(page.getByText("No sign-up forms yet")).toBeVisible();
-  if (process.env.HARVEST_SHELL_MODES !== "disabled") {
+  if (unifiedNavOn) {
+    // Unified menu: Sign-up forms is a tab of Connect's Connections section (current), after Forms; Content (Campaigns) is not current.
+    await expect(sectionTab(page, "Sign-up forms")).toHaveAttribute("aria-current", "page");
+    const order = await page.locator("[data-section-tabs] a").allInnerTexts();
+    expect(order.indexOf("Sign-up forms")).toBe(order.indexOf("Forms") + 1);
+    await expect(page.locator('[data-sidebar="sidebar"]').first().locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
+  } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     await expect(sidebar.getByRole("link", { name: "Sign-up forms", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: "Campaigns", exact: true })).not.toHaveAttribute("aria-current", "page");

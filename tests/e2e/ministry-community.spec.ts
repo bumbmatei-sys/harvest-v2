@@ -79,7 +79,7 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await expect(pills.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Communities$/ })).toHaveCount(0);
   // The pill bar is only as wide as its pills (founder feedback, 10 Dec 2026): it ends just after the last one.
   const bar = (await pills.boundingBox())!, last = (await pills.getByRole("link").last().boundingBox())!;
   expect(bar.x + bar.width - (last.x + last.width), "space after the last pill").toBeLessThan(12);

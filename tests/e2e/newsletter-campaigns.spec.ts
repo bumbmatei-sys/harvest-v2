@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter campaigns: list with templates, the block editor (add, reorder with buttons and the keyboard, edit text, brand kit), preview, test send, Send step.
@@ -46,7 +47,14 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
   await expect(page.getByText("No campaigns yet")).toBeVisible();
   // The newsletter lives only under Public > Newsletter: its "Campaigns" link is the active item, and the Operations Campaigns entry (/campaigns) is neither highlighted nor repeated in the Newsletter group.
-  if (process.env.HARVEST_SHELL_MODES !== "disabled") {
+  if (unifiedNavOn) {
+    // Unified menu: the newsletter's Campaigns is a tab of Publish's Content section (current, one of them); the Projects section (/campaigns) is not current.
+    const campaignTab = sectionTab(page, "Campaigns");
+    await expect(campaignTab).toHaveCount(1);
+    await expect(campaignTab).toHaveAttribute("aria-current", "page");
+    await expect(campaignTab).toHaveAttribute("href", `/workspaces/${tenant}/newsletter/campaigns`);
+    await expect(page.locator('[data-sidebar="sidebar"]').first().locator(`a[href="/workspaces/${tenant}/campaigns"][aria-current="page"]`)).toHaveCount(0);
+  } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     const campaignLinks = sidebar.getByRole("link", { name: "Campaigns", exact: true });
     await expect(campaignLinks).toHaveCount(1);
