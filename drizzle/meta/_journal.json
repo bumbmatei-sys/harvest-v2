@@ -1676,9 +1676,30 @@
       "breakpoints": true
     },
     {
+      "idx": 246,
+      "version": "7",
+      "when": 1797511043922,
+      "tag": "0246_owner_grant_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1797511103922,
+      "tag": "0247_campaign_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797511163922,
+      "tag": "0248_campaign_shared_tasks",
+      "breakpoints": true
+    },
+    {
       "idx": 249,
       "version": "7",
-      "when": 1797520172279,
+      "when": 1797511223922,
       "tag": "0249_campaign_spend_ledger",
       "breakpoints": true
     }

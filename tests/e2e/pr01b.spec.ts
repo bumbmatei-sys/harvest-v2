@@ -6,6 +6,8 @@ import { themeRegistry } from "../../src/lib/theme-registry";
 // Themes from Harvest Mobile (3 Dec 2026): Original (the default) and one other theme stand in for the dropped Harvest and Studio pair.
 const themeNames = { original: "Original", terracotta: "Terracotta" } as const;
 import AxeBuilder from "@axe-core/playwright";
+import { unifiedNavOn } from "./helpers/unified-nav";
+import { startMinistry } from "./helpers/ministry";
 // First navigation can include development route compilation in the shared browser harness.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/pr01b";
@@ -30,7 +32,8 @@ async function signIn(page: Page, email: string) {
   }).toBe(6);
   // The sixth digit signs in by itself (decision G8); no second click.
   await page.getByLabel("Six-digit code").fill(code);
-  await expect(page).toHaveURL(/\/workspaces$/);
+  // The landing rule decides (17 Dec 2026): a new account goes to account setup, a person with a ministry to its Home.
+  await expect(page).not.toHaveURL(/\/sign-in/);
 }
 async function selectBrand(page: Page, brand: string) {
   await page.locator('[data-sidebar="footer"]').or(page.getByRole("combobox", { name: "Brand theme", exact: true })).first().waitFor();
@@ -132,6 +135,8 @@ async function matrix(page: Page, screen: string) {
 }
 
 async function shellMatrix(page: Page) {
+  // The collapsed rail shows one icon per section (the earlier menu) or per destination (the unified menu): People lives under Connect there.
+  const railSection = unifiedNavOn ? "Connect" : "People";
   await page.setViewportSize({ width: 1280, height: 800 });
   const sidebar = page.locator('[data-slot="sidebar"][data-variant="floating"]');
   const inset = page.locator('[data-slot="sidebar-inset"]');
@@ -191,7 +196,7 @@ async function shellMatrix(page: Page) {
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await expect(logo).toBeVisible();
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
-    await expect(sidebar.getByRole("button", { name: "People", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
     if (brand === "terracotta" && mode === "dark") {
@@ -204,15 +209,17 @@ async function shellMatrix(page: Page) {
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
     await capture(page, `shell-collapsed-${brand}-${mode}`);
     // A closed section still opens its pages from the collapsed rail's flyout.
+    // Expanded, the earlier menu's section header is the folding button; the unified menu's is a link beside a Collapse/Expand chevron. In the rail both are one icon button.
+    const folder = unifiedNavOn ? sidebar.getByRole("button", { name: /^(Hide|Show) Connect sections$/ }) : sidebar.getByRole("button", { name: railSection, exact: true });
     await trigger.click();
-    await sidebar.getByRole("button", { name: "People", exact: true }).click();
+    await folder.click();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeHidden();
     await page.keyboard.press("Control+b");
-    await sidebar.getByRole("button", { name: "People", exact: true }).click();
+    await sidebar.getByRole("button", { name: railSection, exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "People", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Control+b");
-    await sidebar.getByRole("button", { name: "People", exact: true }).click();
+    await folder.click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(inset).toHaveCSS("margin-top", "0px");
     await expect(inset).toHaveCSS("border-radius", "0px");
@@ -222,7 +229,7 @@ async function shellMatrix(page: Page) {
     await expect(tabs).toBeVisible();
     await capture(page, `shell-mobile-${brand}-${mode}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await tabs.getByRole("link", { name: "People", exact: true }).click();
+    await tabs.getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true }).click();
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   }
@@ -250,15 +257,14 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/sign-in");
-  await matrix(page, "sign-in");
+  // The sign-in page has no theme controls (17 Dec 2026): it follows the device's colour scheme, so only that is captured here.
+  for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `${evidence}/sign-in-${scheme}.png`, fullPage: true }); }
+  await page.emulateMedia({ colorScheme: null });
   const marker = Date.now(), ownerEmail = `pr01b-owner-${marker}@example.test`, viewerEmail = `pr01b-viewer-${marker}@example.test`;
   await signIn(page, ownerEmail);
-  await page.getByLabel("Ministry name").fill(workspaceName);
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry" }).click();
-  await expect(page.getByText(workspaceName, { exact: true })).toBeVisible();
+  await startMinistry(page, workspaceName);
   await matrix(page, "workspace");
-  await page.getByRole("link", { name: "Open ministry" }).click();
+  await page.goto(`/workspaces/${new URL(page.url()).pathname.split("/")[2]}/crm/people`);
   // The People route compiles on its first visit in the dev server (about 20 s cold), which can exceed the 15 s expectation.
   await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible({ timeout: 60_000 });
   const base = new URL(page.url()).pathname, tenantId = base.split("/")[2], api = `/api/workspaces/${tenantId}/contacts`;
@@ -396,11 +402,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await viewer.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "original" } })).status()).toBe(403);
   expect((await viewer.request.post(`${api}/${contactId}/erase`, { headers: { origin }, data: { confirm: "erase" } })).status()).toBe(403);
   await capture(viewer, "contacts-viewer-terracotta-light");
-  await viewer.goto("/workspaces");
-  await viewer.getByLabel("Ministry name").fill("PR 01b isolated browser seed");
-  await viewer.getByRole("radio", { name: "Church", exact: true }).check();
-  await viewer.getByRole("button", { name: "Create ministry" }).click();
-  await expect(viewer.getByText("PR 01b isolated browser seed", { exact: true })).toBeVisible();
+  await startMinistry(viewer, "PR 01b isolated browser seed");
   const otherWorkspaces = await (await viewer.request.get("/api/workspaces")).json();
   const other = otherWorkspaces.find((workspace: { name: string }) => workspace.name === "PR 01b isolated browser seed");
   await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBe(1);
@@ -432,7 +434,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
     await page.goto(base);
-    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();

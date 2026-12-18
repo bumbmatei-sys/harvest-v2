@@ -20,10 +20,12 @@ it("adds contacts and controlled consent after main's files migration without ch
     expect((await fixture.admin.query("select reservation_id,cardinality(issued_at) as count from otp_cooldowns where email='shell-upgrade'")).rows).toEqual([{ reservation_id: file, count: 1 }]);
     expect((await fixture.admin.query("select brand_theme from workspaces where tenant_id=$1", [tenant])).rows[0].brand_theme).toBe("original");
     // Exercise the generated schema plus custom policies through the restricted app role.
-    const workspace = await createWorkspace(fixture.db, "shell-upgrade", "New shell workspace");
-    const contact = await createContact(fixture.db, "shell-upgrade", workspace.tenantId, { name: "Synthetic consent" });
-    const consent = await recordConsent(fixture.db, "shell-upgrade", workspace.tenantId, contact.id, { channel: "email", status: "granted", purpose: "marketing", noticeVersion: "notice-v1", source: "Test", evidence: "Test" });
-    expect(consent.recordedBy).toBe("shell-upgrade");
+    // The account above already owns a ministry (one owned ministry per account, 17 Dec 2026), so the new one is another person's.
+    await fixture.admin.query("insert into users (id,name,email) values ('shell-upgrade-two','Upgrade two','upgrade-two@example.test')");
+    const workspace = await createWorkspace(fixture.db, "shell-upgrade-two", "New shell workspace");
+    const contact = await createContact(fixture.db, "shell-upgrade-two", workspace.tenantId, { name: "Synthetic consent" });
+    const consent = await recordConsent(fixture.db, "shell-upgrade-two", workspace.tenantId, contact.id, { channel: "email", status: "granted", purpose: "marketing", noticeVersion: "notice-v1", source: "Test", evidence: "Test" });
+    expect(consent.recordedBy).toBe("shell-upgrade-two");
     await expect(fixture.admin.query("update contact_consents set evidence='changed'")).rejects.toThrow("append-only");
     expect((await fixture.admin.query("select policyname from pg_policies where policyname='migration_backfill'")).rows).toEqual([]);
   } finally { await fixture.close(); }

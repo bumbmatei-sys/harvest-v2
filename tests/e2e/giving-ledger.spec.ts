@@ -7,6 +7,7 @@ import { settleForAxe } from "./helpers/settle";
 import { expectFullWidthShell } from "./helpers/layout";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Giving > Income and expenses (ministry administration screens, founder approval 5 Dec 2026): the ledger at 1280 and 390, light and dark, with axe,
 // sideways-scroll and 44px checks, the phone header order, add, edit and void of an expense, the totals and charts of one currency at a time
@@ -96,7 +97,8 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(table.getByRole("row").filter({ hasText: "Supplies" })).toContainText("Winter outreach");
   await expect(table.getByRole("row").filter({ hasText: "Rent" })).toContainText("-$800.00");
   await expectFullWidthShell(page);
-  await expect(page.locator("[data-sidebar=sidebar]").first().getByRole("link", { name: "Income and expenses" })).toBeVisible();
+  // With the unified menu the ledger is a tab of Manage's Finance section.
+  await expect(unifiedNavOn ? await tabItem(page, "Income and expenses") : page.locator("[data-sidebar=sidebar]").first().getByRole("link", { name: "Income and expenses" })).toBeVisible();
   await audit(page, "ledger-1280", false);
 
   // Add an expense through the form (form-layout8 dialog).

@@ -115,34 +115,12 @@
   "AppWorkspacesFilesPage": {
     "pageTitle": "Storage"
   },
-  "AppWorkspacesPage": {
-    "yOURHARVEST": "YOUR HARVEST",
-    "yourWorkspaces": "Your ministries",
-    "aHomeForYourPeopleAndTheWork": "A home for your people and the work you do together.",
-    "role": "Role:",
-    "openWorkspace": "Open ministry",
-    "files": "Storage",
-    "noWorkspacesYet": "No ministries yet",
-    "youDonTHaveAWorkspaceYetCreate": "You don’t have a ministry yet. Create your first one below.",
-    "createAWorkspace": "Create a ministry",
-    "giveYourNextChapterAPlaceToGrow": "Give your next chapter a place to grow.",
-    "roleValue": "Role: {role}",
-    "roles": {
-      "owner": "owner",
-      "admin": "admin",
-      "member": "member",
-      "viewer": "viewer",
-      "collaborator": "collaborator",
-      "guest": "guest"
-    }
-  },
   "ComponentsAccessState": {
     "contactNotFound": "Person not found",
     "workspaceAccessDenied": "Ministry access denied",
     "thisContactIsNotAvailableInThisWorkspace": "This person is not available in this ministry. Return to People to continue.",
     "yourAccountDoesnTHaveAccessToThis": "Your account doesn’t have access to this ministry. Choose a ministry you belong to.",
     "backToContacts": "Back to people",
-    "yourWorkspaces": "Your ministries",
     "companyNotFound": "Organization not found",
     "thisCompanyIsNotAvailableInThisWorkspace": "This organization is not available in this ministry. Return to Organizations to continue.",
     "backToCompanies": "Back to organizations",
@@ -151,10 +129,10 @@
     "backToPipelines": "Back to pipelines",
     "importNotFound": "Import not found",
     "thisImportIsNotAvailableInThisWorkspace": "This import is not available in this ministry. Return to Imports to continue.",
-    "backToImports": "Back to imports"
+    "backToImports": "Back to imports",
+    "backToMinistry": "Back to your ministry"
   },
   "ComponentsAppShell": {
-    "yourWorkspaces": "Your ministries",
     "createMinistry": "Create a ministry",
     "searchMinistries": "Search ministries",
     "switchMinistry": "Switch ministry",
@@ -334,7 +312,29 @@
     "recurringGifts": "Recurring gifts",
     "givingImport": "Import statement",
     "receiptSettings": "Receipts",
-    "referrals": "Referrals"
+    "referrals": "Referrals",
+    "navManage": "Manage",
+    "navToday": "Today",
+    "navMyTasks": "My tasks",
+    "navProjects": "Projects",
+    "navConnections": "Connections",
+    "navAll": "All",
+    "navEmail": "Email",
+    "navTeam": "Team",
+    "navContent": "Content",
+    "navPages": "Pages",
+    "navFinance": "Finance",
+    "navFiles": "Files",
+    "navAutomations": "Automations",
+    "navSections": "In this section",
+    "navChoosePage": "{page}, choose a page",
+    "navDestinations": "Destinations",
+    "navCollapse": "Hide {section} sections",
+    "navExpand": "Show {section} sections",
+    "navSocialDashboard": "Social dashboard",
+    "navSocialAnalytics": "Social analytics",
+    "navNewsletterDashboard": "Newsletter dashboard",
+    "navNewsletterAnalytics": "Newsletter analytics"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -710,14 +710,43 @@
     "displaysTheMobileSidebar": "Displays the mobile sidebar.",
     "toggleSidebar": "Toggle Sidebar"
   },
-  "ComponentsWorkspaceForm": {
-    "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
-    "workspaceName": "Ministry name",
-    "pleaseWait": "Please wait…",
-    "createWorkspace": "Create ministry",
-    "chooseAMinistryType": "Choose a ministry type.",
+  "ComponentsStartMinistryWizard": {
+    "startAMinistry": "Start a ministry",
+    "brand": "Harvest",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Please try again.",
+    "stepCount": "Step {step} of {total}",
+    "progress": "Progress",
+    "typeTitle": "What kind of ministry is this?",
+    "nameTitle": "What is your ministry called?",
+    "goalTitle": "What would you like to do first?",
+    "types": {
+      "church": "Church",
+      "ministry_nonprofit": "Ministry or nonprofit",
+      "evangelist_missionary": "Evangelist or missionary"
+    },
+    "goals": {
+      "people": "Keep in touch with people",
+      "community": "Run a community",
+      "courses": "Share courses and resources",
+      "giving": "Receive gifts",
+      "campaigns": "Plan a project"
+    },
+    "nameLabel": "Ministry name",
+    "namePlaceholder": "Ministry name",
     "nameRequired": "Enter a ministry name.",
-    "nameTooLong": "Use 100 characters or fewer."
+    "nameTooLong": "Use 100 characters or fewer.",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "notNow": "Not now",
+    "create": "Create ministry",
+    "creating": "Creating…",
+    "couldNotConnect": "Could not connect. Please try again.",
+    "hintMove": "to move",
+    "hintContinue": "to continue",
+    "hintTo": "to",
+    "hintPick": "to pick an answer"
   },
   "LibConsentLabels": {
     "outreachFollowUp": "Outreach follow-up",
@@ -1042,7 +1071,9 @@
     "reviewRequestLimited": "Too many review requests today. Try again tomorrow.",
     "rightsExtensionNotAllowed": "The deadline can be extended once, with a reason, before the first deadline and to no more than three months after receipt.",
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
-    "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased."
+    "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",
+    "oneOwnedMinistryPerAccount": "You already own a ministry. Each account can own one ministry.",
+    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -2479,7 +2510,7 @@
     "emptyTitle": "No campaigns yet",
     "emptyDescription": "Start a campaign and it is saved as a draft while you set it up.",
     "emptyPage": "No campaigns on this page",
-    "backToCampaigns": "Back to campaigns",
+    "backToCampaigns": "Back to projects",
     "private": "Private to this ministry",
     "count": "{count, plural, one {# campaign} other {# campaigns}}",
     "page": "Page {page}",
@@ -2503,7 +2534,7 @@
       "multi": "Multiple locations",
       "online_hybrid": "Online / Hybrid"
     },
-    "details": "Campaign details",
+    "details": "Project details",
     "location": "Location",
     "dates": "Dates",
     "timeZone": "Time zone",
@@ -2513,7 +2544,7 @@
     "notSet": "Not set",
     "dashboardTitle": "Your campaign starts here",
     "dashboardDescription": "This dashboard is ready for campaign planning. Setup and tools will arrive in later releases.",
-    "draftNote": "This campaign is a private, unpublished draft.",
+    "draftNote": "This project is a private, unpublished draft.",
     "you": "You",
     "workspaceMember": "A ministry member",
     "draftNotFound": "Campaign draft not found",
@@ -3261,7 +3292,8 @@
     "church": "Church",
     "ministry_nonprofit": "Ministry or nonprofit",
     "evangelist_missionary": "Evangelist or missionary",
-    "creator": "Creator"
+    "creator": "Creator",
+    "optional": "Optional"
   },
   "ComponentsMinistrySettingsForm": {
     "save": "Save",
@@ -11558,19 +11590,19 @@
       "milestonesReached": "Milestones reached",
       "overdue": "{count, plural, one {# task is overdue} other {# tasks are overdue}}"
     },
-    "boardUnavailable": "This campaign has no board for that department.",
-    "assigneeIneligible": "Choose a ministry member who can edit campaigns.",
-    "milestoneUnavailable": "That milestone is not part of this campaign.",
+    "boardUnavailable": "This project has no board for that department.",
+    "assigneeIneligible": "Choose a ministry member who can edit projects.",
+    "milestoneUnavailable": "That milestone is not part of this project.",
     "taskNotFound": "Task not found.",
     "milestoneNotFound": "Milestone not found.",
     "versionConflict": "Someone else changed this. Reload and try again.",
-    "tooManyTasks": "This campaign has reached its task limit.",
+    "tooManyTasks": "This project has reached its task limit.",
     "columnFull": "This column is full.",
-    "tooManyMilestones": "This campaign has reached its milestone limit.",
+    "tooManyMilestones": "This project has reached its milestone limit.",
     "pageTitle": "Boards & tasks",
     "open": "Open boards",
     "openDescription": "Department task boards and milestones.",
-    "backToCampaign": "Back to campaign",
+    "backToCampaign": "Back to project",
     "general": "Whole campaign",
     "board": "Board",
     "boardOption": "{name} ({count})",
@@ -11631,18 +11663,18 @@
   },
   "CampaignBudget": {
     "managersOnly": "Only owners and admins can change the budget.",
-    "currencyUnsupported": "This campaign's budget currency can't be tracked here yet.",
+    "currencyUnsupported": "This project's budget currency can't be tracked here yet.",
     "currencyMismatch": "This budget already uses another currency.",
     "lineExists": "That category is already in the budget.",
     "lineNotFound": "Budget line not found.",
     "expenseNotFound": "Expense not found.",
     "versionConflict": "Someone else changed this. Reload and try again.",
     "conflict": "That could not be saved. Reload and try again.",
-    "tooManyExpenses": "This campaign has reached its expense limit.",
+    "tooManyExpenses": "This project has reached its expense limit.",
     "pageTitle": "Budget",
     "open": "Open budget",
     "openDescription": "Planned and spent amounts by category.",
-    "backToCampaign": "Back to campaign",
+    "backToCampaign": "Back to project",
     "recordOnly": "Records only. No money moves through Harvest.",
     "currencyNote": "Amounts in {currency}.",
     "planned": "Planned",
@@ -11661,7 +11693,7 @@
     "removeLineConfirm": "Expenses in this category stay and show as not planned.",
     "plannedAmount": "Planned amount",
     "expenses": "Expenses",
-    "expensesLabel": "Campaign expenses",
+    "expensesLabel": "Project expenses",
     "expensesEmpty": "No expenses yet",
     "expensesHidden": "Owners and admins see individual expenses.",
     "addExpense": "Add expense",
@@ -11696,10 +11728,32 @@
       "security_medical": "Security & medical",
       "administration": "Administration",
       "other": "Other"
-    }
+    },
+    "raised": "Raised"
+  },
+  "CampaignProject": {
+    "tabsLabel": "Project sections",
+    "tabs": {
+      "overview": "Overview",
+      "tasks": "Tasks",
+      "team": "Team",
+      "budget": "Budget"
+    },
+    "tasksProgress": "{done} of {total} tasks completed",
+    "tasksCompleted": "Tasks completed",
+    "teamMembers": "Team members",
+    "fundsRaised": "Funds raised",
+    "upcomingEvents": "Upcoming events",
+    "of": "of {total}",
+    "notShown": "Not shown",
+    "upcomingMilestones": "Upcoming milestones",
+    "noMilestones": "No upcoming milestones",
+    "milestoneTasks": "{done} of {total} tasks",
+    "noDate": "No date",
+    "morePeople": "+{count}"
   },
   "CampaignDashboard": {
-    "title": "Campaign overview",
+    "title": "Project setup",
     "departments": "Departments",
     "leadersAssigned": "Departments with a leader",
     "peoplePlaced": "People placed",
@@ -11716,9 +11770,9 @@
     "aMember": "A ministry member",
     "noDepartments": "No departments were included.",
     "tools": "Tools",
-    "toolsDescription": "What was turned on when the campaign was created.",
+    "toolsDescription": "What was turned on when the project was created.",
     "noTools": "No tools were enabled.",
-    "noConfiguration": "This campaign was not created with the setup wizard, so there is no configuration to show.",
+    "noConfiguration": "This project was not created with the setup wizard, so there is no configuration to show.",
     "notYet": "Not tracked yet",
     "notYetDescription": "No figure is shown for these yet.",
     "budgetStat": "Budget spent",
@@ -11733,15 +11787,15 @@
       "funding": "Funding",
       "tasks": "Tasks"
     },
-    "cover": "Campaign cover",
+    "cover": "Project cover",
     "connect": "Registration & follow-up",
-    "connectDescription": "What was chosen when the campaign was created. Nothing is published or sent until you do it.",
+    "connectDescription": "What was chosen when the project was created. Nothing is published or sent until you do it.",
     "noConnect": "Nothing was turned on.",
     "openLinks": "Open the response QR links",
     "budget": "Budget & fundraising",
-    "budgetDescription": "Settings chosen when the campaign was created. Nothing is collected or raised through them.",
+    "budgetDescription": "Settings chosen when the project was created. Nothing is collected or raised through them.",
     "estimated": "Estimated budget",
-    "fundraising": "Campaign fundraising",
+    "fundraising": "Project fundraising",
     "goal": "Fundraising goal",
     "online": "Online donations",
     "on": "On",
@@ -12626,11 +12680,11 @@
     "title": "Events",
     "stat": "Events",
     "create": "New event",
-    "empty": "No events in this campaign yet.",
+    "empty": "No events in this project yet.",
     "add": "Add an event",
     "search": "Search events",
     "noMatch": "No events found",
-    "remove": "Remove {title} from this campaign",
+    "remove": "Remove {title} from this project",
     "draft": "Draft"
   },
   "GivePage": {
@@ -13491,7 +13545,7 @@
     }
   },
   "CampaignCharts": {
-    "title": "Campaign charts",
+    "title": "Project charts",
     "range": "Date range",
     "lastDays": "Last {days} days",
     "day": "Day",
@@ -13511,7 +13565,7 @@
     "over": "Over budget",
     "noBudget": "No budget yet",
     "signups": "Event sign-ups",
-    "signupsCaption": "People signed up for the campaign's events, by event day",
+    "signupsCaption": "People signed up for the project's events, by event day",
     "signedUp": "Signed up",
     "noSignups": "No linked events yet",
     "tasks": "Tasks by department",
@@ -13550,7 +13604,8 @@
     "resources": "Free resources",
     "responseRights": "Response preferences",
     "ministry": "Switch to ministry",
-    "deleteAccount": "Delete account"
+    "deleteAccount": "Delete account",
+    "startMinistry": "Start a ministry"
   },
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",

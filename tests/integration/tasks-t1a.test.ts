@@ -322,7 +322,7 @@ describe("CRM link labels under Office access", () => {
     expect(await getTask(f.db, viewer, tenant, linked)).toMatchObject({ contactName: null, companyName: "Purple Cloth Co", dealName: "Cloth order" });
     const today = zonedDay(new Date()), to = zonedDay(new Date(Date.now() + 2 * 86_400_000));
     const calendar = await listTaskCalendar(f.db, tasksOnly, tenant, taskCalendarQuery.parse({ from: today, to }));
-    expect(calendar.tasks.find((task) => task.id === linked)).toEqual({ id: linked, title: "Linked", status: "open", dueAt: expect.any(Date), priority: "none", repeat: "none", projectId: null, projectColor: null });
+    expect(calendar.tasks.find((task) => task.id === linked)).toEqual({ id: linked, title: "Linked", status: "open", dueAt: expect.any(Date), priority: "none", repeat: "none", campaignId: null, isMilestone: false, projectId: null, projectColor: null });
   });
   it("refuses a CRM link from a writer without CRM read", async () => {
     await rejects(createTask(f.db, tasksOnly, tenant, { title: "Sneaky", contactId: person }), 404);

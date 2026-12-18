@@ -221,7 +221,7 @@ const reviewedNotExported = {
     crm_rights_requests: "handler_id",
     crm_saved_views: "created_by owner_user_id",
     crm_task_subtasks: "done_by",
-    crm_tasks: "assignee_user_id created_by",
+    crm_tasks: "assignee_user_id completed_by created_by",
     followup_cases: "assignee_id",
     crm_webhook_endpoints: "created_by",
     newsletter_audiences: "created_by",

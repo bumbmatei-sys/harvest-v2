@@ -10,6 +10,7 @@ import { createContact } from "../../src/server/contacts";
 import { createDeal, listPipelines, moveDeal, updateStage } from "../../src/server/crm-deals";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -41,7 +42,7 @@ beforeAll(async () => {
   clients = new Pool({ connectionString: fixture.appURL, max: 4 });
   await fixture.db.insert(schema.users).values([owner, member, downgraded].map((id) => ({ id, email: email(id), name: id })));
   workspaceId = (await createWorkspace(fixture.db, owner, "Synthetic confirmation ministry")).tenantId;
-  otherWorkspace = (await createWorkspace(fixture.db, owner, "Synthetic other ministry")).tenantId;
+  otherWorkspace = (await createLegacyWorkspace(fixture.db, owner, "Synthetic other ministry")).tenantId;
   for (const actor of [member, downgraded]) await putMember(fixture.db, owner, workspaceId, email(actor), "member");
   await putMember(fixture.db, owner, otherWorkspace, email(member), "member");
 });

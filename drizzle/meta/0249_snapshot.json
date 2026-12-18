@@ -1,6 +1,6 @@
 {
   "id": "4473c82b-441e-4ad3-8a01-49939b367e59",
-  "prevId": "c0086bb3-9a6c-40ca-b6d1-8b5165a7cb66",
+  "prevId": "c38ba110-2d52-4e68-a376-f1c5499bdc9b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19722,7 +19722,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -29428,6 +29428,31 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_milestone": {
+          "name": "is_milestone",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "milestone_id": {
+          "name": "milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_by": {
+          "name": "completed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -29782,6 +29807,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "crm_tasks_completed_by_users_id_fk": {
+          "name": "crm_tasks_completed_by_users_id_fk",
+          "tableFrom": "crm_tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "completed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "crm_tasks_assignee_user_id_users_id_fk": {
           "name": "crm_tasks_assignee_user_id_users_id_fk",
           "tableFrom": "crm_tasks",
@@ -29867,6 +29905,55 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "crm_tasks_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "crm_tasks_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "crm_tasks",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_campaign_project": {
+          "name": "task_campaign_project",
+          "tableFrom": "crm_tasks",
+          "tableTo": "task_projects",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_campaign_milestone": {
+          "name": "task_campaign_milestone",
+          "tableFrom": "crm_tasks",
+          "tableTo": "crm_tasks",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id",
+            "milestone_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -29878,9 +29965,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "task_campaign_identity": {
+          "name": "task_campaign_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "task_milestone_scope": {
+          "name": "task_milestone_scope",
+          "value": "\"crm_tasks\".\"milestone_id\" is null or (\"crm_tasks\".\"campaign_id\" is not null and not \"crm_tasks\".\"is_milestone\")"
+        },
         "crm_task_board_position": {
           "name": "crm_task_board_position",
           "value": "\"crm_tasks\".\"board_position\" >= 0"
@@ -44306,60 +44407,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.note_folders": {
-      "name": "note_folders",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "note_folders_user_id_users_id_fk": {
-          "name": "note_folders_user_id_users_id_fk",
-          "tableFrom": "note_folders",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "note_folders_user_id_id_pk": {
-          "name": "note_folders_user_id_id_pk",
-          "columns": [
-            "user_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.notification_area_preferences": {
       "name": "notification_area_preferences",
       "schema": "",
@@ -45959,114 +46006,6 @@
           "value": "jsonb_typeof(\"outbox_events\".\"payload\") = 'object' and octet_length(\"outbox_events\".\"payload\"::text) <= 65536"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.personal_notes": {
-      "name": "personal_notes",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "folder_id": {
-          "name": "folder_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pinned": {
-          "name": "pinned",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "source": {
-          "name": "source",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "personal_notes_user_id_users_id_fk": {
-          "name": "personal_notes_user_id_users_id_fk",
-          "tableFrom": "personal_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "personal_notes_user_id_folder_id_note_folders_user_id_id_fk": {
-          "name": "personal_notes_user_id_folder_id_note_folders_user_id_id_fk",
-          "tableFrom": "personal_notes",
-          "tableTo": "note_folders",
-          "columnsFrom": [
-            "user_id",
-            "folder_id"
-          ],
-          "columnsTo": [
-            "user_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "personal_notes_user_id_id_pk": {
-          "name": "personal_notes_user_id_id_pk",
-          "columns": [
-            "user_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.platform_staff": {
@@ -50908,6 +50847,18 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "department": {
+          "name": "department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -50980,7 +50931,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"task_projects\".\"archived_at\" is null",
+          "where": "\"task_projects\".\"archived_at\" is null and \"task_projects\".\"campaign_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -51033,6 +50984,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "task_projects_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "task_projects_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "task_projects",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -51044,9 +51010,32 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "task_project_department": {
+          "name": "task_project_department",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "department"
+          ]
+        },
+        "task_project_campaign_identity": {
+          "name": "task_project_campaign_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "task_project_scope": {
+          "name": "task_project_scope",
+          "value": "(\"task_projects\".\"campaign_id\" is null) = (\"task_projects\".\"department\" is null)"
+        },
         "task_project_name": {
           "name": "task_project_name",
           "value": "length(btrim(\"task_projects\".\"name\")) between 1 and 80 and \"task_projects\".\"name\" = btrim(\"task_projects\".\"name\")"
@@ -51692,6 +51681,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -51733,6 +51728,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "volunteer_roles",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -51744,9 +51754,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "campaign_department_role": {
+          "name": "campaign_department_role",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "department"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "campaign_department_required": {
+          "name": "campaign_department_required",
+          "value": "\"volunteer_roles\".\"campaign_id\" is null or \"volunteer_roles\".\"department\" is not null"
+        },
         "volunteer_role_name": {
           "name": "volunteer_role_name",
           "value": "length(btrim(\"volunteer_roles\".\"name\")) between 1 and 120 and length(\"volunteer_roles\".\"description\") <= 2000"
@@ -51980,6 +52004,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "leader": {
+          "name": "leader",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "start_date": {
           "name": "start_date",
@@ -52999,6 +53030,168 @@
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.note_folders": {
+      "name": "note_folders",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "note_folders_user_id_users_id_fk": {
+          "name": "note_folders_user_id_users_id_fk",
+          "tableFrom": "note_folders",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "note_folders_user_id_id_pk": {
+          "name": "note_folders_user_id_id_pk",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.personal_notes": {
+      "name": "personal_notes",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "folder_id": {
+          "name": "folder_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "source": {
+          "name": "source",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "personal_notes_user_id_users_id_fk": {
+          "name": "personal_notes_user_id_users_id_fk",
+          "tableFrom": "personal_notes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "personal_notes_user_id_folder_id_note_folders_user_id_id_fk": {
+          "name": "personal_notes_user_id_folder_id_note_folders_user_id_id_fk",
+          "tableFrom": "personal_notes",
+          "tableTo": "note_folders",
+          "columnsFrom": [
+            "user_id",
+            "folder_id"
+          ],
+          "columnsTo": [
+            "user_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "personal_notes_user_id_id_pk": {
+          "name": "personal_notes_user_id_id_pk",
+          "columns": [
+            "user_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

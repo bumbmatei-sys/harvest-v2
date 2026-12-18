@@ -161,8 +161,11 @@ export function useSectionSwipe(tab: PhoneTab | null, pathname: string): Section
     };
     if (!reveal || !surface || !node || typeof node.animate !== "function") { hide(); return; }
     surface.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REVEAL_MS, easing: "ease-out" });
-    fading.current = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: "ease-out", fill: "forwards" });
-    fading.current.finished.then(hide, () => undefined);
+    const fade = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: "ease-out", fill: "forwards" });
+    fading.current = fade;
+    // Once the placeholder is hidden its finished fade is released too: a finished animation that keeps its fill is still listed by document.getAnimations(), so a page that
+    // waits for "no animations" (a colour check) would wait for ever.
+    fade.finished.then(() => { hide(); if (!placeholderShown.current) fade.cancel(); }, () => undefined);
   }, [measure, placeIndicator, resetSurface]);
 
   // The new section has rendered (before paint): show it once the slide has ended. Any other address (a redirect, the dock, the back button)

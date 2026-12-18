@@ -4,6 +4,7 @@ import { expect as check, test, type Browser, type Locator, type Page } from "./
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { openSection, pageMenuTrigger, tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
 
 // Settings pop-up (profile menu) and the regrouped sidebar. Screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
@@ -71,13 +72,33 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   const base = `/workspaces/${tenant}`;
   await page.goto(`${base}/crm/people`); await ready(page);
   const nav = sidebarNav(page);
-  for (const group of ["Office", "People", "Connect", "Ministry"]) await expect(nav.getByRole("button", { name: group, exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
-  // Giving is a sidebar group since CW-10 and fundraising pledges: Ways to give and Fundraising are live rows (owners and admins, non-production).
-  await expect(nav.getByRole("button", { name: "Giving", exact: true })).toBeVisible();
-  for (const row of ["Ways to give", "Fundraising"]) await expect(nav.getByRole("link", { name: row, exact: true })).toBeVisible();
-  for (const hidden of ["CRM fields", "Pipeline settings", "Appearance", "Ministry settings", "Social accounts"]) await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
-  for (const shown of ["Storage", "People", "Organizations", "Pipelines", "Tasks", "Imports", "Follow-up", "Campaigns"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
+  if (unifiedNavOn) {
+    // Unified menu: five destinations, no Settings destination or rows; Giving's rows are Manage's Finance section; the other pages are tabs.
+    await expect(nav.locator("[data-nav-destination-link]")).toHaveText(["Home", "Connect", "Inbox", "Publish", "Manage"]);
+    await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
+    for (const hidden of ["CRM fields", "Pipeline settings", "Appearance", "Ministry settings", "Social accounts"]) await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+    for (const shown of ["People", "Projects", "Connections"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
+    for (const tab of ["Organizations", "Pipelines", "Imports"]) await expect(await tabItem(page, tab)).toBeVisible();
+    await openSection(page, "Files");
+    await expect(page).toHaveURL(`${base}/files`);
+    await openSection(page, "Finance");
+    await expect(page).toHaveURL(`${base}/giving/fundraising`);
+    for (const row of ["Fundraising", "Ways to give"]) await expect(await tabItem(page, row)).toBeVisible();
+    await openSection(page, "Connections");
+    await expect(await tabItem(page, "Follow-up")).toBeVisible();
+    await openSection(page, "Projects");
+    await expect(page).toHaveURL(`${base}/campaigns`);
+    await openSection(page, "My tasks");
+    await expect(page).toHaveURL(`${base}/crm/tasks`);
+  } else {
+    for (const group of ["Office", "People", "Connect", "Ministry"]) await expect(nav.getByRole("button", { name: group, exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
+    // Giving is a sidebar group since CW-10 and fundraising pledges: Ways to give and Fundraising are live rows (owners and admins, non-production).
+    await expect(nav.getByRole("button", { name: "Giving", exact: true })).toBeVisible();
+    for (const row of ["Ways to give", "Fundraising"]) await expect(nav.getByRole("link", { name: row, exact: true })).toBeVisible();
+    for (const hidden of ["CRM fields", "Pipeline settings", "Appearance", "Ministry settings", "Social accounts"]) await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+    for (const shown of ["Storage", "People", "Organizations", "Pipelines", "Tasks", "Imports", "Follow-up", "Campaigns"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
+  }
   for (const path of ["/crm/settings/fields", "/crm/settings/pipelines", "/appearance", "/settings", "/social/accounts", "/files", "/campaigns", "/connect/follow-up"]) {
     const response = await page.goto(`${base}${path}`);
     expect(response?.status(), path).toBe(200);
@@ -157,19 +178,43 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page)).toHaveCount(0);
 
   // ---- Public sidebar: Social media, Newsletter, Website and Courses and products groups are live -------------------------------------------------------------------
-  await page.getByRole("tab", { name: "Public", exact: true }).click();
-  await expect(nav.getByRole("button", { name: "Social media", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Planner", exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Newsletter", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Campaigns", exact: true })).toBeVisible();
-  await expect(nav.getByRole("button", { name: "Website", exact: true })).toBeVisible(); // Link in bio (owners and admins)
-  // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
-  await expect(nav.getByRole("button", { name: "Courses and products", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Courses", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Products", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Audience", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Sign-up forms", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Sender", exact: true })).toBeVisible();
+  if (unifiedNavOn) {
+    // Unified menu: the Planner is Publish's Calendar; the other Public pages are the tab rows of Content, Pages, Products, People and Connections.
+    await expect(nav.getByRole("link", { name: "Calendar", exact: true }).last()).toHaveAttribute("aria-current", "page");
+    await openSection(page, "Content");
+    for (const tab of ["Campaigns", "Blog", "Ads", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
+    // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
+    await openSection(page, "Products");
+    for (const tab of ["Courses", "Products"]) await expect(await tabItem(page, tab)).toBeVisible();
+    await openSection(page, "People");
+    await expect(await tabItem(page, "Audience")).toBeVisible();
+    await openSection(page, "Connections");
+    await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
+    // Pages opens the Ministry page first, with its title dropdown; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps; the header title dropdown stays.
+    await openSection(page, "Pages");
+    await expect(page).toHaveURL(`${base}/church-profile`);
+    await expect(pageMenuTrigger(page)).toBeVisible();
+    await (await tabItem(page, "Link in bio")).click(); // not openTab: the editor takes the page over, so the title is asserted after
+    await expect(page).toHaveURL(`${base}/link-in-bio`);
+    await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
+    await expect(pageMenuTrigger(page)).toHaveText("Link in bio"); // the editor keeps the header, so Pages stays reachable from its title dropdown
+    expect(await tabNames(page)).toEqual(["Ministry page", "Link in bio"]);
+    await page.goto(`${base}/social/planner`); await ready(page);
+  } else {
+    await page.getByRole("tab", { name: "Public", exact: true }).click();
+    await expect(nav.getByRole("button", { name: "Social media", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Planner", exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Newsletter", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Campaigns", exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Website", exact: true })).toBeVisible(); // Link in bio (owners and admins)
+    // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
+    await expect(nav.getByRole("button", { name: "Courses and products", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Courses", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Products", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Audience", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Sign-up forms", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Sender", exact: true })).toBeVisible();
+  }
 
   // ---- Roles: a member and a viewer see only You --------------------------------------------------------------------------------------------
   for (const role of ["admin", "member", "viewer"]) {

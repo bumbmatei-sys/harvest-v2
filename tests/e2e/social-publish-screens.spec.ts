@@ -8,6 +8,7 @@ import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { platformLabels } from "../../src/lib/social/labels";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Social Publish screens: accounts, composer (rings, media, options, review), queue, calendar and drafts, against the real Publish routes with the
 // non-production fake provider. Media bytes are not inspected here (no media inspector exists), so the media routes are answered by the test and the
@@ -155,24 +156,39 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const scheme of ["light", "dark"] as const) {
     await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    await page.getByRole("tab", { name: "Public" }).click();
-    await expect(sidebar.getByRole("button", { name: "Social media" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Planner" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
-    for (const hidden of ["Compose", "Calendar", "Queue"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
-    await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
-    await page.getByRole("tab", { name: "Operations" }).click();
-    // Social accounts left the Operations sidebar: it lives in the Settings pop-up (Connections) and the Planner button.
-    await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
-    await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
-    await page.getByRole("tab", { name: "Public" }).click();
+    if (unifiedNavOn) {
+      // Unified menu: the Social media group is Publish (its Calendar section is the Planner) and Inbox's Social section; Compose, Calendar and Queue are the Planner page's own tabs, not sidebar rows.
+      // The accounts page is a settings page, so no destination is open: unfold Publish (the Planner is its Calendar section) and Inbox.
+      await sidebar.getByRole("button", { name: "Show Publish sections" }).click();
+      await expect(sidebar.getByRole("link", { name: "Calendar", exact: true }).last()).toBeVisible();
+      await sidebar.getByRole("button", { name: "Show Inbox sections" }).click();
+      await expect(sidebar.getByRole("link", { name: "Social", exact: true })).toBeVisible();
+      for (const hidden of ["Compose", "Queue", "Planner"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
+      // Social accounts are in the Settings pop-up (Connections) and the Planner button, not the sidebar.
+      await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
+    } else {
+      await page.getByRole("tab", { name: "Public" }).click();
+      await expect(sidebar.getByRole("button", { name: "Social media" })).toBeVisible();
+      await expect(sidebar.getByRole("link", { name: "Planner" })).toBeVisible();
+      await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+      for (const hidden of ["Compose", "Calendar", "Queue"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });
+      await page.getByRole("tab", { name: "Operations" }).click();
+      // Social accounts left the Operations sidebar: it lives in the Settings pop-up (Connections) and the Planner button.
+      await expect(sidebar.getByRole("link", { name: "Social accounts" })).toHaveCount(0);
+      await sidebar.screenshot({ path: `${shots}/sidebar-settings-1280-${scheme}.png`, animations: "disabled" });
+      await page.getByRole("tab", { name: "Public" }).click();
+    }
     await page.setViewportSize({ width: 360, height: 800 });
     await sidebarSession.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 2, mobile: false });
     // Phones get the phone menu (founder default, 4 Dec 2026) instead of the sidebar drawer: the Publish tab's page pills list the Planner
     // (phone label Scheduled, as in the prototype).
     await page.goto(`/workspaces/${tenant}/crm/people`);
     await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
-    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
+    // Scheduled is Publish's Calendar section with the unified menu (the top row), a page pill of the Social section before.
+    await expect(unifiedNavOn ? page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Calendar" }) : page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();

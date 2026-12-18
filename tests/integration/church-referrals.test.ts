@@ -32,9 +32,9 @@ import { deleteMyAccount } from "../../src/server/account-deletion";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
-import { createWorkspace } from "../../src/server/workspaces";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const sender = "referral-sender", receiver = "referral-receiver", admin = "referral-recipient-admin";
 const liaison = "referral-liaison", colleague = "referral-colleague", member = "referral-member";
@@ -94,9 +94,10 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await f.admin.query("delete from church_referral_limits");
-  sending = (await createWorkspace(f.db, sender, sendingName, "church")).tenantId;
-  receiving = (await createWorkspace(f.db, receiver, receivingName, "church")).tenantId;
-  other = (await createWorkspace(f.db, stranger, "Other Test Chapel", "church")).tenantId;
+  // Each test re-seeds these ministries for the same people, so they are written as grandfathered rows (17 Dec 2026 rule not re-applied).
+  sending = (await createLegacyWorkspace(f.db, sender, sendingName, "church")).tenantId;
+  receiving = (await createLegacyWorkspace(f.db, receiver, receivingName, "church")).tenantId;
+  other = (await createLegacyWorkspace(f.db, stranger, "Other Test Chapel", "church")).tenantId;
   await saveMinistryProfile(f.db, sender, sending, publicProfile(sendingName));
   await saveMinistryProfile(f.db, receiver, receiving, publicProfile(receivingName));
   await saveMinistryProfile(f.db, stranger, other, publicProfile("Other Test Chapel"));

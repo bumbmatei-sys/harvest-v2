@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as playwrightExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signIn, origin } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 
 // Kit PR 2: the ministry switcher lives in the profile-picture (account) menu.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -34,9 +36,10 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   test.setTimeout(240_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await signIn(page);
+  const me = `kit-switcher-${randomUUID()}@example.test`;
+  await signIn(page, me);
   const grace = await createMinistry(page, "Grace Church");
-  const hope = await createMinistry(page, "Hope Outreach");
+  const hope = await ministryOwnedBy(browser, me, "Hope Outreach");
   // A second person joins Grace Church as an admin, so the role and the member count differ per ministry.
   const other = await guest(browser);
   const added = await page.request.put(`/api/workspaces/${grace}/members`, { headers: { origin }, data: { email: other.email, role: "admin" } });
@@ -58,10 +61,11 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   await expect(current.locator('[data-slot="avatar"]')).toHaveText("GC");
   await expect(current.locator("svg.lucide-check")).toHaveCount(1);
   await expect(other1).not.toHaveAttribute("aria-current", "true");
-  await expect(other1).toContainText("Owner · 1 member");
+  await expect(other1).toContainText("Admin · 2 members");
   await expect(other1.locator("svg.lucide-check")).toHaveCount(0);
-  await expect(menu.getByRole("menuitem", { name: "Your ministries", exact: true })).toHaveAttribute("href", "/workspaces");
-  await expect(menu.getByRole("menuitem", { name: "Create a ministry", exact: true })).toHaveAttribute("href", "/workspaces#create-workspace");
+  // Ministry list only: no Your ministries row, and no Create a ministry for an account that already owns one (17 Dec 2026).
+  await expect(menu.getByRole("menuitem", { name: "Your ministries", exact: true })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Create a ministry", exact: true })).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/switcher-desktop.png` });
   // Selecting navigates exactly like the old switcher: to the ministry's people list.
   await other1.click();
@@ -87,20 +91,21 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   await other.context.close();
 });
 
-test("ministry search appears only above five ministries, filters and is keyboard operable", async ({ page }) => {
+test("ministry search appears only above five ministries, filters and is keyboard operable", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await signIn(page);
+  const me = `kit-search-${randomUUID()}@example.test`;
+  await signIn(page, me);
   const names = ["Alpha Church", "Bethel Mission", "Cedar Outreach", "Delta Fellowship", "Eden Chapel"];
   let first = "";
-  for (const name of names) { const id = await createMinistry(page, name); first ||= id; }
+  for (const name of names) { const id = await ministryOwnedBy(browser, me, name); first ||= id; }
   await page.goto(`/workspaces/${first}/crm/people`);
   // Five ministries: all listed in the menu, no search.
   let menu = await openAccountMenu(page);
   await expect(menu.getByRole("menuitem").filter({ has: page.locator("[data-workspace-name]") })).toHaveCount(5);
   await expect(menu.getByRole("menuitem", { name: "Switch ministry", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await createMinistry(page, "Fountain Parish");
+  await ministryOwnedBy(browser, me, "Fountain Parish");
   await page.reload();
   // Six ministries: the menu shows the current one and a Switch ministry item; the search lives in a dialog.
   menu = await openAccountMenu(page);
@@ -118,7 +123,7 @@ test("ministry search appears only above five ministries, filters and is keyboar
   const options = dialog.getByRole("option");
   await expect(options).toHaveCount(6);
   await expect(options.filter({ hasText: "Alpha Church" }).locator("svg.lucide-check")).toHaveCount(1);
-  await expect(options.first()).toContainText("Owner · 1 member");
+  await expect(options.first()).toContainText("Admin · 2 members");
   await page.screenshot({ path: `${evidence}/switcher-search-desktop.png` });
   await page.keyboard.type("bet");
   await expect(options).toHaveCount(1);
@@ -143,12 +148,13 @@ test("ministry search appears only above five ministries, filters and is keyboar
   await expect(page.getByRole("link", { name: "Fountain Parish", exact: true })).toBeVisible();
 });
 
-test("switcher: 44px targets, axe and no overflow at five widths in light and dark; phone sheet closes on select", async ({ page }) => {
+test("switcher: 44px targets, axe and no overflow at five widths in light and dark; phone sheet closes on select", async ({ page, browser }) => {
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
-  await signIn(page);
+  const me = `kit-phone-${randomUUID()}@example.test`;
+  await signIn(page, me);
   let current = "";
-  for (const name of ["Alpha Church", "Bethel Mission", "Cedar Outreach", "Delta Fellowship", "Eden Chapel", "Fountain Parish", "A deliberately long ministry name that has to truncate inside the account menu panel"]) { const id = await createMinistry(page, name); current ||= id; }
+  for (const name of ["Alpha Church", "Bethel Mission", "Cedar Outreach", "Delta Fellowship", "Eden Chapel", "Fountain Parish", "A deliberately long ministry name that has to truncate inside the account menu panel"]) { const id = await ministryOwnedBy(browser, me, name); current ||= id; }
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
   for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 });
@@ -193,7 +199,8 @@ test("account menu for a person with no ministry passes axe and offers the creat
   await signIn(page);
   for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/workspaces");
+    // /workspaces/new is a full-screen onboarding page without the shell (18 Dec 2026), so the no-ministry account menu is checked on /profile.
+    await page.goto("/profile");
     await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
@@ -228,7 +235,8 @@ test("the switcher counts everyone with access and names the collaborator and gu
   for (const [person, label] of [[partner, "Collaborator"], [visitor, "Guest"]] as const) {
     await person.page.setViewportSize({ width: 1280, height: 900 });
     await person.page.goto("/workspaces");
-    await expect(person.page.getByText(`Role: ${label.toLowerCase()}`, { exact: true })).toBeVisible();
+    // The landing rule sends a staff member to their ministry's Home (the role's label is in the switcher, checked below).
+    await expect(person.page).toHaveURL(new RegExp(`/workspaces/${grace}/home$`));
     await expect(person.page.locator('[data-hydrated="true"]')).toHaveCount(1);
     await openAccountMenu(person.page);
     await expect(ministryItem(person.page, "Grace Church")).toContainText(`${label} · 3 members`);

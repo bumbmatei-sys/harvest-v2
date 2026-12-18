@@ -86,10 +86,11 @@ async function checkMember(tx: Transaction, tenantId: string, userId: string | n
 }
 /** A task can join an active project only; the share lock keeps the project from being archived until this transaction ends. */
 async function checkProject(tx: Transaction, tenantId: string, projectId: string | null | undefined) {
-  if (!projectId) return;
-  const [row] = await tx.select({ archivedAt: taskProjects.archivedAt }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, projectId))).for("share");
+  if (!projectId) return null;
+  const [row] = await tx.select({ archivedAt: taskProjects.archivedAt, campaignId: taskProjects.campaignId }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, projectId))).for("share");
   if (!row) throw missingProject();
   if (row.archivedAt) throw archivedProject();
+  return row.campaignId;
 }
 /** The next free board position at the end of a project's column (0 for a task without a project). */
 async function endOfColumn(tx: Transaction, tenantId: string, projectId: string | null, status: TaskStatus, except?: string) {
@@ -138,7 +139,8 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
   if (access) requireLinkRead(access, relations);
   await readTaskRelations(tx, tenantId, relations);
   await checkMember(tx, tenantId, input.assigneeUserId);
-  await checkProject(tx, tenantId, projectId);
+  const campaign = await checkProject(tx, tenantId, projectId);
+  if (campaign && (Object.values(relations).some(Boolean) || (access && !can(access, "campaigns:write")))) throw invalidTask();
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [task] = await tx.insert(crmTasks).values({
@@ -243,7 +245,13 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   requireLinkRead(access, relationInput);
   await readTaskRelations(tx, tenantId, relationInput);
   if (changed.includes("assigneeUserId")) await checkMember(tx, tenantId, input.assigneeUserId);
-  if (changed.includes("projectId")) await checkProject(tx, tenantId, projectId);
+  const targetCampaign = changed.includes("projectId") ? await checkProject(tx, tenantId, projectId) : current.campaignId;
+  if (current.campaignId && targetCampaign !== current.campaignId) throw invalidTask();
+  if (targetCampaign && (!can(access, "campaigns:write") || relationKeys.some(key => input[key])
+    || current.contactId || current.companyId || current.opportunityId)) throw invalidTask();
+  if (archive === "archive" && current.isMilestone) {
+    await tx.update(crmTasks).set({ milestoneId: null }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.milestoneId, id)));
+  }
   const subtaskChange = subtasks ? await replaceSubtasks(tx, userId, tenantId, id, subtasks) : null;
   const moved = changed.includes("status") || changed.includes("projectId");
   const boardPosition = position !== undefined ? position : moved ? await endOfColumn(tx, tenantId, projectId, status, id) : current.boardPosition;
@@ -341,7 +349,7 @@ const taskColumns = {
   id: crmTasks.id, title: crmTasks.title, body: crmTasks.body, status: crmTasks.status, priority: crmTasks.priority, dueAt: crmTasks.dueAt,
   assigneeUserId: crmTasks.assigneeUserId, contactId: crmTasks.contactId, companyId: crmTasks.companyId, opportunityId: crmTasks.opportunityId,
   completedAt: crmTasks.completedAt, archivedAt: crmTasks.archivedAt, version: crmTasks.version, createdAt: crmTasks.createdAt, updatedAt: crmTasks.updatedAt, createdBy: crmTasks.createdBy,
-  projectId: crmTasks.projectId, boardPosition: crmTasks.boardPosition, repeat: crmTasks.repeat, seriesId: crmTasks.seriesId,
+  campaignId: crmTasks.campaignId, isMilestone: crmTasks.isMilestone, milestoneId: crmTasks.milestoneId, projectId: crmTasks.projectId, boardPosition: crmTasks.boardPosition, repeat: crmTasks.repeat, seriesId: crmTasks.seriesId,
 };
 type TaskSelect = { [K in keyof typeof taskColumns]: TaskRow[K] };
 /**
@@ -412,6 +420,7 @@ async function taskFilters(tx: Transaction, userId: string, tenantId: string, qu
       : query.due === "upcoming" ? gte(crmTasks.dueAt, end) : query.due === "none" ? isNull(crmTasks.dueAt) : undefined,
     query.related === "person" ? isNotNull(crmTasks.contactId) : query.related === "company" ? isNotNull(crmTasks.companyId) : query.related === "deal" ? isNotNull(crmTasks.opportunityId)
       : query.related === "none" ? and(isNull(crmTasks.contactId), isNull(crmTasks.companyId), isNull(crmTasks.opportunityId)) : undefined,
+    query.campaign ? eq(crmTasks.campaignId, query.campaign) : undefined,
     query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project),
     query.q ? or(ilike(crmTasks.title, pattern), ilike(crmTasks.body, pattern)) : undefined,
   ];
@@ -472,10 +481,11 @@ export function listTaskCalendar(db: Database, userId: string, workspace: string
       if (!project) throw missingProject();
     }
     const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, status: crmTasks.status, dueAt: crmTasks.dueAt, priority: crmTasks.priority, repeat: crmTasks.repeat,
-      projectId: crmTasks.projectId, projectColor: taskProjects.color })
+      campaignId: crmTasks.campaignId, isMilestone: crmTasks.isMilestone, projectId: crmTasks.projectId, projectColor: taskProjects.color })
       .from(crmTasks).leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
       .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
         query.scope === "mine" ? eq(crmTasks.assigneeUserId, userId) : undefined,
+        query.campaign ? eq(crmTasks.campaignId, query.campaign) : undefined,
         query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project)))
       .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(CALENDAR_LIMIT + 1);
     return { tasks: rows.slice(0, CALENDAR_LIMIT), truncated: rows.length > CALENDAR_LIMIT };

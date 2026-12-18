@@ -43,7 +43,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ tenant
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(companyId).success) return <AccessState missing kind="company" href={back} />;
   const result = await Promise.all([getWorkspace(getDb(), session.user.id, tenantId), getCompany(getDb(), session.user.id, tenantId, companyId), getTimeline(getDb(), session.user.id, tenantId, "company", companyId), getRecordCustomFields(getDb(), session.user.id, tenantId, "company", companyId)])
     .catch((error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
-  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} kind="company" href={result.status === 404 ? back : "/workspaces"} />;
+  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} kind="company" href={result.status === 404 ? back : "/"} />;
   const [workspace, company, activity, custom] = result, writable = can(workspace.role, "companies:write");
   // Related deals are shown only to members who can read deals (every role today).
   const related = can(workspace.role, "opportunities:read") ? await listRelatedDeals(getDb(), session.user.id, tenantId, "company", companyId) : null;

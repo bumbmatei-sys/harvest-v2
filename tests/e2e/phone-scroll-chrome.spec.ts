@@ -3,6 +3,7 @@ import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { revealPhoneTabs } from "./helpers/phone-menu";
+import { openTab, unifiedNavOn } from "./helpers/unified-nav";
 
 // Phones hide the bottom tab bar on scroll down (founder, 12 Dec 2026): the tab bar slides away, the dock's pill row slides down into its place,
 // and both come back on scroll up; the top bar stays. Ministry list (scrolls inside #main-content) and a free app page (scrolls the window), at 390;
@@ -32,15 +33,19 @@ const bottom = async (page: Page) => (await pills(page).boundingBox())!.y + (awa
 async function downAndUp(page: Page, header: string, name: string, pinned: boolean, distance = 600) {
   await shown(page);
   await expect(tabs(page)).toBeInViewport();
-  const before = await bottom(page), top = (await page.locator(header).boundingBox())!.y;
+  // The unified ministry menu has no floating page pill row: the tab bar alone slides away and back (the free app and the earlier menu keep the pill row).
+  const rowed = (await pills(page).count()) > 0;
+  const before = rowed ? await bottom(page) : 0, top = (await page.locator(header).boundingBox())!.y;
   if (shots) await page.screenshot({ path: `${shots}/${name}-1-top.png` });
   await wheel(page, distance);
   await hidden(page);
   await settled(page);
   await expect(tabs(page)).not.toBeInViewport();
-  await expect(pills(page)).toBeInViewport();
-  // The pill row lands where the tab bar was: down by the tab bar (44px) plus the dock gap (8px).
-  await expect.poll(async () => Math.round((await bottom(page)) - before)).toBe(52);
+  if (rowed) {
+    await expect(pills(page)).toBeInViewport();
+    // The pill row lands where the tab bar was: down by the tab bar (44px) plus the dock gap (8px).
+    await expect.poll(async () => Math.round((await bottom(page)) - before)).toBe(52);
+  }
   // The top bar is not moved by this: pinned in the ministry shell, scrolling with the page in the free app as before.
   if (pinned) await expect(page.locator(header)).toBeInViewport();
   expect(await page.locator(header).evaluate((node) => [getComputedStyle(node).transform, getComputedStyle(node).opacity])).toEqual(["none", "1"]);
@@ -49,7 +54,7 @@ async function downAndUp(page: Page, header: string, name: string, pinned: boole
   await shown(page);
   await settled(page);
   await expect(tabs(page)).toBeInViewport();
-  await expect.poll(async () => Math.round(await bottom(page))).toBe(Math.round(before));
+  if (rowed) await expect.poll(async () => Math.round(await bottom(page))).toBe(Math.round(before));
   if (shots) await page.screenshot({ path: `${shots}/${name}-3-scrolled-up.png` });
   // Back at the top the header never moved (the page's own top controls only hide when they opt in).
   await revealPhoneTabs(page);
@@ -87,12 +92,14 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
 
   // A tapped page pill keeps focus in the dock across the navigation, and the bar still hides on the next page (only keyboard focus pins it).
   await revealPhoneTabs(phone);
-  await pills(phone).getByRole("link", { name: "Organizations" }).click();
+  // With the unified menu the section's other pages are the screen title's dropdown (no dock row), so there is no focus held in the dock.
+  if (unifiedNavOn) await openTab(phone, "Organizations"); else await pills(phone).getByRole("link", { name: "Organizations" }).click();
   await expect(phone).toHaveURL(/\/crm\/companies/);
-  await pills(phone).getByRole("link", { name: "People" }).click();
+  if (unifiedNavOn) await openTab(phone, "People"); else await pills(phone).getByRole("link", { name: "People" }).click();
   await expect(phone).toHaveURL(/\/crm\/people/);
   await expect(phone.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(20);
-  expect(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))).toBe(true);
+  if (!unifiedNavOn) expect(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))).toBe(true);
+  await settled(phone);
   await wheel(phone, 600);
   await hidden(phone);
   await expect(tabs(phone)).not.toBeInViewport();

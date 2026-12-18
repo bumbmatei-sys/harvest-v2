@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type CDPSession, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone bottom bar press-and-slide (Phase 7, founder's 12 Dec 2026 staging test): real touch sequences at 390x844 on the bottom tabs. Hold a tab
 // to open its sections, slide sideways to swap the menu to the tab under the finger, slide up onto a section and let go to open it; a plain
@@ -65,12 +66,14 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await page.goto(`${root}/home`);
   const tabs = page.getByRole("navigation", { name: "Main menu" });
   const tab = (name: string) => tabs.getByRole("link", { name, exact: true });
+  // The earlier bar's second tab is People (whose hold menu ends in Connect); with the unified menu it is Connect (whose menu ends in Connections).
+  const peopleTab = unifiedNavOn ? "Connect" : "People", connectSection = unifiedNavOn ? "Connections" : "Connect";
   await expect(tab("Home")).toHaveAttribute("aria-current", "page");
   const cdp = await page.context().newCDPSession(page);
   const f = finger(page, cdp);
-  const homeMenu = page.getByRole("menu", { name: "Home sections" }), peopleMenu = page.getByRole("menu", { name: "People sections" });
+  const homeMenu = page.getByRole("menu", { name: "Home sections" }), peopleMenu = page.getByRole("menu", { name: `${peopleTab} sections` });
   const names = (await tabs.getByRole("link").evaluateAll((links) => links.map((link) => link.textContent?.trim() ?? ""))).filter(Boolean);
-  expect(names.slice(0, 2)).toEqual(["Home", "People"]);
+  expect(names.slice(0, 2)).toEqual(["Home", peopleTab]);
   expect(names).toContain("Publish");
 
   // Hold Home: its sections open (as before), and the page does not change.
@@ -78,14 +81,14 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await page.waitForTimeout(700);
   await expect(homeMenu).toBeVisible();
   // Still holding, slide right onto People: only People's menu shows, the selection follows the finger, the address stays.
-  await f.move(await centre(tab("People")));
+  await f.move(await centre(tab(peopleTab)));
   await expect(peopleMenu).toBeVisible();
   await expect(homeMenu).toHaveCount(0);
-  await expect(tab("People")).toHaveAttribute("data-state", "on");
+  await expect(tab(peopleTab)).toHaveAttribute("data-state", "on");
   await expect(tab("Home")).toHaveAttribute("data-state", "off");
   await expect(page).toHaveURL((url) => url.pathname === `${root}/home`);
   // Slide up onto Connect: it is highlighted (focused) and still nothing has navigated.
-  const connect = peopleMenu.getByRole("menuitem", { name: "Connect" });
+  const connect = peopleMenu.getByRole("menuitem", { name: connectSection });
   await f.move(await centre(connect), { steps: 8, ms: 160 });
   await expect(connect).toBeFocused();
   await expect(page).toHaveURL((url) => url.pathname === `${root}/home`);
@@ -95,9 +98,9 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
   await f.up();
   await expect(page).toHaveURL((url) => url.pathname.startsWith(`${root}/connect`));
   const addressMs = Date.now() - released;
-  await expect(tab("People")).toHaveAttribute("aria-current", "page");
+  await expect(tab(peopleTab)).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: connectSection })).toHaveAttribute("aria-current", "page");
   console.log(`TAB_SLIDE release-to-address ${addressMs}ms`);
 
   // A hold let go on the bar keeps the menu open (as before), and a tap on an item still works.
@@ -139,7 +142,7 @@ test("phone bottom bar: hold and slide between tabs, slide up to a section, plai
 
   // A plain sideways swipe (no hold) from People to Publish: the list kept open above closes as soon as the swipe starts (only the selection
   // moves, no list opens on the way), and Publish opens when the finger lifts.
-  const peopleAt = await centre(tab("People")), publishAt = await centre(tab("Publish"));
+  const peopleAt = await centre(tab(peopleTab)), publishAt = await centre(tab("Publish"));
   await f.down(peopleAt);
   await f.move(publishAt, { steps: 10, ms: 150 });
   await expect(page.getByRole("menu")).toHaveCount(0);

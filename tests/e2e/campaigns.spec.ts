@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
 import { phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
+import { openPage } from "./helpers/unified-nav";
 
 test.use({ reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
 const evidence = "docs/screenshots/cw01";
@@ -75,7 +76,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   const tenantId = (await workspace.json()).tenantId as string;
   const root = `/workspaces/${tenantId}/campaigns`, api = `/api${root}`;
   await page.goto(`/workspaces/${tenantId}/crm/people`);
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Campaigns", exact: true }).click();
+  await openPage(page, "Campaigns", { section: "Projects" });
   await expect(page.getByRole("heading", { name: "No campaigns yet" })).toBeVisible();
   await capture(page, "empty-desktop");
   const data = { name: "Synthetic Bangkok Outreach 2027", type: "evangelistic_crusade", description: "A shared plan for our local outreach team.", mission: "Serve the city together.", country: "Thailand", cityRegion: "Bangkok", startDate: "2027-02-01", endDate: "2027-02-05", timeZone: "Asia/Bangkok", structure: "single" };
@@ -100,7 +101,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   await page.getByRole("link", { name: /Synthetic Bangkok Outreach/ }).click();
   await expect(page).toHaveURL(`${origin}${root}/${campaign.id}`);
   await expect(page.getByRole("heading", { name: data.name })).toBeVisible();
-  await expect(page.getByText("This campaign is a private, unpublished draft.")).toBeVisible();
+  await expect(page.getByText("This project is a private, unpublished draft.")).toBeVisible();
   await expect(page.getByText("Asia/Bangkok", { exact: true })).toBeVisible();
   await expect(page.getByText("You", { exact: true })).toBeVisible();
   await capture(page, "dashboard-desktop");
@@ -110,7 +111,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   await expect(page.getByRole("heading", { name: data.name })).toBeVisible();
   await capture(page, "dashboard-mobile");
   // Phones go back with the shell top bar's back button (Harvest Mobile M6); the in-page link is desktop only.
-  await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Back to projects" })).toBeHidden();
   await page.locator("[data-phone-back]").click();
   await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
   await capture(page, "list-mobile");

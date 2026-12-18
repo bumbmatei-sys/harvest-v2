@@ -12,6 +12,7 @@ import { decideReview, setMinistryStanding } from "../../src/server/discover/pla
 import { searchDiscover } from "../../src/server/discover/public";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { decodeCreatorCursor, encodeCreatorCursor, moreFromCreator, publicAuthorPage, publicCreatorPage } from "../../src/server/creator-page";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "cp-owner", admin = "cp-admin", other = "cp-other", quiet = "cp-quiet", reviewer = "cp-platform";
 const deps = { enabled: true, now: () => new Date() };
@@ -48,7 +49,7 @@ beforeAll(async () => {
   tenant = (await createWorkspace(f.db, owner, "Creator Ministry", "creator")).tenantId;
   outside = (await createWorkspace(f.db, other, "Other Ministry", "church")).tenantId;
   empty = (await createWorkspace(f.db, quiet, "Quiet Ministry", "church")).tenantId;
-  profileOnly = (await createWorkspace(f.db, other, "Profile Ministry", "church")).tenantId;
+  profileOnly = (await createLegacyWorkspace(f.db, other, "Profile Ministry", "church")).tenantId;
   await putMember(f.db, owner, tenant, `${admin}@example.invalid`, "admin");
   await saveMinistryProfile(f.db, other, profileOnly, { version: 0, published: true, fields: { name: { value: "Profile Ministry Page", visibility: "public" } } });
   fileId = randomUUID();

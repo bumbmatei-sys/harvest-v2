@@ -32,7 +32,7 @@ const dots: Record<TaskStatus, string> = { todo: "size-2 shrink-0 rounded-full b
  */
 export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenantId: string; campaignId: string; initial: CampaignBoardsView; today: string }) {
   const t = useTranslations("CampaignBoards"), tw = useTranslations("CampaignWizard"), format = useFormatter(), request = useRequest();
-  const [view, setView] = useState(initial), [board, setBoard] = useState<BoardKey>(initial.boards[0]?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("board");
+  const [view, setView] = useState(initial), [board, setBoard] = useState<BoardKey>((initial.boards.find((entry) => entry.tasks.length > 0) ?? initial.boards[0])?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("board");
   const [error, setError] = useState(""), [announcement, setAnnouncement] = useState(""), [editing, setEditing] = useState<Editing>(null), [busy, setBusy] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve()), versions = useRef<Record<string, number>>({});
   const api = `/api/workspaces/${tenantId}/campaigns/${campaignId}/boards`;

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { startMinistry } from "./helpers/ministry";
 const origin = "http://127.0.0.1:3100";
 async function signIn(page: Page, email: string) {
   // Authenticate through the real OTP API; the foundation spec covers login UI.
@@ -18,8 +19,9 @@ async function signIn(page: Page, email: string) {
   }).toBe(6);
   const signedIn = await page.request.post(`${origin}/api/auth/sign-in/email-otp`, { headers: { origin }, data: { email, otp: code } });
   expect(signedIn.status()).toBe(200);
-  await page.goto(`${origin}/workspaces`);
-  await expect(page).toHaveURL(/\/workspaces$/);
+  // The landing rule decides where the new session goes (a ministry, or the free Home); it just must not be sign-in.
+  await page.goto(`${origin}/`);
+  await expect(page).not.toHaveURL(/\/sign-in/);
 }
 test("workspace upload → progress → verified file → private download; public quarantine and isolation", async ({ page, browser, request }) => {
   test.setTimeout(120_000);
@@ -30,12 +32,10 @@ test("workspace upload → progress → verified file → private download; publ
   });
   await mkdir("docs/screenshots/pr02", { recursive: true });
   await signIn(page, `files-${randomUUID()}@example.test`);
-  await page.getByLabel("Ministry name").fill("Harvest files workspace");
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry" }).click();
-  await page.getByRole("link", { name: "Storage", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible({ timeout: 30_000 });
+  await startMinistry(page, "Harvest files workspace");
   const tenantId = page.url().match(/workspaces\/([^/]+)/)![1];
+  await page.goto(`/workspaces/${tenantId}/files`);
+  await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible({ timeout: 30_000 });
   const base = `/api/workspaces/${tenantId}/files`;
   await expect(page.getByText("No files yet.", { exact: false })).toBeVisible();
   await capture("01-empty");

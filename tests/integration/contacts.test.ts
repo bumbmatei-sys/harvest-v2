@@ -6,6 +6,7 @@ import { auditLogs, contactConsents, contactIdentifiers, contacts, users } from 
 import { createWorkspace, getWorkspace, putMember, updateWorkspaceTheme } from "../../src/server/workspaces";
 import { createContact, getContact, listContacts, recordConsent, updateContact } from "../../src/server/contacts";
 import { withTenant } from "../../src/server/tenancy";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let tenantA: string, tenantB: string, contactA: string, contactB: string;
 beforeAll(async () => {
@@ -82,7 +83,7 @@ describe("contact persistence, evidence and tenant isolation", () => {
     });
   });
   it("rejects future occurrence in SQL and lets a later-recorded backdated withdrawal win", async () => {
-    const workspace = (await createWorkspace(fixture.db, "owner-a", "Consent chronology")).tenantId;
+    const workspace = (await createLegacyWorkspace(fixture.db, "owner-a", "Consent chronology")).tenantId;
     const contact = await createContact(fixture.db, "owner-a", workspace, { name: "Consent chronology" });
     const proof = { purpose: "marketing", noticeVersion: "notice-v1", channel: "email", status: "granted", source: "Test", evidence: "Test" } as const;
     await expect(withTenant(fixture.db, "owner-a", workspace, "contacts:write", (tx) => tx.execute(sql`
@@ -127,7 +128,7 @@ describe("contact persistence, evidence and tenant isolation", () => {
     for (const table of [contacts, contactIdentifiers, contactConsents]) expect(await fixture.db.select({ id: table.id }).from(table)).toEqual([]);
   });
   it("paginates with a stable tenant-qualified order and no overlapping rows", async () => {
-    const paging = (await createWorkspace(fixture.db, "owner-b", "Synthetic pagination seed")).tenantId;
+    const paging = (await createLegacyWorkspace(fixture.db, "owner-b", "Synthetic pagination seed")).tenantId;
     await Promise.all(Array.from({ length: 21 }, (_, index) => createContact(fixture.db, "owner-b", paging, { name: `Synthetic page ${String(index).padStart(2, "0")}` })));
     const first = await listContacts(fixture.db, "owner-b", paging);
     const second = await listContacts(fixture.db, "owner-b", paging, { page: 2 });

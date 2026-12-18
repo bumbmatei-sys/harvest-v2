@@ -55,30 +55,8 @@ export async function inviteToDraft(db: Database, userId: string, workspace: str
       .where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.id, draftId)));
     if (!current) throw new AccessError(404, message("Campaigns.draftNotFound"));
     if (current.status !== "draft") throw new AccessError(409, message("Campaigns.draftClosed"));
-    if (!current.departments.includes(input.department)) throw new AccessError(400, message("Campaigns.inviteDepartment"));
-    // Who it is for: an existing member who can edit campaigns, or an address.
-    let target: { kind: "member"; userId: string; to: string } | { kind: "email"; email: string };
-    const byEmail = input.email ? (await tx.select({ id: users.id }).from(users).where(eq(users.email, input.email)))[0] : undefined;
-    const memberId = input.userId ?? byEmail?.id;
-    if (memberId) {
-      const [member] = await tx.select({ role: workspaceMembers.roleId, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
-        .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, memberId)));
-      if (member && !["owner", "admin", "member"].includes(member.role)) throw new AccessError(400, message("Campaigns.assigneeInvalid"));
-      if (member) target = { kind: "member", userId: memberId, to: member.email };
-      else if (input.userId) throw new AccessError(400, message("Campaigns.assigneeInvalid"));
-      else target = { kind: "email", email: input.email as string };
-    } else target = { kind: "email", email: input.email as string };
-    if (target.kind === "member") {
-      const [placed] = await tx.select({ id: campaignDraftAssignments.id }).from(campaignDraftAssignments).where(and(eq(campaignDraftAssignments.tenantId, tenantId),
-        eq(campaignDraftAssignments.draftId, draftId), eq(campaignDraftAssignments.department, input.department), eq(campaignDraftAssignments.userId, target.userId)));
-      if (placed) throw new AccessError(409, message("Campaigns.invitationExists"));
-    }
-    const [row] = await tx.insert(campaignDraftInvitations).values({ tenantId, draftId, department: input.department, role: input.role, tokenHash: hash(token), createdBy: userId,
-      kind: target.kind, userId: target.kind === "member" ? target.userId : null, email: target.kind === "email" ? target.email : null })
-      .onConflictDoNothing().returning({ id: campaignDraftInvitations.id });
-    if (!row) throw new AccessError(409, message("Campaigns.invitationExists"));
-    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "campaign.invitation.create", targetId: draftId, metadata: { department: input.department, role: input.role, kind: target.kind } });
-    return { id: row.id, to: target.kind === "member" ? target.to : target.email, kind: target.kind, invitations: await invitationsOf(tx, tenantId, draftId) };
+    const recipient = await insertInvitation(tx, tenantId, userId, draftId, current.departments, input, token);
+    return { ...recipient, invitations: await invitationsOf(tx, tenantId, draftId) };
   });
   // After the commit, so a failed delivery never undoes the invitation. The live sender is off; a test sink may record the link.
   await Promise.resolve().then(() => send({ to: created.to, url: campaignInvitationLink(token), kind: created.kind })).catch(() => undefined);
@@ -115,4 +93,61 @@ export async function acceptInvitation(db: Database, userId: string, raw: unknow
   if (outcome === "expired") throw new AccessError(409, message("Campaigns.invitationExpired"), { reason: "expired" });
   if (outcome === "closed") throw new AccessError(409, message("Campaigns.invitationClosed"));
   throw new AccessError(404, message("Campaigns.invitationNotFound"));
+}
+
+export async function renewTeamInvitation(tx: Transaction, tenantId: string, actor: string, draftId: string, id: string, action: "cancel" | "resend") {
+  const [old] = await tx.update(campaignDraftInvitations).set({ status: "revoked", respondedAt: new Date() })
+    .where(and(eq(campaignDraftInvitations.tenantId, tenantId), eq(campaignDraftInvitations.draftId, draftId),
+      eq(campaignDraftInvitations.id, id), eq(campaignDraftInvitations.status, "pending"))).returning();
+  if (!old) throw new AccessError(404, message("Campaigns.invitationNotFound"));
+  if (action === "cancel") return;
+  const { department, role, kind, email, userId } = old;
+  const to = email ?? (await tx.select({ email: users.email }).from(users).where(eq(users.id, userId!)))[0]?.email;
+  if (!to) throw new AccessError(404, message("Campaigns.invitationNotFound"));
+  const token = randomBytes(32).toString("base64url");
+  await tx.insert(campaignDraftInvitations).values({ tenantId, draftId, department, role, kind, email, userId, tokenHash: hash(token), createdBy: actor });
+  return { to, kind, url: campaignInvitationLink(token) };
+}
+
+
+async function insertInvitation(tx: Transaction, tenantId: string, userId: string, draftId: string, departments: string[],
+  input: ReturnType<typeof invitationInput.parse>, token: string, campaignId?: string) {
+  if (!departments.includes(input.department)) throw new AccessError(400, message("Campaigns.inviteDepartment"));
+  // Who it is for: an existing member who can edit campaigns, or an address.
+  let target: { kind: "member"; userId: string; to: string } | { kind: "email"; email: string };
+  const byEmail = input.email ? (await tx.select({ id: users.id }).from(users).where(eq(users.email, input.email)))[0] : undefined;
+  const memberId = input.userId ?? byEmail?.id;
+  if (memberId) {
+    const [member] = await tx.select({ role: workspaceMembers.roleId, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, memberId)));
+    if (member && !["owner", "admin", "member"].includes(member.role)) throw new AccessError(400, message("Campaigns.assigneeInvalid"));
+    if (member) target = { kind: "member", userId: memberId, to: member.email };
+    else if (input.userId) throw new AccessError(400, message("Campaigns.assigneeInvalid"));
+    else target = { kind: "email", email: input.email as string };
+  } else target = { kind: "email", email: input.email as string };
+  if (target.kind === "member" && campaignId) {
+    const placed = await tx.execute(sql`select 1 from public.campaign_team(${tenantId},${campaignId})
+      where department=${input.department} and person=${target.userId}`);
+    if (placed.rows.length) throw new AccessError(409, message("Campaigns.invitationExists"));
+  } else if (target.kind === "member") {
+    const [placed] = await tx.select({ id: campaignDraftAssignments.id }).from(campaignDraftAssignments).where(and(eq(campaignDraftAssignments.tenantId, tenantId),
+      eq(campaignDraftAssignments.draftId, draftId), eq(campaignDraftAssignments.department, input.department), eq(campaignDraftAssignments.userId, target.userId)));
+    if (placed) throw new AccessError(409, message("Campaigns.invitationExists"));
+  }
+  const [row] = await tx.insert(campaignDraftInvitations).values({ tenantId, draftId, department: input.department, role: input.role, tokenHash: hash(token), createdBy: userId,
+    kind: target.kind, userId: target.kind === "member" ? target.userId : null, email: target.kind === "email" ? target.email : null })
+    .onConflictDoNothing().returning({ id: campaignDraftInvitations.id });
+  if (!row) throw new AccessError(409, message("Campaigns.invitationExists"));
+  await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "campaign.invitation.create", targetId: draftId, metadata: { department: input.department, role: input.role, kind: target.kind } });
+  return { id: row.id, to: target.kind === "member" ? target.to : target.email, kind: target.kind };
+}
+
+export async function inviteToTeam(tx: Transaction, tenantId: string, actor: string, draftId: string, campaignId: string,
+  input: ReturnType<typeof invitationInput.parse>) {
+  const [draft] = await tx.select({ departments: campaignDrafts.departments }).from(campaignDrafts)
+    .where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.id, draftId), eq(campaignDrafts.campaignId, campaignId)));
+  if (!draft) throw new AccessError(404, message("Campaigns.draftNotFound"));
+  const token = randomBytes(32).toString("base64url");
+  const { to, kind } = await insertInvitation(tx, tenantId, actor, draftId, draft.departments, input, token, campaignId);
+  return { to, kind, url: campaignInvitationLink(token) };
 }

@@ -1,3 +1,4 @@
+import { changeCampaignTeam, listCampaignTeam } from "../../src/server/campaign-team";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { testDatabase } from "../database";
@@ -56,8 +57,8 @@ describe("campaign wizard database shape", () => {
     expect((await fixture.admin.query("select has_table_privilege('harvest_app','campaign_files','DELETE') as d, has_table_privilege('harvest_app','campaign_files','UPDATE') as u, has_table_privilege('public','campaign_files','SELECT') as p")).rows)
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
-    expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%')")).rows)
-      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }]);
+    expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
+      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
       and policyname='budget_summary' and roles = array[current_user]::name[]`);
     expect(summary.rows).toEqual([expect.objectContaining({ cmd: "SELECT", qual: expect.stringMatching(/app.campaign_budget_tenant.*app.tenant_id/) })]);
@@ -505,19 +506,43 @@ describe("setup checklist", () => {
     expect((await fixture.admin.query("select count(*)::int as n from audit_logs where action='campaign.checklist.set' and target_id=$1", [campaignId])).rows[0].n).toBe(3);
   });
   it("ticks leader items by itself from accepted leaders and ignores a stored untick", async () => {
-    const { draftId, campaignId } = await campaignWithDepartments();
-    expect((await getChecklist(fixture.db, "member-a", tenantA, campaignId)).filter((row) => row.automatic)).toEqual([]);
-    // The draft is finished, so leaders are placed straight in the assignments table for this check.
-    await fixture.admin.query("insert into campaign_draft_assignments (tenant_id, draft_id, user_id, department, role) values ($1,$2,'admin-a','counseling','leader')", [tenantA, draftId]);
+    const { campaignId } = await campaignWithDepartments();
+    const add = (userId: string, department: string) => changeCampaignTeam(fixture.db, "admin-a", tenantA, campaignId, { action: "add", userId, department, leader: true });
+    await add("admin-a", "counseling");
     let rows = await getChecklist(fixture.db, "member-a", tenantA, campaignId);
-    expect(rows.find((row) => row.item === "assign_counseling")).toMatchObject({ done: true, automatic: true });
-    expect(rows.find((row) => row.item === "assign_leaders")).toMatchObject({ done: false, automatic: false }); // volunteers still has none
-    await fixture.admin.query("insert into campaign_draft_assignments (tenant_id, draft_id, user_id, department, role) values ($1,$2,'member-a2','volunteers','leader')", [tenantA, draftId]);
+    expect(rows.find(row => row.item === "assign_counseling")?.automatic).toBe(true);
+    expect(rows.find(row => row.item === "assign_leaders")?.automatic).toBe(false);
+    await add("admin-a", "volunteers");
+    await add("admin-a", "volunteers");
+    const team = await listCampaignTeam(fixture.db, "viewer-a", tenantA, campaignId);
+    expect(team.people).toHaveLength(1);
+    expect(team.departments.flatMap(d => d.placements)).toHaveLength(2);
     await setChecklistItem(fixture.db, "member-a", tenantA, campaignId, { item: "assign_leaders", done: false });
     rows = await getChecklist(fixture.db, "member-a", tenantA, campaignId);
     expect(rows.find((row) => row.item === "assign_leaders")).toMatchObject({ done: true, automatic: true });
     const listed = (await listCampaigns(fixture.db, "viewer-a", tenantA)).campaigns.find((row) => row.id === campaignId);
     expect(listed?.progress).toEqual({ done: rows.filter((item) => item.done).length, total: rows.length });
+  });
+  it("rotates pending links, accepts after Finish and keeps edits live", async () => {
+    const draft = await draftFor("member-a");
+    const version = await complete("member-a", draft.id, 1);
+    const placement = { department: "campaign_leadership", userId: "admin-a" };
+    const pending = await invite("member-a", draft.id, { ...placement, role: "leader" });
+    const extra = await invite("member-a", draft.id, { department: placement.department, email: "cancel@example.test", role: "member" });
+    const { campaignId } = await finishDraft(fixture.db, "member-a", tenantA, draft.id, { version });
+    let token = "";
+    const edit = (body: unknown) => changeCampaignTeam(fixture.db, "admin-a", tenantA, campaignId, body, async mail => { token = mail.url.split("/").pop()!; });
+    const team = () => listCampaignTeam(fixture.db, "viewer-a", tenantA, campaignId);
+    expect((await team()).invitations).toEqual([]);
+    await edit({ action: "cancel", invitationId: extra.id });
+    await edit({ action: "resend", invitationId: pending.id });
+    expect(await status(acceptInvitation(fixture.db, "admin-a", { token: pending.token }))).toBe(409);
+    await acceptInvitation(fixture.db, "admin-a", { token });
+    expect((await team()).departments[0].placements).toEqual([{ userId: "admin-a", leader: true }]);
+    await edit({ action: "setLeader", ...placement, leader: false });
+    expect((await team()).departments[0].placements[0].leader).toBe(false);
+    await edit({ action: "remove", ...placement });
+    expect((await team()).people).toEqual([]);
   });
   it("is for people who can write campaigns, and stays inside the ministry", async () => {
     const { campaignId } = await campaignWithDepartments();

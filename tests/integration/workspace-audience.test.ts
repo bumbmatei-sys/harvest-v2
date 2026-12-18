@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, getWorkspace, listWorkspaces, putMember, updateWorkspaceAudience } from "../../src/server/workspaces";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 // PR B: a ministry (internally a workspace) records its audience; owners and admins may change it.
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, foreign: string;
@@ -23,17 +24,17 @@ it("stores the audience chosen at creation and lists it for members", async () =
 });
 
 it("accepts the creator audience for individual creators", async () => {
-  expect((await createWorkspace(f.db, "a-owner", "Solo creator", "creator")).audience).toBe("creator");
+  await f.db.insert(users).values({ id: "a-solo", name: "a-solo", email: "a-solo@example.invalid", emailVerified: true });
+  expect((await createWorkspace(f.db, "a-solo", "Solo creator", "creator")).audience).toBe("creator");
 });
 
 it("leaves the audience unspecified for ministries created without one", async () => {
-  const legacy = await createWorkspace(f.db, "a-owner", "Older ministry");
+  const legacy = await createLegacyWorkspace(f.db, "a-owner", "Older ministry");
   expect((await getWorkspace(f.db, "a-owner", legacy.tenantId)).audience).toBeNull();
 });
 
 it("rejects an audience outside the four values, in the service and in the database", async () => {
-  // @ts-expect-error deliberately invalid
-  await expect(createWorkspace(f.db, "a-owner", "Bad", "influencer")).rejects.toThrow();
+  await expect(createLegacyWorkspace(f.db, "a-owner", "Bad", "influencer")).rejects.toThrow();
   await expect(updateWorkspaceAudience(f.db, "a-owner", tenant, { audience: "influencer" })).rejects.toThrow();
   await expect(updateWorkspaceAudience(f.db, "a-owner", tenant, { audience: "church", extra: true })).rejects.toThrow();
   await expect(f.admin.query("update workspaces set audience = 'influencer' where tenant_id = $1", [tenant])).rejects.toThrow(/workspace_audience/);

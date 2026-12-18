@@ -4,6 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7b part 2 (founder approval of 10 Dec 2026, phone batch 2 area 5, no new kit items): the Newsletter dashboard, campaigns and
 // automations, Link in bio and Articles on phones, from the founder's harvest-mobile prototype (publish.js dashboard('Newsletter'), newsletterMain,
@@ -58,10 +59,11 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
 
   // ---- Dashboard: the first Newsletter pill; Subscribers and Link clicks, Audience growth, Recent campaigns ------------------------------------
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${root}/newsletter/campaigns`);
-  const pills = page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
-  await expect(pills.getByRole("link").first()).toHaveText("Dashboard");
-  await expect(pills.getByRole("link").first()).toHaveAttribute("href", `${root}/newsletter/dashboard`);
+  await page.goto(unifiedNavOn ? `${root}/newsletter/analytics` : `${root}/newsletter/campaigns`);
+  // The Newsletter Dashboard is a page of Publish's Analytics section with the unified menu, the Newsletter section's first pill before.
+  const dashboardPill = await phonePageEntry(page, unifiedNavOn ? "Newsletter dashboard" : undefined);
+  await expect(dashboardPill).toHaveText(unifiedNavOn ? "Newsletter dashboard" : "Dashboard");
+  await expect(dashboardPill).toHaveAttribute("href", `${root}/newsletter/dashboard`);
   await page.goto(`${root}/newsletter/dashboard`);
   const dashboard = page.getByTestId("phone-newsletter-dashboard");
   const dashboardReady = async () => { await expect(dashboard).toBeVisible(); await expect(dashboard.getByTestId("stat-card")).toHaveCount(2); };

@@ -1,0 +1,81 @@
+import { expect, type Page } from "@playwright/test";
+
+/** The ministry sidebar. Its name is "Ministry navigation" with the unified menu and with the single-sidebar emergency path alike. */
+export const sidebar = (page: Page) => page.getByRole("navigation", { name: /^Ministry navigation/ });
+/** Whether this run exercises the unified menu (the default) or the earlier menus (HARVEST_UNIFIED_NAV=disabled, the parity run). */
+export const unifiedNavOn = process.env.HARVEST_UNIFIED_NAV !== "disabled";
+/** A section of the unified menu (a link in the sidebar), opened by its name; the destination it belongs to unfolds first when it is folded. */
+export async function openSection(page: Page, name: string) {
+  const link = sidebar(page).getByRole("link", { name, exact: true });
+  const folded = sidebar(page).getByRole("button", { name: /^Show .* sections$/ });
+  // Each click turns that button into "Hide ...", so the first folded one is looked up again every time.
+  for (let guard = 0; guard < 6 && !(await link.first().isVisible()) && (await folded.count()) > 0; guard++) await folded.first().click();
+  await link.first().click();
+}
+/** The page title's dropdown (a section's other pages), as shown on the screen in view; absent for a section with one page. */
+export const pageMenuTrigger = (page: Page) => page.locator("[data-section-page-menu]:visible");
+/** Opens the title dropdown when it is closed. */
+export async function openPageMenu(page: Page) {
+  const trigger = pageMenuTrigger(page).first();
+  // The dropdown must be there: an absence check ("the menu does not list X") is only real when the menu is drawn, so a missing one fails here.
+  await expect(trigger, "the section's title dropdown").toBeVisible();
+  // The title scrolls away with the screen: bring it back first (a person scrolls up), so the menu opens against a trigger that is not moving.
+  await trigger.scrollIntoViewIfNeeded();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+/** Closes the title dropdown when it is open. */
+export async function closePageMenu(page: Page) {
+  const trigger = pageMenuTrigger(page).first();
+  if ((await trigger.count()) > 0 && (await trigger.getAttribute("aria-expanded")) === "true") { await page.keyboard.press("Escape"); await expect(page.getByRole("menu")).toHaveCount(0); }
+}
+/** A page of the open section: its entry in the title dropdown (People | Organizations | Pipelines ...), opened first. */
+export async function tabItem(page: Page, name: string) {
+  await openPageMenu(page);
+  return page.getByRole("menuitem", { name, exact: true });
+}
+/** The names of the section's pages, in the dropdown's order. */
+export async function tabNames(page: Page) {
+  await openPageMenu(page);
+  const names = (await page.getByRole("menuitem").allInnerTexts()).map((text) => text.trim());
+  await closePageMenu(page);
+  return names;
+}
+/** The links of the section's pages, in the dropdown's order. */
+export async function tabHrefs(page: Page) {
+  await openPageMenu(page);
+  const hrefs = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => item.getAttribute("href")));
+  await closePageMenu(page);
+  return hrefs;
+}
+export async function openTab(page: Page, name: string) {
+  const item = await tabItem(page, name);
+  await item.click();
+  await expect(pageMenuTrigger(page).first()).toHaveText(name);
+  await expect(page.getByRole("menu")).toHaveCount(0); // the closing menu is gone before the next scroll or click
+}
+/**
+ * One page of the ministry the way a person opens it. With the unified menu: its section in the sidebar, then its tab when it is not the section's
+ * first page. With the earlier menus (parity run): the page's own sidebar link, named `name`.
+ */
+export async function openPage(page: Page, name: string, where: { section: string; tab?: string }) {
+  if (!unifiedNavOn) { await sidebar(page).getByRole("link", { name, exact: true }).click(); return; }
+  await openSection(page, where.section);
+  if (where.tab) await openTab(page, where.tab);
+}
+/** Whether the menu offers the page: a sidebar link with the earlier menus, the title dropdown entry (or the section for a section's first page) with the unified one. */
+export async function pageLink(page: Page, name: string, where: { section: string; tab?: string }) {
+  if (!unifiedNavOn) return sidebar(page).getByRole("link", { name, exact: true });
+  return where.tab ? tabItem(page, where.tab) : sidebar(page).getByRole("link", { name: where.section, exact: true });
+}
+/** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the title dropdown of the screen). */
+export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
+export const phoneTopRow = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+export const phonePages = (page: Page) => page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
+/** One entry of the open section's other pages on a phone: the title dropdown's entry (opened first) with the unified menu, the dock's page pill before; the first one when no name is given. */
+export async function phonePageEntry(page: Page, name?: string) {
+  if (!unifiedNavOn) { const links = phonePages(page).getByRole("link"); return name ? links.filter({ hasText: name }).first() : links.first(); }
+  await openPageMenu(page);
+  const items = page.getByRole("menuitem");
+  return name ? page.getByRole("menuitem", { name, exact: true }) : items.first();
+}
