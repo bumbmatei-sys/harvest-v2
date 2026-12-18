@@ -1,0 +1,23 @@
+# Start a ministry wizard: acceptance record
+
+Branch `claude/ministry-wizard` (launch slice step 2), no migration. Kit item `onboarding-screen3` (Shadcn UI Kit, premium, approved by the founder on 17 Dec 2026); provenance in `docs/ui-sources.md` ("Start a ministry wizard") and `src/lib/ui-provenance.ts` (`kitProvenance` and `kitApprovals`).
+
+## What changed
+
+* `/workspaces/new` shows `StartMinistryWizard` (`src/components/start-ministry-wizard.tsx`): type (church, ministry or nonprofit, evangelist or missionary, or Skip), ministry name, goal (optional). Create goes through the existing `POST /api/workspaces` and opens the new ministry's Home.
+* An account that already owns a ministry is redirected to its Home by the existing landing rule (PR #603); unchanged.
+* Free forever: no plan, trial, card or billing text anywhere in the flow.
+* Phone: one question per step, sticky bottom actions, 44px targets, no helper paragraphs. Desktop: number-key shortcuts and the keyboard hint row.
+* `WorkspaceForm` and its catalogue namespace removed (no other consumer); `AudienceField` stays (ministry settings).
+* E2E specs that created a ministry through the old single form use `startMinistry` (`tests/e2e/helpers/ministry.ts`).
+
+## Not done / limits
+
+* The goal answer is not stored (no column; no migration authorised). It only shapes the first-step choice.
+* `/account/onboarding` is the free-account profile step (HC-08) and is unchanged; the landing rule still sends a fresh account to `/account/welcome`.
+* The kit's `questionnaire` primitive is not published in the registry (404), so the steps are plain state on Harvest parts.
+* Creator ministry type is not offered here (Communities workspace only); the API still accepts it.
+
+## Tests
+
+* `tests/e2e/ministry-wizard.spec.ts`: each step at 390 and 1440, light and dark, axe (wcag 2a, 2aa, 21aa, 22aa), no horizontal scroll, 44px targets, number key, validation (empty, whitespace, over 100), Back keeps answers, skip type, each type recorded, Home landing, already-owns redirect and 409, server refusal shown. Screenshots in `WIZARD_SHOTS` or `test-results/wizard`.

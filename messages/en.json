@@ -115,9 +115,6 @@
   "AppWorkspacesFilesPage": {
     "pageTitle": "Storage"
   },
-  "AppWorkspacesPage": {
-    "startAMinistry": "Start a ministry"
-  },
   "ComponentsAccessState": {
     "contactNotFound": "Person not found",
     "workspaceAccessDenied": "Ministry access denied",
@@ -712,13 +709,40 @@
     "displaysTheMobileSidebar": "Displays the mobile sidebar.",
     "toggleSidebar": "Toggle Sidebar"
   },
-  "ComponentsWorkspaceForm": {
-    "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
-    "workspaceName": "Ministry name",
-    "pleaseWait": "Please wait…",
-    "createWorkspace": "Create ministry",
+  "ComponentsStartMinistryWizard": {
+    "startAMinistry": "Start a ministry",
+    "stepCount": "Step {step} of {total}",
+    "progress": "Progress",
+    "typeTitle": "What kind of ministry is this?",
+    "nameTitle": "What is your ministry called?",
+    "goalTitle": "What would you like to do first?",
+    "types": {
+      "church": "Church",
+      "ministry_nonprofit": "Ministry or nonprofit",
+      "evangelist_missionary": "Evangelist or missionary"
+    },
+    "goals": {
+      "people": "Keep in touch with people",
+      "community": "Run a community",
+      "courses": "Share courses and resources",
+      "giving": "Receive gifts",
+      "campaigns": "Plan a campaign"
+    },
+    "nameLabel": "Ministry name",
+    "namePlaceholder": "Ministry name",
     "nameRequired": "Enter a ministry name.",
-    "nameTooLong": "Use 100 characters or fewer."
+    "nameTooLong": "Use 100 characters or fewer.",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "notNow": "Not now",
+    "create": "Create ministry",
+    "creating": "Creating…",
+    "couldNotConnect": "Could not connect. Please try again.",
+    "hintMove": "to move",
+    "hintContinue": "to continue",
+    "hintTo": "to",
+    "hintPick": "to pick an answer"
   },
   "LibConsentLabels": {
     "outreachFollowUp": "Outreach follow-up",
