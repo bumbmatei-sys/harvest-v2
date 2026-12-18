@@ -148,6 +148,8 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await ruth.keyboard.press("Escape");
     await audit(ruth, "about");
     // The tabs are Home-only: the forum shows the bar but no tabs.
+    // Scrolling down slides the bar away; scrolling up brings it back (shared phone scroll chrome).
+    await ruth.evaluate(() => window.scrollTo(0, 0));
     await bar.getByRole("link", { name: "Forum" }).click();
     await ruth.waitForURL(`**/communities/${slug}/forum`);
     await expect(ruth.locator("[data-community-phone-header]").first().getByRole("link", { name: "Overview" })).toHaveCount(0);

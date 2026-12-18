@@ -74,17 +74,17 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.goto(`/communities/${slug}/posts/${created.id}`);
     await page.getByRole("button", { name: "Edit history of Prayer meeting" }).click();
     const history = page.getByRole("dialog", { name: "Edit history" });
-    await expect(history.getByText("Thursday at seven.")).toBeVisible();
-    await expect(history.getByText("Thursday at eight.")).toBeVisible();
-    await expect(history.getByText("Current", { exact: true })).toBeVisible();
-    await expect(history.getByText("Earlier", { exact: true })).toBeVisible();
-    await shoot(page, "edit-history", async () => { await page.getByRole("button", { name: "Edit history of Prayer meeting" }).click(); await expect(page.getByRole("dialog", { name: "Edit history" }).getByText("Thursday at seven.")).toBeVisible(); });
+    await expect(history.getByText("Thursday at seven.").filter({ visible: true })).toBeVisible();
+    await expect(history.getByText("Thursday at eight.").filter({ visible: true })).toBeVisible();
+    await expect(history.getByText("Current", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(history.getByText("Earlier", { exact: true }).filter({ visible: true })).toBeVisible();
+    await shoot(page, "edit-history", async () => { await page.getByRole("button", { name: "Edit history of Prayer meeting" }).click(); await expect(page.getByRole("dialog", { name: "Edit history" }).getByText("Thursday at seven.").filter({ visible: true })).toBeVisible(); });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Edit history" })).toBeHidden();
     await page.getByRole("button", { name: "Edit history of Rebecca" }).click();
     const replyHistory = page.getByRole("dialog", { name: "Edit history" });
-    await expect(replyHistory.getByText("Amen", { exact: true })).toBeVisible();
-    await expect(replyHistory.getByText("Amen, brothers")).toBeVisible();
+    await expect(replyHistory.getByText("Amen", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(replyHistory.getByText("Amen, brothers").filter({ visible: true })).toBeVisible();
     await page.keyboard.press("Escape");
 
     // Warn: the host warns Rebecca; she sees the alert and acknowledges it.
@@ -107,7 +107,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await shoot(page, "members", async () => { await page.getByRole("tab", { name: "Members" }).click(); });
     await warned.page.goto(`/communities/${slug}/forum`);
     const alert = warned.page.getByRole("alert").filter({ hasText: "Please keep replies kind." });
-    await expect(alert.getByText("Warning from the hosts")).toBeVisible();
+    await expect(alert.getByText("Warning from the hosts").filter({ visible: true })).toBeVisible();
     await shoot(warned.page, "warning-alert");
     await warned.page.getByRole("button", { name: "Acknowledge" }).click();
     await expect(warned.page.getByText("Please keep replies kind.")).toHaveCount(0);
@@ -118,7 +118,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await members.getByRole("button", { name: "Actions for Nathan" }).click();
     await page.getByRole("menuitem", { name: "Ban" }).click();
     await page.getByRole("alertdialog", { name: "Ban Nathan?" }).getByRole("button", { name: "Ban", exact: true }).click();
-    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned")).toBeVisible();
+    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned").filter({ visible: true })).toBeVisible();
     const n = banned.page;
     await n.goto("/account/communities");
     await expect(n.getByRole("heading", { name: "Removed" })).toBeVisible();
@@ -128,7 +128,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await appeal.getByLabel("Your message").fill("I am sorry and will follow the rules.");
     await shoot(n, "appeal-dialog", async () => { await n.getByRole("button", { name: "Appeal your removal from Youth Group" }).click(); await n.getByRole("dialog", { name: "Appeal to Youth Group" }).getByLabel("Your message").fill("I am sorry and will follow the rules."); });
     await n.getByRole("dialog", { name: "Appeal to Youth Group" }).getByRole("button", { name: "Send appeal" }).click();
-    await expect(n.getByText("Appeal sent", { exact: true })).toBeVisible();
+    await expect(n.getByText("Appeal sent", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(n.getByRole("button", { name: /Appeal your removal/ })).toHaveCount(0);
     expect((await n.request.post("/api/account/community-appeals", { headers: { origin }, data: { slug, message: "Again" } })).status()).toBe(409);
     await shoot(n, "account-removed");
@@ -141,7 +141,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.getByRole("tab", { name: /Appeals/ }).click();
     await page.getByRole("button", { name: "Review Nathan" }).click();
     const sheet = page.getByRole("dialog", { name: "Review appeal" });
-    await expect(sheet.getByText("I am sorry and will follow the rules.")).toBeVisible();
+    await expect(sheet.getByText("I am sorry and will follow the rules.").filter({ visible: true })).toBeVisible();
     await sheet.getByLabel("Reply").fill("Not yet. Please wait a month.");
     await shoot(page, "appeal-sheet", async () => {
       await page.getByRole("tab", { name: /Appeals/ }).click();
@@ -149,10 +149,10 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
       await page.getByRole("dialog", { name: "Review appeal" }).getByLabel("Reply").fill("Not yet. Please wait a month.");
     });
     await page.getByRole("dialog", { name: "Review appeal" }).getByRole("button", { name: "Decline", exact: true }).click();
-    await expect(appeals.getByRole("row").filter({ hasText: "Nathan" }).getByText("Declined")).toBeVisible();
+    await expect(appeals.getByRole("row").filter({ hasText: "Nathan" }).getByText("Declined").filter({ visible: true })).toBeVisible();
     await n.goto("/account/communities");
-    await expect(n.getByText("Appeal declined", { exact: true })).toBeVisible();
-    await expect(n.getByText("Not yet. Please wait a month.")).toBeVisible();
+    await expect(n.getByText("Appeal declined", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(n.getByText("Not yet. Please wait a month.").filter({ visible: true })).toBeVisible();
     await expect(n.getByRole("button", { name: /Appeal your removal/ })).toHaveCount(0);
 
     // Unban, ban again: a new ban allows a new appeal, and approval brings the member back.
@@ -166,26 +166,26 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await members.getByRole("button", { name: "Actions for Nathan" }).click();
     await page.getByRole("menuitem", { name: "Ban" }).click();
     await page.getByRole("alertdialog", { name: "Ban Nathan?" }).getByRole("button", { name: "Ban", exact: true }).click();
-    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned")).toBeVisible();
+    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned").filter({ visible: true })).toBeVisible();
     await n.goto("/account/communities");
     await n.getByRole("button", { name: "Appeal your removal from Youth Group" }).click();
     await n.getByRole("dialog", { name: "Appeal to Youth Group" }).getByLabel("Your message").fill("Second chance, please.");
     await n.getByRole("dialog", { name: "Appeal to Youth Group" }).getByRole("button", { name: "Send appeal" }).click();
-    await expect(n.getByText("Appeal sent", { exact: true })).toBeVisible();
+    await expect(n.getByText("Appeal sent", { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByRole("tab", { name: /Appeals/ }).click();
     await page.reload();
     await page.getByRole("tab", { name: /Appeals/ }).click();
     await page.getByRole("button", { name: "Review Nathan" }).first().click();
     const second = page.getByRole("dialog", { name: "Review appeal" });
-    await expect(second.getByText("Second chance, please.")).toBeVisible();
+    await expect(second.getByText("Second chance, please.").filter({ visible: true })).toBeVisible();
     await second.getByLabel("Reply").fill("Welcome back.");
     await Promise.all([
       waitForCommunityResponse(page, "POST", `/api/communities/${slug}/moderation/appeals`),
       second.getByRole("button", { name: "Approve and unban" }).click(),
     ]);
     await n.goto("/account/communities");
-    await expect(n.getByText("Appeal approved", { exact: true })).toBeVisible();
-    await expect(n.getByText("Welcome back.")).toBeVisible();
+    await expect(n.getByText("Appeal approved", { exact: true }).filter({ visible: true })).toBeVisible();
+    await expect(n.getByText("Welcome back.").filter({ visible: true })).toBeVisible();
     await n.getByRole("link", { name: "Rejoin" }).click();
     await expect(n).toHaveURL(new RegExp(`/communities/${slug}$`));
 
