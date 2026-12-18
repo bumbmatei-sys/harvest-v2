@@ -40,3 +40,8 @@ Add each when its backend exists:
 ## Checks
 
 Run on a production build with synthetic data (see the PR for the exact list and the 390px screenshots).
+
+## Founder decisions (18 Dec 2026)
+
+- The founder's HTML mockups count as approved sources: no kit code is needed where a mockup covers the screen. This restructure follows `docs/design/settings/settings-reference.html` and adds no kit item.
+- Colours come only from the shared theme tokens. The mockup values are the Original theme defaults and the other themes recolour; this change adds no fixed palette (the source guard passes).
