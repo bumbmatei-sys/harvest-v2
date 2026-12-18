@@ -40,3 +40,15 @@ A tab shows when the server let the viewer read what is on it. Owner and admin: 
 ## Founder trim (18 Dec 2026)
 
 The "Project setup" block (was "Campaign overview") lists only setup figures (departments, leaders assigned, tools on, setup done); tasks, progress, milestones, people placed, events, budget and funding figures and the "Not available yet" card are gone because the top cards and tabs show them. User-facing copy on these screens says "project" (Back to projects, Project setup, Project details and so on); routes, internal names and the stored board name "Whole campaign" are unchanged. project-tabs, campaigns and campaign-wizard pass on a production build; `ministry-phone.spec.ts` was edited for the new back-link text but not rerun.
+
+## Phone layout pass (18 Dec 2026, branch claude/project-phone-layout)
+
+Founder layout: `docs/design/projects/project-reference.html`. Decisions: Planning is the draft state and Active the live one (no Completed status in this PR); milestones have no description; Record gift and Record expense link to `/workspaces/<tenant>/giving/ledger?tab=budget&campaign=<id>` (the Finance Project budget tab is built on `claude/money-screens`, so those flows are not duplicated here); tasks keep the three real statuses.
+
+- **Projects list (phone):** search, All / Active / Planning chips, rows with icon, name, "type · status" and chevron.
+- **Detail:** ••• in the header opens "Project options" (Change status for owners and admins, View team, Back to projects); summary card (status pill, type, h1, progress, "X of Y tasks completed · N%", avatar stack that opens Team); sticky segmented tabs on the shared `Tabs`.
+- **Overview:** four tappable stat tiles (tasks, team and budget open their tab; events opens a sheet), milestones with date boxes and a sheet with a View tasks button, a Project details card (description and project lead). Setup blocks without a tab stay below.
+- **Tasks:** List (default) and Board switch, Add task link, rows with check or circle and the assignee, the board's columns snap sideways on a phone, the task form is a bottom sheet on phones.
+- **Team:** "Project team · N people · Managed in Volunteers", one row per person with every department they serve, a sheet with roles and assigned tasks. Read only.
+- **Budget:** planned, expenses, budget remaining, funds raised and net funds (raised and net only where raised is readable), the spent bar, and Record gift and Record expense links for owners and admins. The by-category and expense lists stay below, so adding an expense is still possible here until the Finance tab lands; remove it then.
+- Members see no Record links, no Change status and no figures they cannot read.
