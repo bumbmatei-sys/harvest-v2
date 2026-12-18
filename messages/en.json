@@ -14955,6 +14955,8 @@
     "logoAlt": "{name} logo",
     "close": "Close",
     "back": "Back",
-    "eventsOf": "Events of {name}"
+    "eventsOf": "Events of {name}",
+    "eventMeta": "{time} · {place}",
+    "handle": "@{handle}"
   }
 }
