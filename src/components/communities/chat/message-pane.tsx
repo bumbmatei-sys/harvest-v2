@@ -44,7 +44,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
   focused: boolean;
   onRead: () => void;
   /** Channel info panel: its open state lives with the header button that opens it. */
-  info: { open: boolean; returnFocus: RefObject<HTMLElement | null>; onOpenChange: (open: boolean) => void; setting?: ChatChannelSetting; onMute: (value: "none" | "mentions_only" | "all") => void; onEdit?: () => void };
+  info: { open: boolean; returnFocus: RefObject<HTMLElement | null>; onOpenChange: (open: boolean) => void; setting?: ChatChannelSetting; onMute: (value: "none" | "mentions_only" | "all") => void; onEdit?: () => void; onArchive?: () => void; onDelete?: () => void };
 }) {
   const t = useTranslations("CommunityChat");
   const base = `/api/communities/${slug}/chat`, endpoint = `${base}/channels/${channel.id}`;
@@ -320,7 +320,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
       </SheetContent>
     </Sheet>
     <ChannelInfo returnFocus={info.returnFocus} open={info.open} onOpenChange={info.onOpenChange} channel={channel} slug={slug} members={members} pins={displayPins.length ? displayPins : pins}
-      messages={messages} onProfile={person => { profileReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setProfile({ userId: person.userId, name: person.name, role: person.role, joinedAt: person.joinedAt }); }} setting={info.setting} onMute={info.onMute} onJump={jump} onEdit={info.onEdit} />
+      messages={messages} onProfile={person => { profileReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setProfile({ userId: person.userId, name: person.name, role: person.role, joinedAt: person.joinedAt }); }} setting={info.setting} onMute={info.onMute} onJump={jump} onEdit={info.onEdit} onArchive={info.onArchive} onDelete={info.onDelete} />
     <MemberProfileSheet person={profile} onClose={() => setProfile(undefined)} returnFocus={profileReturn} message={{ slug, me }} />
     <ConfirmDialog open={!!confirm} onOpenChange={open => { if (!open) setConfirm(undefined); }}
       title={t(confirm?.action === "remove" ? "remove" : "deleteMessage")} description={t("deleteDescription")}

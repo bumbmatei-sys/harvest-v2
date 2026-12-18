@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MoreVertical, Plus, Volume2 } from "lucide-react";
+import { MoreVertical, Plus, Users, Volume2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useChatUnreadBadge } from "@/components/communities/community-shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,7 +49,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   /** Conversations with unread messages, for the Messages tab. */
   initialDmUnread?: number;
 }) {
-  const t = useTranslations("CommunityChat");
+  const t = useTranslations("CommunityChat"), tPhone = useTranslations("CommunityPhone.chat");
   const base = `/api/communities/${slug}/chat`;
   const [channels, setChannels] = useState(initial);
   const [dmUnread, setDmUnread] = useState(initialDmUnread);
@@ -273,9 +273,11 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
-        subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined}
+        subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined} phoneSubtitle={tPhone("channelSubtitle")}
         listToggle={null}>
-      {mutedChannel}
+      {/* Phones (founder mockup): one members button opens the channel sheet, which holds mute, edit, archive and delete. */}
+      <Button variant="outline" size="icon" className="size-11 lg:hidden" aria-label={t("channelInfo")} data-cp-members="" onClick={() => setInfoOpen(true)}><Users aria-hidden="true" /></Button>
+      <div className="flex items-center gap-1 max-lg:hidden">{mutedChannel}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11" aria-label={t("channelMenu")}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -286,7 +288,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
               <DropdownMenuItem className="min-h-11" variant="destructive" disabled={adminBusy} onSelect={() => manage.onDelete(channel.id)}>{t("deleteChannel")}</DropdownMenuItem>
             </>}
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu></div>
       </ChatHeader>}
       {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
       {muteError && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{muteError}</AlertDescription></Alert>}
@@ -294,7 +296,8 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
         members={members} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
         setDraft={draft => saveDraft(channel.id, draft)} onRead={refreshRail}
         info={{ open: infoOpen, onOpenChange: setInfoOpen, returnFocus: nameButton, setting: settings?.find(item => item.id === channel.id), onMute: value => void mute(value, channel.id),
-          onEdit: manage ? () => { setInfoOpen(false); void edit(channel.id); } : undefined }} />
+          onEdit: manage ? () => { setInfoOpen(false); void edit(channel.id); } : undefined,
+          onArchive: manage ? () => { setInfoOpen(false); manage.onArchive(channel.id); } : undefined, onDelete: manage ? () => { setInfoOpen(false); manage.onDelete(channel.id); } : undefined }} />
         : !channel && <p className="p-4 text-sm text-muted-foreground">{t(selected ? "unavailable" : "noChannels")}</p>}
     </section>
     {sheet && settings && <ChannelSheet key={sheet.id || "new"} base={base} channel={sheet} members={members} open

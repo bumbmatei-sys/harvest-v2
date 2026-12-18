@@ -41,7 +41,7 @@ export default async function EventsPage({ params, searchParams }: Props) {
       going: event.capacity !== null && event.available !== null ? event.capacity - event.available : null, capacity: event.capacity, rsvp: event.rsvp, rsvpVersion: event.rsvpVersion,
       full: event.capacity !== null && event.available === 0, canClaimSeat: event.canClaimSeat, open: phase === "upcoming" || phase === "live" };
   });
-  return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} menu={<EventsFilterMenu base={base} month={monthKey(month)} current="upcoming" sync={`/account/preferences/calendar?from=${encodeURIComponent(ctx.slug)}`} />} /></div>}
+  return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></div>}
   <section data-phone-shell="list" className={`min-w-0 p-4 lg:p-6${cp ? " max-lg:hidden" : ""}`} aria-labelledby="events-title">
     <PhoneListHead className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:sr-only">

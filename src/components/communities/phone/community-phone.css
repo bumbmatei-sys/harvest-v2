@@ -214,7 +214,15 @@ textarea.cp-field { resize: none; line-height: 1.55; }
   [data-cp-mine] [data-slot="bubble-content"] { background: var(--cp-btn) !important; color: var(--cp-on-accent) !important; border: 0 !important; border-radius: 17px 5px 17px 17px !important; }
   [data-cp-actions]:not([data-open]) { display: none !important; }
   [data-cp-roomhead] { border-bottom: 0 !important; min-height: 0 !important; padding: 17px 15px 0 !important; margin-bottom: 18px; background: var(--cp-bg); color: var(--cp-ink); }
-  [data-cp-roomhead] h2 button { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.25px; }
+  [data-cp-roomhead] { gap: 10px; }
+  [data-cp-roomhead] h2 { line-height: 1.4; }
+  [data-cp-roomhead] h2 button { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.25px; padding: 0 !important; margin: -12px 0 !important; min-height: 44px; }
+  [data-cp-roomhead] [data-cp-subtitle] { font-size: 13px; margin-top: 3px !important; color: var(--cp-muted); }
+  [data-cp-roomhead] > div:first-child { gap: 10px; }
+  [data-cp-roomhead] > div:first-child > button:first-child, [data-cp-roomhead] [data-cp-members] { box-sizing: border-box; width: 44px; height: 44px; margin: -4px -5px; border: 5px solid transparent !important; background: transparent !important; box-shadow: inset 0 0 0 1px var(--cp-line), inset 0 0 0 40px var(--cp-card); border-radius: 12px; color: var(--cp-ink); }
+  [data-cp-roomhead] > div:first-child > button:first-child svg, [data-cp-roomhead] [data-cp-members] svg { width: 18px; height: 18px; }
+  [data-cp-roomhead] span.rounded-full.bg-muted { width: 41px; height: 41px; border-radius: 13px; background: var(--cp-tile); color: var(--cp-tile-fg); }
+  [data-cp-send]:disabled { opacity: 1 !important; }
   [data-cp-composer] { position: fixed; left: 13px; right: 13px; max-width: 434px; margin-inline: auto; bottom: calc(87px + env(safe-area-inset-bottom)); padding: 0 !important; z-index: 4; }
   [data-cp-pill] { border-radius: 25px !important; border: 1px solid var(--cp-composer-line) !important; background: var(--cp-card) !important; box-shadow: var(--cp-shadow-composer) !important; }
   [data-cp-pill] > div { padding: 5px 6px 5px 14px !important; align-items: center; }
@@ -222,7 +230,6 @@ textarea.cp-field { resize: none; line-height: 1.55; }
   [data-cp-pill] button { margin-block: -4px; }
   [data-cp-send] { position: relative; background: transparent !important; color: var(--cp-on-accent) !important; }
   [data-cp-send]::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--cp-btn); }
-  [data-cp-send]:disabled::before { opacity: .65; }
   [data-cp-send] svg { position: relative; z-index: 1; }
 }
 }
@@ -234,3 +241,13 @@ textarea.cp-field { resize: none; line-height: 1.55; }
   [data-cp-thread] [data-slot="card"] { background: var(--cp-card); border: 1px solid var(--cp-line); border-radius: 18px; box-shadow: none; color: var(--cp-ink); }
   [data-cp-thread] .cp-roomhead { margin-bottom: 12px; }
 }
+
+/* The post page's bottom "Write a comment" bar (founder mockup): a pill above the bar with a round send button. */
+.cp-commentbar { position: fixed; left: 13px; right: 13px; max-width: 434px; margin-inline: auto; bottom: calc(87px + env(safe-area-inset-bottom)); z-index: 4; display: flex; align-items: center; gap: 8px; background: var(--cp-card); border: 1px solid var(--cp-composer-line); border-radius: 25px; padding: 5px 6px 5px 14px; box-shadow: var(--cp-shadow-composer); }
+.cp-commentbar .cp-field { flex: 1; min-width: 0; border: 0; background: none; font-size: 15px; min-height: 44px; padding: 0; color: var(--cp-ink); outline: none; }
+.cp-round { width: 44px; height: 44px; box-sizing: border-box; border: 4px solid transparent; background: var(--cp-btn); background-clip: padding-box; border-radius: 50%; color: var(--cp-on-accent); flex-shrink: 0; }
+.cp-round:disabled { opacity: 1; }
+.cp-round .cp-svg { width: 18px; height: 18px; }
+.cp-comment { margin-bottom: 12px; }
+.cp-comment .cp-p { margin-top: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cp-commentacts { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }

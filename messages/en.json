@@ -14990,6 +14990,13 @@
       "rules": "Community rules",
       "invite": "Invite link",
       "notifications": "Notifications",
+      "sortNew": "Sort: New",
+      "sortBest": "Sort: Best this week",
+      "current": "Showing now",
+      "upcomingEvents": "Upcoming events",
+      "pastEvents": "Past events",
+      "monthCalendar": "Month calendar",
+      "calendarSync": "Calendar sync",
       "activity": "Activity",
       "activityUnread": "{count, plural, one {# new} other {# new}}",
       "profile": "Member profile"
@@ -15082,7 +15089,7 @@
       "upcoming": "Upcoming",
       "goingChip": "Going · {count}",
       "open": "Open event: {title}",
-      "goingCount": "{count} going · {places} places",
+      "goingCount": "{count} going · {places, plural, one {# place} other {# places}}",
       "attending": "{count} of {places} attending",
       "capacity": "Places taken",
       "viewDetails": "View details",
@@ -15116,6 +15123,12 @@
       "discussion": "Discussion"
     },
     "post": {
+      "commentsTitle": "Comments · {count}",
+      "noComments": "No comments yet",
+      "noCommentsBody": "Share your thoughts below.",
+      "commentLabel": "Write a comment",
+      "writeComment": "Write a comment…",
+      "send": "Send comment",
       "pinned": "Pinned",
       "meta": "{when} · {category}",
       "open": "Open post: {title}",
@@ -15166,6 +15179,7 @@
       "failed": "Some changes could not be saved. Try again."
     },
     "chat": {
+      "channelSubtitle": "Community channel",
       "title": "Chat",
       "subtitle": "Connect, encourage and grow together.",
       "channels": "Your channels",
@@ -15179,6 +15193,9 @@
       "invite": "Invite someone"
     },
     "messages": {
+      "support": "Community support",
+      "supportHost": "{count, plural, =0 {Questions from members} one {# conversation needs you} other {# conversations need you}}",
+      "backToMessages": "Back to messages",
       "title": "Messages",
       "subtitle": "Your private conversations.",
       "new": "New",

@@ -316,7 +316,7 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
       await Promise.all([waitForCommunityResponse(m, "POST", `/api/communities/${slug}/posts/${post.id}/comments`), m.getByRole("button", { name: "Reply", exact: true }).click()]);
     };
     await reply().catch(async () => { await new Promise((resolve) => setTimeout(resolve, 15000)); await reply(); });
-    await expect(m.getByText("Count me in.", { exact: true })).toBeVisible();
+    await expect(m.getByText("Count me in.", { exact: true }).filter({ visible: true })).toBeVisible();
     // Hosts keep the composer.
     await retrying(() => page.goto(`/communities/${slug}/forum`));
     await expect(page.getByRole("button", { name: /^(What's on your mind\?|Write)$/ })).toBeVisible();

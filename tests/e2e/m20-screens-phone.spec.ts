@@ -37,7 +37,8 @@ async function personOn(browser: Browser, name: string, width = 390, height = 84
   expect((await page.request.put("/api/account/profile", { headers, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
   return { context, page, email };
 }
-const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) });
+// Desktop keeps the Chats and Support segments; phones show Support as the "Community support" row of the Messages list (founder mockup).
+const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) }).or(page.locator("[data-support-row]")).filter({ visible: true }).first();
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 test("M20 screens: invite links, calendar sync and support for members and hosts", async ({ browser }) => {
@@ -118,9 +119,10 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     // 2. Calendar sync from the Events menu: a full-screen phone screen; the address shows only right after it is issued.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/events`);
-    await phone.locator("[data-events-filter]:visible").click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
-    await phone.getByRole("menuitem", { name: "Calendar sync" }).click();
+    // The events views are in the community menu (founder decision, 18 Dec): Upcoming, Past, Month and Calendar sync.
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^(Upcoming events|Past events|Month calendar|Calendar sync)/ })).toHaveCount(4);
+    await phone.getByRole("dialog").getByRole("button", { name: /^Calendar sync/ }).click();
     await expect(phone).toHaveURL(new RegExp(`/account/preferences/calendar\\?from=${slug}$`));
     await expect(phone.getByTestId("account-phone-header")).toContainText("Calendar sync");
     for (const width of [390, 360]) { await phone.setViewportSize({ width, height: 844 }); await audit(phone, `calendar-off-${width}`); }
@@ -163,7 +165,6 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/messages`);
       await segment(phone, "Support").click();
-      await expect(segment(phone, "Support")).toHaveAttribute("aria-current", "step");
       await expect(phone.getByRole("button", { name: "Message the hosts" })).toBeVisible();
       await audit(phone, `support-member-empty-${width}`);
     }
@@ -210,7 +211,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
       const chips = host.locator("[data-support-list=host]").getByRole("navigation", { name: "Conversation status" });
       await expect(chips.getByRole("button", { name: "Open", exact: true })).toHaveAttribute("aria-pressed", "true");
       // Compact chips (founder feedback on #551): a 32px pill inside a 44px tap area, like the forum's category chips; the Chats and Support pills are the phone page pill row.
-      await expect(segment(host, "Support")).toHaveAccessibleName("Support 1");
+      await expect(host.getByRole("button", { name: "Back to messages" })).toBeVisible();
       for (const chip of [chips.getByRole("button", { name: "Open", exact: true })]) {
         expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await chip.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); })).toBeLessThanOrEqual(34);
@@ -247,7 +248,6 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
     await segment(phone, "Support").click();
-    await phone.locator("[data-support-thread]").click();
     await expect(phone.locator("article").getByText("Yes, we will pray with you tonight.")).toBeVisible();
     // Desktop 1440: the list beside the conversation.
     await host.setViewportSize({ width: 1440, height: 900 });

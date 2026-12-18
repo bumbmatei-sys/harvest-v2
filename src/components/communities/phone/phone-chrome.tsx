@@ -7,7 +7,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { Ava, Ic, PhoneSheet, Row, Section, type IconName } from "./ui";
 import { ManageSheet, ProductSheet } from "./products";
@@ -107,6 +107,10 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
   const [leaving, setLeaving] = React.useState(false), [resetting, setResetting] = React.useState(false);
   const endpoint = `/api/communities/${encodeURIComponent(phone.slug)}/member-invite`;
   const go = (href: string) => { close(); router.push(href); };
+  // The Forum's sort and the Events views live in this menu (founder decision, 18 Dec), so the chip rows stay as drawn.
+  const pathname = usePathname(), params = useSearchParams(), here = pathname.split("/").pop();
+  const sortHref = (sort: "new" | "best") => { const next = new URLSearchParams(params.toString()); next.delete("page"); next.delete("new"); if (sort === "best") next.set("sort", "best"); else next.delete("sort"); return next.size ? `${phone.base}/forum?${next}` : `${phone.base}/forum`; };
+  const monthHref = () => { const now = new Date(); return `${phone.base}/events?view=calendar&month=${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`; };
   React.useEffect(() => {
     if (sheet !== "search" || query.trim().length < 2) return;
     const controller = new AbortController(), timer = setTimeout(() => {
@@ -157,6 +161,16 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
   return <>
     <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => !open && close()} title={phone.name} closeLabel={t("close")}>
+      {here === "forum" && <>
+        <Row icon="forum" title={t("sheet.sortNew")} desc={params.get("sort") === "best" ? undefined : t("sheet.current")} onClick={() => go(sortHref("new"))} />
+        <Row icon="announce" title={t("sheet.sortBest")} desc={params.get("sort") === "best" ? t("sheet.current") : undefined} onClick={() => go(sortHref("best"))} />
+      </>}
+      {here === "events" && <>
+        <Row icon="calendar" title={t("sheet.upcomingEvents")} onClick={() => go(`${phone.base}/events`)} />
+        <Row icon="clock" title={t("sheet.pastEvents")} onClick={() => go(`${phone.base}/events?filter=past`)} />
+        <Row icon="calendar" title={t("sheet.monthCalendar")} onClick={() => go(monthHref())} />
+        <Row icon="link" title={t("sheet.calendarSync")} onClick={() => go(`/account/preferences/calendar?from=${encodeURIComponent(phone.slug)}`)} />
+      </>}
       <Row icon="home" title={t("menuPage")} onClick={() => go(`${phone.base}/home`)} />
       <Row icon="box" title={t("tabs.products")} desc={t("attached", { count: phone.products.length })} onClick={() => go(`${phone.base}/products`)} />
       <Row icon="people" title={t("sheet.members")} onClick={() => setSheet("members")} />

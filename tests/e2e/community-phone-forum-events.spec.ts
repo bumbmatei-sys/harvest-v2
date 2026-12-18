@@ -87,7 +87,19 @@ test("community phone screens, stage 4: Forum and Events", async ({ page, browse
     await forum.getByRole("link", { name: /Open post: Growing together in faith/ }).first().click();
     await ruth.waitForURL(`**/posts/${first.id}`);
     await expect(ruth.getByRole("heading", { level: 2, name: "Discussion" })).toBeVisible();
+    await expect(ruth.getByRole("heading", { name: "Comments · 0" })).toBeVisible();
+    await ruth.getByRole("textbox", { name: "Write a comment" }).fill("Thank you for sharing.");
+    await ruth.getByRole("button", { name: "Send comment" }).click();
+    await expect(ruth.getByRole("heading", { name: "Comments · 1" })).toBeVisible();
+    await expect(ruth.locator("[data-post-phone]").getByText("Thank you for sharing.")).toBeVisible();
+    await expect(ruth.locator("[data-post-phone]").getByRole("button", { name: /1 comment$/ })).toBeVisible();
     await audit(ruth, "post");
+    // The forum sort and the events views are in the community menu, not on the screens.
+    await ruth.goto(`/communities/${slug}/forum`);
+    await expect(ruth.locator("[data-forum-phone]").getByRole("button", { name: /^Sort posts/ })).toHaveCount(0);
+    await ruth.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(ruth.getByRole("dialog").getByRole("button", { name: /^Sort: Best this week/ })).toBeVisible();
+    await ruth.keyboard.press("Escape");
 
     // Events: Gather together, chips, cards, the sheet and RSVP.
     await ruth.goto(`/communities/${slug}/events`);

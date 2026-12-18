@@ -58,7 +58,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const nameButton = useRef<HTMLButtonElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
   // M20 (Eden 23/42): Chats and Support. Members have one support conversation with the hosts; hosts have the support inbox.
-  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport");
+  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages");
   const [view, setView] = useState<"chats" | "support">("chats"), [supportId, setSupportId] = useState<string>();
   const supportThread: SupportThread | undefined = support.threads.find(row => row.id === supportId) ?? (support.mine?.id === supportId ? support.mine ?? undefined : undefined);
   const directory = members;
@@ -159,20 +159,25 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
         <div className={cn(chrome && "max-lg:hidden")}>{newButton}</div>
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
-      {support.available && <MessagesSegments value={view} onChange={setView} supportUnread={support.unread} />}
+      {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
       {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
         className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
-      {view === "support" && support.available ? <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} />
+      {view === "support" && support.available ? <>
+        {/* Phones: Support is a row of the Messages list (founder mockup); hosts reach their inbox from it and return with this row. */}
+        <button type="button" className="cp cp-btn cp-link lg:hidden" style={{ justifyContent: "flex-start", padding: "0 16px" }} onClick={() => setView("chats")}>{tPhone("backToMessages")}</button>
+        <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} /></>
         : <>
-          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} onNew={canStart ? () => compose() : undefined}>{peopleList}</PhoneDmList>
+          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} onNew={canStart ? () => compose() : undefined}
+            support={support.available ? { title: tPhone("support"), line: support.host ? tPhone("supportHost", { count: support.unread }) : support.mine ? tSupport(support.mine.status === "closed" ? "closedShort" : "withHosts") : tSupport("memberEmpty"), unread: support.unread, openLabel: tSupport("open"),
+              onOpen: () => { setView("support"); if (!support.host && support.mine) selectSupport(support.mine); } } : undefined}>{peopleList}</PhoneDmList>
           <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }} />
             : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p></div>}</div>
         </>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-cp-room="">
       {view === "support" && supportThread ? <>
-        <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={backToList} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
+        <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={() => { if (!support.host) setView("chats"); backToList(); }} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
           subtitle={supportThread.status === "closed" ? tSupport("closedShort") : support.host ? (supportThread.assignedTo ? tSupport(supportThread.assignedTo === me ? "assignedToYou" : "assignedTo", { name: directory.find(entry => entry.userId === supportThread.assignedTo)?.name || t("formerMember") }) : tSupport("unassigned")) : undefined}
           onInfo={() => { if (!support.host) return; const member = members.find(entry => entry.userId === supportThread.memberId); setProfileMessage(false); setProfile({ name: supportTitle, role: member?.role, joinedAt: member?.joinedAt }); }}>
           {support.host && <SupportHostMenu thread={supportThread} me={me} hosts={hosts} onUpdate={change => void support.update(supportThread.id, change)} />}

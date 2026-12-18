@@ -15,7 +15,7 @@ import { orPublicPage } from "@/server/community-member-page";
 import { PostComposer } from "@/components/forum/post-composer";
 import { PostCard } from "@/components/forum/post-card";
 import { CategoryPills } from "@/components/forum/category-pills";
-import { ForumPhoneFilters, ForumSortMenu } from "@/components/forum/forum-phone-filters";
+import { ForumPhoneFilters } from "@/components/forum/forum-phone-filters";
 import { ForumPager } from "@/components/forum/forum-pager";
 import { PostMenu } from "@/components/forum/forum-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -53,7 +53,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
     </div>
     <WarningAlerts slug={context.slug} warnings={warnings} />
-    <nav aria-label={t("categories")} className="cp-scroll" data-density="compact"><ForumSortMenu sortLabel={t("sort")} sortCurrent={t("sortCurrent", { sort: t(`sorts.${sort}`) })} sorts={(["new", "best"] as const).map((s) => ({ id: s, label: t(`sorts.${s}`), href: href({ sort: s }), active: sort === s }))} />{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
+    <nav aria-label={t("categories")} className="cp-scroll">{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
     {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
     {posts.length === 0 ? <Empty icon="forum" title={tp("emptyTitle")} desc={tp("emptyBody")} />
       : posts.map((post) => <PhonePostCard key={post.id} slug={context.slug} menu={menuFor(post)}

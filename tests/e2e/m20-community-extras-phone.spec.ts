@@ -81,9 +81,8 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       const header = phone.locator("[data-community-phone-header]");
       // Founder mockup (docs/design/communities-phone): the name with its member count opens the community menu sheet.
       await expect(header.getByRole("button", { name: `${name}, open the community menu` })).toContainText("2 members");
-      // Founder mockup: Forum title, the sort menu and Write on one row, then the category chips (each a 44px tap area).
+      // Founder mockup: Forum title with Write, then the category chips (each a 44px tap area); the sort lives in the community menu.
       const row = phone.locator("[data-forum-phone]");
-      await expect(row.getByRole("button", { name: "Sort posts: New" })).toBeVisible();
       expect((await row.getByRole("link", { name: "All", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(phone.getByRole("button", { name: "What's on your mind?" })).toBeHidden();
       await expect(phone.getByRole("button", { name: "Choose notifications" })).toBeHidden();
@@ -95,9 +94,10 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       await expect(dock.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
       await audit(phone, `forum-${width}`);
     }
-    await phone.getByRole("button", { name: "Sort posts: New" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["New", "Best this week"]);
-    await phone.getByRole("menuitem", { name: "Best this week" }).click();
+    // The sort lives in the community menu (founder decision, 18 Dec).
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^Sort: New/ })).toBeVisible();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Sort: Best this week/ }).click();
     await expect(phone).toHaveURL(/sort=best/);
     await phone.getByRole("button", { name: "Write", exact: true }).click();
     const composer = phone.getByRole("dialog", { name: "New post" });
