@@ -119,6 +119,14 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await expect(announcements).toHaveAttribute("aria-checked", "false");
     await announcements.click();
     await ruth.keyboard.press("Escape");
+    // Activity: the community's notification list as a full-height sheet.
+    await header.getByRole("button", { name: "Community menu", exact: true }).click();
+    await ruth.getByRole("button", { name: /^Activity/ }).click();
+    const activity = ruth.getByRole("dialog", { name: "Activity" });
+    await expect(activity).toBeVisible();
+    await expect(activity.getByText("You are all caught up.")).toBeVisible();
+    await audit(ruth, "activity-sheet");
+    await ruth.keyboard.press("Escape");
     await header.getByRole("button", { name: "Search", exact: true }).click();
     const search = ruth.getByRole("dialog", { name: "Search community" });
     await search.getByRole("searchbox", { name: "Search community" }).fill("found");

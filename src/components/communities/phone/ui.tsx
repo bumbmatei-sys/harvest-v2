@@ -66,11 +66,11 @@ export function Empty({ icon = "chat", title, desc }: { icon?: IconName; title: 
 }
 
 /** The mockup's bottom sheet (24px top radius, handle, title and close) on the shared dialog primitive, so focus, Escape and the scroll lock come with it. */
-export function PhoneSheet({ open, onOpenChange, title, closeLabel, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string; children: React.ReactNode }) {
+export function PhoneSheet({ open, onOpenChange, title, closeLabel, children, full }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string; children: React.ReactNode; full?: boolean }) {
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="cp cp-shade" />
-      <Dialog.Content className="cp cp-sheet" aria-describedby={undefined}>
+      <Dialog.Content className={cn("cp cp-sheet", full && "cp-sheetFull")} aria-describedby={undefined}>
         <div className="cp-handle" aria-hidden="true" />
         <div className="cp-between cp-sheetHead">
           <Dialog.Title className="cp-h2">{title}</Dialog.Title>

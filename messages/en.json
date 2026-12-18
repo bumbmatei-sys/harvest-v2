@@ -14989,6 +14989,8 @@
       "rules": "Community rules",
       "invite": "Invite link",
       "notifications": "Notifications",
+      "activity": "Activity",
+      "activityUnread": "{count, plural, one {# new} other {# new}}",
       "profile": "Member profile"
     },
     "notifyOn": "Announcements and replies",

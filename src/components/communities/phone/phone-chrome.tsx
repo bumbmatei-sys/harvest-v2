@@ -8,7 +8,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Ava, Ic, PhoneSheet, Row, Section, type IconName } from "./ui";
 import { ManageSheet, ProductSheet } from "./products";
 import { EmailFrequencyDialog } from "@/components/communities/email-frequency-dialog";
@@ -17,10 +17,10 @@ import { copyFetchedText, copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
-import type { NotificationPrefs } from "@/lib/notifications";
+import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
 import type { CommunityPhone } from "@/server/community-phone";
 
-export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "search" | "manage" | `profile:${string}` | `product:${string}`;
+export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
   slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean;
   back: { href: string; label: string }; chatBadge: number; messagesBadge: number; notifications?: { unread: number; prefs: NotificationPrefs };
@@ -162,6 +162,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       <Row icon="people" title={t("sheet.members")} onClick={() => setSheet("members")} />
       <Row icon="shield" title={t("sheet.rules")} onClick={() => setSheet("rules")} />
       {(invites.on || phone.link) && <Row icon="link" title={t("sheet.invite")} onClick={() => setSheet("invite")} />}
+      {prefs && <Row icon="forum" title={t("sheet.activity")} desc={phone.notifications?.unread ? t("sheet.activityUnread", { count: phone.notifications.unread }) : undefined} onClick={() => setSheet("activity")} />}
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
@@ -205,6 +206,10 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {invites.count !== null && <small className="cp-small" style={{ marginTop: 15 }}>{x("inviteCount", { count: invites.count })}</small>}
     </PhoneSheet>
 
+    <PhoneSheet open={sheet === "activity"} onOpenChange={(open) => !open && close()} title={t("sheet.activity")} closeLabel={t("close")} full>
+      <ActivityList slug={phone.slug} active={sheet === "activity"} go={go} />
+    </PhoneSheet>
+
     <PhoneSheet open={sheet === "notifications"} onOpenChange={(open) => !open && close()} title={t("sheet.notifications")} closeLabel={t("close")}>
       {prefs && <>
         {([["announcements", t("notifyAnnouncements")], ["replies", t("notifyReplies")], ["likes", t("notifyLikes")]] as const).map(([key, label]) => <div key={key} className="cp-between" style={{ marginBottom: 14 }}>
@@ -241,3 +246,42 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
   </>;
 }
 
+
+/** The community's own activity (replies, likes, the host queue): the notification list of the desktop bell, loaded when the sheet opens. Opening a row marks it read. */
+function ActivityList({ slug, active, go }: { slug: string; active: boolean; go: (href: string) => void }) {
+  const t = useTranslations("CommunityNotifications"), format = useFormatter(), router = useRouter();
+  const [items, setItems] = React.useState<NotificationView[] | null>(null), [failed, setFailed] = React.useState(false);
+  const base = `/api/communities/${encodeURIComponent(slug)}/notifications`;
+  React.useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    void fetch(base, { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) { setFailed(true); setItems([]); return; }
+      const data = await response.json() as { items: NotificationView[] };
+      setItems(data.items); setFailed(false);
+      void fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [] }) });
+    }).catch(() => { if (!controller.signal.aborted) { setFailed(true); setItems([]); } });
+    return () => controller.abort();
+  }, [active, base]);
+  const name = (item: NotificationView) => item.actorName?.trim() || t("someone");
+  const line = (item: NotificationView) => t(`summary.${summaryKey(item)}` as "summary.reply", { name: name(item), others: Math.max(0, item.count - 1), count: item.count });
+  async function open(item: NotificationView) {
+    if (item.kind !== "announcement" && !item.read) await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [item.id] }) }).catch(() => null);
+    go(notificationHref(slug, item)); router.refresh();
+  }
+  async function markAll() {
+    await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
+    setItems((list) => list?.map((item) => ({ ...item, read: true })) ?? list); router.refresh();
+  }
+  if (items === null) return <p className="cp-p" role="status">{t("loading")}</p>;
+  if (failed) return <p className="cp-p" role="alert">{t("empty")}</p>;
+  if (items.length === 0) return <p className="cp-p">{t("empty")}</p>;
+  return <>
+    <button type="button" className="cp-btn cp-secondary cp-full" disabled={items.every((item) => item.read)} onClick={() => void markAll()}>{t("markAllRead")}</button>
+    {items.map((item) => <button key={item.id} type="button" className="cp-item" onClick={() => void open(item)}>
+      <Ava id={item.actorUserId ?? item.id} name={name(item)} />
+      <span className="cp-grow"><strong>{line(item)}</strong><small className="cp-small">{format.relativeTime(new Date(item.createdAt), new Date())}</small></span>
+      {!item.read && <span className="cp-dot" aria-label={t("unread")} />}
+    </button>)}
+  </>;
+}
