@@ -190,8 +190,11 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(sectionTab(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
     await expect(sectionTab(page, "Sign-up forms")).toBeVisible();
-    // Link in bio (owners and admins) is an editor: Pages opens it, and it takes the sidebar over with its own steps and no tab row.
+    // Pages opens the Ministry page first, with its tab row; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps and no tab row.
     await openSection(page, "Pages");
+    await expect(page).toHaveURL(`${base}/church-profile`);
+    await expect(page.locator("[data-section-tabs]")).toBeVisible();
+    await sectionTab(page, "Link in bio").click(); // not openTab: the editor hides the tab row, so there is no current tab to assert
     await expect(page).toHaveURL(`${base}/link-in-bio`);
     await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
     await expect(page.locator("[data-section-tabs]")).toHaveCount(0);
