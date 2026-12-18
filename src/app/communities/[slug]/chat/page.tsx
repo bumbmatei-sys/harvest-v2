@@ -14,6 +14,7 @@ import { pageSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { eventsEnabled } from "@/server/events";
 import { communityShareLink } from "@/lib/site-address";
+import { communityPhone } from "@/server/community-phone";
 
 export const metadata = { robots: { index: false, follow: false } };
 // Keep the composer above the on-screen keyboard instead of letting the keyboard cover it.
@@ -50,7 +51,8 @@ export default async function ChatPage({ params, searchParams }: {
   const access = { role, moderate: communityCan(role, "chat:moderate"), restore: communityCan(role, "chat:restore"), muted: staff?.scope.muted ?? !!forum?.context.mutedUntil };
   const members = staff?.members ?? forum?.members ?? [], hidden = staff?.hidden ?? [];
   const name = staff?.scope.name ?? forum?.context.name ?? slug;
-  return <CommunityShell slug={slug} name={name} chat chatView events={eventsEnabled()} link={forum ? communityShareLink(slug) : undefined /* published only: the member read exists only then */} canLeave={!!forum && role !== "owner"} invite={!!forum?.context.memberInvites} shelf={freeCatalogEnabled()} initialChatUnread={chatUnreadTotal(state.channels)} moderation={moderation} notifications={forum ? { unread, prefs: forum.context.prefs } : undefined}>
+  const phone = forum ? await communityPhone(db, me, slug) : null;
+  return <CommunityShell phone={phone} canManage={role === "owner" || role === "admin"} slug={slug} name={name} chat chatView events={eventsEnabled()} link={forum ? communityShareLink(slug) : undefined /* published only: the member read exists only then */} canLeave={!!forum && role !== "owner"} invite={!!forum?.context.memberInvites} shelf={freeCatalogEnabled()} initialChatUnread={chatUnreadTotal(state.channels)} moderation={moderation} notifications={forum ? { unread, prefs: forum.context.prefs } : undefined}>
     <ChatLayout key={`${me}:${slug}:${channel.data ?? ""}`} slug={slug} me={me} access={access} initial={state.channels} initialChannel={channel.data} members={members} hidden={hidden} manage={manage} initialDmUnread={state.dm?.unreadConversations ?? 0} />
   </CommunityShell>;
 }

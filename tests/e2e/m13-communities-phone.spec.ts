@@ -38,6 +38,8 @@ const smallText = (page: Page) => page.evaluate(() => {
     const text = node.textContent?.trim(), parent = node.parentElement;
     if (!text || !parent || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(parent.tagName)) continue;
     if (parseFloat(getComputedStyle(parent).fontSize) >= 11.95) continue;
+    // The community bottom bar keeps the founder mockup's 10.5px labels (docs/design/communities-phone).
+    if (parent.closest("[data-community-phone-bar]")) continue;
     const box = parent.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1 || box.right <= 0 || box.left >= innerWidth || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     found.push(`${parent.tagName} "${text.slice(0, 24)}"`);
@@ -120,20 +122,16 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     phone.on("pageerror", (error) => errors.push(error.message));
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
-      // Your communities (Eden 26 card): search, chips, count, the card with Chat and Messages and their unread counts; no page title.
+      // Your communities (founder mockup, docs/design/communities-phone): search, chips, count and the card of rows (logo tile, name, members and products); Chat and Messages open inside the community.
       await phone.goto("/account/communities");
       await expect(phone.getByRole("search", { name: "Search communities" })).toBeVisible();
       await expect(phone.getByRole("heading", { level: 1, name: "My communities" })).toHaveClass(/sr-only/);
       await expect(phone.locator("[data-phone-count]")).toHaveText("1 community");
-      const card = phone.locator("[data-joined-cards] [data-slot=listing-owned-card]");
+      const card = phone.locator("[data-joined-cards] a");
       await expect(card).toHaveCount(1);
       await expect(card).toContainText("Bible Study");
-      await expect(card).toContainText("Member");
-      await expect(card.getByRole("link", { name: "Chat, 1 unread message" })).toBeVisible();
-      await expect(card.getByRole("link", { name: "Messages, 1 conversation with unread messages" })).toBeVisible();
+      await expect(card).toContainText("3 members");
       await expect(phone.getByText("No invitations.")).toBeHidden();
-      // Compact density (founder, 11 Dec 2026, "the filters and buttons are too big"): 44px targets, 32px visible pills.
-      expect(await pill(card.getByRole("link", { name: "Chat, 1 unread message" }))).toBeLessThanOrEqual(34);
       expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);
     }
@@ -155,7 +153,8 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 community");
 
     // Messages (Eden 23): the conversation list, then People you can message with Say hi; Pastor Daniel is suggested, Samuel (already talking) is not.
-    await phone.locator("[data-joined-cards]").getByRole("link", { name: /^Messages/ }).click();
+    await phone.locator("[data-joined-cards] a").first().click();
+    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: "Messages" }).click();
     await expect(phone).toHaveURL(new RegExp(`/communities/${slug}/messages$`));
     const people = phone.locator("[data-dm-people]");
     await expect(people.getByRole("heading", { name: "People you can message" })).toBeVisible();
@@ -199,7 +198,8 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
 
     // Chat from My communities: the channel list full screen, then the channel full screen with its back arrow.
     await phone.goto("/account/communities");
-    await phone.locator("[data-joined-cards]").getByRole("link", { name: /^Chat/ }).click();
+    await phone.locator("[data-joined-cards] a").first().click();
+    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: "Chat" }).click();
     await expect(phone).toHaveURL(new RegExp(`/communities/${slug}/chat$`));
     await expect(phone.getByRole("heading", { name: "Channels", exact: true })).toBeVisible();
     await audit(phone, "chat-390");
@@ -207,13 +207,6 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await expect(phone.locator("article").getByText("Welcome to study, everyone.", { exact: true })).toBeVisible();
     await expect(phone.getByRole("button", { name: "Back to channels" })).toBeVisible();
     await audit(phone, "chat-390-channel");
-    // Everything is read now: the card shows no counts. Opening the channel records it as read in a request the screen does not wait for,
-    // so load the page again until the server has it.
-    await expect(async () => {
-      await phone.goto("/account/communities");
-      await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Chat", exact: true })).toBeVisible({ timeout: 2_000 });
-      await expect(phone.locator("[data-joined-cards]").getByRole("link", { name: "Messages", exact: true })).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
     await phone.context().close();
   } finally {
     await ruthContext.close();

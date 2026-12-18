@@ -212,11 +212,11 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     // a one-line composer and 44px targets.
     await sam.setViewportSize({ width: 360, height: 800 });
     await sam.goto(`/communities/${slug}/messages`);
-    await expect(sam.locator("[data-community-bar]")).toBeVisible();
-    await expect(sam.locator("[data-community-header]")).toBeVisible();
+    await expect(sam.locator("[data-community-phone-bar]")).toBeVisible();
+    await expect(sam.locator("[data-community-phone-header]")).toBeVisible();
     await list(sam).getByRole("button", { name: /^Pastor Daniel Brooks/ }).click();
-    await expect(sam.locator("[data-community-bar]")).toBeHidden();
-    await expect(sam.locator("[data-community-header]")).toBeHidden();
+    await expect(sam.locator("[data-community-phone-bar]")).toBeHidden();
+    await expect(sam.locator("[data-community-phone-header]")).toBeHidden();
     const field = composer(sam);
     expect((await field.boundingBox())?.height).toBeLessThanOrEqual(56);
     for (const name of ["Send message", "Back to messages", "Mute conversation", "Conversation menu"]) {

@@ -36,6 +36,14 @@ async function person(browser: Browser, errors: string[], name: string) {
 }
 const openSettings = async (page: Page, slug: string) => {
   await page.goto(`/communities/${slug}/forum`);
+  // Phones (founder mockup, docs/design/communities-phone): the community menu sheet opens Notifications, which holds the Email row.
+  if ((page.viewportSize()?.width ?? 1280) < 1024) {
+    await page.getByRole("button", { name: /open the community menu/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Notifications/ }).click();
+    const phoneSheet = page.getByRole("dialog", { name: "Notifications" });
+    await expect(phoneSheet).toBeVisible();
+    return phoneSheet;
+  }
   await page.getByRole("button", { name: /^Notifications/ }).first().click({ timeout: 60000 });
   await page.getByRole("button", { name: "Notification settings" }).click();
   const sheet = page.getByRole("dialog", { name: "Notification settings" });

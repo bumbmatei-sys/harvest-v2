@@ -257,8 +257,8 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await scene(ruth, "challenge-detail", true);
     // Phone: a full-screen detail; the community header and bottom bar are hidden, the round back button and the title stay.
     await ruth.setViewportSize({ width: 390, height: 844 });
-    await expect(ruth.locator("[data-community-header]")).toBeHidden();
-    await expect(ruth.locator("[data-community-bar]")).toBeHidden();
+    await expect(ruth.locator("[data-community-phone-header]")).toBeHidden();
+    await expect(ruth.locator("[data-community-phone-bar]")).toBeHidden();
     await expect(ruth.getByTestId("phone-detail-back")).toBeVisible();
     await ruth.setViewportSize({ width: 1280, height: 900 });
     await expect(ruth.locator("[data-community-header]")).toBeVisible();

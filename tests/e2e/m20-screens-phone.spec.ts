@@ -72,8 +72,11 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
 
     // 1. Invite links. Off by default: the community menu keeps Copy link.
     await phone.goto(`${root}/forum`);
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Members", "Copy link", "Community rules", "Your answers", "Leave community"]);
+    // The menu is a sheet (founder mockup): with member links off, the Invite link row shares the community page address.
+    const openMenu = () => phone.getByRole("button", { name: /open the community menu/ }).click();
+    await openMenu();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ })).toBeVisible();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: "Reset invite link" })).toHaveCount(0);
     await phone.keyboard.press("Escape");
     // The owner turns member links on in the editor's Joining step (one switch row; saved at once).
     await owner.page.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
@@ -88,21 +91,22 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/forum`);
-      await phone.getByRole("button", { name: "Community menu" }).click();
-      const menu = phone.getByRole("menu");
-      await expect(menu.getByRole("menuitem")).toHaveText(["Members", "Copy invite link", "Reset invite link", "Community rules", "Your answers", "Leave community"]);
-      for (const item of await menu.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await audit(phone, `invite-menu-${width}`, { scope: "[role=menu]" });
+      await openMenu();
+      await phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ }).click();
+      const sheet = phone.getByRole("dialog", { name: "Invite someone in" });
+      await expect(sheet.getByRole("button", { name: "Copy invite link" })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Reset invite link" })).toBeVisible();
+      await audit(phone, `invite-menu-${width}`, { scope: "[role=dialog]" });
       await phone.keyboard.press("Escape");
     }
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await phone.getByRole("menuitem", { name: "Copy invite link" }).click();
+    await openMenu();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ }).click();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByRole("button", { name: "Copy invite link" }).click();
     await expect(phone.getByText("Invite link copied")).toBeVisible();
     const first = await clipboard(phone);
     expect(first).toMatch(new RegExp(`/communities/${slug}\\?invite=m_[0-9a-f]{64}$`));
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await expect(phone.locator("[data-invite-count]")).toHaveText("0 joined");
-    await phone.getByRole("menuitem", { name: "Reset invite link" }).click();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByText("0 joined").waitFor();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByRole("button", { name: "Reset invite link" }).click();
     const reset = phone.getByRole("alertdialog", { name: "Reset your invite link?" });
     await audit(phone, "invite-reset-360", { scope: "[role=alertdialog]" });
     await reset.getByRole("button", { name: "Reset link" }).click();
@@ -165,7 +169,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     }
     await phone.getByRole("button", { name: "Message the hosts" }).click();
     await expect(phone.getByRole("heading", { name: "Support", exact: true })).toBeVisible();
-    await expect(phone.locator("[data-community-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeHidden();
     await phone.getByRole("textbox", { name: "Message", exact: true }).fill("Could someone pray with me before my exam?");
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(phone.locator("article").getByText("Could someone pray with me before my exam?")).toBeVisible();

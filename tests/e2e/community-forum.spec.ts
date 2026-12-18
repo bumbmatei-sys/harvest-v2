@@ -269,7 +269,8 @@ test("about: axe at 1280 and 360, light and dark, 44px actions", async ({ page }
     for (const [label, width, height] of [["desktop", 1280, 900], ["phone", 360, 800]] as const) {
       await page.setViewportSize({ width, height });
       await page.reload();
-      await expect(page.getByRole("heading", { name: "About", level: 2 })).toBeVisible();
+      // Phones show the founder mockup's About screen (docs/design/communities-phone); desktop keeps the description and rules.
+      await expect(label === "phone" ? page.getByRole("heading", { name: "A little about us" }) : page.getByRole("heading", { name: "About", level: 2 })).toBeVisible();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

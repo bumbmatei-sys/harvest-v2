@@ -476,6 +476,8 @@ export const communityMemberCases: MatrixCase<Records>[] = [
     statusFor: (actor) => actor.label === "owner" ? 409 : undefined, prepare: () => ({ body: {} }),
   }),
   row("/presence", "GET", "members"),
+  // Phones: the community search sheet reads only what the member can already read.
+  row("/search", "GET", "members", { prepare: () => ({ query: new URLSearchParams({ q: "study" }) }) }),
   row("/presence", "POST", "members", { tables: [communityViewPresence], prepare: () => ({ body: {} }) }),
   row("/profile", "GET", "members"),
   row("/profile", "PUT", "members", {
