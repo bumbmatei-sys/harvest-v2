@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
   campaignBoards, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
-  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks,
+  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks, volunteers, volunteerRoles,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
 import { createCampaign } from "@/server/campaigns";
-import { createDraft, saveDraftStep } from "@/server/campaign-wizard";
+import { createDraft, finishDraft, saveDraftStep } from "@/server/campaign-wizard";
 import { inviteToDraft } from "@/server/campaign-wizard-invitations";
 import { areaCases, managers, readers, writers, type MatrixFixture } from "./cases";
 
@@ -157,6 +157,18 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", ...manage, tables: [campaignExpenses],
     prepare: updateBudget("expense", version),
   },
+  { path: campaignPath + "/team", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
+  {
+    path: campaignPath + "/team", method: "POST", staff: managers, denied: 403, tables: [volunteers, campaignDraftInvitations],
+    prepare: async (fixture) => {
+      const { db, people } = fixture;
+      const { id, version } = await newDraft(fixture);
+      const named = await saveDraftStep(db, people.owner, people.tenant, id, { version, step: "basics", data: { name: localTitle } });
+      const complete = await saveDraftStep(db, people.owner, people.tenant, id, { version: named.version, step: "place", data: place });
+      const { campaignId } = await finishDraft(db, people.owner, people.tenant, id, { version: complete.version });
+      return { params: { campaignId }, body: { action: "add", userId: people.member, department: "campaign_leadership" } };
+    },
+  },
   { path: campaignPath + "/checklist", method: "GET", ...write, prepare: ownCampaign },
   {
     path: campaignPath + "/checklist", method: "PUT", ...write, tables: [campaignChecklistItems],
@@ -201,7 +213,7 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: async (fixture) => ({ params: { draftId: (await newDraft(fixture)).id }, body: version }),
   },
   {
-    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns],
+    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns, volunteerRoles, volunteers],
     prepare: async (fixture) => {
       const { id, version } = await newDraft(fixture);
       const { db, people } = fixture;

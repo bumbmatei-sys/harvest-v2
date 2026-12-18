@@ -1,6 +1,7 @@
+import { rosterOf } from "./campaign-team";
 import { and, eq } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaignChecklistItems, campaignDraftAssignments, campaignDrafts, campaigns } from "../db/schema";
+import { auditLogs, campaignChecklistItems, campaignDrafts, campaigns } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { checklistInput, checklistItemKeys, derivedChecklist, type ChecklistItem } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
@@ -41,14 +42,13 @@ export async function checklistOf(tx: Transaction, tenantId: string, campaignId:
     .map((row) => [row.item, row]));
   const [draft] = await tx.select({ id: campaignDrafts.id, departments: campaignDrafts.departments }).from(campaignDrafts)
     .where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
-  const leaders = draft ? (await tx.select({ department: campaignDraftAssignments.department }).from(campaignDraftAssignments)
-    .where(and(eq(campaignDraftAssignments.tenantId, tenantId), eq(campaignDraftAssignments.draftId, draft.id), eq(campaignDraftAssignments.role, "leader")))).map((row) => row.department) : [];
+  const leaders = (await rosterOf(tx, tenantId, campaignId)).filter(row => row.leader).map(row => row.department);
   // Campaign events: "Create initial outreach events" ticks itself once the campaign shows at least one event to this person.
   const hasEvents = ((await campaignEventsOf(tx, tenantId, campaignId))?.events.length ?? 0) > 0;
   // Campaign budget: "Define budget" ticks itself once the campaign has a budget line.
   const derived = derivedChecklist(draft?.departments ?? [], leaders, hasEvents, await hasBudgetLine(tx, tenantId, campaignId));
   return checklistItemKeys.map((item) => {
     const row = stored.get(item), automatic = derived[item];
-    return { item, done: automatic || row?.done === true, automatic, doneAt: row?.done && row.doneAt ? row.doneAt.toISOString() : null };
+    return { item, done: automatic || (item !== "assign_leaders" && row?.done === true), automatic, doneAt: row?.done && row.doneAt ? row.doneAt.toISOString() : null };
   });
 }

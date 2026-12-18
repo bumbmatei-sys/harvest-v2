@@ -58,9 +58,12 @@ it("seeds every area through the services, twice with the same result, with audi
     events: 2, fundraisers: 2, pledges: 6, gifts: 4, newsletterLists: 3, subscribers: 14, socialConnections: 2, socialDrafts: 2, social: "seeded",
   });
   const audits = await count("audit_logs");
+  const roles = await count("volunteer_roles"), placements = await count("volunteers");
   expect(await seedQaPreview(f.db, options)).toEqual(first);
-  // A rerun writes nothing new, not even an audit row.
+  // A rerun writes nothing new, not even an audit row or a duplicate campaign role or placement.
   expect(await count("audit_logs")).toBe(audits);
+  expect(await count("volunteer_roles")).toBe(roles);
+  expect(await count("volunteers")).toBe(placements);
   expect(await count("users")).toBe(12);
   expect(await count("community_dm_messages")).toBe(2);
   expect((await f.admin.query("select count(*)::int as n from users where email !~ '^[0-9a-f-]{36}@example[.]invalid$'")).rows[0].n).toBe(0);
@@ -79,7 +82,12 @@ it("seeds every area through the services, twice with the same result, with audi
   expect(points.leaderboard.find((row) => row.userId === member)?.points).toBeGreaterThan(0);
   expect(points.challenges).toEqual([expect.objectContaining({ title: "QA Preview: share a weekly reflection", joinedAt: expect.any(String) })]);
   const roster = await getVolunteerRoster(f.db, owner, tenant, { from: "2026-01-01", to: "2099-12-31" });
-  expect(roster.roles).toHaveLength(2);
+  // Campaign departments join the shared Volunteers roster next to the two manual roles.
+  expect(roster.roles.filter((role) => !role.campaignId)).toHaveLength(2);
+  expect(roster.roles.filter((role) => role.campaignId).map((role) => role.department).sort()).toEqual([
+    "campaign_leadership", "finance_fundraising", "logistics_equipment", "marketing_media",
+    "security_medical", "transportation_hospitality", "volunteers", "worship_production",
+  ]);
   expect(roster.slots).toHaveLength(2);
   expect(roster.requests).toHaveLength(1);
   expect((await publicMinistryProfile(f.db, tenant)).locations).toHaveLength(2);
