@@ -80,6 +80,9 @@ describe("Worker startup", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await createAppWorker(pages).fetch(new Request("https://x.invalid/sign-in"), {} as never, { waitUntil() {} });
     expect(response.status).toBe(503);
+    const staged = await createAppWorker(pages).fetch(new Request("https://x.invalid/sign-in"), { HARVEST_ENV: "staging" } as never, { waitUntil() {} });
+    expect(staged.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(response.headers.get("x-robots-tag")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(pages.fetch).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith("worker_configuration_invalid");

@@ -1,3 +1,5 @@
+import { webhookDeliveryEnabled } from "../../src/server/crm-webhooks";
+import { syntheticMinistryPayments } from "../../src/server/ministry-payments/provider";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
@@ -5,7 +7,7 @@ import { screensOpen, stagingScreens } from "../../src/server/staging-screens";
 import { communitiesEnabled } from "../../src/server/communities-mode";
 import { freeCatalogEnabled } from "../../src/server/free-catalog-mode";
 import { bibleScreensEnabled } from "../../src/server/bible-mode";
-import { eventsEnabled } from "../../src/server/events-mode";
+import { checkinScreenEnabled, eventsEnabled } from "../../src/server/events-mode";
 import { linkInBioEnabled, bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { blogEnabled, blogPublishWorkerEnabled } from "../../src/server/blog-mode";
 import { waysToGiveEnabled } from "../../src/server/ways-to-give-mode";
@@ -43,7 +45,7 @@ const production = [
 ];
 
 const screens: Record<string, (env: Record<string, string | undefined>) => boolean> = {
-  communitiesEnabled, freeCatalogEnabled, bibleScreensEnabled, eventsEnabled, linkInBioEnabled, blogEnabled, waysToGiveEnabled, givePageEnabled,
+  communitiesEnabled, freeCatalogEnabled, bibleScreensEnabled, eventsEnabled, checkinScreenEnabled, linkInBioEnabled, blogEnabled, waysToGiveEnabled, givePageEnabled,
   fundraisingEnabled, officeGateOpen, socialPublishGateOpen, discoverGateOpen, docsEnabled, docsPublicLinksEnabled, newsletterEnabled,
   newsletterAutomationsEnabled, churchDirectoryListingEnabled, communityChatEnabled, communityLiveEnabled, communityLiveCommentsEnabled,
   communityLiveControlEnabled, memberProfilesEnabled, thumbnailSuggestionsEnabled,
@@ -60,6 +62,7 @@ describe("staging shows every screen (founder, 13 Dec 2026)", () => {
 
   it.each(Object.entries(screens))("%s is on in staging and off in production", (_name, gate) => {
     expect(gate(staging)).toBe(true);
+    expect(gate({ NODE_ENV: "production", HARVEST_ENV: "staging" })).toBe(true);
     for (const env of production) expect(gate(env), JSON.stringify(env)).toBe(false);
   });
 
@@ -78,6 +81,12 @@ describe("staging shows every screen (founder, 13 Dec 2026)", () => {
       HARVEST_CHURCH_REFERRALS: "synthetic", HARVEST_CRM_FORMS: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES: "synthetic",
       HARVEST_CONNECT_TEST_KEY: "a".repeat(64), HARVEST_CRM_FORMS_TEST_KEY: "a".repeat(64), HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: "a".repeat(64),
       HARVEST_BLOG_PUBLISH_ENABLED: "1", HARVEST_NEWSLETTER_WORKER_ENABLED: "1" };
+    const synthetic = { ...withLocal, NODE_ENV: "test", DATABASE_URL: "postgres://localhost/harvest_test" };
+    expect(newsletterPublicEnabled(synthetic)).toBe(false);
+    expect(syntheticIntakeEnabled(synthetic)).toBe(false);
+    expect(syntheticReferralsEnabled(synthetic)).toBe(false);
+    expect(syntheticCrmFormsKey(synthetic)).toBeNull();
+    expect(bioMessagesKey(synthetic)).toBeNull();
     expect(newsletterPublicEnabled(withLocal)).toBe(false);
     expect(syntheticIntakeEnabled(withLocal)).toBe(false);
     expect(syntheticReferralsEnabled(withLocal)).toBe(false);
@@ -87,4 +96,13 @@ describe("staging shows every screen (founder, 13 Dec 2026)", () => {
     expect(newsletterWorkerEnabled(withLocal, "HARVEST_NEWSLETTER_WORKER_ENABLED")).toBe(false);
     expect(assistantPanelEnabled("on", withLocal)).toBe(false);
   });
+});
+
+it("blocks checkout and signed outgoing webhooks even with staging switches set", () => {
+  vi.stubEnv("HARVEST_ENV", "staging");
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
+  try {
+    expect(syntheticMinistryPayments()).toBe(false);
+    expect(webhookDeliveryEnabled({ ...process.env, HARVEST_WEBHOOK_DELIVERY: "enabled", HARVEST_WEBHOOK_SIGNING_KEY: "x".repeat(32) })).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
 });
