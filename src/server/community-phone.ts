@@ -6,7 +6,7 @@ import { communityShelf, type ShelfItem } from "./community-shelf";
 import { withUser } from "./tenancy";
 
 /** Phones (founder mockup, docs/design/communities-phone): what the community header, its sheets and the Overview read, in one member-scoped bundle. Every read goes through the existing RLS-checked functions. */
-export type CommunityPhone = { me: string; members: DirectoryMember[]; memberCount: number; rules: string[]; products: ShelfItem[]; /** The community has a picture, so the header asks for it (none: the leaf, with no request). */ hasPicture: boolean };
+export type CommunityPhone = { me: string; members: DirectoryMember[]; memberCount: number; rules: string[]; products: ShelfItem[]; /** The community has a picture, so the header asks for it (none: the leaf, with no request). */ hasPicture: boolean; /** The hero cover's file id (0250), the cache key of its member address; null shows the plain band. */ cover: string | null };
 
 /** The members shown in the sheet: hosts first, then the others alphabetically, capped so a very large community does not slow every screen. */
 const sheetMembers = 200;
@@ -18,8 +18,8 @@ export async function communityPhone(db: Database, userId: string, slug: string)
   const [courses, downloads] = await Promise.all([communityShelf(db, userId, slug, "course"), communityShelf(db, userId, slug, "download")]);
   const products = [...(courses?.items ?? []), ...(downloads?.items ?? [])].sort((a, b) => Number(b.featured) - Number(a.featured));
   const members = [...directory.members].sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.name.localeCompare(b.name)).slice(0, sheetMembers);
-  const [row] = await withUser(db, userId, (tx) => tx.select({ picture: communities.pictureFileId }).from(communities).where(and(eq(communities.tenantId, directory.context.tenantId), eq(communities.id, directory.context.id))));
-  return { me: userId, members, memberCount: directory.members.length, rules: directory.context.rulesList, products, hasPicture: Boolean(row?.picture) };
+  const [row] = await withUser(db, userId, (tx) => tx.select({ picture: communities.pictureFileId, cover: communities.coverFileId }).from(communities).where(and(eq(communities.tenantId, directory.context.tenantId), eq(communities.id, directory.context.id))));
+  return { me: userId, members, memberCount: directory.members.length, rules: directory.context.rulesList, products, hasPicture: Boolean(row?.picture), cover: row?.cover ?? null };
 }
 
 /** The newest visible message of each channel, for the "Join the conversation" rows (read under RLS with the same channel test the chat uses). */

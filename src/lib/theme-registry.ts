@@ -2803,9 +2803,6 @@ export const communityPhone = {
   tonesNight: ["#1d2b3a", "#33301f", "#352826", "#1f2f23", "#2a2640", "#1c3130"] as const,
   /** Channel tile tints (background, glyph). */
   channels: [["#e7effc", "#4775b7"], ["#f9e8ec", "#b35b75"], ["#eae6f8", "#8063b7"], ["#e4f0e9", "#4f8564"], ["#f6eddc", "#a17b36"]] as const,
-  /** The default cover landscape: sky top, sky bottom, far hills, near hills, foreground; and its sun, clouds, path and birds. */
-  landscapes: [["#a8c9da", "#f7e4bf", "#98afa3", "#738e7d", "#405c4c"], ["#9baccd", "#f2d5bf", "#a4a8ba", "#777f9b", "#48536e"], ["#bed6cb", "#f1e9cb", "#a1bba4", "#76967c", "#466958"]] as const,
-  landscapeDetail: { sun: "#fff5d8", cloud: "#ffffff", path: "#d9cfac", birds: "#526a6b" } as const,
 };
 export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
 

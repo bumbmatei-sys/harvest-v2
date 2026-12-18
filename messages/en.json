@@ -3532,7 +3532,45 @@
     "moderation": "Moderation",
     "points": "Points",
     "memberInvites": "Member invite links",
-    "memberInvitesFailed": "Could not change member invite links"
+    "memberInvitesFailed": "Could not change member invite links",
+    "cover": {
+      "label": "Cover",
+      "alt": "Community cover",
+      "drop": "Drop a cover image here",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
+      "select": "Select cover",
+      "replace": "Replace",
+      "remove": "Remove",
+      "saveFirst": "Save the community to add a cover.",
+      "saved": "Cover updated.",
+      "removed": "Cover removed.",
+      "removeTitle": "Remove the cover?",
+      "removeBody": "The community will show a plain band instead.",
+      "keep": "Keep cover",
+      "progressLabel": "Upload progress",
+      "cancel": "Cancel",
+      "scanning": "Waiting for the safety check.",
+      "checkAgain": "Check again",
+      "dismiss": "Dismiss",
+      "tryAgain": "Try again",
+      "chooseAnother": "Choose another",
+      "reload": "Reload",
+      "phases": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "uploadingPercent": "Uploading {percent}%",
+        "verifying": "Checking the image"
+      },
+      "problems": {
+        "type": "Use a JPG, PNG or WebP image.",
+        "size": "The image must be larger than 0 and at most {mb} MB.",
+        "rejected": "This image was not accepted. Choose another.",
+        "interrupted": "The upload was interrupted. Try again.",
+        "failed": "The image could not be uploaded. Try again.",
+        "scan": "The image failed the safety check. Choose another.",
+        "stale": "This community changed since you opened it. Reload, then try again."
+      }
+    }
   },
   "CommunityPage": {
     "rules": "Community rules",

@@ -1695,6 +1695,13 @@
       "when": 1797511163922,
       "tag": "0248_campaign_shared_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1797602611464,
+      "tag": "0250_community_cover",
+      "breakpoints": true
     }
   ]
 }

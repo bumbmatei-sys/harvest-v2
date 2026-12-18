@@ -42,7 +42,7 @@ export async function OverviewScreen({ userId, slug }: { userId: string; slug: s
   const base = `/communities/${encodeURIComponent(slug)}`, time = (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(value));
   const category = post ? ctx.categories.find((item) => item.id === post.categoryId)?.name ?? "" : "";
   return <div className="cp cp-main" data-community-overview="">
-    <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members}
+    <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members} cover={phone.cover}
       labels={{ joined: t("joined"), invite: t("invite"), members: t("membersLabel", { count: phone.memberCount }), membersSheet: t("membersLabel", { count: phone.memberCount }) }} />
     <Section title={t("featured")} right={<Link href={`${base}/products`} prefetch={false} className="cp-btn cp-link">{t("viewAll")}<Ic name="right" /></Link>} />
     {phone.products.length ? <div className="cp-rail">{phone.products.slice(0, 12).map((item) => <ProductCard key={item.id} item={item} labels={labels} />)}</div>
@@ -76,7 +76,7 @@ export async function AboutScreen({ userId, slug }: { userId: string; slug: stri
   const hosts = phone.members.filter((member) => ["owner", "admin"].includes(member.role)).slice(0, 4);
   const base = `/communities/${encodeURIComponent(slug)}`;
   return <div className="cp cp-main" data-community-about="">
-    <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members}
+    <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members} cover={phone.cover}
       labels={{ joined: o("joined"), invite: o("invite"), members: o("membersLabel", { count: phone.memberCount }), membersSheet: o("membersLabel", { count: phone.memberCount }) }} />
     <Section title={t("little")} />
     <div className="cp-card cp-pad">

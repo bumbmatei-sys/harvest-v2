@@ -1,5 +1,6 @@
 /** Server-rendered pieces of the community phone screens (founder mockup): product art and cards, the date box, post cards, channel rows and the hero. Styles: community-phone.css. */
 import type * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { communityPhone } from "@/lib/theme-registry";
 import { Ava, Ic, type IconName } from "./ui";
@@ -44,10 +45,10 @@ export function DateBox({ startsAt, timeZone, locale }: { startsAt: string; time
   return <span className="cp-date" aria-hidden="true"><span>{month}</span>{day}</span>;
 }
 
-export function Hero({ slug, name, description, members, labels }: { slug: string; name: string; description: string | null; members: DirectoryMember[];
+export function Hero({ slug, name, description, members, cover, labels }: { slug: string; name: string; description: string | null; members: DirectoryMember[]; /** The cover's file id, or null for the plain tone band. */ cover: string | null;
   labels: { joined: string; invite: string; members: string; membersSheet: string } }) {
   return <div className="cp-card" data-community-hero="">
-    <div className="cp-cover" aria-hidden="true"><Landscape seed={slug} /></div>
+    <div className="cp-cover" aria-hidden="true">{cover && <Image unoptimized src={`/communities/${encodeURIComponent(slug)}/cover?v=${cover}`} alt="" width={720} height={284} />}</div>
     <div className="cp-heroBody">
       <Logo slug={slug} hero />
       <span className="cp-memberStatus"><Ic name="check" />{labels.joined}</span>
@@ -61,17 +62,4 @@ export function Hero({ slug, name, description, members, labels }: { slug: strin
       </div>
     </div>
   </div>;
-}
-
-/** The mockup's default cover (a landscape with sun, hills, pines and a path) until communities can upload their own; its palette follows the community's address. */
-export function Landscape({ seed }: { seed: string }) {
-  const palette = communityPhone.landscapes[[...seed].reduce((sum, char) => (sum + char.charCodeAt(0)) % 3, 0)], id = `sky-${seed}`;
-  return <svg viewBox="0 0 360 142" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id={id} x2="0" y2="1"><stop stopColor={palette[0]} /><stop offset="1" stopColor={palette[1]} /></linearGradient></defs>
-    <rect width="360" height="142" fill={`url(#${id})`} /><circle cx="252" cy="50" r="25" fill={communityPhone.landscapeDetail.sun} opacity=".92" />
-    <g fill={communityPhone.landscapeDetail.cloud} opacity=".48"><path d="M25 42q10-14 23-6Q62 14 81 33q18-4 25 9Z" /><path d="M180 31q8-11 17-6 12-18 27 3l13 3Z" /></g>
-    <path d="M0 94 48 62 81 80 128 46 163 75 188 63 223 85 277 53 310 81 360 64V142H0" fill={palette[2]} />
-    <path d="M0 85Q80 66 163 104T360 83V142H0" fill={palette[3]} /><path d="M0 120Q78 85 155 108T360 92V142H0" fill={palette[4]} />
-    <path d="M146 142q-9-16 32-27t28-17q35 9-8 21t-12 23" fill={communityPhone.landscapeDetail.path} opacity=".75" />
-    <g fill={palette[4]}>{[12, 25, 42, 59, 75, 297, 315, 331, 346].map((x, i) => <path key={x} d={`M${x} 117v-${24 + (i % 3) * 10}l-9 18h5l-8 11h24l-8-11h5l-9-18Z`} />)}</g>
-    <g stroke={communityPhone.landscapeDetail.birds} fill="none" strokeWidth="1.25"><path d="M133 27q5-5 10 0 5-5 10 0M155 37q4-4 8 0 4-4 8 0M113 36q3-3 6 0 3-3 6 0" /></g></svg>;
 }
