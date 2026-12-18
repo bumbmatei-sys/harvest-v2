@@ -1789,6 +1789,19 @@ Differences from the kit: the kit's `questionnaire` primitive (a registry depend
 
 Source: the founder's HTML mockup `docs/design/money/money-reference.html` (founder-authored, Harvest-owned). The founder ruled on 18 Dec 2026 that his HTML mockups count as approved sources, so the kit-item approval gate and kit provenance do not apply to this screen; no kit code is used. Files: `src/components/money/money-screen.tsx`, `money-sheets.tsx`, `money-styles.ts`, `src/lib/money-screen.ts`. Built on shared parts: `PhoneDrawer` and `Dialog` for the sheets, `Button`, the phone shell header and `useCreateIntent`. Colours: every `--money-*` value is an alias of a shared semantic token (`money-styles.ts`), so each theme and mode recolours the screen; Original is the default look. Gifts and income use `--success`; expenses and overspending use `--destructive`. The link colour mixes `--primary` with `--text-strong` to reach WCAG AA on the page surface in both modes.
 
+### Public ministry page and Give flow (founder decisions, 18 Dec 2026)
+
+Source: the founder's own HTML mockup, `docs/design/public-page/public-page-reference.html`. **Kit approval waiver:** under the founder's decision of 18 Dec 2026 the founder's HTML mockups count as approved sources for this screen, so no Shadcn UI Kit item was requested and none was copied. The mockup supplies layout, spacing, type sizes and weights only; no mockup code is used.
+
+Colours follow the ministry's chosen theme: the page uses the shared semantic tokens (`background`, `card`, `border`, `foreground`, `muted-foreground`, `primary`, `secondary`, `muted`, `selected`, `shadow-soft`) and the mockup's palette is only what the default theme already gives.
+
+| Piece | Harvest file | Reuses |
+| --- | --- | --- |
+| Page, sheet, share dialog, floating pill | `src/components/public-ministry/ministry-page.tsx` | shared `Dialog`, `CopyButton` |
+| Event page, RSVP | `src/components/public-ministry/event-page.tsx`, `public-rsvp.tsx` | shared `Button` |
+| Give flow | `src/components/public-ministry/give-flow.tsx` | `WaysToGive` (payment-methods1 family, already approved) |
+| Event editor switches | `src/components/events/event-public-page-field.tsx` | shared `Switch`, `tapArea` |
+
 **Project phone layout (founder layout `docs/design/projects/project-reference.html`, 18 Dec 2026).** Harvest-owned compositions of shared pieces, no new kit item: the project detail's ••• options sheet (`project-options.tsx`, shell header slot, shared `Sheet`), the stat tiles (the existing `kpi-card2` card inside a button), milestone date boxes and the milestone, events and team-member sheets (`project-overview.tsx`, `project-team.tsx`, shared `Sheet` and `Item`), List and Board switch and task rows in `campaign-boards.tsx`, the budget lines with Record gift and Record expense links in `campaign-budget.tsx`, and the Projects list rows in `campaign-phone-list.tsx`. The visual style follows main's shared tokens; the style mockups of #617 and the communities phone layout are not merged yet, so the shared header, underline tabs and FAB from #617 are not used here (swap when it lands).
 
 **Founder mockups as approved sources (founder decision, 18 Dec 2026).** The founder's HTML mockups count as approved layout and style sources: for the project screens `docs/design/projects/project-reference.html` (layout; the style mockups `docs/design/mobile-unified-workspace/people-reference.html` and `docs/design/communities-phone/community-reference.html` set the visual style, not merged here yet). They are read only; no mockup code is copied. Colours always come from the shared theme tokens: the mockups' values are the Original theme's defaults and the other themes recolour them, so no fixed palette is added (the project screens use only `primary`, `muted`, `border`, `success`, `destructive` and the other shared tokens).
