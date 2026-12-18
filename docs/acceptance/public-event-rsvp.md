@@ -10,7 +10,8 @@ Founder decision: signed-in visitors, members or not, may RSVP to events the min
 - Capacity is checked after locking the event row (`FOR UPDATE`) using `events_occupied`, so concurrent visitors cannot exceed it. A repeated `going` by someone already going is not refused. No waitlist for visitors: a full event answers `full`.
 - `events_occupied` (the one existing function changed) also counts `public` rows while the event stays listed, so the member path and the visitor path share one capacity.
 - Nothing else is created: no membership, CRM contact, consent or message. Existing generic routes (`GET .../events/[eventId]`, roster, `.../rsvp`) stay closed to a visitor (404); the visitor sees their answer only in the page that just answered.
-- Account export and erasure already cover `event_rsvps.user_id`; no new personal-data table exists.
+- Account export and erasure already cover `event_rsvps.user_id` (the export's `events` list reads the caller's own rows; the column is `ON DELETE CASCADE` from `users`), so a visitor's row, source `public` included, is exported and erased with the account. `event_public_pages` holds only the ministry's listing settings (slug, listed, online, show_location) and no person data; it has its privacy-review entry in `your-data-coverage`.
+- A visitor's name appears on the managers' roster (managers only, as for members).
 - Hosts see the going count; the roster (managers only) lists visitor ids with `eligible: false`.
 
 ## Other review items in the same change
