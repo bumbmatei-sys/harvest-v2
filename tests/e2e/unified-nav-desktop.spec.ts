@@ -72,16 +72,16 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await expect(menu.locator('[data-nav-dot="active"]')).toHaveCount(1);
   // Only the open destination is unfolded; the others unfold with their chevron.
   await expect(menu.getByRole("link", { name: "People", exact: true })).toHaveCount(0);
-  for (const name of ["Connect", "Inbox", "Publish", "Manage"]) await menu.getByRole("button", { name: `Expand ${name}` }).click();
+  for (const name of ["Connect", "Inbox", "Publish", "Manage"]) await menu.getByRole("button", { name: `Show ${name} sections` }).click();
   for (const name of ["Today", "My tasks", "Calendar", "Activity", "People", "Projects", "Communities", "Connections", "Content", "Pages", "Analytics", "Finance", "Products", "Files", "Automations", "Reports"]) {
     await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
   }
   // Calendar appears under Home and under Publish, so the second one is the Publish section.
   expect(await menu.getByRole("link", { name: "Calendar", exact: true }).count()).toBe(2);
   // A section folds and unfolds with the chevron beside its destination.
-  await menu.getByRole("button", { name: "Collapse Connect" }).click();
+  await menu.getByRole("button", { name: "Hide Connect sections" }).click();
   await expect(menu.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
-  await menu.getByRole("button", { name: "Expand Connect" }).click();
+  await menu.getByRole("button", { name: "Show Connect sections" }).click();
   await expect(menu.getByRole("link", { name: "Projects", exact: true })).toBeVisible();
   await page.mouse.move(900, 500);
 

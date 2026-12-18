@@ -208,7 +208,7 @@ async function shellMatrix(page: Page) {
     await capture(page, `shell-collapsed-${brand}-${mode}`);
     // A closed section still opens its pages from the collapsed rail's flyout.
     // Expanded, the earlier menu's section header is the folding button; the unified menu's is a link beside a Collapse/Expand chevron. In the rail both are one icon button.
-    const folder = unifiedNavOn ? sidebar.getByRole("button", { name: /^(Collapse|Expand) Connect$/ }) : sidebar.getByRole("button", { name: railSection, exact: true });
+    const folder = unifiedNavOn ? sidebar.getByRole("button", { name: /^(Hide|Show) Connect sections$/ }) : sidebar.getByRole("button", { name: railSection, exact: true });
     await trigger.click();
     await folder.click();
     await expect(sidebar.getByRole("link", { name: "People", exact: true })).toBeHidden();

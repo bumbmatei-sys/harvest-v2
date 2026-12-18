@@ -159,9 +159,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     if (unifiedNavOn) {
       // Unified menu: the Social media group is Publish (its Calendar section is the Planner) and Inbox's Social section; Compose, Calendar and Queue are the Planner page's own tabs, not sidebar rows.
       // The accounts page is a settings page, so no destination is open: unfold Publish (the Planner is its Calendar section) and Inbox.
-      await sidebar.getByRole("button", { name: "Expand Publish" }).click();
+      await sidebar.getByRole("button", { name: "Show Publish sections" }).click();
       await expect(sidebar.getByRole("link", { name: "Calendar", exact: true }).last()).toBeVisible();
-      await sidebar.getByRole("button", { name: "Expand Inbox" }).click();
+      await sidebar.getByRole("button", { name: "Show Inbox sections" }).click();
       await expect(sidebar.getByRole("link", { name: "Social", exact: true })).toBeVisible();
       for (const hidden of ["Compose", "Queue", "Planner"]) await expect(sidebar.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
       await sidebar.screenshot({ path: `${shots}/sidebar-public-1280-${scheme}.png`, animations: "disabled" });

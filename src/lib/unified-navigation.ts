@@ -50,7 +50,8 @@ export const destinationDefs: readonly DestinationDef[] = [
     // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).
     { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
-    { id: "pages", label: "navPages", pages: ["linkInBio", "churchProfile"] },
+    { id: "pages", label: "navPages", // The Ministry page opens first: Link in bio is an editor that takes the sidebar over and hides the tab row, so it could not reach the other.
+    pages: ["churchProfile", "linkInBio"] },
     { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },

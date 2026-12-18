@@ -7,8 +7,8 @@ export const unifiedNavOn = process.env.HARVEST_UNIFIED_NAV !== "disabled";
 /** A section of the unified menu (a link in the sidebar), opened by its name; the destination it belongs to unfolds first when it is folded. */
 export async function openSection(page: Page, name: string) {
   const link = sidebar(page).getByRole("link", { name, exact: true });
-  const folded = sidebar(page).getByRole("button", { name: /^Expand / });
-  // Each click turns that button into "Collapse ...", so the first folded one is looked up again every time.
+  const folded = sidebar(page).getByRole("button", { name: /^Show .* sections$/ });
+  // Each click turns that button into "Hide ...", so the first folded one is looked up again every time.
   for (let guard = 0; guard < 6 && !(await link.first().isVisible()) && (await folded.count()) > 0; guard++) await folded.first().click();
   await link.first().click();
 }
