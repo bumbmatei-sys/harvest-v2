@@ -239,7 +239,8 @@
     "ministryPage": "Ministry page",
     "newsletterAutomations": "Automations",
     "waysToGive": "Ways to give",
-    "ledger": "Income and expenses",
+    "ledger": "Finance",
+    "ledgerBudget": "Project budget",
     "phoneHome": "Home",
     "phonePublish": "Publish",
     "phoneScheduled": "Scheduled",
@@ -259,7 +260,7 @@
     "createPipeline": "Pipeline",
     "createForm": "Form",
     "createFundraiser": "Fundraiser",
-    "createExpense": "Expense",
+    "createExpense": "Gift or expense",
     "createSocialPost": "Social post",
     "createNewsletter": "Newsletter",
     "createAutomation": "Automation",
@@ -15136,6 +15137,9 @@
       "gift": "Gift",
       "reversal": "Gift correction",
       "expense": "Expense"
+    },
+    "record": {
+      "title": "Record"
     }
   }
 }

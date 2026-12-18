@@ -23,7 +23,7 @@ export default async function CampaignBudgetPage({ params }: { params: Promise<{
   const t = await getTranslations("CampaignBudget"), session = await pageSession(), { tenantId, campaignId } = await params;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(campaignId).success) notFound();
   // Wherever Finance is on, the budget is its Project budget tab (one screen over one ledger); this page remains where Finance is off.
-  if (fundraisingEnabled()) redirect(`/workspaces/${tenantId}/giving/ledger?tab=budget&project=${campaignId}`);
+  if (fundraisingEnabled()) redirect(`/workspaces/${tenantId}/giving/ledger/budget?project=${campaignId}`);
   const missing = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const [campaign, view] = await Promise.all([getCampaign(getDb(), session.user.id, tenantId, campaignId).catch(missing), getCampaignBudget(getDb(), session.user.id, tenantId, campaignId).catch(missing)]);
   if (!campaign || !view) notFound();

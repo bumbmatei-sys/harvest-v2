@@ -30,6 +30,7 @@ async function audit(page: Page, name: string, phone: boolean) {
     if (phone) expect.soft(await smallTouchTargets(page, { scope: "[data-money-screen]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(axeTags).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ") + " " + (n.any[0]?.message ?? "")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.screenshot({ path: `${dir}/${name}-${mode}.png`, fullPage: true });
   }
   await scheme(page, "light");
@@ -159,21 +160,27 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     const phone = await phoneContext.newPage();
     await phone.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
     await hydrated(phone);
-    // Phone layout: the tabs come first (no own header, no title or currency row), and the last row scrolls fully above the pill.
-    const tabs = await phone.getByRole("tablist").boundingBox();
-    expect(tabs!.y).toBeLessThan(200);
+    // Phone layout: header, then the shell's section tabs (Finance and Project budget are its page menu), then the project; no tab row of our own and no floating pill.
+    await expect(phone.getByRole("tablist")).toBeHidden();
+    await expect(phone.locator("[data-money-footer]")).toBeHidden();
     await expect(phone.locator("[data-money-screen] header")).toBeHidden();
-    const scrollToEnd = () => phone.locator("[data-money-list] button").last().evaluate((el) => { for (let node = el.parentElement; node; node = node.parentElement) if (node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)) node.scrollTop = node.scrollHeight; });
-    await scrollToEnd();
-    const lastRow = await phone.locator("[data-money-list] button").last().boundingBox();
-    const pill = await phone.locator("[data-money-footer]").boundingBox();
-    expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(pill!.y);
-    await phone.locator("[data-money-screen]").evaluate((el) => { for (let node: Element | null = el; node; node = node.parentElement) node.scrollTop = 0; });
+    const sectionTabs = await phone.locator("[data-phone-sections]").boundingBox(), projectBox = await phone.locator("#money-project").boundingBox();
+    expect(projectBox!.y - (sectionTabs!.y + sectionTabs!.height)).toBeLessThan(60);
+    // The page menu lists Finance and Project budget, the open one checked.
+    await phone.locator("[data-phone-sections] [data-section-page-menu]").first().click();
+    await expect(phone.getByRole("menuitem", { name: "Project budget" })).toBeVisible();
+    await expect(phone.getByRole("menuitem", { name: "Finance" })).toHaveAttribute("aria-current", "page");
+    await phone.keyboard.press("Escape");
     await audit(phone, "finance-390", true);
-    await phone.getByRole("tab", { name: "Project budget" }).click();
+    await phone.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${project}`);
+    await hydrated(phone);
     await audit(phone, "budget-390", true);
-    await phone.getByRole("button", { name: "Record gift" }).click();
-    await expect(phone.locator("[data-money-sheet]")).toBeVisible();
+    // The shell's + (create=expense) opens a small sheet: Record gift first, Record expense second; each opens its own sheet.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    const choose = phone.getByRole("dialog", { name: "Record" });
+    await expect(choose.getByRole("button", { name: /^Record / })).toHaveText([/Record gift/, /Record expense/]);
+    await choose.getByRole("button", { name: "Record gift" }).click();
+    await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
     await audit(phone, "gift-sheet-390", true);
   } finally { await phoneContext.close(); }
   expect(errors).toEqual([]);

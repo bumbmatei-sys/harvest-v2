@@ -98,7 +98,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(table.getByRole("row").filter({ hasText: "Rent" })).toContainText("-$800.00");
   await expectFullWidthShell(page);
   // With the unified menu the ledger is a tab of Manage's Finance section.
-  await expect(unifiedNavOn ? await tabItem(page, "Income and expenses") : page.locator("[data-sidebar=sidebar]").first().getByRole("link", { name: "Income and expenses" })).toBeVisible();
+  await expect(unifiedNavOn ? await tabItem(page, "Finance") : page.locator("[data-sidebar=sidebar]").first().getByRole("link", { name: "Finance" })).toBeVisible();
   await audit(page, "ledger-1280", false);
 
   // Add an expense through the form (form-layout8 dialog).
@@ -200,6 +200,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await phone.getByTestId("phone-detail-back").click();
   // The phone + menu's Expense opens the Finance screen's Record expense sheet (the earlier ledger stays at ?view=all).
   await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+  await phone.getByRole("dialog", { name: "Record" }).getByRole("button", { name: "Record expense" }).click();
   await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
   await phone.screenshot({ path: `${dir}/ledger-390-add-light.png` });
   await phone.context().close();
