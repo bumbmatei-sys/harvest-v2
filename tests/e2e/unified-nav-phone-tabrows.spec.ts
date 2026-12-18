@@ -23,3 +23,35 @@ test("no registry page shows a second tab row on the phone", async ({ page }) =>
   console.log("TABROWS\n" + found.join("\n"));
   expect(found, "screens with a second tab row").toEqual([]);
 });
+
+// A detail page is full screen with its back header, which REPLACES the section tabs; it may carry one tab row of its own, never both (founder, 18 Dec 2026).
+test("a detail page never shows the section tabs together with its own tab row", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier phone menu is on");
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`;
+  const json = async (url: string, data: object) => (await (await page.request.post(url, { headers: { origin, "Idempotency-Key": crypto.randomUUID() }, data })).json()) as { id?: string; tenantId?: string };
+  const contact = await json(`${api}/contacts`, { name: "Anna Wilson", email: "anna.wilson@example.invalid" });
+  const company = await json(`${api}/companies`, { name: "Hope Church", domain: "hope.example.invalid" });
+  const campaign = await json(`${api}/campaigns`, { name: "Autumn outreach", type: "conference" });
+  const slug = `grace-${crypto.randomUUID().slice(0, 6)}`;
+  await json(`${api}/communities`, { name: "Grace Circle", slug });
+  const pages: [string, string | undefined][] = [["contact", contact.id && `${root}/crm/people/${contact.id}`], ["company", company.id && `${root}/crm/companies/${company.id}`], ["campaign", campaign.id && `${root}/campaigns/${campaign.id}`], ["community", `/communities/${slug}`]];
+  const both: string[] = [];
+  for (const [name, href] of pages) {
+    if (!href) continue;
+    await page.goto(href, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
+    const state = await page.evaluate(() => {
+      const visible = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const sections = visible(document.querySelector("[data-phone-sections]"));
+      const tabRows = [...document.querySelectorAll("[role='tablist'], nav[aria-label='Pages']")].filter(visible).length;
+      return { sections, tabRows };
+    });
+    console.log(`DETAIL ${name} sectionTabs=${state.sections} ownTabRows=${state.tabRows}`);
+    if (state.sections && state.tabRows > 0) both.push(name);
+  }
+  expect(both, "detail pages with section tabs and their own tab row").toEqual([]);
+});
