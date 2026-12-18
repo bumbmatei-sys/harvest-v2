@@ -90,8 +90,8 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const viewport = useVisualViewport(open);
   useEffect(() => {
     if (!defaultOpen || !openOn) return;
-    const wide = window.matchMedia("(min-width: 1024px)").matches;
-    if (wide === (openOn === "desktop")) setOpen(true);
+    const frame = requestAnimationFrame(() => { if (window.matchMedia("(min-width: 1024px)").matches === (openOn === "desktop")) setOpen(true); });
+    return () => cancelAnimationFrame(frame);
   }, [defaultOpen, openOn]);
   usePreloadRichTextEditor();
   const set = <K extends keyof ReturnType<typeof fresh>>(key: K, value: ReturnType<typeof fresh>[K]) => setForm((f) => ({ ...f, [key]: value }));
