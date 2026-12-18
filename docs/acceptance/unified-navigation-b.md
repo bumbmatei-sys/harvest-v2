@@ -46,3 +46,7 @@ Layout and order are followed; per the founder's later decision the phone reuses
 - The mockup has no in-screen row; a tab row appears for a section's pages that are not sections (Organizations, Tasks, Reports, Your access ...). Kept for reachability.
 - Inbox: Email and Social only (All and Team have no page; Communities has no inbox list).
 - Nothing visual is new beyond composing existing components; no new kit item.
+
+## CI job for the earlier menus
+
+`browser_earlier_menus` runs the specs that keep old-menu assertions with `HARVEST_UNIFIED_NAV=disabled` (desktop and phone). `phone-batch1.spec.ts` is **not** in it: in that mode its "phone list header on Communities, Docs, Files and Auto-DM" test fails its docs axe check with `document-title: html` (a missing page title on the Docs page at 390px). That is unrelated to the menus (the same test passes with the unified menu on); it needs its own fix before the spec can join the job.
