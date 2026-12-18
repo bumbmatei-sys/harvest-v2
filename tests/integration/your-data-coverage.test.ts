@@ -8,6 +8,10 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    // Combined inbox (0252): own drafts, authored internal notes and own mailbox index rows (subject and preview), under inboxDrafts, inboxNotes and inboxMailIndex.
+    inbox_conversations: "assignee_id owner_user_id",
+    inbox_drafts: "user_id",
+    inbox_notes: "author_id",
     blog_posts: "created_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
@@ -92,11 +96,7 @@ const reviewedNotExported = {
     social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
-    // Combined inbox (0252): an index of subject and a 160-character preview over records held in their source stores, plus the person's own
-    // star, read position and unsent drafts. Erased with the membership or mailbox connection (cascade); internal notes follow social_inbox_notes.
-    inbox_conversations: "assignee_id owner_user_id",
-    inbox_drafts: "user_id",
-    inbox_notes: "author_id",
+    // Combined inbox (0252): the person's star and read position are erased with the membership; the rest is in "Download my data" (exported map).
     inbox_user_state: "user_id",
     social_inbox_reads: "reader_id",
     social_inbox_scan_items: "reader_id",

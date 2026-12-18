@@ -163,3 +163,32 @@ GRANT INSERT (tenant_id, conversation_id, author_id, note) ON public.inbox_notes
 GRANT UPDATE (note, version) ON public.inbox_notes TO harvest_app;
 --> statement-breakpoint
 GRANT DELETE ON public.inbox_notes TO harvest_app;
+--> statement-breakpoint
+-- "Download my data": the person's own inbox drafts, the internal notes they wrote, and the index rows for their own mailbox (subject and preview only).
+-- Existing keys are untouched; three keys are added. The definer reads them through export-only policies scoped to the verified caller.
+DO $$
+DECLARE
+  scope text := $s$current_setting('app.account_export', true) = 'on'$s$;
+  actor text := $s$nullif(current_setting('app.user_id', true), '')$s$;
+  definition text := pg_get_functiondef('public.account_export()'::regprocedure);
+  anchor text := $a$SELECT 'access', coalesce($a$;
+  patched text;
+BEGIN
+  EXECUTE format('CREATE POLICY export_personal_entry ON public.inbox_drafts FOR SELECT TO %I USING (%s AND user_id = %s)', current_user, scope, actor);
+  EXECUTE format('CREATE POLICY export_personal_entry ON public.inbox_notes FOR SELECT TO %I USING (%s AND author_id = %s)', current_user, scope, actor);
+  EXECUTE format('CREATE POLICY export_personal_entry ON public.inbox_conversations FOR SELECT TO %I USING (%s AND owner_user_id = %s)', current_user, scope, actor);
+  IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'expected one access export anchor'; END IF;
+  patched := replace(definition, anchor, $p$SELECT 'inboxDrafts', coalesce(pg_catalog.jsonb_agg(x ORDER BY x->>'updatedAt'), '[]') FROM (SELECT pg_catalog.jsonb_build_object('mode', d.mode,
+      'channel', d.channel, 'recipient', d.recipient, 'subject', d.subject, 'body', d.body, 'updatedAt', d.updated_at) x
+      FROM public.inbox_drafts d WHERE d.user_id = actor ORDER BY d.updated_at LIMIT cap + 1) q
+    UNION ALL
+    SELECT 'inboxNotes', coalesce(pg_catalog.jsonb_agg(x ORDER BY x->>'createdAt'), '[]') FROM (SELECT pg_catalog.jsonb_build_object('note', n.note, 'createdAt', n.created_at) x
+      FROM public.inbox_notes n WHERE n.author_id = actor ORDER BY n.created_at LIMIT cap + 1) q
+    UNION ALL
+    SELECT 'inboxMailIndex', coalesce(pg_catalog.jsonb_agg(x ORDER BY x->>'lastActivityAt'), '[]') FROM (SELECT pg_catalog.jsonb_build_object('subject', c.subject,
+      'preview', c.preview, 'status', c.status, 'lastActivityAt', c.last_activity_at) x
+      FROM public.inbox_conversations c WHERE c.owner_user_id = actor ORDER BY c.last_activity_at LIMIT cap + 1) q
+    UNION ALL
+    $p$ || anchor);
+  EXECUTE patched;
+END $$;

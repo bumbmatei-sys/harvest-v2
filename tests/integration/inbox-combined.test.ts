@@ -77,3 +77,23 @@ it("deletes the index rows when the mailbox connection is removed", async () => 
   const { rows } = await f.admin.query("select 1 from inbox_conversations where source_ref='gone'");
   expect(rows).toHaveLength(0);
 });
+
+it("adds the person's own drafts, notes and mailbox index to Download my data, and nobody else's", async () => {
+  const mine = (await as(people.owner, people.tenant, (tx) => insertEmail(tx, people.owner, "export", "Export preview"))).rows[0].id as string;
+  await as(people.owner, people.tenant, async (tx) => {
+    await tx.execute(sql`insert into inbox_notes(tenant_id,conversation_id,author_id,note) values (${people.tenant},${mine},${people.owner},'Own export note')`);
+    await tx.execute(sql`insert into inbox_drafts(tenant_id,user_id,conversation_id,mode,body) values (${people.tenant},${people.owner},${mine},'email','Own export draft')`);
+  });
+  const run = async (user: string) => (await f.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${user}, true)`);
+    return (await tx.execute<{ v: { outcome: string; data: Record<string, unknown[]> } }>(sql`select public.account_export() as v`)).rows[0].v;
+  }));
+  const own = await run(people.owner);
+  expect(own.outcome).toBe("ok");
+  expect(JSON.stringify(own.data.inboxDrafts)).toContain("Own export draft");
+  expect(JSON.stringify(own.data.inboxNotes)).toContain("Own export note");
+  expect(JSON.stringify(own.data.inboxMailIndex)).toContain("Export preview");
+  const other = await run(people.admin);
+  for (const key of ["inboxDrafts", "inboxNotes", "inboxMailIndex"]) expect(other.data[key]).toEqual([]);
+  expect(own.data.account).toBeDefined();
+});
