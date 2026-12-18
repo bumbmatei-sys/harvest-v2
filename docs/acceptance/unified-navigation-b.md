@@ -9,8 +9,8 @@ test) and uses the same switch, `HARVEST_UNIFIED_NAV` (on locally and on staging
   the shell's own button, unchanged).
 - **Top row**: the open destination's sections (Home: Today, Calendar, Activity; Connect: People, Projects, Communities, Connections; and so on). With four sections the
   names no longer fit beside the bell and search, so the row scrolls sideways with every name whole (the founder's reference design does the same).
-- **No third persistent row**: the floating page pill row is not drawn. A section's other pages (Organizations, Pipelines, Tasks, Reports, Your access ...) are the tab row
-  inside the screen (`SectionTabs`, from PR A), which scrolls away with the content.
+- **No third persistent row**: the floating page pill row is not drawn. A section's other pages (Organizations, Pipelines, Tasks, Reports, Your access ...) are the
+  dropdown on the screen's title ("People ▾", `SectionPageMenu`), which scrolls away with the content.
 - **Kept as they were**: press-and-slide on the bar and its hold menu (now listing the destination's sections), sideways swipe between sections, hide-on-scroll of the
   bar, the + button (on Home's Today only), the search sheet (it lists every page, so each page also stays reachable by search), the notification bell, the Free app.
 - `resolveUnifiedPhoneNavigation` adapts the PR A resolver to the shape the existing phone pieces draw (`PhoneNavigation`, `pagePills: false`); no second navigation system.
@@ -23,7 +23,7 @@ test) and uses the same switch, `HARVEST_UNIFIED_NAV` (on locally and on staging
 - Publish > Analytics listed two pages both named "Analytics" (and Dashboard twice on the phone): pages carry their own label and a unit test fails on a repeated name.
 - `PillRow` scrolled the whole page to reveal the current chip. With the row inside the content, a hydration that finished after the reader scrolled pulled the page back up.
   It now moves only its own row, sideways.
-- The tab row's accessible name is "In this section" so existing role lookups of "Pages" and "Sections" do not also match it.
+- The title dropdown is a button (not a navigation), so role lookups of "Pages" and "Sections" are unaffected.
 
 ## Evidence
 
@@ -43,7 +43,7 @@ The section swipe now releases the placeholder's finished fade-out (it kept its 
 Layout and order are followed; per the founder's later decision the phone reuses the existing approved pieces unchanged (bottom bar and press-and-slide, top pill switcher, search pill, list header, hide-on-scroll, themes, Home screens) and only the areas and sections they show changed.
 
 - The mockup's section row is a plain scrolling chip row; here it is the existing top pill switcher, which now scrolls sideways when four names do not fit (no edge fade yet; deferred).
-- The mockup has no in-screen row; a tab row appears for a section's pages that are not sections (Organizations, Tasks, Reports, Your access ...). Kept for reachability.
+- The mockup has no in-screen row; a section's pages that are not sections (Organizations, Tasks, Reports, Your access ...) are the title's dropdown. Kept for reachability.
 - Inbox: Email and Social only (All and Team have no page; Communities has no inbox list).
 - Nothing visual is new beyond composing existing components; no new kit item.
 

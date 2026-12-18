@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { revealPhoneTabs } from "./helpers/phone-menu";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { openTab, unifiedNavOn } from "./helpers/unified-nav";
 
 // Phones hide the bottom tab bar on scroll down (founder, 12 Dec 2026): the tab bar slides away, the dock's pill row slides down into its place,
 // and both come back on scroll up; the top bar stays. Ministry list (scrolls inside #main-content) and a free app page (scrolls the window), at 390;
@@ -92,11 +92,10 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
 
   // A tapped page pill keeps focus in the dock across the navigation, and the bar still hides on the next page (only keyboard focus pins it).
   await revealPhoneTabs(phone);
-  // With the unified menu the section's other pages are the tab row inside the screen (no dock row), so there is no focus held in the dock.
-  const pagesRow = unifiedNavOn ? phone.getByRole("navigation", { name: "In this section" }) : pills(phone);
-  await pagesRow.getByRole("link", { name: "Organizations" }).click();
+  // With the unified menu the section's other pages are the screen title's dropdown (no dock row), so there is no focus held in the dock.
+  if (unifiedNavOn) await openTab(phone, "Organizations"); else await pills(phone).getByRole("link", { name: "Organizations" }).click();
   await expect(phone).toHaveURL(/\/crm\/companies/);
-  await pagesRow.getByRole("link", { name: "People" }).click();
+  if (unifiedNavOn) await openTab(phone, "People"); else await pills(phone).getByRole("link", { name: "People" }).click();
   await expect(phone).toHaveURL(/\/crm\/people/);
   await expect(phone.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(20);
   if (!unifiedNavOn) expect(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))).toBe(true);

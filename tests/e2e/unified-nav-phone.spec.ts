@@ -5,7 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
 import { phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
-import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, openPageMenu, pageMenuTrigger, tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
 
 // Unified menu on the phone (founder direction, 17 Dec 2026): the bottom bar holds the five destinations and the top row the open destination's sections.
 // There is no third persistent row: a section's other pages are the tab row inside the screen. Synthetic data and the local test database only.
@@ -35,7 +35,7 @@ async function ministry(page: Page) {
   return (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
 }
 
-test("phone: five destinations in the bottom bar, their sections on top, no page pill row, tab row in the screen", async ({ page }) => {
+test("phone: five destinations in the bottom bar, their sections on top, no page pill row, the page title is a dropdown", async ({ page }) => {
   test.skip(!unifiedNavOn, "the earlier phone menu is on");
   test.setTimeout(420_000);
   const errors: string[] = [];
@@ -57,15 +57,20 @@ test("phone: five destinations in the bottom bar, their sections on top, no page
   await expect(page.locator("[data-phone-dock] [data-phone-pages]")).toHaveCount(0);
   await expect(page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" })).toHaveCount(0);
   await expect(page.locator("[data-phone-dock] nav")).toHaveCount(1);
-  // The section's other pages are tabs inside the screen, which scroll away with it.
-  const tabs = page.locator("[data-section-tabs]:visible");
-  await expect(tabs.getByRole("link")).toHaveText(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience", "Reports"]);
-  await expect(page.locator("[data-phone-dock]").locator("[data-section-tabs]")).toHaveCount(0);
-  await expect(page.locator("[data-shell-header]").locator("[data-section-tabs]")).toHaveCount(0);
-  await tabs.getByRole("link", { name: "Organizations", exact: true }).click();
+  // The section's other pages are the screen title's dropdown ("People ▾"), which scrolls away with the screen: no third persistent layer.
+  const title = pageMenuTrigger(page);
+  await expect(title).toHaveText("People");
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience", "Reports"]);
+  await expect(page.locator("[data-phone-dock]").locator("[data-section-page-menu]")).toHaveCount(0);
+  await expect(page.locator("[data-shell-header]").locator("[data-section-page-menu]:visible")).toHaveCount(0); // the desktop header's copy is hidden on a phone
+  await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
+  expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await (await tabItem(page, "Organizations")).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
+  await expect(title).toHaveText("Organizations");
   await expect(topRow(page).getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
-  await expect(sectionTab(page, "Organizations")).toHaveAttribute("aria-current", "page");
+  await expect(await tabItem(page, "Organizations")).toHaveAttribute("aria-current", "page");
+  await closePageMenu(page);
   // Keyboard and 44px: every control of the bar and the top row is reachable and tall enough.
   const { unreached, small } = await phoneMenuKeyboardAndTargets(page);
   expect(unreached).toEqual([]);
@@ -137,7 +142,7 @@ test("phone role gates: a viewer and a member see only the destinations the earl
   await viewer.page.goto(`${root}/crm/companies`);
   await expectScreen(viewer.page);
   await expect(topRow(viewer.page).getByRole("link")).toHaveText(["People", "Projects", "Communities", "Connections"]);
-  await expect(sectionTab(viewer.page, "Imports")).toHaveCount(0);
+  await expect(await tabItem(viewer.page, "Imports")).toHaveCount(0);
   await expect(viewer.page.locator("[data-phone-dock]").getByRole("button", { name: "Create" })).toHaveCount(0);
   await viewer.context.close();
   const member = await addMember(page, browser, "member", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
@@ -156,5 +161,25 @@ test("flag off: the earlier phone menu keeps its page pills", async ({ page }) =
   await expectScreen(page);
   await expect(topRow(page).getByRole("link")).toHaveText(["CRM", "Connect", "Giving"]);
   await expect(page.locator("[data-phone-dock] [data-phone-pages]")).toBeVisible();
-  await expect(page.locator("[data-section-tabs]:visible")).toHaveCount(0);
+  await expect(page.locator("[data-section-page-menu]:visible")).toHaveCount(0);
+});
+
+test("phone title dropdown: People closed and open at 390, light and dark, 44px entries", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier phone menu is on");
+  test.setTimeout(420_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await ministry(page);
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expectScreen(page);
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    await page.screenshot({ path: `${dir}/phone-390-people-menu-closed-${mode}.png` });
+    await openPageMenu(page);
+    for (const box of await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+    await axe(page);
+    await page.screenshot({ path: `${dir}/phone-390-people-menu-open-${mode}.png` });
+    await closePageMenu(page);
+  }
+  await scheme(page, "light");
 });

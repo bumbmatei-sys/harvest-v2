@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { sectionTab, unifiedNavOn } from "./helpers/unified-nav";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter automations: list, editor (trigger, ordered steps, email content with the campaign block editor, wait, end), activate and pause, per-person activity and log,
@@ -51,7 +51,7 @@ test("automations: create, build steps, activate and pause, see people and their
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     if (unifiedNavOn) {
       // Unified menu: Automations is a tab of Manage's Automations section (current, after the Auto-DM tab); Content (Campaigns) is not current.
-      await expect(sectionTab(page, "Automations")).toHaveAttribute("aria-current", "page");
+      await expect(await tabItem(page, "Automations")).toHaveAttribute("aria-current", "page");
       await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
     } else {
     const links = sidebar.locator('a[href*="/newsletter/"]');

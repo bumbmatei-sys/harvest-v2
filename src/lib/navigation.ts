@@ -422,7 +422,7 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId | DestinationId; label: NavL
  * section home pages.
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean;
-  /** false (the unified menu): the dock draws no page pill row; a section's other pages are the in-screen tab row instead. Omitted: the earlier row. */ pagePills?: false;
+  /** false (the unified menu): the dock draws no page pill row; a section's other pages are the page title's dropdown instead. Omitted: the earlier row. */ pagePills?: false;
   /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean };
 /**
  * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
