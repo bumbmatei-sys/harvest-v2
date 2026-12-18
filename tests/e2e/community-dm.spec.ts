@@ -223,7 +223,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await expect(sam.locator("[data-community-phone-header]")).toBeVisible();
     const field = composer(sam);
     expect((await field.boundingBox())?.height).toBeLessThanOrEqual(56);
-    for (const name of ["Send message", "Back to messages", "Mute conversation", "Conversation menu"]) {
+    for (const name of ["Send message", "Back to messages", "Conversation menu"]) {
       const box = await sam.getByRole("button", { name, exact: true }).boundingBox();
       expect(box?.height, name).toBeGreaterThanOrEqual(44);
       expect(box?.width, name).toBeGreaterThanOrEqual(44);

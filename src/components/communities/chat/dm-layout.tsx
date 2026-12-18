@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MoreVertical, Plus, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
+import { PhoneSheet, Row } from "@/components/communities/phone/ui";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -49,7 +50,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeTo, setComposeTo] = useState<DmPerson>();
   const [profile, setProfile] = useState<ProfilePerson>();
-  const [profileMessage, setProfileMessage] = useState(false);
+  const [profileMessage, setProfileMessage] = useState(false), [dmSheet, setDmSheet] = useState(false);
   const [people, setPeople] = useState<DmPerson[]>([]);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
@@ -58,7 +59,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const nameButton = useRef<HTMLButtonElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
   // M20 (Eden 23/42): Chats and Support. Members have one support conversation with the hosts; hosts have the support inbox.
-  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages");
+  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages"), tPhoneRoot = useTranslations("CommunityPhone");
   const [view, setView] = useState<"chats" | "support">("chats"), [supportId, setSupportId] = useState<string>();
   const supportThread: SupportThread | undefined = support.threads.find(row => row.id === supportId) ?? (support.mine?.id === supportId ? support.mine ?? undefined : undefined);
   const directory = members;
@@ -191,6 +192,9 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       </> : view === "chats" && conversation ? <>
         <ChatHeader person={name} phoneSubtitle={tPhone("directSubtitle")} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
           headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden">
+          {/* Phones (founder mockup): one person button opens a sheet with the profile, mute, hide and block. */}
+          <Button variant="outline" size="icon" className="size-11 lg:hidden" aria-label={t("conversationMenu")} data-cp-members="" onClick={() => setDmSheet(true)}><Users aria-hidden="true" /></Button>
+          <div className="flex items-center gap-1 max-lg:hidden">
           <Button variant="ghost" size="icon" className="size-11" aria-pressed={conversation.muted} aria-label={t(conversation.muted ? "unmute" : "mute")}
             onClick={() => mute(conversation, !conversation.muted)}>{conversation.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</Button>
           <DropdownMenu>
@@ -202,8 +206,16 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
                 ? <DropdownMenuItem className="min-h-11" onSelect={() => unblock(conversation)}>{t("unblock")}</DropdownMenuItem>
                 : <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setConfirmBlock(true)}>{t("block")}</DropdownMenuItem>)}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu></div>
         </ChatHeader>
+        <PhoneSheet open={dmSheet} onOpenChange={setDmSheet} title={name} closeLabel={tPhoneRoot("close")}>
+          <Row icon="people" title={t("viewProfile")} onClick={() => { setDmSheet(false); setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }} />
+          <Row icon="bell" title={t(conversation.muted ? "unmute" : "mute")} onClick={() => { setDmSheet(false); mute(conversation, !conversation.muted); }} />
+          <Row icon="close" title={t("hide")} onClick={() => { setDmSheet(false); void hide(conversation); }} />
+          {conversation.otherId && (blocked
+            ? <Row icon="shield" title={t("unblock")} onClick={() => { setDmSheet(false); unblock(conversation); }} />
+            : <Row icon="shield" title={t("block")} onClick={() => { setDmSheet(false); setConfirmBlock(true); }} />)}
+        </PhoneSheet>
         {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
         {error && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
         <DmPane key={conversation.id} slug={slug} me={me} conversation={conversation} policy={data.policy} blocked={blocked} online={online} focused={focused}
