@@ -42,15 +42,15 @@ async function audit(tx: Transaction, tenantId: string, actorId: string, action:
   await tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
 }
 
-const listQuery = z.object({ archived: z.enum(["0", "1"]).default("0") }).strict();
+const listQuery = z.object({ campaign: z.uuid().optional(), archived: z.enum(["0", "1"]).default("0") }).strict();
 /** Active projects in order (or archived ones with `archived=1`), each with its open (not done) and done task counts. */
 export function listTaskProjects(db: Database, userId: string, workspace: string, raw: Record<string, unknown> = {}) {
   const query = listQuery.safeParse(raw);
   if (!query.success) throw invalid();
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
-    const projects = await tx.select({ id: taskProjects.id, name: taskProjects.name, color: taskProjects.color, position: taskProjects.position,
+    const projects = await tx.select({ id: taskProjects.id, campaignId: taskProjects.campaignId, department: taskProjects.department, name: taskProjects.name, color: taskProjects.color, position: taskProjects.position,
       archivedAt: taskProjects.archivedAt, version: taskProjects.version, createdAt: taskProjects.createdAt }).from(taskProjects)
-      .where(and(eq(taskProjects.tenantId, tenantId), query.data.archived === "1" ? isNotNull(taskProjects.archivedAt) : isNull(taskProjects.archivedAt)))
+      .where(and(eq(taskProjects.tenantId, tenantId), query.data.campaign ? eq(taskProjects.campaignId, query.data.campaign) : undefined, query.data.archived === "1" ? isNotNull(taskProjects.archivedAt) : isNull(taskProjects.archivedAt)))
       .orderBy(asc(taskProjects.position), asc(taskProjects.createdAt), asc(taskProjects.id));
     const counts = projects.length ? await tx.select({ projectId: crmTasks.projectId, open: sql<number>`count(*) filter (where ${crmTasks.status} <> 'done')`,
       done: sql<number>`count(*) filter (where ${crmTasks.status} = 'done')` }).from(crmTasks)
@@ -86,6 +86,7 @@ export function updateTaskProject(db: Database, userId: string, workspace: strin
     await lockProjects(tx, tenantId);
     const [current] = await tx.select().from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, id))).for("update");
     if (!current) throw missing();
+    if (current.campaignId && archived) throw invalid();
     if (current.version !== version) throw stale();
     const fields = (["name", "color"] as const).filter((key) => input[key] !== undefined && input[key] !== current[key]);
     const archive = archived === undefined ? null : archived && !current.archivedAt ? "archive" : !archived && current.archivedAt ? "restore" : null;

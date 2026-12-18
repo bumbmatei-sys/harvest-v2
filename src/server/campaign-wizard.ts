@@ -1,3 +1,4 @@
+import { provisionDepartments } from "./campaign-boards";
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "./plans";
 import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
@@ -182,6 +183,7 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
       if (settled.status === "finished" && settled.campaignId === campaign.id) return { draft: await view(tx, settled), campaignId: campaign.id };
       throw stale();
     }
+    await provisionDepartments(tx, tenantId, campaign.id, userId, row.departments);
     // Only the finish that won the update gets here, so a retry or a second tab never adds a second link.
     if (current.outreach.qrResponse) await insertWizardDraftLink(tx, userId, tenantId, campaign.id);
     if (registrationFormId) await createDraftForm(tx, tenantId, userId, { id: registrationFormId, title: message("Campaigns.registrationFormTitle", { name: campaign.name }).slice(0, 200) });

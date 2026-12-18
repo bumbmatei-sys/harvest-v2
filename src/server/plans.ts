@@ -5,7 +5,8 @@
 // - seats: workspace members with role owner or admin. Pending invitations are not counted; an accepted admin is re-checked at acceptance.
 // - contacts: contacts not erased. Merged or archived-by-erasure records leave the count.
 // - activeProjects: campaigns that are active and not archived. Drafts are free to create; activation is the capacity event.
-// - tasks: CRM tasks not archived (open and done). Subtasks are part of their task and never counted separately.
+// - tasks: CRM tasks not archived (open and done), including campaign tasks on shared boards. Subtasks are part of their task and never counted separately.
+//   Milestones are not tasks and are never counted (migration 0248).
 // - communities: communities not archived (drafts count, so a draft cannot evade the cap).
 // - communityMembers: distinct people with an active membership in any community of the ministry.
 // - courses / digitalProducts: catalog items of that kind not archived.

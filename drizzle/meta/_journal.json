@@ -1688,6 +1688,13 @@
       "when": 1797511103922,
       "tag": "0247_campaign_team",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797511163922,
+      "tag": "0248_campaign_shared_tasks",
+      "breakpoints": true
     }
   ]
 }

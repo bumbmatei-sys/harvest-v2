@@ -294,7 +294,10 @@ async function summarize(db: Database, tenants: string[], social: boolean | null
     members: await count(sql`select count(*)::int as n from public.community_memberships where tenant_id = current_setting('app.tenant_id')::uuid and status = 'active'`),
     posts: await count(scoped("community_posts")), comments: await count(scoped("community_comments")),
     chatMessages: await count(scoped("community_messages")),
-    campaigns: await count(scoped("campaigns")), tasks: await count(scoped("campaign_tasks")), milestones: await count(scoped("campaign_milestones")),
+    campaigns: await count(scoped("campaigns")),
+    // Campaign work lives in the shared task table (0248); the legacy campaign_tasks and campaign_milestones tables are no longer written.
+    tasks: await count(sql`select count(*)::int as n from public.crm_tasks where tenant_id = current_setting('app.tenant_id')::uuid and campaign_id is not null and not is_milestone and archived_at is null`),
+    milestones: await count(sql`select count(*)::int as n from public.crm_tasks where tenant_id = current_setting('app.tenant_id')::uuid and campaign_id is not null and is_milestone and archived_at is null`),
     events: await eventCount(db, tenants), fundraisers: await count(scoped("fundraising_campaigns")), pledges: await count(scoped("fundraising_pledges")),
     gifts: await count(scoped("giving_ledger_entries")), newsletterLists: await count(scoped("newsletter_lists")),
     subscribers: await count(sql`select count(*)::int as n from public.newsletter_subscriptions where tenant_id = current_setting('app.tenant_id')::uuid and state = 'subscribed'`),
