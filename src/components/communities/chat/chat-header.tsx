@@ -27,7 +27,7 @@ export function ChatHeader({ channel, person, subtitle, onBack, backHidden = "md
   const t = useTranslations("CommunityChat");
   const title = channel?.name ?? person ?? "";
   const Icon = channel?.accessMode === "all" ? Hash : Lock;
-  return <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
+  return <div data-cp-roomhead="" className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <Button variant="outline" size="icon" className={`size-11 shrink-0 ${backHidden}`} onClick={onBack} aria-label={backLabel ?? t("backToChannels")}><ArrowLeft aria-hidden="true" /></Button>
       {listToggle}

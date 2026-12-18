@@ -21,6 +21,7 @@ import { ChatHeader } from "./chat-header";
 import { ChatViewTabs } from "./chat-view-tabs";
 import { chatRequest, useOnline, useWindowFocused } from "./message-list";
 import { DmList } from "./dm-list";
+import { PhoneDmList } from "./phone-dms";
 import DmNewMessageDialog from "./dm-new-message-dialog";
 import { DmPeople, type DmPeoplePerson } from "./dm-people";
 import { DmPane } from "./dm-pane";
@@ -148,10 +149,9 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   // Phones (Eden 23): with the community shell's dock (`data-community-dock`, PR #535) the conversation list sits under the community header with the dock
   // (`data-community-chrome`), its own back row and tabs give way to them and the round + button above the dock starts a message; an open conversation is
   // full screen. Without that shell the list keeps its own full-screen header. The list beside the conversation starts at lg, as the channel list's.
-  const chrome = dock && !showMobilePane;
-  return <div ref={root} data-community-chrome={chrome ? "" : undefined} data-density="compact"
-    className={cn("flex min-h-64 min-w-0 overflow-hidden bg-background lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]",
-      chrome ? "h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" : dock ? "h-[calc(100dvh-env(safe-area-inset-top))]" : "h-[calc(100dvh-env(safe-area-inset-top))] md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]")}>
+  const chrome = dock;
+  return <div ref={root} data-community-chrome="" data-density="compact"
+    className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
     <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", showMobilePane ? "hidden" : "flex")}>
       <div className={cn("flex min-h-16 shrink-0 items-center gap-2 px-4", chrome && "max-lg:sr-only")}>
         <Button asChild variant="ghost" size="icon" className={cn("-ms-2 size-11 lg:hidden", chrome && "hidden")}><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>
@@ -161,13 +161,16 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <MessagesSegments value={view} onChange={setView} supportUnread={support.unread} />}
       {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
-        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", (!chrome || view === "support") && "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
       {view === "support" && support.available ? <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} />
-        : sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }}>{peopleList}</DmList>
-        : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p>{peopleList}</div>}
+        : <>
+          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} onNew={canStart ? () => compose() : undefined}>{peopleList}</PhoneDmList>
+          <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }} />
+            : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p></div>}</div>
+        </>}
     </section>
-    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-phone-fullscreen={showMobilePane ? "" : undefined}>
+    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-cp-room="">
       {view === "support" && supportThread ? <>
         <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={backToList} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
           subtitle={supportThread.status === "closed" ? tSupport("closedShort") : support.host ? (supportThread.assignedTo ? tSupport(supportThread.assignedTo === me ? "assignedToYou" : "assignedTo", { name: directory.find(entry => entry.userId === supportThread.assignedTo)?.name || t("formerMember") }) : tSupport("unassigned")) : undefined}

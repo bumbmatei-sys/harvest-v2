@@ -118,7 +118,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await expect(sam.getByRole("navigation", { name: "Chat sections" }).getByLabel("1 conversation with unread messages")).toBeVisible();
     await list(sam).getByRole("button", { name: /^Ruth Adams/ }).click();
     await reply(sam, "Yes, I will bring the notes.");
-    await expect(sam.getByLabel("1 unread message")).toBeHidden();
+    await expect(sam.locator("[aria-label='1 unread message']:visible")).toHaveCount(0);
 
     // The community switches private messages off: the conversation stays readable and turns read-only, with no way to start another.
     await policy("channels_only");
@@ -214,9 +214,13 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await sam.goto(`/communities/${slug}/messages`);
     await expect(sam.locator("[data-community-phone-bar]")).toBeVisible();
     await expect(sam.locator("[data-community-phone-header]")).toBeVisible();
-    await list(sam).getByRole("button", { name: /^Pastor Daniel Brooks/ }).click();
-    await expect(sam.locator("[data-community-phone-bar]")).toBeHidden();
-    await expect(sam.locator("[data-community-phone-header]")).toBeHidden();
+    // The list is server-rendered: a tap before hydration does nothing, so tap again until the conversation opens.
+    await expect(async () => {
+      await list(sam).getByRole("button", { name: /^Pastor Daniel Brooks/ }).click({ timeout: 2_000 });
+      await expect(composer(sam)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(sam.locator("[data-community-phone-bar]")).toBeVisible();
+    await expect(sam.locator("[data-community-phone-header]")).toBeVisible();
     const field = composer(sam);
     expect((await field.boundingBox())?.height).toBeLessThanOrEqual(56);
     for (const name of ["Send message", "Back to messages", "Mute conversation", "Conversation menu"]) {
@@ -225,7 +229,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
       expect(box?.width, name).toBeGreaterThanOrEqual(44);
     }
     await sam.getByRole("button", { name: "Back to messages" }).click();
-    await expect(sam.getByRole("heading", { name: "Messages", exact: true })).toBeFocused();
+    await expect(sam.getByRole("heading", { name: "Messages", exact: true, level: 2 })).toBeFocused();
     expect(errors).toEqual([]);
   } finally {
     await ruthContext.close();

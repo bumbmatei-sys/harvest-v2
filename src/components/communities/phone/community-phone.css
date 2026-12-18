@@ -4,8 +4,9 @@
  * shell and its sheets). Classes only (no element selectors), so nothing outside the community phone screens is touched.
  */
 @layer components {
-.cp {
-  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--cp-ink);
+/* Phones only: the screens that carry `.cp` on desktop too (the chat panes) take the tokens but keep the desktop font. */
+@media (max-width: 1023.98px) {
+  .cp { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--cp-ink); }
 }
 .cp *, .cp *::before, .cp *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .cp-btn { border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0; font: inherit; color: inherit; transition: background .15s, transform .12s; }
@@ -195,4 +196,29 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-switch { position: relative; }
 .cp-switch::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; bottom: -10px; }
 @media (min-width: 1024px) { .cp-nav { display: none; } }
+
+/* Chat rooms (channels and private messages): the existing panes take the mockup's look on phones through data attributes. */
+@media (max-width: 1023.98px) {
+  [data-cp-room] [role="presentation"][aria-live] { padding: 17px 15px 170px !important; }
+  [data-cp-hide] { display: none !important; }
+  [data-cp-meta] { display: flex !important; align-items: center; gap: 4px; color: var(--cp-muted); font-size: 11px; line-height: 1.5; margin: 0 0 5px; }
+  [data-cp-mine] [data-cp-meta] { justify-content: flex-end; }
+  [data-cp-toggle] { display: flex !important; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; margin-block: -16px; color: var(--cp-muted); background: none; border: 0; }
+  [data-cp-toggle] svg { width: 16px; height: 16px; }
+  [data-cp-message] { margin: 15px 0; }
+  [data-cp-message] [data-slot="bubble-content"] { padding: 11px 14px !important; border-radius: 5px 17px 17px 17px !important; background: var(--cp-card) !important; color: var(--cp-ink) !important; border: 1px solid var(--cp-bubble-line) !important; line-height: 1.5; font-size: 14px; }
+  [data-cp-mine] [data-slot="bubble-content"] { background: var(--cp-btn) !important; color: var(--cp-on-accent) !important; border: 0 !important; border-radius: 17px 5px 17px 17px !important; }
+  [data-cp-actions]:not([data-open]) { display: none !important; }
+  [data-cp-roomhead] { border-bottom: 0 !important; min-height: 0 !important; padding: 17px 15px 0 !important; margin-bottom: 18px; background: var(--cp-bg); color: var(--cp-ink); }
+  [data-cp-roomhead] h2 button { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.25px; }
+  [data-cp-composer] { position: fixed; left: 13px; right: 13px; max-width: 434px; margin-inline: auto; bottom: calc(87px + env(safe-area-inset-bottom)); padding: 0 !important; z-index: 4; }
+  [data-cp-pill] { border-radius: 25px !important; border: 1px solid var(--cp-composer-line) !important; background: var(--cp-card) !important; box-shadow: var(--cp-shadow-composer) !important; }
+  [data-cp-pill] > div { padding: 5px 6px 5px 14px !important; align-items: center; }
+  [data-cp-pill] textarea { font-size: 15px !important; min-height: 36px !important; padding: 8px 0 !important; color: var(--cp-ink); }
+  [data-cp-pill] button { margin-block: -4px; }
+  [data-cp-send] { position: relative; background: transparent !important; color: var(--cp-on-accent) !important; }
+  [data-cp-send]::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--cp-btn); }
+  [data-cp-send]:disabled::before { opacity: .65; }
+  [data-cp-send] svg { position: relative; z-index: 1; }
+}
 }

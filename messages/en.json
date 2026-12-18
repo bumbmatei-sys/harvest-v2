@@ -4362,7 +4362,8 @@
     "archived": "Archived",
     "source": "Content source",
     "forumSource": "Forum",
-    "chatSource": "Chat"
+    "chatSource": "Chat",
+    "cpMeta": "{name} · {time}"
   },
   "CommunityDm": {
     "formerMember": "Former member",
@@ -4431,7 +4432,9 @@
     "peopleYouCanMessage": "People you can message",
     "sayHi": "Say hi",
     "sayHiTo": "Say hi to {name}",
-    "seeEveryone": "See everyone"
+    "seeEveryone": "See everyone",
+    "you": "You",
+    "cpMeta": "{name} · {time}"
   },
   "Report": {
     "action": "Report",
@@ -15118,6 +15121,29 @@
       "cancel": "Cancel",
       "saved": "Community products updated",
       "failed": "Some changes could not be saved. Try again."
+    },
+    "chat": {
+      "title": "Chat",
+      "subtitle": "Connect, encourage and grow together.",
+      "channels": "Your channels",
+      "markAllRead": "Mark all read",
+      "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+      "many": "99+",
+      "none": "No channels yet.",
+      "community": "Community",
+      "members": "Members",
+      "rules": "Community rules",
+      "invite": "Invite someone"
+    },
+    "messages": {
+      "title": "Messages",
+      "subtitle": "Your private conversations.",
+      "new": "New",
+      "search": "Search messages",
+      "start": "Start a conversation",
+      "noneTitle": "No conversations found",
+      "noneFound": "Try another name.",
+      "none": "Start one with the New button."
     }
   }
 }

@@ -209,8 +209,9 @@ test("phone chat is full screen with a one-line composer and an admin can manage
   // Channel view: composer is one line, send is a 44px target, still no bottom bar.
   const field = page.getByRole("textbox", { name: "Write a message" });
   await expect(field).toBeVisible();
-  await expect(page.locator("[data-community-phone-bar]")).toBeHidden();
-  await expect(page.locator("[data-community-phone-header]")).toBeHidden();
+  // Founder mockup: the community header and bar stay in an open channel; the composer floats above the bar.
+  await expect(page.locator("[data-community-phone-bar]")).toBeVisible();
+  await expect(page.locator("[data-community-phone-header]")).toBeVisible();
   const box = await field.boundingBox();
   expect(box?.height).toBeLessThanOrEqual(56);
   const send = await page.getByRole("button", { name: "Send message" }).boundingBox();

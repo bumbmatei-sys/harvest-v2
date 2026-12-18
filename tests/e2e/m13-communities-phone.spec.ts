@@ -39,7 +39,7 @@ const smallText = (page: Page) => page.evaluate(() => {
     if (!text || !parent || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(parent.tagName)) continue;
     if (parseFloat(getComputedStyle(parent).fontSize) >= 11.95) continue;
     // The community bottom bar keeps the founder mockup's 10.5px labels (docs/design/communities-phone).
-    if (parent.closest("[data-community-phone-bar]")) continue;
+    if (parent.closest("[data-community-phone-bar], .cp-badge, .cp-small, [data-cp-meta]")) continue;
     const box = parent.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1 || box.right <= 0 || box.left >= innerWidth || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     found.push(`${parent.tagName} "${text.slice(0, 24)}"`);
@@ -154,7 +154,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
 
     // Messages (Eden 23): the conversation list, then People you can message with Say hi; Pastor Daniel is suggested, Samuel (already talking) is not.
     await phone.locator("[data-joined-cards] a").first().click();
-    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: "Messages" }).click();
+    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: /^Messages/ }).first().click();
     await expect(phone).toHaveURL(new RegExp(`/communities/${slug}/messages$`));
     const people = phone.locator("[data-dm-people]");
     await expect(people.getByRole("heading", { name: "People you can message" })).toBeVisible();
@@ -183,11 +183,11 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await hello.getByRole("textbox", { name: "Write to Pastor Daniel Brooks" }).fill("Hello pastor, thank you for Sunday.");
     await hello.getByRole("button", { name: "Send", exact: true }).click();
     await expect(hello).toBeHidden();
-    // The conversation is full screen with a back arrow; no community header or bottom bar.
+    // The conversation keeps the community header and bar (founder mockup), with a back arrow.
     await expect(phone.getByRole("heading", { name: "Pastor Daniel Brooks", exact: true })).toBeVisible();
     await expect(phone.locator("article").getByText("Hello pastor, thank you for Sunday.", { exact: true })).toBeVisible();
     await expect(phone.getByRole("button", { name: "Back to messages" })).toBeVisible();
-    await expect(phone.getByRole("navigation", { name: "Community" })).toBeHidden();
+    await expect(phone.getByRole("navigation", { name: "Community" })).toBeVisible();
     await audit(phone, "conversation-390");
     await phone.getByRole("button", { name: "Back to messages" }).click();
     await expect(phone.locator("[data-dm-people]")).toHaveCount(0);
@@ -199,7 +199,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     // Chat from My communities: the channel list full screen, then the channel full screen with its back arrow.
     await phone.goto("/account/communities");
     await phone.locator("[data-joined-cards] a").first().click();
-    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: "Chat" }).click();
+    await phone.locator("[data-community-phone-bar]").getByRole("link", { name: /^Chat/ }).first().click();
     await expect(phone).toHaveURL(new RegExp(`/communities/${slug}/chat$`));
     await expect(phone.getByRole("heading", { name: "Channels", exact: true })).toBeVisible();
     await audit(phone, "chat-390");

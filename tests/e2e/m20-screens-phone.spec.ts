@@ -169,7 +169,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     }
     await phone.getByRole("button", { name: "Message the hosts" }).click();
     await expect(phone.getByRole("heading", { name: "Support", exact: true })).toBeVisible();
-    await expect(phone.locator("[data-community-phone-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeVisible();
     await phone.getByRole("textbox", { name: "Message", exact: true }).fill("Could someone pray with me before my exam?");
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(phone.locator("article").getByText("Could someone pray with me before my exam?")).toBeVisible();

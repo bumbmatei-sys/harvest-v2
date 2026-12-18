@@ -195,8 +195,8 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     }
     await phone.getByRole("navigation", { name: "Channels" }).getByRole("button", { name: /^General/ }).click();
     await expect(phone.getByRole("textbox", { name: "Write a message" })).toBeVisible();
-    await expect(phone.locator("[data-community-phone-header]")).toBeHidden();
-    await expect(phone.locator("[data-community-phone-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-header]")).toBeVisible();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeVisible();
 
     // Events (Eden 24/21): the small Upcoming menu; with nothing coming up, the empty state and the past events.
     for (const width of [390, 360]) {
@@ -217,7 +217,7 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     // Messages (unchanged screen on this branch): full screen.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
-    await expect(phone.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+    await expect(phone.getByRole("heading", { name: "Messages", exact: true, level: 1 })).toBeVisible();
     await audit(phone, "messages-390");
 
     // Desktop 1440: the header keeps the section name, with no here-now line and no More menu.

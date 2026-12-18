@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { ChatHeader } from "./chat-header";
 import { ChatViewTabs } from "./chat-view-tabs";
 import { ChannelList, type ChannelManage } from "./channel-list";
+import { PhoneChannels } from "./phone-channels";
 import { ChannelSheet, chatChannelCall, newChannel } from "./channel-sheet";
 import { emptyChatDraft, type ChatDraft } from "./chat-composer";
 import { MessagePane } from "./message-pane";
@@ -32,7 +33,9 @@ const fromSetting = (setting: ChatChannelSetting, previous?: ChatChannel): ChatC
 });
 const inOrder = (list: ChatChannelSetting[]) => list.filter(item => !item.archived).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 
-export function ChatLayout({ slug, me, access, initial, initialChannel, members, hidden = [], manage: initialManage, initialDmUnread = 0 }: {
+export function ChatLayout({ slug, me, access, initial, initialChannel, members, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
+  /** The newest message of each channel, for the phone list. */
+  previews?: Record<string, string>;
   slug: string;
   me: string;
   access: ChatAccess;
@@ -233,6 +236,10 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   };
 
   if (stopped) return <Alert className="m-3 w-auto"><AlertDescription>{t(stopped === 401 ? "signIn" : "unavailable")}</AlertDescription></Alert>;
+  async function markAllRead() {
+    await Promise.all(ordered.filter(item => item.unread > 0).map(item => fetch(`${base}/channels/${item.id}/read`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upTo: item.latestRev }) }).catch(() => null)));
+    tag.current = null; refreshRail();
+  }
   const list = <ChannelList channels={ordered} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} current={desktop || (showMobileThread && channel) ? channelId : undefined} onSelect={select} manage={manage} />;
   const mutedChannel = <DropdownMenu>
     <DropdownMenuTrigger asChild>
@@ -250,8 +257,8 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   // Phones (Eden 30): the channel list sits under the community header with the dock (`data-community-chrome`); an open channel is full screen, with its
   // own back button. The list beside the conversation starts at lg.
   const thread = showMobileThread && !!channel;
-  return <div data-community-chrome={thread ? undefined : ""} className={cn("flex min-h-64 min-w-0 overflow-hidden bg-background lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]",
-    thread ? "h-[calc(100dvh-env(safe-area-inset-top))]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]")}>
+  // Founder mockup (docs/design/communities-phone): the community header and bar stay in an open channel too; the composer floats above the bar.
+  return <div data-community-chrome="" className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
     <section className={cn("min-h-0 w-full min-w-0 flex-col lg:flex lg:w-96 lg:shrink-0 lg:border-r", thread ? "hidden" : "flex")}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 px-4 max-lg:sr-only">
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("channels")}</h2>
@@ -259,11 +266,12 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       </div>
       <div className="hidden lg:block"><ChatViewTabs slug={slug} current="channels" unreadMessages={dmUnread} /></div>
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
-      {ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}
+      <PhoneChannels channels={ordered} previews={previews} onSelect={select} onMarkAllRead={() => void markAllRead()} manage={manage} />
+      <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}</div>
       {manage && <PhoneRoundButton data-scroll-chrome="bottom" dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
         className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </section>
-    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-phone-fullscreen={thread ? "" : undefined}>
+    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
         subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined}
         listToggle={null}>
