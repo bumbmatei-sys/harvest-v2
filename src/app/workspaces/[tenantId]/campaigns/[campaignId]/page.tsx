@@ -53,8 +53,8 @@ const projectTabIds = ["overview", "tasks", "team", "budget"] as const;
  * setup blocks that have no tab yet below them); Tasks, Team and Budget are the shared task views, Volunteers teams view and campaign budget, each for this
  * project only. A tab shows only when the server let this person read what is on it.
  */
-export default async function CampaignPage({ params, searchParams }: { params: Promise<{ tenantId: string; campaignId: string }>; searchParams: Promise<{ tab?: string }> }) {
-  const t = await getTranslations("Campaigns"), links = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId } = await params, query = await searchParams;
+export default async function CampaignPage({ params }: { params: Promise<{ tenantId: string; campaignId: string }> }) {
+  const t = await getTranslations("Campaigns"), links = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId } = await params;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(campaignId).success) notFound();
   const campaign = await getCampaign(getDb(), session.user.id, tenantId, campaignId)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
@@ -148,7 +148,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} done={tasksDone} total={allTasks.length}
-      progressLabel={project("tasksProgress", { done: tasksDone, total: allTasks.length })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))} moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} />
-    <ProjectTabs label={project("tabsLabel")} tabs={tabs} initial={query.tab ?? "overview"} panels={panels} />
+      progressLabel={project("tasksProgress", { done: tasksDone, total: allTasks.length })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))} moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} moreNames={teamPeople.slice(4).map((person) => person.name || initials(null)).join(", ")} />
+    <ProjectTabs label={project("tabsLabel")} tabs={tabs} panels={panels} />
   </div>;
 }

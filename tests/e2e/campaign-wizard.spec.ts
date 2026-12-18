@@ -630,7 +630,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await expect(page.getByText("Leader: ").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tools", level: 3 })).toBeVisible();
     // The Budget tab replaces the old "Open budget" link card.
-    await expect(page.getByRole("navigation", { name: "Project sections" }).getByRole("button", { name: "Budget", exact: true })).toBeVisible();
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab", { name: "Budget", exact: true })).toBeVisible();
     expect((await (await page.request.get(`/api${root}/${campaignId}/overview`)).json())).toMatchObject({ unavailable: ["funding"], budget: null, funding: null });
     await expect(page.getByRole("heading", { name: "Setup checklist", level: 2 })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(9);

@@ -30,7 +30,7 @@ async function clean(page: Page) {
 }
 async function tapTargets(page: Page, width: number) {
   if (width >= 1024) return;
-  const small = await page.locator("[data-project-summary] ~ div nav button, [data-project-summary] ~ div [data-chip]").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).filter((box) => box.height < 43.5).length);
+  const small = await page.locator("[role=tab]").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).filter((box) => box.height < 43.5).length);
   expect(small).toBe(0);
 }
 
@@ -78,10 +78,10 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await expect(summary).toContainText("2 of 4 tasks completed");
       await expect(summary.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
       // The record tabs: four pills, no hidden later tabs, and no section pills in the screen.
-      const tabs = page.getByRole("navigation", { name: "Project sections" });
-      for (const label of tabNames) await expect(tabs.getByRole("button", { name: label, exact: true })).toBeVisible();
-      for (const later of ["Events", "People", "Content", "Files"]) await expect(tabs.getByRole("button", { name: later, exact: true })).toHaveCount(0);
-      await expect(tabs.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const tabs = page.getByRole("tablist", { name: "Project sections" });
+      for (const label of tabNames) await expect(tabs.getByRole("tab", { name: label, exact: true })).toBeVisible();
+      for (const later of ["Events", "People", "Content", "Files"]) await expect(tabs.getByRole("tab", { name: later, exact: true })).toHaveCount(0);
+      await expect(tabs.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
       await tapTargets(page, size.width);
 
       // Overview: four figures (2x2 on a phone) and the upcoming milestones.
@@ -101,8 +101,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await page.screenshot({ path: `${shots}/${name}-overview.png`, fullPage: true });
 
       for (const label of ["Tasks", "Team", "Budget"] as const) {
-        await tabs.getByRole("button", { name: label, exact: true }).click();
-        await expect(tabs.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+        await tabs.getByRole("tab", { name: label, exact: true }).click();
+        await expect(tabs.getByRole("tab", { name: label, exact: true })).toHaveAttribute("aria-selected", "true");
         const panel = page.locator(`[data-project-panel=${label.toLowerCase()}]`);
         await expect(panel).toBeVisible();
         await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
@@ -112,10 +112,20 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await clean(page);
         await page.screenshot({ path: `${shots}/${name}-${label.toLowerCase()}.png`, fullPage: true });
       }
+      // Arrow keys move between tabs (the shared Tabs), and the open tab follows the address after mount.
+      await tabs.getByRole("tab", { name: "Budget", exact: true }).focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(tabs.getByRole("tab", { name: "Team", exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(tabs.getByRole("tab", { name: "Team", exact: true })).toHaveAttribute("aria-selected", "true");
+      await page.evaluate(() => window.history.pushState(null, "", `${location.pathname}?tab=budget`));
+      await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tabpanel")).toHaveCount(1);
+      await expect(page.getByRole("tabpanel", { name: "Budget" })).toBeVisible();
       // A reload or shared link lands on the tab in the address.
       await expect(page).toHaveURL(/tab=budget/);
       await page.reload();
-      await expect(tabs.getByRole("button", { name: "Budget", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveAttribute("aria-selected", "true");
     }
 
     // Admin sees what an owner sees; a member reads every tab but changes no budget.
@@ -123,18 +133,18 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       for (const size of sizes) {
         await who.page.setViewportSize({ width: size.width, height: size.height });
         await who.page.goto(`${url}?tab=budget`);
-        const tabs = who.page.getByRole("navigation", { name: "Project sections" });
-        for (const label of tabNames) await expect(tabs.getByRole("button", { name: label, exact: true })).toBeVisible();
+        const tabs = who.page.getByRole("tablist", { name: "Project sections" });
+        for (const label of tabNames) await expect(tabs.getByRole("tab", { name: label, exact: true })).toBeVisible();
         const panel = who.page.locator("[data-project-panel=budget]");
         await expect(panel).toContainText("Planned");
         await expect(panel.getByRole("button", { name: "Add expense" })).toHaveCount(canManage ? 1 : 0);
         await who.page.screenshot({ path: `${shots}/${who === admin ? "admin" : "member"}-${size.name}-budget.png`, fullPage: true });
         await clean(who.page);
-        await tabs.getByRole("button", { name: "Tasks", exact: true }).click();
+        await tabs.getByRole("tab", { name: "Tasks", exact: true }).click();
         await expect(who.page.locator("[data-project-panel=tasks]")).toContainText("Recruit greeters");
-        await tabs.getByRole("button", { name: "Team", exact: true }).click();
+        await tabs.getByRole("tab", { name: "Team", exact: true }).click();
         await expect(who.page.locator("[data-project-panel=team] [data-team-row]")).toContainText("Prayer & Intercession");
-        await tabs.getByRole("button", { name: "Overview", exact: true }).click();
+        await tabs.getByRole("tab", { name: "Overview", exact: true }).click();
         await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
         await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage ? 1 : 0);
       }
