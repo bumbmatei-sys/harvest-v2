@@ -5,15 +5,16 @@ import { message } from "../i18n/messages";
 import { handleProblem } from "../lib/link-in-bio";
 import type { PublicEvent } from "../lib/public-ministry";
 import { AccessError } from "./permissions";
-import { eventsEnabled, getEvent, rsvpEvent, withEventActor } from "./events";
+import { eventsEnabled, withEventActor } from "./events";
+import { withUser } from "./tenancy";
 
 /**
  * The ministry's events on its public page. Owners and admins list an event (and say whether it is online) through `event_public_page_set`; visitors read only
  * what `ministry_public_events` returns for a published page: published, listed, not cancelled events. Nothing here sends anything or records a visitor.
  */
 const uuid = z.uuid();
-export const eventPublicPageInput = z.object({ listed: z.boolean(), online: z.boolean() }).strict();
-export type EventPublicPage = { listed: boolean; online: boolean; slug: string | null };
+export const eventPublicPageInput = z.object({ listed: z.boolean(), online: z.boolean(), showLocation: z.boolean() }).strict();
+export type EventPublicPage = { listed: boolean; online: boolean; showLocation: boolean; slug: string | null };
 type Outcome<T> = { outcome: "ok"; data: T } | { outcome: "not_found" };
 const missing = () => new AccessError(404, message("Errors.communityNotFound"));
 
@@ -32,7 +33,7 @@ export async function setEventPublicPage(db: Database, user: string, tenantId: s
   const input = eventPublicPageInput.parse(raw), tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
   if (!tenant.success || !event.success) throw missing();
   const result = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: Outcome<EventPublicPage> }>(
-    sql`select public.event_public_page_set(${tenant.data}::uuid, ${event.data}::uuid, ${input.listed}, ${input.online}) as result`)).rows[0].result);
+    sql`select public.event_public_page_set(${tenant.data}::uuid, ${event.data}::uuid, ${input.listed}, ${input.online}, ${input.showLocation}) as result`)).rows[0].result);
   if (result.outcome !== "ok") throw missing();
   return result.data;
 }
@@ -54,15 +55,14 @@ export async function publicMinistryEvent(db: Database, handle: string, slug: st
 
 const rsvpInput = z.object({ state: z.enum(["going", "not_going"]) }).strict();
 /**
- * A signed-in visitor answers Going or Not going to a listed public event through the existing RSVP rules (membership and capacity). A visitor who is not
- * admitted to the event gets the same 404 as an unknown event. No message is sent.
+ * A signed-in visitor answers Going or Not going to a listed public event: only their own row, capacity checked under the event lock in the database
+ * (`event_public_rsvp`), no membership, contact, consent or message is created. Anything not open to visitors answers the same 404 as an unknown event.
  */
 export async function rsvpPublicEvent(db: Database, user: string, handle: string, slug: string, raw: unknown) {
   const { state } = rsvpInput.parse(raw);
-  const target = eventsEnabled() && handleProblem(handle) === null
-    ? (await db.execute<{ ref: { tenantId: string; eventId: string } | null }>(sql`select public.ministry_public_event_ref(${handle}, ${slug}) as ref`)).rows[0]?.ref : null;
-  if (!target) throw missing();
-  const current = await getEvent(db, user, target.tenantId, target.eventId);
-  const result = await rsvpEvent(db, user, target.tenantId, target.eventId, { state, expectedVersion: current.rsvpVersion });
-  return result.outcome === "full" ? { outcome: "full" as const } : { outcome: "ok" as const, rsvp: result.event.rsvp };
+  if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
+  const result = await withUser(db, user, async (tx) => (await tx.execute<{ result: { outcome: "ok"; rsvp: "going" | "not_going" } | { outcome: "full" | "not_found" } }>(
+    sql`select public.event_public_rsvp(${handle}, ${slug}, ${state}) as result`)).rows[0].result);
+  if (result.outcome === "not_found") throw missing();
+  return result;
 }

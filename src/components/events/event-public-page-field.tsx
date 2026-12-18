@@ -21,7 +21,7 @@ export function EventPublicPageField({ endpoint, saved, disabled }: { endpoint: 
     void request<EventPublicPage>(`${endpoint}/public-page`, { method: "GET" }).then((result) => { if (live && result.ok) setState(result.data); });
     return () => { live = false; };
   }, [endpoint, saved, request]);
-  async function change(next: { listed: boolean; online: boolean }) {
+  async function change(next: { listed: boolean; online: boolean; showLocation: boolean }) {
     setBusy(true); setError("");
     const result = await request<EventPublicPage>(`${endpoint}/public-page`, { method: "PUT", body: next });
     if (result.ok) setState(result.data); else setError(result.error);
@@ -31,8 +31,11 @@ export function EventPublicPageField({ endpoint, saved, disabled }: { endpoint: 
   return <div className="grid gap-4" data-event-public-page>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex min-h-11 items-center justify-between gap-3"><Label htmlFor={`${id}-listed`}>{t("publicListed")}</Label>
-      <Switch id={`${id}-listed`} className={tapArea.switch} checked={state?.listed ?? false} disabled={off} onCheckedChange={(listed) => void change({ listed, online: state?.online ?? false })} /></div>
+      <Switch id={`${id}-listed`} className={tapArea.switch} checked={state?.listed ?? false} disabled={off} onCheckedChange={(listed) => void change({ listed, online: state?.online ?? false, showLocation: state?.showLocation ?? false })} /></div>
     <div className="flex min-h-11 items-center justify-between gap-3"><Label htmlFor={`${id}-online`}>{t("publicOnline")}</Label>
-      <Switch id={`${id}-online`} className={tapArea.switch} checked={state?.online ?? false} disabled={off} onCheckedChange={(online) => void change({ listed: state?.listed ?? false, online })} /></div>
+      <Switch id={`${id}-online`} className={tapArea.switch} checked={state?.online ?? false} disabled={off} onCheckedChange={(online) => void change({ listed: state?.listed ?? false, online, showLocation: state?.showLocation ?? false })} /></div>
+    <div className="flex min-h-11 items-center justify-between gap-3"><Label htmlFor={`${id}-place`}>{t("publicLocation")}</Label>
+      <Switch id={`${id}-place`} className={tapArea.switch} checked={state?.showLocation ?? false} disabled={off || (state?.online ?? false)}
+        onCheckedChange={(showLocation) => void change({ listed: state?.listed ?? false, online: state?.online ?? false, showLocation })} /></div>
   </div>;
 }

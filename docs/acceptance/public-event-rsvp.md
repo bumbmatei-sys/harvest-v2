@@ -1,25 +1,28 @@
-# RSVP to public events by any signed-in visitor (for the senior reviewer)
+# RSVP to public events by a signed-in visitor (for the senior reviewer)
 
-Founder decision: signed-in visitors, members or not, may RSVP to events the ministry lists on its public page. The explicit "Show on public page" switch stays and defaults to off; publishing an event does not list it.
+Founder decision: signed-in visitors, members or not, may RSVP to events the ministry lists on its public page. "Show on public page" defaults to off; publishing an event does not list it.
 
-## What changed (one function, in migration 0251)
+## The narrow path (migration 0251, `public.event_public_rsvp(handle, slug, state)`, definer)
 
-`public.events_sources(tenant, event, user, now, unmuted)` gets a third branch: a constant `public:<slug>` source (epoch all zero, no expiry) while the event is **listed and published** and a user id is present. Admission of every RSVP is a source, so no other rule is touched:
+- Signed in only (`app.user_id`); state is `going` or `not_going`.
+- Opens only for an event of a **published** ministry page that is **listed**, **published** and **not ended**. Everything else answers `not_found` (the same 404 as an unknown event).
+- Writes only the caller's own `event_rsvps` row (upsert on tenant, event, user). A row created here carries the fixed source `{"public": ...}`; a member's existing row keeps its member source.
+- Capacity is checked after locking the event row (`FOR UPDATE`) using `events_occupied`, so concurrent visitors cannot exceed it. A repeated `going` by someone already going is not refused. No waitlist for visitors: a full event answers `full`.
+- `events_occupied` (the one existing function changed) also counts `public` rows while the event stays listed, so the member path and the visitor path share one capacity.
+- Nothing else is created: no membership, CRM contact, consent or message. Existing generic routes (`GET .../events/[eventId]`, roster, `.../rsvp`) stay closed to a visitor (404); the visitor sees their answer only in the page that just answered.
+- Account export and erasure already cover `event_rsvps.user_id`; no new personal-data table exists.
+- Hosts see the going count; the roster (managers only) lists visitor ids with `eligible: false`.
 
-- Capacity, waitlist and the "full" answer: unchanged (`events_occupied`, `events_waiting_ahead`).
-- Own row only: `events_project` shows a visitor only their own answer. The roster stays manager-only.
-- Unlisting or cancelling removes the source: the visitor's RSVP is refused and their row stops counting.
-- Draft and unlisted events give no source: RSVP, get and list answer the same 404 as an unknown event.
-- Ended events are refused by the existing `rsvp` action.
-- Account export (`events`) and account erasure already cover `event_rsvps.user_id`; a visitor's row is the same table, so no new personal-data table exists.
-- No CRM contact, marketing consent or email is created by a visitor RSVP (the existing RSVP records an outbox event, as for members; nothing sends from it here). Hosts see the going count; visitor ids appear in the roster only for managers who can already read it.
+## Other review items in the same change
 
-## Behaviour to review
-
-- A non-member who RSVPs "going" can later use the existing join-link rule for that event (going attendees get the link inside the join window). A host who does not want a meeting link shown to visitors should not list that event.
-- `events_sources` is also called from the dashboard, check-in and reminder paths; outside the events definers `event_public_pages` returns no rows under row security, so those paths see no visitor source.
-- The generic `/api/workspaces/[tenantId]/events/[eventId]/rsvp`, `GET .../events/[eventId]` and the public `/l/[handle]/events/[slug]/rsvp` route now answer visitors for listed events only.
+- **Location privacy:** `event_public_pages.show_location` defaults to false. The public list and event page show the place only when the manager turned it on and the event is not online. The editor has "Show location publicly" next to "Show on public page" and "Online event".
+- **Give list policy:** `ministry_give_list` now keys on a dedicated transaction-local flag `app.ministry_give_list` (holds the ministry id), set only inside `ministry_public_give_pages`, cleared before it returns, and added exactly once to `blog_scope_clear`, `account_self_reset` and `community_definer_reset` (the migration fails if a body does not hold the anchor exactly once). Published is filtered inside the query before `LIMIT 20` (a second policy on `fundraising_campaigns` under the same flag).
+- Journal trailing newline restored.
 
 ## Evidence
 
-`tests/integration/public-events.test.ts` ("lets any signed-in visitor RSVP…"): unlisted gives 404 to members and non-members; listed gives going for a non-member and a member; the third going is `full` at capacity 2; the visitor sees only their own RSVP and gets 404 on the roster; cancelling lowers the count; the host's roster lists the visitor; no contact row exists; unlisting and drafts refuse. Also green: `launch-gate-roles-events`, `events-e01`, `event-checkins`, `your-data-export`, `your-data-delete`, and `tests/e2e/public-ministry.spec.ts` (RSVP going then not going).
+`tests/integration/public-events.test.ts`: outsider going, repeat going, cancel; full at capacity 2; unlisted, draft and unknown slug give 404; generic routes closed to the visitor; the host's roster lists the visitor; no membership or contact row; unlisting closes the path; location hidden by default, shown on request, never for online events. `public-give.test.ts` for the give list. Also green: unit (3055), role-matrix events, events-e01, event-checkins, your-data export and delete, give-page, link-in-bio, ways-to-give; `tests/e2e/public-ministry.spec.ts` (axe 2.2 AA, 44px, focus on the new step heading).
+
+## For the reviewer
+
+A visitor who RSVPs "going" does not get the join link (the join action stays member-only). A visitor row is not shown to the visitor after a reload (no read path), by design.

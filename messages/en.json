@@ -4984,7 +4984,8 @@
     "attendees": "Attendees",
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
-    "publicOnline": "Online event"
+    "publicOnline": "Online event",
+    "publicLocation": "Show location publicly"
   },
   "SocialPublish": {
     "nav": {

@@ -92,7 +92,7 @@ test("public ministry page", async ({ page, browser }) => {
     const base = { version: 0, title, description: `${title}: worship together and share a meal.`, timeZone: "America/New_York", startsAt: day(slugs.length + 3, 10), endsAt: day(slugs.length + 3, 12), capacity: 40, joinUrl: null, location: "12 Main Street, Orlando" };
     expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: base })).status()).toBe(200);
     expect((await page.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).status()).toBe(200);
-    const listing = await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed, online } });
+    const listing = await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed, online, showLocation: !online } });
     expect(listing.status()).toBe(200);
     if (listed) slugs.push((await listing.json()).slug);
   }
@@ -155,14 +155,14 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.locator("#give-error")).toContainText("at least 1");
   await pub.getByLabel("Enter an amount").fill("40.5");
   await pub.getByRole("button", { name: "Continue" }).click();
-  await expect(pub.getByRole("heading", { name: "Ways to give", level: 1 })).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Ways to give", level: 1 })).toBeFocused();
   await expect(pub.getByText("Use the reference: Local outreach")).toBeVisible();
   await expect(pub.locator("[data-ways-to-give]")).toContainText("PayPal");
   // Nothing is collected: no name, email or card field exists anywhere in the flow.
   await expect(pub.locator("input[type=email], input[autocomplete^=cc-]")).toHaveCount(0);
   await audit(pub, "give-step2");
   await pub.getByRole("button", { name: "Back" }).click();
-  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeFocused();
   await pub.goto(`/l/${handle}/ministry`);
   // Share dialog shows the public link with Copy.
   await pub.getByRole("button", { name: "Share" }).click();

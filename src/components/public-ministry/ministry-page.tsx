@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2, Sprout } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/copy-button";
 import { PublicRsvp } from "@/components/public-ministry/public-rsvp";
 import { eventMatches, eventParts, initialsOf, type EventFilter, type PublicEvent, type PublicMinistryModel } from "@/lib/public-ministry";
@@ -21,7 +22,7 @@ export function PublicFrame({ title, back, share, shareUrl, children, pill, give
 }) {
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
-  return <div data-public-ministry className="min-h-dvh bg-background text-foreground" style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}>
+  return <div data-public-ministry className="min-h-dvh bg-background text-foreground">
     <div className="mx-auto max-w-[760px] px-4 pb-28">
       <header className="flex h-[65px] items-center gap-2.5">
         {back ? typeof back === "string"
@@ -51,7 +52,7 @@ export function Logo({ model, size }: { model: PublicMinistryModel; size: string
 function EventRow({ event, onOpen }: { event: PublicEvent; onOpen: () => void }) {
   const locale = useLocale(), p = eventParts(event, locale), t = useTranslations("PublicMinistry");
   return <button type="button" onClick={onOpen} className="flex min-h-11 w-full items-center gap-[13px] border-t border-border p-[15px] text-left first:border-t-0 outline-none focus-visible:bg-muted focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 max-sm:gap-2.5 max-sm:p-[13px]">
-    <span className="grid h-[57px] w-[50px] shrink-0 place-items-center rounded-[13px] bg-secondary p-[7px] text-[21px] leading-[1.1] text-primary"><b className="text-[10px] font-bold tracking-[1.1px]">{p.month}</b>{p.day}</span>
+    <span className="grid h-[57px] w-[50px] shrink-0 place-items-center rounded-[13px] bg-secondary p-[7px] text-[21px] leading-[1.1] text-primary"><b className="text-xs font-bold tracking-[1.1px]">{p.month}</b>{p.day}</span>
     <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug tracking-[-.25px]">{event.title}</span>
       <span className="mt-1 block text-xs text-muted-foreground">{t("eventMeta", { time: p.time, place: event.online ? t("online") : event.location ?? t("inPerson") })}</span></span>
     <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -66,7 +67,6 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
   const visible = model.events.filter((e) => eventMatches(e, tab === "events" ? filter : "all"));
   const shown = tab === "overview" ? visible.slice(0, 2) : visible;
   const go = (next: Tab) => { setTab(next); document.getElementById("pm-tabs")?.scrollIntoView({ block: "start" }); };
-  const showAbout = tab !== "events" && Boolean(model.about);
   const longAbout = model.about.length > 220;
   const pill = <><div className="min-w-0 flex-1"><b className="block truncate text-[13px] max-sm:text-xs">{model.name}</b><span className="block text-xs text-muted-foreground">{t("handle", { handle: model.handle })}</span></div>
     {model.giveHref && <a href={model.giveHref} className="inline-flex min-h-11 min-w-[108px] items-center justify-center gap-1.5 rounded-3xl bg-primary font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Heart className="size-[19px]" aria-hidden="true" />{t("give")}</a>}</>;
@@ -83,23 +83,28 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
           {model.location && <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{model.location}</span></div>}
         </div>
       </div>
-      <div id="pm-tabs" role="tablist" aria-label={t("tabsLabel")} className="sticky top-0 z-20 -mx-4 mt-1.5 mb-4 flex gap-6 border-b border-border bg-background px-4">
-        {tabs.map((id) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => go(id)}
-          className={cn("min-h-11 min-w-11 px-px text-[13px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", tab === id ? "text-foreground shadow-[inset_0_-2px_currentColor]" : "text-muted-foreground")}>{t(id)}</button>)}
-      </div>
-      {showAbout && <section className={cn(card, "my-3 p-4 sm:p-6")}><h2 className="font-bold text-[19px] tracking-[-.6px]">{t("aboutUs")}</h2>
-        <p className={cn("my-2.5 whitespace-pre-line text-muted-foreground", tab === "overview" && longAbout && "line-clamp-4")}>{model.about}</p>
-        {tab === "overview" && longAbout && <button type="button" className={link} onClick={() => go("about")}>{t("readMore")}<ChevronRight className="size-4" aria-hidden="true" /></button>}</section>}
-      {tab !== "about" && model.events.length > 0 && <>
-        <div className="mt-[22px] mb-2.5 flex items-center"><h2 className="font-bold flex-1 text-[19px] tracking-[-.6px]">{tab === "events" ? t("events") : t("upcoming")}</h2>
-          {tab === "overview" && model.events.length > 2 && <button type="button" className={link} onClick={() => go("events")}>{t("viewAll")}<ChevronRight className="size-4" aria-hidden="true" /></button>}</div>
-        {tab === "events" && <div role="group" aria-label={t("filterLabel")} className="my-3 flex gap-1 rounded-[14px] bg-muted p-1">
-          {(["all", "inPerson", "online"] as const).map((id) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
-            className={cn("min-h-11 flex-1 rounded-[11px] border border-transparent px-2 text-[13px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", filter === id && "border-border bg-card shadow-xs")}>{t(id)}</button>)}</div>}
-        <div className={card}>{shown.length ? shown.map((e) => <EventRow key={e.id} event={e} onOpen={() => setOpen(e)} />) : <p className="p-4 text-muted-foreground">{t("noEvents")}</p>}</div></>}
-      {model.giveHref && <section className="my-3 rounded-[19px] bg-secondary p-4 text-foreground sm:p-6"><h2 className="font-bold text-[19px] tracking-[-.6px]">{t("partner")}</h2>
-        <p className="my-2.5 text-muted-foreground">{t("partnerBody", { name: model.name })}</p>
-        <a href={model.giveHref} className={cn(link, "text-foreground")}>{t("exploreGiving")}<ChevronRight className="size-4" aria-hidden="true" /></a></section>}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+        <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 mb-4 border-b border-border bg-background px-4">
+          <TabsList variant="line" aria-label={t("tabsLabel")} className="w-full gap-6 max-lg:-my-0">
+            {tabs.map((id) => <TabsTrigger key={id} value={id} className="min-w-11 px-px text-[13px] font-semibold">{t(id)}</TabsTrigger>)}
+          </TabsList>
+        </div>
+        {tabs.map((id) => <TabsContent key={id} value={id} className="outline-none">
+          {id !== "events" && Boolean(model.about) && <section className={cn(card, "my-3 p-4 sm:p-6")}><h2 className="font-bold text-[19px] tracking-[-.6px]">{t("aboutUs")}</h2>
+            <p className={cn("my-2.5 whitespace-pre-line text-muted-foreground", id === "overview" && longAbout && "line-clamp-4")}>{model.about}</p>
+            {id === "overview" && longAbout && <button type="button" className={link} onClick={() => go("about")}>{t("readMore")}<ChevronRight className="size-4" aria-hidden="true" /></button>}</section>}
+          {id !== "about" && model.events.length > 0 && <>
+            <div className="mt-[22px] mb-2.5 flex items-center"><h2 className="font-bold flex-1 text-[19px] tracking-[-.6px]">{id === "events" ? t("events") : t("upcoming")}</h2>
+              {id === "overview" && model.events.length > 2 && <button type="button" className={link} onClick={() => go("events")}>{t("viewAll")}<ChevronRight className="size-4" aria-hidden="true" /></button>}</div>
+            {id === "events" && <div role="group" aria-label={t("filterLabel")} className="my-3 flex gap-1 rounded-[14px] bg-muted p-1">
+              {(["all", "inPerson", "online"] as const).map((f) => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
+                className={cn("min-h-11 flex-1 rounded-[11px] border border-transparent px-2 text-[13px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", filter === f && "border-border bg-card shadow-xs")}>{t(f)}</button>)}</div>}
+            <div className={card}>{shown.length ? shown.map((e) => <EventRow key={e.id} event={e} onOpen={() => setOpen(e)} />) : <p className="p-4 text-muted-foreground">{t("noEvents")}</p>}</div></>}
+          {model.giveHref && <section className="my-3 rounded-[19px] bg-secondary p-4 text-foreground sm:p-6"><h2 className="font-bold text-[19px] tracking-[-.6px]">{t("partner")}</h2>
+            <p className="my-2.5 text-muted-foreground">{t("partnerBody", { name: model.name })}</p>
+            <a href={model.giveHref} className={cn(link, "text-foreground")}>{t("exploreGiving")}<ChevronRight className="size-4" aria-hidden="true" /></a></section>}
+        </TabsContent>)}
+      </Tabs>
       <small className="mt-2 block text-center text-xs text-muted-foreground">{t("poweredBy")}</small>
     </main>
     <Dialog open={open !== null} onOpenChange={(v) => !v && setOpen(null)}>

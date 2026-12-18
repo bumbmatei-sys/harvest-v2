@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Logo, PublicFrame } from "@/components/public-ministry/ministry-page";
 import { WaysToGive } from "@/components/giving/ways-to-give";
@@ -30,6 +30,9 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
   const value = Number(amount), valid = amount.trim() !== "" && Number.isFinite(value) && value >= 1 && /^\d+(\.\d{1,2})?$/.test(amount.trim());
   const total = valid ? (monthly ? t("perMonth", { amount: money.text(value) }) : money.text(value)) : "—";
   const base = `/l/${encodeURIComponent(model.handle)}`;
+  // On every step change (forward or back) focus moves to the new step's heading, so a screen reader hears where it is.
+  const heading = useRef<HTMLHeadingElement>(null), first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } heading.current?.focus(); }, [step]);
   const next = () => { if (!valid) { setError(t("amountError")); return; } setError(""); setStep(2); scrollTo(0, 0); };
   const pill = <>
     <div className="min-w-0 flex-1"><small className="block text-xs text-muted-foreground">{currency ? t("giftIn", { currency }) : t("giftAmount")}</small><b className="block text-[13px]" data-give-total>{total}</b></div>
@@ -38,10 +41,10 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
   </>;
   return <PublicFrame title={t("title")} back={step === 2 ? () => setStep(1) : base} share={t("title")} shareUrl={`${model.shareUrl}/give`} handle={model.handle} pill={pill}>
     <main id="main-content">
-      <div className="mt-3 mb-2.5 flex items-center gap-2.5"><Logo model={model} size="size-11 text-sm" /><div><small className="block text-xs text-muted-foreground">{t("givingTo")}</small><h2 className="font-bold text-[19px] tracking-[-.6px]">{model.name}</h2></div></div>
+      <div className="mt-3 mb-2.5 flex items-center gap-2.5"><Logo model={model} size="size-11 text-sm" /><div><small className="block text-xs text-muted-foreground">{t("givingTo")}</small><p className="text-[19px] font-bold tracking-[-.6px]">{model.name}</p></div></div>
       <section className="my-3 overflow-hidden rounded-[19px] border border-border bg-card p-4 sm:p-6">
         {step === 1 ? <>
-          <h1 className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("chooseGift")}</h1>
+          <h1 ref={heading} tabIndex={-1} className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px] outline-none">{t("chooseGift")}</h1>
           <small className="block text-xs text-muted-foreground">{t("stepAmount")}</small>
           <div role="group" aria-label={t("frequency")} className="my-3 flex gap-1 rounded-[14px] bg-muted p-1">
             {([false, true] as const).map((isMonthly) => <button key={String(isMonthly)} type="button" aria-pressed={monthly === isMonthly} onClick={() => setMonthly(isMonthly)}
@@ -68,7 +71,7 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
           </>}
           <small className="mt-3 block text-xs text-muted-foreground">{t(monthly ? "monthlyNote" : "oneTimeNote")}</small>
         </> : <>
-          <h1 className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{t("waysTitle")}</h1>
+          <h1 ref={heading} tabIndex={-1} className="font-bold text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px] outline-none">{t("waysTitle")}</h1>
           <small className="block text-xs text-muted-foreground">{t("stepWays")}</small>
           {give.methods.length > 0 ? <>
             <p className="my-2.5 text-muted-foreground">{t("waysIntro")}</p>

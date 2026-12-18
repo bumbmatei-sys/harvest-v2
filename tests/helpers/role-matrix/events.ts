@@ -113,11 +113,11 @@ export const eventCases = areaCases<Records>("/events", [
   },
   {
     path: event + "/public-page", method: "GET", ...manage, prepare: own, foreign: otherEvent,
-    verify: (text) => expect(JSON.parse(text)).toEqual({ listed: false, online: false, slug: null }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ listed: false, online: false, showLocation: false, slug: null }),
   },
   {
     path: event + "/public-page", method: "PUT", ...manage, tables: stateTables,
-    prepare: (fixture, records) => ({ ...own(fixture, records), body: { listed: false, online: false } }),
+    prepare: (fixture, records) => ({ ...own(fixture, records), body: { listed: false, online: false, showLocation: false } }),
   },
   {
     path: event + "/cover", method: "GET", ...manage, staff: ["owner", "admin", "member", "viewer"],
