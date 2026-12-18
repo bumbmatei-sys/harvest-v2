@@ -94,12 +94,18 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(upcoming.first()).toContainText("Going");
   await expect(upcoming.first()).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
   await expect(upcoming.nth(1)).toContainText("Prayer evening");
+  // Inline RSVP: Sunday is already going; answer Prayer evening from the list.
+  const group = member.locator("[data-personal-events=upcoming] li").nth(1).getByRole("group", { name: "Your response" });
+  await expect(member.locator("[data-personal-events=upcoming] li").first().getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await group.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(group.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await member.reload();
   await audit(member, "events-upcoming");
 
   await pills.getByRole("link", { name: "Going" }).click();
   await expect(member).toHaveURL(/\/account\/events\?view=going$/);
-  await expect(member.locator("[data-personal-events=going] a")).toHaveCount(1);
-  await expect(member.locator("[data-personal-events=going] a")).toContainText("Sunday gathering");
+  await expect(member.locator("[data-personal-events=going] li")).toHaveCount(2);
+  await expect(member.locator("[data-personal-events=going] li").first()).toContainText("Sunday gathering");
   await audit(member, "events-going");
 
   await member.goto("/account/events?view=past");

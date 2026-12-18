@@ -9,7 +9,7 @@ import { listEvents } from "./events";
 import { upcomingRange } from "./event-page";
 import { withUser } from "./tenancy";
 
-export type PersonalEvent = { event: EventItem; slug: string };
+export type PersonalEvent = { event: EventItem; slug: string; tenantId: string };
 
 /** Every published event the person can see in the ministries of their joined communities in a time range (at most `personalNoticeCommunities` ministries), read through each ministry's own member event list. `undefined` when Events are off. */
 export async function listPersonalEvents(db: Database, userId: string, range: { from: string; to: string }): Promise<PersonalEvent[] | undefined> {
@@ -21,7 +21,7 @@ export async function listPersonalEvents(db: Database, userId: string, range: { 
   const tenants = new Map<string, string>();
   for (const row of joined) if (!tenants.has(row.tenantId)) tenants.set(row.tenantId, row.slug);
   const lists = await Promise.all([...tenants].slice(0, personalNoticeCommunities).map(async ([tenantId, slug]) => {
-    try { return ((await listEvents(db, userId, tenantId, range)) as EventItem[]).map((event) => ({ event, slug })); } catch { return []; }
+    try { return ((await listEvents(db, userId, tenantId, range)) as EventItem[]).map((event) => ({ event, slug, tenantId })); } catch { return []; }
   }));
   return lists.flat().filter(({ event }) => event.status === "published");
 }

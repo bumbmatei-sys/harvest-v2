@@ -8,6 +8,7 @@ import { parseEventView, personalEventList } from "@/server/personal-events";
 import { serverNow } from "@/server/event-page";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { EmptyState } from "@/components/empty-state";
+import { InlineRsvp } from "@/components/events/inline-rsvp";
 import { EventCard } from "@/components/events/event-card";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
@@ -31,8 +32,9 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-events={view}>
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-      {events.length ? <ul className="space-y-3">{events.map(({ event, slug }) => <li key={`${slug}:${event.id}`}>
+      {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
         <EventCard event={event} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
+        {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
       </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
     </div>
   </DiscoverFrame>;
