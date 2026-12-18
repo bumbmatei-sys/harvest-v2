@@ -5821,3 +5821,103 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
 }, (t) => [index("ministry_plan_changes_tenant_idx").on(t.tenantId, t.createdAt),
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
+
+// Combined inbox (migration 0252). An index of conversations that already live in their source stores, never a copy of message bodies:
+// subject plus a preview of at most 160 characters. Social conversations keep state in social_inbox_items and are read through.
+export const inboxConversations = pgTable("inbox_conversations", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  source: text("source").$type<"email" | "social" | "support" | "form" | "team">().notNull(),
+  sourceRef: text("source_ref").notNull(),
+  // Non-null only for a personal mailbox: visible to, and assignable by, that owner alone.
+  ownerUserId: text("owner_user_id"),
+  channel: text("channel").$type<"email" | "social" | "harvest" | "community" | "team">().notNull(),
+  kind: text("kind").notNull(),
+  subject: text("subject"),
+  preview: text("preview"),
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+  contactId: uuid("contact_id"),
+  // Typed pointers; exactly the one for the source is set, and deleting the source row deletes the index row.
+  socialItemId: uuid("social_item_id"),
+  officeConnectionId: uuid("office_connection_id"),
+  supportCommunityId: uuid("support_community_id"),
+  supportMemberId: text("support_member_id"),
+  bioMessageId: uuid("bio_message_id"),
+  // Shared state for non-social sources. Social rows must stay at the defaults (state lives in social_inbox_items).
+  status: text("status").$type<"open" | "done">().notNull().default("open"),
+  assigneeId: text("assignee_id"),
+  snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  uniqueIndex("inbox_conversation_identity").on(t.tenantId, t.source, t.sourceRef),
+  foreignKey({ name: "inbox_conversation_social_fk", columns: [t.tenantId, t.socialItemId], foreignColumns: [socialInboxItems.tenantId, socialInboxItems.id] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_conversation_mailbox_fk", columns: [t.tenantId, t.ownerUserId, t.officeConnectionId], foreignColumns: [officeConnections.tenantId, officeConnections.ownerUserId, officeConnections.id] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_conversation_support_fk", columns: [t.tenantId, t.supportCommunityId, t.supportMemberId], foreignColumns: [communitySupportThreads.tenantId, communitySupportThreads.communityId, communitySupportThreads.memberId] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_conversation_bio_fk", columns: [t.tenantId, t.bioMessageId], foreignColumns: [bioMessages.tenantId, bioMessages.id] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_conversation_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
+  foreignKey({ name: "inbox_conversation_assignee_fk", columns: [t.tenantId, t.assigneeId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
+  index("inbox_conversation_activity_idx").on(t.tenantId, t.lastActivityAt, t.id),
+  index("inbox_conversation_owner_idx").on(t.tenantId, t.ownerUserId).where(sql`${t.ownerUserId} is not null`),
+  check("inbox_conversation_shape", sql`${t.source} in ('email','social','support','form','team') and ${t.channel} in ('email','social','harvest','community','team')
+    and ${t.status} in ('open','done') and ${t.version} > 0 and length(${t.sourceRef}) between 1 and 200 and length(${t.kind}) between 1 and 40
+    and (${t.subject} is null or length(${t.subject}) <= 200) and (${t.preview} is null or length(${t.preview}) <= 160)`),
+  check("inbox_conversation_source_pointer", sql`
+    (${t.source} = 'social' and ${t.socialItemId} is not null and ${t.officeConnectionId} is null and ${t.supportCommunityId} is null and ${t.bioMessageId} is null and ${t.ownerUserId} is null
+      and ${t.status} = 'open' and ${t.assigneeId} is null and ${t.snoozedUntil} is null)
+    or (${t.source} = 'email' and ${t.officeConnectionId} is not null and ${t.ownerUserId} is not null and ${t.socialItemId} is null and ${t.supportCommunityId} is null and ${t.bioMessageId} is null
+      and (${t.assigneeId} is null or ${t.assigneeId} = ${t.ownerUserId}))
+    or (${t.source} = 'support' and ${t.supportCommunityId} is not null and ${t.supportMemberId} is not null and ${t.socialItemId} is null and ${t.officeConnectionId} is null and ${t.bioMessageId} is null and ${t.ownerUserId} is null)
+    or (${t.source} = 'form' and ${t.bioMessageId} is not null and ${t.socialItemId} is null and ${t.officeConnectionId} is null and ${t.supportCommunityId} is null and ${t.ownerUserId} is null)
+    or (${t.source} = 'team' and ${t.socialItemId} is null and ${t.officeConnectionId} is null and ${t.supportCommunityId} is null and ${t.bioMessageId} is null and ${t.ownerUserId} is null)`),
+]);
+// Per-person state: star, read position, and "marked unread". Social rows read through social_inbox_reads and social_inbox_items.starred.
+export const inboxUserState = pgTable("inbox_user_state", {
+  tenantId: uuid("tenant_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  userId: text("user_id").notNull(),
+  starred: boolean("starred").notNull().default(false),
+  readThrough: timestamp("read_through", { withTimezone: true }),
+  markedUnread: boolean("marked_unread").notNull().default(false),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.conversationId, t.userId] }),
+  foreignKey({ name: "inbox_user_state_conversation_fk", columns: [t.tenantId, t.conversationId], foreignColumns: [inboxConversations.tenantId, inboxConversations.id] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_user_state_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+]);
+// Internal notes: Harvest-only text. Nothing in this table is ever passed to a provider port.
+export const inboxNotes = pgTable("inbox_notes", {
+  tenantId: uuid("tenant_id").notNull(),
+  conversationId: uuid("conversation_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  authorId: text("author_id").notNull().references(() => users.id),
+  note: text("note").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.conversationId, t.id] }),
+  foreignKey({ name: "inbox_note_conversation_fk", columns: [t.tenantId, t.conversationId], foreignColumns: [inboxConversations.tenantId, inboxConversations.id] }).onDelete("cascade"),
+  check("inbox_note_shape", sql`length(trim(${t.note})) between 1 and 5000 and ${t.version} > 0`),
+]);
+// Unsent drafts, private to their author. A draft is never sent; sending goes through the source's own gated service.
+export const inboxDrafts = pgTable("inbox_drafts", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  userId: text("user_id").notNull(),
+  conversationId: uuid("conversation_id"),
+  mode: text("mode").$type<"public" | "private" | "email" | "team" | "community" | "note" | "compose">().notNull(),
+  channel: text("channel"),
+  recipient: text("recipient"),
+  subject: text("subject"),
+  body: text("body").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  version: integer("version").notNull().default(1),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  uniqueIndex("inbox_draft_conversation").on(t.tenantId, t.userId, t.conversationId, t.mode).where(sql`${t.conversationId} is not null`),
+  foreignKey({ name: "inbox_draft_conversation_fk", columns: [t.tenantId, t.conversationId], foreignColumns: [inboxConversations.tenantId, inboxConversations.id] }).onDelete("cascade"),
+  foreignKey({ name: "inbox_draft_user_fk", columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("inbox_draft_shape", sql`${t.mode} in ('public','private','email','team','community','note','compose') and length(${t.body}) <= 5000 and ${t.version} > 0
+    and (${t.recipient} is null or length(${t.recipient}) <= 254) and (${t.subject} is null or length(${t.subject}) <= 200) and (${t.channel} is null or length(${t.channel}) <= 40)
+    and ((${t.mode} = 'compose') = (${t.conversationId} is null))`),
+]);

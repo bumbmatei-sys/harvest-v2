@@ -92,6 +92,12 @@ const reviewedNotExported = {
     social_calendar_feeds: "user_id",
     social_connections: "created_by",
     social_drafts: "created_by review_by",
+    // Combined inbox (0252): an index of subject and a 160-character preview over records held in their source stores, plus the person's own
+    // star, read position and unsent drafts. Erased with the membership or mailbox connection (cascade); internal notes follow social_inbox_notes.
+    inbox_conversations: "assignee_id owner_user_id",
+    inbox_drafts: "user_id",
+    inbox_notes: "author_id",
+    inbox_user_state: "user_id",
     social_inbox_reads: "reader_id",
     social_inbox_scan_items: "reader_id",
     social_inbox_items: "assignee_id",
