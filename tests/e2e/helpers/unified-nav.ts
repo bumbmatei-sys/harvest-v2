@@ -17,8 +17,10 @@ export const pageMenuTrigger = (page: Page) => page.locator("[data-section-page-
 /** Opens the title dropdown when it is closed. */
 export async function openPageMenu(page: Page) {
   const trigger = pageMenuTrigger(page).first();
-  // A section with one page has no dropdown, so there is nothing to open (its lookups then find no entry).
-  if (!(await trigger.waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false))) return;
+  // The dropdown must be there: an absence check ("the menu does not list X") is only real when the menu is drawn, so a missing one fails here.
+  await expect(trigger, "the section's title dropdown").toBeVisible();
+  // The title scrolls away with the screen: bring it back first (a person scrolls up), so the menu opens against a trigger that is not moving.
+  await trigger.scrollIntoViewIfNeeded();
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
   await expect(page.getByRole("menu")).toBeVisible();
 }
@@ -47,11 +49,8 @@ export async function tabHrefs(page: Page) {
   return hrefs;
 }
 export async function openTab(page: Page, name: string) {
-  // A late render (hide-on-scroll chrome, the remembered section) can remount the open menu under the click, so open and choose again until it lands.
-  await expect(async () => {
-    const item = await tabItem(page, name);
-    await item.click({ timeout: 5000 });
-  }).toPass({ timeout: 30_000 });
+  const item = await tabItem(page, name);
+  await item.click();
   await expect(pageMenuTrigger(page).first()).toHaveText(name);
   await expect(page.getByRole("menu")).toHaveCount(0); // the closing menu is gone before the next scroll or click
 }

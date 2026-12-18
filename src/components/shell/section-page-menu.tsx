@@ -1,5 +1,6 @@
 "use client";
 import { Check, ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IntentLink } from "@/components/intent-link";
 import type { NavItem } from "@/lib/navigation";
@@ -13,12 +14,13 @@ import { cn } from "@/lib/utils";
  */
 export type SectionPage = Omit<NavItem, "label" | "icon"> & { label: string };
 export function SectionPageMenu({ pages, fallback, className, onNavigate }: { pages: readonly SectionPage[]; /** Shown when no page of the section is the open one (a detail page). */ fallback: string; className?: string; onNavigate?: () => void }) {
+  const t = useTranslations("ComponentsAppShell");
   const current = pages.find((page) => page.active);
   const text = current?.label ?? fallback;
   if (pages.length < 2) return <span className={className}>{text}</span>;
   return <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>
-      <button type="button" data-section-page-menu="" className={cn("inline-flex min-h-11 items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0", className)}>
+      <button type="button" data-section-page-menu="" aria-label={t("navChoosePage", { page: text })} className={cn("inline-flex min-h-11 items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0", className)}>
         <span className="truncate">{text}</span><ChevronDown aria-hidden="true" className="size-4 shrink-0 opacity-70" />
       </button>
     </DropdownMenuTrigger>

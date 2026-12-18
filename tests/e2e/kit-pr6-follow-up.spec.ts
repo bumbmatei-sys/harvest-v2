@@ -139,7 +139,13 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(await pageLink(v, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
       // The People page itself (the tab with the earlier menus) is not offered; the section that holds Organizations is.
       await expect(unifiedNavOn ? await tabItem(v, "People") : nav(v).getByRole("link", { name: "People", exact: true })).toHaveCount(0);
-      await expect(await pageLink(v, "Follow-up", { section: "Connections", tab: "Follow-up" })).toHaveCount(0);
+      if (unifiedNavOn) {
+        // Follow-up is a page of Connections. A viewer has one page there, so the title has no dropdown at all: the section is open and current, and nothing offers Follow-up.
+        await v.goto(`${root}/connect/links`);
+        await expect(nav(v).getByRole("link", { name: "Connections", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(v.locator("[data-section-page-menu]:visible")).toHaveCount(0);
+        await expect(v.getByRole("link", { name: "Follow-up", exact: true })).toHaveCount(0);
+      } else await expect(await pageLink(v, "Follow-up", { section: "Connections", tab: "Follow-up" })).toHaveCount(0);
       await v.goto(queue);
       await expect(v.getByRole("heading", { level: 1, name: "Ministry access denied" })).toBeVisible();
       await expect(caseLinks(v)).toHaveCount(0);
