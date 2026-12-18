@@ -57,7 +57,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     target?.focus();
   };
   const recordHere = initialData.view.manage && initialData.view.currency !== null;
-  // The shell's + (create intent "expense", labelled "Gift or expense") opens a small sheet: Record gift first, Record expense second.
+  // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
   useCreateIntent("expense", () => setSheet({ kind: "record" }), recordHere);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
@@ -140,7 +140,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       {project ? <>
         <div className="flex items-center justify-between max-lg:-mt-2">
           <label htmlFor="money-project" className="block text-xs uppercase text-[var(--money-muted)]">{t("project")}</label>
-          <button type="button" aria-label={t("more")} className="-my-3 grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)] lg:hidden" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>
+          <div className="-my-3 flex items-center lg:hidden">
+            {recordable && <button type="button" aria-label={t("record.title")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "record" })}><Plus aria-hidden="true" className="size-5" /></button>}
+            <button type="button" aria-label={t("more")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>
+          </div>
         </div>
         <select id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold" value={projectId} onChange={(event) => changeProject(event.target.value)}>
           {projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
@@ -227,6 +230,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "expense" })}><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
       </div>}
       {sheet.kind === "more" && <div className="space-y-2">
+        {recordable && <>
+          <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "gift" })}>{t("recordGift")}</Button>
+          <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "expense" })}>{t("recordExpense")}</Button>
+        </>}
         <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "info" })}>{t("howTotalsWork")}</Button>
         {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
         {canExport && <Button asChild variant="outline" className={sheetButton}><Link href={`/workspaces/${tenantId}/giving/ledger?view=all`}>{t("menu.ledger")}</Link></Button>}

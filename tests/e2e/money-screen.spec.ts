@@ -175,8 +175,9 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await phone.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${project}`);
     await hydrated(phone);
     await audit(phone, "budget-390", true);
-    // The shell's + (create=expense) opens a small sheet: Record gift first, Record expense second; each opens its own sheet.
-    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    // No floating + on the phone; the + in the top row opens a small sheet: Record gift first, Record expense second; the ••• sheet lists them first too.
+    await expect(phone.locator("[data-phone-fab]")).toBeHidden();
+    await phone.getByRole("button", { name: "Record", exact: true }).click();
     const choose = phone.getByRole("dialog", { name: "Record" });
     await expect(choose.getByRole("button", { name: /^Record / })).toHaveText([/Record gift/, /Record expense/]);
     await choose.getByRole("button", { name: "Record gift" }).click();

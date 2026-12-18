@@ -13,4 +13,5 @@ const tokens: Record<string, string> = {
   "--money-avatar": "var(--accent-blue)", "--money-input": "var(--control-border)", "--money-pill": "color-mix(in srgb, var(--surface-card) 96%, transparent)",
   "--money-shadow": "var(--shadow-soft)",
 };
-export const moneyStyles = `[data-money-screen]{${Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(";")}}`;
+/** Money has no floating add button on the phone (founder, 18 Dec 2026): its + is in the top row, so the shell's floating one is hidden while this screen is open. */
+export const moneyStyles = `[data-money-screen]{${Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(";")}}body:has([data-money-screen]) [data-phone-fab]{display:none}`;
