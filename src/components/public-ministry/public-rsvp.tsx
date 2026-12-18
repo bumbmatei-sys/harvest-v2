@@ -26,6 +26,6 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref }: { handle: str
       {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} className="min-h-11" disabled={busy} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
     </div>
-    <p role="status" className="min-h-5 text-sm text-[--pm-muted]">{message}</p>
+    <p role="status" className="min-h-5 text-sm text-(--pm-muted)">{message}</p>
   </div>;
 }

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { tapArea } from "@/lib/tap-area";
 import { useCrmRequest } from "@/components/crm/request";
 import type { EventPublicPage } from "@/server/public-events";
 
@@ -30,8 +31,8 @@ export function EventPublicPageField({ endpoint, saved, disabled }: { endpoint: 
   return <div className="grid gap-4" data-event-public-page>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex min-h-11 items-center justify-between gap-3"><Label htmlFor={`${id}-listed`}>{t("publicListed")}</Label>
-      <Switch id={`${id}-listed`} checked={state?.listed ?? false} disabled={off} onCheckedChange={(listed) => void change({ listed, online: state?.online ?? false })} /></div>
+      <Switch id={`${id}-listed`} className={tapArea.switch} checked={state?.listed ?? false} disabled={off} onCheckedChange={(listed) => void change({ listed, online: state?.online ?? false })} /></div>
     <div className="flex min-h-11 items-center justify-between gap-3"><Label htmlFor={`${id}-online`}>{t("publicOnline")}</Label>
-      <Switch id={`${id}-online`} checked={state?.online ?? false} disabled={off} onCheckedChange={(online) => void change({ listed: state?.listed ?? false, online })} /></div>
+      <Switch id={`${id}-online`} className={tapArea.switch} checked={state?.online ?? false} disabled={off} onCheckedChange={(online) => void change({ listed: state?.listed ?? false, online })} /></div>
   </div>;
 }

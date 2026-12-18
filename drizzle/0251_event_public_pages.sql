@@ -116,3 +116,35 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.ministry_public_event_ref(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ministry_public_event_ref(text, text) TO harvest_app;
+--> statement-breakpoint
+-- The public fundraising pages of a published link-in-bio page's ministry, for the "Direct my gift to" choice: slug, title, description and (only when the owner
+-- shows the amount) the currency, each as give_public_page returns it. Nothing else of the page, no amounts and no gifts. NULL when the page is not published.
+CREATE POLICY ministry_give_list ON public.fundraising_pages FOR SELECT TO CURRENT_USER
+  USING (tenant_id = nullif(current_setting('app.bio_tenant', true), '')::uuid);
+CREATE FUNCTION public.ministry_public_give_pages(p_handle text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.give_scope_clear(); page public.bio_pages; slugs text[]; one text; view jsonb; result jsonb;
+BEGIN
+  IF public.valid_bio_handle(p_handle) IS TRUE THEN
+    PERFORM set_config('app.bio_handle', p_handle, true);
+    SELECT * INTO page FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+    IF FOUND THEN
+      PERFORM set_config('app.bio_tenant', page.tenant_id::text, true);
+      SELECT coalesce(array_agg(p.slug ORDER BY p.updated_at DESC, p.slug), '{}') INTO slugs FROM (
+        SELECT f.slug, f.updated_at FROM public.fundraising_pages f WHERE f.tenant_id = page.tenant_id LIMIT 20) p;
+      PERFORM set_config('app.bio_tenant', '', true);
+      result := '[]'::jsonb;
+      FOREACH one IN ARRAY slugs LOOP
+        view := public.give_public_page(one);
+        IF view IS NOT NULL THEN
+          result := result || jsonb_build_array(jsonb_build_object('slug', view->>'slug', 'title', view->>'title', 'description', view->'description',
+            'currency', view #>> '{amount,currency}'));
+        END IF;
+      END LOOP;
+    END IF;
+  END IF;
+  PERFORM public.give_scope_restore(prior);
+  RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION public.ministry_public_give_pages(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ministry_public_give_pages(text) TO harvest_app;
