@@ -8,7 +8,7 @@ import type { ShelfOption } from "../components/communities/community-shelf-edit
 import { withUser } from "./tenancy";
 
 /** Phones (founder mockup, docs/design/communities-phone): what the community header, its sheets and the Overview read, in one member-scoped bundle. Every read goes through the existing RLS-checked functions. */
-export type CommunityPhone = { me: string; members: DirectoryMember[]; memberCount: number; rules: string[]; products: ShelfItem[]; /** The community has a picture, so the header asks for it (none: the leaf, with no request). */ hasPicture: boolean; /** The hero cover's file id (0250), the cache key of its member address; null shows the plain band. */ cover: string | null;
+export type CommunityPhone = { me: string; members: DirectoryMember[]; memberCount: number; rules: string[]; products: ShelfItem[]; /** The community has a picture, so the header asks for it (none: the leaf, with no request). */ hasPicture: boolean; /** The hero cover's file id (0253), the cache key of its member address; null shows the plain band. */ cover: string | null;
   tenantId: string; communityId: string; /** Hosts (owners and admins) only: every published product of the ministry with whether this community shows it; null for everyone else. */ manage: ShelfOption[] | null };
 
 /** The members shown in the sheet: hosts first, then the others alphabetically, capped so a very large community does not slow every screen. */

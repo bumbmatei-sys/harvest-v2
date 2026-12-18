@@ -18,7 +18,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, onNew, child
       const unread = chat.muted ? 0 : chat.unread, blocked = !!chat.otherId && blockedIds.has(chat.otherId);
       return <button key={chat.id} type="button" className="cp-item cp-btn" aria-current={chat.id === current ? "page" : undefined} onClick={() => onSelect(chat.id)}>
         <Ava id={chat.otherId ?? chat.id} name={name} />
-        <span className="cp-grow"><strong>{name}</strong><small className="cp-small">{blocked ? t("blockedShort") : !chat.canSend ? t("readOnlyShort") : p("start")}</small></span>
+        <span className="cp-grow"><strong>{name}</strong><small className="cp-small">{blocked ? t("blockedShort") : !chat.canSend && !chat.preview ? t("readOnlyShort") : chat.preview || p("start")}</small></span>
         <span style={{ display: "flex", alignItems: "flex-end", flexDirection: "column", gap: 5 }}>
           {when && <small className="cp-small" style={{ fontSize: 10, margin: 0 }}><time dateTime={when.toISOString()}>{format.dateTime(when, same ? { timeStyle: "short" } : { dateStyle: "medium" })}</time></small>}
           {unread > 0 && <span className="cp-badge" aria-label={t("unreadCount", { count: unread })}>{unread > 99 ? t("many") : unread}</span>}</span></button>;

@@ -10,7 +10,7 @@ import { setCommunityCover } from "../../src/server/community-pictures";
 import { memberCommunityCover } from "../../src/server/community-cover";
 import { withTenant } from "../../src/server/tenancy";
 
-// The community hero cover (0250): a ready upload of the same community chosen through its own route, read only by someone who can read the community.
+// The community hero cover (0253): a ready upload of the same community chosen through its own route, read only by someone who can read the community.
 // Synthetic data and @example.invalid addresses only.
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let tenant: string, communityId: string, otherId: string;

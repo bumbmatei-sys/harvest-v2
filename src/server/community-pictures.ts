@@ -105,7 +105,7 @@ async function setImage(slot: Slot, db: Database, user: string, scope: Scope, ra
   });
 }
 export const setCommunityPicture = (db: Database, user: string, scope: Scope, raw: unknown) => setImage("pictureFileId", db, user, scope, raw);
-/** The hero cover (0250): chosen like the picture, through its own routes; members read it, the public page and Discover do not. */
+/** The hero cover (0253): chosen like the picture, through its own routes; members read it, the public page and Discover do not. */
 export const setCommunityCover = (db: Database, user: string, scope: Scope, raw: unknown) => setImage("coverFileId", db, user, scope, raw);
 
 /** The current picture's (or cover's) storage object, for anyone who may read the ministry's communities; 404 when none is set. */

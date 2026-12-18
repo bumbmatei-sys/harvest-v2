@@ -63,7 +63,7 @@ export type EditableCommunity = { id: string; slug: string; name: string; taglin
   firstPublishedAt?: string | Date | null;
   /** 0188: the optional square picture (a ready upload); it is chosen through its own route, not the Save bar. */
   pictureFileId?: string | null;
-  /** 0250: the optional landscape cover of the member hero on phones; chosen through its own route, like the picture. */
+  /** 0253: the optional landscape cover of the member hero on phones; chosen through its own route, like the picture. */
   coverFileId?: string | null };
 /** Icons of the editor's steps as phone pills (Harvest Mobile M8, scroll-shadow11 PillRow). */
 const stepIcons: Record<CommunityEditorStep, LucideIcon> = { offer: Tag, basics: Info, joining: DoorOpen, channels: Hash, messages: MessageSquare, people: Users, products: Package, live: Radio, page: LayoutTemplate, publish: Rocket };
