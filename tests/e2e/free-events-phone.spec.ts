@@ -1,0 +1,115 @@
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
+import { expect as base, test, type Page } from "./helpers/test";
+import AxeBuilder from "@axe-core/playwright";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
+
+// Free app Events tab (founder layout reference, 18 Dec 2026): Upcoming / Going / Past across the communities the person joined, read through each
+// ministry's own event list. RSVP stays on the event page. Synthetic data only.
+const expect = base.configure({ timeout: 20_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const shots = process.env.FREE_EVENTS_SHOTS ?? "docs/screenshots/free-events";
+const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
+const hour = 3_600_000, day = 24 * hour;
+
+async function scheme(page: Page, value: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
+  await page.evaluate((v) => { const root = document.documentElement; root.dataset.theme = v; root.classList.toggle("dark", v === "dark"); }, value);
+}
+async function audit(page: Page, name: string) {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const value of ["light", "dark"] as const) {
+      await scheme(page, value);
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${value}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${value} scroll`).toBe(true);
+      expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
+      if (width === 390) await page.screenshot({ path: `${shots}/${name}-${width}-${value}.png` });
+    }
+  }
+  await scheme(page, "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+test("free app Events: Upcoming, Going and Past across joined communities", async ({ page: owner, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(shots, { recursive: true });
+  await owner.setViewportSize({ width: 1440, height: 1000 });
+  await signIn(owner);
+  const tenant = (await (await owner.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `youth-${Date.now().toString(36)}`;
+  const community = (await (await owner.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
+  const api = `/api/workspaces/${tenant}/communities/${community.id}`;
+  let current = (await (await owner.request.get(api)).json()) as { version: number };
+  current = await (await owner.request.patch(api, { headers: { origin }, data: { version: current.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await owner.request.post(`${api}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  const now = Date.now(), ids: Record<string, string> = {};
+  try {
+    for (const [key, title, offset] of [["sunday", "Sunday gathering", 3 * day], ["prayer", "Prayer evening", 5 * day], ["old", "Harvest picnic", 7 * day]] as const) {
+      const id = ids[key] = crypto.randomUUID();
+      const startsAt = new Date(now + offset).toISOString(), endsAt = new Date(now + offset + hour).toISOString();
+      expect((await owner.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "", timeZone: "UTC", capacity: null,
+        reminderMinutes: null, joinUrl: "https://meet.example.test/room", startsAt, endsAt } })).ok(), title).toBe(true);
+      await admin.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, id, community.id]);
+      expect((await owner.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).ok(), title).toBe(true);
+    }
+    // A published event cannot start in the past through the API, so this one moves back in time directly.
+    await admin.query("update events set starts_at = now() - interval '10 days', ends_at = now() - interval '10 days' + interval '1 hour' where tenant_id = $1 and id = $2", [tenant, ids.old]);
+  } finally { await admin.end(); }
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" }), member = await context.newPage();
+  const errors: string[] = [];
+  member.on("pageerror", (error) => errors.push(error.message));
+  await signIn(member);
+  expect((await member.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+
+  // Nothing joined yet: each view is empty.
+  await member.goto("/account/events");
+  await expect(member.locator("[data-personal-events=upcoming]")).toContainText("No upcoming events.");
+  await audit(member, "events-empty");
+
+  await member.goto(`/communities/${slug}`);
+  await member.getByRole("button", { name: "Join", exact: true }).click();
+  const dialog = member.getByRole("dialog", { name: "Join Youth Group" });
+  await dialog.getByLabel("I confirm I am 18 or older").click();
+  await dialog.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 90_000 });
+
+  // RSVP going to the Sunday gathering (the event page owns RSVP; this uses its API).
+  const sunday = (await (await member.request.get(`/api/workspaces/${tenant}/events/${ids.sunday}`)).json()) as { rsvpVersion: number };
+  expect((await member.request.put(`/api/workspaces/${tenant}/events/${ids.sunday}/rsvp`, { headers: { origin }, data: { state: "going", expectedVersion: sunday.rsvpVersion } })).ok()).toBe(true);
+
+  await member.goto("/account/events");
+  const pills = member.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
+  await expect(pills.getByRole("link")).toHaveText(["Upcoming", "Going", "Past"]);
+  await expect(pills.getByRole("link", { name: "Upcoming" })).toHaveAttribute("aria-current", "page");
+  const upcoming = member.locator("[data-personal-events=upcoming] a");
+  await expect(upcoming).toHaveCount(2);
+  await expect(upcoming.first()).toContainText("Sunday gathering");
+  await expect(upcoming.first()).toContainText("Going");
+  await expect(upcoming.first()).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
+  await expect(upcoming.nth(1)).toContainText("Prayer evening");
+  await audit(member, "events-upcoming");
+
+  await pills.getByRole("link", { name: "Going" }).click();
+  await expect(member).toHaveURL(/\/account\/events\?view=going$/);
+  await expect(member.locator("[data-personal-events=going] a")).toHaveCount(1);
+  await expect(member.locator("[data-personal-events=going] a")).toContainText("Sunday gathering");
+  await audit(member, "events-going");
+
+  await member.goto("/account/events?view=past");
+  await expect(member.locator("[data-personal-events=past] a")).toHaveCount(1);
+  await expect(member.locator("[data-personal-events=past] a")).toContainText("Harvest picnic");
+  await audit(member, "events-past");
+
+  // The Events tab of the bottom bar opens this screen; the event opens in its community.
+  await member.goto("/account/welcome");
+  await member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Events" }).click();
+  await expect(member).toHaveURL(/\/account\/events$/);
+  expect(errors).toEqual([]);
+});

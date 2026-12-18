@@ -1,0 +1,39 @@
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { getDb } from "@/db/client";
+import { communitiesEnabled } from "@/server/communities-mode";
+import { freeCreateOptions } from "@/server/free-create";
+import { pageSession } from "@/server/page-session";
+import { parseEventView, personalEventList } from "@/server/personal-events";
+import { serverNow } from "@/server/event-page";
+import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { EmptyState } from "@/components/empty-state";
+import { EventCard } from "@/components/events/event-card";
+import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+/**
+ * The free app's Events tab: Upcoming, Going and Past (the page URL is the state; the phone pills switch it). Read across the person's joined communities
+ * through each ministry's own member event list (no new tables). An event opens on its community page, where RSVP and the join link already live.
+ */
+export default async function PersonalEventsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  if (!communitiesEnabled()) notFound();
+  const session = await pageSession("personal"), db = getDb(), view = parseEventView((await searchParams).view), now = serverNow();
+  const t = await getTranslations("PersonalHome.events"), brand = (await getTranslations("Invitations"))("personalBrand");
+  const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
+  if (events === undefined) notFound();
+  const phone: FreePhoneProps = { tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
+  return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3"
+    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div className="space-y-4" data-personal-events={view}>
+      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      {events.length ? <ul className="space-y-3">{events.map(({ event, slug }) => <li key={`${slug}:${event.id}`}>
+        <EventCard event={event} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
+      </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
+    </div>
+  </DiscoverFrame>;
+}

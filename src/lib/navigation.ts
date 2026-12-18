@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, type AccessArea } from "./access-areas";
@@ -16,7 +16,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
-  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast" | "createCommunityPost"
+  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phoneGoing" | "phonePast" | "createCommunityPost"
   // Unified navigation (founder direction #586/#587, 17 Dec 2026): the Manage destination and the section names the five destinations add.
   | "navSocialDashboard" | "navSocialAnalytics" | "navNewsletterDashboard" | "navNewsletterAnalytics" | "navManage" | "navToday" | "navMyTasks" | "navProjects" | "navConnections" | "navAll" | "navEmail" | "navTeam" | "navContent" | "navPages" | "navFinance" | "navFiles" | "navAutomations" | "navSections";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
@@ -497,7 +497,8 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
     { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
   ] }] },
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
-    { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: null }, { id: "past", label: "phonePast", icon: History, href: null },
+    { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: "/account/events" }, { id: "going", label: "phoneGoing", icon: CircleCheck, href: "/account/events?view=going" },
+    { id: "past", label: "phonePast", icon: History, href: "/account/events?view=past" },
   ] }] },
 ];
 /**
@@ -511,7 +512,7 @@ export const freeRail: readonly FreeRailItem[] = [
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
-  { id: "events", label: "events", icon: CalendarCheck, href: null },
+  { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
 ];

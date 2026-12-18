@@ -29,11 +29,11 @@ describe("free app phone menu (M2)", () => {
     expect(resolveFreePhoneNavigation({ tab: "discover", signedIn: false }).nav.tabs[0].href).toBe("/sign-in?next=%2Faccount%2Fwelcome");
   });
 
-  it("opens Library on My learning, Bible on the reader, Events on the shared Coming soon screen, and leaves unbuilt pages out of search", () => {
+  it("opens Library on My learning, Bible on the reader, Events on its own screen, and leaves unbuilt pages out of search", () => {
     const { nav, search } = resolveFreePhoneNavigation({ tab: "bible", signedIn: true });
-    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/bible", "/coming-soon/events"]);
+    expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/bible", "/account/events"]);
     expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["read", "/bible", true], ["plans", "/coming-soon/bible", false], ["bookmarks", "/account/bible/saved", false]]);
-    expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library", "bible"]);
+    expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library", "bible", "events"]);
     expect(search[3].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["read", "bookmarks"]);
     expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources", "/account/downloads"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
@@ -58,7 +58,7 @@ describe("dock pill row (founder, 11 Dec 2026)", () => {
     expect(home.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["dashboard", "/account/welcome", true], ["activity", "/account/activity", false]]);
     expect(phoneDockRow(home).pills?.items).toHaveLength(2);
     const events = resolveFreePhoneNavigation({ tab: "events", signedIn: true }).nav;
-    expect(events.section?.items).toHaveLength(2);
+    expect(events.section?.items).toHaveLength(3);
     const discover = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "all" } }).nav;
     expect(phoneDockRow(discover).pills?.items).toHaveLength(4);
   });
