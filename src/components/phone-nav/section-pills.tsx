@@ -58,7 +58,7 @@ export function PhoneSectionPills({ tab: destination, swipe, className, pageMenu
   if (!destination.sections.length) return null;
   const { attachList, attachIndicator, select } = swipe ?? {};
   return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
-    <ul ref={attachList} className="group/pills relative flex h-[45px] items-stretch justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ul ref={attachList} className={cn("group/pills relative flex h-[45px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", destination.sections.length > 3 ? "justify-between gap-2" : "justify-start gap-6")}>
       {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
         className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] origin-left rounded-[4px] bg-[var(--hv-underline)] opacity-0 group-data-[indicator=ready]/pills:opacity-100" />}
       {destination.sections.map((section, index) => <SectionTab key={section.id} section={section} index={index} pageMenu={pageMenu} select={select} />)}

@@ -20,6 +20,7 @@ test("reference screens at 390: People empty and with items, the menu, the â€¢â€
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true); // the greeting uses the profile's first name
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`, api = `/api/workspaces/${tenant}`;
   const shoot = async (name: string) => { for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); } await scheme(page, "light"); };

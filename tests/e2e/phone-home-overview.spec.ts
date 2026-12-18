@@ -29,6 +29,7 @@ test("phone Home overview: communities, figures, notifications and today's focus
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true); // the greeting uses the profile's first name
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`, api = `/api${root}`;
   for (const [name, slug] of [["Harvest", "harvest"], ["Prayer Room", "prayer-room"], ["Discipleship", "discipleship"]]) {
