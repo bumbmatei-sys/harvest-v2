@@ -68,8 +68,10 @@ test("phone header bell: between the section pills and search, unread dot, full-
     await expect(bell).toBeVisible();
     await expect(bell).toHaveAccessibleName(/^Notifications, \d+ unread$/);
     // Right side of the header, between the section pills and the search; a 44px circle target with an 18px icon (fits PR #489's 44px pill bar).
-    const pills = await box(header.locator("[data-phone-sections]")), bellBox = await box(bell), search = await box(header.locator("[data-phone-search]"));
-    expect(bellBox.x).toBeGreaterThanOrEqual(pills.x + pills.width - 0.5);
+    // With the unified menu the header is one row (profile, destination title, bell, search) and the pills sit on their own row below it.
+    const pills = await box(header.locator(unifiedNavOn ? "[data-phone-destination]" : "[data-phone-sections]")), bellBox = await box(bell), search = await box(header.locator("[data-phone-search]"));
+    expect(bellBox.x).toBeGreaterThanOrEqual(pills.x + (unifiedNavOn ? 0 : pills.width) - 0.5);
+    if (unifiedNavOn) expect((await box(header.locator("[data-phone-sections]"))).y).toBeGreaterThanOrEqual(bellBox.y + bellBox.height - 0.5);
     expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(search.x + 0.5);
     expect(search.x + search.width).toBeLessThanOrEqual(width);
     expect([bellBox.width, bellBox.height]).toEqual([44, 44]);

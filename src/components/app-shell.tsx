@@ -10,6 +10,7 @@ import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation
 import { resolveUnifiedNavigation, resolveUnifiedPhoneNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
 import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
 import { SectionPageMenu } from "@/components/shell/section-page-menu";
+import { PhoneTitleContext, phoneTitleClass, type PhoneTitle } from "@/components/phone-nav/phone-title";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
@@ -360,14 +361,19 @@ function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-/** The phone's page title with the section's pages menu, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. */
-function UnifiedPageTitle({ pages, fallback }: { pages: readonly SectionPageItem[]; fallback: string }) {
+/**
+ * The phone's page title with the section's pages menu, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own
+ * header and steps. The scope hands the title to a list screen's header (`PhoneTitleSlot`); the inline copy above the content is hidden when there is one.
+ */
+function UnifiedTitleScope({ title, children }: { title: PhoneTitle | null; children: React.ReactNode }) {
   const editor = useEditorSidebar();
   const portal = useContextualPortal();
-  if (editor !== null || portal.spec !== null) return null;
-  return <div className="mb-3 lg:hidden"><SectionPageMenu pages={pages} fallback={fallback} className="text-2xl font-semibold" /></div>;
+  const shown = title && editor === null && portal.spec === null ? title : null;
+  return <PhoneTitleContext value={shown}>
+    {shown && <div data-unified-title-inline className="mb-3 lg:hidden"><SectionPageMenu pages={shown.pages} fallback={shown.fallback} className={phoneTitleClass} /></div>}
+    {children}
+  </PhoneTitleContext>;
 }
-type SectionPageItem = Omit<NavItem, "label" | "icon"> & { label: string };
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
 const breadcrumbSlash = "/";
 export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
@@ -475,7 +481,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </div>
       <SidebarRail />
     </Sidebar>
-    <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
+    <SidebarInset data-phone-shell={phone ? (pills ? "list" : "page") : undefined} data-unified-phone={unifiedPhone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
       <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", phone && "max-lg:h-auto max-lg:min-h-10 max-lg:flex-wrap max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5")}>
@@ -514,8 +520,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
-          {unifiedPhone && unifiedPhone.section && unifiedPhone.tabs.length > 0 && <UnifiedPageTitle pages={unifiedPhone.tabs.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unifiedPhone.section.label)} />}
-          {children}
+          <UnifiedTitleScope title={unifiedPhone && unifiedPhone.section && unifiedPhone.tabs.length > 0 ? { pages: unifiedPhone.tabs.map((page) => ({ ...page, label: t(page.label) })), fallback: t(unifiedPhone.section.label) } : null}>
+            {children}
+          </UnifiedTitleScope>
         </div>
       </main>
       {/* What a section swipe or pill tap shows until the new section has rendered, so the release never waits on the server. Rendered whenever

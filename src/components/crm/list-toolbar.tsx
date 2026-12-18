@@ -89,10 +89,11 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         </InputGroup>
         </label>
       </form>
-      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{phoneCount}{filterBuilder}</span>}
+      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{filterBuilder}</span>}
+      {leading && <div {...phoneListSlot("count")} className="contents phone-list:block">{phoneCount}</div>}
       </div>
+      {!leading && <div {...phoneListSlot("count")} className="contents phone-list:block">{phoneCount}</div>}
       <div {...(leading ? {} : phoneListSlot("chips-end"))} className={cn("flex shrink-0 items-center gap-1 lg:gap-2", leading && "phone-list:hidden")}>
-        {!leading && phoneCount}
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild><Button variant="outline" size="icon-responsive" data-phone-icon className="phone-list:hidden" aria-label={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })} title={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}><ArrowDownUp aria-hidden="true" /></Button></DropdownMenuTrigger>

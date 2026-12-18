@@ -30,10 +30,36 @@ export async function phoneListOrderProblems(page: Page, { lead = true, chips = 
     const countEl = [...head.querySelectorAll("[data-phone-count]")].find((item) => item.getClientRects().length > 0);
     const countInChips = !!countEl?.closest('[data-phone-slot="chips-end"]');
     const count = box("count") ?? (countEl ? (() => { const r = countEl.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, middle: r.top + r.height / 2 }; })() : null);
-    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), count, countInChips, search, add };
+    return { lead: box("lead"), actions: box("actions"), chips: box("chips"), chipsEnd: box("chips-end"), title: box("title"), unified: !!document.querySelector("[data-unified-phone]"), count, countInChips, search, add };
   });
   const problems: string[] = [];
   const above = (name: string, a: Box | null, b: Box | null, bName: string) => { if (a && b && a.bottom > b.top + 0.5) problems.push(`${name} is not above ${bName}`); };
+  if (boxes.unified) {
+    // Unified menu (founder, 18 Dec 2026), top to bottom: the title with + and More on its row, the search with the filter button, the chips, the count.
+    if (lead && !boxes.lead) problems.push("no search");
+    if (chips && !boxes.chips) problems.push("no chips");
+    if (!boxes.count) problems.push("no count line");
+    if (boxes.title && boxes.actions) {
+      if (boxes.actions.middle < boxes.title.top || boxes.actions.middle > boxes.title.bottom) problems.push("+ and More are not on the title row");
+      if (boxes.actions.left < boxes.title.right - 0.5) problems.push("+ and More are not right of the title");
+    }
+    above("title", boxes.title, boxes.lead, "search");
+    above("actions", boxes.actions, boxes.lead, "search");
+    if (boxes.lead && boxes.chipsEnd) {
+      if (boxes.chipsEnd.middle < boxes.lead.top || boxes.chipsEnd.middle > boxes.lead.bottom) problems.push("the filter button is not on the search row");
+      if (boxes.chipsEnd.left < boxes.lead.right - 0.5) problems.push("the filter button is not right of the search");
+    }
+    if (boxes.search) {
+      if (boxes.search.radius < boxes.search.height / 2 - 0.5) problems.push("the search is not a pill");
+      if (boxes.search.hit < 43.5) problems.push("the search tap target is under 44px");
+      if (boxes.add && Math.abs(boxes.search.height - boxes.add.height) > 1) problems.push(`the search is ${boxes.search.height}px tall, the + button ${boxes.add.height}px`);
+    }
+    above("search", boxes.lead, boxes.chips, "chips");
+    above("search", boxes.lead, boxes.count, "count");
+    above("chips", boxes.chips, boxes.count, "count");
+    if (boxes.countInChips) problems.push("the count is inside the filter button's place, not under the chips");
+    return problems;
+  }
   if (lead && !boxes.lead) problems.push("no search");
   if (chips && !boxes.chips) problems.push("no chips");
   if (!boxes.count) problems.push("no count line");
