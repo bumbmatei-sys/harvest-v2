@@ -92,10 +92,6 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   await expect(panel.getByRole("group", { name: "Campaigns" })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Autumn welcome", exact: true }).click();
   await shoot(page, "source-rule-editor");
-  // Resizing through the phone breakpoint (shoot) swaps the filter panel between the popover and the phone sheet, which starts a fresh draft: pick the rule again.
-  await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
-  await panel.getByRole("checkbox", { name: "Connect", exact: true }).click();
-  await panel.getByRole("checkbox", { name: "Autumn welcome", exact: true }).click();
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();
   await expect(panel.getByRole("list", { name: "Source" })).toContainText("Autumn welcome");
   await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
