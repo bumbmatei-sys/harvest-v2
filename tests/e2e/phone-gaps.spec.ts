@@ -65,7 +65,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const main = page.locator("main");
-  const headings = ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"];
+  const headings = ["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"];
 
   // An empty ministry: every section the owner may read still shows, with a short empty line.
   // One owned ministry per account: the empty ministry belongs to someone else (this person is its admin); the demo ministry below is this person's own.

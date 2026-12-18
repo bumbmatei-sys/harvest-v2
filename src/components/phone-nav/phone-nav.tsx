@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { phoneDockRow, type PhoneNavigation } from "@/lib/navigation";
+import { SidePaneAssistantButton } from "@/components/side-pane/side-pane";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhonePagePills } from "./page-pills";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
@@ -31,6 +32,8 @@ export function PhoneDock({ nav }: { nav: PhoneNavigation }) {
     {row && <div className="pointer-events-auto flex items-center gap-2">
       {/* The prototype's dock is a grid (pills, then the + in its own column), so the + stays at the right edge even with one page pill. */}
       <div className="flex min-w-0 flex-1">{pills && <PhonePagePills section={pills} />}</div>
+      {/* The unified menu's floating actions (founder prototype, 18 Dec 2026): a round assistant button (only where the assistant is on) and the round +, above the bottom bar on the right. */}
+      {nav.pagePills === false && <SidePaneAssistantButton className="size-11 rounded-full border border-border bg-card shadow-[0_3px_10px_color-mix(in_srgb,var(--shadow-color)_13%,transparent)] hover:bg-accent [&_svg]:size-[18px]" />}
       {create && <PhoneCreateMenu groups={nav.create} />}
     </div>}
     <div data-phone-tabs-slot className="pointer-events-auto"><PhoneTabBar tabs={nav.tabs} /></div>

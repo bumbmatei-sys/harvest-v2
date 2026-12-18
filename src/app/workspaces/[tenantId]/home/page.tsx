@@ -138,9 +138,16 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} />
     {notices ? <HomeNotifications tenantId={tenantId} initial={notices} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
+  // Today's schedule is the day's events; My tasks is the rest of today's focus (the founder's Home Today order, 18 Dec 2026).
+  const scheduleRows = focus.filter((row) => row.kind === "event"), taskFocus = focus.filter((row) => row.kind !== "event");
+  // Not an editable block (the database lists six): it sits just above My tasks, or under the greeting when My tasks is hidden.
+  const scheduleBlock: HomeBlock | null = home.focus === undefined ? null : { id: "schedule", on: "phone", labelledBy: "home-schedule", node: <>
+    <BlockHeading id="home-schedule" title={t("todaysSchedule")} href={`${root}/calendar`} seeAll={t("seeAll")} />
+    {scheduleRows.length > 0 ? <HomeFocus rows={scheduleRows} /> : <HomeEmptyCard id="schedule" text={t("noScheduleToday")} />}
+  </> };
   if (home.focus !== undefined) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
     <BlockHeading id="home-focus" title={t("todaysFocus")} href={`${root}/crm/tasks?assignee=me`} seeAll={t("seeAll")} />
-    {focus.length > 0 ? <HomeFocus rows={focus} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
+    {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
@@ -168,6 +175,14 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
   if (shown.length > 0 || creatable.length > 0) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">
     <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} />
+  </div> });
+  // The greeting and date open the phone Home (not editable, always first).
+  const hour = Number(format.dateTime(new Date(), { hour: "numeric", hourCycle: "h23", timeZone: home.timeZone }));
+  const first = (session.user.name ?? "").trim().split(/\s+/)[0] || t("greetingFallback");
+  if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
+  placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting>
+    <p className="text-2xl font-semibold">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
+    <p className="text-muted-foreground text-sm">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone: home.timeZone })}</p>
   </div> });
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

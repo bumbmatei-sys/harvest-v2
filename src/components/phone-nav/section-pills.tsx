@@ -17,7 +17,7 @@ import type { SectionSwipe } from "./section-swipe";
  * replacing the page-name segment of the same day); the floating page pills name the open page. Every segment starts from its own text width
  * and the spare width is shared (founder 4 Dec 2026, instead of the prototype's equal widths), so a long name fits at 360px with 12px text.
  */
-export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: SectionSwipe }) {
+export function PhoneSectionPills({ tab, swipe, className }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string }) {
   const t = useTranslations("ComponentsAppShell");
   if (!tab.sections.length) return null;
   const { attachList, attachIndicator, select } = swipe ?? {};
@@ -25,8 +25,8 @@ export function PhoneSectionPills({ tab, swipe }: { tab: PhoneTab; swipe?: Secti
   // border; text-only 32px segments (each from its text width plus an equal share, see above) (5px 10px, 12px medium, radius 25px), the open one on the control selection fill with a 1px inset
   // ring (the sliding highlight once measured). Each segment keeps a 44px tap area through an invisible extension (::after, 6px above and below).
   // Under 370px: 5px 7px (text stays 12px).
-  return <nav aria-label={t("phoneSections")} data-phone-sections className="min-w-0 flex-1 lg:hidden">
-    <ul ref={attachList} className="group/pills relative flex h-11 items-center overflow-x-auto rounded-[30px] bg-control px-[5px] shadow-[inset_0_0_0_1px_var(--control-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
+    <ul ref={attachList} className="group/pills relative flex h-11 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
         className="pointer-events-none absolute inset-y-0 left-0 my-auto h-8 origin-left rounded-[25px] bg-control-selected opacity-0 shadow-[inset_0_0_0_1px_var(--control-ring)] group-data-[indicator=ready]/pills:opacity-100" />}
       {tab.sections.map((section, index) => <li key={section.id} className="relative min-w-fit flex-auto">

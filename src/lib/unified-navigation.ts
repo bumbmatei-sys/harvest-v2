@@ -151,6 +151,6 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
-  return { tabs, tab, section, create, pagePills: false, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+  return { tabs, tab, section, create, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
     landing: section !== null && pathname === section.href };
 }
