@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { CalendarDays, CalendarRange, CalendarSync, Check, ChevronDown, Ellipsis, List, Rows3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 
 /** Phones only: the event views (list, month, week, day) in the list header's More menu; desktop keeps its view switcher. */
@@ -16,13 +17,13 @@ export function EventsPhoneMenu({ base, month, date }: { base: string; month: st
     { id: "week", href: `${base}?view=week&date=${date}`, icon: CalendarRange, label: t("week") },
     { id: "day", href: `${base}?view=day&date=${date}`, icon: Rows3, label: t("day") },
   ];
-  return <DropdownMenu>
-    <DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden" data-events-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+  return <><PhoneMoreSheet title={t("title")} actions={views.map((view) => ({ id: view.id, label: view.label, icon: view.icon, href: view.href }))} /><DropdownMenu>
+    <DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-events-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-52">
       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("viewLabel")}</DropdownMenuLabel>
       {views.map((view) => <DropdownMenuItem key={view.id} asChild className="min-h-11"><Link href={view.href} prefetch={false}><view.icon aria-hidden="true" />{view.label}</Link></DropdownMenuItem>)}
     </DropdownMenuContent>
-  </DropdownMenu>;
+  </DropdownMenu></>;
 }
 
 /**

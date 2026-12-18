@@ -256,9 +256,9 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await page.goto(`${root}/docs`);
   await expect(main.locator("[data-phone-count]")).toHaveText("1 doc");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  await main.locator("[data-docs-more]").click();
-  await expect(page.getByRole("menuitem", { name: "New folder" })).toBeVisible();
-  await expect(page.getByRole("menuitemradio", { name: "Last updated" }).or(page.getByRole("menuitemradio").first())).toBeVisible();
+  await main.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-docs-more]").click();
+  await expect(page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "New folder" })).toBeVisible();
+  await expect((unifiedNavOn ? page.getByRole("button", { name: "Last updated" }) : page.getByRole("menuitemradio", { name: "Last updated" }).or(page.getByRole("menuitemradio").first()))).toBeVisible();
   await page.keyboard.press("Escape");
   await main.getByRole("button", { name: "Trash", exact: true }).click();
   await expect(page).toHaveURL(/status=trash/);
