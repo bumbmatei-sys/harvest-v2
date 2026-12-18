@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 // Finance and Project budget (founder mockup docs/design/money/money-reference.html): one screen, two views of the same project ledger. Off wherever fundraising
 // is off (production included). Owners and admins see and record gifts and expenses; other campaign readers see plan, spent and remaining.
-export default async function MoneyPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ tab?: string; project?: string; view?: string }> }) {
+export default async function MoneyPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ tab?: string; project?: string; campaign?: string; record?: string; view?: string }> }) {
   if (!fundraisingEnabled()) notFound();
   const session = await pageSession(), { tenantId } = await params, query = await searchParams;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
@@ -37,7 +37,7 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
     if (!next?.campaigns.length) break;
     projects = projects.concat(next.campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name })));
   }
-  const initialId = projects.find((project) => project.id === query.project)?.id ?? projects[0]?.id ?? "";
+  const initialId = projects.find((project) => project.id === (query.project ?? query.campaign))?.id ?? projects[0]?.id ?? "";
   let initialData: MoneyData | null = null;
   if (initialId) {
     const view = await getCampaignBudget(db, user, tenantId, initialId).catch(denied);
@@ -48,5 +48,5 @@ export default async function MoneyPage({ params, searchParams }: { params: Prom
   const name = session.user.name?.trim() || session.user.email || "";
   return <MoneyScreen tenantId={tenantId} projects={projects} initialId={initialId} initialTab={query.tab === "budget" ? "budget" : "finance"}
     initialData={initialData ?? { view: { raisedCents: null, currency: null, manage: false, lines: [], categories: [], totals: { plannedCents: "0", spentCents: "0", remainingCents: "0", expenseCount: 0 }, expenses: null }, transactions: null }}
-    initial={name.slice(0, 1).toUpperCase()} today={new Date().toISOString().slice(0, 10)} canExport={can(workspace.role, "giving:record")} />;
+    initial={name.slice(0, 1).toUpperCase()} today={new Date().toISOString().slice(0, 10)} canExport={can(workspace.role, "giving:record")} initialRecord={query.record === "gift" || query.record === "expense" ? query.record : null} />;
 }

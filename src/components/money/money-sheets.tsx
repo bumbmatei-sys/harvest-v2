@@ -28,7 +28,7 @@ const labelClass = "mb-1.5 mt-3.5 block text-[13px] font-semibold";
 
 /** One row of a sheet's label and value list (the mockup's .line). */
 export function Line({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="flex items-start justify-between gap-3 border-b border-[var(--money-soft)] py-3 [overflow-wrap:anywhere]"><small className="text-xs text-[var(--money-muted)]">{label}</small><b className="text-right font-semibold">{value}</b></div>;
+  return <div className="flex items-start justify-between gap-3 border-b border-[var(--money-soft)] py-3 [overflow-wrap:anywhere]"><small className="text-xs text-[var(--money-muted)]">{label}</small><b className="text-right font-bold">{value}</b></div>;
 }
 
 export type FormResult = string | null;

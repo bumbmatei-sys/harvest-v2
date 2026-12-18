@@ -187,8 +187,8 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
       <p className="text-xs text-muted-foreground">{[currency ? t("currencyNote", { currency }) : "", t("recordOnly")].filter(Boolean).join(" ")}</p>
     </CardContent></Card>
     {view.manage && ledgerHref && <div className="flex gap-3" data-budget-record="">
-      <Button asChild className="min-h-11 flex-1"><Link href={ledgerHref}>{t("recordGift")}</Link></Button>
-      <Button asChild variant="outline" className="min-h-11 flex-1"><Link href={ledgerHref}>{t("recordExpense")}</Link></Button>
+      <Button asChild className="min-h-11 flex-1"><Link href={`${ledgerHref}&record=gift`}>{t("recordGift")}</Link></Button>
+      <Button asChild variant="outline" className="min-h-11 flex-1"><Link href={`${ledgerHref}&record=expense`}>{t("recordExpense")}</Link></Button>
     </div>}
     <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3"><CardTitle><h2 className="text-base font-semibold">{t("byCategory")}</h2></CardTitle>
       {view.manage && categoryRows.length > 0 && lineDialog()}</CardHeader>

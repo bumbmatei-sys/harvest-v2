@@ -38,13 +38,13 @@ function Bar({ spent, planned }: { spent: string; planned: string }) {
  * transaction list, so the totals match exactly. Owners and admins see the transactions and record gifts and expenses; everyone else with campaign access
  * sees plan, spent and remaining (Funds raised and the ledger need finance access).
  */
-export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, initial: avatarInitial, today, canExport }: {
-  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; initial: string; today: string; canExport: boolean;
+export function MoneyScreen({ tenantId, projects, initialId, initialData, initialTab, initial: avatarInitial, today, canExport, initialRecord }: {
+  tenantId: string; projects: MoneyProject[]; initialId: string; initialData: MoneyData; initialTab: "finance" | "budget"; initial: string; today: string; canExport: boolean; initialRecord: "gift" | "expense" | null;
 }) {
   const t = useTranslations("Money"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const [projectId, setProjectId] = useState(initialId), [data, setData] = useState(initialData), [tab, setTab] = useState(initialTab);
-  const [filter, setFilter] = useState<MoneyFilter>("all"), [sheet, setSheetState] = useState<Sheet | null>(null), [message, setMessage] = useState(""), [state, setState] = useState<"ready" | "loading" | "error">("ready");
-  const seq = useRef(0), sheetOpen = useRef(false), opener = useRef<HTMLElement | null>(null), transactionsHeading = useRef<HTMLHeadingElement>(null), mainRef = useRef<HTMLDivElement>(null);
+  const [filter, setFilter] = useState<MoneyFilter>("all"), [sheet, setSheetState] = useState<Sheet | null>(() => initialRecord && initialData.view.manage && initialData.transactions !== null && initialData.view.currency !== null ? { kind: initialRecord } : null), [message, setMessage] = useState(""), [state, setState] = useState<"ready" | "loading" | "error">("ready");
+  const seq = useRef(0), sheetOpen = useRef(sheet !== null), opener = useRef<HTMLElement | null>(null), transactionsHeading = useRef<HTMLHeadingElement>(null), mainRef = useRef<HTMLDivElement>(null);
   // Focus: a sheet takes focus when it opens (the dialog does); closing returns it to what opened it, or to the Transactions heading when that row is gone.
   const setSheet = (next: Sheet | null) => {
     if (next && !sheetOpen.current) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -119,32 +119,35 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const otherView = () => { setSheet(null); changeTab(budgetTab ? "finance" : "budget"); };
   const recordable = manage && view.currency !== null;
 
-  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-[calc(var(--phone-dock-space,0px)+6.5rem)] text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
+  return <div ref={mainRef} tabIndex={-1} className="mx-auto min-h-[60dvh] outline-none w-full max-w-[560px] bg-[var(--money-page)] pb-[calc(var(--phone-dock-space,6rem)+6rem)] text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
     <style>{moneyStyles}</style>
-    <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3 max-lg:justify-end max-lg:border-0 max-lg:bg-transparent max-lg:px-[15px] max-lg:py-0">
+    <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3 max-lg:hidden">
       <span aria-hidden="true" className="max-lg:hidden grid size-9 place-items-center rounded-full bg-[var(--money-avatar-bg)] text-xs font-semibold text-[var(--money-avatar)]">{avatarInitial}</span>
-      <h1 className="max-lg:sr-only min-w-0 flex-1 truncate text-[19px] font-semibold tracking-[-0.04em]">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
+      <h1 className="min-w-0 flex-1 truncate text-[19px] font-semibold tracking-[-0.04em]">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
       <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency ? currency + t("symbols.dot") : ""}{t("howTotalsWork")}</button>
       {canExport && <button type="button" aria-label={t("more")} className="grid size-11 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>}
     </header>
-    <main className="px-[15px]">
+    <main className="px-[15px] max-lg:px-0">
       <Tabs value={tab} onValueChange={(value) => changeTab(value as "finance" | "budget")} className="gap-0">
-        <TabsList variant="line" aria-label={t("tabs")} className="mb-[15px] h-11 w-full justify-start gap-5 overflow-auto rounded-none border-b border-[var(--money-line)] p-0 max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:mb-[15px] max-lg:group-data-[orientation=horizontal]/tabs:h-11 max-lg:group-data-[orientation=horizontal]/tabs:py-0">
-          {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value} className="group-data-[orientation=horizontal]/tabs:h-11 text-[13px] font-semibold text-[var(--money-muted)] data-[state=active]:text-[var(--money-text)] max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:py-0">{t(`title.${value}`)}</TabsTrigger>)}
-        </TabsList>
+        <div className="mb-[15px] flex items-center gap-2 border-b border-[var(--money-line)]">
+          <TabsList variant="line" aria-label={t("tabs")} className="h-11 min-w-0 flex-1 justify-start gap-5 overflow-auto rounded-none bg-transparent p-0 max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:h-11 max-lg:group-data-[orientation=horizontal]/tabs:py-0 max-lg:group-data-[orientation=horizontal]/tabs:rounded-none">
+            {(["finance", "budget"] as const).map((value) => <TabsTrigger key={value} value={value} className="group-data-[orientation=horizontal]/tabs:h-11 text-[13px] font-semibold text-[var(--money-muted)] data-[state=active]:text-[var(--money-text)] max-lg:group-data-[orientation=horizontal]/tabs:my-0 max-lg:group-data-[orientation=horizontal]/tabs:py-0">{t(`title.${value}`)}</TabsTrigger>)}
+          </TabsList>
+          <button type="button" aria-label={t("more")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)] lg:hidden" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>
+        </div>
         {(["finance", "budget"] as const).map((value) => <TabsContent key={value} value={value} className="outline-none">
       {project ? <>
         <label htmlFor="money-project" className="block text-xs uppercase text-[var(--money-muted)]">{t("project")}</label>
         <select id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold" value={projectId} onChange={(event) => changeProject(event.target.value)}>
           {projects.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>
-        <div role="status" className="my-2 min-h-5 text-[13px] text-[var(--money-green)]">{state === "error" ? <span className="text-[var(--money-red)]">{t("loadFailed")} <button type="button" className="underline" onClick={() => void load(projectId)}>{t("retry")}</button></span> : message}</div>
+        <div role="status" className="my-1.5 text-[13px] text-[var(--money-green)]">{state === "error" ? <span className="text-[var(--money-red)]">{t("loadFailed")} <button type="button" className="underline" onClick={() => void load(projectId)}>{t("retry")}</button></span> : message}</div>
 
         <section className={card} aria-busy={state === "loading"} data-money-summary="">
           <div className="grid grid-cols-2">
             {stats.map(([label, value, tone], index) => <div key={label} className={cn("min-w-0 px-3.5 py-[13px]", index % 2 === 0 && "border-r border-[var(--money-soft)]", index < 2 && "border-b border-[var(--money-soft)]")}>
               <small className="block text-xs text-[var(--money-muted)]">{label}</small>
-              <b data-money-stat={index} className={cn("text-[clamp(17px,5vw,23px)] font-semibold tracking-[-0.04em] [overflow-wrap:anywhere]", tone)}>{value}</b>
+              <b data-money-stat={index} className={cn("text-[clamp(17px,5vw,23px)] font-bold tracking-[-0.04em] [overflow-wrap:anywhere]", tone)}>{value}</b>
             </div>)}
           </div>
           <div className="border-t border-[var(--money-soft)] p-[15px]">
@@ -160,7 +163,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
             {recordable && <button type="button" className={link} onClick={() => setSheet({ kind: "plan" })}>{t("editPlan")}</button>}</div>
           <div className={cn(card, "p-[15px]")}>
             {categories.length ? categories.map((entry) => { const over = overBy(entry.spentCents, entry.plannedCents); return <div key={entry.category} className="mb-[13px] last:mb-0">
-              <div className="flex items-center gap-2.5"><b className="flex-1 font-semibold">{t(`categories.${entry.category}`)}</b><small className="text-xs text-[var(--money-muted)]">{money(entry.spentCents)}{t("symbols.slash")}{money(entry.plannedCents)}</small></div>
+              <div className="flex items-center gap-2.5"><b className="flex-1 font-bold">{t(`categories.${entry.category}`)}</b><small className="text-xs text-[var(--money-muted)]">{money(entry.spentCents)}{t("symbols.slash")}{money(entry.plannedCents)}</small></div>
               <Bar spent={entry.spentCents} planned={entry.plannedCents} />
               {over && <small className="block text-xs text-[var(--money-red)]">{t("overBy", { amount: money(over) })}</small>}
             </div>; }) : <p className="text-[var(--money-muted)]">{t("noCategories")}</p>}
@@ -179,9 +182,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
               return <button key={row.id} type="button" onClick={() => setSheet({ kind: "detail", row })}
                 className="flex min-h-11 w-full items-center gap-2.5 border-0 border-t border-[var(--money-soft)] bg-transparent px-3 py-3.5 text-start first:border-t-0">
                 <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[13px] text-[19px]", gain ? "bg-[var(--money-green-bg)]" : "bg-[var(--money-red-bg)]", tone)}>{gain ? t("symbols.plus") : t("symbols.minus")}</span>
-                <span className="min-w-0 flex-1"><strong className="block truncate font-semibold"><span className="sr-only">{t(`kinds.${row.kind}`)}{t("symbols.dot")}</span>{row.name || (row.kind === "expense" ? t(`categories.${row.detail}`) : t("anonymous"))}</strong>
+                <span className="min-w-0 flex-1"><strong className="block truncate font-bold"><span className="sr-only">{t(`kinds.${row.kind}`)}{t("symbols.dot")}</span>{row.name || (row.kind === "expense" ? t(`categories.${row.detail}`) : t("anonymous"))}</strong>
                   <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(dayDate(row.date), { month: "2-digit", day: "2-digit" })}</small></span>
-                <b className={cn("font-semibold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents)}</b>
+                <b className={cn("font-bold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents)}</b>
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
@@ -216,8 +219,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </div>}
       {sheet.kind === "voided" && (voided.length ? voided.map((row) => <Line key={row.id} label={row.name || t(`categories.${row.detail}`)} value={money(row.amountCents)} />) : <p>{t("info.none")}</p>)}
       {sheet.kind === "more" && <div className="space-y-2">
-        <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download><Download aria-hidden="true" />{t("menu.export")}</a></Button>
-        <Button asChild variant="outline" className={sheetButton}><Link href={`/workspaces/${tenantId}/giving/ledger?view=all`}>{t("menu.ledger")}</Link></Button>
+        <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "info" })}>{t("howTotalsWork")}</Button>
+        {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
+        {canExport && <Button asChild variant="outline" className={sheetButton}><Link href={`/workspaces/${tenantId}/giving/ledger?view=all`}>{t("menu.ledger")}</Link></Button>}
       </div>}
     </MoneySheet>}
   </div>;

@@ -143,6 +143,14 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await expect(other.locator("[data-money-list]")).toHaveCount(0);
   } finally { await context.close(); }
 
+  // The Project budget page's Record links open the matching sheet; `campaign=` is an alias of `project=`.
+  await page.goto(`/workspaces/${tenant}/giving/ledger?tab=budget&campaign=${project}&record=gift`);
+  await expect(page.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(`/workspaces/${tenant}/giving/ledger?tab=budget&project=${project}&record=expense`);
+  await expect(page.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // Phone (390): bottom sheets, 44px targets, light and dark.
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
   try {
@@ -151,6 +159,16 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     const phone = await phoneContext.newPage();
     await phone.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
     await hydrated(phone);
+    // Phone layout: the tabs come first (no own header, no title or currency row), and the last row scrolls fully above the pill.
+    const tabs = await phone.getByRole("tablist").boundingBox();
+    expect(tabs!.y).toBeLessThan(200);
+    await expect(phone.locator("[data-money-screen] header")).toBeHidden();
+    const scrollToEnd = () => phone.locator("[data-money-list] button").last().evaluate((el) => { for (let node = el.parentElement; node; node = node.parentElement) if (node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)) node.scrollTop = node.scrollHeight; });
+    await scrollToEnd();
+    const lastRow = await phone.locator("[data-money-list] button").last().boundingBox();
+    const pill = await phone.locator("[data-money-footer]").boundingBox();
+    expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(pill!.y);
+    await phone.locator("[data-money-screen]").evaluate((el) => { for (let node: Element | null = el; node; node = node.parentElement) node.scrollTop = 0; });
     await audit(phone, "finance-390", true);
     await phone.getByRole("tab", { name: "Project budget" }).click();
     await audit(phone, "budget-390", true);
