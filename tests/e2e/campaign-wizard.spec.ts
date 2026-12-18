@@ -619,25 +619,18 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     expect((await (await page.request.post(`${api}/${draft.id}/finish`, { headers: { origin }, data: { version } })).json()).campaignId).toBe(campaignId);
 
     // The setup checklist: nine PRD items, the leader item ticked by itself, others ticked by hand and kept across a reload.
-    // The dashboard: the finished draft's configuration with real numbers, and what is not tracked yet as unavailable, never zero.
-    await expect(page.getByRole("heading", { name: "Campaign overview", level: 2 })).toBeVisible();
-    const stats = page.getByRole("list", { name: "Campaign overview" });
+    // The setup block: the finished draft's configuration. The top cards and tabs own tasks, team, funds, events and budget, so no figure repeats here.
+    await expect(page.getByRole("heading", { name: "Project setup", level: 2 })).toBeVisible();
+    const stats = page.getByRole("list", { name: "Project setup" });
     await expect(stats.getByText("Departments", { exact: true })).toBeVisible();
     await expect(stats.getByText("1 of 1")).toBeVisible(); // departments with a leader
-    await expect(stats.getByText("People placed")).toBeVisible();
+    for (const repeated of ["People placed", "Tasks done", "Progress", "Budget spent", "Funding", "Milestones reached"]) await expect(stats.getByText(repeated, { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Not available yet")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Teams", level: 3 })).toBeVisible();
     await expect(page.getByText("Leader: ").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tools", level: 3 })).toBeVisible();
-    // Boards make tasks and progress real; campaign events (Events on) make events real; the budget reads "No budget yet" until a line exists.
-    // Funding stays "Not available yet" without a linked fundraiser (raised vs goal is covered in tests/integration/cw-budget.test.ts).
-    await expect(page.getByText("Not available yet")).toHaveCount(1);
-    await expect(stats.getByText("Budget spent")).toBeVisible();
-    await expect(stats.getByText("No budget yet")).toBeVisible();
     // The Budget tab replaces the old "Open budget" link card.
     await expect(page.getByRole("navigation", { name: "Project sections" }).getByRole("button", { name: "Budget", exact: true })).toBeVisible();
-    await expect(page.locator("#main-content").getByText("Funding", { exact: true })).toBeVisible();
-    await expect(stats.getByText("Tasks done")).toBeVisible();
-    await expect(stats.getByText("No tasks yet")).toBeVisible(); // progress with no tasks is never 0%
     expect((await (await page.request.get(`/api${root}/${campaignId}/overview`)).json())).toMatchObject({ unavailable: ["funding"], budget: null, funding: null });
     await expect(page.getByRole("heading", { name: "Setup checklist", level: 2 })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(9);
@@ -662,7 +655,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await viewer.page.goto(`${root}/${campaignId}`);
     await expect(viewer.page.getByRole("heading", { level: 1, name: "Review campaign" })).toBeVisible();
     await expect(viewer.page.getByRole("heading", { name: "Setup checklist" })).toHaveCount(0);
-    await expect(viewer.page.getByRole("heading", { name: "Campaign overview" })).toHaveCount(0);
+    await expect(viewer.page.getByRole("heading", { name: "Project setup" })).toHaveCount(0);
     expect((await viewer.page.request.get(`/api${root}/${campaignId}/overview`)).status()).toBe(403);
     await viewer.context.close();
     // Every width and scheme for the review and the checklist.

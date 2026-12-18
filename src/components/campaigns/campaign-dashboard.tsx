@@ -2,7 +2,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCents } from "@/lib/fundraising";
 import { formatCurrency } from "@/lib/money";
 import type { CampaignOverview } from "@/server/campaign-overview";
 
@@ -20,27 +19,15 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
   const t = await getTranslations("CampaignDashboard"), tw = await getTranslations("CampaignWizard"), tb = await getTranslations("CampaignBoards.dashboard");
   const config = overview.configuration;
   const staffed = config ? config.departments.filter((department) => department.leaders.length > 0).length : 0;
-  const people = config ? config.departments.reduce((total, department) => total + department.leaders.length + department.members.length, 0) : 0;
   const { work } = overview;
-  const workStats: [string, string][] = [
-    [tb("tasksDone"), t("ofTotal", { done: work.tasks.done, total: work.tasks.total })],
-    [tb("progress"), work.progress === null ? tb("noTasks") : tb("percent", { value: work.progress })],
-    [tb("milestonesReached"), t("ofTotal", { done: work.milestones.reached, total: work.milestones.total })],
-  ];
+  // The project screen's top cards already show tasks, team, funds and events, and its tabs show budget and milestones: only setup figures are listed here.
   const stats: [string, string][] = config ? [
     [t("departments"), String(config.departments.length)],
     [t("leadersAssigned"), t("ofTotal", { done: staffed, total: config.departments.length })],
-    [t("peoplePlaced"), String(people)],
     [t("toolsOn"), t("ofTotal", { done: config.modules.length, total: 18 })],
     [t("setup"), t("ofTotal", { done: overview.checklist.done, total: overview.checklist.total })],
-    ...workStats,
-  ] : [[t("setup"), t("ofTotal", { done: overview.checklist.done, total: overview.checklist.total })], ...workStats];
-  // Campaign events: the real count of linked events this person can see, once Events is on.
-  if (overview.events !== null) stats.push([(await getTranslations("CampaignEvents"))("stat"), String(overview.events)]);
-  // Campaign budget: spent of planned. Funding: raised of goal from the linked fundraiser, only when the overview carries it.
-  const locale = await getLocale(), budget = overview.budget, funding = overview.funding;
-  stats.push([t("budgetStat"), budget ? t("spentOf", { spent: formatCents(budget.spentCents, budget.currency, locale), planned: formatCents(budget.plannedCents, budget.currency, locale) }) : t("noBudget")]);
-  if (funding) stats.push([t("fundingStat"), t("raisedOf", { raised: formatCents(funding.raisedCents, funding.currency, locale), goal: formatCents(funding.goalCents, funding.currency, locale) })]);
+  ] : [[t("setup"), t("ofTotal", { done: overview.checklist.done, total: overview.checklist.total })]];
+  const locale = await getLocale();
   const amount = (minor: number | null) => minor === null || !config ? t("notSet") : formatCurrency(minor / 10 ** digitsOf(config.budget.currency), config.budget.currency, locale);
   const widest = config ? Math.max(1, ...config.departments.map((department) => department.leaders.length + department.members.length)) : 1;
   return <section aria-labelledby="campaign-dashboard-title" className="space-y-4">
@@ -73,7 +60,5 @@ export async function CampaignDashboard({ overview, connectHref, formHref }: { o
           : <p className="text-sm text-muted-foreground">{t("noForm")}</p>)}
         {config.connect.includes("qrResponse") && <Button asChild variant="outline" className="min-h-11"><Link href={connectHref}>{t("openLinks")}</Link></Button>}</CardContent></Card>}
     {work.tasks.overdue > 0 && <p className="text-sm text-destructive">{tb("overdue", { count: work.tasks.overdue })}</p>}
-    {overview.unavailable.length > 0 && <Card><CardHeader><CardTitle><h3 className="text-sm font-semibold">{t("notYet")}</h3></CardTitle><CardDescription>{t("notYetDescription")}</CardDescription></CardHeader>
-      <CardContent><ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">{overview.unavailable.map((key) => <li key={key} className="rounded-lg border border-dashed p-3"><p className="text-xs text-muted-foreground">{t(`unavailable.${key}`)}</p><p className="mt-1 text-sm">{t("notAvailable")}</p></li>)}</ul></CardContent></Card>}
   </section>;
 }

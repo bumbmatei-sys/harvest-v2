@@ -36,3 +36,7 @@ A tab shows when the server let the viewer read what is on it. Owner and admin: 
 ## Checks run (author, 18 Dec 2026)
 
 `npm run lint` (eslint and source guards) and `tsc --noEmit` clean; unit tests 3052 (the provenance test needed the kit item recorded once, on its existing `kpi-card2` entry). `tests/e2e/project-tabs.spec.ts` passes on a production build (`E2E_SERVER=production`) and in dev; `tests/e2e/campaigns.spec.ts` and `tests/e2e/campaign-wizard.spec.ts` pass in dev (the wizard spec's "Open budget" link assertion now checks the Budget tab). `tests/e2e/home-dashboard-charts.spec.ts` fails at the Home "Last 4 weeks" toggle in dev mode both with and without this change (checked on untouched main), so it is not caused here and its campaign blocks were not reached; not rerun on a production build.
+
+## Founder trim (18 Dec 2026)
+
+The "Project setup" block (was "Campaign overview") lists only setup figures (departments, leaders assigned, tools on, setup done); tasks, progress, milestones, people placed, events, budget and funding figures and the "Not available yet" card are gone because the top cards and tabs show them. User-facing copy on these screens says "project" (Back to projects, Project setup, Project details and so on); routes, internal names and the stored board name "Whole campaign" are unchanged. project-tabs, campaigns and campaign-wizard pass on a production build; `ministry-phone.spec.ts` was edited for the new back-link text but not rerun.

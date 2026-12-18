@@ -145,7 +145,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.keyboard.press("Escape");
     await phone.locator('[data-campaign-card="Autumn Welcome"] a').click();
     await expect(phone).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-    await expect(phone.getByRole("link", { name: "Back to campaigns" })).toBeHidden();
+    await expect(phone.getByRole("link", { name: "Back to projects" })).toBeHidden();
     await expect(phone.locator("[data-phone-back]")).toBeVisible();
     await audit(phone, "campaign-390-detail", true);
 
@@ -198,7 +198,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(page.getByRole("link", { name: /Autumn Welcome/ })).toBeVisible();
     await audit(page, "campaigns-1440", false);
     await page.locator("main").getByRole("link", { name: /Autumn Welcome/ }).first().click();
-    await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to projects" })).toBeVisible();
     await page.goto(`${root}/volunteers?tab=requests`);
     await expect(page.getByRole("table")).toBeVisible();
     await audit(page, "volunteers-1440-requests", false);
