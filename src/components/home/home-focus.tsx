@@ -1,27 +1,65 @@
 /** Derived from Shadcn UI Kit item list-block30 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3). Kit code; local changes: docs/ui-sources.md. */
+"use client";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, Flag, ListChecks } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
+import { HomeRowSheet, type RowAction } from "./home-row-sheet";
 
-export type FocusRow = { id: string; kind: "task" | "campaignTask" | "event"; title: string; meta: string; overdue: boolean; href: string };
+export type FocusRow = { time?: string; id: string; kind: "task" | "campaignTask" | "event"; title: string; meta: string; overdue: boolean; href: string };
 const icons = { task: ListChecks, campaignTask: Flag, event: CalendarDays } as const;
 
 /**
  * Today's focus on the phone Home: the kit's step list (round marker, title over a short line, chevron) as the prototype's card of rows. The
  * rows are the member's own open tasks due today or overdue and today's events; an overdue row keeps the kit's highlighted current-step fill.
  */
-export function HomeFocus({ rows }: { rows: readonly FocusRow[] }) {
+export type HomeSheetConfig = { tenantId: string; open: string; complete: string; event: string; today: string };
+export function HomeFocus({ rows, sheet }: { rows: readonly FocusRow[]; /** The unified phone: a tap opens a sheet (Open, and Mark complete for a task) instead of navigating. */ sheet?: HomeSheetConfig }) {
   return (
-    <Card data-home-focus className="gap-0 rounded-2xl py-0">
+    <Card data-home-focus className="gap-0 rounded-2xl py-0 [[data-unified-phone]_&]:rounded-[17px]">
       <CardContent className="px-0">
         <ol className="flex flex-col divide-y">
           {rows.map((row) => {
             const Icon = icons[row.kind];
             return (
               <li key={`${row.kind}-${row.id}`}>
-                <Link href={row.href} className={cn("hover:bg-muted/50 flex min-h-[54px] items-center gap-3 px-3.5 py-2.5 outline-none transition-colors focus-visible:bg-muted/50", row.overdue && "bg-muted/50")}>
+                {sheet ? <HomeRowSheet title={row.title} detail={row.meta} actions={focusActions(row, sheet)} data-home-sheet-row={row.kind} className={cn("hover:bg-muted/50 min-h-[54px] gap-3 px-3.5 py-2.5 outline-none transition-colors focus-visible:bg-muted/50", row.overdue && "bg-muted/50")}>{body(row, Icon, sheet)}</HomeRowSheet>
+                : <Link href={row.href} className={cn("hover:bg-muted/50 flex min-h-[54px] items-center gap-3 px-3.5 py-2.5 outline-none transition-colors focus-visible:bg-muted/50", row.overdue && "bg-muted/50")}>{body(row, Icon)}</Link>}
+              </li>
+            );
+          })}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** A CRM task completes through its own endpoint (it needs the task's current version); campaign tasks and events only open. */
+function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
+  const open: RowAction = { id: "open", label: sheet.open, href: row.href };
+  if (row.kind !== "task") return [open];
+  const url = `/api/workspaces/${sheet.tenantId}/crm/tasks/${row.id}`;
+  return [{ id: "complete", label: sheet.complete, primary: true, run: async () => {
+    const task = await fetch(url, { cache: "no-store" }); if (!task.ok) return false;
+    const { version } = await task.json() as { version: number };
+    return (await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "done", version }) })).ok;
+  } }, open];
+}
+
+function body(row: FocusRow, Icon: (typeof icons)[FocusRow["kind"]], sheet?: HomeSheetConfig) {
+  // The unified phone Home (founder's reference): an event is its time over "Today" with a blue rule, a task a 20px open circle.
+  if (sheet && row.kind === "event" && row.time) return <>
+    <span className="flex min-w-[54px] flex-col self-stretch justify-center border-e-[3px] border-[var(--hv-blue)]/70 pe-2"><span className="text-[13px] font-[650]">{row.time}</span><span className="text-muted-foreground text-[10px]">{sheet.today}</span></span>
+    <div className="min-w-0 flex-1"><p className="truncate text-sm font-[550]">{row.title}</p><p className="text-muted-foreground text-xs">{sheet.event}</p></div>
+    <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+  </>;
+  if (sheet) return <>
+    <span aria-hidden="true" className="size-5 shrink-0 rounded-full border-[1.6px] border-muted-foreground/60" />
+    <div className="min-w-0 flex-1"><p className="truncate text-sm font-[550]">{row.title}</p><p className={cn("text-xs", row.overdue ? "text-destructive" : "text-muted-foreground")}>{row.meta}</p></div>
+    <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+  </>;
+  return <>
                   <span className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full border">
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
@@ -30,14 +68,7 @@ export function HomeFocus({ rows }: { rows: readonly FocusRow[] }) {
                     <p className={cn("text-xs", row.overdue ? "text-destructive" : "text-muted-foreground")}>{row.meta}</p>
                   </div>
                   <ChevronRight aria-hidden="true" className="text-muted-foreground size-3.5 shrink-0" />
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </CardContent>
-    </Card>
-  );
+  </>;
 }
 
 /**

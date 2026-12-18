@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
  * border, dock shadow).
  */
 const circle = "relative isolate size-11 shrink-0 rounded-full border-0 bg-transparent p-0 shadow-none hover:bg-transparent dark:hover:bg-transparent before:absolute before:-z-10 before:rounded-full before:border before:transition-colors before:content-['']";
-export const PhoneRoundButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button> & { label: string; dock?: boolean }>(function PhoneRoundButton({ label, dock = false, className, children, ...props }, ref) {
-  return <Button ref={ref} type="button" variant="ghost" data-round="" aria-label={label} className={cn(circle, dock
+export const PhoneRoundButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Button> & { label: string; dock?: boolean; /** The reference's plain icon button: 37px, radius 12, no circle or border, inside a 44px tap area. */ plain?: boolean }>(function PhoneRoundButton({ label, dock = false, plain = false, className, children, ...props }, ref) {
+  return <Button ref={ref} type="button" variant="ghost" data-round="" aria-label={label} className={cn(circle, plain ? "before:inset-[3.5px] before:rounded-[12px] before:border-0 before:bg-transparent hover:before:bg-[var(--hv-icon-hover)] [&_svg]:size-[21px]" : dock
     ? "text-control-foreground before:inset-0 before:border-control-border before:bg-control-selected before:shadow-[0_3px_10px_color-mix(in_srgb,var(--shadow-color)_13%,transparent)] hover:before:bg-accent"
     : "before:inset-[3px] before:border-border before:bg-card hover:before:bg-accent data-[active=true]:before:border-primary data-[active=true]:before:bg-accent", className)} {...props}>
     {children}

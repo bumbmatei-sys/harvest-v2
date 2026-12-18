@@ -63,13 +63,13 @@ test("phone: five destinations in the bottom bar, their sections on top, no page
   await expect(title).toHaveText("People");
   expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience", "Reports"]);
   await expect(page.locator("[data-phone-dock]").locator("[data-section-page-menu]")).toHaveCount(0);
-  await expect(page.locator("[data-shell-header]").locator("[data-section-page-menu]:visible")).toHaveCount(0); // the desktop header's copy is hidden on a phone
+  await expect(page.locator("[data-shell-header]").locator("[data-section-page-menu]:visible")).toHaveCount(1); // the open section tab in the header IS the page menu
   await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
   expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await (await tabItem(page, "Organizations")).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/companies$`));
   await expect(title).toHaveText("Organizations");
-  await expect(topRow(page).getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  await expect(topRow(page).locator('[aria-current="page"]')).toHaveText("Organizations"); // the open tab names the open page
   await expect(await tabItem(page, "Organizations")).toHaveAttribute("aria-current", "page");
   await closePageMenu(page);
   // Keyboard and 44px: every control of the bar and the top row is reachable and tall enough.
@@ -89,7 +89,9 @@ test("phone: five destinations in the bottom bar, their sections on top, no page
     await page.goto(`${root}${path}`);
     await expectScreen(page);
     await expect(bar(page).getByRole("link", { name: destination }), `${path} is under ${destination}`).toHaveAttribute("aria-current", "page");
-    await expect(topRow(page).getByRole("link", { name: section, exact: true }), `${path} is under ${section}`).toHaveAttribute("aria-current", "page");
+    // The open tab names the open page (the page menu), so the section is found by its place in the row.
+    const order: Record<string, string[]> = { Home: ["Today", "Calendar", "Activity"], Connect: ["People", "Projects", "Communities", "Connections"], Manage: ["Finance", "Products", "Files", "Automations"] };
+    await expect(topRow(page).getByRole("link").nth(order[destination].indexOf(section)), `${path} is under ${section}`).toHaveAttribute("aria-current", "page");
   }
 
   // Hold (or ArrowUp on) a destination for its sections; the last section used in a destination is where a tap opens next time.
@@ -121,6 +123,8 @@ test("phone screenshots: each destination's first screen at 390, light and dark,
     await bar(page).getByRole("link", { name }).click();
     await expect(bar(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
     await expectScreen(page);
+    // The section tabs fit the width with no sideways scroll (the gap shrinks before they would overflow).
+    expect(await page.locator("[data-phone-sections] ul").evaluate((list) => list.scrollWidth <= list.clientWidth + 1), `${name} tabs fit at 390`).toBe(true);
     for (const mode of ["light", "dark"] as const) {
       await scheme(page, mode);
       await axe(page);
@@ -142,7 +146,7 @@ test("phone role gates: a viewer and a member see only the destinations the earl
   await expect(bar(viewer.page).getByRole("link")).toHaveText(["Home", "Connect", "Manage"]);
   await viewer.page.goto(`${root}/crm/companies`);
   await expectScreen(viewer.page);
-  await expect(topRow(viewer.page).getByRole("link")).toHaveText(["People", "Projects", "Communities", "Connections"]);
+  await expect(topRow(viewer.page).getByRole("link")).toHaveText(["Organizations", "Projects", "Communities", "Connections"]); // the open tab names the open page
   await expect(await tabItem(viewer.page, "Imports")).toHaveCount(0);
   await expect(viewer.page.locator("[data-phone-dock]").getByRole("button", { name: "Create" })).toHaveCount(0);
   await viewer.context.close();

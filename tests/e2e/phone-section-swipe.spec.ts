@@ -269,8 +269,8 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   // Store after Social (Harvest Mobile M8: Selling, Your access and Analytics): the new tab's own sections, the first one current.
   // With the unified menu the last destination is Manage: Finance, Products, Files, Automations, the first one current.
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Manage" : "Store", exact: true }).click();
-  await expect(pills.getByRole("link")).toHaveText(unifiedNavOn ? ["Finance", "Products", "Files", "Automations"] : ["Selling", "Your access", "Analytics"]);
-  await expect(pills.getByRole("link", { name: unifiedNavOn ? "Finance" : "Selling" })).toHaveAttribute("aria-current", "page");
+  await expect(pills.getByRole("link")).toHaveText(unifiedNavOn ? ["Fundraising", "Products", "Files", "Automations"] : ["Selling", "Your access", "Analytics"]); // the open tab names its open page (Finance opens on Fundraising)
+  await expect(unifiedNavOn ? pills.getByRole("link").first() : pills.getByRole("link", { name: "Selling" })).toHaveAttribute("aria-current", "page");
 
   expect(errors).toEqual([]);
 });

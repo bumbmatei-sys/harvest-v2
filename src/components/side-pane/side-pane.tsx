@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Bot, Flag, Maximize2, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Bot, Flag, Maximize2, UserRound, X, type LucideIcon, Sparkles } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -99,14 +99,16 @@ export function SidePane() {
 }
 
 /** The shell header's assistant button: shown only while the assistant switch is on and a ministry is open. */
-export function SidePaneAssistantButton({ className }: { className?: string }) {
+/** `phone`: the header's plain 37px icon (sparkles) between the bell and search on the phone (founder's People reference); otherwise the desktop header's robot button. */
+export function SidePaneAssistantButton({ className, phone = false }: { className?: string; phone?: boolean }) {
   const pane = useSidePane();
   const t = useTranslations("SidePane");
   if (!pane?.switches.assistant || !pane.tenantId) return null;
   const target: SidePaneTarget = { view: "assistant" };
   const active = pane.target?.view === "assistant";
   return <Button type="button" variant="ghost" size="icon-responsive" data-assistant-open aria-pressed={active} aria-label={t("assistant")} title={t("assistant")}
-    onClick={(event) => { if (active) pane.close(); else pane.open(target, event.currentTarget); }} className={cn("shrink-0", active && "bg-accent", className)}>
-    <Bot aria-hidden="true" />
+    onClick={(event) => { if (active) pane.close(); else pane.open(target, event.currentTarget); }}
+    className={cn("shrink-0", active && "bg-accent", phone && "relative isolate size-11 rounded-[12px] p-0 hover:bg-transparent lg:hidden [&_svg]:size-[21px] before:absolute before:inset-[3.5px] before:-z-10 before:rounded-[12px] hover:before:bg-[var(--hv-icon-hover)]", className)}>
+    {phone ? <Sparkles aria-hidden="true" /> : <Bot aria-hidden="true" />}
   </Button>;
 }

@@ -226,8 +226,8 @@ test("phone Ads follow the prototype: account, Create and More, level chips, Spe
   await checkPhone(page, "ads", adsReady);
   await page.setViewportSize({ width: 390, height: 844 });
   // More holds the other pages and Refresh; the chips switch level; a card opens the edit panel full width.
-  await page.locator("[data-ads-more]").click();
-  for (const name of ["Refresh", "Overview", "Rules", "Lead forms and leads", "Boost a post"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  await page.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-ads-more]").click();
+  for (const name of ["Refresh", "Overview", "Rules", "Lead forms and leads", "Boost a post"]) await expect(page.getByRole(unifiedNavOn ? "button" : "menuitem", { name }).or(page.getByRole("link", { name }))).toBeVisible();
   await settleForAxe(page);
   await page.screenshot({ path: `${dir}/m7b-ads-more-390-light.png`, animations: "disabled" });
   await page.keyboard.press("Escape");

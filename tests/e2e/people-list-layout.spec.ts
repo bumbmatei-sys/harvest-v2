@@ -137,7 +137,7 @@ test("People list: a filled list with tags, saved lists, filters and the phone c
   await card().getByRole("button", { name: "Clear filters" }).click();
   for (const mode of ["light", "dark"] as const) await audit(page, "people-filled", mode, 1440);
 
-  // Phone: the count sits in the chip row, on the same line as the chips, and the order holds.
+  // Phone: the count sits on the chips' row at the right (founder's People reference, 18 Dec 2026). The order holds.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/crm/people`);
   await hydrated(page);
@@ -147,7 +147,7 @@ test("People list: a filled list with tags, saved lists, filters and the phone c
     const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().top ?? NaN;
     return { count: top("main [data-phone-count]"), chips: top('main [data-phone-slot="chips"]') };
   });
-  expect(Math.abs(rowTops.count - rowTops.chips)).toBeLessThan(24);
+  expect(Math.abs(rowTops.count - rowTops.chips)).toBeLessThan(24); // the count shares the chips' row at the right
   await expect(page.locator("main [data-phone-rows] li")).toHaveCount(6);
   for (const mode of ["light", "dark"] as const) await audit(page, "people-filled", mode, 390);
   expect(errors).toEqual([]);
