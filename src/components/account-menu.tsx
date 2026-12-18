@@ -19,6 +19,8 @@ import { cn } from "@/lib/utils";
 const row = "min-h-11 w-full gap-3 rounded-[11px] px-3 py-2.5 text-sm focus:bg-accent data-[highlighted]:bg-accent";
 const block = "p-1.5 [&+&]:border-t";
 const tile = "grid size-[37px] shrink-0 place-items-center rounded-[11px] border bg-accent text-xs font-semibold text-accent-foreground";
+/** The selected row: the accent token, with a primary tint in dark where the accent surface is too close to the menu surface to read. */
+const chosen = "bg-accent text-accent-foreground dark:bg-primary/20 dark:focus:bg-primary/25 dark:data-[highlighted]:bg-primary/25";
 const iconSize = "size-5 shrink-0";
 
 /** Up to two initials from a display name (or the first letter of an email). */
@@ -40,7 +42,7 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
     {ready && contacts && <>
       <span className="flex items-baseline gap-3"><b className="flex-1 truncate font-semibold">{t("plan", { plan: plans(`names.${ready.plan}`) })}</b>
         <span className="text-xs text-muted-foreground">{limit === null ? t("contactsUnlimited", { used: format.number(contacts.used) }) : t("contacts", { used: format.number(contacts.used), limit: format.number(limit) })}</span></span>
-      {limit !== null && <span aria-hidden="true" className="mt-[11px] block h-[5px] overflow-hidden rounded-lg bg-border"><span className="block h-full rounded-lg bg-accent-foreground" style={{ width: `${percent}%` }} /></span>}
+      {limit !== null && <span aria-hidden="true" className="mt-[11px] block h-[5px] overflow-hidden rounded-lg bg-border"><span className="block h-full rounded-lg bg-primary" style={{ width: `${percent}%` }} /></span>}
     </>}
   </DropdownMenuItem>;
 }
@@ -89,7 +91,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
           <DropdownMenuLabel className="mx-3 mb-[3px] mt-[7px] p-0 text-xs font-medium text-muted-foreground">{t("switchMinistry")}</DropdownMenuLabel>
           {listed.map((item) => {
             const active = item.tenantId === selected;
-            return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && "bg-accent text-accent-foreground")}>
+            return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && chosen)}>
               <Link href={ministryHref(item.tenantId)} aria-current={active ? "true" : undefined} onClick={leave}>
                 <span aria-hidden="true" className={cn(tile, active && "bg-popover text-foreground")}>{ministryInitials(item.name)}</span>
                 <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "opacity-75" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
@@ -99,7 +101,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
           })}
           {searchable && <DropdownMenuItem className={row} onSelect={() => { pending.current = true; setSearchOpen(true); }}><ChevronsUpDown aria-hidden="true" className={iconSize} />{t("switchMinistry")}</DropdownMenuItem>}
           {ministries.length === 0 && <DropdownMenuItem disabled className={row}>{t("noMinistries")}</DropdownMenuItem>}
-          <DropdownMenuItem asChild className={cn(row, !inMinistry && ministries.length > 0 && "bg-accent text-accent-foreground")}>
+          <DropdownMenuItem asChild className={cn(row, !inMinistry && ministries.length > 0 && chosen)}>
             <Link href={personalHomePath} onClick={leave}>
               <span aria-hidden="true" className={cn(tile, !inMinistry && ministries.length > 0 && "bg-popover text-foreground")}><UserRound className={iconSize} /></span>
               <span className="min-w-0 flex-1 truncate">{menu("personalApp")}</span>
