@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { campaignBoards, campaigns, campaignTasks, communityMemberships, communityPosts, contacts, crmTasks, newsletterCampaigns,
+import { taskProjects, campaigns, communityMemberships, communityPosts, contacts, crmTasks, newsletterCampaigns,
   socialPosts, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
@@ -138,15 +138,15 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     if (wants("newsletter") && newsletterEnabled() && may("newsletter:analytics")) home.newsletter = await newsletterChart(tx, tenant, now);
     if (wants("tasks") && may("tasks:read")) {
       const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: crmTasks.dueAt }).from(crmTasks)
-        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt)))
+        .where(and(eq(crmTasks.tenantId, tenant), isNull(crmTasks.campaignId), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt)))
         .orderBy(asc(crmTasks.dueAt), desc(crmTasks.createdAt), asc(crmTasks.id));
       home.tasks = assigned.map(row => ({ ...row, due: row.due?.toISOString() ?? null, source: "crm" }));
     }
     if (wants("tasks") && may("campaigns:read")) {
-      const assigned = await tx.select({ id: campaignTasks.id, title: campaignTasks.title, due: campaignTasks.dueDate, campaignId: campaignTasks.campaignId }).from(campaignTasks)
-        .innerJoin(campaigns, and(eq(campaigns.tenantId, campaignTasks.tenantId), eq(campaigns.id, campaignTasks.campaignId)))
-        .where(and(eq(campaignTasks.tenantId, tenant), eq(campaignTasks.assigneeId, actor), ne(campaignTasks.status, "done"), isNull(campaigns.archivedAt)))
-        .orderBy(asc(campaignTasks.dueDate), desc(campaignTasks.createdAt), asc(campaignTasks.id));
+      const assigned = await tx.select({ id: crmTasks.id, title: crmTasks.title, due: campaignDay, campaignId: campaigns.id }).from(crmTasks)
+        .innerJoin(campaigns, and(eq(campaigns.tenantId, crmTasks.tenantId), eq(campaigns.id, crmTasks.campaignId)))
+        .where(and(eq(crmTasks.tenantId, tenant), eq(crmTasks.assigneeUserId, actor), ne(crmTasks.status, "done"), isNull(crmTasks.archivedAt), isNull(campaigns.archivedAt)))
+        .orderBy(asc(campaignDay), desc(crmTasks.createdAt), asc(crmTasks.id));
       home.tasks = [...home.tasks ?? [], ...assigned.map(row => ({ ...row, source: "campaign" as const }))];
     }
     if (wants("social") && SOCIAL_INTEGRATION_ENABLED && may("social:schedule")) {
@@ -167,15 +167,15 @@ export function campaignSummary(db: Database, actor: string, workspace: string, 
     const [owned] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenant), eq(campaigns.id, campaignId)));
     if (!owned) throw new AccessError(404, message("Campaigns.notFound"));
     const date = utcDay(now), point = <T>(value: T) => [{ date, value }];
-    const departments = await tx.select({ department: campaignBoards.department,
-      done: sql<number>`count(${campaignTasks.id}) filter (where ${campaignTasks.status}='done')::int`,
-      open: sql<number>`count(${campaignTasks.id}) filter (where ${campaignTasks.status}<>'done')::int` })
-      .from(campaignBoards).leftJoin(campaignTasks, and(eq(campaignTasks.tenantId, campaignBoards.tenantId),
-        eq(campaignTasks.campaignId, campaignBoards.campaignId), eq(campaignTasks.boardId, campaignBoards.id)))
-      .where(and(eq(campaignBoards.tenantId, tenant), eq(campaignBoards.campaignId, campaignId)))
-      .groupBy(campaignBoards.department).orderBy(campaignBoards.department);
+    const departments = await tx.select({ department: taskProjects.department,
+      done: sql<number>`count(${crmTasks.id}) filter (where ${crmTasks.status}='done')::int`,
+      open: sql<number>`count(${crmTasks.id}) filter (where ${crmTasks.status}<>'done')::int` })
+      .from(taskProjects).leftJoin(crmTasks, and(isNull(crmTasks.archivedAt), eq(crmTasks.isMilestone, false), eq(crmTasks.tenantId, taskProjects.tenantId),
+        eq(crmTasks.campaignId, taskProjects.campaignId), eq(crmTasks.projectId, taskProjects.id)))
+      .where(and(eq(taskProjects.tenantId, tenant), eq(taskProjects.campaignId, campaignId)))
+      .groupBy(taskProjects.department).orderBy(taskProjects.department);
     const result: CampaignSummary = { campaignId, smallGroupLabel: smallGroupLabel(),
-      tasks: departments.map(row => ({ department: row.department, done: point(mask(row.done)), open: point(mask(row.open)) })) };
+      tasks: departments.map(row => ({ department: row.department!, done: point(mask(row.done)), open: point(mask(row.open)) })) };
     const budget = await budgetSummaryOf(tx, tenant, campaignId);
     if (budget) result.budget = { currency: budget.currency, planned: point(budget.plannedCents), spent: point(budget.spentCents) };
     if (fundraisingEnabled() && mayRead(tenant, access, "fundraising:read")) {
@@ -192,3 +192,5 @@ export function campaignSummary(db: Database, actor: string, workspace: string, 
     return result;
   });
 }
+
+const campaignDay = sql<string | null>`(${crmTasks.dueAt} at time zone 'UTC')::date::text`;
