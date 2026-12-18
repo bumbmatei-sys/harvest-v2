@@ -94,7 +94,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
             return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && chosen)}>
               <Link href={ministryHref(item.tenantId)} aria-current={active ? "true" : undefined} onClick={leave}>
                 <span aria-hidden="true" className={cn(tile, active && "bg-popover text-foreground")}>{ministryInitials(item.name)}</span>
-                <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "opacity-75" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
+                <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "text-accent-foreground" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
                 {active && <Check aria-hidden="true" className={cn(iconSize, "text-accent-foreground")} />}
               </Link>
             </DropdownMenuItem>;
