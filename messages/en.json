@@ -1551,7 +1551,7 @@
     "callAction": "Call",
     "lastActivityColumn": "Last activity",
     "tagsColumn": "Tags",
-    "importSpreadsheet": "Import a spreadsheet",
+    "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
     "savedLists": "Saved lists"
   },

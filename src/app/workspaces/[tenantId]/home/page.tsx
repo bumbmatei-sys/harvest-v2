@@ -131,15 +131,15 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
   if (quick.length > 0) blocks.push({ id: "quick", on: "phone", labelledBy: "home-quick", node: <>
     <h2 id="home-quick" className="sr-only">{t("edit.quick")}</h2>
-    <QuickActionTiles labelledBy="home-quick" tiles={quick} testId="home-quick" shape={unified ? "pill" : "tile"} />
+    <QuickActionTiles labelledBy="home-quick" tiles={quick} testId="home-quick" shape={unified ? "card" : "tile"} />
   </> });
   if (figures.length > 0) blocks.push({ id: "figures", on: "phone", labelledBy: "home-figures", node: <>
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
   if (home.notifications) blocks.push({ id: "notifications", on: notices ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
-    <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
-    {notices ? <HomeNotifications tenantId={tenantId} initial={notices} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
+    <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
+    {notices ? <HomeNotifications key={notices.items.map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
   // Today's schedule is the day's events; My tasks is the rest of today's focus (the founder's Home Today order, 18 Dec 2026).
   const scheduleRows = focus.filter((row) => row.kind === "event"), taskFocus = focus.filter((row) => row.kind !== "event");
@@ -184,8 +184,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
   placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
     <div className="min-w-0">
-      <p className="text-2xl font-semibold [[data-unified-phone]_&]:text-[23px] [[data-unified-phone]_&]:font-bold [[data-unified-phone]_&]:tracking-[-0.85px] [[data-unified-phone]_&]:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
-      <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:mt-[3px] [[data-unified-phone]_&]:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone: home.timeZone })}</p>
+      <p className="text-2xl font-semibold [[data-unified-phone]_&]:max-lg:text-[23px] [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.85px] [[data-unified-phone]_&]:max-lg:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
+      <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
     {unified && editHome}
   </div> });

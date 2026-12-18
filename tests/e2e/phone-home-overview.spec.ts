@@ -71,12 +71,13 @@ test("phone Home overview: communities, figures, notifications and today's focus
     if (!box) continue;
     const hit = await target.evaluate((el, y) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2;
       return [y - 21, y + 21].every((at) => { const found = document.elementFromPoint(x, at); return !!found && (found === el || el.contains(found)); }); }, box.y + box.height / 2);
-    expect(hit || box.height >= 44, `${await target.textContent()} tap target`).toBe(true);
+    expect(hit || box.height >= 44, `${await target.textContent()} tap target ${await target.getAttribute("href")} ${JSON.stringify(box)}`).toBe(true);
   }
 
   await main.evaluate((el) => el.scrollTo(0, 0));
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
+    await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; }); });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${mode} overflow`).toBe(true);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${mode} axe`).toEqual([]);
@@ -95,9 +96,18 @@ test("phone Home overview: communities, figures, notifications and today's focus
 
   // Mark all as read clears the dots through the existing notification endpoint, and stays cleared after a reload.
   await scheme(page, "light");
-  await main.getByRole("button", { name: "Mark all as read" }).click();
-  await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
-  await expect(main.getByRole("button", { name: "All caught up" })).toBeDisabled();
+  if (unifiedNavOn) {
+    // The reference has no Mark all row: each notice opens a sheet with Open and Mark as read.
+    for (let left = await main.locator("[data-home-notifications] [data-unread-dot]").count(); left > 0; left--) {
+      await main.locator("[data-home-notifications] [data-unread] ").first().click();
+      await page.getByRole("button", { name: "Mark as read" }).click();
+      await expect(main.locator("[data-home-notifications] [data-unread-dot]")).toHaveCount(left - 1);
+    }
+  } else {
+    await main.getByRole("button", { name: "Mark all as read" }).click();
+    await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "All caught up" })).toBeDisabled();
+  }
   await page.reload();
   await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
   expect(errors).toEqual([]);

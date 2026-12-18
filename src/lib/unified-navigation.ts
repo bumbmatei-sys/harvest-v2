@@ -58,8 +58,8 @@ export const destinationDefs: readonly DestinationDef[] = [
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
-    { id: "finance", label: "navFinance", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
-    { id: "products", label: "products", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
+    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
     { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
     { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
     { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },

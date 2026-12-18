@@ -36,10 +36,10 @@ export function HomeNotifications({ tenantId, initial, sheets }: { tenantId: str
   }
 
   return (
-    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 [[data-unified-phone]_&]:rounded-[17px]">
+    <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 [[data-unified-phone]_&]:max-lg:rounded-[17px]">
       <NotificationRows tenantId={tenantId} items={items} sheets={sheets} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}
-      <div className={cn("flex justify-end px-1.5", items.length > 0 && "border-t")}>
+      <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
         <Button variant="ghost" onClick={() => void markAllRead()} disabled={unread === 0 || busy} className="text-muted-foreground text-xs font-normal">
           {unread > 0 && <CheckCheck aria-hidden="true" />}
           {unread > 0 ? t("markAllRead") : t("allCaughtUp")}
@@ -79,7 +79,7 @@ export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, on
   const format = useFormatter(), now = useNow({ updateInterval: 60_000 });
   const rowClass = "hover:bg-muted/50 relative flex min-h-[54px] items-center gap-[11px] px-3.5 py-[13px] outline-none transition-colors focus-visible:bg-muted/50";
   const Row = (children: React.ReactNode) => actions
-    ? <HomeRowSheet title={title} detail={type} actions={actions} data-unread={unread ? "" : undefined} data-home-sheet-row="notice" className={rowClass}>{children}</HomeRowSheet>
+    ? <HomeRowSheet title={title} href={href} detail={type} actions={actions} data-unread={unread ? "" : undefined} data-home-sheet-row="notice" className={rowClass}>{children}</HomeRowSheet>
     : <Link href={href} onClick={onOpen} data-unread={unread ? "" : undefined} className={rowClass}>{children}</Link>;
   return (
     <li>
