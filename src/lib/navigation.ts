@@ -15,7 +15,9 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
-  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast" | "createCommunityPost";
+  | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneUpcoming" | "phonePast" | "createCommunityPost"
+  // Unified navigation (founder direction #586/#587, 17 Dec 2026): the Manage destination and the section names the five destinations add.
+  | "navSocialDashboard" | "navSocialAnalytics" | "navNewsletterDashboard" | "navNewsletterAnalytics" | "navManage" | "navToday" | "navMyTasks" | "navProjects" | "navConnections" | "navAll" | "navEmail" | "navTeam" | "navContent" | "navPages" | "navFinance" | "navFiles" | "navAutomations" | "navSections";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];

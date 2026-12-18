@@ -37,7 +37,7 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(dealId).success) return <AccessState missing kind="deal" href={back} />;
   const result = await Promise.all([getWorkspace(getDb(), session.user.id, tenantId), getDeal(getDb(), session.user.id, tenantId, dealId), getTimeline(getDb(), session.user.id, tenantId, "deal", dealId)])
     .catch((error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
-  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} kind="deal" href={result.status === 404 ? back : "/workspaces"} />;
+  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} kind="deal" href={result.status === 404 ? back : "/"} />;
   const [workspace, { deal, pipeline, members, today }, timeline] = result;
   const writable = can(workspace.role, "opportunities:write") && !deal.archivedAt;
   const stage = pipeline.stages.find((item) => item.id === deal.stageId)!;

@@ -5,6 +5,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectBackLinkAligned, expectFullWidthShell } from "./helpers/layout";
+import { openPage, pageLink } from "./helpers/unified-nav";
 
 // CRM-01/02 browser proof: real database, real routes, mocked email only.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -143,9 +144,9 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await page.goto(`${root}/contacts`);
   await expect(page).toHaveURL(`${root}/crm/people`);
   await expect(page.getByRole("heading", { name: "Every connection starts somewhere" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pageLink(page, "People", { section: "People" })).toHaveAttribute("aria-current", "page");
   await both(page, "people-empty");
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Organizations", exact: true }).click();
+  await openPage(page, "Organizations", { section: "People", tab: "Organizations" });
   await expect(page.getByRole("heading", { name: "No organizations yet" })).toBeVisible();
   await both(page, "companies-empty");
 
@@ -282,7 +283,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await expect(page.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await both(page, "people-no-results");
   await page.goto(`${root}/crm/people?sort=sideways`);
-  await expect(page.getByText("This view has settings that are no longer valid, so the default view is shown.")).toBeVisible();
+  await expect(page.getByText("This list has settings that are no longer valid, so the default list is shown.")).toBeVisible();
 
   // Companies list, duplicate domain conflict and its recovery link.
   await page.goto(`${root}/crm/companies`);
@@ -385,11 +386,11 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
       if (label === "tablet") await both(page, `${name}-tablet`);
     }
     if (label === "tablet") {
-      // At ~688px People keeps Name, Company and Email; lower-priority columns wait for room.
+      // At ~688px People keeps Name, Email and Phone (the tags and later columns wait for room; People list, 17 Dec 2026).
       await page.goto(`${root}/crm/people`);
-      await expect(page.getByRole("columnheader", { name: "Organization" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Email", exact: true })).toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "Email marketing" })).toBeHidden();
+      await expect(page.getByRole("columnheader", { name: "Phone", exact: true })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Tags", exact: true })).toBeHidden();
       await expectFullWidthShell(page);
     }
   }

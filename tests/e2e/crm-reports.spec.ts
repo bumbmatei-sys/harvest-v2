@@ -2,8 +2,10 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
+import { ministryOwnedBy } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
+import { openPage } from "./helpers/unified-nav";
 
 // CRM reports browser proof: figures from seeded data, role scopes, period switching by keyboard, the "fewer than 5" display, access denial,
 // and axe plus overflow checks at 360, 768 and 1280 in light and dark. Run it with and without HARVEST_SHELL_MODES=disabled.
@@ -43,7 +45,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await mkdir(evidence, { recursive: true });
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await signIn(page);
+  const ownerEmail = await signIn(page);
   const workspace = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest reports browser ministry" });
   expect(workspace.status).toBe(201);
   const tenantId = workspace.body.tenantId as string, root = `/workspaces/${tenantId}`, apiRoot = `/api${root}`;
@@ -72,7 +74,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
 
   // Owner: sidebar entry, ministry totals, real numbers.
   await page.goto(`${root}/crm/tasks`);
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Reports", exact: true }).click();
+  await openPage(page, "Reports", { section: "Reports" });
   await expect(page).toHaveURL(`${root}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { level: 1, name: /Reports/ })).toBeVisible();
@@ -145,8 +147,9 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   expect(JSON.stringify(memberReport.body)).not.toMatch(/Synthetic|@example/);
 
   // A ministry with nothing yet: an honest empty state, not a wall of zero charts.
-  const empty = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest reports empty ministry" });
-  await page.goto(`/workspaces/${empty.body.tenantId}/crm/reports`);
+  // One owned ministry per account: a second ministry belongs to someone else, with this person as its admin.
+  const emptyTenant = await ministryOwnedBy(browser, ownerEmail, "Harvest reports empty ministry");
+  await page.goto(`/workspaces/${emptyTenant}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { name: "Nothing to report in this period" })).toBeVisible();
   for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `owner-empty-${mode}`); }

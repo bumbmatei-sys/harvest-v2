@@ -31,14 +31,12 @@ test("ministry type at creation, in settings, and read-only for viewers", async 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
-  await page.goto("/workspaces");
+  await page.goto("/workspaces/new");
 
-  // The API refuses a ministry without a type; the form asks for one.
-  expect((await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "No type" } })).status()).toBe(400);
-  // Submitting an empty form shows each message beside its field and one summary; nothing is sent.
+  // The ministry type is optional (17 Dec 2026): an empty form asks only for the name, and nothing is sent.
   await page.getByRole("button", { name: "Create ministry", exact: true }).click();
   await expect(page.getByText("Enter a ministry name.", { exact: true })).toBeVisible();
-  await expect(page.getByText("Choose a ministry type.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Choose a ministry type.", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "Fix the highlighted fields and try again." })).toBeVisible();
   await expect(page.getByLabel("Ministry name")).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Ministry name").fill("Grace Mission");
@@ -46,7 +44,11 @@ test("ministry type at creation, in settings, and read-only for viewers", async 
   await shoot(page, "create");
   await page.getByRole("radio", { name: "Evangelist or missionary", exact: true }).check();
   await page.getByRole("button", { name: "Create ministry", exact: true }).click();
-  await expect(page.getByText("Grace Mission", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  // One owned ministry per account: a second one is refused with the typed message (17 Dec 2026).
+  const second = await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Second ministry" } });
+  expect(second.status()).toBe(409);
+  expect((await second.json()).error).toBe("You already own a ministry. Each account can own one ministry.");
 
   const tenant = (await (await page.request.get("/api/workspaces")).json()).find((item: { name: string }) => item.name === "Grace Mission").tenantId as string;
   await page.goto(`/workspaces/${tenant}/crm/people`);

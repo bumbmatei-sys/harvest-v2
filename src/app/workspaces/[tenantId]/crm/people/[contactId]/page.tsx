@@ -63,7 +63,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(contactId).success) return <AccessState missing href={back} />;
   const result = await Promise.all([getWorkspace(getDb(), session.user.id, tenantId), getContact(getDb(), session.user.id, tenantId, contactId), getTimeline(getDb(), session.user.id, tenantId, "person", contactId), getRecordCustomFields(getDb(), session.user.id, tenantId, "person", contactId), associationPermissions(getDb(), session.user.id, tenantId, contactId)])
     .catch((error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
-  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} href={result.status === 404 ? back : "/workspaces"} />;
+  if (!Array.isArray(result)) return <AccessState missing={result.status === 404} href={result.status === 404 ? back : "/"} />;
   const [workspace, contact, activity, custom, permissions] = result, writable = can(workspace.role, "contacts:write"), controls = consentControls(workspace.role);
   const related = can(workspace.role, "opportunities:read") ? await listRelatedDeals(getDb(), session.user.id, tenantId, "person", contactId) : null;
   // Giving tab (manual giving, 10 Dec 2026): owners and admins (giving:read_donors), wherever fundraising is on; nobody else sees the tab.

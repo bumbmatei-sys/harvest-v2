@@ -1,3 +1,4 @@
+import { stagingScreens } from "./staging-screens";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { checkCapacity } from "./plans";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { automationCreate, automationPatch, type AutomationStep } from "../lib/n
 
 /** Hard-off: automations exist only outside production and only while the flag is set; sending goes to the synthetic provider only. */
 export function newsletterAutomationsEnabled(env: Record<string, string | undefined> = process.env) {
-  return newsletterEnabled(env) && env.VERCEL_ENV !== "production" && env.HARVEST_NEWSLETTER_AUTOMATIONS === "1";
+  return newsletterEnabled(env) && env.VERCEL_ENV !== "production" && (stagingScreens(env) || env.HARVEST_NEWSLETTER_AUTOMATIONS === "1");
 }
 export function requireAutomationsEnabled() {
   if (!newsletterAutomationsEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));

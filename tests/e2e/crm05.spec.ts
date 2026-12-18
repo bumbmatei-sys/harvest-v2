@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
 import { openRecordTab } from "./helpers/phone-menu";
+import { openPage } from "./helpers/unified-nav";
 
 // CRM-05 browser proof: follow-up task from a deal, my tasks, keyboard completion,
 // unified timeline (task + note + audit), person note after reload, notifications,
@@ -82,7 +83,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await both(page, "deal-task-on-record");
 
   // My tasks: the sidebar entry opens "assigned to me, open".
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Tasks" }).click();
+  await openPage(page, "Tasks", { section: "My tasks" });
   await expect(page).toHaveURL(`${root}/crm/tasks`);
   const list = page.getByRole("list", { name: "Tasks" });
   await expect(list.getByText("Synthetic follow-up call")).toBeVisible();

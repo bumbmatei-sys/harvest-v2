@@ -1,0 +1,126 @@
+import { House, Inbox, LayoutGrid, Megaphone, UsersRound, type LucideIcon } from "lucide-react";
+import type { Audience } from "./audience";
+import { navEntries, visibleTo, type NavEntry, type NavFeature, type NavItem, type NavLabelKey } from "./navigation";
+
+/**
+ * Unified navigation (founder direction, PRs #586 and #587, 17 Dec 2026): five destinations, the same on phone and desktop. This file is only
+ * the grouping layer over the existing registry (`navEntries`): it names which page lives in which section, and the resolver below applies the
+ * registry's own rules (permission, area grant, audience, feature switch, planned) so nothing becomes visible that the old menus hid. Routes do
+ * not move: a menu change, not a route change. The old resolvers stay for the switch's off position.
+ */
+export type DestinationId = "home" | "connect" | "inbox" | "publish" | "manage";
+export type NavScreen = "desktop" | "phone";
+/**
+ * A page of a section: a registry entry id, or one that only one screen lists (the desktop's My tasks and Reports; the phone-only pages). `label` names the
+ * page in the tab row when the entry's own label would repeat inside the section (the Social and Newsletter dashboards and analytics).
+ */
+export type PageRef = string | { id: string; screen?: NavScreen; label?: NavLabelKey };
+export type SectionDef = {
+  id: string; label: NavLabelKey;
+  /** In order. A section opens on its first visible page; the others are the in-screen tab row (never a third persistent bar). */
+  pages: readonly PageRef[];
+  /** Only this screen lists the section (desktop's My tasks and Reports). */
+  screen?: NavScreen;
+  /** Named by the founder's target but with no page yet (Inbox All and Team). Never rendered or linked; the module that builds the page removes this. */
+  planned?: true;
+};
+export type DestinationDef = { id: DestinationId; label: NavLabelKey; icon: LucideIcon; sections: readonly SectionDef[] };
+
+export const destinationDefs: readonly DestinationDef[] = [
+  { id: "home", label: "phoneHome", icon: House, sections: [
+    { id: "today", label: "navToday", pages: ["homeOverview"] },
+    { id: "myTasks", label: "navMyTasks", screen: "desktop", pages: ["tasks"] },
+    { id: "calendar", label: "calendar", pages: ["calendar", "events"] },
+    { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
+  ] },
+  { id: "connect", label: "connect", icon: UsersRound, sections: [
+    { id: "people", label: "people", pages: ["people", "companies", "pipelines", "volunteers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
+    // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
+    { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
+    { id: "communities", label: "communities", pages: ["communities"] },
+    { id: "connections", label: "navConnections", pages: ["connectLinks", "responses", "crmForms", "signupForms", "followUp", "referrals"] },
+  ] },
+  { id: "inbox", label: "inbox", icon: Inbox, sections: [
+    { id: "all", label: "navAll", planned: true, pages: [] },
+    { id: "email", label: "navEmail", pages: ["mail"] },
+    { id: "social", label: "phoneSocial", pages: ["inbox"] },
+    { id: "team", label: "navTeam", planned: true, pages: [] },
+  ] },
+  { id: "publish", label: "phonePublish", icon: Megaphone, sections: [
+    // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).
+    { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
+    { id: "calendar", label: "calendar", pages: ["planner"] },
+    { id: "pages", label: "navPages", // The Ministry page opens first: Link in bio is an editor that takes the sidebar over and hides the tab row, so it could not reach the other.
+    pages: ["churchProfile", "linkInBio"] },
+    { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
+      { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
+  ] },
+  { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
+    { id: "finance", label: "navFinance", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
+    { id: "products", label: "products", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
+    { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
+    { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },
+  ] },
+];
+
+/**
+ * Registry entries that are deliberately not in the five destinations: Settings and its sub-pages stay in the profile menu (founder: "Settings, the
+ * profile and the ministry switcher stay in the profile menu"), and Discover's desktop browse page is the pinned shortcut under Create.
+ */
+export const profileMenuEntryIds: readonly string[] = ["socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings"];
+export const discoverShortcutEntryId = "discoverBrowse";
+
+const refId = (ref: PageRef) => typeof ref === "string" ? ref : ref.id;
+const refOn = (ref: PageRef, screen: NavScreen) => typeof ref === "string" || ref.screen === undefined || ref.screen === screen;
+const refLabel = (section: SectionDef, id: string) => section.pages.map((ref) => typeof ref === "string" ? null : ref).find((ref) => ref?.id === id)?.label;
+/** Whether the registry lists this entry on the screen at all (phone-only entries and desktop-only entries). */
+export const entryOnScreen = (entry: NavEntry, screen: NavScreen) => screen === "phone" ? entry.screen !== "desktop" : !entry.phoneOnly && entry.screen !== "phone";
+/** Section pages for one screen, as entry ids in order. */
+export const sectionPageIds = (section: SectionDef, screen: NavScreen): string[] => section.planned || (section.screen && section.screen !== screen) ? [] : section.pages.filter((ref) => refOn(ref, screen)).map(refId);
+/** Where an entry lives on a screen, or null when no section lists it there. */
+export function unifiedPlacement(entryId: string, screen: NavScreen): { destination: DestinationId; section: string } | null {
+  for (const destination of destinationDefs) for (const section of destination.sections) if (sectionPageIds(section, screen).includes(entryId)) return { destination: destination.id, section: section.id };
+  return null;
+}
+
+export type UnifiedSection = { id: string; label: NavLabelKey; /** The section's first page that keeps the shell (Mail and Inbox take the sidebar over). */ href: string; active: boolean; pages: NavItem[] };
+export type UnifiedDestination = { id: DestinationId; label: NavLabelKey; icon: LucideIcon; /** The remembered section's page, else the first section's. */ href: string; active: boolean; sections: UnifiedSection[] };
+export type UnifiedNavigation = {
+  destinations: UnifiedDestination[]; destination: UnifiedDestination | null; section: UnifiedSection | null;
+  /** The desktop's pinned Discover row (not a destination). */
+  discover: NavItem | null;
+  /** The open section's pages as the in-screen tab row: only on one of the section's own list pages and only when there is more than one. */
+  tabs: NavItem[];
+};
+type Viewer = { tenantId: string; role?: string; audience?: Audience | null; features?: readonly NavFeature[] };
+export type UnifiedViewer = Viewer & { pathname: string; screen: NavScreen; /** The last section opened in each destination (per ministry and person). */ last?: Partial<Record<DestinationId, string>> };
+const item = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: string; audience?: Audience | null; pathname: string }): NavItem => ({
+  id: entry.id, label: (audience && entry.audienceLabels?.[audience]) || entry.label, icon: entry.icon, href: `/workspaces/${tenantId}${entry.path}`, active: entry.match(pathname),
+});
+
+/**
+ * The menu for one viewer on one screen. A section with no page this viewer may see is left out, and so is a destination with no section: nobody is
+ * shown a dead link, and the server still enforces access on every route.
+ */
+export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, features = [], screen, last = {} }: UnifiedViewer, entries: readonly NavEntry[] = navEntries): UnifiedNavigation {
+  const visible = new Map(entries.filter((entry) => entryOnScreen(entry, screen) && visibleTo(entry, role, audience, features)).map((entry) => [entry.id, entry]));
+  const destinations = destinationDefs.map((def): UnifiedDestination | null => {
+    const sections = def.sections.map((sectionDef): UnifiedSection | null => {
+      const live = sectionPageIds(sectionDef, screen).flatMap((id) => visible.get(id) ?? []);
+      if (!live.length) return null;
+      const pages = live.map((entry) => ({ ...item(entry, { tenantId, audience, pathname }), ...(refLabel(sectionDef, entry.id) ? { label: refLabel(sectionDef, entry.id)! } : {}) }));
+      // A section opens on its first page that keeps the shell: Mail and the social Inbox take the whole sidebar over.
+      const landing = live.findIndex((entry) => !entry.exitTo);
+      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: pages.some((page) => page.active), pages };
+    }).filter((section): section is UnifiedSection => section !== null);
+    if (!sections.length) return null;
+    const remembered = sections.find((section) => section.id === last[def.id]);
+    return { id: def.id, label: def.label, icon: def.icon, href: (remembered ?? sections[0]).href, active: sections.some((section) => section.active), sections };
+  }).filter((destination): destination is UnifiedDestination => destination !== null);
+  const destination = destinations.find((candidate) => candidate.active) ?? null;
+  const section = destination?.sections.find((candidate) => candidate.active) ?? null;
+  const discoverEntry = screen === "desktop" ? visible.get(discoverShortcutEntryId) : undefined;
+  const onList = section !== null && section.pages.some((page) => page.href === pathname);
+  return { destinations, destination, section, discover: discoverEntry ? item(discoverEntry, { tenantId, audience, pathname }) : null, tabs: section && onList && section.pages.length > 1 ? section.pages : [] };
+}

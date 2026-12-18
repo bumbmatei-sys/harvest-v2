@@ -47,15 +47,20 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   await signIn(page);
 
   // A ministry made in the browser takes the browser's time zone; one made through the API with no zone reads UTC.
-  await page.goto("/workspaces");
+  await page.goto("/workspaces/new");
   await page.getByLabel("Ministry name").fill("Harvest follow-ups browser ministry");
   await page.getByRole("radio", { name: "Church", exact: true }).check();
   await page.getByRole("button", { name: "Create ministry", exact: true }).click();
-  await expect(page.getByText("Harvest follow-ups browser ministry", { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
   const list = (await (await page.request.get("/api/workspaces")).json()) as { name: string; tenantId: string; timeZone: string }[];
   const created = list.find((item) => item.name === "Harvest follow-ups browser ministry")!;
   expect(created.timeZone).toBe("Pacific/Auckland");
-  const plain = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest follow-ups API ministry" });
+  // One owned ministry per account (17 Dec 2026): the API ministry belongs to another person.
+  const otherContext = await browser.newContext({ baseURL: origin });
+  const otherOwner = await otherContext.newPage();
+  await signIn(otherOwner);
+  const plain = await api(otherOwner, "post", "/api/workspaces", { audience: "church", name: "Harvest follow-ups API ministry" });
+  await otherContext.close();
   expect(plain.status).toBe(201);
   expect(plain.body.timeZone).toBe("UTC");
   const tenantId = created.tenantId, root = `/workspaces/${tenantId}`, apiRoot = `/api${root}`;

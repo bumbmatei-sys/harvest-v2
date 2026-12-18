@@ -1,6 +1,6 @@
 {
   "id": "c38ba110-2d52-4e68-a376-f1c5499bdc9b",
-  "prevId": "c0086bb3-9a6c-40ca-b6d1-8b5165a7cb66",
+  "prevId": "f5da3a20-88be-4cdb-8ee2-862ed0df6874",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19722,7 +19722,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -51643,6 +51643,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -51684,6 +51690,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "volunteer_roles",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -51695,9 +51716,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "campaign_department_role": {
+          "name": "campaign_department_role",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "department"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "campaign_department_required": {
+          "name": "campaign_department_required",
+          "value": "\"volunteer_roles\".\"campaign_id\" is null or \"volunteer_roles\".\"department\" is not null"
+        },
         "volunteer_role_name": {
           "name": "volunteer_role_name",
           "value": "length(btrim(\"volunteer_roles\".\"name\")) between 1 and 120 and length(\"volunteer_roles\".\"description\") <= 2000"
@@ -51931,6 +51966,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "leader": {
+          "name": "leader",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "start_date": {
           "name": "start_date",

@@ -7,6 +7,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Building2, ChevronRight, CirclePlusIcon, LogOut, Settings, type LucideIcon } from "lucide-react";
 import { modeAvailability, resolveMode, resolveModeNavigation, resolveNavigation, resolvePhoneNavigation, resolveSidebarTop, sectionLabel, type NavFeature, type NavItem, type NavMode, type PhoneCreateGroup } from "@/lib/navigation";
+import { resolveUnifiedNavigation, type UnifiedDestination, type UnifiedNavigation } from "@/lib/unified-navigation";
+import { parseLastSections, readLastSections, subscribeLastSections, withVisited, writeLastSections } from "@/lib/unified-nav-memory";
+import { SectionTabs } from "@/components/shell/section-tabs";
 import { PhoneCreateMenu } from "@/components/phone-nav/create-menu";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
 import { PhoneBackButton, PhoneDock, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
@@ -34,12 +37,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { MinistrySearchDialog, MinistrySwitcher } from "@/components/ministry-switcher";
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { useSettings } from "@/components/settings/settings-context";
+import { PlanUsageMenuLine } from "@/components/plan/plan-usage-menu";
+import { PlanLimitListener } from "@/components/plan/plan-limit-listener";
 import { ShellHeaderSlot } from "@/components/shell-header-slot";
 import { SidePane, SidePaneAssistantButton } from "@/components/side-pane/side-pane";
 import { SidePaneProvider } from "@/components/side-pane/side-pane-context";
 import { cn } from "@/lib/utils";
 import type { ShellSettings } from "@/lib/settings-sections";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { IntentLink } from "@/components/intent-link";
 
 type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number };
@@ -110,6 +115,51 @@ function SectionDot({ active, className }: { active: boolean; className?: string
   return <span aria-hidden="true" data-nav-dot={active ? "active" : ""} className={cn("size-[7px] shrink-0 rounded-full border", active ? "border-primary bg-primary" : "border-sidebar-foreground/45 bg-sidebar", className)} />;
 }
 /**
+ * A destination of the unified menu (founder direction, 17 Dec 2026): the same section look as SectionGroup (icon header, pages on a thin line with a
+ * dot each), but the header is a link that opens the destination's remembered section, and the chevron beside it opens and closes the list. In the icon
+ * rail the destination is its icon and opens a flyout of its sections. One level of sections; deeper pages are the in-screen tab row.
+ */
+function DestinationGroup({ destination, label, sections }: { destination: UnifiedDestination; label: string; sections: { id: string; label: string; href: string; active: boolean }[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  const { state, setOpenMobile, isMobile } = useSidebar();
+  // The open destination is unfolded and the others folded, so five destinations fit a laptop screen; the chevron overrides either way.
+  const [manual, setManual] = useState<boolean | null>(null);
+  const open = manual ?? destination.active;
+  const setOpen = setManual;
+  const Icon = destination.icon;
+  const icon = <Icon aria-hidden="true" />;
+  if (state === "collapsed" && !isMobile) return <SidebarMenuItem data-nav-section={label} data-nav-destination={destination.id}>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild><SidebarMenuButton tooltip={label} isActive={destination.active} className={menuButton}>{icon}<span className="sr-only">{label}</span></SidebarMenuButton></DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-48 rounded-[12px]">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{label}</DropdownMenuLabel>
+        {sections.map((section) => <DropdownMenuItem key={section.id} asChild className={cn("gap-2.5", section.active && "bg-accent text-accent-foreground")}>
+          <IntentLink href={section.href} aria-current={section.active ? "page" : undefined}><SectionDot active={section.active} />{section.label}</IntentLink>
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </SidebarMenuItem>;
+  return <Collapsible open={open} onOpenChange={setOpen} asChild className="group/collapsible">
+    <SidebarMenuItem data-nav-section={label} data-nav-destination={destination.id}>
+      <SidebarMenuButton asChild isActive={destination.active} tooltip={isMobile ? undefined : label} className={cn(menuButton, "pr-9")}>
+        <IntentLink href={destination.href} data-nav-destination-link="" onClick={() => setOpenMobile(false)}>{icon}<span className="min-w-0 flex-1 truncate">{label}</span></IntentLink>
+      </SidebarMenuButton>
+      <CollapsibleTrigger asChild><SidebarMenuAction aria-label={t(open ? "navCollapse" : "navExpand", { section: label })} className="top-1.5 size-8 lg:size-6">
+        <ChevronRight aria-hidden="true" className="size-[13px]! text-sidebar-foreground/60 transition-transform group-data-[state=open]/collapsible:rotate-90" /></SidebarMenuAction></CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenuSub className="mx-0 ml-4 mt-0.5 mb-1 gap-px pl-3 pr-0">
+          {sections.map((section) => <SidebarMenuSubItem key={section.id}>
+            <SectionDot active={section.active} className="absolute top-1/2 -left-4 -translate-y-1/2" />
+            <SidebarMenuSubButton asChild isActive={section.active} className="h-8 rounded-[8px] px-2 text-sm text-sidebar-foreground max-lg:min-h-11">
+              <IntentLink href={section.href} aria-current={section.active ? "page" : undefined} onClick={() => setOpenMobile(false)}><span>{section.label}</span></IntentLink>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>)}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </SidebarMenuItem>
+  </Collapsible>;
+}
+/**
  * The desktop sidebar's Create button (Shadcn UI Kit dashboard-shell8's Quick Create button, approved 2026-12-04): it opens the same create menu as
  * the phone's + button, with the same role filtering, from the left. Hidden on phones, where the phone menu has its own.
  */
@@ -151,6 +201,8 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   const searchPending = useRef(false), settingsPending = useRef(false);
   const settings = useSettings();
   const closeSidebar = () => setOpenMobile(false);
+  // Plan and usage is owners only (the plan read is owner only): the owner's menu carries the plan line and its Coming soon upgrade.
+  const owner = workspaces.find((item) => item.tenantId === selected)?.role === "owner";
   return <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
       <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className="shrink-0 p-0">
@@ -161,6 +213,7 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
       <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5"><span className="truncate text-sm font-medium">{name}</span>{!email.startsWith(`${name}@`) && <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>}</DropdownMenuLabel><DropdownMenuSeparator />
       <MinistrySwitcher ministries={workspaces} selected={selected} onNavigate={closeSidebar} onOpenSearch={() => { searchPending.current = true; setSearchOpen(true); }} />
       <DropdownMenuSeparator />
+      {owner && selected && <><PlanUsageMenuLine tenantId={selected} /><DropdownMenuSeparator /></>}
       <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => { settingsPending.current = true; closeSidebar(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" />{t("settings")}</DropdownMenuItem>
       <DropdownMenuItem asChild className="min-h-11 lg:min-h-0"><Link href="/profile" onClick={closeSidebar}>{t("profile")}</Link></DropdownMenuItem>
       <DropdownMenuSeparator /><BrandThemeMenu /><DropdownMenuSeparator />
@@ -171,6 +224,27 @@ function AccountMenu({ email, name, workspaces, selected, busy, container, onSig
   </>;
 }
 const modeNavId = "shell-mode-navigation";
+/**
+ * An open editor swaps the entry list for the item's own sidebar, and a page-owned contextual sidebar (Inbox) replaces the whole sidebar the same
+ * way, while `owns` (the menu that owns the page is the one shown). Focus follows the swap: into the frame's back arrow when it opens, back to the
+ * current entry when it closes. Never on first render, so a direct load keeps the page's own focus.
+ */
+function useSidebarSwap(owns: boolean) {
+  const editor = useEditorSidebar();
+  const editing = editor !== null && owns;
+  const portal = useContextualPortal();
+  const contextual = !editing && portal.spec !== null && owns;
+  const swapped = editing || contextual;
+  const wasSwapped = useRef(swapped);
+  useEffect(() => {
+    if (wasSwapped.current === swapped) return;
+    wasSwapped.current = swapped;
+    const root = document.querySelector<HTMLElement>(`#${modeNavId}`);
+    const target = swapped ? root?.querySelector<HTMLElement>("[data-contextual-back] a") : (root?.querySelector<HTMLElement>('a[aria-current="page"]') ?? root?.querySelector<HTMLElement>("a[href]"));
+    target?.focus();
+  }, [swapped]);
+  return { editor, editing, portal, contextual, swapped };
+}
 /** Per-mode sidebar (shell slice 2, behind a flag): the switcher plus the groups of the shown mode. Choosing a mode never navigates. */
 function ModeNavigation({ selected, workspace, pathname, features, create, announce }: { selected: string; workspace?: Workspace; pathname: string; features: readonly NavFeature[]; create: PhoneCreateGroup[]; announce: (message: string) => void }) {
   const t = useTranslations("ComponentsAppShell");
@@ -215,21 +289,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
   const modeLabel = t(modeLabelKey(mode));
   // An open editor swaps the entry list for the item's own sidebar while the owning mode is shown (mode === derived; previewing another mode shows
   // that mode's entries so the user is never trapped); the logo row and mode switcher stay.
-  const editor = useEditorSidebar();
-  const editing = editor !== null && mode === derived;
-  // A page-owned contextual sidebar (Inbox) replaces the whole sidebar the same way, under the same rule.
-  const portal = useContextualPortal();
-  const contextual = !editing && portal.spec !== null && mode === derived;
-  const swapped = editing || contextual;
-  // Focus follows the swap: into the frame's back arrow when it opens, back to the current entry when it closes. Never on first render, so a direct load keeps the page's own focus.
-  const wasSwapped = useRef(swapped);
-  useEffect(() => {
-    if (wasSwapped.current === swapped) return;
-    wasSwapped.current = swapped;
-    const root = document.querySelector<HTMLElement>(`#${modeNavId}`);
-    const target = swapped ? root?.querySelector<HTMLElement>("[data-contextual-back] a") : (root?.querySelector<HTMLElement>('a[aria-current="page"]') ?? root?.querySelector<HTMLElement>("a[href]"));
-    target?.focus();
-  }, [swapped]);
+  const { editor, editing, portal, contextual, swapped } = useSidebarSwap(mode === derived);
   const entries = <nav ref={navRef} id={modeNavId} aria-label={t("workspaceNavigationMode", { mode: modeLabel })} data-shell-mode={mode}>
       <SidebarCreate groups={create} />
       {top && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
@@ -237,7 +297,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
       </SidebarMenu></SidebarGroup>}
       <div data-mode-entries="">
       {mode === "operations" && <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-        <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
       </SidebarGroup>}
       {!isMobile && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {groups.filter((group) => !group.pinned).map((group) => <SectionGroup key={group.id} label={t(group.label)} icon={group.icon} items={group.items.map((item) => ({ ...item, label: t(item.label) }))} />)}
@@ -255,7 +315,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
     {/* One compact header row: logo left, mode icons right (a single mode needs no switcher). */}
     {!swapped && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
       <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-        <IntentLink href="/workspaces" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <IntentLink href="/" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
           <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
           <span className="truncate text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
         </IntentLink>
@@ -266,12 +326,56 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
       : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
   </>;
 }
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, phoneMenu = false, assistant = false, settings = {} }: {
+/**
+ * The unified menu's sidebar (founder direction, 17 Dec 2026): Create, the Discover shortcut, then the five destinations with their sections. It replaces
+ * the three-mode switcher and its per-mode groups; the editor and page-owned contextual sidebars still take the list over exactly as they did.
+ */
+function UnifiedNavigationView({ nav, create }: { nav: UnifiedNavigation; create: PhoneCreateGroup[] }) {
+  const t = useTranslations("ComponentsAppShell");
+  const { editor, editing, portal, contextual } = useSidebarSwap(true);
+  const entries = <nav id={modeNavId} aria-label={t("workspaceNavigation")} data-unified-nav="">
+    <SidebarCreate groups={create} />
+    <div data-mode-entries="">
+      <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
+        <SidebarMenu className="gap-px"><NavigationLink href="/" active={false} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+      </SidebarGroup>
+      <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
+        {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
+      </SidebarMenu></SidebarGroup>
+    </div>
+    {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px" data-sidebar-top="">
+      <NavigationLink href={nav.discover.href} active={nav.discover.active} label={t(nav.discover.label)} icon={<nav.discover.icon aria-hidden="true" />} />
+    </SidebarMenu></SidebarGroup>}
+  </nav>;
+  return <>
+    {!(editing || contextual) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
+      <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+        <IntentLink href="/" className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-md outline-none lg:min-h-0 focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+          <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
+          <span className="truncate text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
+        </IntentLink>
+      </div>
+    </SidebarHeader>}
+    <SidebarContent className="gap-0 pt-1">{editing && editor ? <EditingSidebar context={editor} id={modeNavId} />
+      : contextual && portal.spec ? <ContextualSidebar id={modeNavId} title={portal.spec.title} back={portal.spec.back} label={portal.spec.label} slotRef={portal.setSlot} /> : entries}</SidebarContent>
+  </>;
+}
+/** The in-screen tab row, except where the page owns the whole sidebar (an editor or the Inbox): those screens carry their own header and steps. Desktop only in this PR. */
+function UnifiedSectionTabs({ id, pages }: { id: string; pages: readonly NavItem[] }) {
+  const editor = useEditorSidebar();
+  const portal = useContextualPortal();
+  if (editor !== null || portal.spec !== null) return null;
+  return <SectionTabs id={id} pages={pages} className="max-lg:hidden" />;
+}
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
   /** Shell slice 2 flag: three-mode switcher and per-mode sidebar. Off renders the single sidebar exactly as before. */
   modeSwitcher?: boolean;
+  /** Unified menu (src/server/unified-nav.ts): five destinations with their sections in the sidebar instead of the mode switcher and its groups. Off keeps the earlier menus exactly. */
+  unifiedNav?: boolean;
+  /** The signed-in person's id, so the remembered sections are theirs on a shared device. */ memoryUser?: string;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
@@ -295,8 +399,18 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const displayName = name?.trim() || email.split("@")[0];
   const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
-  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/workspaces";
-  const section = pathname === "/profile" ? t("profile") : sectionKey ? t(sectionKey) : t("workspaces");
+  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/";
+  // Unified menu: the last section opened in each destination is remembered per ministry (storage is a convenience; the server snapshot is empty so the first render matches).
+  const memoryKey = `${selected ?? ""}.${memoryUser ?? ""}`;
+  const lastRaw = useSyncExternalStore(subscribeLastSections, () => readLastSections(memoryKey), () => "");
+  const last = useMemo(() => parseLastSections(lastRaw), [lastRaw]);
+  const unified = unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null;
+  useEffect(() => {
+    if (!unified || !selected) return;
+    const next = withVisited(last, unified);
+    if (next !== last) writeLastSections(memoryKey, next);
+  }, [unified, selected, last, memoryKey]);
+  const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
   const phone = phoneMenu && selected ? resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }) : null;
   const dock = phone?.dock ? phone : null;
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
@@ -321,20 +435,21 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const shell = <SidebarProvider defaultOpen={defaultOpen} data-hydrated={hydrated} className="h-dvh min-h-0 overflow-hidden bg-shell-canvas pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] has-data-[variant=inset]:bg-shell-canvas" style={{ "--sidebar-width": "272px", "--sidebar-width-icon": "48px" } as React.CSSProperties}>
     <WorkspaceTheme brandTheme={brandTheme} />
     {/* Not role=status: pages own that role for their own feedback, and the announcement is only for mode changes. */}
-    {modeSwitcher && <div aria-live="polite" aria-atomic="true" data-mode-announcer className="sr-only">{announcement}</div>}
+    {modeSwitcher && !unified && <div aria-live="polite" aria-atomic="true" data-mode-announcer className="sr-only">{announcement}</div>}
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skipToContent")}</a>
     <Sidebar variant="floating" collapsible="icon" className="p-[8px]">
       <div ref={setNavigationContainer} role="complementary" aria-label={t("workspaceSidebar")} className="flex h-full min-h-0 flex-col">
-        {!(modeSwitcher && selected) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
-          <SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" asChild className="h-[52px] rounded-none hover:bg-transparent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!"><Link href="/workspaces" className="flex h-[52px] items-center gap-1.5 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        {!((modeSwitcher || unified) && selected) && <SidebarHeader className="gap-0 p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
+          <SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" asChild className="h-[52px] rounded-none hover:bg-transparent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!"><Link href="/" className="flex h-[52px] items-center gap-1.5 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
-        {modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
+        {unified ? <UnifiedNavigationView nav={unified} create={createGroups} />
+        : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:px-0">
-            <SidebarMenu className="gap-px"><NavigationLink href="/workspaces" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
+            <SidebarMenu className="gap-px"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<Building2 aria-hidden="true" />} /></SidebarMenu>
           </SidebarGroup>
           {selected && resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
             {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
@@ -387,6 +502,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
           {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
+          {unified && unified.section && unified.tabs.length > 0 && <UnifiedSectionTabs id={`${unified.destination?.id}-${unified.section.id}`} pages={unified.tabs} />}
           {children}
         </div>
       </main>
@@ -398,8 +514,12 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     {dock && <PhoneDock nav={dock} />}
   </SidebarProvider>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
-  const withEditor = modeSwitcher && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
+  const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;
   // Phase 0 S5: one shared right-hand side pane on every ministry page (views open from the address; see src/lib/side-pane.ts).
   const withPane = <SidePaneProvider tenantId={workspace ? selected : undefined} switches={paneSwitches}>{withEditor}</SidePaneProvider>;
-  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>{withPane}</SettingsProvider>;
+  return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>
+    {withPane}
+    {/* The one "Limit reached" handler for every screen (plan-limit refusals from any API call). */}
+    <PlanLimitListener canSeePlans={workspace?.role === "owner"} />
+  </SettingsProvider>;
 }

@@ -1,5 +1,6 @@
 import { test, type Page } from "./helpers/test";
 import { adsSynced, adsWorkspace, audit, expect, releaseAfterEach } from "./helpers/ads";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Ads overview and flag-only rules against the real Ads routes and the in-memory test provider with invented accounts, campaigns and numbers. Nothing leaves the process: no network, no spend.
 test.use({ actionTimeout: 30_000, timezoneId: "UTC", reducedMotion: "reduce" });
@@ -27,7 +28,10 @@ test("ads overview: stat cards, chart, needs attention, account health, and flag
   await expect(page.getByRole("heading", { name: "Ads overview", exact: true })).toBeVisible();
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-    await expect(sidebar.getByRole("link", { name: "Ads", exact: true })).toHaveAttribute("data-active", "true");
+    // With the unified menu Ads is a tab of Publish's Content section.
+    // The overview is a page below the list, so the tab row is not drawn there: Content, the section that holds Ads, is the current one.
+    if (unifiedNavOn) await expect(sidebar.getByRole("link", { name: "Content", exact: true })).toHaveAttribute("aria-current", "page");
+    else await expect(sidebar.getByRole("link", { name: "Ads", exact: true })).toHaveAttribute("data-active", "true");
   }
   await expect(page.locator('[data-ads-ready="true"]')).toBeVisible();
 

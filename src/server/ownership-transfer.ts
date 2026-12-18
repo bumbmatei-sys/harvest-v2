@@ -5,6 +5,7 @@ import { crmNotifications } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
+import { refuseSecondOwnedMinistry } from "./workspaces";
 
 export const transferInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("offer"), recipientUserId: z.string().min(1).max(128) }).strict(),
@@ -24,6 +25,9 @@ export async function ownershipTransfer(db: Database, actor: string, tenant: str
   const who = "recipientUserId" in input ? input.recipientUserId : null;
   // Commit business refusals as well: expiry and membership-change close the offer and leave an audit row.
   const outcome = await withUser(db, actor, async (tx) => {
+    // One owned ministry per account (17 Dec 2026). Checked on accept, as the recipient: a person can read only their own memberships, so the
+    // sender's offer cannot see whether the recipient already owns one. A refused accept leaves the offer open for the owner to cancel.
+    if (input.action === "accept") await refuseSecondOwnedMinistry(tx, actor, message("Errors.ownedMinistryElsewhere"), tenantId);
     const { rows: [row] } = await tx.execute<{ data: TransferOutcome }>(sql`
       select public.workspace_ownership_transfer(${tenantId}::uuid,${input.action},${who},${id}::uuid) as data`);
     return row.data;
