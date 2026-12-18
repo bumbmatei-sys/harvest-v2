@@ -415,6 +415,10 @@ export const campaignExpenses = pgTable("campaign_expenses", {
 ]);
 
 export const ministryExpenses = pgTable("ministry_expenses", {
+  recordedBy: text("recorded_by").references(() => users.id),
+  payee: text("payee"),
+  reference: text("reference"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
   campaignId: uuid("campaign_id"),
