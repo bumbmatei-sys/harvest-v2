@@ -92,20 +92,21 @@ CREATE INDEX "inbox_conversation_activity_idx" ON "inbox_conversations" USING bt
 CREATE INDEX "inbox_conversation_owner_idx" ON "inbox_conversations" USING btree ("tenant_id","owner_user_id") WHERE "inbox_conversations"."owner_user_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "inbox_draft_conversation" ON "inbox_drafts" USING btree ("tenant_id","user_id","conversation_id","mode") WHERE "inbox_drafts"."conversation_id" is not null;--> statement-breakpoint
 -- Combined inbox access. Owners and admins of the ministry, as for the social inbox. A personal mailbox row (owner_user_id set) is visible to that owner alone.
-CREATE FUNCTION public.inbox_can(p_tenant uuid, p_owner text) RETURNS boolean
+CREATE FUNCTION public.inbox_can(p_tenant uuid, p_owner text, p_source text DEFAULT NULL) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
   SELECT p_tenant = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND (p_owner IS NULL OR p_owner = nullif(current_setting('app.user_id', true), ''))
     AND EXISTS (
       SELECT 1 FROM public.workspace_members m
       WHERE m.tenant_id = p_tenant AND m.user_id = nullif(current_setting('app.user_id', true), '')
-        AND public.access_role(m.tenant_id, m.user_id, 'social', m.role_id) IN ('owner', 'admin')
+        -- Each source keeps the access rule of its own module: a mailbox row is its owner's alone, a link-in-bio message needs Website, a community support thread needs Communities.
+        AND public.access_role(m.tenant_id, m.user_id, CASE p_source WHEN 'form' THEN 'website' WHEN 'support' THEN 'communities' ELSE 'social' END, m.role_id) IN ('owner', 'admin')
     )
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.inbox_can(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.inbox_can(uuid, text, text) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.inbox_can(uuid, text) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.inbox_can(uuid, text, text) TO harvest_app;
 --> statement-breakpoint
 DO $$
 DECLARE t text;
@@ -115,7 +116,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
   CREATE POLICY inbox_access ON public.inbox_conversations TO harvest_app
-    USING (public.inbox_can(tenant_id, owner_user_id)) WITH CHECK (public.inbox_can(tenant_id, owner_user_id));
+    USING (public.inbox_can(tenant_id, owner_user_id, source)) WITH CHECK (public.inbox_can(tenant_id, owner_user_id, source));
   -- Rows that hang off a conversation are only reachable when that conversation is visible to the caller (the subquery runs under the same policy).
   CREATE POLICY inbox_access ON public.inbox_user_state TO harvest_app
     USING (public.inbox_can(tenant_id, null) AND user_id = nullif(current_setting('app.user_id', true), '')
@@ -152,13 +153,13 @@ CREATE TRIGGER inbox_note_guard BEFORE INSERT ON public.inbox_notes FOR EACH ROW
 --> statement-breakpoint
 GRANT SELECT ON public.inbox_conversations, public.inbox_user_state, public.inbox_notes, public.inbox_drafts TO harvest_app;
 --> statement-breakpoint
-GRANT INSERT (tenant_id, source, source_ref, owner_user_id, channel, kind, subject, preview, last_activity_at, contact_id, social_item_id, office_connection_id, support_community_id, support_member_id, bio_message_id) ON public.inbox_conversations TO harvest_app;
+GRANT INSERT (tenant_id, source, source_ref, owner_user_id, channel, kind, subject, preview, last_activity_at, contact_id, social_item_id, office_connection_id, support_community_id, support_member_id, bio_message_id, status) ON public.inbox_conversations TO harvest_app;
 --> statement-breakpoint
 GRANT UPDATE (subject, preview, last_activity_at, contact_id, status, assignee_id, snoozed_until, version) ON public.inbox_conversations TO harvest_app;
 --> statement-breakpoint
 GRANT INSERT, UPDATE, DELETE ON public.inbox_user_state, public.inbox_drafts TO harvest_app;
 --> statement-breakpoint
-GRANT INSERT (tenant_id, conversation_id, author_id, note) ON public.inbox_notes TO harvest_app;
+GRANT INSERT (tenant_id, conversation_id, id, author_id, note, version, created_at) ON public.inbox_notes TO harvest_app;
 --> statement-breakpoint
 GRANT UPDATE (note, version) ON public.inbox_notes TO harvest_app;
 --> statement-breakpoint

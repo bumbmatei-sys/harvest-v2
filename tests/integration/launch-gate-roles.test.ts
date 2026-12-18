@@ -34,6 +34,7 @@ import { socialCases } from "../helpers/role-matrix/social";
 import { workspaceCases } from "../helpers/role-matrix/workspace";
 import { crmWorkCases } from "../helpers/role-matrix/crm-work";
 import { socialOpsCases } from "../helpers/role-matrix/social-ops";
+import { inboxCases } from "../helpers/role-matrix/inbox";
 import { newsletterOpsCases } from "../helpers/role-matrix/newsletter-ops";
 import { workspaceMiscCases } from "../helpers/role-matrix/workspace-misc";
 import { communityLiveCases } from "../helpers/role-matrix/community-live";
@@ -149,7 +150,7 @@ it("matches every API route and explicit method to the checked-in acceptance inv
   const fixedSection = contract.split("\n## Fixed methods\n")[1]?.split("\n## ")[0] ?? "";
   const fixed = [...fixedSection.matchAll(/^\| `([A-Z]+ \/api[^\s`]*)` \| \S.* \|$/gm)].map(([, method]) => method);
   const areaProof = [...accountCases, ...blogCases, ...communityCases, ...campaignCases, ...catalogCases, ...crmCases, ...docCases, ...eventCases, ...givingCases, ...newsletterCases, ...socialCases, ...workspaceCases,
-    ...crmWorkCases, ...socialOpsCases, ...newsletterOpsCases, ...workspaceMiscCases, ...communityLiveCases,
+    ...crmWorkCases, ...socialOpsCases, ...inboxCases, ...newsletterOpsCases, ...workspaceMiscCases, ...communityLiveCases,
     ...communityMemberCases, ...workspaceRecordCases].map(matrixKey);
   const originalProof = matrix.map((row) => matrixKey({ method: row.method, path: fullPath(row) }));
   expect(proven.toSorted()).toEqual([...new Set([...originalProof, ...areaProof])].toSorted());

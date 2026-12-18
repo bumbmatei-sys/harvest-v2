@@ -27,6 +27,8 @@ export type Permission = "workspace:read" | "members:write" | "roles:write" | "c
   | "ads:manage"
   | "social:approvals" | "social:approvals_settings"
   | "social:connect" | "social:schedule" | "social:analytics" | "social:auto_dm" | "social:inbox" | "social:reply" | "social:assign" | "social:saved_replies"
+  // Combined inbox (owners and admins, like the social inbox it unifies; a personal mailbox row is further limited to its owner by the database).
+  | "inbox:read" | "inbox:write"
   | "office:connect" | "office:mail" | "office:calendar" | "office:files"
   // Office browser: the person's own bookmarks and notice; owners and admins (a collaborator with Office access), like the other Office screens.
   | "office:browser"
