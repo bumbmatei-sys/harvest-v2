@@ -7,7 +7,6 @@ import { orNotFound, requireEvents, serverNow, upcomingRange } from "@/server/ev
 import { pageSession } from "@/server/page-session";
 import { EventsBoard } from "@/components/events/events-board";
 import { dateKey, monthKey, parseDate, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
-import { EventsFilterMenu } from "@/components/events/events-phone-menu";
 import { PhoneListHead } from "@/components/phone-nav/phone-list-head";
 import Link from "next/link";
 import { CalendarSync } from "lucide-react";
@@ -50,7 +49,7 @@ export default async function EventsPage({ params, searchParams }: Props) {
         <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={`/account/preferences/calendar?from=${encodeURIComponent(ctx.slug)}`} prefetch={false} data-events-sync-desktop=""><CalendarSync aria-hidden="true" />{t("calendarSync")}</Link></Button>
       </div>
       <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now}
-        phone={{ filter, past, menu: <EventsFilterMenu base={base} month={monthKey(month)} current={view === "calendar" ? "calendar" : filter} sync={`/account/preferences/calendar?from=${encodeURIComponent(ctx.slug)}`} /> }} />
+        phone={{ filter, past, menu: <span /> }} />
     </PhoneListHead>
   </section></>;
 }

@@ -201,16 +201,15 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/events`);
-      await expect(phone.getByRole("button", { name: "Event view: Upcoming" })).toBeVisible();
+      await expect(phone.getByRole("button", { name: /^Event view/ })).toHaveCount(0);
       await expect(phone.locator("[data-events-phone-empty]").getByRole("heading", { name: "Past events" })).toBeVisible();
       await expect(phone.locator("[data-events-phone-empty]").getByText("Prayer night")).toBeVisible();
       await audit(phone, `events-${width}`);
     }
-    await phone.getByRole("button", { name: "Event view: Upcoming" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
-    await phone.getByRole("menuitem", { name: "Past" }).click();
+    // The views are in the community menu (founder decision, 18 Dec).
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Past events/ }).click();
     await expect(phone).toHaveURL(/filter=past/);
-    await expect(phone.getByRole("button", { name: "Event view: Past" })).toBeVisible();
     await expect(phone.getByText("Prayer night")).toBeVisible();
 
     // Messages (unchanged screen on this branch): full screen.
