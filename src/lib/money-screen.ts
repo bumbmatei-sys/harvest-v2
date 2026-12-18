@@ -83,9 +83,10 @@ export const planInput = z.object({
 }).strict().refine((value) => new Set([...value.set, ...value.remove].map((entry) => entry.category)).size === value.set.length + value.remove.length);
 export type PlanInput = z.output<typeof planInput>;
 
-/** The mockup's money: no decimals for whole amounts ("$3,400"), two otherwise ("$3,400.50"), a true minus sign for negatives ("−$340"). Bounded to 1e12 cents, so the number conversion is exact. */
-export function wholeMoney(cents: string, currency: string, locale = "en"): string {
+/** The mockup's money: no decimals for whole amounts ("$3,400"), two otherwise ("$3,400.50"), a true minus sign for negatives ("\u2212$340"). Without a currency the amount is plain, with no symbol. Bounded to 1e12 cents, so the number conversion is exact. */
+export function wholeMoney(cents: string, currency: string | null, locale = "en"): string {
   const value = BigInt(cents), whole = value % 100n === 0n;
-  const text = new Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(Number(value < 0n ? -value : value) / 100);
+  const digits = { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 };
+  const text = new Intl.NumberFormat(locale, currency ? { style: "currency", currency, ...digits } : digits).format(Number(value < 0n ? -value : value) / 100);
   return value < 0n ? `\u2212${text}` : text;
 }

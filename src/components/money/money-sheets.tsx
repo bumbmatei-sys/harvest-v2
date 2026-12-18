@@ -12,11 +12,11 @@ import { giftMethods, wholeMoney, raisedAfterGift, remainingAfterExpense, type M
 import { dayDate } from "@/lib/ministry-ledger";
 
 /** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. */
-export function MoneySheet({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode }) {
+export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void }) {
   const phone = useMediaQuery("(max-width: 1023.98px)");
-  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} data-money-sheet="">{<div className="px-4 pb-6 pt-1">{children}</div>}</PhoneDrawer>;
+  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet="">{<div className="px-4 pb-6 pt-1">{children}</div>}</PhoneDrawer>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent data-money-sheet="" className="max-h-[92dvh] max-w-[430px] overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">
+    <DialogContent data-money-sheet="" onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh] max-w-[430px] overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">
       <DialogHeader><DialogTitle className="text-xl tracking-tight">{title}</DialogTitle></DialogHeader>{children}
     </DialogContent>
   </Dialog>;
@@ -35,7 +35,7 @@ export type FormResult = string | null;
 
 /** Record a gift, or record or edit an expense. The hint beneath follows the typed amount live. */
 export function MoneyForm({ mode, currency, projectName, raisedCents, remainingCents, expense, onSubmit, today }: {
-  mode: "gift" | "expense"; currency: string; projectName: string; raisedCents: string; remainingCents: string; expense?: MoneyTransaction; today: string;
+  mode: "gift" | "expense"; currency: string | null; projectName: string; raisedCents: string; remainingCents: string; expense?: MoneyTransaction; today: string;
   onSubmit: (value: { amountCents: string; name: string; kind: string; date: string; key: string }) => Promise<FormResult>;
 }) {
   const t = useTranslations("Money"), locale = useLocale(), id = useId(), key = useRef(crypto.randomUUID());
@@ -57,7 +57,7 @@ export function MoneyForm({ mode, currency, projectName, raisedCents, remainingC
     if (failed) setError(failed);
   }
   return <form onSubmit={(event) => void submit(event)} noValidate>
-    <label htmlFor={`${id}a`} className={labelClass}>{t("amount", { currency })}</label>
+    <label htmlFor={`${id}a`} className={labelClass}>{currency ? t("amount", { currency }) : t("amountPlain")}</label>
     <input id={`${id}a`} className={cn(fieldClass, "text-[26px] font-semibold")} inputMode="decimal" placeholder={t("amountPlaceholder")} required autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} />
     <label htmlFor={`${id}p`} className={labelClass}>{t("project")}</label>
     <select id={`${id}p`} className={fieldClass} disabled><option>{projectName}</option></select>
@@ -76,7 +76,7 @@ export function MoneyForm({ mode, currency, projectName, raisedCents, remainingC
 }
 
 /** Edit budget plan: one amount per category; blank removes the line. */
-export function PlanForm({ currency, planned, onSubmit }: { currency: string; planned: Map<BudgetCategory, { plannedCents: string; version: number }>; onSubmit: (values: Map<BudgetCategory, string>) => Promise<FormResult> }) {
+export function PlanForm({ currency, planned, onSubmit }: { currency: string | null; planned: Map<BudgetCategory, { plannedCents: string; version: number }>; onSubmit: (values: Map<BudgetCategory, string>) => Promise<FormResult> }) {
   const t = useTranslations("Money"), id = useId();
   const [values, setValues] = useState(() => new Map(budgetCategories.map((category) => [category, planned.has(category) ? centsText(planned.get(category)!.plannedCents) : ""])));
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
@@ -97,7 +97,7 @@ export function PlanForm({ currency, planned, onSubmit }: { currency: string; pl
   }
   return <div>
     {budgetCategories.map((category) => <div key={category}>
-      <label htmlFor={`${id}${category}`} className={labelClass}>{t("plan.field", { category: t(`categories.${category}`), currency })}</label>
+      <label htmlFor={`${id}${category}`} className={labelClass}>{currency ? t("plan.field", { category: t(`categories.${category}`), currency }) : t("plan.fieldPlain", { category: t(`categories.${category}`) })}</label>
       <input id={`${id}${category}`} className={fieldClass} inputMode="decimal" placeholder={t("amountPlaceholder")} autoComplete="off" value={values.get(category) ?? ""}
         onChange={(event) => setValues((current) => new Map(current).set(category, event.target.value))} />
     </div>)}
@@ -108,7 +108,7 @@ export function PlanForm({ currency, planned, onSubmit }: { currency: string; pl
 
 /** A gift or expense in full, with Edit and Void for expenses (owners and admins only reach it), and the other view's link. */
 export function TransactionDetail({ row, projectName, currency, other, onEdit, onVoid, onOther }: {
-  row: MoneyTransaction; projectName: string; currency: string; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
+  row: MoneyTransaction; projectName: string; currency: string | null; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
 }) {
   const t = useTranslations("Money"), format = useFormatter(), locale = useLocale(), expense = row.kind === "expense";
   return <div>

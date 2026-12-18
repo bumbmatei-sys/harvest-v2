@@ -15021,7 +15021,8 @@
       "hint": "Leave blank to remove a category from the plan.",
       "save": "Save budget",
       "error": "Use nonnegative amounts and a positive total.",
-      "unsupported": "This project's currency is not supported for budgets."
+      "unsupported": "This project's currency is not supported for budgets.",
+      "fieldPlain": "{category}"
     },
     "info": {
       "title": "How totals work",
@@ -15033,7 +15034,8 @@
       "note": "Changing a plan does not create an expense. Voided expenses are excluded from both views.",
       "voidedButton": "View voided expenses",
       "voidedTitle": "Voided expenses",
-      "none": "None for this project."
+      "none": "None for this project.",
+      "introPlain": "Both screens use one set of transactions for the selected project."
     },
     "menu": {
       "title": "More",
@@ -15065,6 +15067,12 @@
       "dot": " · ",
       "slash": " / ",
       "moneyIn": "+"
+    },
+    "amountPlain": "Amount",
+    "kinds": {
+      "gift": "Gift",
+      "reversal": "Gift correction",
+      "expense": "Expense"
     }
   }
 }

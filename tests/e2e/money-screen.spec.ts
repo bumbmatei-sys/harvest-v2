@@ -61,7 +61,17 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
   await expect(page.locator("[data-money-list] button")).toHaveCount(4);
   await audit(page, "finance-1440", false);
-  await page.getByRole("tab", { name: "Project budget" }).click();
+  // Each row says what it is in text, and expense amounts carry a sign.
+  await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("Expense");
+  await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("\u2212$1,250");
+  await expect(page.locator("[data-money-list] button", { hasText: "Grace Church" })).toContainText("Gift");
+  // The shared Tabs: a tabpanel the tab controls, and the arrow keys move between tabs.
+  const financeTab = page.getByRole("tab", { name: "Finance" });
+  await expect(financeTab).toHaveAttribute("aria-controls", /.+/);
+  await expect(page.getByRole("tabpanel")).toBeVisible();
+  await financeTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Project budget" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Project budget", level: 1 })).toBeVisible();
   expect(await figures(page)).toEqual(finance);
   await expect(page.locator("[data-money-screen] b", { hasText: "Travel and transport" })).toBeVisible();
@@ -99,11 +109,20 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   await expect(stat(page, 2)).toHaveText("$11,000");
   await expect(page.getByText("Over by")).toHaveCount(0);
 
+  // Focus: a sheet takes focus; closing returns it to the row that opened it.
+  const flight = page.locator("[data-money-list] button", { hasText: "Flight deposit" });
+  await flight.click();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-money-sheet]"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(flight).toBeFocused();
+
   // Void the bus rental: gone from both views, listed under the voided expenses.
   await page.locator("[data-money-list] button", { hasText: "Bus rental" }).click();
   await sheet.getByRole("button", { name: "Void expense" }).click();
   await sheet.getByRole("button", { name: "Confirm void" }).click();
   await expect(page.getByText("Expense voided in both views.")).toBeVisible();
+  // The voided row is gone, so focus goes to the Transactions heading.
+  await expect(page.getByRole("heading", { name: "Transactions" })).toBeFocused();
   await expect(stat(page, 1)).toHaveText("$1,590");
   await page.getByRole("button", { name: /How totals work/ }).click();
   await sheet.getByRole("button", { name: "View voided expenses" }).click();

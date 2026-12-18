@@ -26,6 +26,8 @@ describe("money screen arithmetic", () => {
     expect(wholeMoney("340000", "USD")).toBe("$3,400");
     expect(wholeMoney("340050", "USD")).toBe("$3,400.50");
     expect(wholeMoney("-34000", "USD")).toBe("\u2212$340");
+    expect(wholeMoney("340000", null)).toBe("3,400");
+    expect(wholeMoney("-34050", null)).toBe("\u2212340.50");
     expect(wholeMoney("1200", "EUR", "de")).toBe("12\u00a0\u20ac");
   });
   it("lists newest first, never shows voided rows, and filters gifts (with corrections) and expenses", () => {
