@@ -76,7 +76,7 @@ export function FilterBuilder(props: FilterBuilderProps) {
     <PhoneSheetTrigger asChild><PhoneRoundButton plain label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" /></PhoneRoundButton></PhoneSheetTrigger>
     <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={t("cancel")} className={props.open ? "h-[94dvh] px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
       {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
-        : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFilters")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
+        : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
     </PhoneSheetContent>
   </PhoneSheet></div>;
   return <div ref={setContainer} className="inline-flex"><Popover open={props.open} onOpenChange={props.onOpenChange}>

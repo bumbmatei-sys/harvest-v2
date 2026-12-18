@@ -1210,7 +1210,7 @@
     "privacyNote": "People are private to this ministry. Adding someone or linking an organization never grants marketing consent and never merges records.",
     "moreListActions": "More actions",
     "sortAndFilter": "Sort & filter",
-    "moreFilters": "More filters",
+    "moreFiltersRow": "More filters",
     "starredOnly": "Starred only",
     "phoneAll": "All",
     "phoneSearchPlaceholder": "{type, select, organization {Search organizations} other {Search people}}",
@@ -13504,7 +13504,13 @@
       "moveDown": "Move {name} down",
       "reset": "Reset to default",
       "couldNotSave": "Couldn’t save your Home. Try again."
-    }
+    },
+    "open": "Open",
+    "markComplete": "Mark complete",
+    "markRead": "Mark as read",
+    "addTask": "+ Add",
+    "calendarLink": "Calendar",
+    "couldNotUpdate": "Could not update. Try again."
   },
   "CampaignCharts": {
     "title": "Campaign charts",
