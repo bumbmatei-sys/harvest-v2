@@ -5,7 +5,6 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { getEventPublicPage, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { saveEvent, transitionEvent } from "../../src/server/events";
-import { createCommunity } from "../../src/server/communities";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
