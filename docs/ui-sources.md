@@ -1764,13 +1764,17 @@ Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`Plan
 
 Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.
 
+## Founder mockup, approved source, 18 Dec
+
+The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-reference.html` and `home-reference.html`) count as approved sources for the phone chrome (founder decision, 18 Dec 2026): the kit approval gate is waived for them and no new kit item is used. Their colours are the Original theme's default values (`phoneChrome` in `src/lib/theme-registry.ts`, `--hv-*`); every other palette, and Original in dark, maps the same tokens onto its own semantic tokens (`--primary`, `--card`, `--border`, `--muted-foreground`, `--accent`), so the phone chrome follows the chosen theme. Accepted contrast deviations: caption/count `#858a91` to `#6e737a`, tab text `#73777d` to `#6b7076`.
+
 ### Project screens with tabs (founder approval, `todo-app4` 18 Dec 2026, `kpi-card2` 17 Dec 2026)
 
 The campaign page (`/workspaces/[tenantId]/campaigns/[campaignId]`) becomes a project record: a summary card, then in-screen tab pills Overview, Tasks, Team and Budget (Events, People, Content and Files stay hidden until they are built). Registry JSON read with the proxy-injected token on 18 Dec 2026, not committed.
 
 | Kit item | Harvest file | Used for | Identical lines |
 | --- | --- | --- | --- |
-| `todo-app4` | `src/components/campaigns/project-summary-card.tsx` | The summary card: logo tile, title, status badge, type, progress bar with "X of Y tasks completed" and the team avatar group | 5 of 34 header lines (15%); 6 of 173 (3%) |
+| `todo-app4` | `src/components/campaigns/project-summary-card.tsx` | The summary card: logo tile, title, status badge, type, progress bar with "X of Y tasks completed" and the team avatar group | 3 of 34 header lines (9%); 4 of 173 (2%) |
 | `kpi-card2` | `src/components/campaigns/project-metric-card.tsx` | The four Overview figures (tasks completed, team members, funds raised, upcoming events); the plan screens' `UsageMeter` is the earlier consumer | 2 of 36 (6%) |
 
 Harvest-owned, no new kit item: `src/components/campaigns/project-tabs.tsx` (the shared shadcn `Tabs` (tablist, tab, tabpanel, arrow keys); the open tab is kept in `?tab=` and follows it), `project-team.tsx` (the shared Volunteers `TeamsView` with only this project's departments, read only), the Tasks tab (the existing `CampaignBoards` over the shared tasks, board and list) and the Budget tab (the existing `CampaignBudget`, with the funds raised as a fourth figure for owners and admins).
@@ -1788,3 +1792,7 @@ Differences from the kit: the kit's `questionnaire` primitive (a registry depend
 ### Settings layout restructure (founder layout reference, 18 Dec 2026)
 
 Structure, grouping, order and screens follow `docs/design/settings/settings-reference.html` (founder-supplied layout reference); the visual style follows the #617 phone pieces. No new kit item. Reuse only: the settings list rows (`SettingsList`, list-block2 and list-block3 family, approved 2026-12-05), the shared Sheet (the search sheet), Card, Badge, Input, ConfirmDialog (alert-dialog1) and the profile card pieces of `profile-block11` already recorded above. Harvest-owned: `settings-view-tabs.tsx` (Ministry / Personal underline tabs), `settings-search.tsx`, `settings-more-panels.tsx`, `saved-status.tsx` and `use-settings-autosave.ts` (the "Changes saved" status). Appearance keeps the existing theme picker unchanged (founder exception). See `docs/acceptance/settings-layout.md`.
+
+**Project phone layout (founder layout `docs/design/projects/project-reference.html`, 18 Dec 2026).** Harvest-owned compositions of shared pieces, no new kit item: the project detail's ••• options sheet (`project-options.tsx`, shell header slot, shared `Sheet`), the stat tiles (the existing `kpi-card2` card inside a button), milestone date boxes and the milestone, events and team-member sheets (`project-overview.tsx`, `project-team.tsx`, shared `Sheet` and `Item`), List and Board switch and task rows in `campaign-boards.tsx`, the budget lines with Record gift and Record expense links in `campaign-budget.tsx`, and the Projects list rows in `campaign-phone-list.tsx`. The visual style follows main's shared tokens; the style mockups of #617 and the communities phone layout are not merged yet, so the shared header, underline tabs and FAB from #617 are not used here (swap when it lands).
+
+**Founder mockups as approved sources (founder decision, 18 Dec 2026).** The founder's HTML mockups count as approved layout and style sources: for the project screens `docs/design/projects/project-reference.html` (layout; the style mockups `docs/design/mobile-unified-workspace/people-reference.html` and `docs/design/communities-phone/community-reference.html` set the visual style, not merged here yet). They are read only; no mockup code is copied. Colours always come from the shared theme tokens: the mockups' values are the Original theme's defaults and the other themes recolour them, so no fixed palette is added (the project screens use only `primary`, `muted`, `border`, `success`, `destructive` and the other shared tokens).

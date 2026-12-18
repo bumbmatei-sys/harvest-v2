@@ -8,6 +8,8 @@ import { z } from "zod";
  */
 export const homeBlockIds = ["communities", "quick", "figures", "notifications", "focus", "recent"] as const;
 export type HomeBlockId = typeof homeBlockIds[number];
+/** The order a person sees before choosing their own (the founder's Home Today, 18 Dec 2026). `homeBlockIds` keeps the database's list and order (drizzle/0236). */
+export const defaultBlockOrder: readonly HomeBlockId[] = ["notifications", "focus", "recent", "figures", "communities", "quick"];
 export const homeBlockIcons: Record<HomeBlockId, LucideIcon> = {
   communities: MessagesSquare, quick: LayoutGrid, figures: ChartNoAxesColumn, notifications: Bell, focus: ListChecks, recent: History,
 };
@@ -37,7 +39,7 @@ export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */
 export function homeBlockOrder(layout: HomeLayout): HomeBlockId[] {
   const saved = layout.order ?? [];
-  return [...saved, ...homeBlockIds.filter((id) => !saved.includes(id))];
+  return [...saved, ...defaultBlockOrder.filter((id) => !saved.includes(id))];
 }
 
 /** Sorts the page's phone blocks by the person's order. Blocks that are not editable (the page-wide empty state) keep their place at the end. */

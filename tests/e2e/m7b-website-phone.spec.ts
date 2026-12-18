@@ -4,7 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePageEntry, tapAdd, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7b part 2 (founder approval of 10 Dec 2026, phone batch 2 area 5, no new kit items): the Newsletter dashboard, campaigns and
 // automations, Link in bio and Articles on phones, from the founder's harvest-mobile prototype (publish.js dashboard('Newsletter'), newsletterMain,
@@ -88,7 +88,7 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await page.locator("[data-campaigns-more]").click();
   await expect(page.getByRole("menuitemradio", { name: /status/i })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-list-add]").click();
+  await tapAdd(page);
   const picker = page.getByRole("dialog");
   await expect(picker).toBeVisible();
   expect((await picker.boundingBox())!.width).toBeGreaterThanOrEqual(389);
@@ -105,7 +105,7 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   // ---- Automations: cards with a switch (off until the automation has steps) -----------------------------------------------------------------
   await page.goto(`${root}/newsletter/automations`);
   await expect(page.getByText("No automations yet").first()).toBeVisible();
-  await page.locator("[data-list-add]").click();
+  await tapAdd(page);
   const create = page.getByRole("dialog");
   expect((await create.boundingBox())!.width).toBeGreaterThanOrEqual(389);
   await create.getByLabel("Name").fill("Welcome series");
@@ -187,8 +187,8 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await page.getByRole("button", { name: "Published", exact: true }).click();
   await expect(articles).toHaveCount(0);
   await page.getByRole("button", { name: "All", exact: true }).click();
-  await page.locator("[data-blog-more]").click();
-  await page.getByRole("menuitem", { name: "Blog settings" }).click();
+  if (unifiedNavOn) { await page.locator("[data-phone-more]:visible").click(); await page.getByRole("button", { name: "Blog settings" }).click(); }
+  else { await page.locator("[data-blog-more]").click(); await page.getByRole("menuitem", { name: "Blog settings" }).click(); }
   const settings = page.getByRole("dialog");
   await expect(settings).toBeVisible();
   expect((await settings.boundingBox())!.width).toBeGreaterThanOrEqual(389);

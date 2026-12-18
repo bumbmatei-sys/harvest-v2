@@ -23,6 +23,8 @@ export type SectionDef = {
   screen?: NavScreen;
   /** Named by the founder's target but with no page yet (Inbox All and Team). Never rendered or linked; the module that builds the page removes this. */
   planned?: true;
+  /** The page where the section's tools start: the page menu draws a divider before it (People: Imports, Audience and Reports come after the main views). */
+  toolsFrom?: string;
 };
 export type DestinationDef = { id: DestinationId; label: NavLabelKey; icon: LucideIcon; sections: readonly SectionDef[] };
 
@@ -34,7 +36,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
   ] },
   { id: "connect", label: "connect", icon: UsersRound, sections: [
-    { id: "people", label: "people", pages: ["people", "companies", "pipelines", "volunteers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
+    { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", "volunteers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
     // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
     { id: "communities", label: "communities", pages: ["communities"] },
@@ -56,8 +58,8 @@ export const destinationDefs: readonly DestinationDef[] = [
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
-    { id: "finance", label: "navFinance", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
-    { id: "products", label: "products", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
+    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
     { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
     { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
     { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },
@@ -144,13 +146,13 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
     id: destination.id, label: destination.label, icon: destination.icon, href: destination.href, active: destination.active,
     // The hold menu's icon for a section is its landing page's own icon.
     sections: destination.sections.map((section) => ({ id: section.id, label: section.label, icon: visible.find((entry) => entry.id === section.pages.find((page) => page.href === section.href)?.id)?.icon,
-      items: section.pages, href: section.href, active: section.active })),
+      items: section.pages, href: section.href, active: section.active, toolsFrom: destinationDefs.find((def) => def.id === destination.id)?.sections.find((def) => def.id === section.id)?.toolsFrom })),
   }));
   const tab = tabs.find((candidate) => candidate.active) ?? null;
   const section = tab?.sections.find((candidate) => candidate.active) ?? null;
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path}` === pathname);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
-  return { tabs, tab, section, create, pagePills: false, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+  return { tabs, tab, section, create, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
     landing: section !== null && pathname === section.href };
 }

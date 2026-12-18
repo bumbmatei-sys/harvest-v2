@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ListFilter, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ListFilter, SlidersHorizontal, X, ChevronRight } from "lucide-react";
 import { MAX_FILTERS, MAX_SOURCE_RULES, consentFilterFields, operandsByType, valuelessOperands, validateFilter, type FieldType, type Filter, type FilterField, type Operand, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useCrmRequest } from "./request";
 import { SourceRuleEditor, useSourceOptions } from "./source-rule-editor";
@@ -54,6 +55,8 @@ type FilterBuilderProps = {
   /** HC-06C: source rules, offered only to owners and admins (the server enforces the same). */
   sources: SourceRule[]; sourceAccess: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The unified phone's "Sort & filter" sheet rows (sort, Starred only) shown above the "More filters" row that opens this builder as a full-height sheet page. */
+  phoneMenu?: React.ReactNode;
   onApply: (filters: Filter[], sources: SourceRule[], names: Record<string, string>) => void;
   chipText: (filter: Filter, names?: Record<string, string>) => string;
   sourceChipText: (rule: SourceRule, names?: Record<string, string>) => string;
@@ -66,6 +69,16 @@ export function FilterBuilder(props: FilterBuilderProps) {
   // The phone list (below lg, phone menu on): the round sliders button of Tasks and the ledger; elsewhere the square toolbar button.
   const phone = !useMediaQuery("(min-width: 1024px)") && Boolean(container?.closest('[data-phone-shell="list"]'));
   const active = props.filters.length + props.sources.length > 0;
+  const unified = phone && Boolean(container?.closest("[data-unified-phone]"));
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The unified phone (founder's People reference): the filter button opens the "Sort & filter" bottom sheet, and "More filters" turns the same sheet into this builder (a full-height page, no popover).
+  if (unified) return <div ref={setContainer} className="inline-flex"><PhoneSheet open={menuOpen || props.open} onOpenChange={(value) => { setMenuOpen(value); if (!value) props.onOpenChange(false); }}>
+    <PhoneSheetTrigger asChild><PhoneRoundButton plain label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" /></PhoneRoundButton></PhoneSheetTrigger>
+    <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={t("cancel")} className={props.open ? "h-[94dvh] px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
+      {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
+        : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
+    </PhoneSheetContent>
+  </PhoneSheet></div>;
   return <div ref={setContainer} className="inline-flex"><Popover open={props.open} onOpenChange={props.onOpenChange}>
     {phone
       ? <PopoverTrigger asChild><PhoneRoundButton label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></PopoverTrigger>

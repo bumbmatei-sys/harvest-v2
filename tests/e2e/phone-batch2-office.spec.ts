@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pressHidden } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -159,7 +160,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator("[data-phone-rows] li")).toHaveCount(1);
     await expect(main.getByRole("table", { name: "Import history" })).toBeHidden();
     await checkScreen(page, "imports");
-    await main.locator("[data-list-add]").click();
+    await pressHidden(main.locator("[data-list-add]"));
     const dialog = page.getByRole("dialog", { name: "Import a CSV file" });
     expect((await dialog.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);
     await expect(dialog.locator("[data-drop-zone]")).toBeVisible();
@@ -212,7 +213,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(recent.locator("[data-phone-grid] li")).toHaveCount(2);
     await checkScreen(page, "files-grid");
     await recent.getByRole("button", { name: "List view" }).click();
-    await page.locator("[data-list-add], [data-testid=upload-open-phone], [data-testid=upload-open]").filter({ visible: true }).first().click();
+    await pressHidden(page.locator("[data-list-add], [data-testid=upload-open-phone], [data-testid=upload-open]").first());
     const upload = page.getByRole("dialog", { name: "Upload a file" });
     expect((await upload.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);
     await expect(upload.locator("[data-drop-zone]")).toBeVisible();

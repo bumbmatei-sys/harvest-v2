@@ -1,4 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
@@ -98,10 +99,10 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(phone.locator("main").getByText("Harvest supper")).toBeVisible();
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
     await audit(phone, "events-390-past", true);
-    await phone.locator("[data-events-more]").click();
-    await expect(phone.getByRole("menuitem", { name: "Month" })).toBeVisible();
+    await phone.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-events-more]").click();
+    await expect(phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/events-390-more.png` });
-    await phone.getByRole("menuitem", { name: "Month" }).click();
+    await phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" }).click();
     await expect(phone).toHaveURL(/view=calendar/);
 
     // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.
@@ -130,8 +131,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await expect(phone.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
       expect(await phoneListOrderProblems(phone), `campaigns ${width} header order`).toEqual([]);
       await expect(phone.locator("[data-phone-count]")).toHaveText("2 campaigns");
-      await expect(phone.locator("[data-campaign-progress]")).toHaveCount(2);
-      for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"] [data-campaign-progress]`)).toContainText(/\d+% complete/);
+      for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
     await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("city");

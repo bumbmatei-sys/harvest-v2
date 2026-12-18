@@ -22,8 +22,8 @@ const kindIcons = new Map<string, LucideIcon>(phoneCreateKinds.map((kind) => [ki
  * the Home blocks they can see and chooses their quick-action tiles (one to eight, from their own + menu). Save stores the layout for this person
  * in this ministry; Reset to default removes it. Desktop never shows the trigger.
  */
-export function EditHome({ tenantId, layout, blocks, actions, chosen }: {
-  tenantId: string; layout: HomeLayout;
+export function EditHome({ tenantId, layout, blocks, actions, chosen, icon }: {
+  tenantId: string; layout: HomeLayout; /** The unified phone: the trigger is an icon button beside the greeting. */ icon?: boolean;
   /** The blocks this person can see, in their current order. */
   blocks: readonly Named<HomeBlockId>[];
   /** Every quick action this person can create, in + menu order. */
@@ -57,7 +57,8 @@ export function EditHome({ tenantId, layout, blocks, actions, chosen }: {
   return <Sheet open={open} onOpenChange={start}>
     <SheetTrigger asChild>
       {/* onboarding-screen6's "Personalize dashboard" trigger: a button with a leading icon; ghost and centred like Eden's last Home row. */}
-      <Button type="button" variant="ghost" className="mx-auto min-h-11 text-muted-foreground" data-testid="edit-home-open"><SlidersHorizontal aria-hidden="true" />{t("open")}</Button>
+      {icon ? <Button type="button" variant="ghost" size="icon" className="text-muted-foreground size-11 shrink-0" aria-label={t("open")} data-testid="edit-home-open"><SlidersHorizontal aria-hidden="true" /></Button>
+        : <Button type="button" variant="ghost" className="mx-auto min-h-11 text-muted-foreground" data-testid="edit-home-open"><SlidersHorizontal aria-hidden="true" />{t("open")}</Button>}
     </SheetTrigger>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-y-auto pt-0 sm:max-w-md" data-testid="edit-home">
       <SheetTitle className="sr-only">{t("title")}</SheetTitle>

@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { moreFilters } from "./helpers/unified-nav";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -32,6 +33,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     await expect(grid.getByRole("row")).toHaveCount(3);
     const initialURL = page.url();
     await trigger.click();
+    await moreFilters(page);
     await panel.getByPlaceholder("Search fields").fill("Name");
     await panel.getByRole("option", { name: /^Name\s*Text$/ }).click();
     await panel.getByLabel("Value", { exact: true }).fill("North");
@@ -96,6 +98,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
         await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
         await trigger.click();
+        await moreFilters(page);
         await expect(panel).toBeVisible();
         const box = await panel.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -137,6 +140,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   expect((await page.request.put(`${api}/members`, { data: { email, role: "collaborator", grants: { crm: "view" } }, headers: { origin } })).status()).toBe(200);
   await other.goto(`${root}/crm/people`);
   await other.getByRole("button", { name: "Filters", exact: true }).click();
+  await moreFilters(other);
   await other.getByRole("option", { name: /^Name\s*Text$/ }).click();
   await other.getByLabel("Value", { exact: true }).fill("No matches");
   await other.getByRole("button", { name: "Apply filter", exact: true }).click();
