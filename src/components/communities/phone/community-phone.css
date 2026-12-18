@@ -221,10 +221,10 @@ textarea.cp-field { resize: none; line-height: 1.55; }
   [data-cp-roomhead] h2 button { font-size: 15px !important; font-weight: 700 !important; letter-spacing: -.25px; padding: 0 !important; margin: -12px 0 !important; min-height: 44px; }
   [data-cp-roomhead] [data-cp-subtitle] { font-size: 13px; margin-top: 3px !important; color: var(--cp-muted); }
   [data-cp-roomhead] > div:first-child { gap: 10px; }
-  [data-cp-roomhead] > div:first-child > button:first-child, [data-cp-roomhead] [data-cp-members] { position: relative; box-sizing: border-box; width: 34px !important; min-width: 0 !important; height: 36px !important; min-height: 0 !important; padding: 0 !important; margin: 0; border: 1px solid var(--cp-line) !important; background: var(--cp-card) !important; box-shadow: none; border-radius: 12px; color: var(--cp-ink); }
-  [data-cp-roomhead] > div:first-child > button:first-child::before, [data-cp-roomhead] [data-cp-members]::before { display: none; }
-  [data-cp-roomhead] > div:first-child > button:first-child::after, [data-cp-roomhead] [data-cp-members]::after { content: ""; position: absolute; inset: -4px -5px; }
-  [data-cp-roomhead] > div:first-child > button:first-child svg, [data-cp-roomhead] [data-cp-members] svg { width: 18px; height: 18px; }
+  [data-cp-roomhead] > div:first-child > button:first-child, [data-cp-roomhead] [data-cp-members] { position: relative; width: 44px !important; height: 44px !important; min-width: 0 !important; padding: 0 !important; margin: -4px -5px; border: 0 !important; background: transparent !important; box-shadow: none; color: var(--cp-ink); }
+  [data-cp-roomhead] > div:first-child > button:first-child::before, [data-cp-roomhead] [data-cp-members]::before { content: ""; display: block; position: absolute; inset: 4px 5px; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-card); }
+  [data-cp-roomhead] > div:first-child > button:first-child::after, [data-cp-roomhead] [data-cp-members]::after { display: none; }
+  [data-cp-roomhead] > div:first-child > button:first-child svg, [data-cp-roomhead] [data-cp-members] svg { position: relative; z-index: 1; width: 20px; height: 20px; }
   [data-cp-roomhead] span.rounded-full.bg-muted { width: 41px; height: 41px; border-radius: 13px; background: var(--cp-tile); color: var(--cp-tile-fg); }
   [data-cp-send]:disabled { opacity: 1 !important; }
   [data-cp-composer] { position: fixed; left: 13px; right: 13px; max-width: 434px; margin-inline: auto; bottom: calc(87px + env(safe-area-inset-bottom)); padding: 0 !important; z-index: 4; }
