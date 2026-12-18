@@ -72,21 +72,27 @@ function useVisualViewport(active: boolean) {
 }
 
 /** The kit's "Create Post" window for the forum. New posts open from the card at the top of the feed; edits open from a post's menu (defaultOpen and onClose, no card). */
-export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false }: { slug: string;
+export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn }: { slug: string;
   categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string;
   defaultOpen?: boolean; onClose?: () => void; /** Active members the viewer can tag (not the viewer). */ people?: ComposerPerson[];
   /** Hosts (owner, admin, moderator) link articles, products, courses, events and forms; the server enforces it too. */ canLink?: boolean;
-  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window (no feed card, no round button). */ phoneWrite?: boolean }) {
+  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window (no feed card, no round button). */ phoneWrite?: boolean;
+  /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop" }) {
   const t = useTranslations("CommunityForum"), request = useCrmRequest(), router = useRouter();
   const usable = categories.filter((c) => canModerate || !c.hostsOnly);
   const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? "", body: initial?.body ?? null,
     videoUrl: initial?.videoUrl ?? "", cover: initial?.cover ?? null, attachments: initial?.attachments ?? [], commentsOff: initial?.commentsOff ?? false, likesOff: initial?.likesOff ?? false,
     photos: initial?.details?.photos ?? [], location: initial?.details?.location ?? "", feeling: initial?.details?.feeling ?? null as Feeling | null,
     mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [] });
-  const [open, setOpen] = useState(defaultOpen), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
+  const [open, setOpen] = useState(defaultOpen && !openOn), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null), [pickKind, setPickKind] = useState<ForumItemKind>("event"), [personQuery, setPersonQuery] = useState("");
   const photoInput = useRef<HTMLInputElement>(null), fileInput = useRef<HTMLInputElement>(null);
   const viewport = useVisualViewport(open);
+  useEffect(() => {
+    if (!defaultOpen || !openOn) return;
+    const wide = window.matchMedia("(min-width: 1024px)").matches;
+    if (wide === (openOn === "desktop")) setOpen(true);
+  }, [defaultOpen, openOn]);
   usePreloadRichTextEditor();
   const set = <K extends keyof ReturnType<typeof fresh>>(key: K, value: ReturnType<typeof fresh>[K]) => setForm((f) => ({ ...f, [key]: value }));
   const videoValid = !form.videoUrl.trim() || videoEmbed(form.videoUrl.trim()) !== null;

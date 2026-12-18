@@ -15,6 +15,7 @@ import { EmailFrequencyDialog } from "@/components/communities/email-frequency-d
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { copyFetchedText, copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
+import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
 import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
@@ -77,7 +78,10 @@ export function PhoneHeader({ section }: { section: string | null }) {
 }
 
 export function PhoneBar({ section }: { section: string | null }) {
-  const t = useTranslations("CommunityPhone"), phone = useCommunityPhone();
+  const t = useTranslations("CommunityPhone"), phone = useCommunityPhone(), pathname = usePathname();
+  // Scrolling down slides this bar away and scrolling up brings it back (founder, 12 Dec 2026; the shared phone scroll chrome, globals.css). A new page starts shown.
+  useScrollChrome();
+  React.useEffect(() => { resetScrollChrome(); }, [pathname]);
   if (!phone) return null;
   const own = `/communities/${phone.slug}`;
   const tabs: { id: string; icon: IconName; href: string; match: string[]; dot: boolean }[] = [

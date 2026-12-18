@@ -50,7 +50,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
   // Phones (founder mockup): title with the Write button, category chips, post cards, Newer and Older. Writing keeps the existing composer window.
   const phone = <div className="cp cp-main lg:hidden" data-forum-phone="">
     <div className="cp-between"><div><h1 className="cp-h1">{tp("title")}</h1><p className="cp-sub">{tp("subtitle")}</p></div>
-      {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
+      {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite openOn="phone" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
     </div>
     <WarningAlerts slug={context.slug} warnings={warnings} />
     <nav aria-label={t("categories")} className="cp-scroll">{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
@@ -82,7 +82,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
             className={cn("inline-flex min-h-11 items-center rounded-full px-3 text-sm whitespace-nowrap lg:min-h-8", sort === s ? "bg-muted font-medium text-foreground" : "text-foreground/80 hover:bg-muted/60")}>{t(`sorts.${s}`)}</Link>)}
         </nav>
       </div>
-      {canPost && <PostComposer key={composeIn ?? "new"} slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
+      {canPost && <PostComposer key={composeIn ?? "new"} openOn="desktop" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
       {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
