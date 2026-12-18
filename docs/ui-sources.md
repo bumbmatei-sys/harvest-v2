@@ -1763,3 +1763,7 @@ Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 fami
 Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`PlanLimitListener`, mounted in `src/components/app-shell.tsx`). A 403 from a same-origin API path that carries `details.reason = "plan_limit"` opens the one dialog, so no screen is wired separately. Feature refusals (`plan_feature`) are not handled here. The usage route is `GET /api/workspaces/{tenantId}/plan`, owner only (`plan:read` is now owner only, admins are refused).
 
 Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.
+
+## Founder mockup, approved source, 18 Dec
+
+The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-reference.html` and `home-reference.html`) count as approved sources for the phone chrome (founder decision, 18 Dec 2026): the kit approval gate is waived for them and no new kit item is used. Their colours are the Original theme's default values (`phoneChrome` in `src/lib/theme-registry.ts`, `--hv-*`); every other palette, and Original in dark, maps the same tokens onto its own semantic tokens (`--primary`, `--card`, `--border`, `--muted-foreground`, `--accent`), so the phone chrome follows the chosen theme. Accepted contrast deviations: caption/count `#858a91` to `#6e737a`, tab text `#73777d` to `#6b7076`.

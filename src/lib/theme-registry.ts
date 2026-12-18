@@ -2661,7 +2661,18 @@ export const phoneChrome = {
     "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
   },
 } as const;
-const phoneChromeCss = (["light", "dark"] as const).map((mode) => `${mode === "light" ? ":root" : ':root[data-theme="dark"]'}{${Object.entries(phoneChrome[mode]).map(([name, value]) => `${name}:${value}`).join(";")}}`).join("\n");
+/** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
+const phoneChromeThemed = { ...phoneChrome.dark, "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
+const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
+const phoneChromeCss = [
+  `:root{${cssVars(phoneChrome.light)}}`,
+  `:root[data-theme="dark"]{${cssVars(phoneChrome.dark)}}`,
+  ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
+    const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"] } : {};
+    return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
+  })),
+].join("\n");
 
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
