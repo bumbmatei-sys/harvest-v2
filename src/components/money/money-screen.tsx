@@ -138,7 +138,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         </div>
         {(["finance", "budget"] as const).map((value) => <TabsContent key={value} value={value} className="outline-none">
       {project ? <>
-        <div className="flex items-center justify-between max-lg:-mt-2">
+        <div className="flex items-center justify-between max-lg:-mt-0.5">
           <label htmlFor="money-project" className="block text-xs uppercase text-[var(--money-muted)]">{t("project")}</label>
           <div className="-my-3 flex items-center lg:hidden">
             {recordable && <button type="button" aria-label={t("record.title")} className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "record" })}><Plus aria-hidden="true" className="size-5" /></button>}

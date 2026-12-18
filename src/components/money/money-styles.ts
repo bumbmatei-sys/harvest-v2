@@ -9,7 +9,7 @@ const tokens: Record<string, string> = {
   "--money-green-bg": "color-mix(in srgb, var(--success) 12%, var(--surface-card))", "--money-red-bg": "color-mix(in srgb, var(--destructive) 10%, var(--surface-card))",
   "--money-blue": "var(--primary)", "--money-link": "color-mix(in srgb, var(--primary) 62%, var(--text-strong))", "--money-on-blue": "var(--primary-foreground)", "--money-bar": "var(--primary)", "--money-over": "var(--destructive)",
   "--money-track": "color-mix(in srgb, var(--text-strong) 9%, var(--surface-card))", "--money-hint-bg": "color-mix(in srgb, var(--primary) 9%, var(--surface-card))",
-  "--money-hint": "color-mix(in srgb, var(--primary) 60%, var(--text-strong))", "--money-chip": "var(--surface-chip)", "--money-avatar-bg": "var(--accent-blue-soft)",
+  "--money-hint": "color-mix(in srgb, var(--primary) 60%, var(--text-strong))", "--money-chip": "var(--hv-chip-active, var(--surface-chip))", "--money-avatar-bg": "var(--accent-blue-soft)",
   "--money-avatar": "var(--accent-blue)", "--money-input": "var(--control-border)", "--money-pill": "color-mix(in srgb, var(--surface-card) 96%, transparent)",
   "--money-shadow": "var(--shadow-soft)",
 };
