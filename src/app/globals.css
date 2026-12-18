@@ -205,6 +205,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
+/* One + per screen (founder, 18 Dec 2026): a screen whose list header has its own add button keeps that one; the floating + stays on the screens without. */
+:root:has([data-phone-list-head] [data-list-add]) [data-phone-dock] [data-phone-create] { display: none; }
 /* Phone scroll chrome (founder, 12 Dec 2026; src/components/phone-nav/scroll-chrome.ts sets html[data-chrome-hidden] below 1024px). Scrolling down
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
