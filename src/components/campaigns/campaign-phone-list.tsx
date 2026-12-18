@@ -3,23 +3,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
-import { CalendarDays, Flag, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { CalendarDays, ChevronRight, Flag, Search } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  CardAction,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -31,10 +20,6 @@ export type CampaignPhoneRow = {
   progress?: CampaignListProgress | null;
 };
 
-const statusMeta = {
-  active: { dot: "bg-success" },
-  draft: { dot: "bg-muted-foreground" },
-};
 const chips = ["all", "active", "draft"] as const;
 type ChipId = (typeof chips)[number];
 
@@ -43,7 +28,7 @@ type ChipId = (typeof chips)[number];
  * card per campaign with its name, goal, status, the checklist bar ("64% complete") when the list sends progress, and its end date. Desktop never shows it.
  */
 export function CampaignPhoneList({ rows, root, total }: { rows: CampaignPhoneRow[]; root: string; total: number }) {
-  const t = useTranslations("Campaigns"), format = useFormatter();
+  const t = useTranslations("Campaigns");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => rows.filter((row) => (view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle]);
@@ -55,51 +40,16 @@ export function CampaignPhoneList({ rows, root, total }: { rows: CampaignPhoneRo
       chips={chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: view === key, onSelect: () => setView(key) }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count: view === "all" && !needle ? total : visible.length })}</p>
     {visible.length ? <ul className="grid gap-3" aria-label={t("title")}>
-      {visible.map((campaign) => {
-        const percent = campaign.progress && campaign.progress.total > 0 ? Math.round((campaign.progress.done / campaign.progress.total) * 100) : null;
-        return <li key={campaign.id} data-campaign-card={campaign.name}>
-          <Link href={`${root}/${campaign.id}`} className="block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <Card className="h-full gap-3 py-4">
-              <CardHeader className="px-4">
-                <CardTitle className="break-words">{campaign.name}</CardTitle>
-                <CardDescription className="line-clamp-2 text-xs">
-                  {campaign.mission?.trim() || t(`types.${campaign.type}`)}
-                </CardDescription>
-                <CardAction>
-                  <Badge variant="outline">
-                    <span
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        statusMeta[campaign.status].dot,
-                      )}
-                    />
-                    {t(`statuses.${campaign.status}`)}
-                  </Badge>
-                </CardAction>
-              </CardHeader>
-              {percent !== null && <CardContent className="flex flex-col gap-2 px-4" data-campaign-progress="">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{t("progress")}</span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {t("percentComplete", { percent })}
-                  </span>
-                </div>
-                <Progress
-                  value={percent}
-                  className="h-1.5"
-                  aria-label={t("progressOf", { name: campaign.name })}
-                />
-              </CardContent>}
-              {campaign.endDate && <CardFooter className="text-muted-foreground px-4 text-xs">
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <CalendarDays className="size-3.5" aria-hidden="true" />
-                  {t("until", { date: format.dateTime(new Date(`${campaign.endDate}T00:00:00Z`), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) })}
-                </span>
-              </CardFooter>}
-            </Card>
-          </Link>
-        </li>;
-      })}
+      {visible.map((campaign) => <li key={campaign.id} data-campaign-card={campaign.name}>
+        <Link href={`${root}/${campaign.id}`} className="block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <Card className="gap-0 py-0"><CardContent className="flex min-h-14 items-center gap-3 px-4 py-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><CalendarDays className="size-5" aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{campaign.name}</span>
+              <span className="block text-xs text-muted-foreground">{t("listRow", { type: t(`types.${campaign.type}`), status: t(`statuses.${campaign.status}`) })}</span></span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </CardContent></Card>
+        </Link>
+      </li>)}
     </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("emptyTitle")} />}
   </div>;
 }
