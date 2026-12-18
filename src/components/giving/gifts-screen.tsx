@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { CorrectGiftDialog, GeneralGiftDialog } from "@/components/fundraising/giving-dialogs";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{addButton}</div>
+        <PhoneMoreSheet title={t("title")} label={t("moreActions")} />
         <PhoneRoundButton label={t("recordGift")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
     </div>
