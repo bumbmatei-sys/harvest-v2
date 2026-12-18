@@ -53,6 +53,7 @@ export async function openTab(page: Page, name: string) {
     await item.click({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
   await expect(pageMenuTrigger(page).first()).toHaveText(name);
+  await expect(page.getByRole("menu")).toHaveCount(0); // the closing menu is gone before the next scroll or click
 }
 /**
  * One page of the ministry the way a person opens it. With the unified menu: its section in the sidebar, then its tab when it is not the section's

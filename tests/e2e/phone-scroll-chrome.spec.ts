@@ -99,6 +99,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await expect(phone).toHaveURL(/\/crm\/people/);
   await expect(phone.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(20);
   if (!unifiedNavOn) expect(await phone.evaluate(() => !!document.activeElement?.closest("[data-phone-dock]"))).toBe(true);
+  await settled(phone);
   await wheel(phone, 600);
   await hidden(phone);
   await expect(tabs(phone)).not.toBeInViewport();
