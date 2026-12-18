@@ -37,7 +37,7 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
+      <DropdownMenuContent align="center" collisionPadding={16} sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
         onInteractOutside={(event) => { const target = event.detail.originalEvent.target; if (target instanceof Element && target.closest("[data-section-page-menu]")) event.preventDefault(); }}>
         {section.items.map((item, at) => <div key={item.id}>
           {at === toolsAt && at > 0 && <DropdownMenuSeparator className="mx-2 my-[5px] bg-[var(--hv-line)]" />}

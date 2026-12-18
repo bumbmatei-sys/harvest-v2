@@ -59,7 +59,7 @@ export function NotificationRows({ tenantId, items, onOpen, sheets }: { tenantId
   return (
     <ul className="divide-y" data-notification-rows="">
       {items.map((item) => (
-        <NoticeRow key={item.id} href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onOpen={onOpen} tile={item.kind === "task_assigned" ? "blue" : "sand"} actions={sheets ? noticeActions(tenantId, item, item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href, t("open"), t("markRead")) : undefined} icon={icons[item.kind] ?? ListChecks}
+        <NoticeRow key={item.id} href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onOpen={onOpen} tile={item.kind === "task_assigned" ? "violet" : "sand"} actions={sheets ? noticeActions(tenantId, item, item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href, t("open"), t("markRead")) : undefined} icon={icons[item.kind] ?? ListChecks}
           title={item.taskTitle} type={t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
       ))}
     </ul>
@@ -71,7 +71,7 @@ export function NotificationRows({ tenantId, items, onOpen, sheets }: { tenantId
  * community notifications draw through it, so the row is written once.
  */
 export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, onOpen, media, actions, tile }: {
-  tile?: "sand" | "blue";
+  tile?: "sand" | "violet";
   href: string; /** Opens a sheet with these actions instead of following `href` (the unified phone Home). */ actions?: readonly RowAction[]; icon: LucideIcon; title: string; type: string; createdAt: string; unread: boolean; onOpen?: () => void;
   /** Drawn instead of the kind icon (the free app's notices show who it was from, FA-8). */ media?: React.ReactNode;
 }) {
@@ -84,7 +84,7 @@ export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, on
   return (
     <li>
       {Row(<>
-        {media ?? (actions ? <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tile === "sand" ? "bg-accent-sand-soft text-accent-sand" : "bg-accent-blue-soft text-accent-blue")}><Icon className="size-[18px]" /></span> : <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />)}
+        {media ?? (actions ? <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tile === "sand" ? "bg-[color-mix(in_srgb,var(--accent-sand)_16%,transparent)] text-accent-sand" : "bg-[color-mix(in_srgb,var(--accent-violet)_16%,transparent)] text-accent-violet")}><Icon className="size-[18px]" /></span> : <Icon aria-hidden="true" className="text-muted-foreground size-[18px] shrink-0" />)}
         <div className="min-w-0 flex-1 space-y-1">
           <p className={cn("truncate text-sm leading-snug font-medium", actions && "font-[550]")}>{title}</p>
           <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -94,7 +94,7 @@ export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, on
             <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(createdAt), now)}</span>
           </div>
         </div>
-        {unread && <span data-unread-dot className="bg-accent-sage size-[5px] shrink-0 rounded-full"><span className="sr-only">{t("unread")}</span></span>}
+        {unread && <span data-unread-dot className={cn("bg-accent-sage size-[5px] shrink-0 rounded-full", actions && "max-lg:hidden")}><span className="sr-only">{t("unread")}</span></span>}
         {actions && <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />}
       </>)}
     </li>

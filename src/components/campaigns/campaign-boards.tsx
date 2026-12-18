@@ -2,7 +2,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowRight, Flag, LayoutGrid, List, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Circle, CircleCheck, Flag, Pencil, Plus, Trash2 } from "lucide-react";
 import { taskStatuses, type BoardKey, type TaskStatus } from "@/lib/campaign-boards";
 import type { BoardMilestone, BoardTask, CampaignBoardsView } from "@/server/campaign-boards";
 import { BoardDue, BoardPerson, KanbanBoard, type KanbanColumn } from "@/components/board/kanban-board";
@@ -32,7 +32,7 @@ const dots: Record<TaskStatus, string> = { todo: "size-2 shrink-0 rounded-full b
  */
 export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenantId: string; campaignId: string; initial: CampaignBoardsView; today: string }) {
   const t = useTranslations("CampaignBoards"), tw = useTranslations("CampaignWizard"), format = useFormatter(), request = useRequest();
-  const [view, setView] = useState(initial), [board, setBoard] = useState<BoardKey>(initial.boards[0]?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("board");
+  const [view, setView] = useState(initial), [board, setBoard] = useState<BoardKey>((initial.boards.find((entry) => entry.tasks.length > 0) ?? initial.boards[0])?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("list");
   const [error, setError] = useState(""), [announcement, setAnnouncement] = useState(""), [editing, setEditing] = useState<Editing>(null), [busy, setBusy] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve()), versions = useRef<Record<string, number>>({});
   const api = `/api/workspaces/${tenantId}/campaigns/${campaignId}/boards`;
@@ -97,8 +97,17 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
       <div className="flex items-center justify-between gap-3 pt-1 text-xs text-muted-foreground">{person(task)}{due(task)}</div>
     </>;
   }
+  function taskRows(rows: BoardTask[]) {
+    const sorted = [...rows].sort((a, b) => taskStatuses.indexOf(a.status) - taskStatuses.indexOf(b.status) || a.position - b.position);
+    return <div className="rounded-xl border lg:hidden" data-task-rows="">{sorted.length ? <ul className="divide-y">{sorted.map((task) => <li key={task.id}>
+      <button type="button" className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start" onClick={() => openTask(task)}>
+        {task.status === "done" ? <CircleCheck className="size-5 shrink-0 text-success" aria-hidden="true" /> : <Circle className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        <span className="min-w-0 flex-1"><span className={task.status === "done" ? "block break-words text-sm text-muted-foreground line-through" : "block break-words text-sm font-medium"}>{task.title}</span>
+          <span className="block text-xs text-muted-foreground">{task.assigneeId ? task.assigneeName ?? t("aMember") : t("unassigned")}</span></span>
+      </button></li>)}</ul> : <p className="p-4 text-center text-sm text-muted-foreground">{t("noTasks")}</p>}</div>;
+  }
   function taskTable(rows: BoardTask[]) {
-    return <div className="overflow-x-auto rounded-xl border"><Table>
+    return <div className="overflow-x-auto rounded-xl border max-lg:hidden"><Table>
       <TableHeader><TableRow><TableHead className="pl-4">{t("title")}</TableHead><TableHead>{t("status")}</TableHead><TableHead>{t("assignee")}</TableHead><TableHead>{t("due")}</TableHead><TableHead>{t("milestone")}</TableHead></TableRow></TableHeader>
       <TableBody>
         {rows.length === 0 && <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">{t("noTasks")}</TableCell></TableRow>}
@@ -118,11 +127,11 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
         <NativeSelect id="campaign-board" value={board} onChange={(event) => setBoard(event.target.value as BoardKey)} className="min-h-11 w-full lg:min-h-9">
           {view.boards.map((entry) => <NativeSelectOption key={entry.key} value={entry.key}>{t("boardOption", { name: boardName(entry.key), count: entry.tasks.length })}</NativeSelectOption>)}
         </NativeSelect></Field>
-      <ToggleGroup type="single" variant="outline" value={layout} onValueChange={(value) => { if (value) setLayout(value as "board" | "list"); }} aria-label={t("layout")}>
-        <ToggleGroupItem value="board" aria-label={t("boardView")} className="size-11 lg:size-9"><LayoutGrid aria-hidden="true" /></ToggleGroupItem>
-        <ToggleGroupItem value="list" aria-label={t("listView")} className="size-11 lg:size-9"><List aria-hidden="true" /></ToggleGroupItem>
+      <ToggleGroup type="single" variant="outline" value={layout} onValueChange={(value) => { if (value) setLayout(value as "board" | "list"); }} aria-label={t("layout")} data-tasks-layout="">
+        <ToggleGroupItem value="list" aria-label={t("listView")} className="min-h-11 px-4 lg:min-h-9">{t("listTab")}</ToggleGroupItem>
+        <ToggleGroupItem value="board" aria-label={t("boardView")} className="min-h-11 px-4 lg:min-h-9">{t("boardTab")}</ToggleGroupItem>
       </ToggleGroup>
-      {writable && <Button type="button" className="min-h-11 lg:min-h-9" onClick={() => openNew("todo")}><Plus aria-hidden="true" />{t("addTask")}</Button>}
+      {writable && <Button type="button" variant="link" className="ms-auto min-h-11 px-0 lg:min-h-9" onClick={() => openNew("todo")} data-add-task=""><Plus aria-hidden="true" />{t("addTask")}</Button>}
     </div>
     {layout === "board" ? <KanbanBoard columns={columns} items={cards} writable={writable} reorder cardAttribute="data-campaign-task"
       copy={{ board: t("boardRegion", { name: boardName(board) }), hint: writable ? t("keyboardHint") : t("keyboardHintReadOnly"), pickedUp: (item) => t("pickedUp", { task: item.title }),
@@ -134,11 +143,11 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
         ...(writable ? taskStatuses.filter((status) => status !== task.status).map((status, index) => ({ label: t("moveTo", { column: t(`columns.${status}`) }), icon: ArrowRight, onSelect: () => move(task, status, undefined), separatorBefore: index === 0 })) : []),
         ...(writable ? [{ label: t("deleteTask"), icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => void removeTask(task) }] : []),
       ] })}
-      renderCard={taskCard} /> : taskTable(tasks)}
+      renderCard={taskCard} /> : <>{taskRows(tasks)}{taskTable(tasks)}</>}
     <Milestones tenantId={tenantId} campaignId={campaignId} view={view} boardName={boardName} date={date} send={send} />
 
     <Dialog open={editing !== null} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[520px]" data-task-sheet="">
         <DialogHeader><DialogTitle>{editing?.task ? (writable ? t("editTask") : editing.task.title) : t("newTask")}</DialogTitle>
           <DialogDescription>{t("taskDialogDescription", { board: boardName(board) })}</DialogDescription></DialogHeader>
         {editing && <form onSubmit={submitTask} className="space-y-4">
