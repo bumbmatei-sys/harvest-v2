@@ -20,9 +20,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { JoinedCommunityCard, MyCommunitiesPhoneEmpty, type JoinedCommunity } from "@/components/communities/my-communities-phone";
-import { chatState, communityChatEnabled } from "@/server/community-chat";
-import { chatUnreadTotal } from "@/lib/chat-view";
+import { MyCommunitiesPhoneEmpty } from "@/components/communities/my-communities-phone";
+import { CommunitiesPhoneList } from "@/components/communities/phone/communities-list";
+import { communityPhoneCached } from "@/server/community-phone-cache";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 
@@ -35,15 +35,6 @@ export const metadata = { robots: { index: false, follow: false } };
 const shows = ["all", "joined", "invited", "pending", "hosted", "removed"] as const;
 type Show = typeof shows[number];
 
-/** The chat's unread figures for one joined community from the existing chat state read, or null when its chat is off or not open to the person. */
-async function chatFigures(db: ReturnType<typeof getDb>, userId: string, slug: string): Promise<JoinedCommunity["chat"]> {
-  if (!communityChatEnabled()) return null;
-  try {
-    const state = await chatState(db, userId, slug);
-    return "channels" in state && Array.isArray(state.channels) ? { unread: chatUnreadTotal(state.channels), messages: state.dm?.unreadConversations ?? 0 } : null;
-  } catch { return null; }
-}
-
 // C06/C08: the person's communities — joined, invited (accepted here by invite id) and hosted.
 // Phones (Harvest Mobile M13, founder approval 11 Dec 2026): Home > Communities > Yours as a phone list (search, chips, count), joined communities as
 // Eden 26 cover cards with Chat and Messages and their unread counts. Desktop is unchanged.
@@ -55,7 +46,6 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const all = await myCommunities(db, session.user.id), bans = await myBans(db, session.user.id);
   const joined = all.joined.filter((c) => match(c.name)), invited = all.invited.filter((c) => match(c.name)), applications = all.applications.filter((c) => match(c.name));
   const hosted = all.hosted.filter((c) => match(c.name)), removed = bans.filter((c) => match(c.name));
-  const chats = await Promise.all(joined.map((c) => chatFigures(db, session.user.id, c.slug)));
   const sizes: Record<Exclude<Show, "all">, number> = { joined: joined.length, invited: invited.length, pending: applications.length, hosted: hosted.length, removed: removed.length };
   const count = show === "all" ? Object.values(sizes).reduce((sum, size) => sum + size, 0) : sizes[show];
   // On phones a section shows when it has something and All or its chip is chosen (an empty list shows the one empty state); desktop always shows every section.
@@ -89,9 +79,8 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
       <p data-phone-count className="text-sm text-muted-foreground lg:hidden" {...phoneListSlot("count")}>{p("count", { count })}</p>
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
-      {(show === "all" || show === "joined") && joined.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:hidden" data-joined-cards="">
-        {joined.map((c, index) => <JoinedCommunityCard key={c.slug} community={{ ...c, chat: chats[index] }} />)}
-      </div>}
+      {(show === "all" || show === "joined") && joined.length > 0 && <CommunitiesPhoneList communities={await Promise.all(joined.map(async (c) => { const bundle = await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null);
+        return { slug: c.slug, name: c.name, members: bundle?.memberCount ?? null, products: bundle?.products.length ?? 0, picture: bundle?.hasPicture ?? false }; }))} />}
       <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false}>{t("open")}</Link></Button>)), "max-lg:hidden")}

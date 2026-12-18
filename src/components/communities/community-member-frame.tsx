@@ -14,6 +14,7 @@ import { communityLiveEnabled, listLiveEvents } from "@/server/community-live";
 import { memberLiveStates } from "@/lib/community-live-view";
 import { CommunityShell, type CommunityEmbed } from "@/components/communities/community-shell";
 import { communityShareLink } from "@/lib/site-address";
+import { communityPhone } from "@/server/community-phone";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -39,6 +40,7 @@ export async function CommunityMemberFrame({ user, slug, embed, children }: { us
   const points = ["owner", "admin", "moderator"].includes(ctx.role) || await readPointsSummary(getDb(), user, ctx.tenantId, ctx.id).then(() => true, () => false);
   // Community Live: the Live tab shows while a stream is in the member window (24 hours before until 7 days after) or a replay is up; never in production.
   const live = communityLiveEnabled() && (await listLiveEvents(getDb(), user, ctx.slug)).some((event) => memberLiveStates.includes(event.state));
-  return <CommunityShell live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
+  const phone = await communityPhone(getDb(), user, ctx.slug);
+  return <CommunityShell phone={phone} canManage={["owner", "admin"].includes(ctx.role)} live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
     notifications={{ unread, prefs: ctx.prefs }} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>{children}</CommunityShell>;
 }
