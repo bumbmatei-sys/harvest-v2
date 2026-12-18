@@ -36,7 +36,7 @@ async function freshAccount(browser: Browser) {
 const next = (page: Page) => page.getByRole("button", { name: "Next", exact: true }).click();
 const created = async (page: Page, name: string) => (await (await page.request.get("/api/workspaces")).json()).find((item: { name: string }) => item.name === name) as { tenantId: string; audience: string | null; role: string };
 
-test("the wizard asks type, name and goal, then opens the new ministry's Home", async ({ browser }) => {
+test("the wizard asks type, name and goal, then opens the page for the goal (Home when skipped)", async ({ browser }) => {
   test.setTimeout(300000);
   await mkdir(shots, { recursive: true });
   const { context, page } = await freshAccount(browser);
@@ -46,21 +46,27 @@ test("the wizard asks type, name and goal, then opens the new ministry's Home", 
     await page.goto("/workspaces/new");
     await expect(page.getByRole("heading", { name: "What kind of ministry is this?", exact: true })).toBeVisible();
     await expect(page.getByText("Step 1 of 3", { exact: true })).toBeVisible();
-    // Full-screen onboarding: no sidebar, no shell header, no phone dock; only the logo row with an Account link.
+    // Full-screen onboarding: no sidebar, no shell header, no phone dock; only the logo row with a Sign out button.
     await expect(page.locator('[data-sidebar], [data-shell-header]')).toHaveCount(0);
     await expect(page.getByRole("navigation")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Account", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     // Free forever: no plan, trial or card anywhere in the flow.
     await expect(page.getByText(/trial|card|plan|billing|upgrade/i)).toHaveCount(0);
     // 44px tap targets on the phone.
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const target of [page.getByRole("button", { name: "Next", exact: true }), page.getByRole("button", { name: "Skip", exact: true }), page.getByRole("link", { name: "Not now", exact: true }), page.getByRole("link", { name: "Account", exact: true }), ...types.map(([label]) => page.getByRole("radio", { name: label, exact: true }).locator("xpath=ancestor::label[1]"))]) {
+    for (const target of [page.getByRole("button", { name: "Next", exact: true }), page.getByRole("button", { name: "Skip", exact: true }), page.getByRole("link", { name: "Not now", exact: true }), page.getByRole("button", { name: "Sign out", exact: true }), ...types.map(([label]) => page.getByRole("radio", { name: label, exact: true }).locator("xpath=ancestor::label[1]"))]) {
       const box = (await target.boundingBox())!;
       expect(box.height, "tap target height").toBeGreaterThanOrEqual(43.5);
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     await scan(page, "step1-type");
     // A number key chooses the answer; Next keeps it; Back shows it again.
+    // The shortcut works only with focus inside the wizard (WCAG 2.1.4): outside it nothing changes.
+    await page.keyboard.press("2");
+    await expect(page.getByRole("radio", { name: "Ministry or nonprofit", exact: true })).not.toBeChecked();
+    await page.getByRole("heading", { level: 1 }).focus();
     await page.keyboard.press("2");
     await expect(page.getByRole("radio", { name: "Ministry or nonprofit", exact: true })).toBeChecked();
     await next(page);
@@ -91,7 +97,8 @@ test("the wizard asks type, name and goal, then opens the new ministry's Home", 
     await page.getByRole("radio", { name: "Run a community", exact: true }).check();
     await scan(page, "step3-goal");
     await page.getByRole("button", { name: "Create ministry", exact: true }).click();
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+    // The goal chooses where the new ministry opens: Run a community lands on Communities (the other goals are in the unit test).
+    await expect(page).toHaveURL(/\/workspaces\/[^/]+\/communities$/);
     const ministry = await created(page, "Grace Mission");
     expect(ministry.audience).toBe("ministry_nonprofit");
     expect(ministry.role).toBe("owner");

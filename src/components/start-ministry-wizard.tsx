@@ -8,6 +8,8 @@ import { useTranslations } from "next-intl";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CornerDownLeftIcon } from "lucide-react";
 import { requestError } from "@/i18n/errors";
 import { audiences, type Audience } from "@/lib/audience";
+import { startGoals, startMinistryPath, type StartGoal } from "@/lib/start-ministry";
+import { signOut } from "@/lib/sign-out";
 import { browserTimeZone } from "@/lib/time-zone";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -23,13 +25,13 @@ const steps = ["type", "name", "goal"] as const;
 type Step = typeof steps[number];
 // The ministry types a person can start with (the creator type belongs to the Communities workspace, not to this screen) and what they want to do first.
 const types = audiences.filter((audience): audience is Exclude<Audience, "creator"> => audience !== "creator");
-const goals = ["people", "community", "courses", "giving", "campaigns"] as const;
-type Goal = typeof goals[number];
+const goals = startGoals;
+type Goal = StartGoal;
 
 /**
  * The Start a ministry wizard: one question per full-height step (type, name, goal), a thin progress bar, a step count, number-key shortcuts on the
- * choice steps and a keyboard hint row on desktop. It always creates through POST /api/workspaces and then opens the new ministry's Home. Free forever:
- * nothing here asks for a plan or a card. The goal is a first-step preference only (nothing stores it yet), and the type can be skipped.
+ * choice steps and a keyboard hint row on desktop. It always creates through POST /api/workspaces and then opens the page for the chosen goal (Home when
+ * the goal is skipped). Free forever: nothing here asks for a plan or a card. The type can be skipped; nothing stores the goal, it only picks the landing page.
  */
 export function StartMinistryWizard() {
   const t = useTranslations("ComponentsStartMinistryWizard"), router = useRouter(), hydrated = useHydrated();
@@ -47,6 +49,10 @@ export function StartMinistryWizard() {
     if (step === "name") nameField.current?.focus({ preventScroll: true }); else heading.current?.focus({ preventScroll: true });
   }, [step]);
 
+  async function leave() {
+    try { const result = await signOut(); if (result === null) return; if (result.error) { setFailure(t("signOutFailed")); return; } window.location.replace("/sign-in"); }
+    catch { setFailure(t("signOutFailed")); }
+  }
   function go(to: number) { moved.current = true; setFailure(""); setAt(to); }
   function validName() {
     const value = name.trim();
@@ -55,15 +61,15 @@ export function StartMinistryWizard() {
     if (problem) nameField.current?.focus();
     return !problem;
   }
-  async function create() {
+  async function create(chosen: Goal | null = goal) {
     if (!validName()) { if (step !== "name") go(1); return; }
     setBusy(true); setFailure("");
     try {
       const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), audience, timeZone: browserTimeZone() }) });
       if (response.status === 401) { router.replace("/sign-in"); return; }
       if (!response.ok) { setFailure(requestError((await response.json().catch(() => ({}))).error)); setBusy(false); return; }
-      // The new ministry's Home opens; the ministry shell then remembers it as the one last opened.
-      router.replace(`/workspaces/${(await response.json()).tenantId}/home`);
+      // The page for the chosen goal opens (Home when skipped); the ministry shell then remembers the ministry as the one last opened.
+      router.replace(startMinistryPath((await response.json()).tenantId, chosen));
     } catch { setFailure(t("couldNotConnect")); setBusy(false); }
   }
   function next() {
@@ -73,19 +79,13 @@ export function StartMinistryWizard() {
   }
   function pick(value: string) { if (step === "type") setAudience(value as Audience); else if (step === "goal") setGoal(value as Goal); }
 
-  // Number keys choose an answer (outside text fields), as in the kit's keyboard row; the arrow keys move between choices in the radio group itself.
-  const keys = useRef({ choices, pick });
-  useEffect(() => { keys.current = { choices, pick }; });
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (event.metaKey || event.ctrlKey || event.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
-      const now = keys.current, number = Number(event.key);
-      if (number >= 1 && number <= now.choices.length) { event.preventDefault(); now.pick(now.choices[number - 1]); }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  // Number keys choose an answer only while focus is inside the wizard (WCAG 2.1.4: never a page-wide shortcut) and not in a text field, as in the kit's
+  // keyboard row; the arrow keys move between choices in the radio group itself.
+  function onKeyDown(event: React.KeyboardEvent<HTMLFormElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+    const number = Number(event.key);
+    if (number >= 1 && number <= choices.length) { event.preventDefault(); pick(choices[number - 1]); }
+  }
 
   const title = t(`${step}Title`), selected = step === "type" ? audience : goal;
   const options = step === "type" ? types.map((value) => [value, t(`types.${value}`)] as const) : goals.map((value) => [value, t(`goals.${value}`)] as const);
@@ -94,11 +94,11 @@ export function StartMinistryWizard() {
       <p className="flex items-center gap-2 font-semibold"><Image src="/brand/harvest-logo.png" width={24} height={24} alt="" className="size-6 shrink-0 object-contain" />{t("brand")}</p>
       <div className="flex items-center gap-2 sm:gap-4">
         <p className="text-xs font-medium tabular-nums text-muted-foreground">{t("stepCount", { step: at + 1, total: steps.length })}</p>
-        <Button asChild variant="ghost" size="responsive"><Link href="/profile">{t("account")}</Link></Button>
+        <Button type="button" variant="ghost" size="responsive" disabled={!hydrated || busy} onClick={() => void leave()}>{t("signOut")}</Button>
       </div>
     </header>
     <Progress value={((at + 1) / steps.length) * 100} aria-label={t("progress")} className="h-1 rounded-none" />
-    <form noValidate onSubmit={(event) => { event.preventDefault(); next(); }} className="flex flex-1 flex-col">
+    <form noValidate onKeyDown={onKeyDown} onSubmit={(event) => { event.preventDefault(); next(); }} className="flex flex-1 flex-col">
       <div className="flex flex-1 items-start justify-center py-8 lg:items-center lg:py-10">
         <div className="w-full max-w-xl space-y-6">
           {failure && <Alert variant="destructive" role="alert"><AlertDescription>{failure}</AlertDescription></Alert>}
@@ -125,7 +125,7 @@ export function StartMinistryWizard() {
             : <Button asChild variant="ghost" size="responsive"><Link href="/">{t("notNow")}</Link></Button>}
           <span className="flex-1" />
           {step === "type" && <Button type="button" variant="ghost" size="responsive" disabled={disabled} onClick={() => { setAudience(null); go(at + 1); }}>{t("skip")}</Button>}
-          {step === "goal" && <Button type="button" variant="ghost" size="responsive" disabled={disabled} onClick={() => { setGoal(null); void create(); }}>{t("skip")}</Button>}
+          {step === "goal" && <Button type="button" variant="ghost" size="responsive" disabled={disabled} onClick={() => { setGoal(null); void create(null); }}>{t("skip")}</Button>}
           <Button size="responsive" disabled={disabled}>{busy ? <><Spinner decorative size="sm" />{t("creating")}</> : last ? t("create") : t("next")}</Button>
         </div>
       </div>
