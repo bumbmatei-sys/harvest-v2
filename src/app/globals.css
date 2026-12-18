@@ -219,3 +219,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   body:has([data-print-document]) [data-print-document], body:has([data-print-document]) [data-print-document] * { visibility: visible; }
   body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
 }
+
+/* The public ministry page and give flow: the founder's reference palette (docs/design/public-page), light values exact, dark mirrored. */
+[data-public-ministry] { --pm-bg:#f6f7f8; --pm-card:#fff; --pm-line:#e3e7ea; --pm-rule:#edf0f2; --pm-text:#202729; --pm-body:#505b60; --pm-muted:#707b83;
+  --pm-blue:#176ee7; --pm-link:#1468d7; --pm-date-bg:#f1f5fb; --pm-date-fg:#225698; --pm-soft-bg:#edf3f0; --pm-soft-fg:#315d4d; --pm-soft-body:#486659;
+  --pm-pale:#eff2f5; --pm-seg:#f1f3f5; --pm-sel-bg:#edf5ff; --pm-sel-line:#2578eb; --pm-sel-fg:#1265cf; --pm-logo:#204b43; --pm-logo-fg:#fff4d8; --pm-pill:#fffffff5; }
+.dark [data-public-ministry], [data-public-ministry].dark { --pm-bg:#11171a; --pm-card:#1a2226; --pm-line:#2b363b; --pm-rule:#243035; --pm-text:#edf1f2; --pm-body:#b4bec3; --pm-muted:#8f9ba1;
+  --pm-blue:#3b86ee; --pm-link:#6aa6f5; --pm-date-bg:#1c2a3b; --pm-date-fg:#9cc2f2; --pm-soft-bg:#1b2b25; --pm-soft-fg:#a8d3bf; --pm-soft-body:#8fb8a4;
+  --pm-pale:#222c31; --pm-seg:#20292e; --pm-sel-bg:#18304f; --pm-sel-line:#3b86ee; --pm-sel-fg:#8fbcf6; --pm-logo:#2d6a5d; --pm-logo-fg:#fff4d8; --pm-pill:#1a2226f5; }
