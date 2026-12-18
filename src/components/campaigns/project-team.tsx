@@ -1,20 +1,47 @@
 "use client";
-import { TeamsView } from "@/components/volunteers/teams";
-import type { RosterContext } from "@/components/volunteers/volunteers-screen";
-import type { Roster, RosterVolunteer } from "@/lib/volunteer-roster-ui";
+import Link from "next/link";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { ChevronRight, UsersRound } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { initials } from "@/lib/volunteer-roster-ui";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Card } from "@/components/ui/card";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-export type ProjectTeamData = { departments: { key: string; name: string; people: { userId: string; name: string; leader: boolean }[] }[]; today: string; timeZone: string; tenantId: string; me: string };
+export type TeamMember = { userId: string; name: string; roles: { department: string; leader: boolean }[]; tasks: { id: string; title: string; status: "todo" | "in_progress" | "done" }[] };
 
 /**
- * The project's Team tab: the Volunteers teams view (`TeamsView`) with only this project's departments as its teams and the people the campaign team
- * placed in them. Read-only here (`manage` off, no roster writes); changing the team stays with the campaign team API's owners and admins.
+ * The project's Team tab: one row per person on the campaign team (each person once, with every department they serve), and a sheet with their roles and the
+ * tasks assigned to them. Read only; the team is managed in Volunteers, which the heading links to for people who may open it.
  */
-export function ProjectTeam({ data }: { data: ProjectTeamData }) {
-  const roles = data.departments.map((department) => ({ id: department.key, name: department.name, description: "", department: department.key, archived: false }));
-  const volunteers: RosterVolunteer[] = data.departments.flatMap((department) => department.people.map((person) => ({ id: `${department.key}:${person.userId}`, roleId: department.key, userId: person.userId, contactId: null, startDate: "1970-01-01", endDate: null, note: null })));
-  const roster: Roster = { roles, slots: [], assignments: [], requests: [], availability: [], volunteers };
-  const users: Record<string, string> = {};
-  for (const department of data.departments) for (const person of department.people) if (person.name) users[person.userId] = person.name;
-  const context: RosterContext = { roster, names: { users, contacts: {} }, me: data.me, manage: false, people: false, timeZone: data.timeZone, today: data.today, tenantId: data.tenantId, act: async () => false };
-  return <TeamsView context={context} />;
+export function ProjectTeam({ members, volunteersHref }: { members: TeamMember[]; volunteersHref: string | null }) {
+  const t = useTranslations("CampaignProject"), [open, setOpen] = useState<TeamMember | null>(null);
+  const role = (member: TeamMember) => member.roles.map((entry) => entry.leader ? t("leaderRole", { department: entry.department }) : t("memberRole", { department: entry.department })).join(", ");
+  return <>
+    <div className="space-y-1">
+      <h2 className="text-base font-semibold">{t("teamTitle")}</h2>
+      <p className="text-xs text-muted-foreground">{t("teamCount", { count: members.length })} {t("dot")} {volunteersHref ? <Link href={volunteersHref} className="underline underline-offset-2">{t("managedIn")}</Link> : t("managedIn")}</p>
+    </div>
+    {members.length ? <Card className="gap-0 py-0" data-project-team=""><ItemGroup aria-label={t("teamTitle")} className="gap-0">
+      {members.map((member) => <div key={member.userId} role="listitem" className="border-b last:border-b-0"><Item size="sm" className="min-h-14 w-full rounded-none border-0 px-4" asChild>
+        <button type="button" className="text-start" data-team-member={member.name} onClick={() => setOpen(member)}>
+          <ItemMedia><Avatar><AvatarFallback className="text-xs">{initials(member.name)}</AvatarFallback></Avatar></ItemMedia>
+          <ItemContent><ItemTitle className="truncate">{member.name || t("aMember")}</ItemTitle><ItemDescription className="line-clamp-1 text-xs">{role(member)}</ItemDescription></ItemContent>
+          <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
+        </button></Item></div>)}
+    </ItemGroup></Card> : <EmptyState icon={UsersRound} title={t("noTeam")} size="compact" />}
+    <Sheet open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
+      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
+        {open && <>
+          <SheetHeader><SheetTitle className="break-words">{open.name || t("aMember")}</SheetTitle><SheetDescription>{role(open)}</SheetDescription></SheetHeader>
+          <div className="space-y-2 px-4"><h3 className="text-sm font-semibold">{t("assignedTasks")}</h3>
+            {open.tasks.length ? <ItemGroup>{open.tasks.map((task) => <div key={task.id} role="listitem"><Item size="sm"><ItemContent><ItemTitle className="break-words">{task.title}</ItemTitle>
+              <ItemDescription>{t(task.status === "done" ? "taskDone" : task.status === "todo" ? "taskOpen" : "taskProgress")}</ItemDescription></ItemContent></Item></div>)}</ItemGroup>
+              : <p className="text-sm text-muted-foreground">{t("noAssigned")}</p>}</div>
+        </>}
+      </SheetContent>
+    </Sheet>
+  </>;
 }

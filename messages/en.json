@@ -2526,7 +2526,7 @@
       "custom_project": "Custom Project"
     },
     "statuses": {
-      "draft": "Draft",
+      "draft": "Planning",
       "active": "Active"
     },
     "structures": {
@@ -2534,7 +2534,7 @@
       "multi": "Multiple locations",
       "online_hybrid": "Online / Hybrid"
     },
-    "details": "Project details",
+    "details": "Place and dates",
     "location": "Location",
     "dates": "Dates",
     "timeZone": "Time zone",
@@ -2570,7 +2570,9 @@
     "until": "Until {date}",
     "noMatch": "No campaigns match your search",
     "noneInView": "No campaigns here",
-    "moreActions": "More"
+    "moreActions": "More",
+    "project": "Project",
+    "listRow": "{type} · {status}"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -11659,7 +11661,9 @@
     "layout": "Layout",
     "boardView": "Board view",
     "listView": "List view",
-    "noTasks": "No tasks on this board yet."
+    "noTasks": "No tasks on this board yet.",
+    "listTab": "List",
+    "boardTab": "Board"
   },
   "CampaignBudget": {
     "managersOnly": "Only owners and admins can change the budget.",
@@ -11729,7 +11733,12 @@
       "administration": "Administration",
       "other": "Other"
     },
-    "raised": "Raised"
+    "raised": "Funds raised",
+    "expensesLine": "Expenses",
+    "remainingLine": "Budget remaining",
+    "netFunds": "Net funds",
+    "recordGift": "Record gift",
+    "recordExpense": "Record expense"
   },
   "CampaignProject": {
     "tabsLabel": "Project sections",
@@ -11750,7 +11759,44 @@
     "noMilestones": "No upcoming milestones",
     "milestoneTasks": "{done} of {total} tasks",
     "noDate": "No date",
-    "morePeople": "+{count}"
+    "morePeople": "+{count}",
+    "tasksDone": "Tasks done",
+    "tasksProgressLong": "{done} of {total} tasks completed · {percent}%",
+    "viewTeam": "View team",
+    "openTab": "Open {tab}",
+    "options": "Project options",
+    "changeStatus": "Change status",
+    "statusSheet": "Project status",
+    "viewTeamHint": "Roles and responsibilities",
+    "backToProjects": "Back to projects",
+    "backHint": "Return to the list",
+    "close": "Close",
+    "statusChanged": "Status changed.",
+    "eventsSheet": "Upcoming events",
+    "noEvents": "No upcoming events.",
+    "milestone": "Milestone",
+    "department": "Department",
+    "dueOn": "Due",
+    "viewTasks": "View tasks",
+    "tasksOfMilestone": "{done} of {total} tasks done",
+    "details": "Project details",
+    "noDescription": "No description yet.",
+    "teamTitle": "Project team",
+    "teamCount": "{count, plural, =0 {No people} one {# person} other {# people}}",
+    "managedIn": "Managed in Volunteers",
+    "noTeam": "No one is on this team yet.",
+    "leaderRole": "{department} · Leader",
+    "memberRole": "{department}",
+    "assignedTasks": "Assigned tasks",
+    "noAssigned": "No tasks assigned.",
+    "taskDone": "Completed",
+    "taskOpen": "To do",
+    "taskProgress": "In progress",
+    "role": "Role",
+    "aMember": "A member",
+    "tileLabel": "{label}: {value}",
+    "leadLine": "Project lead · {name}",
+    "dot": "·"
   },
   "CampaignDashboard": {
     "title": "Project setup",
