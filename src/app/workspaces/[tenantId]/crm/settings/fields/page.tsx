@@ -11,7 +11,7 @@ import type { ObjectType } from "@/lib/crm-fields";
 import { AccessState } from "@/components/access-state";
 import { FieldSettings } from "@/components/crm/field-settings";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FieldObjectTabs } from "@/components/crm/field-object-tabs";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Crm");
@@ -34,10 +34,8 @@ export default async function CrmFieldsPage({ params, searchParams }: { params: 
       <h1 className="text-page-title font-semibold tracking-tight">{t("customFields")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("customFieldsDescription")}</p></div>
     {!writable && <Alert><AlertDescription>{t("viewOnlyFields")}</AlertDescription></Alert>}
-    <Tabs defaultValue={object} className="gap-3">
-      <TabsList><TabsTrigger value="person">{t("people")}</TabsTrigger><TabsTrigger value="company">{t("companies")}</TabsTrigger></TabsList>
-      <TabsContent value="person"><FieldSettings tenantId={tenantId} objectType="person" fields={toSettings(people)} writable={writable} /></TabsContent>
-      <TabsContent value="company"><FieldSettings tenantId={tenantId} objectType="company" fields={toSettings(companies)} writable={writable} /></TabsContent>
-    </Tabs>
+    <FieldObjectTabs initial={object} label={t("customFields")} personLabel={t("people")} companyLabel={t("companies")}
+      people={<FieldSettings tenantId={tenantId} objectType="person" fields={toSettings(people)} writable={writable} />}
+      companies={<FieldSettings tenantId={tenantId} objectType="company" fields={toSettings(companies)} writable={writable} />} />
   </div>;
 }

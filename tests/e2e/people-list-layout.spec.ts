@@ -55,7 +55,7 @@ test("People list: the empty state sits inside the list card, desktop and phone,
   // Desktop: one card with the title and count, the add and import actions, and the empty state with both actions inside it.
   await expect(card().getByRole("heading", { name: /^People\b/ })).toBeVisible();
   await expect(card().getByRole("button", { name: "Add person" }).first()).toBeVisible();
-  await expect(card().getByRole("link", { name: "Import a spreadsheet" })).toBeVisible();
+  await expect(card().getByRole("link", { name: "Import spreadsheet" })).toBeVisible();
   await expect(card().getByText(PRIVACY)).toBeVisible();
   await expect(page.getByText(DESCRIPTION)).toHaveCount(0);
   await expect(card().getByText("CRM", { exact: true })).toHaveCount(0);

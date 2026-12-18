@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChipRow, type Chip } from "@/components/discover/discover-chips";
 
@@ -14,11 +15,20 @@ export type ForumSort = { id: string; label: string; href: string; active: boole
  * sideways. Every chip and the sort stay 44px tap targets; only their visible pill is 32px (the compact density). Desktop keeps its own row.
  */
 export function ForumPhoneFilters({ sortLabel, sortCurrent, categoriesLabel, sorts, chips }: { sortLabel: string; /** The sort button's name with the current sort. */ sortCurrent: string; categoriesLabel: string; sorts: ForumSort[]; chips: Chip[] }) {
-  const current = sorts.find((sort) => sort.active) ?? sorts[0];
   return <div data-density="compact" data-forum-phone-filters="" className="-mx-4 flex min-w-0 items-center lg:hidden">
+    <ForumSortMenu sortLabel={sortLabel} sortCurrent={sortCurrent} sorts={sorts} className="ms-4" />
+    <span aria-hidden="true" className="mx-1.5 h-5 w-px shrink-0 bg-border" />
+    <ChipRow label={categoriesLabel} labelHidden chips={chips} className="mx-0 min-w-0 flex-1 ps-0 pe-4" />
+  </div>;
+}
+
+/** The sort button with its menu (New, Best this week); also used by the community phone Forum next to Write. */
+export function ForumSortMenu({ sortLabel, sortCurrent, sorts, className }: { sortLabel: string; sortCurrent: string; sorts: ForumSort[]; className?: string }) {
+  const current = sorts.find((sort) => sort.active) ?? sorts[0];
+  return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="responsive" className="ms-4 shrink-0 rounded-full" aria-label={sortCurrent} data-forum-sort="">
+        <Button variant="outline" size="responsive" className={cn("shrink-0 rounded-full", className)} aria-label={sortCurrent} data-forum-sort="">
           {current.label}<ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -30,7 +40,5 @@ export function ForumPhoneFilters({ sortLabel, sortCurrent, categoriesLabel, sor
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
-    <span aria-hidden="true" className="mx-1.5 h-5 w-px shrink-0 bg-border" />
-    <ChipRow label={categoriesLabel} labelHidden chips={chips} className="mx-0 min-w-0 flex-1 ps-0 pe-4" />
-  </div>;
+  );
 }

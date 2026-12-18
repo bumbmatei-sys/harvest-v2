@@ -8,6 +8,7 @@ import type { PhoneSection, PhoneTab } from "@/lib/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { SectionSwipe } from "./section-swipe";
+import { PhoneSectionPillsEarlier } from "./section-pills-earlier";
 
 /**
  * The open destination's sections as the phone's underline tabs (founder's People reference, 18 Dec 2026): 45px tall, 13px, muted; the open one in the text colour at
@@ -37,7 +38,7 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
     </Link>
     {menu && <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild><span aria-hidden="true" tabIndex={-1} className="pointer-events-none absolute inset-0" /></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
+      <DropdownMenuContent align="center" collisionPadding={16} sideOffset={6} className="w-[226px] rounded-[17px] border-[var(--hv-menu-line)] bg-[var(--hv-menu)] p-1.5 shadow-[var(--hv-menu-shadow)]"
         onInteractOutside={(event) => { const target = event.detail.originalEvent.target; if (target instanceof Element && target.closest("[data-section-page-menu]")) event.preventDefault(); }}>
         {section.items.map((item, at) => <div key={item.id}>
           {at === toolsAt && at > 0 && <DropdownMenuSeparator className="mx-2 my-[5px] bg-[var(--hv-line)]" />}
@@ -56,9 +57,11 @@ function SectionTab({ section, index, pageMenu, select }: { section: PhoneSectio
 export function PhoneSectionPills({ tab: destination, swipe, className, pageMenu = false }: { tab: PhoneTab; swipe?: SectionSwipe; className?: string; /** The unified menu: the open tab is the section's page menu. */ pageMenu?: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   if (!destination.sections.length) return null;
+  // The earlier menus (HARVEST_UNIFIED_NAV=disabled) keep their own pill row, as before.
+  if (!pageMenu) return <PhoneSectionPillsEarlier tab={destination} swipe={swipe} />;
   const { attachList, attachIndicator, select } = swipe ?? {};
   return <nav aria-label={t("phoneSections")} data-phone-sections className={cn("min-w-0 flex-1 lg:hidden", className)}>
-    <ul ref={attachList} className="group/pills relative flex h-[45px] items-stretch justify-between gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ul ref={attachList} className={cn("group/pills relative flex h-[45px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", destination.sections.length > 3 ? "justify-between gap-2" : "justify-start gap-6")}>
       {attachIndicator && <li ref={attachIndicator} aria-hidden="true" data-section-indicator
         className="pointer-events-none absolute bottom-0 left-0 h-[2.5px] origin-left rounded-[4px] bg-[var(--hv-underline)] opacity-0 group-data-[indicator=ready]/pills:opacity-100" />}
       {destination.sections.map((section, index) => <SectionTab key={section.id} section={section} index={index} pageMenu={pageMenu} select={select} />)}

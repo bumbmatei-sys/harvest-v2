@@ -20,12 +20,14 @@ test("reference screens at 390: People empty and with items, the menu, the â€¢â€
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true); // the greeting uses the profile's first name
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`, api = `/api/workspaces/${tenant}`;
   const shoot = async (name: string) => { for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); } await scheme(page, "light"); };
   const ready = async () => { await expect(page.locator("main#main-content")).toBeVisible(); await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined); };
 
   await page.goto(`${root}/crm/people`); await ready();
+  await expect(page.locator("[data-phone-fab]"), "an empty list shows no floating button").toHaveCount(0);
   await shoot("people-empty");
   await openPageMenu(page); await shoot("people-menu"); await closePageMenu(page);
 
@@ -33,6 +35,7 @@ test("reference screens at 390: People empty and with items, the menu, the â€¢â€
     expect((await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name, email: `${name.toLowerCase().replace(" ", ".")}@example.invalid` } })).ok()).toBe(true);
   }
   await page.goto(`${root}/crm/people`); await ready();
+  await expect(page.locator("[data-phone-fab]"), "a list with items shows the floating button").toBeVisible();
   await shoot("people-items");
   await page.getByRole("button", { name: "More actions" }).click();
   await expect(page.locator("[data-slot=phone-sheet]")).toBeVisible();

@@ -61,7 +61,7 @@ test("phone: five destinations in the bottom bar, their sections on top, no page
   // The section's other pages are the screen title's dropdown ("People ▾"), which scrolls away with the screen: no third persistent layer.
   const title = pageMenuTrigger(page);
   await expect(title).toHaveText("People");
-  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience", "Reports"]);
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Rota", "Teams", "Requests", "Availability", "Imports", "Audience", "Reports"]);
   await expect(page.locator("[data-phone-dock]").locator("[data-section-page-menu]")).toHaveCount(0);
   await expect(page.locator("[data-shell-header]").locator("[data-section-page-menu]:visible")).toHaveCount(1); // the open section tab in the header IS the page menu
   await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");

@@ -90,3 +90,13 @@ export async function tapAdd(page: Page, scope: ReturnType<Page["locator"]> = pa
   if (await fab.isVisible()) { await fab.click(); return; }
   await scope.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
 }
+
+/** The unified phone's filter button opens the Sort & filter sheet first; its "More filters" row then opens the builder. A no-op where the builder opened directly. */
+export async function moreFilters(page: Page) {
+  const more = page.getByRole("button", { name: "More filters", exact: true });
+  if (await more.isVisible({ timeout: 1_500 }).catch(() => false)) await more.click();
+}
+/** A control the unified phone hides behind its floating button (the list header's add): clicks it like the floating button does. */
+export async function pressHidden(locator: ReturnType<Page["locator"]>) {
+  if (await locator.isVisible().catch(() => false)) await locator.click(); else await locator.evaluate((el) => (el as HTMLElement).click());
+}

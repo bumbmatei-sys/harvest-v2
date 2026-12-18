@@ -1764,6 +1764,11 @@ Shared behaviour: `src/lib/plan-limit.ts` wraps `fetch` once in the shell (`Plan
 
 Copy: provider neutral, "ministry" (never "workspace"), concise; no help paragraph under each field. The plan name "Pro" follows the founder's brief; the catalogue label is "Professional" and is not shown.
 
+
+## Founder mockup, approved source, 18 Dec
+
+The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-reference.html` and `home-reference.html`) count as approved sources for the phone chrome (founder decision, 18 Dec 2026): the kit approval gate is waived for them and no new kit item is used. Their colours are the Original theme's default values (`phoneChrome` in `src/lib/theme-registry.ts`, `--hv-*`); every other palette, and Original in dark, maps the same tokens onto its own semantic tokens (`--primary`, `--card`, `--border`, `--muted-foreground`, `--accent`), so the phone chrome follows the chosen theme. Accepted contrast deviations: caption/count `#858a91` to `#6e737a`, tab text `#73777d` to `#6b7076`.
+
 ### Project screens with tabs (founder approval, `todo-app4` 18 Dec 2026, `kpi-card2` 17 Dec 2026)
 
 The campaign page (`/workspaces/[tenantId]/campaigns/[campaignId]`) becomes a project record: a summary card, then in-screen tab pills Overview, Tasks, Team and Budget (Events, People, Content and Files stay hidden until they are built). Registry JSON read with the proxy-injected token on 18 Dec 2026, not committed.
@@ -1789,6 +1794,12 @@ Differences from the kit: the kit's `questionnaire` primitive (a registry depend
 
 Source: the founder's HTML mockup `docs/design/money/money-reference.html` (founder-authored, Harvest-owned). The founder ruled on 18 Dec 2026 that his HTML mockups count as approved sources, so the kit-item approval gate and kit provenance do not apply to this screen; no kit code is used. Files: `src/components/money/money-screen.tsx`, `money-sheets.tsx`, `money-styles.ts`, `src/lib/money-screen.ts`. Built on shared parts: `PhoneDrawer` and `Dialog` for the sheets, `Button`, the phone shell header and `useCreateIntent`. Colours: every `--money-*` value is an alias of a shared semantic token (`money-styles.ts`), so each theme and mode recolours the screen; Original is the default look. Gifts and income use `--success`; expenses and overspending use `--destructive`. The link colour mixes `--primary` with `--text-strong` to reach WCAG AA on the page surface in both modes.
 
+## Community phone screens (founder mockup, December 2026)
+
+`docs/design/communities-phone/community-reference.html` is the founder's exact target for the phone community screens. `src/components/communities/phone/` ports its sizes, radii, weights, shadows and copy as Harvest-owned code (no kit code); its colours are aliases in `src/lib/theme-registry.ts` (`communityPhone`) of the shared theme tokens (text, surface, border, primary, accent, status), shaded with `color-mix`, so the mockup is the look of the Original theme and every other theme recolours these screens (founder decision, 18 Dec 2026). The link blue is mixed slightly toward the text colour for axe contrast. The bottom sheet is the shared dialog primitive. Not applied to these screens: the Phase 0 "no text under 12px" rule (the mockup's own 10 to 11px labels).
+
+**Founder mockup, approved source, 18 Dec.** The founder's HTML mockups count as approved sources for these screens; no paid kit code is needed or copied, and the kit approval gate is waived for them by the founder's decision of 18 Dec 2026. Later modules not built here: E-book, Coaching, Membership and Workshop products (Products shows Courses and Downloads only).
+
 ### Public ministry page and Give flow (founder decisions, 18 Dec 2026)
 
 Source: the founder's own HTML mockup, `docs/design/public-page/public-page-reference.html`. **Kit approval waiver:** under the founder's decision of 18 Dec 2026 the founder's HTML mockups count as approved sources for this screen, so no Shadcn UI Kit item was requested and none was copied. The mockup supplies layout, spacing, type sizes and weights only; no mockup code is used.
@@ -1809,3 +1820,4 @@ Colours follow the ministry's chosen theme: the page uses the shared semantic to
 ## Founder mockup, approved source, 18 Dec
 
 The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-reference.html` and `home-reference.html`) count as approved sources for the phone chrome (founder decision, 18 Dec 2026): the kit approval gate is waived for them and no new kit item is used. Their colours are the Original theme's default values (`phoneChrome` in `src/lib/theme-registry.ts`, `--hv-*`); every other palette, and Original in dark, maps the same tokens onto its own semantic tokens (`--primary`, `--card`, `--border`, `--muted-foreground`, `--accent`), so the phone chrome follows the chosen theme. Accepted contrast deviations: caption/count `#858a91` to `#6e737a`, tab text `#73777d` to `#6b7076`.
+

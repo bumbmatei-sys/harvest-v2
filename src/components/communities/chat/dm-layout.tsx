@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MoreVertical, Plus, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
+import { PhoneSheet, Row } from "@/components/communities/phone/ui";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -21,6 +22,7 @@ import { ChatHeader } from "./chat-header";
 import { ChatViewTabs } from "./chat-view-tabs";
 import { chatRequest, useOnline, useWindowFocused } from "./message-list";
 import { DmList } from "./dm-list";
+import { PhoneDmList } from "./phone-dms";
 import DmNewMessageDialog from "./dm-new-message-dialog";
 import { DmPeople, type DmPeoplePerson } from "./dm-people";
 import { DmPane } from "./dm-pane";
@@ -48,7 +50,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeTo, setComposeTo] = useState<DmPerson>();
   const [profile, setProfile] = useState<ProfilePerson>();
-  const [profileMessage, setProfileMessage] = useState(false);
+  const [profileMessage, setProfileMessage] = useState(false), [dmSheet, setDmSheet] = useState(false);
   const [people, setPeople] = useState<DmPerson[]>([]);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
@@ -57,7 +59,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const nameButton = useRef<HTMLButtonElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
   // M20 (Eden 23/42): Chats and Support. Members have one support conversation with the hosts; hosts have the support inbox.
-  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport");
+  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages"), tPhoneRoot = useTranslations("CommunityPhone");
   const [view, setView] = useState<"chats" | "support">("chats"), [supportId, setSupportId] = useState<string>();
   const supportThread: SupportThread | undefined = support.threads.find(row => row.id === supportId) ?? (support.mine?.id === supportId ? support.mine ?? undefined : undefined);
   const directory = members;
@@ -148,10 +150,9 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   // Phones (Eden 23): with the community shell's dock (`data-community-dock`, PR #535) the conversation list sits under the community header with the dock
   // (`data-community-chrome`), its own back row and tabs give way to them and the round + button above the dock starts a message; an open conversation is
   // full screen. Without that shell the list keeps its own full-screen header. The list beside the conversation starts at lg, as the channel list's.
-  const chrome = dock && !showMobilePane;
-  return <div ref={root} data-community-chrome={chrome ? "" : undefined} data-density="compact"
-    className={cn("flex min-h-64 min-w-0 overflow-hidden bg-background lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]",
-      chrome ? "h-[calc(100dvh-8.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]" : dock ? "h-[calc(100dvh-env(safe-area-inset-top))]" : "h-[calc(100dvh-env(safe-area-inset-top))] md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]")}>
+  const chrome = dock;
+  return <div ref={root} data-community-chrome="" data-density="compact"
+    className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
     <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", showMobilePane ? "hidden" : "flex")}>
       <div className={cn("flex min-h-16 shrink-0 items-center gap-2 px-4", chrome && "max-lg:sr-only")}>
         <Button asChild variant="ghost" size="icon" className={cn("-ms-2 size-11 lg:hidden", chrome && "hidden")}><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>
@@ -159,17 +160,25 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
         <div className={cn(chrome && "max-lg:hidden")}>{newButton}</div>
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
-      {support.available && <MessagesSegments value={view} onChange={setView} supportUnread={support.unread} />}
+      {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
       {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
-        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", (!chrome || view === "support") && "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
-      {view === "support" && support.available ? <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} />
-        : sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }}>{peopleList}</DmList>
-        : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p>{peopleList}</div>}
+      {view === "support" && support.available ? <>
+        {/* Phones: Support is a row of the Messages list (founder mockup); hosts reach their inbox from it and return with this row. */}
+        <button type="button" className="cp cp-btn cp-link lg:hidden" style={{ justifyContent: "flex-start", padding: "0 16px" }} onClick={() => setView("chats")}>{tPhone("backToMessages")}</button>
+        <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} /></>
+        : <>
+          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} onNew={canStart ? () => compose() : undefined}
+            support={support.available ? { title: tPhone("support"), line: support.host ? tPhone("supportHost", { count: support.unread }) : support.mine ? tSupport(support.mine.status === "closed" ? "closedShort" : "withHosts") : tSupport("memberEmpty"), unread: support.unread, openLabel: tSupport("open"),
+              onOpen: () => { setView("support"); if (!support.host && support.mine) selectSupport(support.mine); } } : undefined}>{peopleList}</PhoneDmList>
+          <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }} />
+            : <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><p className="px-6 pt-2 text-sm text-muted-foreground">{t(canStart ? "none" : "noneOff")}</p></div>}</div>
+        </>}
     </section>
-    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-phone-fullscreen={showMobilePane ? "" : undefined}>
+    <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", showMobilePane ? "flex" : "hidden")} data-cp-room="">
       {view === "support" && supportThread ? <>
-        <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={backToList} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
+        <ChatHeader person={supportTitle} backLabel={t("backToMessages")} onBack={() => { if (!support.host) setView("chats"); backToList(); }} headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden"
           subtitle={supportThread.status === "closed" ? tSupport("closedShort") : support.host ? (supportThread.assignedTo ? tSupport(supportThread.assignedTo === me ? "assignedToYou" : "assignedTo", { name: directory.find(entry => entry.userId === supportThread.assignedTo)?.name || t("formerMember") }) : tSupport("unassigned")) : undefined}
           onInfo={() => { if (!support.host) return; const member = members.find(entry => entry.userId === supportThread.memberId); setProfileMessage(false); setProfile({ name: supportTitle, role: member?.role, joinedAt: member?.joinedAt }); }}>
           {support.host && <SupportHostMenu thread={supportThread} me={me} hosts={hosts} onUpdate={change => void support.update(supportThread.id, change)} />}
@@ -181,8 +190,11 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
           onRead={support.refresh} onUnblock={() => {}}
           support={{ closed: tSupport("closed"), authorName: id => id === supportThread.memberId && support.host ? supportTitle : directory.find(entry => entry.userId === id)?.name || tSupport(support.host ? "formerMember" : "host") }} />
       </> : view === "chats" && conversation ? <>
-        <ChatHeader person={name} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
+        <ChatHeader person={name} phoneSubtitle={tPhone("directSubtitle")} backLabel={t("backToMessages")} onBack={backToList} onInfo={() => { setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }}
           headingRef={paneHeading} nameRef={nameButton} listToggle={null} backHidden="lg:hidden">
+          {/* Phones (founder mockup): one person button opens a sheet with the profile, mute, hide and block. */}
+          <Button variant="outline" size="icon" className="size-11 lg:hidden" aria-label={t("conversationMenu")} data-cp-members="" onClick={() => setDmSheet(true)}><Users aria-hidden="true" /></Button>
+          <div className="flex items-center gap-1 max-lg:hidden">
           <Button variant="ghost" size="icon" className="size-11" aria-pressed={conversation.muted} aria-label={t(conversation.muted ? "unmute" : "mute")}
             onClick={() => mute(conversation, !conversation.muted)}>{conversation.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}</Button>
           <DropdownMenu>
@@ -194,8 +206,16 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
                 ? <DropdownMenuItem className="min-h-11" onSelect={() => unblock(conversation)}>{t("unblock")}</DropdownMenuItem>
                 : <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setConfirmBlock(true)}>{t("block")}</DropdownMenuItem>)}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu></div>
         </ChatHeader>
+        <PhoneSheet open={dmSheet} onOpenChange={setDmSheet} title={name} closeLabel={tPhoneRoot("close")}>
+          <Row icon="people" title={t("viewProfile")} onClick={() => { setDmSheet(false); setProfileMessage(false); setProfile({ name, role: partnerRole, joinedAt: person?.joinedAt }); }} />
+          <Row icon="bell" title={t(conversation.muted ? "unmute" : "mute")} onClick={() => { setDmSheet(false); mute(conversation, !conversation.muted); }} />
+          <Row icon="close" title={t("hide")} onClick={() => { setDmSheet(false); void hide(conversation); }} />
+          {conversation.otherId && (blocked
+            ? <Row icon="shield" title={t("unblock")} onClick={() => { setDmSheet(false); unblock(conversation); }} />
+            : <Row icon="shield" title={t("block")} onClick={() => { setDmSheet(false); setConfirmBlock(true); }} />)}
+        </PhoneSheet>
         {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
         {error && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
         <DmPane key={conversation.id} slug={slug} me={me} conversation={conversation} policy={data.policy} blocked={blocked} online={online} focused={focused}

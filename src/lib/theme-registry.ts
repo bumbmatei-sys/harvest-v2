@@ -2674,13 +2674,111 @@ const phoneChromeCss = [
   })),
 ].join("\n");
 
+/**
+ * Community phone screens (founder mockup, docs/design/communities-phone/community-reference.html). Founder decision, 18 Dec 2026: the mockup is the look of
+ * the Original theme, and every other theme recolours these screens. So no fixed palette lives here: each `--cp-*` name is an alias of the shared semantic
+ * tokens (text, surface, border, primary, accent and status tokens), shaded with `color-mix` where the mockup uses a quieter grey. The aliases are the same in
+ * Day and Night because the shared tokens change with the mode.
+ */
+const communityPhoneAliases: Record<string, string> = {
+  "--cp-blue": "color-mix(in srgb, var(--primary) 82%, var(--text-strong))",
+  "--cp-btn": "var(--primary)",
+  "--cp-ink": "var(--text-strong)",
+  "--cp-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-line": "var(--border-default)",
+  "--cp-bg": "var(--surface)",
+  "--cp-card": "var(--surface-card)",
+  "--cp-line-soft": "color-mix(in srgb, var(--border-default) 60%, var(--surface-card))",
+  "--cp-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
+  "--cp-row-hover": "color-mix(in srgb, var(--text-strong) 3%, var(--surface-card))",
+  "--cp-tile": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
+  "--cp-tile-fg": "color-mix(in srgb, var(--text-strong) 74%, var(--surface-card))",
+  "--cp-tab": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-tab-on": "var(--text-strong)",
+  "--cp-underline": "var(--text-strong)",
+  "--cp-tag": "color-mix(in srgb, var(--text-strong) 5%, var(--surface-card))",
+  "--cp-tag-fg": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+  "--cp-nav-line": "var(--border-default)",
+  "--cp-nav-bg": "color-mix(in srgb, var(--surface-card) 97%, transparent)",
+  "--cp-nav-fg": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+  "--cp-nav-on": "color-mix(in srgb, var(--text-strong) 9%, var(--surface-card))",
+  "--cp-nav-on-fg": "var(--text-strong)",
+  "--cp-soft": "color-mix(in srgb, var(--text-strong) 5%, var(--surface-card))",
+  "--cp-soft-line": "color-mix(in srgb, var(--border-default) 80%, var(--surface-card))",
+  "--cp-chip": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-chip-on": "color-mix(in srgb, var(--text-strong) 12%, var(--surface-card))",
+  "--cp-chip-on-fg": "var(--text-strong)",
+  "--cp-track": "color-mix(in srgb, var(--text-strong) 7%, var(--surface-card))",
+  "--cp-fill": "color-mix(in srgb, var(--primary) 85%, var(--surface-card))",
+  "--cp-price": "var(--text-strong)",
+  "--cp-included": "var(--success)",
+  "--cp-eyebrow": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-post-p": "color-mix(in srgb, var(--text-strong) 80%, var(--surface-card))",
+  "--cp-foot-line": "color-mix(in srgb, var(--border-default) 55%, var(--surface-card))",
+  "--cp-foot-fg": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-liked": "var(--destructive)",
+  "--cp-pinned": "var(--accent-sand)",
+  "--cp-date-line": "var(--border-default)",
+  "--cp-date-bg": "color-mix(in srgb, var(--text-strong) 3%, var(--surface-card))",
+  "--cp-info": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+  "--cp-shade": "var(--overlay)",
+  "--cp-handle": "color-mix(in srgb, var(--text-strong) 18%, var(--surface-card))",
+  "--cp-sheet-icon": "color-mix(in srgb, var(--text-strong) 74%, var(--surface-card))",
+  "--cp-sheet-p": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+  "--cp-input-line": "var(--border-default)",
+  "--cp-focus": "color-mix(in srgb, var(--primary) 55%, var(--surface-card))",
+  "--cp-focus-ring": "color-mix(in srgb, var(--primary) 8%, transparent)",
+  "--cp-search-line": "var(--border-default)",
+  "--cp-search-fg": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-switch": "color-mix(in srgb, var(--text-strong) 20%, var(--surface-card))",
+  "--cp-composer-line": "var(--border-default)",
+  "--cp-bubble-line": "var(--border-default)",
+  "--cp-slot-line": "var(--border-default)",
+  "--cp-slot-on": "color-mix(in srgb, var(--primary) 9%, var(--surface-card))",
+  "--cp-tick-line": "color-mix(in srgb, var(--text-strong) 22%, var(--surface-card))",
+  "--cp-tick-on": "var(--success)",
+  "--cp-joined": "var(--success)",
+  "--cp-logo": "var(--accent-sage-soft)",
+  "--cp-logo-fg": "var(--accent-sage)",
+  "--cp-hero-logo": "var(--accent-sage-soft)",
+  "--cp-cover": "var(--accent-sage-soft)",
+  "--cp-chev": "color-mix(in srgb, var(--text-strong) 42%, var(--surface-card))",
+  "--cp-row-chev": "color-mix(in srgb, var(--text-strong) 44%, var(--surface-card))",
+  "--cp-shadow-nav": "0 5px 22px color-mix(in srgb, var(--shadow-color) 7%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-color) 3%, transparent)",
+  "--cp-shadow-composer": "0 3px 12px color-mix(in srgb, var(--shadow-color) 5%, transparent)",
+  "--cp-toast": "var(--text-strong)",
+  "--cp-toast-fg": "var(--surface-card)",
+  "--cp-placeholder": "color-mix(in srgb, var(--text-strong) 62%, var(--surface-card))",
+  "--cp-sub": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+  "--cp-time": "color-mix(in srgb, var(--text-strong) 64%, var(--surface-card))",
+  "--cp-on-accent": "var(--primary-foreground)",
+  "--cp-knob-shadow": "0 1px 4px color-mix(in srgb, var(--shadow-color) 14%, transparent)",
+  "--cp-art-ink": "var(--text-strong)",
+  "--cp-art-chip": "color-mix(in srgb, var(--surface-card) 88%, transparent)",
+  "--cp-reader": "color-mix(in srgb, var(--text-strong) 86%, var(--surface-card))",
+  "--cp-online": "var(--success)"
+};
+export const communityPhone = {
+  tokens: <Record<"light" | "dark", Record<string, string>>>{ light: communityPhoneAliases, dark: { ...communityPhoneAliases, "--cp-blue": "color-mix(in srgb, var(--primary) 55%, var(--text-strong))" } },
+  /** Avatar tints (background, initials), picked by a stable hash of the person; shared accent tokens, so every theme recolours them. */
+  avatars: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-support-1-soft)", "var(--accent-support-1)"],["var(--accent-support-2-soft)", "var(--accent-support-2)"],["var(--accent-support-3-soft)", "var(--accent-support-3)"]] as const,
+  avatarsNight: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-support-1-soft)", "var(--accent-support-1)"],["var(--accent-support-2-soft)", "var(--accent-support-2)"],["var(--accent-support-3-soft)", "var(--accent-support-3)"]] as const,
+  /** Product art tones (no cover picture). */
+  tones: ["var(--accent-blue-soft)", "var(--accent-sand-soft)", "var(--accent-rose-soft)", "var(--accent-sage-soft)", "var(--accent-violet-soft)", "var(--accent-support-1-soft)"] as const,
+  tonesNight: ["var(--accent-blue-soft)", "var(--accent-sand-soft)", "var(--accent-rose-soft)", "var(--accent-sage-soft)", "var(--accent-violet-soft)", "var(--accent-support-1-soft)"] as const,
+  /** Channel tile tints (background, glyph). */
+  channels: [["var(--accent-blue-soft)", "var(--accent-blue)"],["var(--accent-rose-soft)", "var(--accent-rose)"],["var(--accent-violet-soft)", "var(--accent-violet)"],["var(--accent-sage-soft)", "var(--accent-sage)"],["var(--accent-sand-soft)", "var(--accent-sand)"]] as const,
+};
+
+export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss).join("\n");
+})).concat(phoneChromeCss, communityPhoneStyles).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;

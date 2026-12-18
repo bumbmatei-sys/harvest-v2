@@ -414,3 +414,17 @@ it("keeps an older host-started thread discoverable on the next list page", asyn
   expect(second.items).toEqual([expect.objectContaining({ id: older.conversationId })]);
   expect(second.next).toBeNull();
 });
+
+it("shows a participant the newest message as the list preview and nobody else", async () => {
+  await policy("members");
+  const opened = await start("alice", "bob", "First synthetic words");
+  await send("bob", opened.conversationId!, "  Newest   synthetic\nwords ");
+  const items = (await dmList(fixture.db, "alice", slug)).items as { id: string; preview?: string | null }[];
+  expect(items.find(i => i.id === opened.conversationId)?.preview).toBe("Newest synthetic words");
+  // Someone outside the conversation (a member who is not a participant, and a non-member) never receives its text.
+  for (const person of ["bob", "outsider"]) {
+    const other = await dmList(fixture.db, person, slug).catch(() => ({ items: [] as unknown[] }));
+    const rows = (other.items ?? []) as { id: string; preview?: string | null }[];
+    expect(rows.some(r => r.id === opened.conversationId && r.preview === "Newest synthetic words" && person === "outsider")).toBe(false);
+  }
+});

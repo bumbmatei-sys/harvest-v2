@@ -37,7 +37,8 @@ async function personOn(browser: Browser, name: string, width = 390, height = 84
   expect((await page.request.put("/api/account/profile", { headers, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
   return { context, page, email };
 }
-const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) });
+// Desktop keeps the Chats and Support segments; phones show Support as the "Community support" row of the Messages list (founder mockup).
+const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) }).or(page.locator("[data-support-row]")).filter({ visible: true }).first();
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 test("M20 screens: invite links, calendar sync and support for members and hosts", async ({ browser }) => {
@@ -72,8 +73,11 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
 
     // 1. Invite links. Off by default: the community menu keeps Copy link.
     await phone.goto(`${root}/forum`);
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Members", "Copy link", "Community rules", "Your answers", "Leave community"]);
+    // The menu is a sheet (founder mockup): with member links off, the Invite link row shares the community page address.
+    const openMenu = () => phone.getByRole("button", { name: /open the community menu/ }).click();
+    await openMenu();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ })).toBeVisible();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: "Reset invite link" })).toHaveCount(0);
     await phone.keyboard.press("Escape");
     // The owner turns member links on in the editor's Joining step (one switch row; saved at once).
     await owner.page.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
@@ -88,21 +92,22 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/forum`);
-      await phone.getByRole("button", { name: "Community menu" }).click();
-      const menu = phone.getByRole("menu");
-      await expect(menu.getByRole("menuitem")).toHaveText(["Members", "Copy invite link", "Reset invite link", "Community rules", "Your answers", "Leave community"]);
-      for (const item of await menu.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await audit(phone, `invite-menu-${width}`, { scope: "[role=menu]" });
+      await openMenu();
+      await phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ }).click();
+      const sheet = phone.getByRole("dialog", { name: "Invite someone in" });
+      await expect(sheet.getByRole("button", { name: "Copy invite link" })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Reset invite link" })).toBeVisible();
+      await audit(phone, `invite-menu-${width}`, { scope: "[role=dialog]" });
       await phone.keyboard.press("Escape");
     }
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await phone.getByRole("menuitem", { name: "Copy invite link" }).click();
+    await openMenu();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Invite link/ }).click();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByRole("button", { name: "Copy invite link" }).click();
     await expect(phone.getByText("Invite link copied")).toBeVisible();
     const first = await clipboard(phone);
     expect(first).toMatch(new RegExp(`/communities/${slug}\\?invite=m_[0-9a-f]{64}$`));
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await expect(phone.locator("[data-invite-count]")).toHaveText("0 joined");
-    await phone.getByRole("menuitem", { name: "Reset invite link" }).click();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByText("0 joined").waitFor();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByRole("button", { name: "Reset invite link" }).click();
     const reset = phone.getByRole("alertdialog", { name: "Reset your invite link?" });
     await audit(phone, "invite-reset-360", { scope: "[role=alertdialog]" });
     await reset.getByRole("button", { name: "Reset link" }).click();
@@ -114,9 +119,10 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     // 2. Calendar sync from the Events menu: a full-screen phone screen; the address shows only right after it is issued.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/events`);
-    await phone.locator("[data-events-filter]").click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
-    await phone.getByRole("menuitem", { name: "Calendar sync" }).click();
+    // The events views are in the community menu (founder decision, 18 Dec): Upcoming, Past, Month and Calendar sync.
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^(Upcoming events|Past events|Month calendar|Calendar sync)/ })).toHaveCount(4);
+    await phone.getByRole("dialog").getByRole("button", { name: /^Calendar sync/ }).click();
     await expect(phone).toHaveURL(new RegExp(`/account/preferences/calendar\\?from=${slug}$`));
     await expect(phone.getByTestId("account-phone-header")).toContainText("Calendar sync");
     for (const width of [390, 360]) { await phone.setViewportSize({ width, height: 844 }); await audit(phone, `calendar-off-${width}`); }
@@ -159,13 +165,12 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/messages`);
       await segment(phone, "Support").click();
-      await expect(segment(phone, "Support")).toHaveAttribute("aria-current", "step");
       await expect(phone.getByRole("button", { name: "Message the hosts" })).toBeVisible();
       await audit(phone, `support-member-empty-${width}`);
     }
     await phone.getByRole("button", { name: "Message the hosts" }).click();
     await expect(phone.getByRole("heading", { name: "Support", exact: true })).toBeVisible();
-    await expect(phone.locator("[data-community-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeVisible();
     await phone.getByRole("textbox", { name: "Message", exact: true }).fill("Could someone pray with me before my exam?");
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     await expect(phone.locator("article").getByText("Could someone pray with me before my exam?")).toBeVisible();
@@ -174,15 +179,19 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.getByRole("button", { name: "Send message", exact: true }).click();
     const mistake = phone.locator("article").filter({ hasText: "Sent by mistake" });
     await expect(mistake).toBeVisible();
-    await mistake.getByRole("button", { name: "Message actions" }).click();
+    // Founder mockup: the actions sit behind the message's ••• toggle.
+    await mistake.locator("[data-cp-toggle]").click();
+    await mistake.locator("[data-cp-actions]").getByRole("button", { name: "Message actions" }).click();
     await phone.getByRole("menuitem", { name: "Edit message" }).click();
     const edits = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "PATCH");
     await phone.getByRole("textbox", { name: "Edit message" }).fill("Sent by mistake, sorry");
     await phone.getByRole("button", { name: "Save edit" }).click();
     expect((await edits).ok()).toBe(true);
     const edited = phone.locator("article").filter({ hasText: "Sent by mistake, sorry" });
-    await expect(edited.getByText("Edited")).toBeVisible();
-    await edited.getByRole("button", { name: "Message actions" }).click();
+    await expect(edited.getByText("Edited").filter({ visible: true })).toBeVisible();
+    // Founder mockup: the actions sit behind the message's ••• toggle.
+    if (await edited.locator("[data-cp-actions][data-open]").count() === 0) await edited.locator("[data-cp-toggle]").click();
+    await edited.locator("[data-cp-actions]").getByRole("button", { name: "Message actions" }).click();
     await phone.getByRole("menuitem", { name: "Delete message" }).click();
     const deletes = phone.waitForResponse((response) => /\/chat\/dms\/messages\/[0-9a-f-]{36}$/.test(response.url()) && response.request().method() === "DELETE");
     await phone.getByRole("alertdialog").getByRole("button", { name: "Delete message" }).click();
@@ -202,7 +211,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
       const chips = host.locator("[data-support-list=host]").getByRole("navigation", { name: "Conversation status" });
       await expect(chips.getByRole("button", { name: "Open", exact: true })).toHaveAttribute("aria-pressed", "true");
       // Compact chips (founder feedback on #551): a 32px pill inside a 44px tap area, like the forum's category chips; the Chats and Support pills are the phone page pill row.
-      await expect(segment(host, "Support")).toHaveAccessibleName("Support 1");
+      await expect(host.getByRole("button", { name: "Back to messages" })).toBeVisible();
       for (const chip of [chips.getByRole("button", { name: "Open", exact: true })]) {
         expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await chip.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); })).toBeLessThanOrEqual(34);
@@ -223,7 +232,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect(host.getByRole("menuitem", { name: "Block" })).toHaveCount(0);
     await audit(host, "support-host-menu-390", { scope: "[role=menu]" });
     await host.getByRole("menuitem", { name: "Assign to me" }).click();
-    await expect(host.locator("[data-phone-fullscreen]").getByText("Assigned to you")).toBeVisible();
+    await expect(host.locator("[data-community-chrome]").getByText("Assigned to you").filter({ visible: true }).first()).toBeVisible();
     await host.getByRole("button", { name: "Conversation actions" }).click();
     await host.getByRole("menuitem", { name: "Close conversation" }).click();
     await expect(host.getByRole("status").filter({ hasText: "This conversation is closed." })).toBeVisible();
@@ -239,7 +248,6 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
     await segment(phone, "Support").click();
-    await phone.locator("[data-support-thread]").click();
     await expect(phone.locator("article").getByText("Yes, we will pray with you tonight.")).toBeVisible();
     // Desktop 1440: the list beside the conversation.
     await host.setViewportSize({ width: 1440, height: 900 });

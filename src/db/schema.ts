@@ -1822,6 +1822,8 @@ export const communities = pgTable("communities", {
   discoverOptIn: boolean("discover_opt_in").notNull().default(false),
   // 0188: the optional square picture (Home tiles, community lists); initials stand in when it is null. A ready file of this community only.
   pictureFileId: uuid("picture_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
+  // 0253: the optional landscape cover of the member hero (phones); a ready file of this community in the same upload table as the picture.
+  coverFileId: uuid("cover_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
   // Set the first time the community is published and never cleared (0128): once set, the address (slug) is locked for good.
   firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
   // Cleared if the creator's account is deleted, so account erasure is never blocked by a community.

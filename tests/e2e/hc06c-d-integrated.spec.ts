@@ -1,4 +1,5 @@
 import { readFile, mkdir } from "node:fs/promises";
+import { moreFilters } from "./helpers/unified-nav";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
@@ -82,6 +83,7 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
   await expect(grid.getByRole("row")).toHaveCount(3);
   await trigger.click();
+  await moreFilters(page);
   await expect(panel.getByRole("option", { name: /^Follow-up email/ })).toBeVisible();
   await expect(panel.getByRole("option", { name: /^Follow-up SMS/ })).toBeVisible();
   await expect(panel.getByText("Advanced filters")).toHaveCount(0);

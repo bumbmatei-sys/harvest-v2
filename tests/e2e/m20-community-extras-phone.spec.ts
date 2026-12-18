@@ -78,70 +78,55 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/forum`);
-      const header = phone.locator("[data-community-header]");
-      await expect(header.locator("[data-community-here]")).toHaveText("A few here now");
-      await expect(header.locator("[data-community-here] [data-slot=indicator-badge][data-tone=success]")).toHaveCount(1);
-      await expect(header.getByRole("button", { name: `${name} Community menu` })).toBeVisible();
-      await expect(header.getByRole("heading", { name, level: 1 })).toBeVisible();
-      const row = phone.locator("[data-forum-phone-filters]");
-      await expect(row.getByRole("button", { name: "Sort posts: New" })).toBeVisible();
-      expect((await row.boundingBox())!.height).toBeLessThanOrEqual(48);
-      const pill = await row.getByRole("link", { name: "All", exact: true }).evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
-      expect(pill).toBeLessThanOrEqual(34);
+      const header = phone.locator("[data-community-phone-header]");
+      // Founder mockup (docs/design/communities-phone): the name with its member count opens the community menu sheet.
+      await expect(header.getByRole("button", { name: `${name}, open the community menu` })).toContainText("2 members");
+      // Founder mockup: Forum title with Write, then the category chips (each a 44px tap area); the sort lives in the community menu.
+      const row = phone.locator("[data-forum-phone]");
+      expect((await row.getByRole("link", { name: "All", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(phone.getByRole("button", { name: "What's on your mind?" })).toBeHidden();
       await expect(phone.getByRole("button", { name: "Choose notifications" })).toBeHidden();
       await expect(phone.locator("[data-forum-pinned]")).toHaveCount(0);
-      await expect(phone.getByRole("button", { name: "New post", exact: true })).toBeVisible();
-      const dock = phone.locator("[data-community-bar]");
-      await expect(dock.locator("[data-community-tab]")).toHaveText(["Chat", "Forum", "Events", "Messages", "More"]);
-      expect((await dock.locator("ul").boundingBox())!.height).toBeLessThanOrEqual(46);
+      await expect(phone.getByRole("button", { name: "Write", exact: true })).toBeVisible();
+      const dock = phone.locator("[data-community-phone-bar]");
+      await expect(dock.locator("[data-community-tab]")).toHaveText(["Home", "Chat", "Forum", "Events", "Messages"]);
       for (const tab of await dock.locator("[data-community-tab]").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(dock.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
       await audit(phone, `forum-${width}`);
     }
-    await phone.getByRole("button", { name: "Sort posts: New" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["New", "Best this week"]);
-    await phone.getByRole("menuitem", { name: "Best this week" }).click();
+    // The sort lives in the community menu (founder decision, 18 Dec).
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(phone.getByRole("dialog").getByRole("button", { name: /^Sort: New/ })).toBeVisible();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Sort: Best this week/ }).click();
     await expect(phone).toHaveURL(/sort=best/);
-    await phone.getByRole("button", { name: "New post", exact: true }).click();
+    await phone.getByRole("button", { name: "Write", exact: true }).click();
     const composer = phone.getByRole("dialog", { name: "New post" });
     await expect.poll(async () => await composer.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 844 });
     await composer.getByRole("button", { name: "Close", exact: true }).click();
     await phone.setViewportSize({ width: 390, height: 844 });
-    await phone.locator("[data-community-bar]").getByRole("button", { name: "More" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toContainText(["Members", "About"]);
-    await audit(phone, "more-390");
-    await phone.keyboard.press("Escape");
-    // Five more members viewing: the exact count.
-    for (let i = 0; i < 5; i++) {
-      const id = `m20-viewer-${stamp}-${i}`;
-      await admin.query("insert into users (id,name,email) values ($1,$2,$3)", [id, `Viewer ${i}`, `${id}@example.invalid`]);
-      await enrol(id, {});
-      await admin.query("insert into community_view_presence(tenant_id,community_id,user_id,expires_at) values ($1,$2,$3,now()+interval '5 minutes')", [tenant, community.id, id]);
-    }
-    await phone.setViewportSize({ width: 390, height: 844 });
     await phone.reload();
-    await expect(phone.locator("[data-community-here]")).toHaveText("6 here now");
 
-    // The menu: five rows at 44px (Leave community last, in the destructive colour); Copy link puts the community page address on the clipboard.
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    const menu = phone.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText(["Members", "Copy link", "Community rules", "Your answers", "Leave community"]);
-    for (const item of await menu.getByRole("menuitem").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // The menu is a sheet (founder mockup): Members, rules, invite link, notifications, Your answers and Leave community; the invite sheet copies the community page address.
+    await phone.getByRole("button", { name: `${name}, open the community menu` }).click();
+    const menu = phone.getByRole("dialog", { name });
+    for (const label of ["Community page", "Members", "Community rules", "Invite link", "Your answers", "Leave community"]) await expect(menu.getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
+    for (const item of await menu.getByRole("button").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await audit(phone, "menu-390");
-    await menu.getByRole("menuitem", { name: "Copy link" }).click();
+    await menu.getByRole("button", { name: "Invite link" }).click();
+    await phone.getByRole("dialog", { name: "Invite someone in" }).getByRole("button", { name: "Copy invite path" }).click();
     await expect(phone.getByText("Link copied")).toBeVisible();
     expect(await phone.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(phone.url()).origin}/communities/${slug}`);
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await phone.getByRole("menuitem", { name: "Your answers" }).click();
+    await phone.keyboard.press("Escape");
+    await phone.getByRole("button", { name: `${name}, open the community menu` }).click();
+    await phone.getByRole("dialog", { name }).getByRole("button", { name: "Your answers" }).click();
     await expect(phone).toHaveURL(new RegExp(`${root}/answers$`));
 
     // Your answers: full screen with the round back button, no community header or bar; the questions' wording over the answers.
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/answers`);
-      await expect(phone.locator("[data-community-header]")).toBeHidden();
-      await expect(phone.locator("[data-community-bar]")).toBeHidden();
+      await expect(phone.locator("[data-community-phone-header]")).toBeHidden();
+      await expect(phone.locator("[data-community-phone-bar]")).toBeHidden();
       await expect(phone.locator("[data-own-answer=heard001]")).toContainText("How did you hear about us?A friend invited me");
       await expect(phone.locator("[data-own-answer=serve001]")).toContainText("Welcome, Kids");
       await audit(phone, `answers-${width}`);
@@ -203,35 +188,34 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/chat`);
       await expect(phone.getByRole("navigation", { name: "Channels" }).getByRole("button", { name: /^General/ })).toBeVisible();
-      await expect(phone.locator("[data-community-header]")).toBeVisible();
-      await expect(phone.locator("[data-community-bar]").getByRole("link", { name: /^Chat/ })).toHaveAttribute("aria-current", "page");
+      await expect(phone.locator("[data-community-phone-header]")).toBeVisible();
+      await expect(phone.locator("[data-community-phone-bar]").getByRole("link", { name: /^Chat/ })).toHaveAttribute("aria-current", "page");
       await audit(phone, `chat-list-${width}`);
     }
     await phone.getByRole("navigation", { name: "Channels" }).getByRole("button", { name: /^General/ }).click();
     await expect(phone.getByRole("textbox", { name: "Write a message" })).toBeVisible();
-    await expect(phone.locator("[data-community-header]")).toBeHidden();
-    await expect(phone.locator("[data-community-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-header]")).toBeVisible();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeVisible();
 
     // Events (Eden 24/21): the small Upcoming menu; with nothing coming up, the empty state and the past events.
     for (const width of [390, 360]) {
       await phone.setViewportSize({ width, height: 844 });
       await phone.goto(`${root}/events`);
-      await expect(phone.getByRole("button", { name: "Event view: Upcoming" })).toBeVisible();
+      await expect(phone.getByRole("button", { name: /^Event view/ })).toHaveCount(0);
       await expect(phone.locator("[data-events-phone-empty]").getByRole("heading", { name: "Past events" })).toBeVisible();
       await expect(phone.locator("[data-events-phone-empty]").getByText("Prayer night")).toBeVisible();
       await audit(phone, `events-${width}`);
     }
-    await phone.getByRole("button", { name: "Event view: Upcoming" }).click();
-    await expect(phone.getByRole("menu").getByRole("menuitem")).toHaveText(["Upcoming", "Past", "Month", "Calendar sync"]);
-    await phone.getByRole("menuitem", { name: "Past" }).click();
+    // The views are in the community menu (founder decision, 18 Dec).
+    await phone.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await phone.getByRole("dialog").getByRole("button", { name: /^Past events/ }).click();
     await expect(phone).toHaveURL(/filter=past/);
-    await expect(phone.getByRole("button", { name: "Event view: Past" })).toBeVisible();
     await expect(phone.getByText("Prayer night")).toBeVisible();
 
     // Messages (unchanged screen on this branch): full screen.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
-    await expect(phone.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+    await expect(phone.getByRole("heading", { name: "Messages", exact: true, level: 1 })).toBeVisible();
     await audit(phone, "messages-390");
 
     // Desktop 1440: the header keeps the section name, with no here-now line and no More menu.
@@ -240,7 +224,7 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     await expect(phone.locator("[data-community-header]").getByText("Forum", { exact: true })).toBeVisible();
     await expect(phone.locator("[data-community-here]")).toBeHidden();
     await expect(phone.getByRole("button", { name: "Community menu" })).toBeHidden();
-    await expect(phone.locator("[data-community-bar]")).toBeHidden();
+    await expect(phone.locator("[data-community-phone-bar]")).toBeHidden();
     await expect(phone.getByRole("button", { name: "What's on your mind?" })).toBeVisible();
     await expect(phone.getByRole("link", { name: "Best this week", exact: true })).toBeVisible();
     await audit(phone, "forum-1440", false);
@@ -259,8 +243,8 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
     // Leave community: the shared confirmation, then My communities; the forum is no longer open to them.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/forum`);
-    await phone.getByRole("button", { name: "Community menu" }).click();
-    await phone.getByRole("menuitem", { name: "Leave community" }).click();
+    await phone.getByRole("button", { name: `${name}, open the community menu` }).click();
+    await phone.getByRole("dialog", { name }).getByRole("button", { name: "Leave community" }).click();
     const confirm = phone.getByRole("alertdialog", { name: `Leave ${name}?` });
     await expect(confirm).toBeVisible();
     await audit(phone, "leave-390");

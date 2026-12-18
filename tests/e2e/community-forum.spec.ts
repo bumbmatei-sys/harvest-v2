@@ -157,8 +157,8 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     const article = a.locator("article");
     await expect(article.getByRole("heading", { name: "Week one", level: 2 })).toBeVisible();
     await expect(article.getByRole("listitem").filter({ hasText: "Chapters 5-8" })).toBeVisible();
-    await expect(a.locator('iframe[title="Video: Romans reading plan"]')).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
-    await expect(a.locator("iframe")).toHaveAttribute("sandbox", /allow-scripts/);
+    await expect(a.locator('iframe[title="Video: Romans reading plan"]:visible')).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    await expect(a.locator("iframe:visible")).toHaveAttribute("sandbox", /allow-scripts/);
     await expect(article.locator("img").first()).toHaveJSProperty("naturalWidth", 1);
     const attachment = a.getByRole("link", { name: /plan\.pdf/ });
     expect((await a.request.get((await attachment.getAttribute("href"))!, { maxRedirects: 0 })).status()).toBe(302);
@@ -170,7 +170,7 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(r.getByRole("button", { name: "Unlike Romans reading plan", exact: true })).toBeVisible();
     await r.getByLabel("Reply", { exact: true }).fill("Count me in.");
     await clickAndRefreshPost(r.getByRole("button", { name: "Reply", exact: true }), "POST", `/api${postUrl}/comments`);
-    await expect(r.getByText("Count me in.", { exact: true })).toBeVisible();
+    await expect(r.getByText("Count me in.", { exact: true }).filter({ visible: true })).toBeVisible();
     // Members cannot pin; there is no host control for them in the post's menu.
     await r.getByRole("button", { name: /^More actions for / }).click();
     await expect(r.getByRole("menuitem", { name: "Copy link", exact: true })).toBeVisible();
@@ -198,18 +198,18 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(page.getByRole("menuitem", { name: "Unpin", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await clickAndRefreshPost(page.getByRole("button", { name: /Remove reply by/ }), "POST", moderationPath);
-    await expect(page.getByText("Count me in.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Count me in.", { exact: true }).filter({ visible: true })).toHaveCount(0);
     await r.reload();
-    await expect(r.getByText("Count me in.", { exact: true })).toHaveCount(0);
+    await expect(r.getByText("Count me in.", { exact: true }).filter({ visible: true })).toHaveCount(0);
 
     // Forum list: pinned first, categories column, sorts.
     await a.goto(`/communities/${slug}/forum`);
-    const first = a.getByRole("main").locator("article").first();
+    const first = a.getByRole("main").locator("article:visible").first();
     await expect(first.getByText("Pinned", { exact: true })).toBeVisible();
     await a.getByRole("link", { name: "Best this week", exact: true }).click();
     await expect(a).toHaveURL(/sort=best/);
     await a.getByRole("link", { name: /Announcements/ }).click();
-    await expect(a.getByText("No posts yet", { exact: true })).toBeVisible();
+    await expect(a.getByText("No posts yet", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(a.getByRole("button", { name: /^(What's on your mind\?|New post)$/ })).toBeVisible();
     await a.goto(`/communities/${slug}/forum`);
     await shoot(a, "forum");
@@ -269,7 +269,8 @@ test("about: axe at 1280 and 360, light and dark, 44px actions", async ({ page }
     for (const [label, width, height] of [["desktop", 1280, 900], ["phone", 360, 800]] as const) {
       await page.setViewportSize({ width, height });
       await page.reload();
-      await expect(page.getByRole("heading", { name: "About", level: 2 })).toBeVisible();
+      // Phones show the founder mockup's About screen (docs/design/communities-phone); desktop keeps the description and rules.
+      await expect(label === "phone" ? page.getByRole("heading", { name: "A little about us" }) : page.getByRole("heading", { name: "About", level: 2 })).toBeVisible();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -321,7 +322,7 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
       ["feed", `/communities/${slug}/forum`],
       ["post", `/communities/${slug}/posts/${post.id}`],
       ["menu", `/communities/${slug}/posts/${post.id}`, async () => { await r.getByRole("button", { name: "More actions for Thursday study notes" }).click(); await expect(r.getByRole("menuitem", { name: "Report", exact: true })).toBeVisible(); }],
-      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
+      ["composer", `/communities/${slug}/forum`, async () => { await r.getByRole("button", { name: /^(What's on your mind\?|Write)$/ }).click(); await expect(r.getByRole("dialog", { name: "New post" })).toBeVisible(); }],
     ];
     for (const [name, url, prepare] of scenes) for (const scheme of ["light", "dark"] as const) {
       await r.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -334,12 +335,12 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
         expect((await new AxeBuilder({ page: r }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${label} ${scheme}`).toEqual([]);
         expect(await r.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${label} ${scheme}`).toBe(true);
         if (label === "phone" && name === "post") {
-          for (const target of [r.getByRole("button", { name: "More actions for Thursday study notes" }), r.getByRole("button", { name: "Unlike Thursday study notes" }),
-            r.getByRole("button", { name: "Write a reply" }), r.getByRole("button", { name: "Reply", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          for (const target of [r.getByRole("button", { name: "More actions for Thursday study notes" }), r.getByRole("button", { name: /like: Thursday study notes/i }),
+            r.getByRole("textbox", { name: "Write a comment" }), r.getByRole("button", { name: "Send comment", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         if (label === "phone" && name === "feed") {
-          // Eden 25: the pencil button opens the composer; one compact row holds the sort and the category chips.
-          for (const target of [r.getByRole("button", { name: "New post", exact: true }), r.getByRole("button", { name: /^Sort posts/ }),
+          // Founder mockup: the Write button opens the composer; the category chips are 44px tap areas.
+          for (const target of [r.getByRole("button", { name: "Write", exact: true }),
             r.getByRole("link", { name: "All", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await r.screenshot({ path: `${shots}/${name}-${label}-${scheme}.png`, fullPage: true });
@@ -361,7 +362,7 @@ test("forum redesign: feed, post and composer at 1280 and 360, light and dark", 
     await expect(r.getByLabel("Reply", { exact: true })).toBeFocused();
     await r.keyboard.type("Amen.");
     await Promise.all([waitForCommunityResponse(r, "POST", `/api/communities/${slug}/posts/${post.id}/comments`), r.keyboard.press("Enter")]);
-    await expect(r.getByText("Amen.", { exact: true })).toBeVisible();
+    await expect(r.getByText("Amen.", { exact: true }).filter({ visible: true })).toBeVisible();
     // The feed card links to the post from the reply count.
     await r.goto(`/communities/${slug}/forum`);
     await expect(r.getByRole("link", { name: "2 replies on Thursday study notes" })).toBeVisible();

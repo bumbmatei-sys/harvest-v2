@@ -109,7 +109,7 @@ test("empty Docs list offers Create and Import; the drive picker imports one fil
   await expect(page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "Import from drive" })).toBeVisible();
   await page.keyboard.press("Escape");
   await tapAdd(page);
-  await page.getByRole("menuitem", { name: "Import from drive" }).click();
+  await page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "Import from drive" }).click();
   await expect(row(page, "Volunteer rota")).toBeVisible();
   const box = await picker(page).boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(389);

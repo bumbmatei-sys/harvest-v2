@@ -24,6 +24,8 @@ import { usePolling } from "@/hooks/use-polling";
 import { chatUnreadTotal, type ChatChannel } from "@/lib/chat-view";
 import { cn } from "@/lib/utils";
 import { useCommunityReturn } from "@/components/communities/community-return";
+import { CommunityPhoneProvider, PhoneBar, PhoneHeader, type PhoneConfig } from "@/components/communities/phone/phone-chrome";
+import type { CommunityPhone } from "@/server/community-phone";
 
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
@@ -39,11 +41,11 @@ export type CommunityEmbed = { base: string };
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control), except while the
  * page marks `data-community-chrome` (the channel list, Eden 30): then the community header and the dock show, and an open conversation is full screen again.
  */
-export function CommunityShell({ slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, children }: { /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+export function CommunityShell({ phone = null, canManage = false, slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, children }: { /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** Phones (founder mockup): the member bundle the header, bar, sheets and Overview read; without it phones keep the earlier header and dock. */ phone?: CommunityPhone | null; /** Hosts: Manage products in the phone menu. */ canManage?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
   /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
-  const [badge, setBadge] = useState(initialChatUnread);
+  const [badge, setBadge] = useState(initialChatUnread), [dmBadge, setDmBadge] = useState(0);
   // Back goes to the ministry page the person came from on a phone (Joined or Discover), else My communities in the free app.
   const back = useCommunityReturn(slug), backLabel = t(back.ministry ? "backToMinistry" : "myCommunities");
   // M20: who is here now, under the community name on phones (exact from 5, "a few" below); the ministry app's desktop view does not ask.
@@ -56,12 +58,12 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       const current = etag.current?.slug === slug ? etag.current.tag : null;
       const response = await fetch(`/api${own}/chat/state`, { signal, cache: "no-store", headers: current ? { "If-None-Match": current } : undefined });
       if (response.ok) {
-        const data: { channels: ChatChannel[] } = await response.json();
-        if (!signal.aborted) { etag.current = { slug, tag: response.headers.get("ETag") }; setBadge(chatUnreadTotal(data.channels)); }
+        const data: { channels: ChatChannel[]; dm?: { unreadConversations?: number } } = await response.json();
+        if (!signal.aborted) { etag.current = { slug, tag: response.headers.get("ETag") }; setBadge(chatUnreadTotal(data.channels)); setDmBadge(data.dm?.unreadConversations ?? 0); }
       }
       return response;
     },
-    onStop: () => setBadge(0),
+    onStop: () => { setBadge(0); setDmBadge(0); },
   });
   const items: Item[] = [
     ...(chat ? [{ id: "chat", icon: MessagesSquare, href: `${own}/chat`, match: [`${own}/chat`], badge }] : []),
@@ -101,12 +103,16 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
     </CommunityEmbedScope>;
   }
 
+  // Phones (founder mockup): the header, tabs, bar and sheets of docs/design/communities-phone; the rest of this file is the desktop shell and the fallback without the member bundle.
+  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, notifications } : null;
+  const sectionId = pathname.split("/")[3] ?? null;
   return (
+    <CommunityPhoneProvider config={config}>
     <SidebarProvider
       open
       persist={false}
       data-community-dock=""
-      className={cn("min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0", chatView && "max-lg:[&:not(:has([data-community-chrome]))_[data-community-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-inset]]:pb-0")}
+      className={cn("min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-phone-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-phone-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0", chatView && "max-lg:[&:not(:has([data-community-chrome]))_[data-community-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-phone-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-phone-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-inset]]:pb-0")}
       style={
         {
           "--sidebar-width": "calc(var(--spacing) * 20)",
@@ -119,7 +125,8 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
-        <SiteHeader data-community-header="" title={name} subtitle={section ? label(section) : undefined}
+        {config && <PhoneHeader section={sectionId} />}
+        <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
           phone={<>
             <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><Wheat aria-hidden="true" className="size-[18px] text-primary" /></Link></PhoneRoundButton>
             <div className="min-w-0 flex-1"><CommunityMenu slug={slug} base={base} link={link} name={name} canLeave={canLeave} invite={invite} here={<HereNow presence={presence} className="text-muted-foreground -mt-1 truncate text-xs" />} /></div>
@@ -137,8 +144,9 @@ export function CommunityShell({ slug, name, chat = false, events = false, shelf
         </div>
       </SidebarInset>
       {/* Phones (Eden 25; founder 11 Dec 2026, small like Instagram): a floating icon-only dock, Chat, Forum, Events, Messages and More for the other sections. */}
-      <CommunityDock items={items} isActive={isActive} label={label} />
+      {config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
     </SidebarProvider>
+    </CommunityPhoneProvider>
   );
 }
 

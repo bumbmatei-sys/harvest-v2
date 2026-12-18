@@ -10,8 +10,7 @@ import {
   Mail,
   Newspaper,
   UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon, ChevronRight } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { dayKey } from "@/lib/event-view";
@@ -76,24 +75,25 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
     <div data-home-activity className="flex flex-col">
       {groups.map((group) => (
         <section key={group.key} aria-labelledby={`activity-${group.key}`} className="flex flex-col">
-          <h2 id={`activity-${group.key}`} className="sr-only">{group.label}</h2>
-          <ol className="divide-y border-b">
+          <h2 id={`activity-${group.key}`} className="sr-only [[data-unified-phone]_&]:max-lg:not-sr-only [[data-unified-phone]_&]:max-lg:mt-[18px] [[data-unified-phone]_&]:max-lg:mb-[9px] [[data-unified-phone]_&]:max-lg:text-base [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.4px]">{group.label}</h2>
+          <ol className="divide-y border-b [[data-unified-phone]_&]:max-lg:overflow-hidden [[data-unified-phone]_&]:max-lg:rounded-[17px] [[data-unified-phone]_&]:max-lg:border [[data-unified-phone]_&]:max-lg:bg-card">
             {group.items.map((row) => {
               const Icon = icons[row.kind];
               return (
                 <li key={row.key}>
                   <Link
                     href={row.href}
-                    className="hover:bg-muted/50 flex items-start gap-[13px] py-[17px] outline-none transition-colors focus-visible:bg-muted/50"
+                    className="hover:bg-muted/50 flex items-start gap-[13px] py-[17px] outline-none transition-colors focus-visible:bg-muted/50 [[data-unified-phone]_&]:max-lg:items-center [[data-unified-phone]_&]:max-lg:gap-[11px] [[data-unified-phone]_&]:max-lg:p-[13px]"
                   >
-                    <span className="bg-muted text-accent-sage flex h-[41px] w-[39px] shrink-0 items-center justify-center rounded-xl">
+                    <span className="bg-muted text-accent-sage flex h-[41px] w-[39px] shrink-0 items-center justify-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue">
                       <Icon aria-hidden="true" className="size-[19px]" />
                     </span>
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-muted-foreground text-[11px]">{group.label}</span>
-                      <p className="text-[15px] font-semibold leading-snug">{t(`kinds.${row.kind}`)}</p>
-                      <p className="text-muted-foreground mt-1 text-sm break-words">{line(row)}</p>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-muted-foreground text-[11px] [[data-unified-phone]_&]:max-lg:hidden">{group.label}</span>
+                      <p className="text-[15px] font-semibold leading-snug [[data-unified-phone]_&]:max-lg:text-sm [[data-unified-phone]_&]:max-lg:font-[550] [[data-unified-phone]_&]:max-lg:leading-[1.35]">{t(`kinds.${row.kind}`)}</p>
+                      <p className="text-muted-foreground mt-1 text-sm break-words [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{line(row)}</p>
                     </div>
+                    <ChevronRight aria-hidden="true" className="text-muted-foreground hidden size-4 shrink-0 [[data-unified-phone]_&]:max-lg:block" />
                   </Link>
                 </li>
               );

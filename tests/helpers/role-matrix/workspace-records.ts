@@ -169,7 +169,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
       return { params: { communityId: records.community, itemId: records.course } };
     } } as MatrixCase<Records>,
   row("/communities/[communityId]/picture/cover", "PUT", p("communities:manage", 403), 404, version),
+  row("/communities/[communityId]/cover-image/cover", "PUT", p("communities:manage", 403), 404, version),
   row("/communities/[communityId]/picture/cover/uploads", "POST", p("communities:manage", 403), 404, cover),
+  row("/communities/[communityId]/cover-image/cover/uploads", "POST", p("communities:manage", 403), 404, cover),
   // Points answer only the community's own members and hosts: here its owner, whatever other ministry role a caller holds.
   { ...row("/communities/[communityId]/points", "GET", { staff: ["owner"], denied: 404 }, 200), prepare: community() } as MatrixCase<Records>,
   { ...row("/communities/[communityId]/points", "POST", { staff: ["owner"], denied: 404 }, 200, undefined, [communityPointsHiddenMembers]),

@@ -140,7 +140,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await phone.locator("main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
   await downAndUp(phone, "[data-free-phone-header]", "free-learning-390", false, 160);
 
-  // Community shell (scrolls the window): its floating bar slides away and the forum pencil slides down into its place, and back on scroll up.
+  // Community shell (scrolls the window): its floating bar slides away, and back on scroll up.
   const api = `/api/workspaces/${tenant}/communities`, slug = `scroll-${Date.now().toString(36)}`;
   const community = (await (await page.request.post(api, { headers: { origin }, data: { name: "Sunday Circle", slug } })).json()) as { id: string };
   let current = (await (await page.request.get(`${api}/${community.id}`)).json()) as { version: number };
@@ -154,28 +154,22 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
     await admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values($1,$2,'community',$3,'admin_grant') on conflict do nothing", [tenant, user, community.id]);
   } finally { await admin.end(); }
   await phone.goto(`/communities/${slug}/forum`);
-  const bar = phone.locator("[data-community-bar]"), pencil = phone.locator("[data-forum-compose]");
+  const bar = phone.locator("[data-community-phone-bar]");
   await expect(bar).toBeInViewport();
-  await expect(pencil).toBeVisible();
   await phone.locator("#community-main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
-  const pencilBottom = async () => { const box = (await pencil.boundingBox())!; return Math.round(box.y + box.height); };
-  const pencilBefore = await pencilBottom(), headerTop = (await phone.locator("[data-community-header]").boundingBox())!.y;
+  const headerTop = (await phone.locator("[data-community-phone-header]").boundingBox())!.y;
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-1-top.png` });
   await wheel(phone, 160);
   await hidden(phone);
   await expect(bar).not.toBeInViewport();
-  // Down by the bar (44px) and its 12px inset: the pencil keeps the space from the screen edge that it had from the bar.
-  await expect.poll(pencilBottom).toBe(pencilBefore + 56);
-  await expect(pencil).toBeInViewport();
-  expect(await phone.locator("[data-community-header]").evaluate((node) => getComputedStyle(node).transform)).toBe("none");
+  expect(await phone.locator("[data-community-phone-header]").evaluate((node) => getComputedStyle(node).transform)).toBe("none");
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-2-scrolled-down.png` });
   await wheel(phone, -80);
   await shown(phone);
   await expect(bar).toBeInViewport();
-  await expect.poll(pencilBottom).toBe(pencilBefore);
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-3-scrolled-up.png` });
   await phone.evaluate(() => window.scrollTo(0, 0));
-  expect((await phone.locator("[data-community-header]").boundingBox())!.y).toBe(headerTop);
+  expect((await phone.locator("[data-community-phone-header]").boundingBox())!.y).toBe(headerTop);
 
   // Desktop 1440: nothing hides.
   await phone.setViewportSize({ width: 1440, height: 900 });
