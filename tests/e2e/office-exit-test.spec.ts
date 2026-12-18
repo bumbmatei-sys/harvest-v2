@@ -182,7 +182,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(people.rows).toEqual([expect.objectContaining({ id: contact.id, sourceKinds: expect.arrayContaining(["form", "connect"]) })]);
 
         await staff.goto(queue);
-        await pressHidden(staff.getByRole("button", { name: "Open cases", exact: true }));
+        // On the unified phone the list header's add is hidden behind the floating button; click it as the floating button does.
+        const openCases = staff.getByRole("button", { name: "Open cases", exact: true });
+        await pressHidden((await openCases.count()) ? openCases : staff.locator("[data-list-add]").first());
         const caseLink = staff.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
         await expect(caseLink).toHaveCount(1);
         const listing = await json<{ items: Case[] }>(staff, "get", cases, 200);
