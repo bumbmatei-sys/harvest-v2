@@ -109,9 +109,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
 
   return <div className="mx-auto min-h-[60dvh] w-full max-w-[560px] bg-[var(--money-page)] pb-[calc(var(--phone-dock-space,0px)+6.5rem)] text-sm text-[var(--money-text)] lg:pb-28" data-money-screen="">
     <style>{moneyStyles}</style>
-    <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3">
-      <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[var(--money-avatar-bg)] text-xs font-semibold text-[var(--money-avatar)]">{avatarInitial}</span>
-      <h1 data-phone-keep="" className="min-w-0 flex-1 truncate text-[19px] font-semibold tracking-[-0.04em]">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
+    <header className="flex items-center gap-2.5 border-b border-[var(--money-line)] bg-[var(--money-card)] px-4 py-3 max-lg:justify-end max-lg:border-0 max-lg:bg-transparent max-lg:px-[15px] max-lg:py-0">
+      <span aria-hidden="true" className="max-lg:hidden grid size-9 place-items-center rounded-full bg-[var(--money-avatar-bg)] text-xs font-semibold text-[var(--money-avatar)]">{avatarInitial}</span>
+      <h1 className="max-lg:sr-only min-w-0 flex-1 truncate text-[19px] font-semibold tracking-[-0.04em]">{budgetTab ? t("title.budget") : t("title.finance")}</h1>
       <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency}{t("symbols.dot")}{t("howTotalsWork")}</button>
       {canExport && <button type="button" aria-label={t("more")} className="grid size-11 place-items-center rounded-xl text-[var(--money-muted)]" onClick={() => setSheet({ kind: "more" })}><Ellipsis aria-hidden="true" className="size-5" /></button>}
     </header>
