@@ -6233,19 +6233,30 @@
     "discard": "Discard",
     "groups": {
       "you": "You",
-      "ministry": "Ministry"
+      "ministry": "Ministry",
+      "activity": "Your activity",
+      "support": "Support"
     },
     "sectionNames": {
       "profile": "Profile",
       "account": "Account",
       "appearance": "Appearance",
+      "notifications": "Notifications",
+      "calendar": "Calendar",
+      "ministries": "Ministries",
+      "privacy": "Privacy and data",
+      "security": "Security",
       "ministry": "Ministry details",
       "plan": "Plan and usage",
-      "members": "Members",
+      "members": "Members and access",
       "churchNetwork": "Church network",
       "referrals": "Referrals",
       "connections": "Connections",
-      "crm": "CRM"
+      "modules": "Module setup",
+      "data": "Data and migration",
+      "purchases": "Purchases and receipts",
+      "saved": "Saved items",
+      "help": "Help and support"
     },
     "profile": {
       "community": "Community",
@@ -6337,7 +6348,8 @@
         "volunteers": "Volunteers",
         "ministryAdministration": "Ministry admin"
       },
-      "close": "Close"
+      "close": "Close",
+      "personal": "Personal"
     },
     "signOutEverywhere": {
       "row": "Sign out everywhere",
@@ -6346,6 +6358,68 @@
       "cancel": "Cancel",
       "busy": "Signing out…",
       "failed": "Couldn’t sign out everywhere. Try again."
+    },
+    "autosave": {
+      "saving": "Saving…",
+      "saved": "Changes saved",
+      "failed": "Changes not saved. Try again."
+    },
+    "views": {
+      "label": "Settings view",
+      "ministry": "Ministry",
+      "personal": "Personal"
+    },
+    "search": {
+      "open": "Search settings",
+      "title": "Search settings",
+      "description": "Type to find a setting.",
+      "placeholder": "Find a setting",
+      "none": "No matching settings",
+      "keywords": {
+        "profile": "name photo bio community links",
+        "account": "email language city sign in",
+        "appearance": "theme colour color mode dark light night day",
+        "notifications": "alerts reminders tasks email push",
+        "calendar": "events subscribe link sync",
+        "ministries": "churches organisations switch start new",
+        "privacy": "data download delete account response permissions",
+        "security": "sign out sessions devices password",
+        "ministry": "name time zone type church",
+        "plan": "billing usage seats limits subscription",
+        "members": "people team invite roles admin access",
+        "churchNetwork": "churches linked partners",
+        "referrals": "liaison referral",
+        "connections": "social accounts channels inbox",
+        "modules": "crm pipelines fields newsletter giving receipts social setup",
+        "data": "export import csv records migration",
+        "purchases": "receipts orders courses payments",
+        "saved": "bookmarks saved posts",
+        "help": "support questions faq contact"
+      }
+    },
+    "panels": {
+      "communityNotices": "Community notices",
+      "calendarSync": "Calendar sync",
+      "ministriesFailed": "Your ministries could not be loaded.",
+      "startMinistry": "Start a ministry",
+      "noMinistries": "You are not part of a ministry yet.",
+      "responsePreferences": "Response preferences",
+      "permissions": "Permissions",
+      "personalData": "Personal data",
+      "deleteAccount": "Delete account",
+      "accountAccess": "Account access",
+      "moduleCrm": "CRM",
+      "moduleSocial": "Social",
+      "moduleNewsletter": "Newsletter",
+      "moduleGiving": "Giving",
+      "exportPeople": "Export people (CSV)",
+      "exportOrganizations": "Export organizations (CSV)",
+      "importRecords": "Import records",
+      "open": {
+        "purchases": "Purchases and receipts",
+        "saved": "Saved items",
+        "help": "Help and support"
+      }
     }
   },
   "MembersSettings": {
@@ -13584,7 +13658,7 @@
     },
     "account": "Your account",
     "signIn": "Sign in",
-    "profile": "Your profile",
+    "profile": "Profile",
     "communities": "Your communities",
     "signOut": "Sign out",
     "signOutFailed": "Could not sign out. Try again.",
@@ -13596,8 +13670,8 @@
     "groupAccount": "Account",
     "preferences": "Preferences",
     "notifications": "Notifications",
-    "help": "Help",
-    "purchases": "Purchases",
+    "help": "Help and support",
+    "purchases": "Purchases and receipts",
     "saved": "Saved items",
     "learning": "Your learning",
     "notes": "Your notes",
@@ -13605,7 +13679,12 @@
     "responseRights": "Response preferences",
     "ministry": "Switch to ministry",
     "deleteAccount": "Delete account",
-    "startMinistry": "Start a ministry"
+    "startMinistry": "Start a ministry",
+    "groupYou": "You",
+    "groupActivity": "Your activity",
+    "groupSupport": "Support",
+    "appearance": "Appearance",
+    "privacy": "Privacy and data"
   },
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",

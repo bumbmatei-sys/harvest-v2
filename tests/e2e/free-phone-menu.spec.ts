@@ -111,7 +111,7 @@ test("free app phone menu: profile, Discover pill, app search, type pills, botto
   await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
   // M10: the account menu opens full screen (grouped rows; the rest is covered by m10-personal-home-phone.spec.ts).
   const menu = member.getByRole("dialog", { name: "Your account" });
-  await expect(menu.getByRole("link", { name: "Your profile" })).toHaveAttribute("href", "/account/profile");
+  await expect(menu.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/account/profile");
   await expect(menu.getByRole("link", { name: "Your communities" })).toHaveAttribute("href", "/account/communities");
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
   await audit(member, "free-account-menu");
