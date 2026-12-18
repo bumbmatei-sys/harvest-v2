@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
-import { phonePages, unifiedNavOn } from "./helpers/unified-nav";
+import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7b (founder approval of 10 Dec 2026, phone batch 2 area 5, no new kit items): the Social Dashboard, Auto-DM and Ads on phones,
 // from the founder's harvest-mobile prototype (publish.js dashboard('Social'), workflows(true), ads()). Real routes with the non-production fake
@@ -98,9 +98,8 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await page.setViewportSize({ width: 390, height: 844 });
   // The Dashboard is the first page of Publish's Analytics section: its first tab with the unified menu, the Social section's first pill before.
   await page.goto(unifiedNavOn ? `${root}/social/analytics` : `${root}/social/publish`);
-  const pills = phonePages(page);
-  await expect(pills.getByRole("link").first()).toHaveText(unifiedNavOn ? "Social dashboard" : "Dashboard");
-  await expect(pills.getByRole("link", { name: unifiedNavOn ? "Social dashboard" : "Dashboard" })).toHaveAttribute("href", `${root}/social/dashboard`);
+  await expect(await phonePageEntry(page)).toHaveText(unifiedNavOn ? "Social dashboard" : "Dashboard");
+  await expect(await phonePageEntry(page, unifiedNavOn ? "Social dashboard" : "Dashboard")).toHaveAttribute("href", `${root}/social/dashboard`);
   await page.goto(`${root}/social/dashboard`);
   const dashboard = page.getByTestId("phone-social-dashboard");
   const dashboardReady = async () => { await expect(dashboard).toHaveAttribute("data-ready", "true"); };
