@@ -21,7 +21,5 @@ test("no registry page shows a second tab row on the phone", async ({ page }) =>
     if (rows.length > 0) found.push(`${entry.id} ${entry.path} -> ${rows.join(" | ")}`);
   }
   console.log("TABROWS\n" + found.join("\n"));
-  // In-page segmented controls (a filter or a period inside one page), not page navigation: Discover listings, Newsletter analytics period, Fields object type.
-  const segmented = ["discover ", "newsletterAnalytics ", "crmFields "];
-  expect(found.filter((line) => !segmented.some((prefix) => line.startsWith(prefix))), "screens with a second tab row").toEqual([]);
+  expect(found, "screens with a second tab row").toEqual([]);
 });
