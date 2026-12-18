@@ -4,7 +4,7 @@ Branch `claude/ministry-wizard` (launch slice step 2), no migration. Kit item `o
 
 ## What changed
 
-* `/workspaces/new` shows `StartMinistryWizard` (`src/components/start-ministry-wizard.tsx`): type (church, ministry or nonprofit, evangelist or missionary, or Skip), ministry name, goal (optional). Create goes through the existing `POST /api/workspaces`. The goal chooses where the new ministry opens (`src/lib/start-ministry.ts`): people → People, community → Communities, courses → Courses, giving → Giving, campaigns → Campaigns; skipping the goal opens Home.
+* `/workspaces/new` shows `StartMinistryWizard` (`src/components/start-ministry-wizard.tsx`): type (church, ministry or nonprofit, evangelist or missionary, or Skip), ministry name, goal (optional). Create goes through the existing `POST /api/workspaces`. The goal chooses where the new ministry opens (paths read from the navigation registry in `src/lib/start-ministry-paths.ts`, so they cannot drift; a unit test asserts each is a real page route): people → People, community → Communities, courses → Courses, giving → Fundraising (`/giving/fundraising`), project → Campaigns (`/campaigns`); skipping the goal opens Home.
 * The page is full-screen with no AppShell (founder feedback 18 Dec 2026): logo, step count and a Sign out button in the top row; no sidebar, header breadcrumb or phone dock. `kit-pr2-shell.spec.ts` checks the no-ministry account menu on `/profile` instead of `/workspaces/new`, because that menu lives in the shell this page no longer has.
 * An account that already owns a ministry is redirected to its Home by the existing landing rule (PR #603); unchanged.
 * Free forever: no plan, trial, card or billing text anywhere in the flow.

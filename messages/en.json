@@ -729,7 +729,7 @@
       "community": "Run a community",
       "courses": "Share courses and resources",
       "giving": "Receive gifts",
-      "campaigns": "Plan a campaign"
+      "campaigns": "Plan a project"
     },
     "nameLabel": "Ministry name",
     "namePlaceholder": "Ministry name",
@@ -4090,8 +4090,7 @@
   "FreeShell": {
     "home": "Harvest home",
     "navigation": "Harvest",
-    "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+    "account": "Account",
     "comingSoon": "Coming soon",
     "soon": "{name}: coming soon"
   },
@@ -5172,8 +5171,7 @@
       "failed": "Could not publish. Try again."
     },
     "results": {
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "retry": "Retry"
     },
     "status": {
@@ -5253,8 +5251,7 @@
       "week": "Week",
       "viewMode": "Calendar view",
       "filters": "Filters",
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "platform": "Platform",
       "statusLabel": "Status",
       "allAccounts": "All accounts",
@@ -5657,8 +5654,7 @@
     "trigger": {
       "name": "Rule name",
       "namePlaceholder": "Prayer night guide",
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "accountLocked": "A rule stays on its account.",
       "when": "When",
       "unavailable": "Unavailable",
@@ -5788,8 +5784,7 @@
     "review": {
       "title": "Review before turning on",
       "preparing": "Preparing the review",
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "trigger": "Trigger",
       "keywords": "Keywords",
       "limits": "Limits",
@@ -6200,8 +6195,7 @@
       "retry": "Try again",
       "noAccountsTitle": "No accounts connected",
       "connect": "Connect an account",
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "timezone": "Timezone",
       "week": "Weekly working hours",
       "closed": "Closed",
@@ -6242,8 +6236,7 @@
     },
     "sectionNames": {
       "profile": "Profile",
-      "signOut": "Sign out",
-    "signOutFailed": "Could not sign out. Please try again.",
+      "account": "Account",
       "appearance": "Appearance",
       "ministry": "Ministry details",
       "plan": "Plan and usage",
