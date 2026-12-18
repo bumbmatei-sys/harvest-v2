@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 780 |
-| Role matrix | 692 |
+| Explicit API methods | 782 |
+| Role matrix | 694 |
 | Not covered by ministry roles | 88 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -40,7 +40,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 ## Area matrices
 
 - Account profiles, onboarding, exports, deletion blockers, and workspace discovery and creation. [Account cases](../../tests/helpers/role-matrix/account.ts)
-- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that members, viewers and collaborators (including Campaigns manage) receive plan and spend totals without expense rows or gift totals. Only owners and admins can record, change or void expenses. [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
+- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that members, viewers and collaborators (including Campaigns manage) receive plan and spend totals without expense rows or gift totals. Only owners and admins can record, change or void expenses, read the project's gift and expense transactions (`budget/transactions`) and save the plan in one transaction (`budget/plan`). [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
 - Catalog item drafts, publication settings, learner access, and progress. [Catalog cases](../../tests/helpers/role-matrix/catalog.ts)
 - Events staff and community attendees, including calendar, RSVP, and private meeting preview. [Event cases](../../tests/helpers/role-matrix/events.ts)
 - Community settings, categories, applications, and invitations. [Community cases](../../tests/helpers/role-matrix/communities.ts)
@@ -311,6 +311,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses/[expenseId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines/[lineId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/plan` | PUT | PUT |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/transactions` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/checklist` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect-metrics` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/forms` | POST | POST |
