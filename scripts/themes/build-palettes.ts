@@ -94,7 +94,7 @@ export const SECTION_ACCENT_NAMES = ["sage", "blue", "violet", "sand", "rose"] a
 /** Constant tokens every palette carries unchanged (geometry, type, shadows). */
 const constants = {
   "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)", "--earth": "#2d2519",
-  "--radius": "10px", "--ds-radius-card": "14px", "--radius-chip": "9px", "--font-ui": "var(--font-geist-sans)",
+  "--radius": "10px", "--ds-radius-card": "14px", "--radius-chip": "9px", "--font-ui": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif",
   "--ds-sh-md": "0 8px 20px #0f172a0f", "--ds-sh-lg": "0 14px 32px #0f172a14", "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
   "--shadow-color": "#000000",
 } as const;

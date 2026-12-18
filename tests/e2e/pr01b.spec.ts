@@ -53,7 +53,7 @@ async function theme(page: Page, brand: keyof typeof themeNames, mode: "light" |
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
   if (await page.locator("html").getAttribute("data-theme") !== mode) await page.getByRole("button", { name: new RegExp(`^Switch to ${mode}`) }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-  await expect(page.locator("body")).toHaveCSS("font-family", /Geist/);
+  await expect(page.locator("body")).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
   const surface = themeRegistry[brand][mode]["--surface"].match(/[0-9a-f]{2}/g)!.map((pair) => parseInt(pair, 16));
   await expect(page.locator("body")).toHaveCSS("background-color", `rgb(${surface.join(", ")})`);
 }
@@ -177,8 +177,8 @@ async function shellMatrix(page: Page) {
   await expect(footer.getByRole("button", { name: "Account menu" })).toHaveAttribute("aria-expanded", "false");
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
-    await expect(sidebar.getByRole("link", { name: "Harvest", exact: true }).getByText("Harvest", { exact: true })).toHaveCSS("font-family", /Geist/);
-    await expect(page.getByRole("heading", { name: /^People/ })).toHaveCSS("font-family", /Geist/);
+    await expect(sidebar.getByRole("link", { name: "Harvest", exact: true }).getByText("Harvest", { exact: true })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
+    await expect(page.getByRole("heading", { name: /^People/ })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
     shellSurfaces.push(await surfaces(page, `${brand}-${mode}`));
     await capture(page, `shell-expanded-${brand}-${mode}`);
     await footer.getByRole("button", { name: "Account menu" }).click();

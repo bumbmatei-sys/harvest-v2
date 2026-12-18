@@ -123,6 +123,8 @@ test("phone screenshots: each destination's first screen at 390, light and dark,
     await bar(page).getByRole("link", { name }).click();
     await expect(bar(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
     await expectScreen(page);
+    // The section tabs fit the width with no sideways scroll (the gap shrinks before they would overflow).
+    expect(await page.locator("[data-phone-sections] ul").evaluate((list) => list.scrollWidth <= list.clientWidth + 1), `${name} tabs fit at 390`).toBe(true);
     for (const mode of ["light", "dark"] as const) {
       await scheme(page, mode);
       await axe(page);
