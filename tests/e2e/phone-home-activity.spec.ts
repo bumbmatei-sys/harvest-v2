@@ -90,17 +90,17 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
 
   await test.step("a square community picture, set in the editor, fills the Home tile", async () => {
     await page.goto(`${root}/communities/${groups[0]}/edit`);
-    const zone = page.getByTestId("cover-zone");
+    const zone = page.getByTestId("cover-zone").first();
     await expect(zone).toBeVisible();
-    await page.getByTestId("cover-input").setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
-    await expect(page.getByTestId("cover-image")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
+    await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });
   });
 
   await test.step("opening a person and a community records them for Recently opened", async () => {
     await page.goto(`${root}/crm/people/${people[0]}`);
     await expect(page.getByRole("heading", { name: "Synthetic Supporter 1" }).first()).toBeVisible();
     await page.goto(`${root}/communities/${groups[1]}/edit`);
-    await expect(page.getByTestId("cover-zone")).toBeVisible();
+    await expect(page.getByTestId("cover-zone").first()).toBeVisible();
   });
 
   await test.step("Home: trend lines under both figures, the picture tile and Recently opened", async () => {

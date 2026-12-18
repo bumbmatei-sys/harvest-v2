@@ -9,6 +9,7 @@ import { myWarnings } from "@/server/community-moderation";
 import { WarningAlerts } from "@/components/communities/warning-alerts";
 import { WelcomeCard } from "@/components/communities/welcome-card";
 import { pageSession } from "@/server/page-session";
+import { serverNow } from "@/server/event-page";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { orPublicPage } from "@/server/community-member-page";
 import { PostComposer } from "@/components/forum/post-composer";
@@ -19,6 +20,8 @@ import { ForumPager } from "@/components/forum/forum-pager";
 import { PostMenu } from "@/components/forum/forum-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EmptyState } from "@/components/empty-state";
+import { PostCard as PhonePostCard } from "@/components/communities/phone/post-card";
+import { Empty, Ic } from "@/components/communities/phone/ui";
 import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ category?: string; sort?: string; page?: string; new?: string }> };
@@ -42,7 +45,26 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const canPost = context.canCreatePost;
   const people = canPost ? (await memberDirectory(getDb(), session.user.id, slug)).members.filter((m) => m.userId !== session.user.id).map((m) => ({ id: m.userId, name: m.name })) : [];
   const chips = [{ id: undefined, name: t("allPosts"), emoji: null, hostsOnly: false }, ...context.categories];
-  return <div data-surface="sunken" className="min-w-0 p-4 lg:p-6">
+  const tp = await getTranslations("CommunityPhone.forum"), now = serverNow();
+  const menuFor = (post: (typeof posts)[number]) => <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} />;
+  // Phones (founder mockup): title with the Write button, category chips, post cards, Newer and Older. Writing keeps the existing composer window.
+  const phone = <div className="cp cp-main lg:hidden" data-forum-phone="">
+    <div className="cp-between"><div><h1 className="cp-h1">{tp("title")}</h1><p className="cp-sub">{tp("subtitle")}</p></div>
+      {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite openOn="phone" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
+    </div>
+    <WarningAlerts slug={context.slug} warnings={warnings} />
+    <nav aria-label={t("categories")} className="cp-scroll">{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
+    {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
+    {posts.length === 0 ? <Empty icon="forum" title={tp("emptyTitle")} desc={tp("emptyBody")} />
+      : posts.map((post) => <PhonePostCard key={post.id} slug={context.slug} menu={menuFor(post)}
+        post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: post.authorName ?? t("unnamed"), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
+          when: format.relativeTime(post.createdAt, now), category: categoryName(post.categoryId)?.name ?? "" }} />)}
+    {(page > 1 || hasMore) && <nav aria-label={tp("pages")} className="cp-between" style={{ marginTop: 6 }}>
+      {page > 1 ? <Link href={href({ page: page - 1 })} prefetch={false} className="cp-btn cp-secondary"><Ic name="back" />{tp("newer")}</Link> : <span />}
+      {hasMore ? <Link href={href({ page: page + 1 })} prefetch={false} className="cp-btn cp-secondary">{tp("older")}<Ic name="right" /></Link> : <span />}
+    </nav>}
+  </div>;
+  return <>{phone}<div data-surface="sunken" className="min-w-0 p-4 lg:p-6 max-lg:hidden">
     <section className="mx-auto w-full min-w-0 space-y-4 lg:max-w-2xl" aria-labelledby="forum-title">
       <h2 id="forum-title" className="sr-only">{category ? categoryName(category)?.name : t("allPosts")}</h2>
       <WarningAlerts slug={context.slug} warnings={warnings} />
@@ -60,7 +82,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
             className={cn("inline-flex min-h-11 items-center rounded-full px-3 text-sm whitespace-nowrap lg:min-h-8", sort === s ? "bg-muted font-medium text-foreground" : "text-foreground/80 hover:bg-muted/60")}>{t(`sorts.${s}`)}</Link>)}
         </nav>
       </div>
-      {canPost && <PostComposer key={composeIn ?? "new"} slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
+      {canPost && <PostComposer key={composeIn ?? "new"} openOn="desktop" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
       {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
@@ -70,5 +92,5 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {(page > 1 || hasMore) && <div className="pt-2"><ForumPager label={t("pages")} newer={{ label: t("newer"), href: page > 1 ? href({ page: page - 1 }) : null }}
         older={{ label: t("older"), href: hasMore ? href({ page: page + 1 }) : null }} /></div>}
     </section>
-  </div>;
+  </div></>;
 }

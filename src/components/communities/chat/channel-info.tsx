@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * Channel information: name and description, the member's own notification choice, who is in the channel, pinned messages,
  * links from the loaded history, and placeholders for photos and files (attachments wait for the malware scanner).
  */
-export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, members, pins, messages, setting, onMute, onJump, onEdit, onProfile }: {
+export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, members, pins, messages, setting, onMute, onJump, onEdit, onArchive, onDelete, onProfile }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where focus goes when the panel closes: the channel name that opened it. */
@@ -40,6 +40,9 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
   onMute: (value: typeof channelMutes[number]) => void;
   onJump: (message: ChatMessage) => void;
   onEdit?: () => void;
+  /** Hosts, on phones (the channel menu is not in the header there): archive and delete live in this sheet. */
+  onArchive?: () => void;
+  onDelete?: () => void;
   onProfile: (person: DirectoryMember) => void;
 }) {
   const t = useTranslations("CommunityChat"), roles = useTranslations("CommunityEditor.roles");
@@ -62,6 +65,10 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
         {channel.accessMode === "all" && <p className="mt-0.5 text-sm text-muted-foreground">{t("memberCount", { count: members.length })}</p>}
         {channel.description ? <SheetDescription className="mt-2">{channel.description}</SheetDescription> : <SheetDescription className="sr-only">{channel.name}</SheetDescription>}
         {onEdit && <Button variant="secondary" className="mt-4 min-h-11" onClick={onEdit}>{t("editChannel")}</Button>}
+        {(onArchive || onDelete) && <div className="mt-2 flex flex-wrap justify-center gap-2 lg:hidden">
+          {onArchive && <Button variant="secondary" className="min-h-11" onClick={onArchive}>{t("archive")}</Button>}
+          {onDelete && <Button variant="secondary" className="text-destructive min-h-11" onClick={onDelete}>{t("deleteChannel")}</Button>}
+        </div>}
       </div>
       <Section title={t("notifications")}>
         <Field><FieldLabel htmlFor="channel-info-mute" className="sr-only">{t("muteChannel")}</FieldLabel>

@@ -9,6 +9,8 @@ export type DmConversation = {
   muted: boolean;
   canSend: boolean;
   unread: number;
+  /** The newest message that is not deleted, cut to 120 characters (the phone list). Only participants receive it. */
+  preview?: string | null;
 };
 
 export type DmList = {
