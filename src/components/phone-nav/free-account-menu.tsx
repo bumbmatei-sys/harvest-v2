@@ -1,9 +1,10 @@
 /** Harvest-owned composition, no kit code of its own: the round button is button-group15's PhoneRoundButton (approved 2026-12-01); the photo and name on top follow profile-block2 (approved 2026-11-27, visual reference); the grouped rows are list-block2 through SettingsList (approved 2026-12-05); the frame is the shared right Sheet with PhoneDetailHeader. Re-approved for M10 on 2026-12-11. Notes: docs/ui-sources.md. */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Receipt, Settings2, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Settings2, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
+import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -21,6 +22,16 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) 
  */
 export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolean; name?: string; returnTo: string }) {
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false);
+  // Which ministry rows to offer: asked once when the menu opens (the list is the person's own memberships). Owners are not offered a second ministry (17 Dec 2026).
+  const [places, setPlaces] = useState<{ ministries: number; owns: boolean } | null>(null);
+  useEffect(() => {
+    if (!open || !signedIn || places) return;
+    let live = true;
+    fetch("/api/workspaces", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((list: unknown) => {
+      if (live && Array.isArray(list)) setPlaces({ ministries: list.length, owns: ownsMinistry(list) });
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [open, signedIn, places]);
   const icon = <UserRound aria-hidden="true" className="size-[18px]" />;
   if (!signedIn) return <PhoneRoundButton asChild label={t("signIn")} data-free-account="">
     <Link href={`/sign-in?next=${encodeURIComponent(returnTo)}`} prefetch={false}>{icon}</Link>
@@ -30,6 +41,10 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
     try { const result = await signOutDevice(); if (result && !result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in; the menu stays usable */ }
     setBusy(false); setError(true);
   }
+  const ministryRows: SettingsListGroup["rows"] = [
+    ...(places && places.ministries > 0 ? [{ id: "ministry", kind: "link" as const, label: t("ministry"), icon: Church, href: "/" }] : []),
+    ...(places && !places.owns ? [{ id: "startMinistry", kind: "link" as const, label: t("startMinistry"), icon: Plus, href: "/workspaces/new" }] : []),
+  ];
   const groups: SettingsListGroup[] = [
     { id: "yours", label: t("groupYours"), rows: [
       { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
@@ -48,7 +63,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
       { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
       { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
     ] },
-    { id: "ministry", rows: [{ id: "ministry", kind: "link", label: t("ministry"), icon: Church, href: "/workspaces" }] },
+    { id: "ministry", rows: ministryRows },
     { id: "account", label: t("groupAccount"), rows: [
       { id: "signOut", kind: "open", label: t("signOut"), icon: LogOut, onSelect: () => void signOut(), disabled: busy },
       { id: "delete", kind: "link", label: t("deleteAccount"), icon: Trash2, href: "/account/delete", destructive: true },
@@ -68,7 +83,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo }: { signedIn: boolea
           </div>
         </div>
         {error && <p role="alert" className="text-destructive text-center text-xs">{t("signOutFailed")}</p>}
-        <SettingsList groups={groups} />
+        <SettingsList groups={groups.filter((group) => group.rows.length > 0)} />
       </div>
     </SheetContent>
   </Sheet>;

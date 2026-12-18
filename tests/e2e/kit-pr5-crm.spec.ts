@@ -135,8 +135,10 @@ test("copy, composer and note actions work, and roles without write access see n
   await page.getByRole("button", { name: "Edit", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Edit note", exact: true }).fill("Synthetic edited note"); await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Synthetic edited note", { exact: true })).toBeVisible();
+  const archived = page.waitForResponse((response) => /\/crm\/notes\//.test(response.url()) && response.request().method() === "PATCH");
   await page.getByRole("button", { name: "Delete", exact: true }).first().click();
-  await expect(page.getByText("Synthetic edited note", { exact: true })).toHaveCount(0);
+  expect((await archived).status()).toBe(200); // saved on the server first; the timeline then refreshes, which can take longer on a loaded runner
+  await expect(page.getByText("Synthetic edited note", { exact: true })).toHaveCount(0, { timeout: 30_000 });
 
   // Viewer: contact actions (read-only data) stay; the composer and note actions do not.
   expect((await api(page, "post", `${apiRoot}/crm/notes`, { target: "person", targetId: person, body: "Synthetic note for viewer" })).status).toBe(201);

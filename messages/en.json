@@ -116,25 +116,7 @@
     "pageTitle": "Storage"
   },
   "AppWorkspacesPage": {
-    "yOURHARVEST": "YOUR HARVEST",
-    "yourWorkspaces": "Your ministries",
-    "aHomeForYourPeopleAndTheWork": "A home for your people and the work you do together.",
-    "role": "Role:",
-    "openWorkspace": "Open ministry",
-    "files": "Storage",
-    "noWorkspacesYet": "No ministries yet",
-    "youDonTHaveAWorkspaceYetCreate": "You don’t have a ministry yet. Create your first one below.",
-    "createAWorkspace": "Create a ministry",
-    "giveYourNextChapterAPlaceToGrow": "Give your next chapter a place to grow.",
-    "roleValue": "Role: {role}",
-    "roles": {
-      "owner": "owner",
-      "admin": "admin",
-      "member": "member",
-      "viewer": "viewer",
-      "collaborator": "collaborator",
-      "guest": "guest"
-    }
+    "startAMinistry": "Start a ministry"
   },
   "ComponentsAccessState": {
     "contactNotFound": "Person not found",
@@ -142,7 +124,6 @@
     "thisContactIsNotAvailableInThisWorkspace": "This person is not available in this ministry. Return to People to continue.",
     "yourAccountDoesnTHaveAccessToThis": "Your account doesn’t have access to this ministry. Choose a ministry you belong to.",
     "backToContacts": "Back to people",
-    "yourWorkspaces": "Your ministries",
     "companyNotFound": "Organization not found",
     "thisCompanyIsNotAvailableInThisWorkspace": "This organization is not available in this ministry. Return to Organizations to continue.",
     "backToCompanies": "Back to organizations",
@@ -151,10 +132,10 @@
     "backToPipelines": "Back to pipelines",
     "importNotFound": "Import not found",
     "thisImportIsNotAvailableInThisWorkspace": "This import is not available in this ministry. Return to Imports to continue.",
-    "backToImports": "Back to imports"
+    "backToImports": "Back to imports",
+    "backToMinistry": "Back to your ministry"
   },
   "ComponentsAppShell": {
-    "yourWorkspaces": "Your ministries",
     "createMinistry": "Create a ministry",
     "searchMinistries": "Search ministries",
     "switchMinistry": "Switch ministry",
@@ -715,7 +696,6 @@
     "workspaceName": "Ministry name",
     "pleaseWait": "Please wait…",
     "createWorkspace": "Create ministry",
-    "chooseAMinistryType": "Choose a ministry type.",
     "nameRequired": "Enter a ministry name.",
     "nameTooLong": "Use 100 characters or fewer."
   },
@@ -1042,7 +1022,9 @@
     "reviewRequestLimited": "Too many review requests today. Try again tomorrow.",
     "rightsExtensionNotAllowed": "The deadline can be extended once, with a reason, before the first deadline and to no more than three months after receipt.",
     "rightsRefusalReasonRequired": "Choose a reason when refusing a request, and only then.",
-    "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased."
+    "rightsExportNotReady": "Export needs an open, verified access or portability request linked to a person who is not erased.",
+    "oneOwnedMinistryPerAccount": "You already own a ministry. Each account can own one ministry.",
+    "ownedMinistryElsewhere": "This account already owns a ministry, so it can’t take ownership of another one."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3261,7 +3243,8 @@
     "church": "Church",
     "ministry_nonprofit": "Ministry or nonprofit",
     "evangelist_missionary": "Evangelist or missionary",
-    "creator": "Creator"
+    "creator": "Creator",
+    "optional": "Optional"
   },
   "ComponentsMinistrySettingsForm": {
     "save": "Save",
@@ -13550,7 +13533,8 @@
     "resources": "Free resources",
     "responseRights": "Response preferences",
     "ministry": "Switch to ministry",
-    "deleteAccount": "Delete account"
+    "deleteAccount": "Delete account",
+    "startMinistry": "Start a ministry"
   },
   "PersonalHome": {
     "greeting": "Good to see you, {name}.",

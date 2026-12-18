@@ -8,6 +8,7 @@ import { createContact, eraseContact, getContact, listContacts, recordConsent, u
 import { withTenant } from "../../src/server/tenancy";
 import { createNote, createTask } from "../../src/server/crm-tasks";
 import { flushOutbox } from "../../src/server/jobs/service";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantA: string, tenantB: string;
 let restrictedRoleCreated = false;
@@ -98,7 +99,7 @@ describe("controlled contact erasure", () => {
   });
 
   it("denies a dual owner's erasure in B when the transaction context is A", async () => {
-    const b = (await createWorkspace(fixture.db, "eraser-a", "Dual owner B")).tenantId;
+    const b = (await createLegacyWorkspace(fixture.db, "eraser-a", "Dual owner B")).tenantId;
     const contact = await createContact(fixture.db, "eraser-a", b, { name: "Dual owner protected" });
     await expect(withTenant(fixture.db, "eraser-a", tenantA, "contacts:erase", (tx) =>
       tx.execute(sql`select public.erase_contact(${b}::uuid, ${contact.id}::uuid)`)

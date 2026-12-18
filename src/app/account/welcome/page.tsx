@@ -9,6 +9,7 @@ import { personalNoticeSummary } from "@/server/personal-notices";
 import { nextPersonalEvent } from "@/server/personal-events";
 import { serverNow } from "@/server/event-page";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
+import { landingFor } from "@/server/landing";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
@@ -43,14 +44,16 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const session=await pageSession("personal"),source=safeSourcePath((await searchParams).from),db=getDb(),profile=await getAccountProfile(db,session.user.id);
  const setupHref=`/account/onboarding${source==="/resources/start"?"":`?from=${encodeURIComponent(source)}`}`;
  if(profile.onboarding==="pending")redirect(setupHref);
- const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile");
+ const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile"),start=await getTranslations("FreeApp");
+ // A person who owns no ministry can start one here (one owned ministry per account, 17 Dec 2026); the free account menu offers it too on phones.
+ const {owns}=await landingFor(db,session.user.id,undefined);
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
  const phone:FreePhoneProps|null=communitiesEnabled()?{tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
  const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><Wheat className="size-6 text-foreground" aria-hidden="true"/>{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
   headerClassName:"max-lg:border-b-0 max-lg:[&>div]:flex-nowrap max-lg:[&>div]:px-3.5 max-lg:[&>div]:pt-2 max-lg:[&>div]:pb-3",mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
- <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
+ <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="outline" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
  if(!phone)return <PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame>;
  return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),
   extras:<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>,

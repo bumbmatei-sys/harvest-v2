@@ -83,7 +83,8 @@ for (const device of devices) {
         await codeField.focus();
         for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
         await codeField.pressSequentially(code);
-        await expect(page).toHaveURL(/\/workspaces$/);
+        // A fresh account has no ministry: sign-in goes to "/" and the landing rule sends it to account setup (17 Dec 2026).
+        await expect(page).toHaveURL(/\/account\/onboarding$/);
       });
 
       test("resend inside the 60-second cooldown keeps the code and says to wait", async ({ page }) => {

@@ -4,6 +4,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { getBioPage } from "../../src/server/link-in-bio";
 import { testDatabase } from "../database";
+import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 let f: Awaited<ReturnType<typeof testDatabase>>;
 const people = Array.from({ length: 8 }, (_, i) => `bf-u${i}`);
@@ -32,7 +33,7 @@ it("parallel first reads of one ministry all succeed and create one page", async
 });
 
 it("parallel first reads of different ministries with the same name get different handles", async () => {
-  const made = await Promise.all(people.slice(4, 8).map(async (user) => ({ user, tenant: (await createWorkspace(f.db, user, "Same Name Church", "church")).tenantId })));
+  const made = await Promise.all(people.slice(4, 8).map(async (user) => ({ user, tenant: (await createLegacyWorkspace(f.db, user, "Same Name Church", "church")).tenantId })));
   const results = await Promise.allSettled(made.map(({ user, tenant }) => getBioPage(f.db, user, tenant)));
   expect(results.map((r) => r.status === "fulfilled" ? "ok" : String((r as PromiseRejectedResult).reason?.message ?? r))).toEqual(Array(4).fill("ok"));
 });
@@ -47,7 +48,7 @@ it("the owner's GET right after creating a ministry answers 200 through the rout
   const { GET } = await import("../../src/app/api/workspaces/[tenantId]/link-in-bio/route");
   const get = (user: string, tenantId: string) => GET(new Request("http://localhost/x", { headers: { "x-test-user": user } }), { params: Promise.resolve({ tenantId }) });
   for (let i = 0; i < 4; i++) {
-    const tenant = (await createWorkspace(f.db, people[i], "Closed Ministry", "church")).tenantId;
+    const tenant = (await createLegacyWorkspace(f.db, people[i], "Closed Ministry", "church")).tenantId;
     const response = await get(people[i], tenant);
     expect(response.status, await response.clone().text()).toBe(200);
     // Somebody else is refused.
