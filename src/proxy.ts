@@ -19,8 +19,15 @@ export function proxy(request: NextRequest) {
   if (denialRoute) headers.set(apiDenialRouteHeader, denialRoute);
   const candidate = request.nextUrl.pathname.match(/^\/workspaces\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   if (candidate) headers.set("x-harvest-workspace", candidate);
+  const path = request.nextUrl.pathname;
+  const old = /^\/l\/([a-z0-9-]+)(\/.*)?$/.exec(path);
+  if (old) {
+    const target = request.nextUrl.clone();
+    target.pathname = `/@${old[1]}${old[2] ?? ""}`;
+    return NextResponse.redirect(target, 301);
+  }
   const response = NextResponse.next({ request: { headers } });
-  if (/^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
+  if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }
 // Public pages and API reads also need legacy-origin redirects. The redirect helper handles the callback exceptions.

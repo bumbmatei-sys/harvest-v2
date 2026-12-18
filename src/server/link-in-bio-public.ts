@@ -22,7 +22,7 @@ class BodyTooLarge extends Error {}
 type Context = { params: Promise<{ handle: string }> };
 const clickInput = z.object({ block: z.string().regex(/^[a-z0-9]{8}$/) }).strict();
 
-/** POST /l/:handle/click. Aggregate only; always the same short answer so a beacon never blocks or reveals anything. */
+/** POST /@:handle/click. Aggregate only; always the same short answer so a beacon never blocks or reveals anything. */
 export async function respondToBioClick(request: Request, context: Context) {
   try {
     if (!linkInBioEnabled() || workerSettings.getStore()) return unavailable();
@@ -43,7 +43,7 @@ export async function respondToBioClick(request: Request, context: Context) {
   }
 }
 
-/** GET /l/:handle/message: a fresh ten-minute proof, only while the page is published with an enabled message block in a synthetic environment. */
+/** GET /@:handle/message: a fresh ten-minute proof, only while the page is published with an enabled message block in a synthetic environment. */
 export async function respondToBioProof(_request: Request, context: Context) {
   try {
     const key = bioMessagesKey();
@@ -56,7 +56,7 @@ export async function respondToBioProof(_request: Request, context: Context) {
   } catch (error) { return errorResponse(error); }
 }
 
-/** POST /l/:handle/message: same origin, JSON, 8 KiB, honeypot, proof and database rate limits. The reply never says whether anything exists beyond "unavailable". */
+/** POST /@:handle/message: same origin, JSON, 8 KiB, honeypot, proof and database rate limits. The reply never says whether anything exists beyond "unavailable". */
 export async function respondToBioMessage(request: Request, context: Context) {
   try {
     const key = bioMessagesKey();
@@ -83,7 +83,7 @@ export async function respondToBioMessage(request: Request, context: Context) {
   }
 }
 
-/** POST /l/:handle/report: a visitor reports the page's Ways to give block. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
+/** POST /@:handle/report: a visitor reports the page's Ways to give block. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
 export async function respondToBioGivingReport(request: Request, context: Context) {
   try {
     if (!waysToGiveEnabled() || workerSettings.getStore()) return unavailable();

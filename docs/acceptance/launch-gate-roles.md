@@ -749,3 +749,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+
+### Ministry details under the existing profile methods
+
+GET with `?details=1` and PUT with `{version, details}` require bio:manage (owners, admins and Website manage). Only owners can supply email or phone, including clearing a value or changing either switch. The existing profile reader still supports members. [Role cases](../../tests/helpers/role-matrix/workspace.ts) and [contact boundaries](../../tests/integration/ministry-profile.test.ts) cover these methods. Public address redirects and rewrites add no API methods.

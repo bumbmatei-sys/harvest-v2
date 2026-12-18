@@ -6,9 +6,9 @@ import type { Database, Transaction } from "../db/client";
 import { files, ministryLocations, ministryProfileFields, ministryProfiles } from "../db/schema";
 import { message } from "../i18n/messages";
 import { coverMimes } from "../lib/forum";
-import { ministryMapsLink, profileImageField, saveMinistryProfileInput } from "../lib/ministry-profile";
+import { ministryDetailsInput, denominations, ministryMapsLink, profileImageField, saveMinistryProfileInput } from "../lib/ministry-profile";
 import { audit, changedFields } from "./audit";
-import { AccessError } from "./permissions";
+import { can, AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
 import { appOriginIfConfigured } from "../lib/site-address";
@@ -25,7 +25,7 @@ type PublicProjection = {
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
-const staff = (role: string) => role === "owner" || role === "admin";
+const staff = (role: string) => can(role, "bio:manage");
 
 async function inMinistry<T>(db: Database, user: string, tenant: string, run: (tx: Transaction, id: string, role: string) => Promise<T>) {
   try {
@@ -75,6 +75,38 @@ export async function publicMinistryProfile(db: Database, tenant: string) {
   return presented(tenant, { fields: data.fields, locations }, true);
 }
 
+function normalizeDetails({ version, details }: z.infer<typeof ministryDetailsInput>, role: string) {
+  const { locations, email, phone, denomination, ...facts } = details;
+  if (role !== "owner" && (email !== undefined || phone !== undefined)) throw missing();
+  const contact = (item: typeof email) => item && ({ value: item.value, visibility: item.showOnPublicPage ? "public" : "staff" });
+  const fields = Object.fromEntries(Object.entries({ ...facts, tradition: denomination }).map(([key, value]) =>
+    [key, value == null ? value : { value, visibility: "public" }]));
+  return saveMinistryProfileInput.parse({ version, fields: { ...fields, email: contact(email), phone: contact(phone) },
+    locations: locations?.map(row => ({ ...row, visibility: "public" })) });
+}
+
+export function readMinistryDetails(db: Database, user: string, tenant: string) {
+  return inMinistry(db, user, tenant, async (tx, id, role) => {
+    if (!staff(role)) throw missing();
+    const [profile] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id));
+    const details: Record<string, unknown> = {};
+    // The JSONB mapper can parse numeric phone strings a second time. Keep the driver's decoded value.
+    const rows = await tx.select({ field: ministryProfileFields.field, visibility: ministryProfileFields.visibility,
+      value: sql<unknown>`${ministryProfileFields.value}` }).from(ministryProfileFields).where(eq(ministryProfileFields.tenantId, id));
+    for (const { field, value, visibility } of rows) {
+      if (role !== "owner" && visibility !== "public") continue;
+      if (field === "email" || field === "phone") {
+        if (role === "owner") details[field] = { value, showOnPublicPage: visibility === "public" };
+      } else if (field === "tradition") details.denomination = denominations.find(item => item === value) ?? "Other";
+      else if (["description", "website", "serviceTimes"].includes(field)) details[field] = value;
+    }
+    details.locations = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public")
+      .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary }) =>
+        ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary }));
+    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, canEditContacts: role === "owner" };
+  });
+}
+
 export function readMinistryProfile(db: Database, user: string, tenant: string) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     const [profile] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id));
@@ -122,22 +154,30 @@ function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, a
 export function saveMinistryProfile(db: Database, user: string, tenant: string, raw: unknown) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     if (!staff(role)) throw missing();
-    const input = saveMinistryProfileInput.parse(raw);
+    const details = raw && typeof raw === "object" && "details" in raw ? ministryDetailsInput.parse(raw) : null;
+    if (!details && role !== "owner" && role !== "admin") throw missing();
+    const input = details ? normalizeDetails(details, role) : saveMinistryProfileInput.parse(raw);
     const [created] = await tx.insert(ministryProfiles).values({ tenantId: id }).onConflictDoNothing().returning();
     const [current] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id)).for("update");
     if (input.version !== (created ? 0 : current.version)) throw conflict();
     const fields: string[] = [];
     const beforeLocations = input.locations ? await profileLocations(tx, id) : [];
+    if (details && role !== "owner" && input.locations && beforeLocations.some(row => row.visibility !== "public")) throw missing();
     for (const [field, setting] of Object.entries(input.fields ?? {})) {
+      if (setting === undefined) continue;
+      if (role !== "owner" && ["email", "phone"].includes(field)) throw missing();
       const key = and(eq(ministryProfileFields.tenantId, id), eq(ministryProfileFields.field, field));
+      if (details && role !== "owner") {
+        const [old] = await tx.select().from(ministryProfileFields).where(key);
+        if (old && old.visibility !== "public") throw missing();
+      }
       if (setting === null) {
         const removed = await tx.delete(ministryProfileFields).where(key).returning({ field: ministryProfileFields.field });
         if (removed.length) fields.push(field);
         continue;
       }
-      if (setting === undefined) continue;
       if (profileImageField.safeParse(field).success && (typeof setting.value !== "string" || !await chosenImage(tx, id, setting.value))) throw missing();
-      if (role !== "owner" && ["email", "phone"].includes(field) && setting.visibility === "public") throw missing();
+
       const [previous] = await tx.select().from(ministryProfileFields).where(key);
       if (changedFields(setting, previous).length) fields.push(field);
       await tx.insert(ministryProfileFields).values({ tenantId: id, field, ...setting })
@@ -170,7 +210,7 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
       }
     }
     const published = input.published ?? current.published;
-    if (published) {
+    if (published && !details) {
       const [name] = await tx.select().from(ministryProfileFields).where(and(
         eq(ministryProfileFields.tenantId, id), eq(ministryProfileFields.field, "name"), eq(ministryProfileFields.visibility, "public"),
       ));

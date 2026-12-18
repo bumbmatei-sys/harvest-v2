@@ -88,6 +88,7 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
   await expect(async () => { expect((await pub.goto(`/l/${handle}`))?.status()).toBe(200); }).toPass({ timeout: 90_000 });
+  expect(new URL(pub.url()).pathname).toBe(`/@${handle}`);
   await expect(pub.locator("[data-lesson-video-facade]")).toBeVisible();
   await expect(pub.locator("iframe")).toHaveCount(0);
   await expect(pub.locator('[data-bio-contact-channel="email"]')).toHaveAttribute("href", "mailto:hello@example.invalid");
@@ -147,10 +148,11 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
   await expect(async () => { expect((await pub.goto(`/l/${handle}`))?.status()).toBe(200); }).toPass({ timeout: 90_000 });
+  expect(new URL(pub.url()).pathname).toBe(`/@${handle}`);
   // Gallery: two thumbnails from the public redirect; the viewer moves with the buttons and the arrow keys.
   await expect(pub.locator("[data-bio-gallery-thumb]")).toHaveCount(2);
   const first = await pub.locator("[data-bio-gallery-thumb] img").first().getAttribute("src");
-  expect(first).toMatch(new RegExp(`^/l/${handle}/gallery/[0-9a-f-]{36}$`));
+  expect(first).toMatch(new RegExp(`^/@${handle}/gallery/[0-9a-f-]{36}$`));
   expect((await pub.request.get(first!, { maxRedirects: 0 })).status()).toBe(302);
   await pub.locator("[data-bio-gallery-thumb]").first().click();
   await expect(pub.locator("[data-bio-gallery-counter]")).toHaveText("Photo 1 of 2");
@@ -164,8 +166,8 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   await pub.keyboard.press("Escape");
   // Share: the page address, a QR code from the server and a PNG download.
   await pub.locator("[data-bio-share]").click();
-  await expect(pub.getByLabel("Page link")).toHaveValue(`${origin}/l/${handle}`);
-  await expect(pub.locator("[data-bio-share-qr]")).toHaveAttribute("src", `/l/${handle}/qr`);
+  await expect(pub.getByLabel("Page link")).toHaveValue(`${origin}/@${handle}`);
+  await expect(pub.locator("[data-bio-share-qr]")).toHaveAttribute("src", `/@${handle}/qr`);
   const qr = await pub.request.get(`/l/${handle}/qr`);
   expect(qr.status()).toBe(200); expect(qr.headers()["content-type"]).toContain("image/svg+xml");
   const download = await pub.request.get(`/l/${handle}/qr?format=png&download=1`);

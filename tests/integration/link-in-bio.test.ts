@@ -119,6 +119,8 @@ describe("saving and publishing", () => {
     await attachPhoto();
     const published = await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
     expect(published.status).toBe("published");
+    expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(true);
+    expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid,null) handle`)).rows[0].handle).toBe("grace-church");
     const view = (await getPublicBio(db(), "grace-church"))!;
     expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "outline" });
     expect(view.tabs.flatMap((t) => t.blocks).map((b) => b.type)).toEqual(["link", "message"]);
@@ -144,6 +146,8 @@ describe("saving and publishing", () => {
   it("unpublishes: the address is a 404 again, the draft is kept", async () => {
     const before = await getBioPage(db(), people.owner, people.tenant);
     const result = await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version: before.version });
+    expect(await status(save(people.owner, "after-publish", result.draft))).toBe(409);
+    expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(false);
     expect(result.status).toBe("draft"); expect(result.draft.blocks.length).toBe(3);
     expect(await getPublicBio(db(), "grace-church")).toBeNull();
     expect((await fixture.admin.query("select published from bio_pages where tenant_id=$1", [people.tenant])).rows[0].published).toBeNull();
@@ -600,8 +604,44 @@ describe("rework PR 3: gallery, share and countdown (0141)", () => {
     expect((await bioPageQr(db(), "grace-church", "png", env))?.type).toBe("image/png");
     expect(await bioPageQr(db(), "no-such-page", "svg", env)).toBeNull();
     // The encoded address is the configured site's, never a request's Host header; without a site address there is no code.
-    expect(bioPageUrl("grace-church", env)).toBe("https://harvest.example.invalid/l/grace-church");
+    expect(bioPageUrl("grace-church", env)).toBe("https://harvest.example.invalid/@grace-church");
     expect(await bioPageQr(db(), "grace-church", "svg", { ...env, BETTER_AUTH_URL: undefined })).toBeNull();
     expect((await getPublicBio(db(), "grace-church"))!.handle).toBe("grace-church");
   });
+});
+
+it("routes only the published ministry's creator, giving and visible event links", async () => {
+  const { GET: creator } = await import("../../src/app/creator-address/[tenantId]/route");
+  const { GET: event } = await import("../../src/app/l/[handle]/events/[slug]/route");
+  const { createFundraising, updateFundraising, getFundraising } = await import("../../src/server/fundraising");
+  const { saveGivePage } = await import("../../src/server/give-page");
+  const { saveMinistryProfile, readMinistryDetails } = await import("../../src/server/ministry-profile");
+  const { tenant, owner } = people;
+  const before = await getBioPage(db(), owner, tenant);
+  const current = await readMinistryDetails(db(), owner, tenant);
+  await saveMinistryProfile(db(), owner, tenant, { version: current.version, details: {
+    denomination: "Other", email: { value: "hidden@example.invalid" }, phone: { value: "5551234", showOnPublicPage: true },
+  } });
+  const block = { type: "event" as const, id: "event001", tab: "home" as const, hidden: false, title: "Service", when: "Sunday", url: "https://example.invalid/event" };
+  const page = await saveBioDraft(db(), owner, tenant, { version: before.version, definition: def([block, { ...block, id: "event002", hidden: true }]) });
+  await transitionBioPage(db(), owner, tenant, { action: "publish", version: page.version });
+  const view = await getPublicBio(db(), page.handle);
+  expect(view?.details).toMatchObject({ denomination: "Other", phone: "5551234" });
+  expect(view?.details).not.toHaveProperty("email");
+  const redirect = await creator(request("/creators/" + tenant), { params: Promise.resolve({ tenantId: tenant }) });
+  expect(redirect.status).toBe(301);
+  expect(redirect.headers.get("location")).toBe("/@" + page.handle);
+  const read = (slug: string) => event(request("/"), { params: Promise.resolve({ handle: page.handle, slug }) });
+  expect((await read(block.id)).headers.get("location")).toBe(block.url);
+  expect((await read("event002")).status).toBe(404);
+  const fund = await createFundraising(db(), owner, tenant, { title: "Synthetic fund", goalCents: "5000", currency: "USD" }, randomUUID());
+  await saveGivePage(db(), owner, tenant, fund.id, { slug: "grace-fund", description: "Synthetic", showAmount: false });
+  const giving = async () => (await db().execute(sql`select public.ministry_address(null,${page.handle}) slug`)).rows[0].slug;
+  expect(await giving()).toBeNull();
+  const campaign = await getFundraising(db(), owner, tenant, fund.id);
+  await updateFundraising(db(), owner, tenant, fund.id, { version: campaign.version, action: "open" });
+  expect(await giving()).toBe("grace-fund");
+  await transitionBioPage(db(), owner, tenant, { action: "unpublish", version: page.version });
+  expect(await giving()).toBeNull();
+  expect((await read(block.id)).status).toBe(404);
 });

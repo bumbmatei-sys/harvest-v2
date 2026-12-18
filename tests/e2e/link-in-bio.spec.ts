@@ -200,7 +200,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
 
   // Clicks are counted without leaving the page.
   await pub.reload();
-  const counted = pub.waitForResponse((r) => r.url().endsWith(`/l/${handle}/click`) && r.status() === 204);
+  const counted = pub.waitForResponse((r) => r.url().endsWith(`/@${handle}/click`) && r.status() === 204);
   await pub.getByRole("link", { name: /Give online/ }).evaluate((a) => { a.addEventListener("click", (e) => e.preventDefault(), { capture: true }); (a as HTMLAnchorElement).click(); }).catch(() => undefined);
   await counted;
 
@@ -218,7 +218,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(form.getByRole("alert")).toContainText("Check your details");
   await form.getByRole("checkbox").check();
   await pub.waitForTimeout(1200);
-  const submitted = pub.waitForResponse((r) => r.url().endsWith(`/l/${handle}/message`) && r.request().method() === "POST");
+  const submitted = pub.waitForResponse((r) => r.url().endsWith(`/@${handle}/message`) && r.request().method() === "POST");
   await form.getByRole("button", { name: "Send message" }).click();
   const answer = await submitted;
   // Read the body only to explain a failure, and never wait on it: reading a response body after the page re-renders can block until the test times out.

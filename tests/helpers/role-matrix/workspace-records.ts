@@ -236,6 +236,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   bioRow("/link-in-bio/gallery/cover/uploads", "POST", 200, async () => ({ body: cover })),
   bioRow("/link-in-bio/gallery/cover/uploads/[fileId]/confirm", "POST", 200, upload("gallery")),
   row("/link-in-bio/messages/[messageId]", "PATCH", p("bio:manage", 403), 404, { status: "handled" }),
+  // Check the published profile before unpublishing the bio also hides the profile.
+  // A logo shown to members reaches owners, admins and members as a short-lived redirect; everyone else receives the neutral 404.
+  { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   { ...row("/link-in-bio/publication", "POST", p("bio:manage", 403), 200, undefined, [bioPages]),
     prepare: async (fixture: MatrixFixture) => ({ body: { action: "unpublish", version: await bioVersion(fixture) } }) } as MatrixCase<Records>,
   // Newsletter
@@ -247,8 +250,6 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/office/bookmarks/[bookmarkId]", "PATCH", p("office:browser", 404), 200, undefined, [officeBookmarks]), prepare: bookmark({ title: "Synthetic" }) } as MatrixCase<Records>,
   { ...row("/office/bookmarks/[bookmarkId]", "DELETE", p("office:browser", 404), 200, undefined, [officeBookmarks]), prepare: bookmark() } as MatrixCase<Records>,
   // Profile images
-  // A logo shown to members reaches owners, admins and members as a short-lived redirect; everyone else receives the neutral 404.
-  { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   // Rights requests
   row("/rights-requests", "PATCH", p("connect:privacy", 403), 404, { id: randomUUID(), version: 1, verification: "pending", outcome: null }),
   // Volunteers
