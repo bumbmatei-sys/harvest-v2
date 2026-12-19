@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { settleForAxe } from "./helpers/settle";
 
 test.beforeEach(async ({ context }, testInfo) => {
   // Keep real server rate limits independent across journeys, retries and repeats.
@@ -18,6 +19,10 @@ test("email code → session → workspace persistence → sign out", async ({ p
   expect((await request.post("/api/workspaces", { headers: { origin: "http://127.0.0.1:3100" }, data: { audience: "church", name: "Unauthorized" } })).status()).toBe(401);
   expect((await request.post("/api/auth/sign-in/email", { data: { email: "test@example.test", password: "unused" } })).status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Sign in to Harvest" })).toBeVisible();
+  // The Send button is disabled until the page has hydrated and then fades to its enabled colour: scan the settled button, or axe measures a colour half way
+  // through the fade (4.42:1 on a slow runner). Nothing in the axe rules is relaxed.
+  await expect(page.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
+  await settleForAxe(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in.png"), fullPage: true });
   const email = `browser-${Date.now()}@example.test`;
@@ -50,10 +55,12 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await codeField.focus();
   for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
   await expect(codeField).toHaveValue("");
+  await settleForAxe(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in-code.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await settleForAxe(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in-code-mobile.png"), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 720 });
