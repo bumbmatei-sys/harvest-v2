@@ -52,7 +52,7 @@ async function claimFollowUp(guest: Page, email: string, shortCode: string) {
   await guest.goto(`/connect/claim#token=${token}`);
   await guest.getByRole("button", { name: "Continue securely" }).click();
   await guest.getByRole("button", { name: "Confirm this request for my account" }).click();
-  await guest.getByRole("button", { name: "Skip for now" }).click();
+  await guest.getByRole("button", { name: "Skip", exact: true }).click(); await guest.getByRole("button", { name: "Explore on my own", exact: true }).click();
   await expect(guest.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
 }
 
