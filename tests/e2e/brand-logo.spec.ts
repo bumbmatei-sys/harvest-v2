@@ -55,9 +55,16 @@ test("the installed app icon is the blue tile; the manifest has any and maskable
     const bytes = await response.body();
     const [width, height] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
     expect(`${width}x${height}`, icon.src).toBe(icon.sizes);
-    // The maskable icon is opaque edge to edge (colour type 2 = RGB, no alpha); the "any" tile keeps its transparent rounded corners (colour type 6).
-    expect(bytes[25], icon.src).toBe(icon.purpose === "maskable" ? 2 : 6);
   }
+  // Decoded in the browser (the big files are palette PNGs): the maskable icon is opaque edge to edge, the "any" tile keeps transparent rounded corners.
+  await page.goto("/sign-in");
+  const corners = await page.evaluate(async (sources) => Promise.all(sources.map(async (src) => {
+    const img = new Image(); img.src = src; await img.decode();
+    const canvas = document.createElement("canvas"); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    const context = canvas.getContext("2d")!; context.drawImage(img, 0, 0);
+    return [[0, 0], [img.naturalWidth - 1, 0], [0, img.naturalHeight - 1], [img.naturalWidth - 1, img.naturalHeight - 1]].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+  })), icons.map((icon) => icon.src));
+  corners.forEach((alphas, index) => expect(alphas, icons[index].src).toEqual(icons[index].purpose === "maskable" ? [255, 255, 255, 255] : [0, 0, 0, 0]));
   expect((await request.get("/icons/apple-touch-icon-180.png")).status()).toBe(200);
   expect((await request.get("/brand/harvest-logo.png")).status()).toBe(404);
   // The touch icon and the tab icon the pages declare.
