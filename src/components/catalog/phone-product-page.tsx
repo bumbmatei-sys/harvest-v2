@@ -41,7 +41,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
   const [tab, setTab] = useState<Tab>("overview"), [shown, setShown] = useState(pageSize);
   const back = () => (window.history.length > 1 ? router.back() : router.push("/discover"));
   const creator = <>
-    <Avatar aria-hidden="true" className="size-8"><AvatarFallback className="text-[11px]">{initials(data.host)}</AvatarFallback></Avatar>
+    <Avatar aria-hidden="true" className="size-8"><AvatarFallback>{initials(data.host)}</AvatarFallback></Avatar>
     <span className="min-w-0 truncate text-sm">{data.host}</span>
   </>;
 
@@ -52,7 +52,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
         <CatalogCover src={data.coverSrc} kind={data.kind} className="absolute inset-0 size-full" />
       </div>
       <div className="space-y-3">
-        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t(`kinds.${data.kind}`)}</p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(`kinds.${data.kind}`)}</p>
         <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance break-words">{data.title}</h1>
         {data.creatorHref
           ? <Link href={data.creatorHref} prefetch={false} className="flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-catalog-phone-creator="">
