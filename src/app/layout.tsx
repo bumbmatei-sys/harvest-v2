@@ -27,7 +27,7 @@ import { MotionProvider } from "@/components/motion-provider";
 export const viewport: Viewport = { viewportFit: "cover", colorScheme: "light dark" };
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
-  return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" } };
+  return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon-180.png" } };
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();

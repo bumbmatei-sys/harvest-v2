@@ -1,9 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { Wheat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Illustration } from "@/components/illustration/illustration";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 
 export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,footerClassName,mainClassName,headerClassName,after,wide=false,surfaceClassName }: {
   /** Replaces the page's background and text colour (the Bible reader's reading themes). */ surfaceClassName?:string;
@@ -21,7 +21,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skipToContent")}</a>
     <header className={`border-b ${headerClassName??""}`}>
       <div className={`mx-auto flex ${wide?"":"max-w-6xl"} flex-wrap items-center justify-between gap-3 px-4 py-5 lg:px-6`}>
-        {header ?? <><p className="flex items-center gap-2 text-base font-semibold"><Wheat className="size-6 text-foreground" aria-hidden="true" />{brand}</p>
+        {header ?? <><p className="flex items-center gap-2 text-base font-semibold"><HarvestLogo className="size-6 text-foreground" />{brand}</p>
         <Badge variant="outline" lang="en">{t("language")}</Badge></>}
       </div>
     </header>
