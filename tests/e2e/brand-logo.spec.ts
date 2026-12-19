@@ -33,6 +33,10 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.locator('img[src*="harvest-logo"]')).toHaveCount(0);
     for (const target of [page.getByLabel("Email address"), page.getByRole("button", { name: "Send sign-in code" })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     expect(await textBelow12(page)).toEqual([]);
+    // Measure on a settled page: fonts loaded and two frames drawn (a cold first load can still be swapping its font when the heading first shows).
+    await page.evaluate(async () => { await document.fonts.ready; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+    // No horizontal overflow; when there is some, the message names the elements reaching past the edge.
+    expect(await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth - innerWidth, past: [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).map((el) => `${el.tagName}.${String(el.className).slice(0, 40)} ${Math.round(el.getBoundingClientRect().right)}`) })), "overflow").toEqual({ scroll: expect.any(Number), past: [] });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
