@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 791 |
-| Role matrix | 701 |
+| Explicit API methods | 792 |
+| Role matrix | 702 |
 | Not covered by ministry roles | 90 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -557,6 +557,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
+| `/api/workspaces/[tenantId]/name` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/newsletter/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/analytics/[campaignId]` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/analytics/stats` | GET | GET |
@@ -768,7 +769,7 @@ GET with `?details=1` and PUT with `{version, details}` require bio:manage (owne
 
 ### Public ministry addresses
 
-The existing 791 API methods include 701 covered by the role matrix and 90 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
+The existing 792 API methods include 702 covered by the role matrix and 90 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
 
 | Public address | Method | Signed out | Signed in, including non-members |
 | --- | --- | --- | --- |

@@ -68,6 +68,11 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text) => expect(JSON.parse(text).timeZone).toBe("America/Denver"),
   },
   {
+    path: "/name", method: "PATCH", ...settings, tables: [workspaces],
+    prepare: () => ({ body: { name: "Synthetic renamed ministry" } }),
+    verify: (text) => expect(JSON.parse(text).name).toBe("Synthetic renamed ministry"),
+  },
+  {
     path: "/invitations", method: "GET", ...manageMembers, prepare: () => ({ excluded: [otherInvite] }),
     verify: (text) => expect(text).toContain(ownInvite),
   },
