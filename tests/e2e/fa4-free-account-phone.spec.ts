@@ -94,18 +94,13 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.goto("/account/profile");
   await nativeScreen(member, "Your personal profile");
   await expect(member.locator("[data-account-profile-card]")).toContainText("Ruth Example");
-  const save = member.getByRole("button", { name: "Save profile", exact: true });
-  const pill = await save.boundingBox();
-  expect(pill!.width).toBeGreaterThan(390 - 40);
-  expect(await save.evaluate((node) => getComputedStyle(node).borderRadius)).not.toBe("0px");
-  expect(await save.evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))).toBeGreaterThanOrEqual(20);
+  // No Save button: the profile saves by itself and says "Changes saved".
+  await expect(member.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
   await expect(member.getByRole("heading", { name: "Your data" })).toBeHidden();
   await member.getByLabel("Name", { exact: true }).fill("");
-  await expect(save).toBeDisabled();
   await member.getByLabel("Name", { exact: true }).fill("Ruth Adams");
   await member.getByLabel("City (optional)", { exact: true }).fill("Lyon");
-  await save.click();
-  await expect(member.getByText("Profile saved.", { exact: true })).toBeVisible();
+  await expect(member.getByText("Changes saved", { exact: true })).toBeVisible();
   expect((await (await member.request.get("/api/account/profile")).json()).cityRegion).toBe("Lyon");
   await audit(member, "profile");
 
@@ -115,11 +110,11 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
   await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
   const menu = member.getByRole("dialog", { name: "Your account" });
-  for (const [name, href] of [["Preferences", "/account/preferences"], ["Notifications", "/account/notifications"], ["Saved items", "/account/saved"], ["Help", "/account/help"]] as const)
+  for (const [name, href] of [["Privacy and data", "/account/preferences"], ["Notifications", "/account/notifications"], ["Saved items", "/account/saved"], ["Help and support", "/account/help"]] as const)
     await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
 
   // Preferences: one list of existing settings, each row a 44px+ target.
-  await menu.getByRole("link", { name: "Preferences", exact: true }).click();
+  await menu.getByRole("link", { name: "Privacy and data", exact: true }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
   await nativeScreen(member, "Preferences");
   const hub = member.locator("[data-preferences-hub]");
@@ -207,7 +202,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
   await expect(member.getByRole("link", { name: "Back to your account" })).toBeVisible();
-  expect((await member.getByRole("button", { name: "Save profile", exact: true }).boundingBox())!.width).toBeLessThan(300);
+  await expect(member.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
   await member.screenshot({ path: `${shots}/desktop-1440-profile.png`, fullPage: true });
   await member.goto("/account/purchases");
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();

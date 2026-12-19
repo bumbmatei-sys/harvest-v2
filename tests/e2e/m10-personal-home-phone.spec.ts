@@ -163,9 +163,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
   const menu = member.getByRole("dialog", { name: "Your account" });
   await expect(menu.locator("[data-free-account-profile]")).toContainText("Personal account");
-  const rows: [string, string][] = [["Your profile", "/account/profile"], ["Purchases", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
-    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Preferences", "/account/preferences"], ["Notifications", "/account/notifications"],
-    ["Help", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
+  const rows: [string, string][] = [["Profile", "/account/profile"], ["Purchases and receipts", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
+    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Privacy and data", "/account/preferences"],
+    ["Help and support", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
     ["Start a ministry", "/workspaces/new"], ["Delete account", "/account/delete"]];
   for (const [name, href] of rows) await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();

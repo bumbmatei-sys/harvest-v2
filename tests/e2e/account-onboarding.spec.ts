@@ -55,8 +55,9 @@ test("a new account completes onboarding; another skips and can finish later", a
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Maria Example");
   await expect(page.getByLabel("City (optional)", { exact: true })).toHaveValue("Berlin");
   await page.getByLabel("City (optional)", { exact: true }).fill("Hamburg");
-  await page.getByRole("button", { name: "Save profile", exact: true }).click();
-  await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
+  // The profile saves by itself (no Save button): the status line says so.
+  await expect(page.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Changes saved", { exact: true })).toBeVisible();
   await shoot(page, "profile");
   expect((await (await page.request.get("/api/account/profile")).json()).cityRegion).toBe("Hamburg");
 

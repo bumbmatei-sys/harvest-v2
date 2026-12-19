@@ -72,21 +72,20 @@ test("phone settings list: groups and values, a section full screen with back, a
   expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([390, 844]);
   await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
   await expect(home(page).getByText("Grace Owner", { exact: true })).toBeVisible();
-  await expect(home(page).getByText(email, { exact: true }).first()).toBeVisible();
+  await expect(home(page).getByText("Grace Community Church", { exact: true }).first()).toBeVisible(); // the Ministry view's profile card shows the ministry; the email shows in the Personal view
   await expect(settings(page).getByRole("button", { name: /photo/i })).toHaveCount(0);
   const labels = async (id: string) => (await group(page, id).locator("[data-slot=item-title]").allInnerTexts());
   // Profile is listed when the shell offers community profiles; Account and Appearance always.
-  expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance"]);
-  expect(await labels("ministry")).toEqual(["Ministry details", "Plan and usage", "Members", "Church network", "Referrals", "Connections", "CRM"]);
-  // The task reminders lead the Notifications group; the area switches after them are checked in m21-notification-areas-phone.spec.ts.
-  expect((await labels("notifications")).slice(0, 2)).toEqual(["Task due reminders", "Overdue task reminders"]);
-  expect(await labels("account")).toEqual(["Email", "Sign out", "Sign out everywhere", "Delete account"]);
+  expect((await labels("you")).filter((name) => name !== "Profile")).toEqual(["Account", "Appearance", "Notifications", "Calendar", "Ministries", "Privacy and data", "Security"]);
+  expect(await labels("ministry")).toEqual(["Ministry details", "Plan and usage", "Members and access", "Church network", "Referrals", "Connections", "Module setup", "Data and migration"]);
+  expect(await labels("support")).toEqual(["Help and support"]);
+  // The Ministry view hides Your activity; the Personal tab (underline tabs, no pill switch) shows it and hides the Ministry group.
+  await expect(group(page, "activity")).toHaveCount(0);
+  await expect(settings(page).getByRole("tablist", { name: "Settings view" }).getByRole("tab")).toHaveText(["Ministry", "Personal"]);
+  await expect(home(page).locator("[data-settings-role]")).toHaveText("Owner");
   await expect(row(page, "appearance").locator("[data-settings-value]")).toHaveText("System");
   await expect(row(page, "ministry").locator("[data-settings-value]")).toHaveText("Grace Community Church");
-  await expect(row(page, "email").locator("[data-settings-value]")).toHaveText(email);
-  await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
-  for (const id of ["sign-out", "delete-account"]) await expect(row(page, id).locator("[data-slot=item-title]")).toHaveClass(/text-destructive/);
-  for (const id of ["appearance", "members", "email", "sign-out", "reminder-due"]) expect((await row(page, id).boundingBox())!.height, `${id} row`).toBeGreaterThanOrEqual(44);
+  for (const id of ["appearance", "members", "notifications", "security"]) expect((await row(page, id).boundingBox())!.height, `${id} row`).toBeGreaterThanOrEqual(44);
   expect((await settings(page).getByRole("button", { name: "Close", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await audit(page, "list", true);
 
@@ -98,7 +97,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   const back = settings(page).getByRole("button", { name: "Back to settings", exact: true });
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(settings(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
-  await expect(settings(page).getByTestId("settings-back-bar")).toContainText("Members");
+  await expect(settings(page).getByTestId("settings-back-bar")).toContainText("Members and access");
   await audit(page, "members", true);
   await back.click();
   await expect(home(page)).toBeVisible();
@@ -109,24 +108,40 @@ test("phone settings list: groups and values, a section full screen with back, a
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await expect(home(page)).toBeVisible();
 
-  // ---- A switch row: Task due reminders off and on again, stored by the route the CRM bell uses --------------------------------------------
+  // ---- Notifications: the task reminder switches, stored by the route the CRM bell uses -------------------------------------------------------
+  await row(page, "notifications").click();
+  await expect(page).toHaveURL(/[?&]settings=notifications/);
   const due = row(page, "reminder-due").getByRole("switch");
   await expect(due).toBeEnabled();
   await expect(due).toBeChecked();
   await due.click();
   await expect(due).not.toBeChecked();
   await expect.poll(async () => (await preferences(page, tenant)).due).toBe(false);
-  // The switch off, with the Account group (email, Sign out, Delete account) in view at the bottom of the list.
-  await row(page, "delete-account").scrollIntoViewIfNeeded();
-  await page.mouse.move(1, 1);
-  // Scrolled rows pass below the close button's band, never under it.
-  const close = (await settings(page).getByRole("button", { name: "Close", exact: true }).boundingBox())!;
-  expect((await home(page).locator("..").boundingBox())!.y).toBeGreaterThanOrEqual(close.y + close.height - 1);
   await audit(page, "switch-off", true);
   await row(page, "reminder-due").click({ position: { x: 60, y: 20 } }); // the whole row is the switch's tap area
   await expect(due).toBeChecked();
   await expect.poll(async () => (await preferences(page, tenant)).due).toBe(true);
   expect((await preferences(page, tenant)).overdue).toBe(true);
+  // ---- Security and Privacy and data hold what the old Account group did ------------------------------------------------------------------
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await row(page, "security").click();
+  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["email", "sign-out", "sign-out-everywhere"]);
+  await audit(page, "security", true);
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  await row(page, "privacy").click();
+  await expect(row(page, "delete-account")).toHaveAttribute("href", "/account/delete");
+  await expect(row(page, "delete-account").locator("[data-slot=item-title]")).toHaveClass(/text-destructive/);
+  await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
+  // ---- The Personal view: Your activity and Support, no Ministry group; a search finds any setting ------------------------------------------
+  await settings(page).getByRole("tab", { name: "Personal" }).click();
+  expect(await labels("activity")).toEqual(["Purchases and receipts", "Saved items"]);
+  await expect(home(page).getByText(email, { exact: true }).first()).toBeVisible();
+  await expect(group(page, "ministry")).toHaveCount(0);
+  await audit(page, "personal", true);
+  await settings(page).getByRole("button", { name: "Search settings", exact: true }).click();
+  await page.getByPlaceholder("Find a setting").fill("billing");
+  await page.getByRole("button", { name: "Plan and usage", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]settings=plan/);
   await page.keyboard.press("Escape");
   await expect(settings(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(/settings=/);
@@ -139,7 +154,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(page).toHaveURL(/[?&]settings=profile/);
   await expect(settings(page).getByRole("heading", { name: "Profile", level: 2 })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry details", "Members", "Connections", "CRM"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry details", "Members and access", "Connections", "Module setup"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);
@@ -153,8 +168,9 @@ test("phone settings list: groups and values, a section full screen with back, a
   await ruth.page.goto(`${root}/crm/people?settings=home`); await ready(ruth.page);
   await expect(home(ruth.page)).toBeVisible();
   await expect(group(ruth.page, "ministry")).toHaveCount(0);
-  await expect(group(ruth.page, "notifications")).toBeVisible();
-  await expect(group(ruth.page, "account")).toBeVisible();
+  await expect(group(ruth.page, "you")).toBeVisible();
+  await expect(group(ruth.page, "support")).toBeVisible();
+  await expect(ruth.page.locator("[data-settings-views]")).toHaveCount(0);
   await ruth.context.close();
   expect(errors).toEqual([]);
 });
