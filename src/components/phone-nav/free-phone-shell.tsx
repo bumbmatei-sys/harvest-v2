@@ -15,11 +15,11 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  * `create` (FA-3) is what this person can create, read by the page; the + (sheet6, PhoneCreateMenu) shows on the main screens that pass it
  * (`freeCreateEligible`) and only when there is something to create.
  */
-export type FreePhoneProps = { tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
+export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions };
 
-function useFreeNavigation({ tab, page, signedIn, discover, create }: FreePhoneProps) {
-  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create }), [tab, page, signedIn, discover, create]);
+function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
+  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified }), [tab, page, signedIn, discover, create, unified]);
 }
 /**
  * The free app's one-row header (founder's People reference, 18 Dec 2026): the profile button, the open tab as the title and search, then the open tab's pages as
@@ -27,6 +27,11 @@ function useFreeNavigation({ tab, page, signedIn, discover, create }: FreePhoneP
  */
 export function FreePhoneHeader(props: FreePhoneProps) {
   const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell");
+  if (props.unified === false) return <div data-free-phone-header="" className="flex w-full items-center gap-[9px] lg:hidden">
+    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} /></div>
+    {nav.tab && <PhoneSectionPills tab={nav.tab} />}
+    <PhoneSearch tabs={search} />
+  </div>;
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
     <div data-phone-account="" className="-mx-[5px] -my-[0.5px] flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} /></div>
     {nav.tab && <span data-phone-destination="" className="min-w-0 flex-1 truncate text-[21px] leading-[43px] font-[680] tracking-[-0.7px]">{t(nav.tab.label)}</span>}

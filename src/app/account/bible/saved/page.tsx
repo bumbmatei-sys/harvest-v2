@@ -6,6 +6,7 @@ import { pageSession } from "@/server/page-session";
 import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { SavedVerses } from "@/components/bible/saved-verses";
@@ -19,10 +20,10 @@ export default async function SavedVersesPage() {
   if (!bibleScreensEnabled()) notFound();
   const session = await pageSession("personal");
   const create = await freeCreateOptions(getDb(), session.user.id);
-  const phone: FreePhoneProps = { tab: "bible", page: "bookmarks", signedIn: true, name: session.user.name, returnTo: "/account/bible/saved", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "bible", page: "bookmarks", signedIn: true, name: session.user.name, returnTo: "/account/bible/saved", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="bible" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass}
+    headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <BibleClientProvider owner={session.user.id}><SavedVerses /></BibleClientProvider>
   </DiscoverFrame>;
