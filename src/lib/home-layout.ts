@@ -1,5 +1,6 @@
 import { LayoutGrid, ListChecks, MessagesSquare, Bell, ChartNoAxesColumn, History, type LucideIcon } from "lucide-react";
 import { z } from "zod";
+import { ministryAppIds, type MinistryAppId } from "./phone-apps";
 
 /**
  * Harvest Mobile M19: the phone Home each person can edit, per ministry. The blocks are the ministry Home's phone sections (prototype order, with
@@ -24,15 +25,24 @@ export const maxQuickActions = 8;
 export const defaultQuickActions: readonly QuickActionId[] = ["task", "event", "person", "socialPost"];
 const defaultQuickCount = 4;
 
-/** The saved layout: `null` fields keep the default (prototype order, nothing hidden, the default tiles). */
-export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null };
-export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null };
+/** The collapsible groups of the ministry Home (founder's navigation reference, 19 Dec 2026); a collapsed one stays collapsed for this person (0257). */
+export const homeGroupIds = ["favorites", "myWork", "activeProjects", "recent", "pinned"] as const;
+export type HomeGroupId = typeof homeGroupIds[number];
+/** The most apps a person can pin to Home. */
+export const maxFavorites = ministryAppIds.length;
+
+/** The saved layout: `null` fields keep the default (prototype order, nothing hidden, the default tiles, the ministry type's favorites, nothing collapsed). */
+export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null; favorites: MinistryAppId[] | null; collapsedGroups: HomeGroupId[] };
+export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null, favorites: null, collapsedGroups: [] };
 
 const unique = <T,>(values: readonly T[]) => new Set(values).size === values.length;
 export const homeLayoutInput = z.object({
   order: z.array(z.enum(homeBlockIds)).length(homeBlockIds.length).refine(unique),
   hidden: z.array(z.enum(homeBlockIds)).max(homeBlockIds.length).refine(unique),
   quick: z.array(z.enum(quickActionIds)).max(maxQuickActions).refine(unique),
+  // Optional: a save that leaves them out keeps what is stored (the Home editor and the app grid save different parts).
+  favorites: z.array(z.enum(ministryAppIds)).max(maxFavorites).refine(unique).optional(),
+  collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
 }).strict();
 export type HomeLayoutInput = z.infer<typeof homeLayoutInput>;
 

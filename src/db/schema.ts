@@ -5709,10 +5709,15 @@ export const homeLayouts = pgTable("home_layouts", {
   blockOrder: text("block_order").array().notNull(),
   hiddenBlocks: text("hidden_blocks").array().notNull(),
   quickActions: text("quick_actions").array().notNull(),
+  // 0257: the apps pinned to Home (null = the ministry type's defaults) and the Home groups this person collapsed. Lists match src/lib/phone-apps.ts and home-layout.ts.
+  favorites: text("favorites").array(),
+  collapsedGroups: text("collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_favorites", sql`${t.favorites} is null or (${t.favorites} <@ ARRAY['people','projects','tasks','calendar','finance','giving','social','newsletter','forms','communities','courses','store','events','docs','files','website','reports']::text[] and cardinality(${t.favorites}) <= 17)`),
+  check("home_layout_collapsed", sql`${t.collapsedGroups} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.collapsedGroups}) <= 5`),
   check("home_layout_blocks", sql`${t.blockOrder} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.blockOrder}) = 6`),
   check("home_layout_hidden", sql`${t.hiddenBlocks} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.hiddenBlocks}) <= 6`),
   check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),

@@ -27,12 +27,23 @@ const asApp = <T,>(user: string, tenant: string, run: (tx: Parameters<Parameters
 describe("Edit Home layouts (M19)", () => {
   it("starts at the default, saves, replaces and resets the person's own layout", async () => {
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual(layout);
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [] });
     const next = { ...layout, hidden: [], quick: ["course"] };
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(next);
-    expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(next);
+    const saved = { ...next, favorites: null, collapsedGroups: [] };
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(saved);
+    expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(saved);
     expect(await resetHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
+  });
+
+  it("keeps favorites and collapsed groups apart from the block layout: a save without them leaves them as they are, and bad ids are refused", async () => {
+    await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, favorites: ["people", "finance"], collapsedGroups: ["recent"] });
+    const kept = await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, quick: ["task"] });
+    expect(kept).toMatchObject({ quick: ["task"], favorites: ["people", "finance"], collapsedGroups: ["recent"] });
+    for (const bad of [{ favorites: ["bible"] }, { favorites: ["people", "people"] }, { collapsedGroups: ["notAGroup"] }])
+      await expect(saveHomeLayout(f.db, people.member, people.tenant, { ...layout, ...bad })).rejects.toBeInstanceOf(ZodError);
+    await expect(f.db.execute(sql`update public.home_layouts set favorites = ARRAY['bible'] where user_id = ${people.member}`)).rejects.toBeTruthy();
+    await resetHomeLayout(f.db, people.member, people.tenant);
   });
 
   it("lets every member role keep their own layout, and keeps it apart per person and per ministry", async () => {
