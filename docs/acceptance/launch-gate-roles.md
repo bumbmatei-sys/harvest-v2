@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 778 |
-| Role matrix | 690 |
+| Explicit API methods | 789 |
+| Role matrix | 701 |
 | Not covered by ministry roles | 88 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -40,7 +40,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 ## Area matrices
 
 - Account profiles, onboarding, exports, deletion blockers, and workspace discovery and creation. [Account cases](../../tests/helpers/role-matrix/account.ts)
-- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that member, viewer and view-granted collaborators receive totals without expense details. [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
+- Campaign planning, draft lifecycle, follow-up, and budget. The budget read case checks that members, viewers and collaborators (including Campaigns manage) receive plan and spend totals without expense rows or gift totals. Only owners and admins can record, change or void expenses, read the project's gift and expense transactions (`budget/transactions`) and save the plan in one transaction (`budget/plan`). [Campaign cases](../../tests/helpers/role-matrix/campaigns.ts)
 - Catalog item drafts, publication settings, learner access, and progress. [Catalog cases](../../tests/helpers/role-matrix/catalog.ts)
 - Events staff and community attendees, including calendar, RSVP, and private meeting preview. [Event cases](../../tests/helpers/role-matrix/events.ts)
 - Community settings, categories, applications, and invitations. [Community cases](../../tests/helpers/role-matrix/communities.ts)
@@ -221,6 +221,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/communities/[slug]/profile` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/communities/[slug]/profile/withdraw` | POST | POST |
 | `/api/communities/[slug]/reports` | POST | POST |
+| `/api/communities/[slug]/search` | GET | GET |
 | `/api/communities/[slug]/warnings/[warningId]` | POST | POST |
 | `/api/communities/[slug]/welcome` | GET | GET |
 | `/api/communities/email-feedback` | POST | — |
@@ -311,6 +312,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/expenses/[expenseId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/lines/[lineId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/plan` | PUT | PUT |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/budget/transactions` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/checklist` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect-metrics` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/connect/forms` | POST | POST |
@@ -327,6 +330,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/team` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/drafts` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/cover` | GET, PUT | GET, PUT |
@@ -361,6 +365,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog/[itemId]` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/communities/[communityId]/categories` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/categories/[categoryId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/communities/[communityId]/cover-image/cover` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/communities/[communityId]/cover-image/cover/uploads` | POST | POST |
+| `/api/workspaces/[tenantId]/communities/[communityId]/cover-image/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/invites` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/invites/[inviteId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/communities/[communityId]/picture` | GET | GET |
@@ -490,6 +497,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/events/[eventId]/join` | POST | POST |
 | `/api/workspaces/[tenantId]/events/[eventId]/pass` | GET | GET |
+| `/api/workspaces/[tenantId]/events/[eventId]/public-page` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | PUT |
 | `/api/workspaces/[tenantId]/files` | GET, POST | GET, POST |
@@ -753,3 +761,14 @@ These methods follow the authorization contract listed in the table. The invento
 ### Ministry details under the existing profile methods
 
 GET with `?details=1` and PUT with `{version, details}` require bio:manage (owners, admins and Website manage). Only owners can supply email or phone, including clearing a value or changing either switch. The existing profile reader still supports members. [Role cases](../../tests/helpers/role-matrix/workspace.ts) and [contact boundaries](../../tests/integration/ministry-profile.test.ts) cover these methods. Public address redirects and rewrites add no API methods.
+
+### Public ministry addresses
+
+The existing 789 API methods include 701 covered by the role matrix and 88 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
+
+| Public address | Method | Signed out | Signed in, including non-members |
+| --- | --- | --- | --- |
+| `/creators/[tenantId]` via `/creator-address/[tenantId]` | GET | Published handle or catalog | Same public result |
+| `/@handle/events/[slug]/rsvp` | POST, PUT | 401 | Missing or unlisted event returns 404. Listed events use the existing RSVP rules. |
+
+The GET pages at `/@handle`, `/@handle/ministry`, `/@handle/give` and `/@handle/events/[slug]` share the existing published-only handlers. Legacy `/l/handle` links redirect with 301. Submit writes directly to the canonical address.

@@ -10,7 +10,7 @@ export async function GET(request: Request, context: { params: Promise<{ tenantI
   const fallback = () => new Response(null, { status: 302, headers: { Location: `/creators/${tenantId}/catalog${new URL(request.url).search}`, "Cache-Control": "no-store" } });
   if (!linkInBioEnabled()) return fallback();
   const { rows: [row] } = await getDb().execute<{ handle: string | null }>(
-    sql`select public.ministry_address(${tenantId}::uuid,null) as handle`);
+    sql`select public.ministry_address(${tenantId}::uuid) as handle`);
   if (!row.handle || handleProblem(row.handle)) return fallback();
   return new Response(null, { status: 301, headers: { Location: `/@${row.handle}${new URL(request.url).search}` } });
 }

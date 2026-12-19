@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { expectFullWidthShell } from "./helpers/layout";
 import { openRecordTab, phoneMenuKeyboardAndTargets } from "./helpers/phone-menu";
+import { pageLink, unifiedNavOn } from "./helpers/unified-nav";
 
 // CRM-07 browser proof: per-purpose opt-in, an association refused without consent, an opt-in
 // recorded from the card, a Zernio message linked and shown on the timeline, a withdrawal that
@@ -229,6 +230,7 @@ test("CRM-07 copy: organizations wording and vendor-free screens at 390 and 1440
   // The sidebar and breadcrumb say Organizations too.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gotoHydrated(page, `${root}/crm/companies`);
-  await expect(page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Organizations" })).toBeVisible();
-  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Organizations")).toBeVisible();
+  await expect(await pageLink(page, "Organizations", { section: "People", tab: "Organizations" })).toBeVisible();
+  // With the unified menu the breadcrumb reads "Connect / Organizations": the section, then the page title's dropdown naming the open page.
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" })).toContainText(unifiedNavOn ? "Connect / Organizations" : "Organizations");
 });

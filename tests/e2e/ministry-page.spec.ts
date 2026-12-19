@@ -6,6 +6,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { expectFullWidthShell } from "./helpers/layout";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Ministry > Ministry page (ministry administration screens, 5 Dec 2026): the profile and its locations on one page at 1280 and 390, light and
 // dark, with axe, sideways-scroll and 44px checks; fields with who sees them, logo and cover from Storage, links, service times, locations (add,
@@ -66,7 +67,8 @@ test("ministry page: profile and locations, desktop and phone, light and dark; p
   await expect(page.getByRole("heading", { name: "Ministry page", level: 1 })).toBeVisible();
   await hydrated(page);
   await expectFullWidthShell(page);
-  await expect(page.locator("[data-sidebar=sidebar]").getByRole("link", { name: "Ministry page" })).toBeVisible();
+  // With the unified menu the ministry page is a tab of Publish's Pages section.
+  await expect(unifiedNavOn ? await tabItem(page, "Ministry page") : page.locator("[data-sidebar=sidebar]").getByRole("link", { name: "Ministry page" })).toBeVisible();
   // The empty page in both schemes: the empty cover and logo use the muted token (dark in dark mode), before any test image is chosen.
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);

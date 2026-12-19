@@ -108,7 +108,7 @@ export function ProductRows({ items, control }: { items: readonly DiscoverRowIte
               </span>
             </ItemMedia>
             <ItemContent className="min-w-0 gap-0.5">
-              <span className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t(`phone.typeLabel.${item.type === "course" ? "course" : "product"}`)}</span>
+              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(`phone.typeLabel.${item.type === "course" ? "course" : "product"}`)}</span>
               <ItemTitle className="w-full text-[15px] leading-snug"><Link href={hrefOf(item)} prefetch={false} className={stretched}>
                 <span className="line-clamp-2 break-words">{item.name}</span></Link></ItemTitle>
               <ItemDescription className="text-xs">{listingPrice(item, t("free")) ?? t("paid")}</ItemDescription>

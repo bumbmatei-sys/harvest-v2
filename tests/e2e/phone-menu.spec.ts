@@ -3,6 +3,7 @@ import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M1 (1 Dec 2026): the phone menu from the founder's prototype, built from the approved kit items. It is the default phone
 // layout (founder approval, 4 Dec 2026); HARVEST_PHONE_MENU=disabled is the emergency off switch. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/
@@ -30,6 +31,9 @@ async function shots(page: Page, name: string, widths: readonly number[] = [390,
 }
 
 test("phone menu: bottom tabs, section and page pills, create menu and the hold menu", async ({ page }) => {
+  // The earlier menu's tabs and page pill row. With the unified menu the same ground (bottom bar, top row, hold menu, 44px targets, 360px names, axe, light and dark)
+  // is covered by unified-nav-phone.spec.ts; HARVEST_UNIFIED_NAV=disabled runs this test.
+  test.skip(unifiedNavOn, "the unified phone menu has no page pill row");
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
@@ -121,7 +125,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(header.locator("[data-phone-notifications]")).toBeVisible();
   await expect(header.getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   await header.getByRole("button", { name: "Account menu" }).click();
-  await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await header.getByRole("button", { name: "Search Harvest" }).click();
   const search = page.getByRole("dialog", { name: "Search Harvest" });

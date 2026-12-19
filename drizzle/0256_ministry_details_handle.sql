@@ -57,27 +57,17 @@ CREATE POLICY protect_profile ON public.ministry_profiles AS RESTRICTIVE FOR DEL
  USING (public.ministry_profile_role(tenant_id) IN ('owner','admin'));
 --> statement-breakpoint
 -- Resolve only published addresses. Never return draft IDs, private event rows or giving data.
-CREATE POLICY address_giving ON public.fundraising_pages FOR SELECT TO CURRENT_USER
- USING (tenant_id=nullif(current_setting('app.bio_tenant',true),'')::uuid);
-CREATE FUNCTION public.ministry_address(p_tenant uuid, p_handle text) RETURNS text
+CREATE FUNCTION public.ministry_address(p_tenant uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
-DECLARE prior jsonb := public.bio_scope_clear(false); result text; ministry uuid;
+DECLARE prior jsonb := public.bio_scope_clear(false); result text;
 BEGIN
-  IF p_handle IS NULL THEN
-    PERFORM set_config('app.bio_tenant',p_tenant::text,true);
-    SELECT handle INTO result FROM public.bio_pages WHERE tenant_id=p_tenant AND status='published';
-  ELSIF p_tenant IS NULL AND public.valid_bio_handle(p_handle) THEN
-    PERFORM set_config('app.bio_handle',p_handle,true);
-    SELECT tenant_id INTO ministry FROM public.bio_pages WHERE handle=p_handle AND status='published';
-    PERFORM set_config('app.bio_tenant',coalesce(ministry::text,''),true);
-    SELECT slug INTO result FROM public.fundraising_pages WHERE tenant_id=ministry
-      AND public.give_public_page(slug) IS NOT NULL ORDER BY updated_at DESC,slug LIMIT 1;
-  END IF;
+  PERFORM set_config('app.bio_tenant',p_tenant::text,true);
+  SELECT handle INTO result FROM public.bio_pages WHERE tenant_id=p_tenant AND status='published';
   PERFORM public.bio_scope_restore(prior);
   RETURN result;
 END $$;
-REVOKE ALL ON FUNCTION public.ministry_address(uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ministry_address(uuid,text) TO harvest_app;
+REVOKE ALL ON FUNCTION public.ministry_address(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ministry_address(uuid) TO harvest_app;
 --> statement-breakpoint
 -- The old profile file store has a different key layout. Resolve only the copied reference,
 -- and only while it remains the public, ready image of this published ministry.

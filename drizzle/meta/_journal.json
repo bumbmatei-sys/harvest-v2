@@ -1683,10 +1683,59 @@
       "breakpoints": true
     },
     {
-      "idx": 250,
+      "idx": 247,
       "version": "7",
-      "when": 1797555600335,
-      "tag": "0250_ministry_details_handle",
+      "when": 1797511103922,
+      "tag": "0247_campaign_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797511163922,
+      "tag": "0248_campaign_shared_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1797511223922,
+      "tag": "0249_campaign_spend_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1797600403976,
+      "tag": "0251_event_public_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1797602611464,
+      "tag": "0253_community_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1797605931415,
+      "tag": "0254_community_dm_preview",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1797605938019,
+      "tag": "0255_community_search_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1797679399379,
+      "tag": "0256_ministry_details_handle",
       "breakpoints": true
     }
   ]

@@ -68,9 +68,9 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     chosen.current = true;
     setPicker(false);
   }
-  return <form className="min-w-0 shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0 md:pb-3" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(); }}>
+  return <form data-cp-composer="" className="min-w-0 shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0 md:pb-3" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(); }}>
     <label className="sr-only" htmlFor={id}>{label}</label>
-    <Card className="gap-0 rounded-2xl py-0">
+    <Card data-cp-pill="" className="gap-0 rounded-2xl py-0">
       <CardContent className="flex items-end gap-1 p-1.5">
         <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={maxLength} disabled={blocked || busy}
           rows={1} placeholder={label} onChange={event => {
@@ -105,7 +105,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
           </PopoverContent>
         </Popover>}
         {onCancel && <Button type="button" variant="ghost" className="min-h-11 shrink-0" onClick={onCancel}>{t("cancel")}</Button>}
-        <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full" disabled={disabled}
+        <Button type="submit" size="icon" data-cp-send="" className="size-11 shrink-0 rounded-full" disabled={disabled}
           aria-label={t(mode === "edit" ? "saveEdit" : "send")}><Send aria-hidden="true" /></Button>
       </CardContent>
     </Card>

@@ -8,9 +8,10 @@ import { AccessError } from "@/server/permissions";
 import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
 import { enabledNavFeatures } from "@/server/nav-features";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { getWorkspace } from "@/server/workspaces";
 import { resolvePhoneNavigation } from "@/lib/navigation";
-import { arrangeHomeBlocks, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
+import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
 import { EditHome } from "@/components/home/edit-home";
 import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
@@ -58,7 +59,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   if (!home || !workspace) return <AccessState />;
   const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
-  const root = `/workspaces/${tenantId}`;
+  const root = `/workspaces/${tenantId}`, unified = unifiedNavEnabled();
   const figures: HomeFigure[] = [];
   const line = (trend: OverviewTrend | undefined, color: string) => trend && { color, points: trend.map((point) => ({ key: point.week, value: point.value })) };
   // Founder rule (4 Dec 2026): a section the member may read always shows, empty or not; with no data its card says so ("No gifts yet").
@@ -70,7 +71,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
-    meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
+    time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
@@ -94,6 +95,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     // The server lists at most five upcoming events.
     value: dash.upcomingEvents.length >= 5 ? d("fivePlus") : format.number(dash.upcomingEvents.length),
     note: dash.upcomingEvents[0] ? d("next", { when: format.dateTime(new Date(dash.upcomingEvents[0].startsAt), { month: "short", day: "numeric", timeZone: dash.upcomingEvents[0].timeZone }) }) : undefined });
+  // The unified phone shows the pair of Open tasks and Upcoming events beside Contacts and Giving (a 2 x 2 grid), from the same reads as the desktop KPIs.
+  if (unified) for (const kpi of kpis.filter((item) => item.id === "tasks" || item.id === "events")) figures.push({ id: kpi.id, label: kpi.label, icon: kpi.icon, value: kpi.value, note: kpi.note ?? "" });
   const taskRows: HomeListRow[] = [...dash?.tasks ?? []].sort((a, b) => (taskDay(a) ?? "9999").localeCompare(taskDay(b) ?? "9999")).slice(0, 5).map((task) => {
     const day = taskDay(task), overdue = taskOverdue(task);
     return { id: `${task.source}-${task.id}`, title: task.title, badge: d(`taskKinds.${task.source}`), tone: overdue ? "overdue" : day === today ? "today" : "later",
@@ -128,19 +131,27 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
   if (quick.length > 0) blocks.push({ id: "quick", on: "phone", labelledBy: "home-quick", node: <>
     <h2 id="home-quick" className="sr-only">{t("edit.quick")}</h2>
-    <QuickActionTiles labelledBy="home-quick" tiles={quick} testId="home-quick" />
+    <QuickActionTiles labelledBy="home-quick" tiles={quick} testId="home-quick" shape={unified ? "card" : "tile"} />
   </> });
   if (figures.length > 0) blocks.push({ id: "figures", on: "phone", labelledBy: "home-figures", node: <>
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
   if (home.notifications) blocks.push({ id: "notifications", on: notices ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
-    <BlockHeading id="home-notifications" title={t("notifications")} href={`${root}/crm/tasks?assignee=me&status=all`} seeAll={t("seeAll")} />
-    {notices ? <HomeNotifications tenantId={tenantId} initial={notices} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
+    <BlockHeading id="home-notifications" title={unified ? t("notifications") : t("notificationsEarlier")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
+    {notices ? <HomeNotifications key={notices.items.map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
+  // Today's schedule is the day's events; My tasks is the rest of today's focus (the founder's Home Today order, 18 Dec 2026).
+  // The earlier Home keeps its single focus list (events and tasks together, no schedule block, no greeting).
+  const scheduleRows = unified ? focus.filter((row) => row.kind === "event") : [], taskFocus = unified ? focus.filter((row) => row.kind !== "event") : focus;
+  // Not an editable block (the database lists six): it sits just above My tasks, or under the greeting when My tasks is hidden.
+  const scheduleBlock: HomeBlock | null = home.focus === undefined || !unified ? null : { id: "schedule", on: "phone", labelledBy: "home-schedule", node: <>
+    <BlockHeading id="home-schedule" title={t("todaysSchedule")} href={`${root}/calendar`} seeAll={unified ? t("calendarLink") : t("seeAll")} plain={unified} />
+    {scheduleRows.length > 0 ? <HomeFocus rows={scheduleRows} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="schedule" text={t("noScheduleToday")} />}
+  </> };
   if (home.focus !== undefined) blocks.push({ id: "focus", on: "phone", labelledBy: "home-focus", node: <>
-    <BlockHeading id="home-focus" title={t("todaysFocus")} href={`${root}/crm/tasks?assignee=me`} seeAll={t("seeAll")} />
-    {focus.length > 0 ? <HomeFocus rows={focus} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
+    <BlockHeading id="home-focus" title={unified ? t("todaysFocus") : t("todaysFocusEarlier")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
+    {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
@@ -161,13 +172,23 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     series={[{ key: "posts", label: d("posts"), color: "var(--primary)" }, { key: "members", label: d("newMembers"), color: "var(--chart-2)" }]} /> });
   // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.
   const editable = (block: HomeBlock): block is HomeBlock & { id: HomeBlockId } => block.on !== "desktop" && (homeBlockIds as readonly string[]).includes(block.id);
-  const arranged = arrangeHomeBlocks(blocks, layout);
-  const names: Record<HomeBlockId, string> = { communities: t("yourCommunities"), quick: t("edit.quick"), figures: t("analytics"), notifications: t("notifications"),
-    focus: t("todaysFocus"), recent: t("recentlyOpened") };
+  const arranged = arrangeHomeBlocks(blocks, layout, unified ? defaultBlockOrder : homeBlockIds);
+  const names: Record<HomeBlockId, string> = { communities: t("yourCommunities"), quick: t("edit.quick"), figures: t("analytics"), notifications: unified ? t("notifications") : t("notificationsEarlier"),
+    focus: unified ? t("todaysFocus") : t("todaysFocusEarlier"), recent: t("recentlyOpened") };
   const shown = arranged.filter(editable).map((block) => ({ id: block.id, label: names[block.id] }));
   const placed = arranged.flatMap((block): HomeBlock[] => !editable(block) || !layout.hidden.includes(block.id) ? [block] : block.on === "both" ? [{ ...block, on: "desktop" }] : []);
-  if (shown.length > 0 || creatable.length > 0) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">
-    <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} />
+  const editHome = (shown.length > 0 || creatable.length > 0) ? <EditHome tenantId={tenantId} layout={layout} blocks={shown} actions={creatable.map(({ id, label }) => ({ id, label }))} chosen={quick.map((item) => item.id)} icon={unified} /> : null;
+  if (editHome && !unified) placed.push({ id: "edit", on: "phone", label: t("edit.title"), node: <div className="flex justify-center">{editHome}</div> });
+  // The greeting and date open the phone Home (not editable, always first).
+  const hour = Number(format.dateTime(new Date(), { hour: "numeric", hourCycle: "h23", timeZone: home.timeZone }));
+  const first = (session.user.name ?? "").trim().split(/\s+/)[0] || t("greetingFallback");
+  if (scheduleBlock) { const at = placed.findIndex((block) => block.id === "focus"); placed.splice(at === -1 ? 0 : at, 0, scheduleBlock); }
+  if (unified) placed.unshift({ id: "greeting", on: "phone", label: t("greetingLabel"), node: <div data-home-greeting className="flex items-center justify-between gap-2">
+    <div className="min-w-0">
+      <p className="text-2xl font-semibold [[data-unified-phone]_&]:max-lg:text-[23px] [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.85px] [[data-unified-phone]_&]:max-lg:leading-[1.3]">{t(hour < 12 ? "greetingMorning" : hour < 18 ? "greetingAfternoon" : "greetingEvening", { name: first })}</p>
+      <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
+    </div>
+    {unified && editHome}
   </div> });
   return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
 }

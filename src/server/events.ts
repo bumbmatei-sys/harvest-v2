@@ -6,7 +6,7 @@ import { eventCalendarFile, type CalendarEvent } from "../lib/event-calendar";
 import { message } from "../i18n/messages";
 import { withUser } from "./tenancy";
 import { AccessError } from "./permissions";
-import { eventsEnabled } from "./events-mode";
+import { checkinScreenEnabled, eventsEnabled } from "./events-mode";
 import { communityRoute } from "./community-route";
 import { workerSettings } from "./worker-settings";
 
@@ -161,7 +161,7 @@ const checkinAction = z.object({
 
 function eventCheckinsEnabled() {
   const env = workerSettings.getStore()?.features ?? process.env;
-  return eventsEnabled() && eventsEnabled(env) && env.HARVEST_EVENT_CHECKINS === "1";
+  return eventsEnabled() && checkinScreenEnabled(env);
 }
 
 async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass", input: object = {}) {

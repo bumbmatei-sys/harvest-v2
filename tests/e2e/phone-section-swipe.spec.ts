@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect as base, test, type CDPSession, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone section swipe (stacked on PR 375's phone menu): real touch sequences at 390x844 drive the sideways swipe between the open tab's section
 // pills. Synthetic data and the local test database only. The founder demo video is recorded only when SWIPE_DEMO_DIR is set.
@@ -244,12 +245,13 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await at(0);
 
   // Tapping a pill navigates (same slide); aria-current follows.
-  await pills.getByRole("link").nth(2).tap();
-  await at(2);
-  // At the last section a left swipe stays put.
+  const lastIndex = hrefs.length - 1;
+  await pills.getByRole("link").nth(lastIndex).tap();
+  await at(lastIndex);
+  // At the last section a left swipe stays put (the unified menu's Connect has four sections, the earlier tabs three).
   await swipeLeft(page, cdp);
   await page.waitForTimeout(600);
-  await at(2);
+  await at(lastIndex);
   // Keyboard: Enter on a pill still navigates and focus stays on the pill row.
   await pills.getByRole("link").nth(1).focus();
   await page.keyboard.press("Enter");
@@ -265,9 +267,10 @@ test("phone section swipe: swipe, spring back, ends, opt-outs, taps and reduced 
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // Store after Social (Harvest Mobile M8: Selling, Your access and Analytics): the new tab's own sections, the first one current.
-  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Store", exact: true }).click();
-  await expect(pills.getByRole("link")).toHaveText(["Selling", "Your access", "Analytics"]);
-  await expect(pills.getByRole("link", { name: "Selling" })).toHaveAttribute("aria-current", "page");
+  // With the unified menu the last destination is Manage: Finance, Products, Files, Automations, the first one current.
+  await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Manage" : "Store", exact: true }).click();
+  await expect(pills.getByRole("link")).toHaveText(unifiedNavOn ? ["Fundraising", "Products", "Files", "Automations"] : ["Selling", "Your access", "Analytics"]); // the open tab names its open page (Finance opens on Fundraising)
+  await expect(unifiedNavOn ? pills.getByRole("link").first() : pills.getByRole("link", { name: "Selling" })).toHaveAttribute("aria-current", "page");
 
   expect(errors).toEqual([]);
 });

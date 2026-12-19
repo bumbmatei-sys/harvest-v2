@@ -1,6 +1,6 @@
 {
-  "id": "e2674faf-63b7-49a2-b965-63657d1fa37e",
-  "prevId": "4a655fff-6caf-4300-bff0-82bd082ea625",
+  "id": "b00c018c-40f4-4111-aff4-5cf80a85226b",
+  "prevId": "4473c82b-441e-4ad3-8a01-49939b367e59",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5797,13 +5797,6 @@
       "name": "bio_pages",
       "schema": "",
       "columns": {
-        "handle_locked": {
-          "name": "handle_locked",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -5898,18 +5891,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "profile_logo_id": {
-          "name": "profile_logo_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "profile_cover_id": {
-          "name": "profile_cover_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -29447,6 +29428,31 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_milestone": {
+          "name": "is_milestone",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "milestone_id": {
+          "name": "milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_by": {
+          "name": "completed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -29801,6 +29807,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "crm_tasks_completed_by_users_id_fk": {
+          "name": "crm_tasks_completed_by_users_id_fk",
+          "tableFrom": "crm_tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "completed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "crm_tasks_assignee_user_id_users_id_fk": {
           "name": "crm_tasks_assignee_user_id_users_id_fk",
           "tableFrom": "crm_tasks",
@@ -29886,6 +29905,55 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "crm_tasks_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "crm_tasks_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "crm_tasks",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_campaign_project": {
+          "name": "task_campaign_project",
+          "tableFrom": "crm_tasks",
+          "tableTo": "task_projects",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_campaign_milestone": {
+          "name": "task_campaign_milestone",
+          "tableFrom": "crm_tasks",
+          "tableTo": "crm_tasks",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id",
+            "milestone_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -29897,9 +29965,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "task_campaign_identity": {
+          "name": "task_campaign_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "task_milestone_scope": {
+          "name": "task_milestone_scope",
+          "value": "\"crm_tasks\".\"milestone_id\" is null or (\"crm_tasks\".\"campaign_id\" is not null and not \"crm_tasks\".\"is_milestone\")"
+        },
         "crm_task_board_position": {
           "name": "crm_task_board_position",
           "value": "\"crm_tasks\".\"board_position\" >= 0"
@@ -33890,6 +33972,110 @@
         "event_pass_signing_key_singleton": {
           "name": "event_pass_signing_key_singleton",
           "value": "\"event_pass_signing_key\".\"singleton\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.event_public_pages": {
+      "name": "event_public_pages",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "listed": {
+          "name": "listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "online": {
+          "name": "online",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_location": {
+          "name": "show_location",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "event_public_pages_tenant_id_event_id_events_tenant_id_id_fk": {
+          "name": "event_public_pages_tenant_id_event_id_events_tenant_id_id_fk",
+          "tableFrom": "event_public_pages",
+          "tableTo": "events",
+          "columnsFrom": [
+            "tenant_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "event_public_pages_tenant_id_event_id_pk": {
+          "name": "event_public_pages_tenant_id_event_id_pk",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "event_public_pages_slug": {
+          "name": "event_public_pages_slug",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "event_public_slug": {
+          "name": "event_public_slug",
+          "value": "\"event_public_pages\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(\"event_public_pages\".\"slug\") <= 80"
         }
       },
       "isRLSEnabled": false
@@ -38694,6 +38880,31 @@
       "name": "ministry_expenses",
       "schema": "",
       "columns": {
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payee": {
+          "name": "payee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "tenant_id": {
           "name": "tenant_id",
           "type": "uuid",
@@ -38847,6 +39058,19 @@
         }
       },
       "foreignKeys": {
+        "ministry_expenses_recorded_by_users_id_fk": {
+          "name": "ministry_expenses_recorded_by_users_id_fk",
+          "tableFrom": "ministry_expenses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "ministry_expenses_tenant_id_workspaces_tenant_id_fk": {
           "name": "ministry_expenses_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "ministry_expenses",
@@ -50889,6 +51113,18 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "department": {
+          "name": "department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -50961,7 +51197,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"task_projects\".\"archived_at\" is null",
+          "where": "\"task_projects\".\"archived_at\" is null and \"task_projects\".\"campaign_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -51014,6 +51250,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "task_projects_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "task_projects_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "task_projects",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -51025,9 +51276,32 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "task_project_department": {
+          "name": "task_project_department",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "department"
+          ]
+        },
+        "task_project_campaign_identity": {
+          "name": "task_project_campaign_identity",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "task_project_scope": {
+          "name": "task_project_scope",
+          "value": "(\"task_projects\".\"campaign_id\" is null) = (\"task_projects\".\"department\" is null)"
+        },
         "task_project_name": {
           "name": "task_project_name",
           "value": "length(btrim(\"task_projects\".\"name\")) between 1 and 80 and \"task_projects\".\"name\" = btrim(\"task_projects\".\"name\")"
@@ -51673,6 +51947,12 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -51714,6 +51994,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "volunteer_roles_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "volunteer_roles",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -51725,9 +52020,23 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "campaign_department_role": {
+          "name": "campaign_department_role",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "department"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
+        "campaign_department_required": {
+          "name": "campaign_department_required",
+          "value": "\"volunteer_roles\".\"campaign_id\" is null or \"volunteer_roles\".\"department\" is not null"
+        },
         "volunteer_role_name": {
           "name": "volunteer_role_name",
           "value": "length(btrim(\"volunteer_roles\".\"name\")) between 1 and 120 and length(\"volunteer_roles\".\"description\") <= 2000"
@@ -51961,6 +52270,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "leader": {
+          "name": "leader",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "start_date": {
           "name": "start_date",

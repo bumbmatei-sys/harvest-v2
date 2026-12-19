@@ -2,6 +2,7 @@
 "use client";
 
 import { Ellipsis, MessageSquare, Pin, SmilePlus } from "lucide-react";
+import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ReportDialog } from "@/components/communities/report-dialog";
 import UserAvatar from "@/components/user-avatar";
@@ -44,25 +45,27 @@ export function ChatMessageRow({ message, slug, mine, post, mayModerate, restore
     const person = message.mentions.find(entry => entry.id === part.id);
     return <b key={index}>{t("mentionName", { name: person?.name || t("formerMember") })}</b>;
   });
+  const [actionsOpen, setActionsOpen] = useState(false);
   const time = <time dateTime={new Date(message.createdAt).toISOString()}>{format.dateTime(new Date(message.createdAt), { timeStyle: "short" })}</time>;
-  return <article id={`message-${message.id}`} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
+  return <article id={`message-${message.id}`} data-cp-message="" data-cp-mine={mine ? "" : undefined} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
     {!mine && (profile
-      ? <button type="button" onClick={profile} className="mt-0.5 size-11 shrink-0 self-start rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("profileOf", { name })}><UserAvatar name={name} className="mx-auto" /></button>
-      : <span className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>)}
+      ? <button type="button" onClick={profile} data-cp-hide="" className="mt-0.5 size-11 shrink-0 self-start rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("profileOf", { name })}><UserAvatar name={name} className="mx-auto" /></button>
+      : <span data-cp-hide="" className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>)}
     <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
-      {!mine && <div className="flex flex-wrap items-center gap-x-2 text-xs">
+      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: format.dateTime(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{(active || actions) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
+      {!mine && <div data-cp-hide="" className="flex flex-wrap items-center gap-x-2 text-xs">
         {profile ? <button type="button" onClick={profile} className="relative font-medium text-foreground hover:underline max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:-top-4 max-lg:after:-bottom-3 max-lg:after:content-['']">{name}</button> : <span className="font-medium text-foreground">{name}</span>}
       </div>}
       <Bubble align={mine ? "end" : "start"} variant={mine ? "default" : "muted"} className="max-w-full">
         <BubbleContent className="whitespace-pre-wrap">{text}</BubbleContent>
       </Bubble>
-      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", mine && "justify-end")}>
+      <div data-cp-hide="" className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", mine && "justify-end")}>
         {time}
         {!!message.editedAt && !removed && <span>{t("edited")}</span>}
         {!!message.pinnedAt && active && <Pin className="size-3.5" aria-label={t("pinned")} />}
         {!!message.heldAt && !removed && <Badge variant="outline">{t("held")}</Badge>}
       </div>
-      {(active || actions || !!message.replyCount) && <div className={cn("flex max-w-full flex-wrap items-center gap-1", mine && "justify-end")}>
+      {(active || actions || !!message.replyCount) && <div data-cp-actions="" data-open={actionsOpen || !!message.replyCount || message.reactions.length > 0 ? "" : undefined} className={cn("flex max-w-full flex-wrap items-center gap-1", mine && "justify-end")}>
         {!thread && (active && post || !!message.replyCount) && <Button variant="ghost" className="min-h-11" onClick={event => onReply(event.currentTarget)}>
           <MessageSquare aria-hidden="true" />{message.replyCount ? t("replies", { count: message.replyCount }) : t("reply")}
         </Button>}

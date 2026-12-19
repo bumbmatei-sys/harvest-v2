@@ -70,7 +70,7 @@ test("bell, notification list, settings, announcements, host queue and the welco
   await page.getByLabel("Introductions category").click();
   await page.getByRole("option", { name: "Introductions" }).click();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true }).filter({ visible: true })).toBeVisible();
   await shoot(page, "editor-welcome", async () => { await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click(); });
 
   const author = await person(browser, errors, "Andrew"), friend = await person(browser, errors, "Rebecca");
@@ -81,7 +81,7 @@ test("bell, notification list, settings, announcements, host queue and the welco
     // Welcome card first: message, rules hidden (none set), introduction shortcut, notifications, dismiss.
     await a.goto(`/communities/${slug}/forum`);
     const welcome = a.getByRole("region", { name: "Welcome" }).or(a.locator("[aria-labelledby='welcome-title']"));
-    await expect(welcome.getByText("Glad you are here. Say hello!")).toBeVisible();
+    await expect(welcome.getByText("Glad you are here. Say hello!").filter({ visible: true })).toBeVisible();
     await expect(welcome.getByRole("link", { name: "Read the rules" })).toHaveCount(0);
     await shoot(a, "welcome-card");
     await welcome.getByRole("button", { name: "Choose notifications" }).click();
@@ -99,7 +99,7 @@ test("bell, notification list, settings, announcements, host queue and the welco
     await expect(a.getByText("Glad you are here. Say hello!")).toHaveCount(0);
     // The other member still sees theirs.
     await f.goto(`/communities/${slug}/forum`);
-    await expect(f.getByText("Glad you are here. Say hello!")).toBeVisible();
+    await expect(f.getByText("Glad you are here. Say hello!").filter({ visible: true })).toBeVisible();
 
     // Reply and like: the author sees the bell count, the list and a link to the post.
     const post = (await (await newPost(a, "Prayer meeting")).json()) as { id: string };
@@ -110,8 +110,8 @@ test("bell, notification list, settings, announcements, host queue and the welco
     await expect(bell).toBeVisible();
     await bell.click();
     const list = a.getByRole("dialog").or(a.locator("[data-slot='popover-content']")).first();
-    await expect(list.getByText("Rebecca replied to your post")).toBeVisible();
-    await expect(list.getByText("Rebecca liked your post")).toBeVisible();
+    await expect(list.getByText("Rebecca replied to your post").filter({ visible: true })).toBeVisible();
+    await expect(list.getByText("Rebecca liked your post").filter({ visible: true })).toBeVisible();
     await shoot(a, "bell-list", async () => { await a.getByRole("button", { name: /Notifications/ }).first().click(); });
     await a.getByRole("button", { name: /Rebecca replied to your post/ }).click();
     await expect(a).toHaveURL(new RegExp(`/communities/${slug}/posts/${post.id}$`));
@@ -138,7 +138,7 @@ test("bell, notification list, settings, announcements, host queue and the welco
     expect((await f.request.post(`/api/communities/${slug}/reports`, { headers: { origin }, data: { targetType: "post", targetId: post.id, reason: "spam", note: "" } })).ok()).toBe(true);
     await page.goto(`/communities/${slug}/forum`);
     await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
-    await expect(page.getByText("An item needs review")).toBeVisible();
+    await expect(page.getByText("An item needs review").filter({ visible: true })).toBeVisible();
     await page.getByRole("button", { name: /An item needs review/ }).click();
     await expect(page).toHaveURL(new RegExp(`/communities/${slug}/moderation$`));
 

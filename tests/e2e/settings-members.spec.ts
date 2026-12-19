@@ -67,12 +67,12 @@ test("settings members: list, invite with access per area, revoke, edit; desktop
   // A plain member: no Members section, and the access routes refuse.
   await ana.page.goto(`${base}/crm/people?settings=members`);
   await expect(settings(ana.page)).toBeVisible();
-  await expect(settings(ana.page).getByRole("button", { name: "Members", exact: true })).toHaveCount(0);
+  await expect(settings(ana.page).getByRole("button", { name: "Members and access", exact: true })).toHaveCount(0);
   expect([403, 404], "member reads access").toContain((await ana.page.request.get(access)).status());
 
   // ---- Desktop: the list, search with the no-match state, the role chips -------------------------------------------------------------------------
   await openMembers(page, base);
-  await expect(settings(page).getByRole("button", { name: "Members", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(settings(page).getByRole("button", { name: "Members and access", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(panel(page).locator("[data-member-row]")).toHaveCount(4);
   await expect(panel(page).locator("[data-members-count]")).toHaveText("4 members");
   await audit(page, "access-1280-members", false);
@@ -168,7 +168,7 @@ test("settings members: list, invite with access per area, revoke, edit; desktop
   for (const [who, label, sees] of [[ben.page, "admin", true], [vera.page, "viewer", false]] as const) {
     await who.goto(`${base}/crm/people?settings=members`);
     await expect(settings(who)).toBeVisible();
-    await expect(settings(who).getByRole("button", { name: "Members", exact: true }), label).toHaveCount(sees ? 1 : 0);
+    await expect(settings(who).getByRole("button", { name: "Members and access", exact: true }), label).toHaveCount(sees ? 1 : 0);
   }
   for (const [who, label] of [[vera.page, "viewer"], [ana.page, "collaborator"]] as const) {
     expect([403, 404], `${label} reads access`).toContain((await who.request.get(access)).status());

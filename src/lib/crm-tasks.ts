@@ -172,13 +172,13 @@ export const taskQuery = z.object({
   status: z.enum(["open", "todo", "in_progress", "done", "all"]).default("open"),
   due: z.enum(["", "overdue", "today", "by_today", "upcoming", "none"]).default(""),
   related: z.enum(["", "person", "company", "deal", "none"]).default(""),
-  project: projectFilter,
+  project: projectFilter, campaign: z.uuid().optional(),
   q: z.string().trim().max(100).default(""),
   sort: z.string().regex(new RegExp(`^-?(${taskSorts.join("|")})$`)).default("due"),
   page: z.coerce.number().int().min(1).max(100000).default(1),
 }).strict();
 export type TaskQuery = z.output<typeof taskQuery>;
-export const taskQueryKeys = ["assignee", "status", "due", "related", "project", "q", "sort", "page"] as const;
+export const taskQueryKeys = ["assignee", "status", "due", "related", "project", "campaign", "q", "sort", "page"] as const;
 const pick = (raw: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.flatMap((key) => (raw[key] === undefined ? [] : [[key, one(raw[key])]])));
 export function parseTaskQuery(raw: Record<string, unknown>) {
   return taskQuery.safeParse(pick(raw, taskQueryKeys));
@@ -186,14 +186,14 @@ export function parseTaskQuery(raw: Record<string, unknown>) {
 /** The board: the list filters without status, sort and page (columns are statuses); `donePage` pages the Done column. */
 export const taskBoardQuery = taskQuery.omit({ status: true, sort: true, page: true }).extend({ donePage: z.coerce.number().int().min(1).max(1000).default(1) }).strict();
 export type TaskBoardQuery = z.output<typeof taskBoardQuery>;
-export const taskBoardQueryKeys = ["assignee", "due", "related", "project", "q", "donePage"] as const;
+export const taskBoardQueryKeys = ["assignee", "due", "related", "project", "campaign", "q", "donePage"] as const;
 export function parseTaskBoardQuery(raw: Record<string, unknown>) { return taskBoardQuery.safeParse(pick(raw, taskBoardQueryKeys)); }
 /** The calendar: due tasks in [from, to] (calendar days in the task time zone, at most 62), `scope` mine (default) or all. */
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value));
-export const taskCalendarQuery = z.object({ from: day, to: day, project: projectFilter, scope: z.enum(["mine", "all"]).default("mine") }).strict()
+export const taskCalendarQuery = z.object({ from: day, to: day, project: projectFilter, campaign: z.uuid().optional(), scope: z.enum(["mine", "all"]).default("mine") }).strict()
   .refine((value) => value.from <= value.to && dayNumber(value.to) - dayNumber(value.from) + 1 <= CALENDAR_MAX_DAYS);
 export type TaskCalendarQuery = z.output<typeof taskCalendarQuery>;
-export function parseTaskCalendarQuery(raw: Record<string, unknown>) { return taskCalendarQuery.safeParse(pick(raw, ["from", "to", "project", "scope"])); }
+export function parseTaskCalendarQuery(raw: Record<string, unknown>) { return taskCalendarQuery.safeParse(pick(raw, ["from", "to", "project", "campaign", "scope"])); }
 export function taskQueryParams(query: TaskQuery) {
   const params = new URLSearchParams(), defaults = taskQuery.parse({});
   for (const key of taskQueryKeys) if (query[key] !== defaults[key]) params.set(key, String(query[key]));

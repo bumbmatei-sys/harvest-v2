@@ -195,3 +195,9 @@ describe("the committed staging site address", () => {
     for (const [build, path] of builders) expect(build()).toBe(deploy.CF07_STAGING_ORIGIN + path);
   });
 });
+
+it("shares the public ministry address while authentication stays on the app", () => {
+  vi.stubEnv("MARKETING_ORIGIN", "https://public.example.invalid");
+  expect(bioLink("synthetic")).toBe("https://public.example.invalid/@synthetic");
+  expect(appOrigin()).toBe(app);
+});

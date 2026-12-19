@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables14 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 3). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ArrowUpDown, X } from "lucide-react";
@@ -171,7 +172,9 @@ export function DataTable({ label, note, columns, rows, groups, totals, state = 
     </div>}
     {tabs
       ? <Tabs value={tabs.value} onValueChange={tabs.onValueChange} className="gap-3">
-        <div className="overflow-x-auto [scrollbar-width:none]"><TabsList variant="line" aria-label={tabs.label} className="gap-1">{tabs.items.map((item) => <TabsTrigger key={item.value} value={item.value} className="flex-none gap-1.5">{item.label}{item.count !== undefined && <StatusBadge tone={item.value === tabs.value ? "info" : "neutral"} label={String(item.count)} className="tabular-nums" />}</TabsTrigger>)}</TabsList></div>
+        {/* Phones: the same chips as People's All and Starred (founder, 18 Dec 2026), not a tab row; from 1024px the line tabs below. */}
+        <div className="lg:hidden"><ChipRow label={tabs.label} labelHidden className="mx-0 px-0" chips={tabs.items.map((item) => ({ id: item.value, label: item.label, count: typeof item.count === "number" ? item.count : undefined, active: item.value === tabs.value, onSelect: () => tabs.onValueChange(item.value) }))} /></div>
+        <div className="overflow-x-auto [scrollbar-width:none] max-lg:hidden"><TabsList variant="line" aria-label={tabs.label} className="gap-1">{tabs.items.map((item) => <TabsTrigger key={item.value} value={item.value} className="flex-none gap-1.5">{item.label}{item.count !== undefined && <StatusBadge tone={item.value === tabs.value ? "info" : "neutral"} label={String(item.count)} className="tabular-nums" />}</TabsTrigger>)}</TabsList></div>
         {bulk && selectedCount > 0 && <BulkBar bulk={bulk} count={selectedCount} onClear={() => selection?.onChange(picked.filter((id) => !ids.includes(id)))} />}
         <TabsContent value={tabs.value} className="space-y-3">{results}{pagination}</TabsContent>
       </Tabs>

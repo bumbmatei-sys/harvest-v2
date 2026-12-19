@@ -6,6 +6,7 @@
 /* Declare both schemes so browsers with forced or automatic dark mode (Chromium "auto dark", Brave night mode) leave Harvest's own light and dark themes alone instead of inverting the light theme. */
 :root { color-scheme: light; }
 :root.dark { color-scheme: dark; }
+/* The phone chrome of the founder's People reference (docs/design/mobile-unified-workspace/people-reference.html): its light values exactly and the dark mirror are --hv-* tokens in theme-registry.ts (phoneChrome). */
 /* Section list pages on a phone with the phone menu on (AppShell sets data-phone-shell="list" below lg): the prototype's list layout. */
 @custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }
 /* Every other page on a phone with the phone menu on (data-phone-shell="page": detail, editor and settings pages): the prototype's full-screen detail views. */
@@ -139,6 +140,45 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="count"] { order: -1; }
   [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"],
   [data-phone-shell="list"] [data-phone-list-head]:not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 1 / -1; }
+  /* Unified menu: the founder's People reference (docs/design/mobile-unified-workspace/people-reference.html), top to bottom: the search with the filter button inside it
+     and the plain ••• on its right, the chips with the count right-aligned on the same row, then the content. There is no add button in the header (the ••• sheet and the
+     blue square button hold it). The doubled attribute outranks the rules above. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; row-gap: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { margin-bottom: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
+  /* An empty list hides the floating button; when its empty state has no action of its own the header add comes back, so a list can always be added to. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone]:has([data-slot="empty"]:not(:has(a, button))) [data-phone-list-head] [data-list-add] { display: inline-flex; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { grid-column: 1 / -1; grid-row: 2; order: -3; justify-self: end; align-self: center; z-index: 2; pointer-events: none; margin: 14px 0 18px; padding-left: 28px; background: linear-gradient(to right, transparent, var(--background) 28px); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] [data-phone-count] { margin: 0; font-size: 12px; color: var(--hv-count); }
+  /* The search is the reference's 45px field: radius 13, 1px border, white fill, 19px icon, 15px input. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
+    inset: 0; border-radius: 13px; border-color: var(--hv-search-line); background: var(--hv-search); box-shadow: var(--hv-search-shadow); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:focus-visible)::before { border-color: var(--hv-search-focus); box-shadow: 0 0 0 3px var(--hv-search-ring); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 15px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
+  /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
+  /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: var(--hv-search); border-radius: 15px; overflow: hidden; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0 12px; border-color: var(--hv-row-line); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 40px; height: 40px; border: 0; background: var(--hv-initial-bg); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-initial); font-size: 14px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 15px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 4px; font-size: 12px; color: var(--hv-count); }
+  /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
+  /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
+  [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
+  [data-unified-phone] [data-chip] { position: relative; }
+  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -7px 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 20px; padding: 0 14px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: var(--hv-chip); box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); font-weight: 600; }
 }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
@@ -194,6 +234,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
+/* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
+:root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }
 /* Phone scroll chrome (founder, 12 Dec 2026; src/components/phone-nav/scroll-chrome.ts sets html[data-chrome-hidden] below 1024px). Scrolling down
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
@@ -219,3 +261,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   body:has([data-print-document]) [data-print-document], body:has([data-print-document]) [data-print-document] * { visibility: visible; }
   body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
 }
+
+/* The founder's People empty state (18 Dec 2026): its two buttons are 40px tall with 15px text on the unified phone. */
+@media (max-width: 1023.98px) {
+  [data-unified-phone] [data-crm-empty] :is(a, button)[data-slot="button"] { min-height: 40px; font-size: 15px; }
+}
+
+/* Volunteers' four view pills fill the row (the count sits in the header block, not over them). */
+[data-unified-phone] [data-volunteers-tabs] { padding-right: 0 !important; }

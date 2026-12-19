@@ -205,7 +205,7 @@ test("report, staff pause and restore a community, hide and restore a post", asy
     // Discover keeps the phone rows and the desktop cards in the page and shows one (the other is display:none), so look for the visible link.
     await expect(visitor.locator(`a[href*="${slug}"]`).filter({ visible: true }).first()).toBeVisible();
     await go(member.page, `/communities/${slug}/forum`);
-    await expect(member.page.getByText("Cheap watches")).toBeVisible();
+    await expect(member.page.getByText("Cheap watches").filter({ visible: true })).toBeVisible();
 
     // 6. Hide the post: gone for other members, marked for its author and the hosts; then restore it.
     await go(s, "/platform/communities");
@@ -216,7 +216,7 @@ test("report, staff pause and restore a community, hide and restore a post", asy
     await hidePost.getByRole("button", { name: "Hide post" }).click();
     await taken(post.id, true, s, "Hidden.");
     await go(member.page, `/communities/${slug}/forum`);
-    await expect(member.page.getByText("Cheap watches")).toHaveCount(0);
+    await expect(member.page.getByText("Cheap watches").filter({ visible: true })).toHaveCount(0);
     expect((await go(member.page, `/communities/${slug}/posts/${post.id}`))?.status()).toBe(404);
     await go(author.page, `/communities/${slug}/posts/${post.id}`);
     await expect(author.page.locator("[data-harvest-hidden]")).toHaveText("Hidden by Harvest");
@@ -231,7 +231,7 @@ test("report, staff pause and restore a community, hide and restore a post", asy
     await s.getByRole("alertdialog").getByRole("button", { name: "Restore" }).click();
     await taken(post.id, false, s, "Restored.");
     await go(member.page, `/communities/${slug}/forum`);
-    await expect(member.page.getByText("Cheap watches")).toBeVisible();
+    await expect(member.page.getByText("Cheap watches").filter({ visible: true })).toBeVisible();
 
     const actions = (await admin.q<{ action: string }>("select action from platform_staff_audit where action like 'community.takedown.%' and target_id = any($1) order by created_at", [[community.id, post.id]])).map((r) => r.action);
     expect(actions).toEqual(["community.takedown.hide", "community.takedown.restore", "community.takedown.hide", "community.takedown.restore"]);

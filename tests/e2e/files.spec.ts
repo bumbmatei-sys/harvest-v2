@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { startMinistry } from "./helpers/ministry";
 const origin = "http://127.0.0.1:3100";
 async function signIn(page: Page, email: string) {
   // Authenticate through the real OTP API; the foundation spec covers login UI.
@@ -31,11 +32,7 @@ test("workspace upload → progress → verified file → private download; publ
   });
   await mkdir("docs/screenshots/pr02", { recursive: true });
   await signIn(page, `files-${randomUUID()}@example.test`);
-  await page.goto("/workspaces/new");
-  await page.getByLabel("Ministry name").fill("Harvest files workspace");
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Create ministry" }).click();
-  await expect(page).toHaveURL(/\/workspaces\/[^/]+\/home$/);
+  await startMinistry(page, "Harvest files workspace");
   const tenantId = page.url().match(/workspaces\/([^/]+)/)![1];
   await page.goto(`/workspaces/${tenantId}/files`);
   await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible({ timeout: 30_000 });

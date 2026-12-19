@@ -84,7 +84,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
         </span>
       </button>
     </div>
-    <p id="reply-status" className={checking ? "mt-1 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground" : "sr-only"} role="status" data-testid="reply-status">
+    <p id="reply-status" className={checking ? "mt-1 flex items-center gap-1.5 px-1 text-xs text-muted-foreground" : "sr-only"} role="status" data-testid="reply-status">
       {checking ? <><LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("checking")}</>
         : reason ? <span data-testid="reply-reason" data-reason={eligibility && !eligibility.allowed ? eligibility.reason : undefined}>{reason}</span>
         : until ? <span>{t("until", { time: until })}</span> : null}

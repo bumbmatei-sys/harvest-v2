@@ -5,7 +5,7 @@ import { auditLogs, docPageShares, docShares, docs, users } from "../db/schema";
 import { docRights, type DocRights } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
-import { screensOpen } from "./staging-screens";
+import { screensOpen, stagingScreens } from "./staging-screens";
 
 // Shared by every Docs server module: errors, the audit helper and the one place that decides what the caller may do with a doc.
 export const gone = () => new AccessError(404, message("Errors.docNotFound"));
@@ -51,4 +51,4 @@ export function requireDocsEnabled() { if (!docsEnabled()) throw new AccessError
 /** People who signed in with a code may have no name yet: the start of the email before the @ stands in (never a long id). */
 export const userLabel = sql<string>`coalesce(nullif(btrim(${users.name}),''), left(split_part(${users.email},'@',1), 24))`;
 /** The public link is part of the plan but hard-off: never in production, and in development only with the synthetic switch. */
-export function docsPublicLinksEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env) && env.VERCEL_ENV !== "production" && env.HARVEST_DOCS_PUBLIC === "synthetic"; }
+export function docsPublicLinksEnabled(env: Record<string, string | undefined> = process.env) { return screensOpen(env) && env.VERCEL_ENV !== "production" && (stagingScreens(env) || env.HARVEST_DOCS_PUBLIC === "synthetic"); }

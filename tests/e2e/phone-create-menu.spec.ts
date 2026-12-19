@@ -3,6 +3,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone create menu (founder's prototype, 3 Dec 2026): the + sheet lists everything the viewer can create, from any tab, grouped like the
 // prototype with the current tab's group first. The default phone layout. Synthetic data and the local test database only.
@@ -31,14 +32,15 @@ test("phone create menu: every kind from any tab, search, create intent and role
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
 
-  // The + shows only on the Home tab's section home pages (founder, 4 Dec 2026); a section's other pages keep their own create control.
+  // The round + floats above the bottom bar on the screens without an add of their own (founder, 18 Dec 2026); a list with its own add control keeps that one.
   await page.goto(`${root}/crm/people`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add person");
+  // Unified menu: the list header's add is hidden (the ••• sheet and the blue button run it); the empty state carries its own Add. The earlier menu shows the header add.
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toHaveAttribute("aria-label", "Add person"); else await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add person");
   await page.goto(`${root}/crm/tasks`);
-  await expect(page.locator("[data-phone-create]")).toHaveCount(0);
-  await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toBeHidden(); else await expect(page.locator("[data-phone-create]")).toHaveCount(0);
+  if (unifiedNavOn) await expect(page.locator("[data-list-add]").first()).toHaveAttribute("aria-label", "Add task"); else await expect(page.locator("[data-list-add]:visible").first()).toHaveAccessibleName("Add task");
   // From the Home dashboard the sheet offers several groups, Office first, and kinds from every other section too.
   await page.goto(`${root}/home`);
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
@@ -87,7 +89,8 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(page.getByRole("dialog", { name: "Create" })).toHaveCount(0);
 
   // A dialog-based kind (Person) opens that list page's own create dialog once; the address loses ?create= so a reload does not reopen it.
-  await page.goto(`${root}/campaigns`);
+  // The + belongs to Home's Today with the unified menu (Campaigns was the Ministry section's home page before).
+  await page.goto(`${root}${unifiedNavOn ? "/home" : "/campaigns"}`);
   sheet = await openSheet(page);
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "office");
   await sheet.getByRole("link", { name: "Person" }).click();
@@ -101,7 +104,8 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The same kind again opens it again.
-  await page.goto(`${root}/campaigns`);
+  // The + belongs to Home's Today with the unified menu (Campaigns was the Ministry section's home page before).
+  await page.goto(`${root}${unifiedNavOn ? "/home" : "/campaigns"}`);
   sheet = await openSheet(page);
   await sheet.getByRole("link", { name: "Person" }).click();
   await expect(page.getByRole("dialog", { name: "Add a person" })).toBeVisible();

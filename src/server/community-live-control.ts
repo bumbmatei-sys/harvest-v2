@@ -1,3 +1,4 @@
+import { stagingScreens } from "./staging-screens";
 import "server-only";
 
 import { sql } from "drizzle-orm";
@@ -34,7 +35,7 @@ type LiveControlRoom = {
 };
 
 export function communityLiveControlEnabled(env: Record<string, string | undefined> = process.env) {
-  return communityLiveCommentsEnabled(env) && env.HARVEST_COMMUNITY_LIVE_CONTROL_ROOM === "enabled";
+  return communityLiveCommentsEnabled(env) && (stagingScreens(env) || env.HARVEST_COMMUNITY_LIVE_CONTROL_ROOM === "enabled");
 }
 
 export async function getLiveControlRoom(db: Database, user: string, slug: string, eventId?: string) {

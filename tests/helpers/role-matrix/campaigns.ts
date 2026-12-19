@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  campaignBoards, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
-  campaignDrafts, campaignExpenses, campaignFollowupTeam, campaignMilestones, campaigns, campaignTasks,
+  taskProjects, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
+  campaignDrafts, ministryExpenses, campaignFollowupTeam, campaigns, crmTasks, volunteers, volunteerRoles,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
 import { createCampaign } from "@/server/campaigns";
-import { createDraft, saveDraftStep } from "@/server/campaign-wizard";
+import { createDraft, finishDraft, saveDraftStep } from "@/server/campaign-wizard";
 import { inviteToDraft } from "@/server/campaign-wizard-invitations";
 import { areaCases, managers, readers, writers, type MatrixFixture } from "./cases";
 
@@ -26,7 +26,7 @@ const write = { staff: writers, grants: ["campaigns", "manage"], denied: 403 } a
 const manage = { ...write, staff: managers };
 const followup = { staff: managers, grants: ["connect", "manage"], denied: 403 } as const;
 const draftTables = [campaignDrafts, campaignDraftAssignments, campaignDraftInvitations] as const;
-const boardTables = [campaignBoards, campaignTasks, campaignMilestones] as const;
+const boardTables = [taskProjects, crmTasks] as const;
 
 async function newCampaign({ db, people }: MatrixFixture, title = localTitle, foreign = false) {
   const { id } = await createCampaign(db, foreign ? people.outsider : people.owner, foreign ? people.other : people.tenant,
@@ -121,10 +121,11 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     verify: (text, _, actor) => {
       const result = JSON.parse(text);
       expect(result.totals).toMatchObject({ spentCents: "7301", expenseCount: 1 });
-      if (actor.label === "owner" || actor.label === "admin" || (actor.area === "campaigns" && actor.level === "manage")) {
+      if (actor.label === "owner" || actor.label === "admin") {
         expect(result.expenses).toMatchObject([{ description: localTitle, amountCents: "7301" }]);
       } else {
         expect(result.expenses).toBeNull();
+        expect(result.raisedCents).toBeNull();
       }
     },
   },
@@ -144,18 +145,41 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: updateBudget("line", version),
   },
   {
-    path: campaignPath + "/budget/expenses", method: "POST", ...manage, status: 201, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses", method: "POST", staff: managers, denied: 403, status: 201, tables: [ministryExpenses],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: expense,
     }),
   },
   {
-    path: campaignPath + "/budget/expenses/[expenseId]", method: "PATCH", ...manage, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses/[expenseId]", method: "PATCH", staff: managers, denied: 403, tables: [ministryExpenses],
     prepare: updateBudget("expense", { ...version, description: "Synthetic amended expense" }),
   },
   {
-    path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", ...manage, tables: [campaignExpenses],
+    path: campaignPath + "/budget/expenses/[expenseId]", method: "DELETE", staff: managers, denied: 403, tables: [ministryExpenses],
     prepare: updateBudget("expense", version),
+  },
+  {
+    path: campaignPath + "/budget/transactions", method: "GET", staff: managers, denied: 403, prepare: ownCampaign, foreign: foreignCampaign,
+    verify: (text) => { const result = JSON.parse(text); expect(result.currency).toBe("USD"); expect(Array.isArray(result.transactions)).toBe(true); },
+  },
+  {
+    path: campaignPath + "/budget/plan", method: "PUT", ...manage, tables: [campaignBudgetLines],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) },
+      body: { set: [{ category: "venue", plannedCents: "5000", version: null }], remove: [] },
+    }),
+  },
+  { path: campaignPath + "/team", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
+  {
+    path: campaignPath + "/team", method: "POST", staff: managers, denied: 403, tables: [volunteers, campaignDraftInvitations],
+    prepare: async (fixture) => {
+      const { db, people } = fixture;
+      const { id, version } = await newDraft(fixture);
+      const named = await saveDraftStep(db, people.owner, people.tenant, id, { version, step: "basics", data: { name: localTitle } });
+      const complete = await saveDraftStep(db, people.owner, people.tenant, id, { version: named.version, step: "place", data: place });
+      const { campaignId } = await finishDraft(db, people.owner, people.tenant, id, { version: complete.version });
+      return { params: { campaignId }, body: { action: "add", userId: people.member, department: "campaign_leadership" } };
+    },
   },
   { path: campaignPath + "/checklist", method: "GET", ...write, prepare: ownCampaign },
   {
@@ -201,7 +225,7 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: async (fixture) => ({ params: { draftId: (await newDraft(fixture)).id }, body: version }),
   },
   {
-    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns],
+    path: "/drafts/[draftId]/finish", method: "POST", ...write, tables: [...draftTables, campaigns, taskProjects, volunteerRoles, volunteers],
     prepare: async (fixture) => {
       const { id, version } = await newDraft(fixture);
       const { db, people } = fixture;

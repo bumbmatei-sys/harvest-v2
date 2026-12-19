@@ -47,7 +47,7 @@ export async function ImportRows({ tenantId, importId, entity, fileName, mapping
               {ids && <span className="block truncate text-xs text-muted-foreground">{ids}</span>}
               <span className="block text-xs break-words text-muted-foreground md:hidden">{detail}</span>
             </TableCell>
-            <TableCell className="align-top"><Badge variant="secondary" className={cn("h-5 rounded-md px-1.5 text-[11px] font-normal", tone(row))}>{label}</Badge></TableCell>
+            <TableCell className="align-top"><Badge variant="secondary" className={cn("h-5 rounded-md px-1.5 text-xs font-normal", tone(row))}>{label}</Badge></TableCell>
             <TableCell className="hidden max-w-[28rem] whitespace-normal align-top text-xs text-muted-foreground md:table-cell">
               {row.recordId && row.recordName && row.action !== "create" && !row.created
                 ? <Link href={`${records}/${row.recordId}`} className="text-foreground underline-offset-4 hover:underline">{t("matchedWith", { name: row.recordName })}</Link>

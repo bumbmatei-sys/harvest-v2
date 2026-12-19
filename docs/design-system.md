@@ -472,3 +472,8 @@ Use shadcn/ui as the foundation, 21st.dev as a component source, and shared temp
 Build the reusable system first, validate it with real modules, and then scale it across the complete Harvest platform.
 
 **Build once. Reuse everywhere. Maintain consistency.**
+
+
+## Phone system font app-wide (founder, 18 Dec 2026)
+
+On phones the whole app uses the system font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`, `--font-ui` in every palette of `src/lib/theme-registry.ts`) instead of Geist, to match the founder mockups. The Bible reader keeps its own reading fonts (`--font-geist-serif`, Literata from `src/lib/bible/fonts.ts`).

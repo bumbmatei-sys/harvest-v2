@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Auto-DM screens against the real Auto-DM routes with the non-production fake provider: rules list, editor, enable review, test mode, activity,
 // templates and hours. Synthetic data and the local test database only; sending stays hard-off. Accounts: test-facebook is used only here; test-instagram
@@ -290,8 +291,11 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await page.goto(`${base}/${randomUUID()}`);
   await expect(page.getByText("Rule not found")).toBeVisible();
   await page.goto(base);
-  await page.getByRole("tab", { name: "Public" }).click();
-  await expect(page.getByRole("complementary", { name: "Ministry sidebar" }).getByRole("link", { name: "Auto-DM", exact: true })).toBeVisible();
+  if (unifiedNavOn) await expect(await tabItem(page, "Auto-DM")).toHaveAttribute("aria-current", "page"); // a tab of Manage's Automations section
+  else {
+    await page.getByRole("tab", { name: "Public" }).click();
+    await expect(page.getByRole("complementary", { name: "Ministry sidebar" }).getByRole("link", { name: "Auto-DM", exact: true })).toBeVisible();
+  }
   void ruleUrl; void welcomeRule;
   expect(errors).toEqual([]);
   await admin.end();

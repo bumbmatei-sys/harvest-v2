@@ -12,6 +12,7 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -120,11 +121,12 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phoneMore")} data-blog-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phoneMore")} data-blog-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem className="min-h-11" onSelect={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</DropdownMenuItem>
           {counts.published > 0 && <DropdownMenuItem asChild className="min-h-11"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
+      <PhoneMoreSheet title={t("title")} actions={[{ id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
       {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </div>
     {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={(["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}

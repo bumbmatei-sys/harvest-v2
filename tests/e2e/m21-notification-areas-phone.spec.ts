@@ -58,8 +58,8 @@ test("M21 on phones: notification switches per area in the Settings list; member
 
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto(`${root}/crm/people?settings=home`); await ready(page);
-    await expect(settings(page).locator("[data-settings-home]")).toBeVisible();
+    await page.goto(`${root}/crm/people?settings=notifications`); await ready(page);
+    await expect(settings(page).locator("[data-settings-notifications]")).toBeVisible();
     await expect(row(page, "area-volunteers").getByRole("switch")).toBeEnabled();
     const names = await labels(page);
     expect(names.slice(0, 2)).toEqual(["Task due reminders", "Overdue task reminders"]);
@@ -90,7 +90,7 @@ test("M21 on phones: notification switches per area in the Settings list; member
 
   // A member: reminders and their own areas; no Ministry admin switch.
   const ruth = await member(browser, page, tenant);
-  await ruth.page.goto(`${root}/crm/people?settings=home`); await ready(ruth.page);
+  await ruth.page.goto(`${root}/crm/people?settings=notifications`); await ready(ruth.page);
   await expect(row(ruth.page, "area-volunteers").getByRole("switch")).toBeEnabled();
   expect(await labels(ruth.page)).not.toContain("Ministry admin");
   await audit(ruth.page, "settings-member-390");

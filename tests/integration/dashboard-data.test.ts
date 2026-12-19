@@ -1,3 +1,4 @@
+import { createCampaignTask } from "../../src/server/campaign-boards";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -37,13 +38,9 @@ beforeAll(async () => {
     { tenantId: tenant, title: "Someone else's task", assigneeUserId: staff, createdBy: owner },
     { tenantId: tenant, title: "CRM viewer's assigned task", assigneeUserId: crmViewer, createdBy: owner },
   ]));
-  const board = randomUUID();
-  await f.admin.query("insert into campaign_boards(tenant_id,id,campaign_id,department,created_by) values($1,$2,$3,'general',$4)",
-    [tenant, board, campaign, owner]);
-  await f.admin.query(`insert into campaign_tasks(tenant_id,campaign_id,board_id,title,status,created_by,completed_at,completed_by)
-    select $1,$2,$3,$4,'done',$5,now(),$5 from generate_series(1,5)`, [tenant, campaign, board, peopleName, owner]);
-  await f.admin.query(`insert into campaign_tasks(tenant_id,campaign_id,board_id,title,created_by)
-    values ($1,$2,$3,$4,$5)`, [tenant, campaign, board, peopleName, owner]);
+  for (let i = 0; i < 6; i++) {
+    await createCampaignTask(f.db, owner, tenant, campaign, { board: "general", title: peopleName, status: i < 5 ? "done" : "todo" });
+  }
   await f.admin.query(`insert into campaign_scan_days(tenant_id,campaign_id,day,count) values
     ($1,$2,timezone('UTC',now())::date-1,4),($1,$2,timezone('UTC',now())::date-2,9),($1,$2,timezone('UTC',now())::date-3,12)`, [tenant, campaign]);
   const client = await f.admin.connect();

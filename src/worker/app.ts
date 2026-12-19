@@ -51,6 +51,19 @@ function withScope({ withWorkerRequest, withPageAfterWork }: Runtime, settings: 
 }
 
 export function createAppWorker(pages: PageHandler) {
+  const app = appHandler(pages);
+  return {
+    async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext) {
+      const response = await app.fetch(request, env, ctx);
+      if (env.HARVEST_ENV !== "staging") return response;
+      const result = new Response(response.body, response);
+      result.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return result;
+    },
+  };
+}
+
+function appHandler(pages: PageHandler) {
   return {
     async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext): Promise<Response> {
       let runtime: Runtime;

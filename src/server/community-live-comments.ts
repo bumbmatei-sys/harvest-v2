@@ -1,3 +1,4 @@
+import { stagingScreens } from "./staging-screens";
 import "server-only";
 
 import { sql, type SQL } from "drizzle-orm";
@@ -35,7 +36,7 @@ export type LiveComment = Entry & ({ state: "removed" } | {
 export type LiveCommentPage = { eventState: LiveState; cursor: string; comments: LiveComment[]; hasMore: boolean };
 
 export function communityLiveCommentsEnabled(env: Record<string, string | undefined> = process.env) {
-  return communityLiveEnabled(env) && env.VERCEL_ENV !== "production" && env.HARVEST_COMMUNITY_LIVE_COMMENTS === "enabled";
+  return communityLiveEnabled(env) && env.VERCEL_ENV !== "production" && (stagingScreens(env) || env.HARVEST_COMMUNITY_LIVE_COMMENTS === "enabled");
 }
 
 class LiveCommentsRateLimit extends AccessError {

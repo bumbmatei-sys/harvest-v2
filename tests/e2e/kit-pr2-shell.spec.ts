@@ -58,7 +58,7 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   const current = ministryItem(page, "Grace Church"), other1 = ministryItem(page, "Hope Outreach");
   await expect(current).toHaveAttribute("aria-current", "true");
   await expect(current).toContainText("Owner · 2 members");
-  await expect(current.locator('[data-slot="avatar"]')).toHaveText("GC");
+  await expect(current.locator("span.grid")).toHaveText("GC");
   await expect(current.locator("svg.lucide-check")).toHaveCount(1);
   await expect(other1).not.toHaveAttribute("aria-current", "true");
   await expect(other1).toContainText("Admin · 2 members");
@@ -199,7 +199,8 @@ test("account menu for a person with no ministry passes axe and offers the creat
   await signIn(page);
   for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/workspaces/new");
+    // /workspaces/new is a full-screen onboarding page without the shell (18 Dec 2026), so the no-ministry account menu is checked on /profile.
+    await page.goto("/profile");
     await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);

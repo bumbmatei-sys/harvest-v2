@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { seedCampaign } from "../helpers/newsletter-analytics-seed";
+import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Analytics: aggregate figures only. Seeded with synthetic delivery evidence through the disposable test database; nothing is sent.
@@ -67,7 +68,13 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   await page.screenshot({ path: `${evidence}/empty-desktop-light.png`, fullPage: true });
 
   // Nav: Analytics is the first Newsletter entry and is current; the Operations Campaigns entry (/campaigns) is not highlighted.
-  if (process.env.HARVEST_SHELL_MODES !== "disabled") {
+  if (unifiedNavOn) {
+    // Unified menu: Newsletter analytics is a tab of Publish's Analytics section (current); Content, the home of Campaigns, is not.
+    const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+    await expect(sidebar.getByRole("link", { name: "Analytics", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(await tabItem(page, "Newsletter analytics")).toHaveAttribute("aria-current", "page");
+    await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Content$/ })).toHaveCount(0);
+  } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     const links = sidebar.locator(`a[href^="/workspaces/${tenant}/newsletter/"]`);
     await expect(links.first()).toHaveText("Analytics");
@@ -121,7 +128,9 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   await expect(page.locator('[data-testid="report-stat"][data-metric="sent"]').getByTestId("report-value")).toHaveText("75");
   await expect(page.getByTestId("report-card-status")).toBeVisible();
   await expect(page.getByTestId("analytics-footer")).toContainText("Link clicks are counted only when the owner turns it on");
-  if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.locator("[data-sidebar=\"sidebar\"]").first().locator(`a[href=\"/workspaces/${tenant}/newsletter/analytics\"]`)).toHaveAttribute("aria-current", "page");
+  // With the unified menu the report is a page of Publish's Analytics section: that section is the current one.
+  if (unifiedNavOn) await expect(page.locator("[data-sidebar=\"sidebar\"]").first().getByRole("link", { name: "Analytics", exact: true })).toHaveAttribute("aria-current", "page");
+  else if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.locator("[data-sidebar=\"sidebar\"]").first().locator(`a[href=\"/workspaces/${tenant}/newsletter/analytics\"]`)).toHaveAttribute("aria-current", "page");
   await shootOnce(page, "campaign");
   await page.goBack();
   const drafts = await admin();

@@ -1,4 +1,5 @@
 import { mkdir, readFile } from "node:fs/promises";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
@@ -98,10 +99,10 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(phone.locator("main").getByText("Harvest supper")).toBeVisible();
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
     await audit(phone, "events-390-past", true);
-    await phone.locator("[data-events-more]").click();
-    await expect(phone.getByRole("menuitem", { name: "Month" })).toBeVisible();
+    await phone.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-events-more]").click();
+    await expect(phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/events-390-more.png` });
-    await phone.getByRole("menuitem", { name: "Month" }).click();
+    await phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" }).click();
     await expect(phone).toHaveURL(/view=calendar/);
 
     // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.
@@ -130,8 +131,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await expect(phone.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
       expect(await phoneListOrderProblems(phone), `campaigns ${width} header order`).toEqual([]);
       await expect(phone.locator("[data-phone-count]")).toHaveText("2 campaigns");
-      await expect(phone.locator("[data-campaign-progress]")).toHaveCount(2);
-      for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"] [data-campaign-progress]`)).toContainText(/\d+% complete/);
+      for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
     await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("city");
@@ -145,7 +145,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.keyboard.press("Escape");
     await phone.locator('[data-campaign-card="Autumn Welcome"] a').click();
     await expect(phone).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
-    await expect(phone.getByRole("link", { name: "Back to campaigns" })).toBeHidden();
+    await expect(phone.getByRole("link", { name: "Back to projects" })).toBeHidden();
     await expect(phone.locator("[data-phone-back]")).toBeVisible();
     await audit(phone, "campaign-390-detail", true);
 
@@ -198,7 +198,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(page.getByRole("link", { name: /Autumn Welcome/ })).toBeVisible();
     await audit(page, "campaigns-1440", false);
     await page.locator("main").getByRole("link", { name: /Autumn Welcome/ }).first().click();
-    await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to projects" })).toBeVisible();
     await page.goto(`${root}/volunteers?tab=requests`);
     await expect(page.getByRole("table")).toBeVisible();
     await audit(page, "volunteers-1440-requests", false);

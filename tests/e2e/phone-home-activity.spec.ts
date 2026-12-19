@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M3b (4 Dec 2026): trend lines on the Home figure cards (stat-card12 sparkline), Recently opened (list-block16), the Activity
 // page (timeline-block3) and the community picture on the Home tiles (avatar5). The phone menu is the default phone layout; the desktop
@@ -89,17 +90,17 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
 
   await test.step("a square community picture, set in the editor, fills the Home tile", async () => {
     await page.goto(`${root}/communities/${groups[0]}/edit`);
-    const zone = page.getByTestId("cover-zone");
+    const zone = page.getByTestId("cover-zone").first();
     await expect(zone).toBeVisible();
-    await page.getByTestId("cover-input").setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
-    await expect(page.getByTestId("cover-image")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
+    await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });
   });
 
   await test.step("opening a person and a community records them for Recently opened", async () => {
     await page.goto(`${root}/crm/people/${people[0]}`);
     await expect(page.getByRole("heading", { name: "Synthetic Supporter 1" }).first()).toBeVisible();
     await page.goto(`${root}/communities/${groups[1]}/edit`);
-    await expect(page.getByTestId("cover-zone")).toBeVisible();
+    await expect(page.getByTestId("cover-zone").first()).toBeVisible();
   });
 
   await test.step("Home: trend lines under both figures, the picture tile and Recently opened", async () => {
@@ -111,7 +112,7 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     // Newest first: the second community, the person, then the community whose picture was set in its editor.
     await expect(main.locator("[data-home-recent] a")).toHaveText([/Prayer Room.*Community/, /Synthetic Supporter 1.*Person/, /Harvest.*Community/]);
     // Empty sections still show (founder, 4 Dec 2026): Notifications and Today's focus with their empty line.
-    await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(unifiedNavOn ? ["Needs attention", "Today’s schedule", "My tasks", "Recently opened", "Ministry analytics", "Your communities", "Quick actions"] : ["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus", "Recently opened"]);
     await expect(main.locator('[data-home-figure="contacts"] [data-sparkline] svg')).toHaveCount(1);
     await expect(main.locator('[data-home-figure="giving"] [data-sparkline] svg')).toHaveCount(1);
     await expect(main.locator("[data-home-communities] a").first().locator("img")).toBeVisible();
@@ -122,8 +123,9 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
   });
 
   await test.step("the Activity pill opens the feed, newest first, grouped by day", async () => {
-    const pages = page.getByRole("navigation", { name: "Pages" });
-    await expect(pages.getByRole("link")).toHaveText(["Dashboard", "Activity"]);
+    // Activity is Home's third section with the unified menu (the top row), the Overview page pill before.
+    const pages = unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" });
+    await expect(pages.getByRole("link")).toHaveText(unifiedNavOn ? ["Today", "Calendar", "Activity"] : ["Dashboard", "Activity"]);
     await pages.getByRole("link", { name: "Activity" }).click();
     await expect(page).toHaveURL(new RegExp(`${root}/home/activity$`));
     await expect(pages.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
@@ -156,7 +158,8 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     await page.goto(`${root}/home`);
     await expect(page.locator("[data-ministry-home]")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
-    await expect(page.locator("[data-sidebar] a", { hasText: /^Activity$/ })).toHaveCount(0);
+    // The earlier desktop sidebar had no Activity row; with the unified menu Activity is Home's fourth section on the desktop too (founder direction, 17 Dec 2026).
+    await expect(page.locator("[data-sidebar] a", { hasText: /^Activity$/ })).toHaveCount(unifiedNavOn ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `${dir}/home-m3b-1280-light.png` });
   });

@@ -1,0 +1,56 @@
+import { mkdir } from "node:fs/promises";
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { unifiedNavOn, openPageMenu, closePageMenu } from "./helpers/unified-nav";
+
+// The founder's People reference (docs/design/mobile-unified-workspace/people-reference.html) at 390: the same screens, light and dark, for a side-by-side with the
+// reference render. Synthetic data and the local test database only. Screenshots go to UNIFIED_NAV_SHOTS (default test-results/unified-nav), never committed.
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+const dir = `${process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav"}/ref`;
+
+async function scheme(page: Page, mode: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+  await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+}
+
+test("reference screens at 390: People empty and with items, the menu, the ••• and filter sheets, Fundraising, Home, Inbox", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier phone menu is on");
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true); // the greeting uses the profile's first name
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`, api = `/api/workspaces/${tenant}`;
+  const shoot = async (name: string) => { for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.waitForTimeout(200); await page.screenshot({ path: `${dir}/${name}-${mode}.png` }); } await scheme(page, "light"); };
+  const ready = async () => { await expect(page.locator("main#main-content")).toBeVisible(); await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined); };
+
+  await page.goto(`${root}/crm/people`); await ready();
+  await expect(page.locator("[data-phone-fab]"), "an empty list shows no floating button").toHaveCount(0);
+  await shoot("people-empty");
+  await openPageMenu(page); await shoot("people-menu"); await closePageMenu(page);
+
+  for (const name of ["Anna Wilson", "David Popescu", "Rachel Adams", "Daniel Martin", "Sarah Johnson", "James Carter", "Emily Brown"]) {
+    expect((await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name, email: `${name.toLowerCase().replace(" ", ".")}@example.invalid` } })).ok()).toBe(true);
+  }
+  await page.goto(`${root}/crm/people`); await ready();
+  await expect(page.locator("[data-phone-fab]"), "a list with items shows the floating button").toBeVisible();
+  await shoot("people-items");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.locator("[data-slot=phone-sheet]")).toBeVisible();
+  await shoot("people-more-sheet");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-phone-slot=chips-end] button").first().click();
+  await page.waitForTimeout(500);
+  await expect(page.locator("[data-slot=phone-sheet]").getByText("Sort & filter")).toBeVisible();
+  await shoot("people-filter-open");
+  await page.getByRole("button", { name: "More filters" }).click();
+  await page.waitForTimeout(500);
+  await shoot("people-filter-builder");
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${root}/giving/fundraising`); await ready(); await shoot("fundraising");
+  await page.goto(`${root}/home`); await ready(); await shoot("home");
+  await page.goto(`${root}/social/inbox`); await ready(); await shoot("inbox");
+});

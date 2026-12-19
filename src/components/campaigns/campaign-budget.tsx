@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PiggyBank, Plus, Receipt } from "lucide-react";
@@ -70,7 +71,7 @@ function CategoryField({ options, defaultValue }: { options: readonly BudgetCate
  * and admins, the expenses list with add, edit and remove. Everyone else sees the totals only. Records only: no money moves through Harvest.
  * Shared components only (Card, DataTable, Dialog, Field, Progress, EmptyState, StatusBadge, ConfirmDialog); theme tokens; 44px targets on phones.
  */
-export function CampaignBudget({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: CampaignBudgetView }) {
+export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = null, ledgerHref = null }: { tenantId: string; campaignId: string; initial: CampaignBudgetView; /** Where Record gift and Record expense open (the Finance project budget tab), for owners and admins. */ ledgerHref?: string | null; /** Funds raised by the campaign's fundraiser (owners and admins with Giving), a fourth figure beside planned, spent and remaining. */ raisedCents?: string | null }) {
   const t = useTranslations("CampaignBudget"), locale = useLocale(), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/campaigns/${campaignId}/budget`;
@@ -171,19 +172,24 @@ export function CampaignBudget({ tenantId, campaignId, initial }: { tenantId: st
   return <div className="min-w-0 space-y-4">
     {!currency && <Alert role="status"><AlertDescription>{t("currencyUnsupported")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <Card><CardContent className="space-y-3">
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label={t("pageTitle")}>
-        {([[t("planned"), totals.plannedCents], [t("spent"), totals.spentCents], [t("remaining"), totals.remainingCents]] as const).map(([label, cents]) => <li key={label} className="min-w-0 rounded-lg border p-3">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={BigInt(cents) < 0n ? "truncate text-2xl font-semibold tabular-nums text-destructive" : "truncate text-2xl font-semibold tabular-nums"}>{money(cents)}</p>
-        </li>)}
-      </ul>
+    <Card><CardContent className="space-y-3" data-budget-lines="">
+      <dl aria-label={t("pageTitle")} className="divide-y">
+        {([[t("planned"), totals.plannedCents], [t("expensesLine"), totals.spentCents], [t("remainingLine"), totals.remainingCents],
+          ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as const).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className={BigInt(cents) < 0n ? "text-sm font-semibold tabular-nums text-destructive" : "text-sm font-semibold tabular-nums"}>{money(cents)}</dd>
+        </div>)}
+      </dl>
       {percent !== null ? <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{t("spent")}</span><span className="font-medium tabular-nums">{t("spentPercent", { percent })}</span></div>
         <Progress value={Math.min(percent, 100)} aria-label={t("spentPercent", { percent })} />
       </div> : <p className="text-sm text-muted-foreground">{t("noPlan")}</p>}
       <p className="text-xs text-muted-foreground">{[currency ? t("currencyNote", { currency }) : "", t("recordOnly")].filter(Boolean).join(" ")}</p>
     </CardContent></Card>
+    {view.manage && ledgerHref && <div className="flex gap-3" data-budget-record="">
+      <Button asChild className="min-h-11 flex-1"><Link href={`${ledgerHref}&record=gift`}>{t("recordGift")}</Link></Button>
+      <Button asChild variant="outline" className="min-h-11 flex-1"><Link href={`${ledgerHref}&record=expense`}>{t("recordExpense")}</Link></Button>
+    </div>}
     <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3"><CardTitle><h2 className="text-base font-semibold">{t("byCategory")}</h2></CardTitle>
       {view.manage && categoryRows.length > 0 && lineDialog()}</CardHeader>
       <CardContent>{categoryRows.length ? <DataTable label={t("categoriesLabel")} columns={categoryColumns} rows={categoryRows} />

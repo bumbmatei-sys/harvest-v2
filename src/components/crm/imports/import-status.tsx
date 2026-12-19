@@ -10,5 +10,5 @@ const tone: Record<ImportStatus, string> = {
 /** Calm status chip for an import; the text always carries the meaning, colour only supports it. */
 export function ImportStatusBadge({ status }: { status: ImportStatus }) {
   const t = useTranslations("Imports");
-  return <Badge variant="secondary" className={cn("h-5 rounded-md px-1.5 text-[11px] font-normal", tone[status])}>{t(`statuses.${status}`)}</Badge>;
+  return <Badge variant="secondary" className={cn("h-5 rounded-md px-1.5 text-xs font-normal", tone[status])}>{t(`statuses.${status}`)}</Badge>;
 }

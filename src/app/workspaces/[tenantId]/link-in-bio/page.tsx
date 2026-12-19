@@ -1,4 +1,4 @@
-import { appOrigin } from "@/lib/site-address";
+import { marketingOrigin } from "@/lib/site-address";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -27,5 +27,5 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
     bioChoices(db, user, tenantId).catch(() => ({ communities: [], signups: [] }))]);
   if (!workspace) return <AccessState />;
   if (!page) return <AccessState />;
-  return <BioEditor origin={appOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} />;
+  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} />;
 }

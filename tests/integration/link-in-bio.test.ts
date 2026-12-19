@@ -120,7 +120,7 @@ describe("saving and publishing", () => {
     const published = await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
     expect(published.status).toBe("published");
     expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(true);
-    expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid,null) handle`)).rows[0].handle).toBe("grace-church");
+    expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid) handle`)).rows[0].handle).toBe("grace-church");
     const view = (await getPublicBio(db(), "grace-church"))!;
     expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "outline" });
     expect(view.tabs.flatMap((t) => t.blocks).map((b) => b.type)).toEqual(["link", "message"]);
@@ -605,6 +605,7 @@ describe("rework PR 3: gallery, share and countdown (0141)", () => {
     expect(await bioPageQr(db(), "no-such-page", "svg", env)).toBeNull();
     // The encoded address is the configured site's, never a request's Host header; without a site address there is no code.
     expect(bioPageUrl("grace-church", env)).toBe("https://harvest.example.invalid/@grace-church");
+    expect(bioPageUrl("grace-church", { ...env, MARKETING_ORIGIN: "https://public.example.invalid" })).toBe("https://public.example.invalid/@grace-church");
     expect(await bioPageQr(db(), "grace-church", "svg", { ...env, BETTER_AUTH_URL: undefined })).toBeNull();
     expect((await getPublicBio(db(), "grace-church"))!.handle).toBe("grace-church");
   });
@@ -612,7 +613,8 @@ describe("rework PR 3: gallery, share and countdown (0141)", () => {
 
 it("routes only the published ministry's creator, giving and visible event links", async () => {
   const { GET: creator } = await import("../../src/app/creator-address/[tenantId]/route");
-  const { GET: event } = await import("../../src/app/l/[handle]/events/[slug]/route");
+  const { publishedEventLink } = await import("../../src/server/public-events");
+  const { publicGiveData } = await import("../../src/server/public-give");
   const { createFundraising, updateFundraising, getFundraising } = await import("../../src/server/fundraising");
   const { saveGivePage } = await import("../../src/server/give-page");
   const { saveMinistryProfile, readMinistryDetails } = await import("../../src/server/ministry-profile");
@@ -631,17 +633,16 @@ it("routes only the published ministry's creator, giving and visible event links
   const redirect = await creator(request("/creators/" + tenant), { params: Promise.resolve({ tenantId: tenant }) });
   expect(redirect.status).toBe(301);
   expect(redirect.headers.get("location")).toBe("/@" + page.handle);
-  const read = (slug: string) => event(request("/"), { params: Promise.resolve({ handle: page.handle, slug }) });
-  expect((await read(block.id)).headers.get("location")).toBe(block.url);
-  expect((await read("event002")).status).toBe(404);
+  expect(publishedEventLink(view, block.id)).toBe(block.url);
+  expect(publishedEventLink(view, "event002")).toBeNull();
   const fund = await createFundraising(db(), owner, tenant, { title: "Synthetic fund", goalCents: "5000", currency: "USD" }, randomUUID());
   await saveGivePage(db(), owner, tenant, fund.id, { slug: "grace-fund", description: "Synthetic", showAmount: false });
-  const giving = async () => (await db().execute(sql`select public.ministry_address(null,${page.handle}) slug`)).rows[0].slug;
+  const giving = async () => (await publicGiveData(db(), page.handle)).funds[0]?.slug ?? null;
   expect(await giving()).toBeNull();
   const campaign = await getFundraising(db(), owner, tenant, fund.id);
   await updateFundraising(db(), owner, tenant, fund.id, { version: campaign.version, action: "open" });
   expect(await giving()).toBe("grace-fund");
   await transitionBioPage(db(), owner, tenant, { action: "unpublish", version: page.version });
   expect(await giving()).toBeNull();
-  expect((await read(block.id)).status).toBe(404);
+  expect(publishedEventLink(await getPublicBio(db(), page.handle), block.id)).toBeNull();
 });

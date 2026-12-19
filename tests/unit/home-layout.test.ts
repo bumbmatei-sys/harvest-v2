@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { phoneCreateKinds } from "@/lib/navigation";
-import { arrangeHomeBlocks, defaultHomeLayout, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
+import { arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
 
 describe("Edit Home layout (M19)", () => {
   it("lists every + menu create kind as a quick action, in the same order, and the database checks the same lists", () => {
@@ -27,8 +27,8 @@ describe("Edit Home layout (M19)", () => {
   });
 
   it("orders blocks by the saved order and keeps blocks it does not know at the end", () => {
-    expect(homeBlockOrder(defaultHomeLayout)).toEqual([...homeBlockIds]);
-    expect(homeBlockOrder({ ...defaultHomeLayout, order: ["recent", "focus"] })).toEqual(["recent", "focus", "communities", "quick", "figures", "notifications"]);
+    expect(homeBlockOrder(defaultHomeLayout)).toEqual([...defaultBlockOrder]);
+    expect(homeBlockOrder({ ...defaultHomeLayout, order: ["recent", "focus"] })).toEqual(["recent", "focus", "notifications", "figures", "communities", "quick"]);
     const blocks = ["communities", "quick", "figures", "empty", "kpis", "recent"].map((id) => ({ id }));
     expect(arrangeHomeBlocks(blocks, { ...defaultHomeLayout, order: ["recent", "figures", "quick", "communities", "notifications", "focus"] }).map((block) => block.id))
       .toEqual(["recent", "figures", "quick", "communities", "empty", "kpis"]);

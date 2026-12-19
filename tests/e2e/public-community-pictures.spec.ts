@@ -89,9 +89,9 @@ test("public community picture: the public page and the Discover card, initials 
 
   await test.step("the owner picks a square picture in the community editor", async () => {
     await page.goto(`/workspaces/${tenant}/communities/${withPicture.id}/edit`);
-    await expect(page.getByTestId("cover-zone")).toBeVisible();
-    await page.getByTestId("cover-input").setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
-    await expect(page.getByTestId("cover-image")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("cover-zone").first()).toBeVisible();
+    await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
+    await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });
   });
   // The picture is a reviewed Discover field: the platform approves both listings for their current fields (picture included) after it is set.
   { const admin = await discoverAdmin(); for (const { id } of made) await admin.decide("community", id, "approve"); await admin.end(); }

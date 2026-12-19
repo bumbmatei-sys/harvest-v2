@@ -415,6 +415,10 @@ export const campaignExpenses = pgTable("campaign_expenses", {
 ]);
 
 export const ministryExpenses = pgTable("ministry_expenses", {
+  recordedBy: text("recorded_by").references(() => users.id),
+  payee: text("payee"),
+  reference: text("reference"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
   campaignId: uuid("campaign_id"),
@@ -716,6 +720,7 @@ export const taskProjectColors = ["accent-support-1", "accent-support-2", "accen
 // Tasks T1a: projects group Office tasks. Archived, never deleted; no members list (everyone who reads tasks sees every project).
 export const taskProjects = pgTable("task_projects", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id"), department: text("department"),
   name: text("name").notNull(), color: text("color").$type<typeof taskProjectColors[number]>().notNull().default("accent-support-1"),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -724,7 +729,11 @@ export const taskProjects = pgTable("task_projects", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   version: integer("version").notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
-  uniqueIndex("task_projects_active_name_idx").on(t.tenantId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null`),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  unique("task_project_department").on(t.tenantId, t.campaignId, t.department),
+  unique("task_project_campaign_identity").on(t.tenantId, t.campaignId, t.id),
+  check("task_project_scope", sql`(${t.campaignId} is null) = (${t.department} is null)`),
+  uniqueIndex("task_projects_active_name_idx").on(t.tenantId, sql`lower(${t.name})`).where(sql`${t.archivedAt} is null and ${t.campaignId} is null`),
   index("task_projects_order_idx").on(t.tenantId, t.position),
   check("task_project_name", sql`length(btrim(${t.name})) between 1 and 80 and ${t.name} = btrim(${t.name})`),
   check("task_project_color", sql`${t.color} in ('accent-support-1', 'accent-support-2', 'accent-support-3')`),
@@ -732,6 +741,8 @@ export const taskProjects = pgTable("task_projects", {
   check("task_project_version", sql`${t.version} >= 1`)]);
 export const crmTasks = pgTable("crm_tasks", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id"), isMilestone: boolean("is_milestone").notNull().default(false), milestoneId: uuid("milestone_id"),
+  completedBy: text("completed_by").references(() => users.id),
   title: text("title").notNull(), body: text("body").notNull().default(""),
   status: text("status").$type<typeof crmTaskStatuses[number]>().notNull().default("open"),
   priority: text("priority").$type<typeof crmTaskPriorities[number]>().notNull().default("none"),
@@ -753,6 +764,11 @@ export const crmTasks = pgTable("crm_tasks", {
   foreignKey({ columns: [t.tenantId, t.companyId], foreignColumns: [companies.tenantId, companies.id] }),
   foreignKey({ columns: [t.tenantId, t.opportunityId], foreignColumns: [opportunities.tenantId, opportunities.id] }),
   foreignKey({ name: "crm_tasks_project_fk", columns: [t.tenantId, t.projectId], foreignColumns: [taskProjects.tenantId, taskProjects.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  foreignKey({ name: "task_campaign_project", columns: [t.tenantId, t.campaignId, t.projectId], foreignColumns: [taskProjects.tenantId, taskProjects.campaignId, taskProjects.id] }),
+  unique("task_campaign_identity").on(t.tenantId, t.campaignId, t.id),
+  foreignKey({ name: "task_campaign_milestone", columns: [t.tenantId, t.campaignId, t.milestoneId], foreignColumns: [t.tenantId, t.campaignId, t.id] }),
+  check("task_milestone_scope", sql`${t.milestoneId} is null or (${t.campaignId} is not null and not ${t.isMilestone})`),
   index("crm_tasks_board_idx").on(t.tenantId, t.projectId, t.status, t.boardPosition),
   uniqueIndex("crm_tasks_series_open_idx").on(t.tenantId, t.seriesId).where(sql`${t.status} <> 'done' and ${t.archivedAt} is null`),
   check("crm_task_board_position", sql`${t.boardPosition} >= 0`),
@@ -1806,6 +1822,8 @@ export const communities = pgTable("communities", {
   discoverOptIn: boolean("discover_opt_in").notNull().default(false),
   // 0188: the optional square picture (Home tiles, community lists); initials stand in when it is null. A ready file of this community only.
   pictureFileId: uuid("picture_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
+  // 0253: the optional landscape cover of the member hero (phones); a ready file of this community in the same upload table as the picture.
+  coverFileId: uuid("cover_file_id").references((): AnyPgColumn => communityPictureFiles.id, { onDelete: "set null" }),
   // Set the first time the community is published and never cleared (0128): once set, the address (slug) is locked for good.
   firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
   // Cleared if the creator's account is deleted, so account erasure is never blocked by a community.
@@ -2964,6 +2982,22 @@ export const events = pgTable("events", {
   check("event_capacity", sql`${t.capacity} is null or ${t.capacity} > 0`),
   check("event_reminder_minutes", sql`${t.reminderMinutes} between 1 and 10080`),
   check("event_status", sql`${t.status} in ('draft','published','cancelled') and ${t.version} > 0`),
+]);
+
+/** An event the ministry lists on its public page (/l/<handle>, /@handle). Created and read only through the definers of migration 0251; the slug is fixed at first listing. */
+export const eventPublicPages = pgTable("event_public_pages", {
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  slug: text("slug").notNull(),
+  listed: boolean("listed").notNull().default(false),
+  online: boolean("online").notNull().default(false),
+  showLocation: boolean("show_location").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.eventId] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  unique("event_public_pages_slug").on(t.tenantId, t.slug),
+  check("event_public_slug", sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(${t.slug}) <= 80`),
 ]);
 
 export const eventFiles = pgTable("event_files", {
@@ -5352,12 +5386,16 @@ export const ministryProfileReadGrants = pgTable("ministry_profile_read_grants",
 export const volunteerRoles = pgTable("volunteer_roles", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id"),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   department: text("department", { enum: departmentKeys }),
   archived: boolean("archived").notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
+  unique("campaign_department_role").on(t.tenantId, t.campaignId, t.department),
+  check("campaign_department_required", sql`${t.campaignId} is null or ${t.department} is not null`),
   check("volunteer_role_name", sql`length(btrim(${t.name})) between 1 and 120 and length(${t.description}) <= 2000`),
   check("volunteer_role_department", sql`${t.department} in (${sql.raw(departmentKeys.map(key => `'${key}'`).join(", "))})`),
 ]);
@@ -5368,6 +5406,7 @@ export const volunteers = pgTable("volunteers", {
   roleId: uuid("role_id").notNull(),
   userId: text("user_id"),
   contactId: uuid("contact_id"),
+  leader: boolean("leader").notNull().default(false),
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   note: text("note"),

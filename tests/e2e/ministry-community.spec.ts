@@ -79,7 +79,7 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await expect(pills.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar).toBeVisible();
   await expect(sidebar.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Communities$/ })).toHaveCount(0);
   // The pill bar is only as wide as its pills (founder feedback, 10 Dec 2026): it ends just after the last one.
   const bar = (await pills.boundingBox())!, last = (await pills.getByRole("link").last().boundingBox())!;
   expect(bar.x + bar.width - (last.x + last.width), "space after the last pill").toBeLessThan(12);
@@ -133,9 +133,9 @@ test("another ministry's community opens inside the ministry shell on the deskto
     viewer.waitForURL((url) => url.pathname === `/communities/${slug}/forum`),
     viewer.goto(`${base}/forum`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
   ]);
-  await expect(viewer.locator("[data-community-bar]")).toBeVisible();
+  await expect(viewer.locator("[data-community-phone-bar]")).toBeVisible();
   // 14 Dec: the community's back button returns to the ministry page it came from (here Discover), not to the free app.
-  const back = (name: string) => viewer.locator("[data-community-header]").getByRole("link", { name, exact: true });
+  const back = (name: string) => viewer.locator("[data-community-phone-header]").getByRole("link", { name, exact: true });
   await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/discover?type=community`);
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
   // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.

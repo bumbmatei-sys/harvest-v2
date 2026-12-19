@@ -3,6 +3,7 @@ import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { openPage } from "./helpers/unified-nav";
 
 // C04: owners create a community and edit it in the shared EditorShell; viewers see it read-only.
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
@@ -36,10 +37,10 @@ test("create, edit, guard, conflict and publish a community; viewers are read-on
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
 
   await page.goto(`/workspaces/${tenant}/crm/people`);
-  // With the mode switcher on, Communities belongs to the Public sidebar.
+  // With the three-mode switcher on, Communities belongs to the Public sidebar; with the unified menu it is Connect's Communities section.
   const publicMode = page.getByRole("tab", { name: "Public", exact: true });
   if (await publicMode.count()) await publicMode.click();
-  await page.getByRole("navigation", { name: "Ministry navigation" }).getByRole("link", { name: "Communities", exact: true }).click();
+  await openPage(page, "Communities", { section: "Communities" });
   await page.waitForURL(`**/workspaces/${tenant}/communities`);
   await expect(page.getByRole("heading", { name: "Communities", exact: true })).toBeVisible();
   await expect(page.getByText("No communities yet. Create your first one.")).toBeVisible();

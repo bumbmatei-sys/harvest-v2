@@ -4,6 +4,7 @@ import { expect as baseExpect, test, type Page, type Request, type Route } from 
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Docs slice 1: the list (folders, search, rules) and the editor (toolbar, slash menu, autosave, pages, styles, settings menu).
@@ -54,9 +55,15 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   // Docs sits in Office next to Email, Calendar, Browser, Tasks, Docs and Storage (shell modes on).
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+    if (unifiedNavOn) {
+      // Unified menu: Docs is a tab of Manage's Files section, between Storage and Browser.
+      expect(await tabNames(page)).toEqual(["Storage", "Docs", "Browser"]);
+      await expect(await tabItem(page, "Docs")).toHaveAttribute("aria-current", "page");
+    } else {
     const office = await sidebar.getByRole("link").evaluateAll((links) => links.map((l) => l.textContent?.trim()));
     expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Storage"]);
     await expect(sidebar.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("data-active", "true");
+    }
   }
 
   // New folder, a duplicate name (any case) is refused, then nested folders.
@@ -82,7 +89,7 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
   const crumbs = page.getByRole("navigation", { name: "Location" });
   // The shell header carries Ministry > Docs, and the editor continues it with the folders and the doc.
-  await expect(page.locator("[data-shell-header]")).toContainText("Docs");
+  await expect(page.locator("[data-shell-header]")).toContainText(unifiedNavOn ? "Manage / Docs" : "Docs");
   await expect(crumbs.getByRole("link", { name: "Sermons" })).toBeVisible();
   await expect(crumbs.getByText("Untitled")).toBeVisible();
   await page.getByLabel("Page title").fill("Easter plan");
