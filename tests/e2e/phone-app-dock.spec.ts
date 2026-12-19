@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { addMember } from "./helpers/follow-up";
 
 // The phone dock of the founder's navigation reference (19 Dec 2026): Home, Inbox, People, the last-used tool's button that opens the app grid inside the dock, and a
 // separate round +. Synthetic data only. Screenshots go to UNIFIED_NAV_SHOTS (default test-results/unified-nav), never committed.
@@ -26,7 +27,9 @@ async function checks(page: Page, name: string) {
 }
 const dock = (page: Page) => page.locator("[data-app-dock]");
 
-test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, Edit pins to Home, the last tool is remembered", async ({ page }) => {
+async function phoneToolsOpen(page: Page) { await dock(page).getByRole("button", { name: "Open applications" }).click(); await expect(page.locator("[data-app-grid]")).toBeVisible(); }
+
+test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, Edit pins to Home, the last tool is remembered", async ({ page, browser }) => {
   test.setTimeout(420_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -85,8 +88,18 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(page.locator("[data-app-grid]")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${root}/home`));
 
-  // A viewer sees only what a viewer can open (no Finance, Newsletter or Forms), never a dead link.
-  await expect(dock(page).getByRole("button", { name: "Create" }).or(page.getByRole("button", { name: "Create" }))).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create" })).toBeVisible();
+
+  // A viewer sees only what a viewer can open (no Finance, Newsletter or Forms), never a dead link, and no + (a viewer creates nothing).
+  const viewer = await addMember(page, browser, "viewer", `/api/workspaces/${tenant}`, { width: 390, height: 844 });
+  await viewer.page.goto(`${root}/home`);
+  await expect(viewer.page.locator("[data-hydrated=true]")).toBeVisible();
+  await phoneToolsOpen(viewer.page);
+  const viewerApps = (await viewer.page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim());
+  for (const name of ["Finance", "Newsletter", "Forms"]) expect(viewerApps).not.toContain(name);
+  for (const href of await viewer.page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href")))) expect(href).toMatch(new RegExp(`^${root}/`));
+  await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);
+  await viewer.context.close();
 });
 
 test("personal dock: Home, Discover, Connect, the grid with tools that have no screen disabled", async ({ page }) => {
