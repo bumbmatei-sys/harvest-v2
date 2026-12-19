@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 789 |
+| Explicit API methods | 791 |
 | Role matrix | 701 |
-| Not covered by ministry roles | 88 |
+| Not covered by ministry roles | 90 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -539,6 +539,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/invitations/[invitationId]` | POST, DELETE | POST, DELETE |
 | `/api/workspaces/[tenantId]/jobs` | GET | GET |
 | `/api/workspaces/[tenantId]/jobs/[jobId]/replay` | POST | POST |
+| `/api/workspaces/[tenantId]/leave` | POST | — |
 | `/api/workspaces/[tenantId]/link-in-bio` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover/uploads` | POST | POST |
@@ -555,6 +556,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
+| `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
 | `/api/workspaces/[tenantId]/newsletter/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/analytics/[campaignId]` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/analytics/stats` | GET | GET |
@@ -757,6 +759,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/leave` | POST | Own membership only; the last owner is refused. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
+| `/api/workspaces/[tenantId]/members/[userId]` | DELETE | Owner or admin removal with owner and admin guards. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
 
 ### Ministry details under the existing profile methods
 
@@ -764,7 +768,7 @@ GET with `?details=1` and PUT with `{version, details}` require bio:manage (owne
 
 ### Public ministry addresses
 
-The existing 789 API methods include 701 covered by the role matrix and 88 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
+The existing 791 API methods include 701 covered by the role matrix and 90 exclusions. The profile requests above reuse two covered methods. The [public route cases](../../tests/integration/launch-gate-roles-ministry-address.test.ts) run separately from the API inventory. They cover two additions and the existing RSVP PUT.
 
 | Public address | Method | Signed out | Signed in, including non-members |
 | --- | --- | --- | --- |
