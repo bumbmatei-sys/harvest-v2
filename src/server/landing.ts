@@ -14,10 +14,10 @@ export async function landingFor(db: Database, userId: string, lastOpened: strin
   return { ministries, owns: ownsMinistry(ministries), path: landingPath(ministries, lastOpened) };
 }
 
-/** Sends a signed-in person to their landing page, or to sign-in when nobody is signed in. */
-export async function redirectToLanding(): Promise<void> {
+/** Sends a signed-in person to their landing page, or (by default) to sign-in when nobody is signed in; the app's start passes the first-run welcome. */
+export async function redirectToLanding(signedOut = "/sign-in"): Promise<void> {
   const session = await requestSession();
-  if (!session) redirect("/sign-in");
+  if (!session) redirect(signedOut);
   const lastOpened = (await cookies()).get(lastMinistryCookie)?.value;
   redirect((await landingFor(getDb(), session.user.id, lastOpened)).path);
 }

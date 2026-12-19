@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// HC-08: a new personal account is offered onboarding once, can skip it, and keeps editing its profile.
+// HC-08: a new personal account is offered onboarding once (the first-run flow, resumed at the profile step), can skip it, and keeps editing its profile.
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const evidence = "docs/screenshots/hc-08";
 const sizes = [["phone", 390, 844], ["tablet", 768, 1024], ["desktop", 1440, 1000]] as const;
@@ -34,18 +34,16 @@ test("a new account completes onboarding; another skips and can finish later", a
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
 
-  // Pending accounts are sent from the welcome page to onboarding.
+  // Pending accounts are sent from the welcome page to onboarding: the first-run flow, resumed at the profile step.
   await page.goto("/account/welcome");
   await expect(page).toHaveURL(/\/account\/onboarding$/);
-  await expect(page.getByRole("heading", { name: "Set up your account", exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Explore later" })).toBeChecked();
-  for (const label of ["Find a free community", "Start a Bible course", "Find a church"]) await expect(page.getByRole("radio", { name: new RegExp(label) })).toBeDisabled();
-  await expect(page.getByText("Coming soon")).toHaveCount(3);
-  await shoot(page, "onboarding");
-
-  await page.getByLabel("Name", { exact: true }).fill("Maria Example");
-  await page.getByLabel("City (optional)", { exact: true }).fill("Berlin");
-  await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What should we call you?", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
+  await page.getByLabel("Display name", { exact: true }).fill("Maria Example");
+  await page.getByLabel("City · Optional", { exact: true }).fill("Berlin");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Where would you like to start?", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Explore on my own", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/welcome$/);
   await expect(page.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish setup", exact: true })).toHaveCount(0);
@@ -70,7 +68,9 @@ test("a new account completes onboarding; another skips and can finish later", a
     const other = await context.newPage();
     await signIn(other);
     await other.goto("/account/welcome");
-    await other.getByRole("button", { name: "Skip for now", exact: true }).click();
+    await expect(other).toHaveURL(/\/account\/onboarding$/);
+    await other.getByRole("button", { name: "Skip", exact: true }).click();
+    await other.getByRole("button", { name: "Explore on my own", exact: true }).click();
     await expect(other.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
     await shoot(other, "welcome-skipped");
     await other.getByRole("link", { name: "Finish setup", exact: true }).click();

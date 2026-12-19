@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { userProfiles, users } from "../db/schema";
-import { locales } from "../i18n/locale";
+import { preferredLanguages } from "../i18n/locale";
 import { message } from "../i18n/messages";
 import { isValidTimeZone } from "../lib/time-zone";
 import { AccessError } from "./permissions";
@@ -14,7 +14,7 @@ export type AccountProfile = { email: string; name: string; locale: string | nul
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 export const accountProfileInput = z.object({
   name: bounded(100),
-  locale: z.enum(locales).nullable(),
+  locale: z.enum(preferredLanguages).nullable(),
   cityRegion: bounded(200).nullable(),
   bio: bounded(500).nullish(),
   country: bounded(100).nullish(),

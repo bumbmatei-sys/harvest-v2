@@ -4,7 +4,7 @@ import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { locales, type Locale } from "@/i18n/locale";
+import { preferredLanguages, type PreferredLanguage } from "@/i18n/locale";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormSection } from "@/components/form-section";
@@ -63,7 +63,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
       <Select value={locale} onValueChange={(value) => { setLocale(value); change({ locale: value }, true); }} disabled={!hydrated || busy}>
         <SelectTrigger className="min-h-11" id="account-locale"><SelectValue /></SelectTrigger>
-        <SelectContent><SelectItem value="auto">{t("automatic")}</SelectItem>{locales.map((code: Locale) => <SelectItem key={code} value={code}>{languages(`languages.${code}`)}</SelectItem>)}</SelectContent>
+        <SelectContent><SelectItem value="auto">{t("automatic")}</SelectItem>{preferredLanguages.map((code: PreferredLanguage) => <SelectItem key={code} value={code}>{languages(`languages.${code}`)}</SelectItem>)}</SelectContent>
       </Select></Field>
     <Field><FieldLabel htmlFor="account-city">{t("city")}</FieldLabel>
       <Input id="account-city" className="min-h-11" value={city} onChange={(e) => { setCity(e.target.value); change({ city: e.target.value }); }} onBlur={auto.flush} maxLength={200} autoComplete="address-level2" disabled={!hydrated || busy} /></Field>
