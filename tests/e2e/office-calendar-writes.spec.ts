@@ -22,6 +22,7 @@ async function audit(page: Page, name: string, ready: () => Promise<void>, resto
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [768, 900], [360, 800]] as const) {
     if (width === 1280) {
+      await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false }); // the previous pass left the 360 override on: the page must reload at 1280 (the phone view hides the desktop calendar)
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width, height }); await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await restore();
     }

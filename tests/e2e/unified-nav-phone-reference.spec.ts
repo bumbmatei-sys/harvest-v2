@@ -52,5 +52,21 @@ test("reference screens at 390: People empty and with items, the menu, the •�
 
   await page.goto(`${root}/giving/fundraising`); await ready(); await shoot("fundraising");
   await page.goto(`${root}/home`); await ready(); await shoot("home");
+
+  // Home Calendar (the day's events and due tasks, "+ Event", and the calendar connection behind the ••• sheet) and a converted list screen's ••• sheet, filled with synthetic data.
+  const left = new Date().setUTCHours(24, 0, 0, 0) - Date.now();
+  if (left > 10 * 60_000) {
+    for (const [title, share] of [["Prayer gathering", 1 / 3], ["Team planning", 2 / 3]] as const) {
+      const id = crypto.randomUUID(), start = Date.now() + Math.max(Math.floor(left * share), 5 * 60_000);
+      await page.request.put(`${api}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "", timeZone: "UTC", capacity: 40, reminderMinutes: null, joinUrl: null, startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() } });
+      await page.request.patch(`${api}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } });
+    }
+  }
+  await page.goto(`${root}/calendar`); await ready(); await shoot("home-calendar");
+  await page.locator("[data-home-calendar-phone] [data-phone-more]").click(); await expect(page.getByRole("button", { name: "Connect calendar" })).toBeVisible(); await shoot("home-calendar-more");
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/campaigns`); await ready();
+  await page.locator("[data-phone-more]:visible").click(); await expect(page.getByRole("link", { name: "Drafts" })).toBeVisible(); await shoot("campaigns-more");
+  await page.keyboard.press("Escape");
   await page.goto(`${root}/social/inbox`); await ready(); await shoot("inbox");
 });

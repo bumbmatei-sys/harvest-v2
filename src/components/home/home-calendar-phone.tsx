@@ -16,8 +16,8 @@ export function HomeCalendarPhone({ date, rows, sheet, addEventHref, connect }: 
   const [open, setOpen] = useState(false);
   return <div data-home-calendar-phone className="flex flex-col lg:hidden">
     <div className="flex items-center justify-between gap-2">
-      <h1 className="min-w-0 text-[23px] leading-[1.3] font-bold tracking-[-0.85px]">{date}</h1>
-      {connect && <PhoneMoreSheet title={t("title")} actions={[{ id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) }]} />}
+      <p role="heading" aria-level={1} className="min-w-0 text-[23px] leading-[1.3] font-bold tracking-[-0.85px]">{date}</p>
+      {connect && <PhoneMoreSheet className="-my-2" title={t("title")} actions={[{ id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) }]} />}
     </div>
     <div className="mt-[18px] mb-[9px] mx-px flex min-h-[29px] items-center justify-between gap-2">
       <h2 id="home-calendar-schedule" className="text-base font-bold tracking-[-0.4px]">{t("schedule")}</h2>
