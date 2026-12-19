@@ -75,7 +75,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await expect(heading).toBeVisible();
       const summary = page.locator("[data-project-summary]");
       await expect(summary).toContainText("Local Outreach");
-      await expect(summary).toContainText("2 of 4 tasks completed");
+      await expect(summary.locator("[data-project-status]")).toHaveText("Planning");
+      await expect(summary).toContainText("2 of 4 tasks completed · 50%");
       await expect(summary.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
       // The record tabs: four pills, no hidden later tabs, and no section pills in the screen.
       const tabs = page.getByRole("tablist", { name: "Project sections" });
@@ -107,11 +108,31 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await expect(panel).toBeVisible();
         await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
         if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
-        if (label === "Team") await expect(panel.locator("[data-team-row]")).toContainText("Prayer & Intercession");
-        if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); }
+        if (label === "Team") await expect(panel.locator("[data-team-member]")).toContainText("Prayer & Intercession · Leader");
+        if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); await expect(panel.locator("[data-budget-lines]")).toContainText("Budget remaining"); await expect(panel.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=gift`); await expect(panel.getByRole("link", { name: "Record expense" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=expense`); }
         await clean(page);
         await page.screenshot({ path: `${shots}/${name}-${label.toLowerCase()}.png`, fullPage: true });
       }
+      // Tiles, milestones, team rows and the options sheet.
+      await tabs.getByRole("tab", { name: "Overview", exact: true }).click();
+      await metrics.locator("[data-metric=tasks]").click();
+      await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toHaveAttribute("aria-selected", "true");
+      await tabs.getByRole("tab", { name: "Overview", exact: true }).click();
+      await page.locator("[data-project-milestones] button").first().click();
+      const sheet = page.locator("[data-project-sheet]");
+      await expect(sheet).toContainText("Launch weekend");
+      await expect(sheet).toContainText("Prayer & Intercession");
+      await clean(page);
+      await sheet.getByRole("button", { name: "View tasks" }).click();
+      await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toHaveAttribute("aria-selected", "true");
+      await tabs.getByRole("tab", { name: "Team", exact: true }).click();
+      await page.locator("[data-team-member]").first().click();
+      await expect(page.locator("[data-project-sheet]")).toContainText("Assigned tasks");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Project options" }).click();
+      await page.getByRole("button", { name: "View team" }).click();
+      await expect(tabs.getByRole("tab", { name: "Team", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator("[data-project-sheet]")).toHaveCount(0);
       // Arrow keys move between tabs (the shared Tabs), and the open tab follows the address after mount.
       await tabs.getByRole("tab", { name: "Budget", exact: true }).focus();
       await page.keyboard.press("ArrowLeft");
@@ -138,15 +159,20 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         const panel = who.page.locator("[data-project-panel=budget]");
         await expect(panel).toContainText("Planned");
         await expect(panel.getByRole("button", { name: "Add expense" })).toHaveCount(canManage ? 1 : 0);
+        await expect(panel.getByRole("link", { name: /Record (gift|expense)/ })).toHaveCount(canManage ? 2 : 0);
         await who.page.screenshot({ path: `${shots}/${who === admin ? "admin" : "member"}-${size.name}-budget.png`, fullPage: true });
         await clean(who.page);
         await tabs.getByRole("tab", { name: "Tasks", exact: true }).click();
         await expect(who.page.locator("[data-project-panel=tasks]")).toContainText("Recruit greeters");
         await tabs.getByRole("tab", { name: "Team", exact: true }).click();
-        await expect(who.page.locator("[data-project-panel=team] [data-team-row]")).toContainText("Prayer & Intercession");
+        await expect(who.page.locator("[data-project-panel=team] [data-team-member]")).toContainText("Prayer & Intercession");
         await tabs.getByRole("tab", { name: "Overview", exact: true }).click();
         await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
-        await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage ? 1 : 0);
+        await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage && size.width >= 1024 ? 1 : 0);
+        await who.page.getByRole("button", { name: "Project options" }).click();
+        await expect(who.page.getByRole("button", { name: "Change status" })).toHaveCount(canManage ? 1 : 0);
+        await expect(who.page.getByRole("link", { name: "Back to projects" }).last()).toBeVisible();
+        await who.page.keyboard.press("Escape");
       }
     }
     expect(errors).toEqual([]);

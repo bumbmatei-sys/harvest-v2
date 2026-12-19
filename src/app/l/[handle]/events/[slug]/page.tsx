@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getDb } from "@/db/client";
+import { isBrandTheme } from "@/lib/theme-registry";
+import { getPublicBio } from "@/server/link-in-bio";
+import { ministryModel } from "@/server/public-ministry";
+import { publicMinistryEvent } from "@/server/public-events";
+import { optionalSession } from "@/server/page-session";
+import { serverNow } from "@/server/event-page";
+import { EventPage } from "@/components/public-ministry/event-page";
+
+// One listed public event. Missing, unlisted, draft, cancelled events and unpublished pages answer the same 404.
+export const dynamic = "force-dynamic";
+type Props = { params: Promise<{ handle: string; slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { handle, slug } = await params;
+  const event = await publicMinistryEvent(getDb(), handle, slug);
+  if (!event) return { title: "Not found", robots: { index: false, follow: false } };
+  return { title: event.title, description: event.description.slice(0, 160) || undefined, referrer: "no-referrer" };
+}
+
+export default async function PublicEventPage({ params }: Props) {
+  const { handle, slug } = await params, db = getDb();
+  const [view, event] = await Promise.all([getPublicBio(db, handle), publicMinistryEvent(db, handle, slug)]);
+  if (!view || !event) notFound();
+  const session = await optionalSession().catch(() => null);
+  const model = await ministryModel(db, view, handle, { giveHref: null, signedIn: session !== null });
+  const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
+  const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
+  return <><script dangerouslySetInnerHTML={{ __html: script }} /><EventPage model={model} event={event} ended={new Date(event.endsAt).getTime() <= serverNow()} /></>;
+}

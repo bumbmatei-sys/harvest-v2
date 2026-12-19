@@ -11,8 +11,13 @@ export type QuickActionTile = { id: string; label: string; icon: LucideIcon; hre
  * label. The personal Home shows a fixed set; the ministry Home shows the person's own choice (M19). `pill` (the free app's Home, FA-8; prototype
  * "Your space") draws the same outline buttons as 44px pills, two to a row, the icon before the label.
  */
-export function QuickActionTiles({ tiles, labelledBy, testId, shape = "tile" }: { tiles: readonly QuickActionTile[]; labelledBy: string; testId?: string; shape?: "tile" | "pill" }) {
+export function QuickActionTiles({ tiles, labelledBy, testId, shape = "tile" }: { tiles: readonly QuickActionTile[]; labelledBy: string; testId?: string; shape?: "tile" | "pill" | "card" }) {
   const pill = shape === "pill";
+  if (shape === "card") return <ul aria-labelledby={labelledBy} className="grid grid-cols-2 gap-2.5" data-testid={testId} data-shape={shape}>
+    {tiles.map(({ id, label, icon: Icon, href }, index) => { const accent = sectionAccentClasses[sectionAccent(index)];
+      return <li key={id} className="min-w-0"><Link href={href} prefetch={false} data-quick-action={id} className="bg-card flex min-h-11 items-center gap-[11px] rounded-[17px] border p-[13px] text-sm font-[550] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center rounded-xl ${accent.soft ?? ""}`}><Icon className={`size-[18px] ${accent.icon}`} /></span><span className="min-w-0 truncate">{label}</span></Link></li>; })}
+  </ul>;
   return <ul aria-labelledby={labelledBy} className={pill ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-4 gap-2"} data-testid={testId} data-shape={shape}>
     {tiles.map(({ id, label, icon: Icon, href }, index) => <li key={id} className="min-w-0">
       <Button asChild variant="outline" className={pill ? "h-11 w-full min-w-0 justify-start gap-2.5 rounded-full bg-card px-4 text-sm font-normal has-[>svg]:px-4"

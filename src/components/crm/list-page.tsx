@@ -9,13 +9,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EmptyState } from "@/components/empty-state";
 import type { FieldMeta } from "./filter-builder";
 import { ListResults, ListState } from "./list-state";
 import { ListSortOptions, ListToolbar } from "./list-toolbar";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { RecordGrid, type GridColumn, type GridRow } from "./record-grid";
 import { RecordPagination } from "./record-pagination";
 import { ListViewOptions, type ViewSummary } from "./view-menu";
@@ -68,10 +69,15 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
         </div>
         <CardAction data-density="compact" data-list-actions {...phoneListSlot("actions")} className="row-span-1 row-start-auto flex shrink-0 items-center gap-1 lg:gap-2">
           {hasContent(actions) && <div className="hidden lg:contents">{actions}</div>}
-          <Popover><PopoverTrigger asChild><PhoneRoundButton label={t("moreListActions")} className="lg:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></PopoverTrigger>
+          {/* The earlier phone menu keeps its popover; the unified phone shows the reference's bottom sheet (sort lives in its filter sheet). */}
+          <Popover><PopoverTrigger asChild><PhoneRoundButton label={t("moreListActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></PopoverTrigger>
             <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">
               {peopleTags && <ListViewOptions views={views} current={current} />}<ListSortOptions sorts={parts.sorts} />{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
+          <PhoneMoreSheet title={title} label={t("moreListActions")}>
+              {peopleTags && <ListViewOptions views={views} current={current} />}{hasContent(actions) && actions}
+              <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
+          </PhoneMoreSheet>
           {writable && headerCreate}</CardAction>
       </CardHeader>
       {/* Content (kit tables19): the toolbar row, then the table frame, or the empty state inside the same frame. */}
@@ -83,10 +89,10 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
         </div>
         <ListResults>
           {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} />
-            : <EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0 lg:border-t" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
+            : <div data-crm-empty=""><EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0 lg:border-t" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}
               description={filtered ? t("tryAnotherSearchOrRemoveFilters") : page > 1 ? t("returnToTheFirstPage") : copy.emptyDescription}
               action={filtered || page > 1 ? <Button variant="outline" asChild><Link href={base}>{t("resetView")}</Link></Button> : writable ? create : undefined}
-              secondary={emptyFirstPage && writable ? emptyImport : undefined} />}
+              secondary={emptyFirstPage && writable ? emptyImport : undefined} /></div>}
         </ListResults>
       </CardContent>
       {/* Footer (kit tables19): the range and page controls, then the privacy line (desktop). */}

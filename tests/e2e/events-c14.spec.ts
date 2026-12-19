@@ -121,7 +121,8 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await place(mainId);
       await owner.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(owner.getByText("Published.")).toBeVisible();
-      await tall(owner.getByRole("main").locator("button"));
+      // The public-page switches keep their drawn size and carry a 44px invisible tap area (tapArea.switch).
+      await tall(owner.getByRole("main").locator("button:not([role=switch])"));
     });
 
     // The other events: a far one with a link, one near enough to ask, one inside its window, and a draft.

@@ -1,0 +1,7 @@
+import { communityRoute } from "@/server/community-route";
+import { rsvpPublicEvent } from "@/server/public-events";
+
+export const runtime = "nodejs";
+type Params = { handle: string; slug: string };
+// A signed-in visitor's RSVP to a listed public event: same origin, JSON, 1 KiB, and the existing event rules decide who may answer.
+export const PUT = communityRoute<Params>(({ db, user, params, body }) => rsvpPublicEvent(db, user, params.handle, params.slug, body), { write: true, maxJsonBytes: 1024 });

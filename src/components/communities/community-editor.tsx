@@ -62,7 +62,9 @@ export type EditableCommunity = { id: string; slug: string; name: string; taglin
   /** Set the first time the community is published, never cleared: the address is then locked for good. */
   firstPublishedAt?: string | Date | null;
   /** 0188: the optional square picture (a ready upload); it is chosen through its own route, not the Save bar. */
-  pictureFileId?: string | null };
+  pictureFileId?: string | null;
+  /** 0253: the optional landscape cover of the member hero on phones; chosen through its own route, like the picture. */
+  coverFileId?: string | null };
 /** Icons of the editor's steps as phone pills (Harvest Mobile M8, scroll-shadow11 PillRow). */
 const stepIcons: Record<CommunityEditorStep, LucideIcon> = { offer: Tag, basics: Info, joining: DoorOpen, channels: Hash, messages: MessageSquare, people: Users, products: Package, live: Radio, page: LayoutTemplate, publish: Rocket };
 export type CommunityMember = { userId: string; name: string; role: string; status: string; /** M20: a moderator who answers support conversations. */ canManageSupport?: boolean };
@@ -99,12 +101,14 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   // The picture is saved the moment it is chosen (the shared cover picker's own requests); it bumps the community version like a save.
   const picture = useEventCoverUrl(`${endpoint}/picture`, data.pictureFileId ?? null), [pictureBusy, setPictureBusy] = useState(false);
   const pictureChanged = ({ coverFileId, version }: CoverChange) => setData((previous) => ({ ...previous, pictureFileId: coverFileId, version }));
+  const cover = useEventCoverUrl(`${endpoint}/cover-image`, data.coverFileId ?? null), [coverBusy, setCoverBusy] = useState(false);
+  const coverChanged = ({ coverFileId, version }: CoverChange) => setData((previous) => ({ ...previous, coverFileId, version }));
   // Live preview (shell slice 3b): its tab and viewer outlive the sheet closing; a pending field is focused once its step has rendered.
   const [previewTab, setPreviewTab] = useState<CommunityPreviewTab>("page"), [viewer, setViewer] = useState<PreviewViewer>("visitor");
   const [highlight, setHighlight] = useState<CommunityField | null>(null), [focusField, setFocusField] = useState<{ id: string; n: number } | null>(null);
   const focusCount = useRef(0);
   const dirty = !same(fields, fieldsOf(data));
-  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || pictureBusy);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || pictureBusy || coverBusy);
   const checklist = publishChecklist(fields);
   // Locked for good once ever published (an unpublished community keeps its address, so shared links keep working).
   const addressLocked = communityAddressLocked(data);
@@ -200,6 +204,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       {step === "basics" && <FormSection title={screens("basicsTitle")}>
         <EventCoverPicker variant="square" namespace="CommunityEditor.picture" endpoint={`${endpoint}/picture`} saved coverFileId={data.pictureFileId ?? null} version={data.version}
           url={picture.url} onUrlFailed={picture.failed} onChange={pictureChanged} onBusyChange={setPictureBusy} disabled={!writable || busy} />
+        <EventCoverPicker namespace="CommunityEditor.cover" endpoint={`${endpoint}/cover-image`} saved coverFileId={data.coverFileId ?? null} version={data.version}
+          url={cover.url} onUrlFailed={cover.failed} onChange={coverChanged} onBusyChange={setCoverBusy} disabled={!writable || busy} />
         <Field><FieldLabel htmlFor="community-name">{t("name")}</FieldLabel><Input id="community-name" className="min-h-11" value={fields.name} maxLength={80} required disabled={!writable} onChange={(e) => { const value = e.target.value; set("name", value); if (slugFollows && !addressLocked) set("slug", nextSlug(fields.slug, value, true)); }} /></Field>
         <Field><FieldLabel htmlFor="community-tagline">{t("tagline")}</FieldLabel><Input id="community-tagline" className="min-h-11" value={fields.tagline ?? ""} maxLength={160} disabled={!writable} onChange={(e) => set("tagline", e.target.value)} /></Field>
         <Field><FieldLabel htmlFor="community-description">{t("description")}</FieldLabel><Textarea id="community-description" rows={4} value={fields.description ?? ""} maxLength={2000} disabled={!writable} onChange={(e) => set("description", e.target.value)} /></Field>

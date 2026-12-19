@@ -3,6 +3,8 @@ import type { Database } from "../db/client";
 import type { ShellSettings } from "../lib/settings-sections";
 import { joinedCommunities } from "./community-joining";
 import { memberProfilesEnabled } from "./community-profile-details";
+import { eventsEnabled } from "./events-mode";
+import { syntheticIntakeEnabled } from "./connect-intake-mode";
 import { SOCIAL_TEST_CREDENTIAL, socialScreensEnabled } from "./social-publish-gate";
 
 /**
@@ -14,6 +16,8 @@ export async function shellSettings(db: Database, userId: string, { socialStaff 
   return {
     communities: memberProfilesEnabled() ? await joinedCommunities(db, userId) : undefined,
     userId: memberProfilesEnabled() ? userId : undefined,
+    calendar: eventsEnabled(),
+    rights: syntheticIntakeEnabled(),
     socialTestCredential: socialStaff && socialScreensEnabled() ? SOCIAL_TEST_CREDENTIAL : undefined,
   };
 }

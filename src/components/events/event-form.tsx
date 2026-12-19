@@ -15,6 +15,7 @@ import { EventBadges, EventCard } from "@/components/events/event-card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { EventPublicPageField } from "@/components/events/event-public-page-field";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { FormSection } from "@/components/form-section";
@@ -167,6 +168,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
               <option value="">{t("reminderOff")}</option>
               {reminders.map((minutes) => <option key={minutes} value={String(minutes)}>{t("reminderBefore", { minutes })}</option>)}</NativeSelect></Field>
         </div>
+        <EventPublicPageField endpoint={endpoint} saved={!!data} disabled={cancelled} />
       </FormSection>}
     </WizardLayout>
     {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => void run("publish")} data-event-phone-publish="">{t("publish")}</Button>}

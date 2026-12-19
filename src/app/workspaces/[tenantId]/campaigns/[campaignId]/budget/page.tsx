@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArrowLeft } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getCampaign } from "@/server/campaigns";
 import { getCampaignBudget } from "@/server/campaign-budget";
+import { fundraisingEnabled } from "@/server/fundraising";
 import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -21,6 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CampaignBudgetPage({ params }: { params: Promise<{ tenantId: string; campaignId: string }> }) {
   const t = await getTranslations("CampaignBudget"), session = await pageSession(), { tenantId, campaignId } = await params;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(campaignId).success) notFound();
+  // Wherever Finance is on, the budget is its Project budget tab (one screen over one ledger); this page remains where Finance is off.
+  if (fundraisingEnabled()) redirect(`/workspaces/${tenantId}/giving/ledger/budget?project=${campaignId}`);
   const missing = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const [campaign, view] = await Promise.all([getCampaign(getDb(), session.user.id, tenantId, campaignId).catch(missing), getCampaignBudget(getDb(), session.user.id, tenantId, campaignId).catch(missing)]);
   if (!campaign || !view) notFound();

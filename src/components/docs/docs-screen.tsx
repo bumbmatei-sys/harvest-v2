@@ -4,8 +4,10 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpDown, Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -81,7 +83,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
-  const [newMenu, setNewMenu] = useState(false), [phoneNew, setPhoneNew] = useState(false), [driveOpen, setDriveOpen] = useState(false);
+  const [newMenu, setNewMenu] = useState(false), [phoneNew, setPhoneNew] = useState(false), [newSheet, setNewSheet] = useState(false), [driveOpen, setDriveOpen] = useState(false);
   // On a phone the New menu hangs from the list header's round add button.
   useCreateIntent("document", () => (window.matchMedia("(max-width: 1023.98px)").matches ? setPhoneNew : setNewMenu)(true), canWrite);
   const api = `/api/workspaces/${tenantId}/docs`;
@@ -181,7 +183,14 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <NotificationsBell tenantId={tenantId} />
-          <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} data-docs-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <PhoneMoreSheet title={t("pageTitle")} label={t("moreActions")} actions={[
+            { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
+            { id: "drive", label: t("driveImport.button"), icon: CloudDownload, onSelect: () => setDriveOpen(true), hidden: !(canWrite && driveImport) },
+            { id: "folder", label: t("newFolder"), icon: FolderPlus, onSelect: () => setDialog({ kind: "newFolder" }), hidden: !canWrite },
+            { id: "updated", label: t("sortUpdated"), icon: ArrowUpDown, checked: sort === "updated", onSelect: () => go({ ...view, sort: "updated" }) },
+            { id: "title", label: t("sortTitle"), icon: ArrowUpDown, checked: sort === "title", onSelect: () => go({ ...view, sort: "title" }) },
+          ]} />
+          <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} data-docs-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               {canWrite && <><DropdownMenuItem className="min-h-11" onSelect={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</DropdownMenuItem>
                 {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}
@@ -191,9 +200,15 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
                 <DropdownMenuRadioItem value="updated" className="min-h-11">{t("sortUpdated")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="title" className="min-h-11">{t("sortTitle")}</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuContent></DropdownMenu>
-          {canWrite && <DropdownMenu open={phoneNew} onOpenChange={setPhoneNew}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("newMenu")} data-list-add=""><FilePlus2 aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
+          {canWrite && <DropdownMenu open={phoneNew} onOpenChange={setPhoneNew}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("newMenu")} data-list-add="" onClick={() => { if (document.querySelector("[data-unified-phone]")) setNewSheet(true); else setPhoneNew(true); }}><FilePlus2 aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem>
               {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}
+          {/* The unified phone: the same choices as a bottom sheet (founder's reference), opened by the floating button through the hidden header add. */}
+          <PhoneSheet open={newSheet} onOpenChange={setNewSheet}><PhoneSheetContent title={t("newMenu")} closeLabel={t("close")}>
+            <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); void createDoc(); }}><FilePlus2 aria-hidden="true" />{t("newBlankDoc")}</button>
+            <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); void createDoc(true); }}><FilePlus2 aria-hidden="true" />{t("newBlankWiki")}</button>
+            {driveImport && <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); setDriveOpen(true); }}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</button>}
+          </PhoneSheetContent></PhoneSheet>
         </div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,

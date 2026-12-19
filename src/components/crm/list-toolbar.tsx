@@ -2,7 +2,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { ArrowDownUp, Check, Search, X } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, Check, Search, Star, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,8 @@ import { FilterBuilder, type FieldMeta, type FilterTarget } from "./filter-build
 import { cn } from "@/lib/utils";
 import { useListState } from "./list-state";
 import { ListTabs, PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
-import { isChipFilter, type PeopleTag } from "@/lib/people-chips";
+import { isChipFilter, peopleChips, type PeopleTag } from "@/lib/people-chips";
+import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { usePhoneList } from "@/hooks/use-phone-list";
 
@@ -62,6 +63,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     <FilterBuilder fields={fields} tenantId={tenantId} filters={state.filters} sources={state.sources} sourceAccess={sourceAccess && objectType === "person"} open={filterOpen} editing={editing}
           relatedNames={{ ...names, ...related }} chipText={chipText} sourceChipText={sourceChipText}
           onOpenChange={(open) => { setFilterOpen(open); if (!open) setEditing(null); }}
+          phoneMenu={<PhoneSortFilterRows sorts={sorts} peopleTags={peopleTags} />}
           onApply={(filters, sources, addedNames) => { setNames((current) => ({ ...current, ...addedNames })); navigate({ filters, sources }); }} />
   );
   const sortKey = state.sort.replace(/^-/, ""), descending = state.sort.startsWith("-");
@@ -89,10 +91,11 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         </InputGroup>
         </label>
       </form>
-      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{phoneCount}{filterBuilder}</span>}
+      {leading && <span {...phoneListSlot("chips-end")} className="contents phone-list:inline-flex">{filterBuilder}</span>}
+      {leading && <div {...phoneListSlot("count")} className="contents phone-list:block">{phoneCount}</div>}
       </div>
+      {!leading && <div {...phoneListSlot("count")} className="contents phone-list:block">{phoneCount}</div>}
       <div {...(leading ? {} : phoneListSlot("chips-end"))} className={cn("flex shrink-0 items-center gap-1 lg:gap-2", leading && "phone-list:hidden")}>
-        {!leading && phoneCount}
         {!leading && filterBuilder}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild><Button variant="outline" size="icon-responsive" data-phone-icon className="phone-list:hidden" aria-label={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })} title={t("sortLabel", { sort: `${sorts.find((item) => item.value === sortKey)?.label ?? sortKey} ${descending ? "↓" : "↑"}` })}><ArrowDownUp aria-hidden="true" /></Button></DropdownMenuTrigger>
@@ -122,6 +125,22 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
       <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => navigate({ filters: [], sources: [], q: "" })}>{t("clearFilters")}</Button></li>
     </ul>}
   </div>;
+}
+
+/** The unified phone's "Sort & filter" sheet rows (founder's People reference): the sort choices and, on People, "Starred only", each with an icon and a check on the chosen one. */
+export function PhoneSortFilterRows({ sorts, peopleTags }: { sorts: { value: string; label: string }[]; peopleTags?: readonly PeopleTag[] }) {
+  const t = useTranslations("Crm");
+  const { state, navigate } = useListState();
+  const sortKey = state.sort.replace(/^-/, ""), descending = state.sort.startsWith("-");
+  const row = (key: string, label: string, Icon: typeof Check, active: boolean, onClick: () => void) => <PhoneSheetClose key={key} asChild>
+    <button type="button" aria-pressed={active} className={phoneSheetOption} onClick={onClick}><Icon aria-hidden="true" />{label}<PhoneSheetCheck show={active} /></button></PhoneSheetClose>;
+  const starred = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred") }).find((chip) => chip.kind === "starred") : undefined;
+  return <>
+    {sorts.map((option) => row(option.value, option.label, ArrowDownUp, option.value === sortKey, () => navigate({ sort: descending ? `-${option.value}` : option.value })))}
+    {row("asc", t("ascending"), ArrowUp, !descending, () => navigate({ sort: sortKey }))}
+    {row("desc", t("descending"), ArrowDown, descending, () => navigate({ sort: `-${sortKey}` }))}
+    {starred && row("starred", t("starredOnly"), Star, starred.active, () => navigate({ filters: starred.active ? [] : starred.filter ? [starred.filter] : [], sources: [] }, { view: null }))}
+  </>;
 }
 
 /** The phone list's sort choices inside the More menu (prototype: no sort button in the toolbar). Shared Button rows, one per field and direction. */

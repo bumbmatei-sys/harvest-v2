@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChartLine, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { ArrowUpDown, ChartLine, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -92,7 +93,8 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <PhoneMoreSheet title={t("heading")} label={tp("more")} actions={(["name", "status"] as const).map((key) => ({ id: key, label: t(key === "name" ? "sortName" : "sortStatus"), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))} />
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}><DropdownMenuRadioItem value="name" className="min-h-11">{t("sortName")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="status" className="min-h-11">{t("sortStatus")}</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("newCampaign")} data-list-add="" onClick={() => setPicker(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>

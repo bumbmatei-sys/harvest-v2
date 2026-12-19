@@ -105,7 +105,8 @@ const likedBy = (target: "post" | "comment", idColumn: typeof communityPosts.id 
 // 0184: Harvest staff hid it. Row security already limits such rows to their author and the community's staff, who see a marker.
 const harvestHidden = (idColumn: typeof communityPosts.id | typeof communityComments.id) => sql<boolean>`public.community_harvest_hidden(${idColumn})`;
 
-const listInput = z.object({ category: z.uuid().optional(), sort: z.enum(forumSorts).default("new"), page: z.coerce.number().int().min(1).max(1000).default(1) }).strict();
+const listInput = z.object({ category: z.uuid().optional(), sort: z.enum(forumSorts).default("new"), page: z.coerce.number().int().min(1).max(1000).default(1),
+  /** Phones: the community search matches the title or text of any post (not only the first page). Matched literally, case-insensitively. */ q: z.string().trim().min(2).max(80).optional() }).strict();
 export const forumPageSize = 50;
 
 export async function listPosts(db: Database, userId: string, slug: string, raw: unknown = {}) {
@@ -122,7 +123,8 @@ export async function listPosts(db: Database, userId: string, slug: string, raw:
       .from(communityPosts).leftJoin(users, eq(users.id, communityPosts.authorId))
       // Held posts (C12a) are listed only for their author; hosts review them in the moderation page.
       .where(and(eq(communityPosts.communityId, ctx.id), isNull(communityPosts.removedAt), or(isNull(communityPosts.heldAt), eq(communityPosts.authorId, userId)),
-        input.category ? eq(communityPosts.categoryId, input.category) : undefined))
+        input.category ? eq(communityPosts.categoryId, input.category) : undefined,
+        input.q ? or(sql`position(lower(${input.q}) in lower(${communityPosts.title})) > 0`, sql`position(lower(${input.q}) in lower(${communityPosts.bodyText})) > 0`) : undefined))
       .orderBy(...(input.sort === "best" ? [desc(best), desc(communityPosts.createdAt)] : [desc(communityPosts.pinned), desc(communityPosts.createdAt)]))
       .limit(forumPageSize + 1).offset((input.page - 1) * forumPageSize);
     const hasMore = rows.length > forumPageSize;

@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-bubbles.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ReportDialog } from "@/components/communities/report-dialog";
@@ -31,19 +32,20 @@ export function DmMessageRow({ message, slug, conversationId, mine, name, canEdi
   afterReport?: (close: () => void) => React.ReactNode;
 }) {
   const t = useTranslations("CommunityDm"), format = useFormatter();
-  const removed = !!message.deletedAt;
+  const removed = !!message.deletedAt, [actionsOpen, setActionsOpen] = useState(false);
   const time = <time dateTime={new Date(message.createdAt).toISOString()}>{format.dateTime(new Date(message.createdAt), { timeStyle: "short" })}</time>;
-  return <article id={`dm-message-${message.id}`} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
-    {!mine && <span className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>}
+  return <article id={`dm-message-${message.id}`} data-cp-message="" data-cp-mine={mine ? "" : undefined} className={cn("group flex w-full min-w-0 gap-2.5", mine && "flex-row-reverse")}>
+    {!mine && <span data-cp-hide="" className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>}
     <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", mine ? "items-end" : "items-start")}>
+      <small data-cp-meta="" className="hidden"><span>{t("cpMeta", { name: mine ? t("you") : name, time: format.dateTime(new Date(message.createdAt), { timeStyle: "short" }) })}</span>{!!message.editedAt && !removed && <span style={{ marginInlineStart: 6 }}>{t("edited")}</span>}{(!mine && !removed || mine) && <button type="button" data-cp-toggle="" className="hidden" aria-expanded={actionsOpen} aria-label={t("actions")} onClick={() => setActionsOpen(open => !open)}><Ellipsis aria-hidden="true" /></button>}</small>
       <Bubble align={mine ? "end" : "start"} variant={mine ? "default" : "muted"} className="max-w-full">
         <BubbleContent className={cn("whitespace-pre-wrap", removed && "italic")}>{removed ? t("deleted") : links(message.body ?? "")}</BubbleContent>
       </Bubble>
-      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", mine && "justify-end")}>
+      <div data-cp-hide="" className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", mine && "justify-end")}>
         {time}
         {!!message.editedAt && !removed && <span>{t("edited")}</span>}
       </div>
-      {(!mine && !removed || mine) && <div className={cn("flex max-w-full flex-wrap items-center gap-1", mine && "justify-end")}>
+      {(!mine && !removed || mine) && <div data-cp-actions="" data-open={actionsOpen ? "" : undefined} className={cn("flex max-w-full flex-wrap items-center gap-1", mine && "justify-end")}>
         {!mine && !removed && <ReportDialog slug={slug} targetType="message" name={name} targetId={message.id} dm={{ conversationId }} afterReport={afterReport} compact />}
         {mine && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11" aria-label={t("actions")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>

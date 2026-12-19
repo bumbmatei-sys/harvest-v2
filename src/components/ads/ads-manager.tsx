@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Ellipsis, LayoutDashboard, ListChecks, Megaphone, Plus, Rocket, RotateCw, Target, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -84,8 +85,15 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     <div {...phoneListSlot("lead")} className="min-w-0">{data.accounts.length > 0 ? accountSelect("min-h-11 w-full", true) : <span aria-hidden="true" />}</div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
       {data.account && <PhoneRoundButton asChild label={t("create")} data-list-add=""><Link href={`${base}/new?account=${data.account.id}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
+      <PhoneMoreSheet title={t("title")} label={t("phone.more")} actions={[
+        { id: "refresh", label: refreshing ? t("refreshing") : t("refresh"), icon: RotateCw, onSelect: () => void refresh(), hidden: !data.account },
+        { id: "overview", label: t("overviewLink"), icon: LayoutDashboard, href: `${base}/overview` },
+        { id: "rules", label: t("rulesLink"), icon: ListChecks, href: `${base}/rules` },
+        { id: "leads", label: t("leadsLink"), icon: Users, href: `${base}/leads` },
+        { id: "boost", label: t("boost"), icon: Rocket, href: `${base}/new?mode=boost&account=${data.account?.id}`, hidden: !data.account },
+      ]} />
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-ads-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-ads-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           {data.account && <DropdownMenuItem className="min-h-11" disabled={refreshing} onSelect={() => void refresh()}><RotateCw aria-hidden="true" />{refreshing ? t("refreshing") : t("refresh")}</DropdownMenuItem>}
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/overview`}><LayoutDashboard aria-hidden="true" />{t("overviewLink")}</Link></DropdownMenuItem>
