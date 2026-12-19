@@ -110,7 +110,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await member.goto("/account/welcome");
   // The unified Home is the new body (UI rework R2, r2-personal-home.spec.ts): its communities and learning groups hold the same real links.
   if (unifiedNavOn) {
-    await expect(home.locator('[data-home-group="communities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator('[data-home-group="myCommunities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
     await expect(home.locator("[data-home-continue]")).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
   } else {
     // Your communities: one tile, opening the community.

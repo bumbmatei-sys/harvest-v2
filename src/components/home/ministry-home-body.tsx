@@ -75,7 +75,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
         </ul> : empty(t("noFavorites"))}
       </HomeGroup>
 
-      {work && <HomeGroup id="work" title={t("myWork")} open={open("work")} onOpenChange={(show) => toggle("work", show)} action={{ label: t("addTask"), href: `/workspaces/${tenantId}/crm/tasks?create=task` }}>
+      {work && <HomeGroup id="myWork" title={t("myWork")} open={open("myWork")} onOpenChange={(show) => toggle("myWork", show)} action={{ label: t("addTask"), href: `/workspaces/${tenantId}/crm/tasks?create=task` }}>
         {work.length > 0 ? <ul>{work.map((row) => {
           const finished = done.includes(row.id);
           return <li key={row.id} data-home-work-row className="flex items-center">
@@ -91,7 +91,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
         {failed && <p role="alert" className="text-destructive pb-2 text-sm">{t("couldNotComplete")}</p>}
       </HomeGroup>}
 
-      {projects && <HomeGroup id="projects" title={t("activeProjects")} open={open("projects")} onOpenChange={(show) => toggle("projects", show)}>
+      {projects && <HomeGroup id="activeProjects" title={t("activeProjects")} open={open("activeProjects")} onOpenChange={(show) => toggle("activeProjects", show)}>
         {projects.length > 0 ? <ul>{projects.map((project) => <li key={project.id} data-home-project>
           <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile icon={Folder} app="projects" />} end={<span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span>} />
         </li>)}</ul> : empty(t("noProjects"))}

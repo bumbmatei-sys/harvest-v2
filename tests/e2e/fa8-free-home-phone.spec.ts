@@ -110,7 +110,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   if (unifiedNavOn) {
     await expect(home.locator("[data-personal-home-body]").getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
     await expect(home.locator("[data-home-continue]")).toContainText("Walking with God");
-    await expect(home.locator('[data-home-group="communities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator('[data-home-group="myCommunities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
     await expect(home.locator("[data-home-event] a")).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
   } else {
     // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.

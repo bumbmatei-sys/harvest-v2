@@ -27,7 +27,7 @@ export function resolveHomeFavorites(available: readonly string[], saved: readon
   return base.length > 0 ? base : available.slice(0, 4);
 }
 
-export const homeGroupIds = ["favorites", "work", "projects", "recent", "pinned", "learning", "communities", "events", "saved"] as const;
+export const homeGroupIds = ["favorites", "myWork", "activeProjects", "recent", "pinned", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
 export type HomeGroupId = typeof homeGroupIds[number];
 /** The saved shape (R1's `favorites` and `collapsedGroups` in the home layout): null favorites keep the type's defaults. */
 export type HomePrefs = { favorites: string[] | null; collapsedGroups: HomeGroupId[] };

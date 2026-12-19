@@ -73,7 +73,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.goto(`/workspaces/${empty}/home`);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(headings);
   // The unified phone Home body (UI rework R2): each group the owner may read shows with a short empty line.
-  if (unifiedNavOn) for (const [group, text] of [["favorites", "No favorites yet"], ["work", "Nothing due today"], ["projects", "No active projects"], ["recent", "Nothing opened yet"], ["pinned", "Nothing pinned yet"]] as const) {
+  if (unifiedNavOn) for (const [group, text] of [["favorites", "No favorites yet"], ["myWork", "Nothing due today"], ["activeProjects", "No active projects"], ["recent", "Nothing opened yet"], ["pinned", "Nothing pinned yet"]] as const) {
     if (group !== "favorites") await expect(main.locator(`[data-home-group="${group}"]`)).toContainText(text);
   } else {
     await expect(main.locator('[data-home-empty="communities"]')).toHaveText("No communities yet");
@@ -83,7 +83,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
     await expect(main.locator('[data-home-empty="focus"]')).toHaveText("Nothing due today");
   }
   await audit(page, "home-empty");
-  await twinShots(browser, page, `/workspaces/${empty}/home`, "home-empty", unifiedNavOn ? '[data-home-group="work"]' : '[data-home-empty="focus"]');
+  await twinShots(browser, page, `/workspaces/${empty}/home`, "home-empty", unifiedNavOn ? '[data-home-group="myWork"]' : '[data-home-empty="focus"]');
 
   // The demo ministry (forty synthetic people, tags, organizations, stars, gifts, communities, tasks and events).
   const demo = await seedDemo(email);

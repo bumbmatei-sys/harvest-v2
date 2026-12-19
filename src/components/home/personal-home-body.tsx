@@ -13,7 +13,7 @@ import { HomeGroup, HomeTile } from "./home-group";
 import { personalHomeApps } from "@/lib/personal-home-apps";
 import { saveHomePrefs } from "./home-prefs";
 
-export type PersonalGroup = { id: Exclude<HomeGroupId, "favorites" | "work" | "projects" | "recent" | "pinned">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
+export type PersonalGroup = { id: Exclude<HomeGroupId, "favorites" | "myWork" | "activeProjects" | "recent" | "pinned">; title: string; action?: { label: string; href: string }; node: React.ReactNode };
 
 /** The verse of the day: the reference's gradient card, the verse in a serif, the reference as a link and a save that uses the Bible's own bookmarks. */
 function VerseCard({ verse }: { verse: VerseOfTheDay }) {

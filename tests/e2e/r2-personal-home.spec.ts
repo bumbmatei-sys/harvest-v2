@@ -91,13 +91,13 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Saved"]);
   // The real screens behind each group.
   await expect(body.locator("[data-home-continue]")).toContainText("Walking with God");
-  const communities = body.locator('[data-home-group="communities"]');
+  const communities = body.locator('[data-home-group="myCommunities"]');
   await expect(communities.getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
   await expect(communities).toContainText(/\d+ new/);
   await expect(body.locator("[data-home-event]")).toContainText("Sunday gathering");
-  await expect(body.locator('[data-home-group="saved"]')).toContainText("Walking with God");
+  await expect(body.locator('[data-home-group="recentlySaved"]')).toContainText("Walking with God");
   // A group folds and opens again.
-  const learning = body.locator('[data-home-group="learning"]');
+  const learning = body.locator('[data-home-group="continueLearning"]');
   await learning.getByRole("button", { name: "Continue learning" }).click();
   await expect(body.locator("[data-home-continue]")).toBeHidden();
   await learning.getByRole("button", { name: "Continue learning" }).click();
