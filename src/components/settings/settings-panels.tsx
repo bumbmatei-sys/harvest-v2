@@ -11,21 +11,17 @@ import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SettingsList } from "@/components/settings/settings-list";
-import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
 import type { Audience } from "@/lib/audience";
-import { navEntries } from "@/lib/navigation";
 
 /** One row of a settings list that opens a full page. */
 function LinkRow({ href, label, icon: Icon }: { href: string; label: string; icon: LucideIcon }) {
   return <Link href={href} prefetch={false} className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-card px-3 text-sm font-medium outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50">
     <span className="flex items-center gap-3"><Icon className="size-4 text-muted-foreground" aria-hidden="true" />{label}</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></Link>;
 }
-const entryFor = (id: string) => navEntries.find((entry) => entry.id === id);
 
 /** The account: name, language and city on the existing account profile route, with the email the person signs in with. */
 export function AccountPanel() {
-  const t = useTranslations("SettingsDialog.account"), everywhere = useSignOutEverywhere();
+  const t = useTranslations("SettingsDialog.account");
   const [profile, setProfile] = useState<{ email: string; name: string; locale: string | null; cityRegion: string | null } | "error" | null>(null), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -43,8 +39,6 @@ export function AccountPanel() {
   return <div className="max-w-xl space-y-5">
     <div className="flex items-center gap-3"><UserAvatar name={profile.name} className="size-12" /><div className="min-w-0"><p className="truncate text-sm font-medium">{profile.name}</p><p className="truncate text-xs text-muted-foreground">{profile.email}</p></div></div>
     <AccountProfileForm initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} mode="profile" />
-    <SettingsList groups={[{ id: "sessions", rows: [everywhere.row] }]} />
-    {everywhere.dialog}
   </div>;
 }
 
@@ -65,13 +59,5 @@ export function ConnectionsPanel({ tenantId, testCredential, inbox = false }: { 
   return <div className="space-y-4">
     <AccountsBoard tenantId={tenantId} testConnect={testCredential !== undefined} testCredential={testCredential ?? ""} embedded />
     {inbox && <div className="max-w-xl" data-testid="inbox-settings-link"><LinkRow href={`/workspaces/${tenantId}/social/inbox?view=settings`} label={t("inboxSettings")} icon={Settings2} /></div>}
-  </div>;
-}
-
-/** CRM: the field and pipeline setup pages. */
-export function CrmPanel({ tenantId }: { tenantId: string }) {
-  const shell = useTranslations("ComponentsAppShell");
-  return <div className="max-w-xl space-y-2">
-    {["crmFields", "pipelineSettings"].map((id) => { const entry = entryFor(id); return entry ? <LinkRow key={id} href={`/workspaces/${tenantId}${entry.path}`} label={shell(entry.label)} icon={entry.icon} /> : null; })}
   </div>;
 }

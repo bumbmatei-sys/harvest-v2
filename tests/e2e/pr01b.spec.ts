@@ -35,15 +35,20 @@ async function signIn(page: Page, email: string) {
   // The landing rule decides (17 Dec 2026): a new account goes to account setup, a person with a ministry to its Home.
   await expect(page).not.toHaveURL(/\/sign-in/);
 }
+async function openAppearance(page: Page) {
+  const account = page.getByRole("button", { name: "Account menu", exact: true });
+  if (await account.getAttribute("aria-expanded") !== "true") await account.click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Appearance", exact: true }).click();
+}
 async function selectBrand(page: Page, brand: string) {
   await page.locator('[data-sidebar="footer"]').or(page.getByRole("combobox", { name: "Brand theme", exact: true })).first().waitFor();
   if (await page.locator('[data-sidebar="footer"]').count()) {
-    const account = page.getByRole("button", { name: "Account menu", exact: true });
-    // Exit-animating Radix items can remain mounted after selection. Wait on the
-    // trigger state instead of treating a mounted item as an open menu.
-    if (await account.getAttribute("aria-expanded") !== "true") await account.click();
-    await page.getByRole("menuitemradio", { name: brand, exact: true }).click();
-    await expect(account).toHaveAttribute("aria-expanded", "false");
+    // The brand theme is chosen in Settings > Appearance (the account menu follows the founder's mockup and has no theme rows).
+    await openAppearance(page);
+    await page.getByRole("dialog").getByTestId(`appearance-theme-${brand.toLowerCase().replace(/ /g, "-")}`).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   } else {
     await page.getByRole("combobox", { name: "Brand theme", exact: true }).click();
     await page.getByRole("option", { name: brand, exact: true }).click();
@@ -166,16 +171,14 @@ async function shellMatrix(page: Page) {
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(sidebar.getByRole("link", { name: "Harvest", exact: true })).toBeVisible();
   // Keyboard access to the relocated brand radio group.
-  await footer.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Original", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
-  await expect(footer.getByRole("button", { name: "Account menu" })).toHaveAttribute("aria-expanded", "false");
-  await footer.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Terracotta", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "terracotta");
-  await expect(footer.getByRole("button", { name: "Account menu" })).toHaveAttribute("aria-expanded", "false");
+  for (const [name, slug] of [["Original", "original"], ["Terracotta", "terracotta"]] as const) {
+    await openAppearance(page);
+    await page.getByRole("dialog").getByRole("radiogroup", { name: "Themes" }).getByRole("radio", { name: new RegExp(`^${name}`) }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator("html")).toHaveAttribute("data-brand-theme", slug);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
     await expect(sidebar.getByRole("link", { name: "Harvest", exact: true }).getByText("Harvest", { exact: true })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
@@ -183,7 +186,7 @@ async function shellMatrix(page: Page) {
     shellSurfaces.push(await surfaces(page, `${brand}-${mode}`));
     await capture(page, `shell-expanded-${brand}-${mode}`);
     await footer.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByRole("group", { name: "Brand theme" })).toBeVisible();
+    await expect(page.locator("[data-account-menu]")).toBeVisible();
     await capture(page, `shell-account-menu-${brand}-${mode}`);
     await page.keyboard.press("Escape");
     await trigger.click();

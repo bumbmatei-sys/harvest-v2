@@ -125,7 +125,7 @@ test("phone menu: bottom tabs, section and page pills, create menu and the hold 
   await expect(header.locator("[data-phone-notifications]")).toBeVisible();
   await expect(header.getByRole("button", { name: "Toggle Sidebar" })).toBeHidden();
   await header.getByRole("button", { name: "Account menu" }).click();
-  await expect(page.getByRole("menuitem", { name: "Profile" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await header.getByRole("button", { name: "Search Harvest" }).click();
   const search = page.getByRole("dialog", { name: "Search Harvest" });

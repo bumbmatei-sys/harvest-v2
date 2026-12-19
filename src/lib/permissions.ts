@@ -52,7 +52,7 @@ export type Permission = "workspace:read" | "members:write" | "roles:write" | "c
   | "newsletter:read" | "newsletter:manage" | "newsletter:campaigns" | "newsletter:delivery" | "newsletter:analytics"
   // Fundraising pledge campaigns: owners and admins. Campaign settings follow the Giving area; pledges, gifts and supporter details stay owner/admin only.
   | "fundraising:read" | "fundraising:manage" | "fundraising:publish" | "giving:record" | "giving:correct" | "giving:read_donors"
-  // Ministry plan (PR #589 entitlements): owners and admins read usage (default rule); only an owner changes the plan.
+  // Ministry plan (PR #589 entitlements): owners only for both the read and the change (13 Dec 2026 decision; see legacyCan).
   | "plan:read" | "plan:manage";
 function legacyCan(role: string, permission: Permission): boolean {
   if (permission === "contacts:read") return role === "owner" || role === "admin" || role === "member";
