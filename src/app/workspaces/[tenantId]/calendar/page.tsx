@@ -39,10 +39,7 @@ export default async function CalendarPage({ params }: { params: Promise<{ tenan
     : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone } : { hour: "numeric", minute: "2-digit", timeZone });
   const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, time: row.kind === "event" && row.at ? when(row) : undefined,
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
-  return <>
-    <HomeCalendarPhone date={format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone })} rows={rows} connect={calendar}
-      sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
-      addEventHref={can(workspace.role, "communities:manage") ? `/workspaces/${tenantId}/events/new` : null} />
-    <div className="max-lg:hidden">{calendar}</div>
-  </>;
+  return <HomeCalendarPhone date={format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", timeZone })} rows={rows} calendar={calendar}
+    sheet={{ tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") }}
+    addEventHref={can(workspace.role, "communities:manage") ? `/workspaces/${tenantId}/events/new` : null} />;
 }
